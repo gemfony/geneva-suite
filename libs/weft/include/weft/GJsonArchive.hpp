@@ -43,7 +43,15 @@
 #include <vector>
 
 // Boost headers go here
-#include <boost/json.hpp>
+#include <boost/json/array.hpp>
+#include <boost/json/kind.hpp>
+#include <boost/json/object.hpp>
+#include <boost/json/parse.hpp>
+#include <boost/json/parse_options.hpp>
+#include <boost/json/serialize.hpp>
+#include <boost/json/string.hpp>
+#include <boost/json/value.hpp>
+#include <boost/system/error_code.hpp>
 
 // Geneva headers go here
 #include "weft/GArchive.hpp"
