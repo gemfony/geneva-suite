@@ -37,6 +37,7 @@
 #     GWeft.hpp                          umbrella header + library identity/version
 #     GArchive.hpp                       CRTP codec dispatch bases + serialize contract
 #     GBinaryArchive.hpp                 compact little-endian binary value codec
+#     GByteOrder.hpp                     numbers in little-endian byte order
 #     GJsonArchive.hpp                   human-readable JSON value codec (Boost.JSON)
 #     GPolymorphicRegistry.hpp           content-addressed polymorphic type registry
 #     GArchivePolymorphic.hpp            polymorphic-pointer registry-thunk dispatch

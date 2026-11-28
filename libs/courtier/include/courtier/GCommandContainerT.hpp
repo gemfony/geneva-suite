@@ -48,6 +48,7 @@
 
 // Geneva headers go here
 #include "common/GArchiveNamed.hpp"                  // archive_named (named-member emitter)
+#include "common/GCommonHelperFunctionsT.hpp"        // narrow()
 #include "common/GExceptions.hpp"                    // describeException()
 #include "common/GLogger.hpp"                        // the warning of processWorkFrame()
 #include "common/GSerializationHelperFunctionsT.hpp" // archiveToString(), archiveFromString()
@@ -56,6 +57,7 @@
 #include "courtier/GProcessingOutcome.hpp"
 #include "courtier/GWireProtocolT.hpp"  // the library seam (tag + payload type)
 #include "weft/GArchivePolymorphic.hpp" // the smart-pointer arm of the payload
+#include "weft/GByteOrder.hpp"          // the length of the head
 
 namespace Gem::Courtier {
 
@@ -563,11 +565,7 @@ std::string_view frameHeadFromString(
                 << "the message is shorter than the length of a head" << '\n'
             );
         }
-        std::size_t head_length = 0;
-        for(std::size_t i = 0; i < 4; ++i) {
-            head_length |= static_cast<std::size_t>(static_cast<unsigned char>(descr[i]))
-                        << (8 * i);
-        }
+        const std::size_t head_length = Gem::Weft::readLittleEndian<std::uint32_t>(descr);
         if(head_length > descr.size() - 4) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer() << "the head is longer than the message" << '\n'
@@ -635,9 +633,7 @@ std::string container_to_string(
         std::string payload = container.payloadToString(serMode);
         std::string message;
         message.reserve(4 + head.size() + payload.size());
-        for(std::size_t i = 0; i < 4; ++i) {
-            message.push_back(static_cast<char>((head.size() >> (8 * i)) & 0xFFU));
-        }
+        Gem::Weft::appendLittleEndian(message, Gem::Common::narrow<std::uint32_t>(head.size()));
         message += head;
         message += payload;
         return message;

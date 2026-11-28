@@ -50,6 +50,8 @@
  *     (@ref Gem::Weft::GBinaryOArchive / @ref Gem::Weft::GBinaryIArchive) and a
  *     human-readable JSON codec (@ref Gem::Weft::GJsonOArchive /
  *     @ref Gem::Weft::GJsonIArchive), a capability Boost.Serialization lacks;
+ *   - numbers in little-endian byte order for any binary format
+ *     (@ref Gem::Weft::appendLittleEndian, @ref Gem::Weft::readLittleEndian);
  *   - polymorphic-pointer support through a content-addressed type registry
  *     (@ref Gem::Weft::GPolymorphicRegistry) and a registry-thunk dispatch
  *     (@ref GEM_REGISTER_ARCHIVABLE);
@@ -64,6 +66,7 @@
 #include "weft/GArchive.hpp"
 #include "weft/GArchivePolymorphic.hpp"
 #include "weft/GBinaryArchive.hpp"
+#include "weft/GByteOrder.hpp"
 #include "weft/GJsonArchive.hpp"
 #include "weft/GPolymorphicRegistry.hpp"
 #include "weft/GWeftError.hpp"

@@ -668,6 +668,36 @@ TEST_CASE("data backend (NPZ) emits a non-empty ZIP/.npz archive", "[plotting]")
 }
 
 /******************************************************************************/
+// Regression: the numbers of a .npy member are little-endian, as its header (`<f8`) says, on every
+// host; they were written in the byte order of the machine. The bytes of known values are pinned.
+TEST_CASE("data backend (NPZ) writes the numbers of a .npy little-endian", "[plotting]") {
+    auto g = std::make_shared<GGraph2D>();
+    (*g) & std::tuple<double, double>(1.0, -2.5);
+
+    GPlotDesigner gpd("data npz", 1, 1);
+    gpd.setDataFormat(dataFormat::NPZ);
+    gpd.registerPlotter(g);
+    const std::string s = gpd.plot();
+
+    // The member: the magic (6 bytes), the version (2), the length of the header (2, LE), the
+    // header, then the data of the one row in C order: x, then y.
+    auto const npy = s.find(std::string("\x93NUMPY", 6));
+    REQUIRE(npy != std::string::npos);
+    REQUIRE(s.size() > npy + 10);
+    std::size_t const header_length =
+        static_cast<unsigned char>(s[npy + 8]) +
+        (static_cast<std::size_t>(static_cast<unsigned char>(s[npy + 9])) << 8);
+    CHECK((10 + header_length) % 64 == 0);
+    CHECK(s.substr(npy + 10, header_length).contains("'descr': '<f8'"));
+    std::string const data{
+        "\x00\x00\x00\x00\x00\x00\xF0\x3F"  // 1.0  (binary64 0x3FF0000000000000)
+        "\x00\x00\x00\x00\x00\x00\x04\xC0", // -2.5 (binary64 0xC004000000000000)
+        16
+    };
+    CHECK(s.substr(npy + 10 + header_length, data.size()) == data);
+}
+
+/******************************************************************************/
 // dataColumns(): a plotter reports type-tagged (float64 / int32) views of its columns in
 // storage order; a dataless plotter reports an empty list.
 TEST_CASE("dataColumns reports columns generically in storage order", "[plotting]") {

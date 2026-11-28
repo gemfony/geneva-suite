@@ -1231,6 +1231,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `get(key)` → `at(key)` (the out-parameter `get(key, out)` stays and is now `const`);
   `GContentAddressedStoreT` (and courtier's `GWireBlobRegistry`): `has()` → `contains()`,
   `tryGet()` → `get()`, `put()` → `set()`; it gained `empty()` (blobs only).
+- **weft: numbers in little-endian byte order are public, `weft/GByteOrder.hpp`.**
+  `Gem::Weft::appendLittleEndian(buffer, value)` appends an integer (a signed one as its
+  two's-complement bits) or a `float` / `double` to a `std::string` in little-endian order at its
+  natural width; `Gem::Weft::readLittleEndian<T>(bytes)` reads one back from the first bytes of a
+  `std::string_view` and throws `weft_exception` if there are too few. The binary archive writes
+  its numbers with them, and so do courtier's frame length and dietrich's `.npz` writer. The
+  numbers of a `.npy` member are now little-endian on every host, as its `<f8` / `<i4` header
+  says; they were written in the byte order of the machine.
 
 ## 8. Checkpointing
 
