@@ -95,16 +95,15 @@ public:
  *
  * Null unless a test / diagnostic registers an injector (directly, or via
  * GOptimizer::registerFaultInjector()). The injector lives in a GMutableCellT, so set(), get() and
- * clear() are safe from any thread. get() returns a raw, non-owning pointer, valid until the next
- * set() or clear(): the injector is expected to be registered before an optimization run starts and
- * cleared afterwards, so concurrent evaluation threads only ever read it.
+ * clear() are safe from any thread. get() returns a shared owner: a caller that holds it for the
+ * call keeps the injector alive even if another thread replaces or clears the registry meanwhile.
  */
 class GFaultInjectorRegistry {
 public:
     /** @brief Registers (or replaces) the process-global injector. @param injector The injector to hold */
     static void set(std::unique_ptr<GFaultInjector> injector);
-    /** @brief @return A non-owning pointer to the active injector, or nullptr if none is registered */
-    static GFaultInjector *get() noexcept;
+    /** @brief @return A shared owner of the active injector, or nullptr if none is registered */
+    static std::shared_ptr<GFaultInjector> get() noexcept;
     /** @brief Removes any registered injector (restores the zero-cost default). */
     static void clear() noexcept;
 };

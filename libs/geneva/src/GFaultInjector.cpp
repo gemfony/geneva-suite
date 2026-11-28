@@ -37,7 +37,7 @@
 namespace Gem::Geneva {
 
 namespace {
-/** @brief The single process-global injector. Owned here; handed out non-owning via get().
+/** @brief The single process-global injector. Owned here and by the callers of get().
  *  Process-wide, because an individual's process() consults it on whatever thread evaluates the
  *  individual, where nothing can be handed in. */
 Gem::Common::Concurrency::GMutableCellT<std::shared_ptr<GFaultInjector>>
@@ -50,9 +50,8 @@ void GFaultInjectorRegistry::set(std::unique_ptr<GFaultInjector> injector) {
 }
 
 /******************************************************************************/
-GFaultInjector *GFaultInjectorRegistry::get() noexcept {
-    // The cell keeps the injector alive; the raw pointer is valid until the next set() or clear()
-    return g_fault_injector.get().get();
+std::shared_ptr<GFaultInjector> GFaultInjectorRegistry::get() noexcept {
+    return g_fault_injector.get();
 }
 
 /******************************************************************************/

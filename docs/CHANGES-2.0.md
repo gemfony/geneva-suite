@@ -1261,8 +1261,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `getOrSet(factory)` and `clear()` under one mutex, for a handle that is empty by default (a
   `std::shared_ptr`, a `std::optional`; concept `NullableHandle`). It is the third store shape
   beside `GProviderStoreT` and `GLoadOnceCellT`. courtier's `GConsumerRegistryT` and geneva's
-  `GFaultInjectorRegistry` hold their object in it (their interfaces are unchanged); the fault
-  injector's registry is now safe to use from any thread.
+  `GFaultInjectorRegistry` hold their object in it; the fault injector's registry is now safe to
+  use from any thread. *Migration* (source-breaking): `GFaultInjectorRegistry::get()` returns a
+  `std::shared_ptr<GFaultInjector>` (it returned a raw pointer, which a concurrent `clear()` or
+  `set()` could leave dangling).
 - **common: the by-value storage is named for what it does** (source-breaking, no aliases):
   `PodStorage` is `ValueStorage`, `GPodContainerT` is `GValueContainerT` and
   `GPodFixedSizePriorityQueueT` is `GValueFixedSizePriorityQueueT`. Their elements are held by
