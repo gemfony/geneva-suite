@@ -44,7 +44,7 @@
 #include <vector>
 
 // Geneva header files go here
-#include "courtier/mpi/GMPICascadeConfig.hpp"
+#include "common/concurrency/GBackoff.hpp"
 #include "courtier/mpi/GMPIPolledCalls.hpp"
 
 #include "GSumOfSquares.hpp"
@@ -173,7 +173,7 @@ void GSleepGroupMember::setPauses(
     std::chrono::microseconds pause_min,
     std::chrono::microseconds pause_max
 ) {
-    Gem::Courtier::checkPollPauses(pause_min, pause_max);
+    Gem::Common::Concurrency::GBackoff::check(pause_min, pause_max);
     pause_min_ = pause_min;
     pause_max_ = pause_max;
 }

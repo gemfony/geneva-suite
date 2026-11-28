@@ -69,7 +69,7 @@ GMPIPollCore::GMPIPollCore(
   , tick_timer_(strand_)
   , receivers_(static_cast<std::size_t>(std::max(size_, 0)))
   , receiver_executors_(receivers_.size())
-  , pause_(timing.pauseMin)
+  , pause_(timing.pauseMin, timing.pauseMax)
   , ended_ranks_(receivers_.size(), false)
   , keep_alive_(timing.keepAlive)
   , life_(receivers_.size()) {
@@ -78,13 +78,12 @@ GMPIPollCore::GMPIPollCore(
             Gem::Common::g_error_streamer() << "No calls to MPI were given" << '\n'
         );
     }
-    if(timing_.pauseMin.count() <= 0 || timing_.pauseMax < timing_.pauseMin || timing_.rounds < 1 ||
-       timing_.drainGrace.count() < 0 || timing_.keepAlive.count() < 0) {
+    // The pauses were checked by pause_'s constructor (GBackoff::check())
+    if(timing_.rounds < 1 || timing_.drainGrace.count() < 0 || timing_.keepAlive.count() < 0) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "The timing is not usable: the shortest pause must be positive and not above the "
-            << "longest, at least one round, and a drain grace and a keep-alive interval that are "
-            << "not negative" << '\n'
+            << "The timing is not usable: it needs at least one round, and a drain grace and a "
+            << "keep-alive interval that are not negative" << '\n'
         );
     }
 }
@@ -270,7 +269,7 @@ std::size_t GMPIPollCore::drainSends(std::chrono::milliseconds limit) {
         return 0;
     }
     const auto give_up_at = std::chrono::steady_clock::now() + limit;
-    auto pause = timing_.pauseMin;
+    Gem::Common::Concurrency::GBackoff pauses{timing_.pauseMin, timing_.pauseMax};
     try {
         while(true) {
             this->takeStarted_();
@@ -278,8 +277,7 @@ std::size_t GMPIPollCore::drainSends(std::chrono::milliseconds limit) {
             if(requests_.empty() || std::chrono::steady_clock::now() >= give_up_at) {
                 break;
             }
-            std::this_thread::sleep_for(pause);
-            pause = std::min(2 * pause, timing_.pauseMax);
+            std::this_thread::sleep_for(pauses.next());
         }
     }
     catch(...) {
@@ -425,15 +423,14 @@ void GMPIPollCore::link_() {
     auto self = this->shared_from_this();
     if(more) {
         // The bound was reached and there may be more: let other handlers have their turn.
-        pause_ = timing_.pauseMin;
+        pause_.reset();
         boost::asio::post(strand_, [self] { self->poll_(); });
         return;
     }
     if(traffic) {
-        pause_ = timing_.pauseMin;
+        pause_.reset();
     }
-    timer_.expires_after(pause_);
-    pause_ = std::min(2 * pause_, timing_.pauseMax);
+    timer_.expires_after(pause_.next());
     // The link runs whether the timer expired or was cancelled by a kick.
     timer_.async_wait([self]([[maybe_unused]] const boost::system::error_code &ec) {
         self->poll_();
@@ -573,7 +570,7 @@ void GMPIPollCore::reap_() {
  */
 void GMPIPollCore::kick_() {
     kick_pending_.store(false);
-    pause_ = timing_.pauseMin;
+    pause_.reset();
     try {
         timer_.cancel();
     }

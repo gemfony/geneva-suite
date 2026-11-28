@@ -1239,6 +1239,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   its numbers with them, and so do courtier's frame length and dietrich's `.npz` writer. The
   numbers of a `.npy` member are now little-endian on every host, as its `<f8` / `<i4` header
   says; they were written in the byte order of the machine.
+- **common: the doubling pause of a repeated wait is one type, `GBackoff`**
+  (`common/concurrency/GBackoff.hpp`, `Gem::Common::Concurrency`). `GBackoff{min, max}` gives with
+  `next()` the pauses min, 2·min, ... up to max, and starts at min again after `reset()`; its
+  constructor (and the static `check(min, max)`) refuses a pair unless 0 < min <= max. A value
+  type without a lock: each user owns its own. courtier's MPI polls, the peer client's reconnect
+  pause and the MQTT listener's pause use it. *Migration* (source-breaking):
+  `Gem::Courtier::checkPollPauses(min, max)` is removed; call
+  `Gem::Common::Concurrency::GBackoff::check(min, max)`.
 
 ## 8. Checkpointing
 

@@ -753,7 +753,7 @@ void GMPICascade::waitStarted_(
         completed = waitPolled(std::span<MPI_Request>(&request, 1), pause_min, pause_max);
     }
     catch(...) {
-        // only checkPollPauses() throws, and the pauses were checked at construction
+        // only GBackoff::check() throws, and the pauses were checked at construction
         this->endJob_(what, std::current_exception());
     }
     this->mpiChecked_(completed, what);

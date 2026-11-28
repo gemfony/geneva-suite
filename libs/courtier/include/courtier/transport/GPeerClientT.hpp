@@ -55,6 +55,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/concurrency/GBackoff.hpp"
 #include "common/concurrency/GThreadBudget.hpp"
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GCommandContainerT.hpp"
@@ -368,10 +369,10 @@ private:
     /** @brief Waits before the next attempt (see the class comment). */
     void pause_() {
         state_ = LinkState::PAUSE;
-        const auto longest = pause_length_.count();
-        std::uniform_int_distribution<std::int64_t> wait(longest / 2, longest);
-        pause_length_ = std::min(2 * pause_length_, GCLIENTRECONNECTPAUSEMAX);
-        retry_timer_.expires_after(std::chrono::milliseconds(wait(rng_engine_)));
+        using duration = Gem::Common::Concurrency::GBackoff::duration;
+        const auto longest = pauses_.next().count();
+        std::uniform_int_distribution<duration::rep> wait(longest / 2, longest);
+        retry_timer_.expires_after(duration(wait(rng_engine_)));
         auto self = this->shared_from_this();
         retry_timer_.async_wait([self](boost::system::error_code ec) {
             if(ec || self->state_ != LinkState::PAUSE) {
@@ -568,7 +569,7 @@ private:
         state_ = LinkState::OPEN;
         contact_on_connection_ = true;
         contact_ever_ = true;
-        pause_length_ = GCLIENTRECONNECTPAUSEMIN;
+        pauses_.reset();
         for(auto &entry : unanswered_) { // only RESULTs: the PULLs left at the loss
             if(entry.sent) {
                 n_results_resent_.fetch_add(1);
@@ -844,7 +845,10 @@ private:
     bool program_unchecked_told_ = false; ///< The log has said that the program is not checked
     clock::time_point run_started_at_;    ///< When run_() began
     clock::time_point last_contact_end_;  ///< The end of the last connection with contact
-    std::chrono::milliseconds pause_length_ = GCLIENTRECONNECTPAUSEMIN; ///< The next pause, at most
+    Gem::Common::Concurrency::GBackoff pauses_{
+        GCLIENTRECONNECTPAUSEMIN,
+        GCLIENTRECONNECTPAUSEMAX
+    }; ///< The upper bounds of the pauses before the attempts (each drawn from its upper half)
     std::size_t max_message_bytes_ = std::numeric_limits<std::size_t>::max(); ///< The transport's
 
     std::deque<Entry> unanswered_;  ///< What was sent and not seen answered, in order

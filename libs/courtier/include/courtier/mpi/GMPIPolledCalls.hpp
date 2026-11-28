@@ -35,7 +35,7 @@
  * nothing of the cascade (GMPICascade.hpp), which uses them, and serve any program that holds MPI
  * requests -- the members of a cascade among them. Part of libgemfony-courtier-mpi.
  *
- * The pauses are checked with checkPollPauses() (GMPICascadeConfig.hpp) on every call.
+ * The pauses are checked with GBackoff::check() (common/concurrency/GBackoff.hpp) on every call.
  */
 
 // Global checks, defines and includes needed for all of Geneva

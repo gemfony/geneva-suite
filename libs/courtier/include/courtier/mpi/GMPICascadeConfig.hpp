@@ -49,6 +49,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/concurrency/GBackoff.hpp"
 #include "courtier/GCourtierEnums.hpp"
 
 namespace Gem::Courtier {
@@ -78,27 +79,6 @@ inline constexpr auto enum_names_v<Gem::Courtier::GMPICascadeLayout> =
 } /* namespace Gem::Common */
 
 namespace Gem::Courtier {
-
-/******************************************************************************/
-/**
- * @brief Refuses poll pauses that a polled wait cannot use: it starts at @p pause_min and doubles
- * the pause up to @p pause_max, so both must be positive and in order. The one statement of this
- * rule; GMPICascadeConfig::check() and the polled helpers (GMPIPolledCalls.hpp) use it.
- *
- * @param pause_min The first pause after a look that found nothing
- * @param pause_max The longest pause
- * @throws gem_exception unless 0 < pause_min <= pause_max; the text names both values
- */
-inline void
-checkPollPauses(std::chrono::microseconds pause_min, std::chrono::microseconds pause_max) {
-    if(pause_min.count() <= 0 || pause_max < pause_min) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "The poll pauses must satisfy 0 < pause_min <= pause_max, but pause_min is "
-            << pause_min.count() << " us and pause_max is " << pause_max.count() << " us" << '\n'
-        );
-    }
-}
 
 /******************************************************************************/
 /**
@@ -167,7 +147,7 @@ struct GMPICascadeConfig {
 
     /**
      * @brief Refuses a configuration a cascade cannot use: a group size of 0, a layout that is
-     * not one of the two, or poll pauses that break checkPollPauses()'s rule.
+     * not one of the two, or poll pauses that break GBackoff's rule (GBackoff::check()).
      *
      * @throws gem_exception naming what is wrong
      */
@@ -187,7 +167,7 @@ struct GMPICascadeConfig {
                 << static_cast<Gem::Common::ENUMBASETYPE>(layout) << '\n'
             );
         }
-        checkPollPauses(pauseMin, pauseMax);
+        Gem::Common::Concurrency::GBackoff::check(pauseMin, pauseMax);
     }
 };
 

@@ -34,7 +34,6 @@
 #include "courtier/mpi/GMPIPolledCalls.hpp"
 
 // Standard headers go here
-#include <algorithm>
 #include <chrono>
 #include <span>
 #include <thread>
@@ -46,7 +45,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "courtier/mpi/GMPICascadeConfig.hpp"
+#include "common/concurrency/GBackoff.hpp"
 
 namespace Gem::Courtier {
 
@@ -61,7 +60,7 @@ namespace {
  * @param look Returns true when what is waited for is there (or when waiting must end)
  * @param pause_min The first pause
  * @param pause_max The longest pause
- * @throws gem_exception if the pauses break checkPollPauses()'s rule
+ * @throws gem_exception if the pauses break GBackoff's rule
  */
 template <typename look_type>
 void pollUntil(
@@ -69,11 +68,9 @@ void pollUntil(
     std::chrono::microseconds pause_min,
     std::chrono::microseconds pause_max
 ) {
-    checkPollPauses(pause_min, pause_max);
-    auto pause = pause_min;
+    Gem::Common::Concurrency::GBackoff pauses{pause_min, pause_max};
     while(not look()) {
-        std::this_thread::sleep_for(pause);
-        pause = std::min(2 * pause, pause_max);
+        std::this_thread::sleep_for(pauses.next());
     }
 }
 
@@ -91,7 +88,7 @@ void pollUntil(
  *         whose error handler returns. The wait ends then, and a request may still be active: its
  *         buffers must stay valid, and a started collective cannot be cancelled -- the caller can
  *         only end the job (MPI_Abort)
- * @throws gem_exception if the pauses break checkPollPauses()'s rule
+ * @throws gem_exception if the pauses break GBackoff's rule
  */
 int waitPolled(
     std::span<MPI_Request> requests,
@@ -127,7 +124,7 @@ int waitPolled(
  * @param pause_max The longest pause between two looks
  * @return The status of the message found
  * @throws gem_exception if MPI_Iprobe reports an error (on a communicator whose error handler
- *         returns), or if the pauses break checkPollPauses()'s rule
+ *         returns), or if the pauses break GBackoff's rule
  */
 MPI_Status probePolled(
     int source,
@@ -172,7 +169,7 @@ MPI_Status probePolled(
  * @return MPI_SUCCESS, or the error code of MPI_Iscatter (nothing was started then; the other
  *         processes may wait in it) or of the wait (see waitPolled(): the collective may still be
  *         active over the buffers) -- after an error the caller can only end the job (MPI_Abort)
- * @throws gem_exception if the pauses break checkPollPauses()'s rule
+ * @throws gem_exception if the pauses break GBackoff's rule
  */
 int mpiScatter(
     const void *send_buf,
@@ -184,7 +181,7 @@ int mpiScatter(
     std::chrono::microseconds pause_min,
     std::chrono::microseconds pause_max
 ) {
-    checkPollPauses(pause_min, pause_max); // before anything is started
+    Gem::Common::Concurrency::GBackoff::check(pause_min, pause_max); // before anything is started
     // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker): waitPolled() completes the request; the
     // checker does not know it
     MPI_Request request = MPI_REQUEST_NULL;
@@ -213,7 +210,7 @@ int mpiScatter(
  * @return MPI_SUCCESS, or the error code of MPI_Igather (nothing was started then; the other
  *         processes may wait in it) or of the wait (see waitPolled(): the collective may still be
  *         active over the buffers) -- after an error the caller can only end the job (MPI_Abort)
- * @throws gem_exception if the pauses break checkPollPauses()'s rule
+ * @throws gem_exception if the pauses break GBackoff's rule
  */
 int mpiGather(
     const void *send_buf,
@@ -225,7 +222,7 @@ int mpiGather(
     std::chrono::microseconds pause_min,
     std::chrono::microseconds pause_max
 ) {
-    checkPollPauses(pause_min, pause_max); // before anything is started
+    Gem::Common::Concurrency::GBackoff::check(pause_min, pause_max); // before anything is started
     // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker): waitPolled() completes the request; the
     // checker does not know it
     MPI_Request request = MPI_REQUEST_NULL;
