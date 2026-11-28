@@ -81,6 +81,9 @@
 // Standard headers go here
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <string_view>
+#include <type_traits>
 
 // Boost headers go here
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
@@ -189,6 +192,48 @@ struct GFixedString {
         return value;
     }
 };
+
+/******************************************************************************/
+/**
+ * @brief The manifest of a module with one contribution: the body every kind's author helper
+ * shares (a user such as Geneva's oaManifest(), for example).
+ *
+ * The contribution's factory allocates a @p ptr_type holding what @p make returns; the handler of
+ * the kind takes it over with takeContribution<ptr_type>() (common/GModuleLoader.hpp). The module
+ * is named as its contribution.
+ *
+ * The manifest is a static of this function, so it is one per instantiation. @p make is a
+ * captureless lambda of the calling helper, and its type, unique to each instantiation of that
+ * helper, is a template argument: two modules loaded into one process (with RTLD_GLOBAL) keep a
+ * manifest each, as long as the calling helper is instantiated with a type of the module.
+ *
+ * @tparam ptr_type The smart-pointer type the handler of the kind takes over
+ * @tparam make_type The type of @p make (deduced)
+ * @param kind The kind, with the prefix of its library; a string with static storage duration
+ * @param name The name or mnemonic of the contribution, also the module's name
+ * @param make Builds the object the factory hands over; captureless, as the factory is plain C
+ * @param subject What the kind needs to know before it calls the factory (a consumer: the item
+ *        type), or nullptr; a string with static storage duration
+ * @return The process-lifetime manifest
+ */
+template <typename ptr_type, typename make_type>
+const GemModuleManifest *singleContributionManifest(
+    const char *kind,
+    std::string_view name,
+    [[maybe_unused]] make_type make,
+    const char *subject = nullptr
+) {
+    static_assert(
+        std::is_empty_v<make_type> && std::is_default_constructible_v<make_type>,
+        "singleContributionManifest(): make must be a captureless lambda"
+    );
+    static constexpr auto factory_thunk = +[]() -> void * { return new ptr_type(make_type{}()); };
+    static const std::string stated(name);
+    static const GemContribution contribution{kind, stated.c_str(), factory_thunk, subject};
+    static const GemModuleManifest
+        manifest{GEM_MODULE_ABI_STAMP, stated.c_str(), GEM_VERSION_STRING, &contribution, 1u};
+    return &manifest;
+}
 
 } // namespace Gem::Common
 

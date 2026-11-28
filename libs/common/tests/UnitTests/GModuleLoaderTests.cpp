@@ -40,9 +40,11 @@
 
 #include <array>
 #include <filesystem>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "common/GExceptions.hpp"
@@ -309,6 +311,60 @@ TEST_CASE("Module loader: the gates work without Geneva", "[common][moduleloader
         REQUIRE(manifest != nullptr);
         CHECK(manifest->contributions_count == 2);
     }
+}
+
+/******************************************************************************/
+// The manifest of one contribution (singleContributionManifest()): what each kind's author helper
+// wrote by hand before -- the stamp, the name as module name and contribution name, the version,
+// one contribution with kind, factory and subject.
+namespace {
+
+/** @brief An author helper as a library writes one: a manifest per value of @p VALUE.
+ *  @tparam VALUE What the factory hands over
+ *  @param subject The subject of the contribution, or nullptr
+ *  @return The manifest */
+template <int VALUE>
+const GemModuleManifest *testManifest(const char *subject) {
+    return Gem::Common::singleContributionManifest<GTestPayloadPtr>(
+        TEST_KIND_FIRST,
+        "one",
+        [] { return std::make_shared<int>(VALUE); },
+        subject
+    );
+}
+
+} // anonymous namespace
+
+TEST_CASE("The manifest of one contribution", "[common][moduleloader]") {
+    const GemModuleManifest *manifest = testManifest<7>("the subject");
+    REQUIRE(manifest != nullptr);
+    CHECK(Gem::Common::moduleCompatMismatch(manifest->compat).empty());
+    CHECK(manifest->abi_version == GEM_MODULE_ABI_VERSION);
+    CHECK(manifest->manifest_size == sizeof(GemModuleManifest));
+    CHECK(manifest->contribution_size == sizeof(GemContribution));
+    CHECK(std::string_view(manifest->module_name) == "one");
+    CHECK(std::string_view(manifest->module_version) == GEM_VERSION_STRING);
+    REQUIRE(manifest->contributions_count == 1u);
+
+    const GemContribution &contribution = manifest->contributions[0];
+    CHECK(std::string_view(contribution.kind) == TEST_KIND_FIRST);
+    CHECK(std::string_view(contribution.name_or_mnemonic) == "one");
+    CHECK(std::string_view(contribution.subject) == "the subject");
+
+    // The factory hands over what make() built, as takeContribution() takes it
+    REQUIRE(contribution.make_factory != nullptr);
+    const auto payload = Gem::Common::takeContribution<GTestPayloadPtr>(
+        contribution,
+        GContributionContext{.path = {}, .description = "test", .index = 0},
+        "test payload"
+    );
+    CHECK(*payload == 7);
+
+    // A kind without a subject leaves it null
+    CHECK(testManifest<8>(nullptr)->contributions[0].subject == nullptr);
+    // Each instantiation of the calling helper has a manifest of its own
+    CHECK(testManifest<8>(nullptr) != manifest);
+    CHECK(testManifest<7>("the subject") == manifest);
 }
 
 /******************************************************************************/

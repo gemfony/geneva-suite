@@ -93,19 +93,12 @@ using Gem::Common::GFixedString;
  */
 template <typename factory_type, GFixedString CONFIG, GFixedString NAME>
 const GemModuleManifest *individualManifest() {
-    // Captureless thunk -> void*(*)(void): construct the factory (with its config path) on the heap; the
-    // loader moves-from and deletes it. CONFIG is a template-parameter object, usable without capture.
-    static constexpr auto factory_thunk = +[]() -> void * {
-        return new GIndividualFactoryPtr(std::make_shared<factory_type>(CONFIG.c_str()));
-    };
-    static const GemContribution contribution{
+    // CONFIG is a template-parameter object, usable without a capture
+    return Gem::Common::singleContributionManifest<GIndividualFactoryPtr>(
         INDIVIDUAL_CONTRIBUTION_KIND,
         NAME.c_str(),
-        factory_thunk
-    };
-    static const GemModuleManifest
-        manifest{GEM_MODULE_ABI_STAMP, NAME.c_str(), GEM_VERSION_STRING, &contribution, 1u};
-    return &manifest;
+        [] { return std::make_shared<factory_type>(CONFIG.c_str()); }
+    );
 }
 
 /******************************************************************************/

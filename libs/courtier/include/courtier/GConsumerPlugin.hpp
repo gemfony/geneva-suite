@@ -34,7 +34,6 @@
 
 // Standard header files go here
 #include <memory>
-#include <string>
 #include <typeinfo>
 
 // Geneva header files go here
@@ -81,21 +80,12 @@ inline constexpr const char *CONSUMER_CONTRIBUTION_KIND = "courtier.consumer";
 template <typename provider_type>
 const GemModuleManifest *consumerManifest() {
     using item_type = typename provider_type::item_type;
-    static constexpr auto factory_thunk = +[]() -> void * {
-        return new std::shared_ptr<GConsumerProviderT<item_type>>(
-            std::make_shared<provider_type>()
-        );
-    };
-    static const std::string mnemonic(provider_type::MNEMONIC);
-    static const GemContribution contribution{
+    return Gem::Common::singleContributionManifest<std::shared_ptr<GConsumerProviderT<item_type>>>(
         CONSUMER_CONTRIBUTION_KIND,
-        mnemonic.c_str(),
-        factory_thunk,
+        provider_type::MNEMONIC,
+        [] { return std::make_shared<provider_type>(); },
         typeid(item_type).name()
-    };
-    static const GemModuleManifest
-        manifest{GEM_MODULE_ABI_STAMP, mnemonic.c_str(), GEM_VERSION_STRING, &contribution, 1u};
-    return &manifest;
+    );
 }
 
 /******************************************************************************/

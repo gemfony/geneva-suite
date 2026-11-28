@@ -96,30 +96,16 @@ template <
     Gem::Common::GFixedString DEVICE_TARGET,
     Gem::Common::GFixedString CONFIG_PATH>
 const GemModuleManifest *marshallerManifest() {
-    // Captureless thunk -> void*(*)(void): build the marshaller provider (device target + config path baked in
-    // from the compile-time NTTPs) on the heap; the loader moves-from and deletes it, then registers the
-    // provider in marshallerProviderStore().
-    static constexpr auto factory_thunk = +[]() -> void * {
-        return new GMarshallerProviderPtr(
-            std::make_shared<GGPUMarshallerProviderT<marshaller_type>>(
-                DEVICE_TARGET.c_str(),
-                CONFIG_PATH.c_str()
-            )
-        );
-    };
-    static const GemContribution contribution{
+    return Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
         MARSHALLER_CONTRIBUTION_KIND,
         DEVICE_TARGET.c_str(),
-        factory_thunk
-    };
-    static const GemModuleManifest manifest{
-        GEM_MODULE_ABI_STAMP,
-        DEVICE_TARGET.c_str(),
-        GEM_VERSION_STRING,
-        &contribution,
-        1u
-    };
-    return &manifest;
+        [] {
+            return std::make_shared<GGPUMarshallerProviderT<marshaller_type>>(
+                DEVICE_TARGET.c_str(),
+                CONFIG_PATH.c_str()
+            );
+        }
+    );
 }
 
 /******************************************************************************/

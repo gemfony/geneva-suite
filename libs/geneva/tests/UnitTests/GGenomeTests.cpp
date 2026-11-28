@@ -71,6 +71,7 @@
 #include "geneva/genome/GGenomeLayoutSerialization.hpp" // ChannelLayout (de)serialisation (layout interning)
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualPlugin.hpp" // individualManifest
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
@@ -2917,6 +2918,8 @@ TEST_CASE(
     const GemContribution &contribution = manifest->contributions[0];
     CHECK(std::string_view(contribution.kind) == MARSHALLER_CONTRIBUTION_KIND);
     CHECK(std::string(contribution.name_or_mnemonic) == "cuda");
+    CHECK(std::string_view(manifest->module_name) == "cuda");
+    CHECK(contribution.subject == nullptr);
 
     // The contribution thunk yields the marshaller provider across the plain-C void* boundary (the same
     // move-out the loader does), carrying the device target, the GPU-consumer config path, and -- via the
@@ -2983,6 +2986,9 @@ TEST_CASE("A built-in and a module register an algorithm through the same seam",
     CHECK(Gem::Common::moduleCompatMismatch(manifest->compat).empty());
     REQUIRE(manifest->contributions_count == 1);
     CHECK(std::string_view(manifest->contributions[0].kind) == Gem::Geneva::OA_CONTRIBUTION_KIND);
+    CHECK(std::string_view(manifest->contributions[0].name_or_mnemonic) == "EAProbe");
+    CHECK(std::string_view(manifest->module_name) == "EAProbe");
+    CHECK(manifest->contributions[0].subject == nullptr);
     REQUIRE(manifest->contributions[0].make_factory != nullptr);
 
     void *raw = manifest->contributions[0].make_factory();
@@ -3000,6 +3006,26 @@ TEST_CASE("A built-in and a module register an algorithm through the same seam",
     std::shared_ptr<oa_provider_t> still_there;
     REQUIRE(oaFactoryStore()->get("ea", still_there));
     CHECK(still_there == stored);
+}
+
+/******************************************************************************/
+
+TEST_CASE("The individual's author helper writes its manifest", "[flat][plugin]") {
+    const GemModuleManifest *manifest = Gem::Geneva::individualManifest<
+        GIndividualFactory<FactorySphere>,
+        "./config/ManifestProbe.json",
+        "ManifestProbe">();
+    REQUIRE(manifest != nullptr);
+    CHECK(Gem::Common::moduleCompatMismatch(manifest->compat).empty());
+    CHECK(std::string_view(manifest->module_name) == "ManifestProbe");
+    CHECK(std::string_view(manifest->module_version) == GEM_VERSION_STRING);
+    REQUIRE(manifest->contributions_count == 1);
+    const GemContribution &contribution = manifest->contributions[0];
+    CHECK(std::string_view(contribution.kind) == Gem::Geneva::INDIVIDUAL_CONTRIBUTION_KIND);
+    CHECK(std::string_view(contribution.name_or_mnemonic) == "ManifestProbe");
+    CHECK(contribution.subject == nullptr);
+    REQUIRE(contribution.make_factory != nullptr);
+    // The factory is not called: it would write its configuration file
 }
 
 /******************************************************************************/

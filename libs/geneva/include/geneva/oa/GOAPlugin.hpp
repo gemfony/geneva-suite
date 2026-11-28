@@ -94,14 +94,11 @@ const GemModuleManifest *oaManifest() {
             factory_type>,
         "oaManifest(): factory_type must derive from GOAFactoryT<GOptimizationAlgorithmBase>"
     );
-    // Captureless thunk -> void*(*)(void): default-construct the OA factory (which is the store's provider)
-    // on the heap; the loader moves-from and deletes the holder, then registers the factory.
-    static constexpr auto factory_thunk =
-        +[]() -> void * { return new GOAProviderPtr(std::make_shared<factory_type>()); };
-    static const GemContribution contribution{OA_CONTRIBUTION_KIND, NAME.c_str(), factory_thunk};
-    static const GemModuleManifest
-        manifest{GEM_MODULE_ABI_STAMP, NAME.c_str(), GEM_VERSION_STRING, &contribution, 1u};
-    return &manifest;
+    return Gem::Common::singleContributionManifest<GOAProviderPtr>(
+        OA_CONTRIBUTION_KIND,
+        NAME.c_str(),
+        [] { return std::make_shared<factory_type>(); }
+    );
 }
 
 /******************************************************************************/
