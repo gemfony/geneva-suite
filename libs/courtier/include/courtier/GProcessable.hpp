@@ -170,7 +170,7 @@ class GBaseConsumerT;
 /******************************************************************************/
 // An exception to be thrown if an exception was thrown during a work item's processing. It lives on the
 // non-generic lifecycle base so both the courtier transports (which catch it around a process() call) and
-// any processable (GProcessingContainerT or a work item that derives GProcessable directly)
+// any processable (a GProcessingContainerT or another class that derives GTypedProcessableT)
 // throw and catch the SAME type.
 class g_processing_exception : public Gem::Common::gem_exception {
     using Gem::Common::gem_exception::gem_exception;
@@ -188,14 +188,14 @@ class g_processing_exception : public Gem::Common::gem_exception {
  * templated on a result type, so the courtier transport and consumer machinery can reason about a work
  * item's lifecycle without knowing what it evaluates to.
  *
- * The result store, the actual process() orchestration and the (typed) pre-/post-processors live one
- * layer down, on whichever class turns a GProcessable into an actual submittable work item:
- * courtier's generic GProcessingContainerT<processable_type, processing_result_type> (used by the
- * work items of courtier's tests, libs/courtier/tests/support), or a class that derives this one
- * DIRECTLY and supplies its own result store + process() (a user such as Geneva's GGenome does).
- * Either way the only coupling between the status machine and the result store -- clearing stored
- * results when the status is reset -- is bridged by the virtual clearStoredResults_() hook, which
- * the result-bearing derived class overrides.
+ * The result store and the (typed) pre-/post-processors live one layer down, on
+ * GTypedProcessableT<processable_type, processing_result_type>; the actual process() orchestration
+ * on whichever class derives that one and so turns a GProcessable into a submittable work item:
+ * courtier's generic GProcessingContainerT (used by the work items of courtier's tests,
+ * libs/courtier/tests/support), or a class with a processing of its own (a user such as Geneva's
+ * GGenome). The coupling between the status machine and the typed half -- clearing stored results
+ * when the status is reset, the pre-processing step, the results of an absorbed return -- is bridged
+ * by the virtual hooks below, which GTypedProcessableT overrides.
  */
 class GProcessable {
     ///////////////////////////////////////////////////////////////////////
@@ -361,8 +361,8 @@ public:
      * whole batch at once (a device): the part of the processing before the evaluation. Only an
      * item with the DO_PROCESS status is accepted; the item's pre-processor runs, so the batch is
      * built from the pre-processed values. The result-bearing class's completeProcessing()
-     * finishes it with the results computed for the item (GProcessingContainerT, or a class that
-     * derives this one directly; the completion lives there because it takes that class's typed
+     * finishes it with the results computed for the item (GProcessingContainerT, or another class
+     * that derives GTypedProcessableT; the completion lives there because it takes that class's typed
      * results).
      * @throws gem_exception if the item is not due for processing (the item is left untouched)
      * @throws g_processing_exception if the pre-processing fails; the failure is recorded on the
@@ -595,7 +595,7 @@ protected:
     /**
      * @brief The shared processing lifecycle, stated ONCE for every processable item. This is the
      * template method the typed process() entry points (GProcessingContainerT::process, and the
-     * process() of a class that derives this one directly) wrap: DO_PROCESS precondition,
+     * process() of another class that derives GTypedProcessableT) wrap: DO_PROCESS precondition,
      * error/result reset, the timed pre -> core -> (guarded) post sequence, exception funneling
      * into EXCEPTION_CAUGHT, and the error epilogue that zeroes the timings, clears the results and
      * raises g_processing_exception. The pre-processing step is the preProcess_() hook
@@ -841,7 +841,7 @@ protected:
 
     /**
      * @brief Hook: clears the (result-bearing derived class's) stored results when the processing
-     * status is reset. The base has no result store, so the default is a no-op; GProcessingContainerT
+     * status is reset. The base has no result store, so the default is a no-op; GTypedProcessableT
      * overrides it to clear its result vector.
      */
     virtual void clearStoredResults_() { /* no result store in the base */
@@ -850,8 +850,7 @@ protected:
     /**
      * @brief Hook: the pre-processing step of the processing lifecycle -- runs the item's
      * pre-processor, if it has one and pre-processing is allowed. The base has no pre-processor,
-     * so the default is a no-op; the result-bearing classes (GProcessingContainerT, and a class
-     * that derives this one directly) override it.
+     * so the default is a no-op; GTypedProcessableT overrides it.
      */
     virtual void preProcess_() { /* no pre-processor in the base */
     }

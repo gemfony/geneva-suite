@@ -1450,12 +1450,42 @@ private:
     }
 };
 
+/** @brief A ManyGroups with two criteria (the sum of squares and the plain sum), so that a lost or
+ *  truncated result store is visible in a round trip. */
+class TwoCriteria : public GGenomeT<TwoCriteria> {
+public:
+    using genome_only =
+        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+public:
+    TwoCriteria() {
+        GGenomeBuilder b;
+        b.addDoubleArray(8, -10., 10.);
+        this->setGenome(b.build());
+        this->setNStoredResults(2);
+    }
+    TwoCriteria(const TwoCriteria &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        auto const v = this->parameterValues<double>();
+        return {
+            std::ranges::fold_left(
+                v | std::views::transform([](double x) { return x * x; }),
+                0.,
+                std::plus{}
+            ),
+            std::ranges::fold_left(v, 0., std::plus{})
+        };
+    }
+};
+
 } // namespace Gem::Tests
 
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::Mixed)      // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::IntGauss)   // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::ManyGroups) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::BulkyLeaf)  // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::Mixed)       // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::IntGauss)    // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::ManyGroups)  // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::TwoCriteria) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::BulkyLeaf)   // NOLINT
 
 using Gem::Tests::ManyGroups;
 using Gem::Tests::Mixed;
@@ -1994,6 +2024,126 @@ TEST_CASE("An evaluation return carries the computed results to the live slot", 
     CHECK(server_item.is_processed());
     CHECK(server_item.getStoredResult(0).rawFitness() == worker_fitness); // the results arrived ...
     CHECK(valuesOf(server_item) == server_vals); // ... and nothing else moved
+}
+
+/******************************************************************************/
+namespace {
+/** @brief Checks that @p restored carries the results, status and vetoes of @p original */
+void checkTypedHalf(const GGenome &restored, const GGenome &original) {
+    CHECK(restored.is_processed());
+    REQUIRE(restored.getNStoredResults() == 2);
+    for(std::size_t i = 0; i < 2; ++i) {
+        CHECK(restored.getStoredResult(i).rawFitness() == original.getStoredResult(i).rawFitness());
+        CHECK(
+            restored.getStoredResult(i).transformedFitness() ==
+            original.getStoredResult(i).transformedFitness()
+        );
+    }
+    CHECK(restored.mayBePreProcessed() == original.mayBePreProcessed());
+    CHECK(restored.mayBePostProcessed() == original.mayBePostProcessed());
+}
+} // namespace
+
+/******************************************************************************/
+TEST_CASE(
+    "GGenome: results and vetoes survive the checkpoint form in both codecs",
+    "[flat][serialize][results]"
+) {
+    // compare() does not look at the results, so a round trip that compares equal says nothing
+    // about them: they are checked one by one.
+    using mode = Gem::Common::serializationMode;
+    Gem::Tests::TwoCriteria ind;
+    ind.randomInit(activityMode::ALLPARAMETERS);
+    ind.vetoPostProcessing(true);
+    ind.process();
+    REQUIRE(ind.is_processed());
+    REQUIRE(ind.getStoredResult(1).rawFitness() != ind.getStoredResult(0).rawFitness());
+
+    for(auto m : {mode::GEM_BINARY, mode::GEM_JSON}) {
+        Gem::Tests::TwoCriteria restored;
+        REQUIRE_NOTHROW(restored.fromString(ind.toString(m), m));
+        checkTypedHalf(restored, ind);
+        CHECK_NOTHROW(restored.compare(
+            ind,
+            Gem::Common::expectation::EQUALITY,
+            Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
+        ));
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("GGenome: the vetoes are part of the compared state", "[flat][compare]") {
+    Gem::Tests::TwoCriteria a;
+    auto b = a.clone<Gem::Tests::TwoCriteria>();
+    CHECK_NOTHROW(
+        b->compare(a, Gem::Common::expectation::EQUALITY, Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE)
+    );
+    b->vetoPreProcessing(true);
+    CHECK_THROWS(
+        b->compare(a, Gem::Common::expectation::EQUALITY, Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE)
+    );
+    b->vetoPreProcessing(false);
+    b->vetoPostProcessing(true);
+    CHECK_THROWS(
+        b->compare(a, Gem::Common::expectation::EQUALITY, Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE)
+    );
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "GGenome: a WORK frame and a whole-individual return carry results and vetoes",
+    "[flat][wire][results]"
+) {
+    // The wire form of the whole individual: a WORK frame to the worker, and the
+    // `evaluated_and_modified` return that ships the individual back and is applied to the slot.
+    namespace c2 = Gem::Courtier;
+    using mode = Gem::Common::serializationMode;
+
+    Gem::Tests::TwoCriteria server_item;
+    server_item.randomInit(activityMode::ALLPARAMETERS);
+    server_item.vetoPostProcessing(true);
+    server_item.mark_as_due_for_processing();
+
+    // Server -> worker
+    c2::GCommandContainerT<GGenome> work{
+        c2::GFrameKind::WORK,
+        server_item.clone<Gem::Tests::TwoCriteria>()
+    };
+    c2::GCommandContainerT<GGenome> received_work{c2::GFrameKind::NONE};
+    REQUIRE_NOTHROW(
+        c2::container_from_string(
+            c2::container_to_string(work, mode::GEM_BINARY),
+            received_work,
+            mode::GEM_BINARY
+        )
+    );
+    auto worker_item = received_work.releaseItem();
+    REQUIRE(worker_item != nullptr);
+    CHECK(worker_item->getNStoredResults() == 2);
+    CHECK_FALSE(worker_item->mayBePostProcessed());
+
+    // The worker evaluates and ships the whole individual back
+    worker_item->process();
+    REQUIRE(worker_item->is_processed());
+    const auto worker_copy = worker_item->clone<GGenome>();
+    c2::GCommandContainerT<GGenome> result{c2::GFrameKind::NONE};
+    result.reset(c2::GFrameKind::RESULT);
+    result.setTag(static_cast<std::uint32_t>(geneva_command::evaluated_and_modified));
+    result.setOutcome(worker_item->processingOutcome());
+    result.setItem(std::move(worker_item));
+    c2::GCommandContainerT<GGenome> received{c2::GFrameKind::NONE};
+    REQUIRE_NOTHROW(
+        c2::container_from_string(
+            c2::container_to_string(result, mode::GEM_BINARY),
+            received,
+            mode::GEM_BINARY
+        )
+    );
+    REQUIRE(received.item() != nullptr);
+
+    // Server: applied to the live slot
+    c2::GWireProtocolT<GGenome>::applyReturn(server_item, received.tag(), nullptr, received.item());
+    checkTypedHalf(server_item, *worker_copy);
 }
 
 /******************************************************************************/

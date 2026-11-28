@@ -509,7 +509,7 @@ GGenome::GGenome() = default;
  * @param n_fitness_criteria The number of fitness criteria this candidate evaluates to
  */
 GGenome::GGenome(const std::size_t n_fitness_criteria)
-  : stored_results_cnt_(n_fitness_criteria, individual_processing_result()) {
+  : typed_base(n_fitness_criteria) {
     /* nothing */
 }
 
@@ -520,11 +520,11 @@ GGenome::GGenome(const std::size_t n_fitness_criteria)
  * @param cp The genome to copy from (value channels and shared layout handle)
  */
 GGenome::GGenome(GGenome const &cp) {
-    // Every member -- the GProcessable base slice (copy-assigned via its descriptor), the plain members and
-    // the serialized-but-uncompared processors (deep-cloned) / shared policy / result store / OA scratch
-    // (deep-copied) -- is copied from the single localMembers_() declaration, the same machinery load_()
-    // uses, so this constructor cannot drift from the member list. The base classes default-construct; the
-    // GProcessable slice is then copy-assigned by g_load_members through its base-object descriptor.
+    // Every member -- the typed base slice (lifecycle, result store and deep-cloned processors, copy-assigned
+    // via its descriptor), the plain members, the shared policy and the OA scratch (deep-copied) -- is
+    // copied from the single localMembers_() declaration, the same machinery load_() uses, so this
+    // constructor cannot drift from the member list. The base classes default-construct; the typed base
+    // slice is then copy-assigned by g_load_members through its base-object descriptor.
     Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
 }
 
@@ -540,60 +540,6 @@ void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
         );
     }
     policy_ = std::move(policy);
-}
-
-/******************************************************************************/
-/**
- * @brief Resets every stored result to a default-constructed value.
- */
-void GGenome::clear_stored_results_vec() {
-    // Cannot use range-based for here, as the value type might be a proxy (kept for parity with the
-    // historical processing container).
-    for(auto it = stored_results_cnt_.begin(); it != stored_results_cnt_.end(); ++it) {
-        *it = individual_processing_result();
-    }
-}
-
-/******************************************************************************/
-/**
- * @brief Sets the vector of stored results to a given collection and marks the candidate PROCESSED.
- * @param result_cnt The new result vector (size must match the configured number of stored results)
- * @return The first stored result after the assignment
- */
-individual_processing_result
-GGenome::markAsProcessedWith(std::vector<individual_processing_result> const &result_cnt) {
-    checkThat(
-        result_cnt.size() == stored_results_cnt_.size(),
-        "Vector dimensions do not fit: ",
-        result_cnt.size(),
-        " / ",
-        stored_results_cnt_.size()
-    );
-
-    stored_results_cnt_ = result_cnt;
-    stored_error_descriptions_.clear();
-    // Mark as processed; a begun processing is over
-    this->assignStatus_(Gem::Courtier::processingStatus::PROCESSED);
-
-    return this->stored_results_cnt_.at(0);
-}
-
-/******************************************************************************/
-/**
- * @brief Read-only retrieval of a stored result. Throws if the PROCESSED flag is not set.
- * @param id The position of the stored result to return
- * @return The stored result at position id
- */
-individual_processing_result GGenome::getStoredResult(const std::size_t id) const {
-    if(not this->is_processed()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Tried to" << '\n'
-            << "retrieve stored result while the PROCESSED flag was not set" << '\n'
-        );
-    }
-
-    return stored_results_cnt_.at(id);
 }
 
 /******************************************************************************/
@@ -650,7 +596,7 @@ individual_processing_result GGenome::processWith_(
     );
 
     // This part of the code is only reached on success (the lifecycle throws on any error)
-    return this->stored_results_cnt_.at(0);
+    return this->getStoredResults().at(0);
 }
 
 /******************************************************************************/
@@ -679,7 +625,7 @@ individual_processing_result GGenome::completeProcessing(
     );
 
     // This part of the code is only reached on success (the lifecycle throws on any error)
-    return this->stored_results_cnt_.at(0);
+    return this->getStoredResults().at(0);
 }
 
 /******************************************************************************/
@@ -1050,26 +996,6 @@ std::vector<double> GGenome::transformed_fitness_vec_() const {
 
 /******************************************************************************/
 /**
- * @brief Runs the registered pre-processor (if allowed) on this candidate.
- */
-void GGenome::preProcess_() {
-    if(this->mayBePreProcessed() && pre_processor_ptr_) {
-        (*pre_processor_ptr_)(*this);
-    }
-}
-
-/******************************************************************************/
-/**
- * @brief Runs the registered post-processor (if allowed) on this candidate.
- */
-void GGenome::postProcess_() {
-    if(this->mayBePostProcessed() && post_processor_ptr_) {
-        (*post_processor_ptr_)(*this);
-    }
-}
-
-/******************************************************************************/
-/**
  * @brief Sets every raw fitness to raw_value and every transformed fitness to transformed_value.
  * @param raw_value The raw value
  * @param transformed_value The transformed value
@@ -1209,8 +1135,9 @@ void GGenome::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
  */
 void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
     // The non-generic processing lifecycle (status / errors / timing / routing / correlation), keeping our
-    // own stable lineage id (detail::LineageId's copy-assignment keeps the target's value).
-    Gem::Courtier::GProcessable::absorbResultsFrom_(src);
+    // own stable lineage id (detail::LineageId's copy-assignment keeps the target's value), and the result
+    // store: the typed base absorbs both.
+    typed_base::absorbResultsFrom_(src);
 
     const auto *p_load = dynamic_cast<const GGenome *>(&src);
     if(p_load == nullptr) {
@@ -1218,12 +1145,9 @@ void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
     }
 
     // An `evaluation` return carries exactly the two evaluation OUTPUTS a worker computes: the result store
-    // and the feasibility (validity) level. Everything else the server already holds correctly and keeps:
-    // the genome and OA scratch (kept by not re-copying them), and the config veto flags / assigned
-    // iteration (unchanged by processing, so identical on both sides). Expressed through the public
-    // accessors, this absorb is a fixed, semantic set independent of the member layout -- so the folded
-    // localMembers_() (which now carries the whole member set) does not affect it.
-    this->setStoredResults(p_load->getStoredResults());
+    // (taken by the base above) and the feasibility (validity) level. Everything else the server already
+    // holds correctly and keeps: the genome and OA scratch (kept by not re-copying them), and the config
+    // veto flags / assigned iteration (unchanged by processing, so identical on both sides).
     this->setValidityLevel(p_load->getValidityLevel());
 }
 

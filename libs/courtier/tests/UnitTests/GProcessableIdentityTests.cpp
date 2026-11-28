@@ -30,11 +30,110 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <sstream>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <vector>
+
+#include <boost/json.hpp>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
+#include "common/GSerializableFunctionObjectT.hpp"
+#include "courtier/GProcessingContainerT.hpp"
+#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (the post-processor travels by pointer)
 #include "weft/GBinaryArchive.hpp" // Gem::Weft::GBinary[IO]Archive
+#include "weft/GJsonArchive.hpp"   // Gem::Weft::GJson[IO]Archive
 
 using namespace Gem::Courtier;
+
+namespace Gem::Tests {
+
+/******************************************************************************/
+/** @brief A work item with two results, set by its processing. */
+class TwoResultItem final : public GProcessingContainerT<TwoResultItem, double> {
+    ///////////////////////////////////////////////////////////////////////
+    friend struct Gem::Weft::access;
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
+        Gem::Common::archive_named_base<GProcessingContainerT<TwoResultItem, double>>(
+            ar,
+            "GProcessingContainerT_TwoResultItem",
+            *this
+        );
+    }
+    ///////////////////////////////////////////////////////////////////////
+
+public:
+    /** @brief Two result slots; due for processing */
+    TwoResultItem()
+      : GProcessingContainerT<TwoResultItem, double>(2) {
+        this->mark_as_due_for_processing();
+    }
+
+private:
+    void process_([[maybe_unused]] const std::vector<double> &res_vec) final {
+        this->registerResult(0, 1.5);
+        this->registerResult(1, -2.25);
+    }
+};
+
+/******************************************************************************/
+/** @brief A post-processor that does nothing; it exists to travel with the item. */
+class IdlePostProcessor final
+  : public Gem::Common::GReflectiveInterfaceT<
+        IdlePostProcessor,
+        Gem::Common::GSerializableFunctionObjectT<TwoResultItem>> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+public:
+    /** @brief The class name, consumed by the generated name_() and compare token. */
+    static constexpr std::string_view class_name = "IdlePostProcessor";
+    IdlePostProcessor() = default;
+
+protected:
+    /** @brief No members of its own @return An empty tuple */
+    template <typename self_type>
+    auto localMembers_(this self_type & /*self*/) {
+        return std::make_tuple();
+    }
+
+    bool process_(TwoResultItem & /*p*/) override {
+        return true;
+    }
+};
+
+} // namespace Gem::Tests
+
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::IdlePostProcessor) // NOLINT
+
+namespace {
+
+/******************************************************************************/
+/** @brief Finds the object stored under @p key anywhere in @p v, or nullptr. */
+const boost::json::object *findObjectUnder(const boost::json::value &v, std::string_view key) {
+    if(const auto *o = v.if_object(); o != nullptr) {
+        for(const auto &[k, sub] : *o) {
+            if(k == key && sub.is_object()) {
+                return &sub.as_object();
+            }
+            if(const auto *found = findObjectUnder(sub, key); found != nullptr) {
+                return found;
+            }
+        }
+    }
+    else if(const auto *a = v.if_array(); a != nullptr) {
+        for(const auto &sub : *a) {
+            if(const auto *found = findObjectUnder(sub, key); found != nullptr) {
+                return found;
+            }
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
 
 /******************************************************************************/
 /**
@@ -140,4 +239,69 @@ TEST_CASE(
     // The submitter sets the mark again.
     a.setSubstitutable(true);
     CHECK(a.isSubstitutable());
+}
+
+/******************************************************************************/
+/**
+ * The typed half of a work item (GTypedProcessableT) survives a serialized round trip in both codecs:
+ * the results, the processing status, both vetoes and the registered post-processor. The JSON form
+ * keeps the typed half as one nested object below the item's own base tag.
+ */
+TEST_CASE(
+    "GTypedProcessableT: the results and vetoes and the post-processor survive both codecs",
+    "[proc][serialize]"
+) {
+    using Gem::Tests::IdlePostProcessor;
+    using Gem::Tests::TwoResultItem;
+
+    TwoResultItem a;
+    a.registerPostProcessor(std::make_shared<IdlePostProcessor>());
+    a.vetoPostProcessing(true);
+    (void)a.process();
+    REQUIRE(a.is_processed());
+    REQUIRE(a.getStoredResult(0) == 1.5);
+    REQUIRE(a.getStoredResult(1) == -2.25);
+
+    const auto check = [&a](const TwoResultItem &restored) {
+        CHECK(restored.is_processed());
+        CHECK(restored.getNStoredResults() == 2);
+        CHECK(restored.getStoredResult(0) == a.getStoredResult(0));
+        CHECK(restored.getStoredResult(1) == a.getStoredResult(1));
+        CHECK(restored.mayBePreProcessed());
+        CHECK_FALSE(restored.mayBePostProcessed());
+        REQUIRE(restored.postProcessor() != nullptr);
+        CHECK(restored.postProcessor() != a.postProcessor()); // its own copy
+    };
+
+    SECTION("binary") {
+        Gem::Weft::GBinaryOArchive oa;
+        oa &Gem::Weft::make_nvp("item", a);
+        TwoResultItem restored;
+        Gem::Weft::GBinaryIArchive ia(oa.str());
+        ia &Gem::Weft::make_nvp("item", restored);
+        check(restored);
+    }
+
+    SECTION("JSON") {
+        Gem::Weft::GJsonOArchive oa;
+        oa &Gem::Weft::make_nvp("item", a);
+        const std::string text = oa.str();
+        TwoResultItem restored;
+        Gem::Weft::GJsonIArchive ia(text);
+        ia &Gem::Weft::make_nvp("item", restored);
+        check(restored);
+
+        // The nesting: the item's base tag holds the typed half, which holds the lifecycle base and
+        // the result store; nothing of the typed half sits beside it.
+        const boost::json::value root = boost::json::parse(text);
+        const auto *item_base = findObjectUnder(root, "GProcessingContainerT_TwoResultItem");
+        REQUIRE(item_base != nullptr);
+        CHECK_FALSE(item_base->contains("stored_results_cnt_"));
+        REQUIRE(item_base->contains("GTypedProcessableT"));
+        const auto &typed_half = item_base->at("GTypedProcessableT").as_object();
+        CHECK(typed_half.contains("GProcessable"));
+        CHECK(typed_half.contains("stored_results_cnt_"));
+        CHECK(typed_half.contains("pre_processing_disabled_"));
+        CHECK(typed_half.contains("post_processor_ptr_"));
+    }
 }

@@ -1278,6 +1278,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `init()` does what every start needs. No algorithm asks whether its run was resumed, so an
   algorithm a module adds keeps its state across a resume by the same rule: what carries a run
   is in the member list, what a new run starts with is built in the hook.
+- **The result store of a work item exists once: courtier's `GTypedProcessableT`**
+  (`courtier/GTypedProcessableT.hpp`). It derives `GProcessable` and holds what depends on the
+  item's types: the stored results, the pre-/post-processors and their vetoes, with their
+  accessors (`getStoredResult()`, `getStoredResults()`, `setNStoredResults()`, ...).
+  `GProcessingContainerT` and `GGenome` both derive it and keep only their own `process()`; a
+  work item with a processing of its own derives it instead of `GProcessable`. These members
+  are serialized one level deeper, inside a `GTypedProcessableT` object (their names stay), so
+  checkpoints and archives of individuals and work items written before do not load.
 
 ## 9. Recording: monitors write streams
 
