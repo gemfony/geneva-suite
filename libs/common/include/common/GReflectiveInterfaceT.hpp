@@ -303,14 +303,9 @@ private:
             "class_name"
         );
         if constexpr(!std::same_as<parent_type, Gem::Common::GCommonInterfaceT<Root>>) {
-            // The parent_type slice is taken from the *concrete* derived_type reference, so what crosses the
-            // archive is exactly what a hand-written archive_named_base<parent_type>(ar, "gemfonyParent",
-            // *this) inside derived_type would write -- the codec narrows to the parent_type sub-object itself.
-            Gem::Common::archive_named_base<parent_type>(
-                ar,
-                "gemfonyParent",
-                static_cast<derived_type &>(*this)
-            );
+            // parent_type is the direct base of this layer, so its slice is reached from *this; the
+            // codec narrows to the parent_type sub-object itself.
+            Gem::Common::archive_named_base<parent_type>(ar, "gemfonyParent", *this);
         }
         Gem::Common::serialize_members(
             ar,
