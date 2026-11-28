@@ -1256,6 +1256,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   pause and the MQTT listener's pause use it. *Migration* (source-breaking):
   `Gem::Courtier::checkPollPauses(min, max)` is removed; call
   `Gem::Common::Concurrency::GBackoff::check(min, max)`.
+- **common: one mutable process-global slot, `GMutableCellT<T>`**
+  (`common/concurrency/GMutableCellT.hpp`, `Gem::Common::Concurrency`): `get()`, `set()`,
+  `getOrSet(factory)` and `clear()` under one mutex, for a handle that is empty by default (a
+  `std::shared_ptr`, a `std::optional`; concept `NullableHandle`). It is the third store shape
+  beside `GProviderStoreT` and `GLoadOnceCellT`. courtier's `GConsumerRegistryT` and geneva's
+  `GFaultInjectorRegistry` hold their object in it (their interfaces are unchanged); the fault
+  injector's registry is now safe to use from any thread.
 
 ## 8. Checkpointing
 

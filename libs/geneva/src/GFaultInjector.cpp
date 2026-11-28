@@ -29,7 +29,10 @@
 
 #include "geneva/GFaultInjector.hpp"
 
+#include <memory>
 #include <utility>
+
+#include "common/concurrency/GMutableCellT.hpp"
 
 namespace Gem::Geneva {
 
@@ -37,23 +40,24 @@ namespace {
 /** @brief The single process-global injector. Owned here; handed out non-owning via get().
  *  Process-wide, because an individual's process() consults it on whatever thread evaluates the
  *  individual, where nothing can be handed in. */
-std::unique_ptr<GFaultInjector>
+Gem::Common::Concurrency::GMutableCellT<std::shared_ptr<GFaultInjector>>
     g_fault_injector; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace
 
 /******************************************************************************/
 void GFaultInjectorRegistry::set(std::unique_ptr<GFaultInjector> injector) {
-    g_fault_injector = std::move(injector);
+    g_fault_injector.set(std::move(injector));
 }
 
 /******************************************************************************/
 GFaultInjector *GFaultInjectorRegistry::get() noexcept {
-    return g_fault_injector.get();
+    // The cell keeps the injector alive; the raw pointer is valid until the next set() or clear()
+    return g_fault_injector.get().get();
 }
 
 /******************************************************************************/
 void GFaultInjectorRegistry::clear() noexcept {
-    g_fault_injector.reset();
+    g_fault_injector.clear();
 }
 
 /******************************************************************************/

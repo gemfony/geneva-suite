@@ -34,10 +34,11 @@
 // Standard headers
 #include <functional>
 #include <memory>
-#include <mutex>
+#include <utility>
 
 // Geneva headers
 #include "common/GSingletonT.hpp"
+#include "common/concurrency/GMutableCellT.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 
 namespace Gem::Courtier {
@@ -57,8 +58,8 @@ namespace Gem::Courtier {
  * parallel does so on a thread pool that is NOT a consumer.
  *
  * The single instance is handed out via GSingletonT (it outlives ordinary statics and is reachable
- * concurrently). All access is mutex-guarded, so concurrent submitters race-freely converge on the
- * one consumer. It is CLEARABLE (clear) so unit tests can start from a known-empty state.
+ * concurrently). The consumer lives in a GMutableCellT, so concurrent submitters race-freely converge
+ * on the one consumer. It is CLEARABLE (clear) so unit tests can start from a known-empty state.
  *
  * @tparam processable_type The work-item type the consumer handles
  */
@@ -81,8 +82,7 @@ public:
     /** @brief The process's single consumer, or nullptr if none has been established yet.
      *  @return The registered consumer, or nullptr */
     consumer_ptr consumer() {
-        const std::scoped_lock lk(mtx_);
-        return consumer_;
+        return consumer_.get();
     }
 
     /***************************************************************************/
@@ -90,18 +90,13 @@ public:
      * @brief Returns the process consumer, building and registering one via @p factory if none exists
      * yet. Idempotent under concurrency: only the first caller runs the factory; later callers (and
      * concurrent ones) get the same consumer, so a process has at most one. The factory runs under the
-     * lock (consumer construction is cheap and one-shot).
+     * cell's lock (consumer construction is cheap and one-shot).
      *
      * @param factory Builds a ready consumer when none is present
      * @return The process consumer (the pre-existing one, or the freshly built+registered one)
      */
     consumer_ptr ensureConsumer(const std::function<consumer_ptr()> &factory) {
-        const std::scoped_lock lk(mtx_);
-        if(consumer_) {
-            return consumer_;
-        }
-        consumer_ = factory();
-        return consumer_;
+        return consumer_.getOrSet(factory);
     }
 
     /***************************************************************************/
@@ -109,21 +104,19 @@ public:
      *  (a GPU consumer) the user supplies.
      *  @param c The consumer to register as the process's single consumer */
     void setConsumer(consumer_ptr c) {
-        const std::scoped_lock lk(mtx_);
-        consumer_ = std::move(c);
+        consumer_.set(std::move(c));
     }
 
     /***************************************************************************/
     /** @brief Drops the registered consumer, returning the holder to its empty state. Primarily for
      *  tests (start each from a known-empty state) and explicit teardown. */
     void clear() {
-        const std::scoped_lock lk(mtx_);
-        consumer_.reset();
+        consumer_.clear();
     }
 
 private:
-    std::mutex mtx_;        ///< Guards the single consumer
-    consumer_ptr consumer_; ///< The process's single consumer (null until established)
+    Gem::Common::Concurrency::GMutableCellT<consumer_ptr>
+        consumer_; ///< The process's single consumer (null until established)
 };
 
 /******************************************************************************/

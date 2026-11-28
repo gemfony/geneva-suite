@@ -116,13 +116,16 @@ public:
  * beside the interface whose storeWitness() names it; common/GProviderStoreT.hpp is the header
  * its users include.
  *
- * @par The two-store rule (binding)
- * There are exactly two store shapes in @c common/, and any new "registry" or "global constant" must be an
- * instantiation of one of them, never a hand-rolled third:
- *  - @c GProviderStoreT<T> (this) -- a mutable, keyed, iterable map of named providers; and
- *  - @c Gem::Common::Concurrency::GLoadOnceCellT<T> -- one load-once-then-immutable payload.
- * Growing a bespoke registry (a table + switch, an ad-hoc mutex + map) or a bespoke load-once constant (a
- * hand-rolled @c once_flag + @c atomic) instead of these is an Inv-2 violation. The keyed shape is the
+ * @par The three-store rule (binding)
+ * There are exactly three store shapes in @c common/, and any new "registry", "global constant" or
+ * process-global slot must be an instantiation of one of them, never a hand-rolled fourth:
+ *  - @c GProviderStoreT<T> (this) -- a mutable, keyed, iterable map of named providers;
+ *  - @c Gem::Common::Concurrency::GLoadOnceCellT<T> -- one load-once-then-immutable payload; and
+ *  - @c Gem::Common::Concurrency::GMutableCellT<T> -- one mutable slot that may be set, replaced and
+ *    cleared at any time.
+ * Growing a bespoke registry (a table + switch, an ad-hoc mutex + map), a bespoke load-once constant (a
+ * hand-rolled @c once_flag + @c atomic) or a bespoke global slot (a mutex + pointer) instead of these is an
+ * Inv-2 violation. The keyed shape is the
  * KeyedStore concept (@c common/concurrency/GStoreCommon.hpp), which @c GGlobalOptionsT static_asserts.
  *
  * @tparam T The interface type the registered providers hand out (e.g. an optimization-algorithm base)
