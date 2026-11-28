@@ -235,15 +235,18 @@ void networkData::compare(
 ) const {
     Gem::Common::GToken token("networkData", e, limit);
 
-    // Compare our local data
-    Gem::Common::compare_t(
-        Gem::Common::getIdentity(data_.size(), cp.data_.size(), "data_.size()", "cp.data_.size()"),
-        token
-    );
+    // The two entries localMembers_() leaves out of the comparison: the geometry and the number
+    // of training sets ...
     Gem::Common::compare_t(
         Gem::Common::getIdentity(this->data_cnt_, cp.data_cnt_, "this->data_cnt_", "cp.data_cnt_"),
         token
     );
+    Gem::Common::compare_t(
+        Gem::Common::getIdentity(data_.size(), cp.data_.size(), "data_.size()", "cp.data_.size()"),
+        token
+    );
+    // ... and the members it compares
+    Gem::Common::g_compare_members(localMembers_(), cp.localMembers_(), token);
 
     // React on deviations from the expectation
     token.evaluate();

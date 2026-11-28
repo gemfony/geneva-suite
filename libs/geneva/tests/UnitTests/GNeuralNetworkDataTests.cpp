@@ -44,6 +44,7 @@
 
 #include "GNeuralNetworkTestData.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GExpectationChecksT.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
@@ -191,6 +192,71 @@ TEST_CASE(
         ia &Gem::Weft::make_nvp("nd", loaded);
         verify(loaded);
     }
+}
+
+// compare() checked the geometry and the number of training-set slots only: two networkData with
+// different initialization ranges compared equal, although the range is serialized. compare() and
+// serialize() now take their members from one list, localMembers_().
+TEST_CASE("networkData: compare covers what is serialized", "[individuals][nn]") {
+    using Gem::Common::expectation;
+    const networkData n_d = makeSampleData();
+    const networkData copy(n_d);
+    CHECK_NOTHROW(n_d.compare(copy, expectation::EQUALITY, 0.));
+    CHECK_THROWS_AS(
+        n_d.compare(copy, expectation::INEQUALITY, 0.),
+        Gem::Common::g_expectation_violation
+    );
+
+    networkData other_range(n_d);
+    other_range.setInitRange({{-1., 1.}, {-3., 3.}});
+    CHECK_THROWS_AS(
+        n_d.compare(other_range, expectation::EQUALITY, 0.),
+        Gem::Common::g_expectation_violation
+    );
+    CHECK_NOTHROW(n_d.compare(other_range, expectation::INEQUALITY, 0.));
+
+    networkData other_geometry(n_d);
+    other_geometry.push_back(1);
+    CHECK_THROWS_AS(
+        n_d.compare(other_geometry, expectation::EQUALITY, 0.),
+        Gem::Common::g_expectation_violation
+    );
+}
+
+// The archive of networkData is that of the hand-written serialize() it replaced: the same tags in
+// the same order (the binary archive is byte-identical as well), so training-data files written
+// before still load.
+TEST_CASE("networkData: the archive keeps its tags and order", "[individuals][nn][garchive]") {
+    networkData n_d(1);
+    n_d.push_back(1);
+    n_d.push_back(1);
+    auto t_s = std::make_shared<trainingSet>(1, 1);
+    t_s->Input[0] = 0.5;
+    t_s->Output[0] = 1.;
+    n_d.addTrainingSet(t_s, 0);
+    n_d.setInitRange({{0., 1.}});
+
+    Gem::Weft::GJsonOArchive oa;
+    oa &Gem::Weft::make_nvp("nd", n_d);
+    CHECK(
+        oa.str() ==
+        R"({"GStdSimpleVectorInterfaceT_size_t":{"data_cnt_":[1,1]},"init_range_":[["0","1"]],)"
+        R"("data_":[{"present":true,"value":{"nInputNodes":1,"nOutputNodes":1,"Input":["0.5"],)"
+        R"("Output":["1"]}}]})"
+    );
+
+    // Both codecs bring back what compare() checks
+    networkData from_json(0);
+    Gem::Weft::GJsonIArchive ia(oa.str());
+    ia &Gem::Weft::make_nvp("nd", from_json);
+    CHECK_NOTHROW(n_d.compare(from_json, Gem::Common::expectation::EQUALITY, 0.));
+
+    Gem::Weft::GBinaryOArchive boa;
+    boa &Gem::Weft::make_nvp("nd", n_d);
+    networkData from_binary(0);
+    Gem::Weft::GBinaryIArchive bia(boa.str());
+    bia &Gem::Weft::make_nvp("nd", from_binary);
+    CHECK_NOTHROW(n_d.compare(from_binary, Gem::Common::expectation::EQUALITY, 0.));
 }
 
 // The 2-d hyper-sphere generator set the range of its data point by point, to +-(the radius of the

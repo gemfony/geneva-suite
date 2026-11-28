@@ -59,6 +59,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GGlobalOptionsT.hpp"
 #include "common/GLogger.hpp"
+#include "common/GMemberReflectionT.hpp"
 #include "common/GSingletonT.hpp"
 #include "dietrich/plotting/GPlotDesigner.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -155,20 +156,35 @@ class networkData : public Gem::Common::GPodContainerT<std::size_t> {
     /////////////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
 
-    // A single, archive-generic serialize(): the data_ vector of trainingSet
-    // pointers is serialized directly, so the container carries its own element
-    // count and each pointer is (de)serialized element-wise -- no make_array, no
-    // separate array_size_ field, no manual overflow guard (this is a local, trusted
-    // training-data file that never crosses the wire), and no split.
+    /**
+     * @brief The members serialize() writes and compare() checks, in archive order.
+     *
+     * Two entries are not compared through the list, and compare() checks them itself: the
+     * geometry (the GPodContainerT base, compared by its entries) and the training sets (compared
+     * by their number only: a pointer to a trainingSet, which has no Gemfony common interface,
+     * would be compared by its address).
+     *
+     * @param self This object (deduced as const or non-const)
+     * @return The tuple of member descriptors
+     */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::make_base_object_member<Gem::Common::GPodContainerT<std::size_t>>(
+                "GStdSimpleVectorInterfaceT_size_t",
+                self
+            ),
+            Gem::Common::make_member("init_range_", self.init_range_),
+            Gem::Common::make_uncompared_member("data_", self.data_)
+        );
+    }
+
+    // serialize() and compare() take their members from one list, localMembers_(). The data_
+    // vector of trainingSet pointers carries its own element count, and each pointer is
+    // (de)serialized element-wise (a local, trusted training-data file that never crosses the wire).
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<Gem::Common::GPodContainerT<std::size_t>>(
-            ar,
-            "GStdSimpleVectorInterfaceT_size_t",
-            *this
-        );
-        Gem::Common::archive_named(ar, "init_range_", init_range_);
-        Gem::Common::archive_named(ar, "data_", data_);
+        Gem::Common::serialize_members(ar, localMembers_());
     }
 
     /////////////////////////////////////////////////////////////////////////////
