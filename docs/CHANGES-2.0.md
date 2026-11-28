@@ -602,10 +602,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   member, `subject`, last: for a consumer, the item type its provider distributes
   (`typeid(...).name()`, written by `consumerManifest<>`); a hand-written entry of any other kind
   leaves it out (null). A consumer contribution without a subject, or for another item type, is
-  refused before anything of the module is called; one whose provider's `getMnemonic()` is not the
-  mnemonic of its manifest entry is refused too. No contribution of a module is taken before all
+  refused before anything of the module is called. No contribution of a module is taken before all
   of them have been checked (a factory entry point, a kind this program serves, the item type of a
-  consumer), so a module refused for one of these registers nothing.
+  consumer, a name that is taken), so a module refused for one of these registers nothing.
+  The kinds whose contributions join a store under a name -- consumers, algorithms, GPU
+  marshallers -- share one handler, `Gem::Common::storeContributionHandler()`, and with it two
+  more checks: the provider's `getMnemonic()` must be the name of its manifest entry, and its
+  `storeWitness()` must be the program's store (a program that loads modules is linked with
+  exported symbols). For a module author this means: **`oaManifest<Factory, Name>()` states the
+  algorithm's mnemonic as `Name`** (example 20: `"rsearch"`), no longer a free display name. The
+  four author helpers share `Gem::Common::singleContributionManifest()`. A consumer provider's
+  `catalogWitness()` is now `storeWitness()`, which `GProviderT` has as well;
+  `GProviderStoreT<T, provider_type>` takes the provider's interface as an optional second
+  parameter, and courtier's consumer catalogue is one. Module ABI version 7.
   The loader is `common/GModuleLoader.hpp`, which takes one handler per kind of contribution; Geneva
   uses it through `Gem::Geneva::loadModule()`.
 - **Contribution kinds are names with the prefix of their library**: `"geneva.individual"`,
@@ -617,9 +626,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (example 21). Module ABI version 6.
 - **An optimization-algorithm factory is now itself the provider the algorithm store holds.**
   `GOAFactoryT` implements `Gem::Common::GProviderT` directly, so the wrapper `GOAFactoryProviderT`
-  is gone, and a factory registers through one function,
-  `Gem::Geneva::registerOptimizationAlgorithm()` — the same one whether the algorithm is built in
-  (via `GInitializerT`) or loaded from a module (via `oaManifest<>` and the module loader).
+  is gone, and a factory joins the store the same way, under its own mnemonic, whether the
+  algorithm is built in (`Gem::Geneva::registerOptimizationAlgorithm()`, via `GInitializerT`) or
+  loaded from a module (via `oaManifest<>` and the module loader).
   Consequences for existing code: the per-algorithm factory types and their headers
   (`GEvolutionaryAlgorithmFactory`, `GSwarmAlgorithmFactory`, … and `geneva/oa/G*Factory.hpp`) are
   **gone**. For every algorithm but one the factory added nothing to the scaffold, so the factory

@@ -77,7 +77,7 @@ using GMarshallerProviderPtr = std::shared_ptr<Gem::Courtier::GPU::GGPUMarshalle
  * Like an OA (and unlike a claim-once individual), a marshaller is resolved by device target against a shared
  * store, so the contribution's factory thunk hands back a fully-built @c GGPUMarshallerProviderT (as a
  * @c GMarshallerProviderPtr on the heap, the plain-C @c void* boundary); the loader moves it out and
- * @c setOnce-registers it into @c marshallerProviderStore() under its device target. Registering a device
+ * registers it into @c marshallerProviderStore() under its device target. Registering a device
  * target a compiled-in marshaller (or another module) already holds is a hard error -- one problem per
  * process means at most one marshaller per target.
  *

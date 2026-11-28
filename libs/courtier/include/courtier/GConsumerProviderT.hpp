@@ -46,14 +46,12 @@
 #include <boost/core/demangle.hpp>
 
 // Geneva header files go here
+#include "common/GChecks.hpp"
 #include "common/GCommandLineParser.hpp"
-#include "common/GErrorStreamer.hpp"
-#include "common/GExceptions.hpp"
-#include "common/GGlobalOptionsT.hpp"
 #include "common/GModuleLoader.hpp"
 #include "common/GModuleManifest.hpp"
 #include "common/GParserBuilder.hpp"
-#include "common/GSingletonT.hpp"
+#include "common/GProviderStoreT.hpp"
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GConsumerPlugin.hpp"
@@ -149,10 +147,11 @@ public:
     /**
      * @brief The catalogue of this item type as the provider's own code sees it. A module that was
      * not linked into the program's instances (the program lacks exported symbols, CMake
-     * ENABLE_EXPORTS) sees another one; the module's handler refuses it.
+     * ENABLE_EXPORTS) sees another one; the module's handler refuses it
+     * (Gem::Common::storeContributionHandler()).
      * @return The address of the catalogue
      */
-    [[nodiscard]] virtual const void *catalogWitness() const;
+    [[nodiscard]] virtual const void *storeWitness() const;
 };
 
 /******************************************************************************/
@@ -167,7 +166,7 @@ using GConsumerProviderPtrT = std::shared_ptr<GConsumerProviderT<processable_typ
  */
 template <ProcessableItem processable_type>
 using GConsumerCatalogT =
-    Gem::Common::GSingletonT<Gem::Common::GGlobalOptionsT<GConsumerProviderPtrT<processable_type>>>;
+    Gem::Common::GProviderStoreT<processable_type, GConsumerProviderT<processable_type>>;
 
 /** @brief The catalogue of consumer providers of @p processable_type @return It (never null) */
 template <ProcessableItem processable_type>
@@ -176,7 +175,7 @@ template <ProcessableItem processable_type>
 }
 
 template <ProcessableItem processable_type>
-const void *GConsumerProviderT<processable_type>::catalogWitness() const {
+const void *GConsumerProviderT<processable_type>::storeWitness() const {
     return consumerCatalog<processable_type>().get();
 }
 
@@ -285,73 +284,32 @@ private:
 // Declared in courtier/GConsumerPlugin.hpp
 template <ProcessableItem processable_type>
 Gem::Common::GContributionHandler consumerContributionHandler() {
-    auto refuse = [](const Gem::Common::GContributionContext &context, const std::string &why) {
-        return Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "The module " << context.description << " " << why << '\n'
+    auto handler = Gem::Common::storeContributionHandler<GConsumerProviderPtrT<processable_type>>(
+        CONSUMER_CONTRIBUTION_KIND,
+        "consumer",
+        consumerCatalog<processable_type>()
+    );
+    // The item type first: the store's check may not look at a contribution for another one
+    handler.check = [store_check = std::move(handler.check)](
+                        const GemContribution &contribution,
+                        const Gem::Common::GContributionContext &context
+                    ) {
+        const char *expected = typeid(processable_type).name();
+        Gem::Common::checkThat(
+            contribution.subject != nullptr && std::string_view(contribution.subject) == expected,
+            "The module ",
+            context.description,
+            " contributes a consumer for ",
+            contribution.subject == nullptr
+                ? std::string("no item type (its subject is null)")
+                : "the item type " + boost::core::demangle(contribution.subject),
+            ", but this program distributes ",
+            boost::core::demangle(expected),
+            "."
         );
+        store_check(contribution, context);
     };
-    return {
-        .kind = CONSUMER_CONTRIBUTION_KIND,
-        .noun = "consumer",
-        .check =
-            [refuse](
-                const GemContribution &contribution,
-                const Gem::Common::GContributionContext &context
-            ) {
-                const char *expected = typeid(processable_type).name();
-                if(contribution.subject != nullptr &&
-                   std::string_view(contribution.subject) == expected) {
-                    return;
-                }
-                throw refuse(
-                    context,
-                    "contributes a consumer for " +
-                        (contribution.subject == nullptr
-                             ? std::string("no item type (its subject is null)")
-                             : "the item type " + boost::core::demangle(contribution.subject)) +
-                        ", but this program distributes " + boost::core::demangle(expected) + "."
-                );
-            },
-        .take =
-            [refuse](
-                const GemContribution &contribution,
-                const Gem::Common::GContributionContext &context
-            ) {
-                auto provider =
-                    Gem::Common::takeContribution<GConsumerProviderPtrT<processable_type>>(
-                        contribution,
-                        context,
-                        "consumer"
-                    );
-                const std::string mnemonic = provider->getMnemonic();
-                const std::string_view stated =
-                    contribution.name_or_mnemonic != nullptr ? contribution.name_or_mnemonic : "";
-                if(mnemonic != stated) {
-                    throw refuse(
-                        context,
-                        "contributes a consumer under the mnemonic '" + std::string(stated) +
-                            "', but its provider calls itself '" + mnemonic + "'."
-                    );
-                }
-                auto catalog = consumerCatalog<processable_type>();
-                if(provider->catalogWitness() != catalog.get()) {
-                    throw refuse(
-                        context,
-                        "does not share this program's consumer catalogue: a program that loads "
-                        "consumer modules must be linked with exported symbols (CMake: "
-                        "ENABLE_EXPORTS ON)."
-                    );
-                }
-                if(not catalog->setOnce(mnemonic, provider)) {
-                    throw refuse(
-                        context,
-                        "contributes the consumer '" + mnemonic +
-                            "', which another module has contributed already."
-                    );
-                }
-            }
-    };
+    return handler;
 }
 
 /******************************************************************************/

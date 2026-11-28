@@ -79,6 +79,6 @@ extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::oaManifest<
         Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmFactoryT<
             Gem::Geneva::OptimizationAlgorithms::GRandomSearch>,
-        "GRandomSearch">();
+        "rsearch">();
 }
 //! [modules-oa-glue#2]

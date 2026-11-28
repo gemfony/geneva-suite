@@ -68,7 +68,8 @@
  * interface of the provider the payload points at, or a type its functions take). Also when
  * state that a module and its host must share moves from the module into a library of the
  * collection: an older module would keep its own copy next to the library's (version 5: the MPI
- * module's environment moved into libgemfony-courtier-mpi; version 6: kinds became names). Adding a
+ * module's environment moved into libgemfony-courtier-mpi; version 6: kinds became names; version
+ * 7: a provider tells the store it sees, storeWitness()). Adding a
  * NEW kind does not require a bump -- an older program already refuses a kind it does not accept.
  * Before 2.0 bumping is
  * free (every module is rebuilt anyway); afterwards a bump is a major-release event, so the counter
@@ -96,7 +97,7 @@
  */
 // A macro, not an enum: it is part of the plain-C contract of this header.
 // NOLINTNEXTLINE(modernize-macro-to-enum)
-#define GEM_MODULE_ABI_VERSION 6u
+#define GEM_MODULE_ABI_VERSION 7u
 
 /* Two-level stringization, and the Geneva version as a "MAJOR.MINOR.PATCH[-PRERELEASE]" string literal
  * (a module's own version string when it is a Geneva-shipped module). GEM_VERSION_PRERELEASE

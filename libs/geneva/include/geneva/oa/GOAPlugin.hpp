@@ -61,7 +61,7 @@ inline constexpr const char *OA_CONTRIBUTION_KIND = "geneva.oa";
  * delegates here:
  * @code
  *   extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
- *       return Gem::Geneva::oaManifest<MyOAFactory, "MyOA">();
+ *       return Gem::Geneva::oaManifest<MyOAFactory, "myoa">();
  *   }
  * @endcode
  * The @c extern @c "C" wrapper is irreducible (the loader resolves the fixed, unmangled symbol
@@ -70,8 +70,8 @@ inline constexpr const char *OA_CONTRIBUTION_KIND = "geneva.oa";
  * Unlike an individual (a claim-once single slot), an OA is resolved by mnemonic against a shared store, so
  * the contribution's factory thunk hands back the algorithm's factory itself (as a @c GOAProviderPtr on the
  * heap, the plain-C @c void* boundary -- a @c GOAFactoryT IS the provider the store holds); the loader moves
- * it out and hands it to @c registerOptimizationAlgorithm(), the very function a built-in algorithm's
- * @c GInitializerT uses, under the factory's own mnemonic (the algorithm's oa_mnemonic).
+ * it out and registers it as a built-in algorithm's @c GInitializerT does, under the factory's own mnemonic
+ * (the algorithm's oa_mnemonic), which @p NAME must state.
  * Registering a mnemonic a built-in (or another module) already holds is a hard error -- a module cannot
  * shadow one.
  *
@@ -82,8 +82,8 @@ inline constexpr const char *OA_CONTRIBUTION_KIND = "geneva.oa";
  *
  * @tparam factory_type The concrete OA factory (a @c GOAFactoryT<GOptimizationAlgorithmBase> subclass, e.g.
  *         @c GOptimizationAlgorithmFactoryT<MyOA>); default-constructed here
- * @tparam NAME The module/contribution name, for diagnostics (a string literal); the store key is the
- *         factory's mnemonic, not this
+ * @tparam NAME The algorithm's mnemonic (a string literal), also the module's name; a module whose factory
+ *         gives another mnemonic is refused
  * @return A pointer to this module's process-lifetime manifest
  */
 template <typename factory_type, Gem::Common::GFixedString NAME>

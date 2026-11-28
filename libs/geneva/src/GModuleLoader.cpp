@@ -32,9 +32,11 @@
 // Standard headers go here
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <typeinfo>
+#include <utility>
 
 // Boost headers go here
 #include <boost/core/demangle.hpp>
@@ -58,55 +60,30 @@ using Gem::Common::GContributionContext;
 using Gem::Common::GContributionHandler;
 using Gem::Common::takeContribution;
 
-/** @brief Registers one OA contribution's factory through registerOptimizationAlgorithm() -- the
- *  same seam a built-in algorithm's GInitializerT uses -- under the algorithm's own mnemonic. A
- *  mnemonic already held (a built-in or another module) is a hard error -- a module cannot shadow
- *  one.
- *  @param contribution The contribution whose factory is called
- *  @param context The module, for the messages
- *  @param noun What the contribution is, for the messages */
-void registerOAContribution(
-    const GemContribution &contribution,
-    const GContributionContext &context,
-    std::string_view noun
+/** @brief The handler of a store kind (Gem::Common::storeContributionHandler()) that counts
+ *  what it took.
+ *  @tparam ptr_type The pointer the kind's factory allocates
+ *  @param kind The kind
+ *  @param noun What a contribution of the kind is
+ *  @param store The kind's store
+ *  @param count Where the contributions taken are counted
+ *  @return The handler */
+template <typename ptr_type, typename store_type>
+GContributionHandler countingStoreHandler(
+    const char *kind,
+    const char *noun,
+    std::shared_ptr<store_type> store,
+    std::uint32_t &count
 ) {
-    auto const provider = takeContribution<GOAProviderPtr>(contribution, context, noun);
-    const std::string mnemonic = provider->getMnemonic();
-    if(not registerOptimizationAlgorithm(provider)) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "The module " << context.description
-            << " contributes an optimization algorithm with mnemonic '" << mnemonic << "'," << '\n'
-            << "but that mnemonic is already registered (a built-in or another module owns it). A"
-            << " module cannot shadow an existing algorithm; give the module's algorithm a distinct"
-            << " mnemonic." << '\n'
-        );
-    }
-}
-
-/** @brief Registers one MARSHALLER contribution's provider into marshallerProviderStore() under the
- *  marshaller's device target. A device target already held (a compiled-in marshaller or another
- *  module) is a hard error -- one problem per process means one marshaller per target.
- *  @param contribution The contribution whose factory is called
- *  @param context The module, for the messages
- *  @param noun What the contribution is, for the messages */
-void registerMarshallerContribution(
-    const GemContribution &contribution,
-    const GContributionContext &context,
-    std::string_view noun
-) {
-    auto const provider = takeContribution<GMarshallerProviderPtr>(contribution, context, noun);
-    const std::string device_target = provider->getMnemonic();
-    if(not Gem::Courtier::GPU::marshallerProviderStore()->setOnce(device_target, provider)) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "The module " << context.description
-            << " contributes a GPU marshaller for device target '" << device_target << "'," << '\n'
-            << "but that target is already registered (a compiled-in marshaller or another module"
-            << " owns it)." << '\n'
-            << "One problem per process means at most one marshaller per target." << '\n'
-        );
-    }
+    GContributionHandler handler =
+        Gem::Common::storeContributionHandler<ptr_type>(kind, noun, std::move(store));
+    handler.take =
+        [take = std::move(handler.take),
+         &count](const GemContribution &contribution, const GContributionContext &context) {
+            take(contribution, context);
+            ++count;
+        };
+    return handler;
 }
 
 } // namespace
@@ -143,22 +120,18 @@ std::vector<GContributionHandler> genevaContributionHandlers(LoadedModule &taken
                      takeContribution<GIndividualFactoryPtr>(contribution, context, "individual");
                  taken.individual_module = context.path;
              }},
-        {.kind = OA_CONTRIBUTION_KIND,
-         .noun = "optimization algorithm",
-         .check = {},
-         .take =
-             [&taken](const GemContribution &contribution, const GContributionContext &context) {
-                 registerOAContribution(contribution, context, "optimization algorithm");
-                 ++taken.oa_count;
-             }},
-        {.kind = MARSHALLER_CONTRIBUTION_KIND,
-         .noun = "GPU marshaller",
-         .check = {},
-         .take =
-             [&taken](const GemContribution &contribution, const GContributionContext &context) {
-                 registerMarshallerContribution(contribution, context, "GPU marshaller");
-                 ++taken.marshaller_count;
-             }},
+        countingStoreHandler<GOAProviderPtr>(
+            OA_CONTRIBUTION_KIND,
+            "optimization algorithm",
+            oaFactoryStore(),
+            taken.oa_count
+        ),
+        countingStoreHandler<GMarshallerProviderPtr>(
+            MARSHALLER_CONTRIBUTION_KIND,
+            "GPU marshaller",
+            Gem::Courtier::GPU::marshallerProviderStore(),
+            taken.marshaller_count
+        ),
     };
 }
 

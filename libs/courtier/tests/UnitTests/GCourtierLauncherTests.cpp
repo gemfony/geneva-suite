@@ -44,6 +44,7 @@
  */
 
 // Standard header files go here
+#include <any>
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
@@ -58,6 +59,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -68,6 +70,8 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/record/GRecorder.hpp"
 #include "courtier/GBaseConsumerT.hpp"
+#include "courtier/GConsumerPlugin.hpp"
+#include "courtier/GConsumerProviderT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
@@ -924,4 +928,120 @@ TEST_CASE(
     CHECK(not stream.isOpen());
     CHECK(linesOf(dir.path() / "launcher_records.csv") == std::vector<std::string>{"n", "2"});
     CHECK(linesOf(dir.path() / "courtier.csv").size() == 2);
+}
+/******************************************************************************/
+// The consumer handler makes the checks of every store kind (common's storeContributionHandler()),
+// called as the loader calls them, without a .so.
+namespace {
+
+/** @brief A consumer provider that builds nothing; its name and the catalogue it sees are set */
+class GProbeConsumerProvider final : public Gem::Courtier::GConsumerProviderT<GSimpleContainer> {
+public:
+    /** @brief Names the provider and the catalogue it claims to see
+     *  @param name Its mnemonic @param witness The catalogue it sees; nullptr: the program's */
+    explicit GProbeConsumerProvider(std::string name, const void *witness = nullptr)
+      : name_(std::move(name))
+      , witness_(witness) { /* nothing */
+    }
+    /** @brief The name it gives itself @return It */
+    [[nodiscard]] std::string getMnemonic() const override {
+        return name_;
+    }
+    /** @brief A name for listings @return "GProbeConsumerProvider" */
+    [[nodiscard]] std::string getName() const override {
+        return "GProbeConsumerProvider";
+    }
+    /** @brief Registers no options */
+    void registerOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
+    }
+    /** @brief Reads nothing @return An empty configuration */
+    [[nodiscard]] std::any configuration(
+        const Gem::Common::GParserBuilder & /*gpb*/,
+        const std::any & /*chosen*/
+    ) const override {
+        return {};
+    }
+    /** @brief Builds no consumer @return nullptr */
+    consumer_ptr setup(const Gem::Courtier::ConsumerSpec & /*spec*/) override {
+        return nullptr;
+    }
+    /** @brief Builds no client @return nullptr */
+    [[nodiscard]] client_ptr
+    buildClient(const Gem::Courtier::ConsumerSpec & /*spec*/) const override {
+        return nullptr;
+    }
+    /** @brief Has no clients @return false */
+    [[nodiscard]] bool needsClient() const override {
+        return false;
+    }
+    /** @brief The catalogue it claims to see @return It */
+    [[nodiscard]] const void *storeWitness() const override {
+        return witness_ != nullptr ? witness_ : GConsumerProviderT::storeWitness();
+    }
+
+private:
+    std::string name_;    ///< Its mnemonic
+    const void *witness_; ///< The catalogue it claims to see; nullptr: the program's
+};
+
+} // namespace
+
+TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][reject]") {
+    const auto handler = Gem::Courtier::consumerContributionHandler<GSimpleContainer>();
+    const Gem::Common::GContributionContext context{
+        .path = {},
+        .description = "'probe'",
+        .index = 0
+    };
+    const char *subject = typeid(GSimpleContainer).name();
+    auto catalog = Gem::Courtier::consumerCatalog<GSimpleContainer>();
+
+    SECTION("a module that does not share the program's catalogue") {
+        const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
+            Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer>>(
+            Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
+            "x190-unshared",
+            [] {
+                static const int other_catalogue = 0;
+                return std::make_shared<GProbeConsumerProvider>("x190-unshared", &other_catalogue);
+            },
+            subject
+        );
+        REQUIRE_NOTHROW(handler.check(manifest->contributions[0], context));
+        const std::string msg =
+            refusalOf([&] { handler.take(manifest->contributions[0], context); });
+        CHECK(mentions(msg, "exported symbols"));
+        CHECK_FALSE(catalog->contains("x190-unshared"));
+    }
+
+    SECTION("a name the catalogue holds is refused before the module is called") {
+        REQUIRE(
+            catalog->setOnce("x190-taken", std::make_shared<GProbeConsumerProvider>("x190-taken"))
+        );
+        const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
+            Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer>>(
+            Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
+            "x190-taken",
+            [] { return std::make_shared<GProbeConsumerProvider>("x190-taken"); },
+            subject
+        );
+        const std::string msg =
+            refusalOf([&] { handler.check(manifest->contributions[0], context); });
+        CHECK(mentions(msg, "'x190-taken'"));
+        CHECK(mentions(msg, "already registered"));
+        CHECK(catalog->remove("x190-taken"));
+    }
+
+    SECTION("a good contribution joins the catalogue") {
+        const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
+            Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer>>(
+            Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
+            "x190-good",
+            [] { return std::make_shared<GProbeConsumerProvider>("x190-good"); },
+            subject
+        );
+        REQUIRE_NOTHROW(handler.check(manifest->contributions[0], context));
+        REQUIRE_NOTHROW(handler.take(manifest->contributions[0], context));
+        CHECK(catalog->remove("x190-good"));
+    }
 }

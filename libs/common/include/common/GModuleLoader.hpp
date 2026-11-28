@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -44,6 +45,7 @@
 #include <utility>
 
 // Geneva header files go here
+#include "common/GChecks.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GModuleManifest.hpp"
@@ -126,8 +128,12 @@ struct GContributionHandler {
  *   2. take() of its handler is called for every contribution.
  * A module with a contribution that fails a check of 1. is refused as a whole: nothing of it was
  * taken. A take() that throws ends the load; what earlier contributions of the same module
- * handed over stays (a mnemonic that is already in use is found there, because only the object
- * the factory returns knows its mnemonic).
+ * handed over stays. What can be seen from the manifest is therefore refused in check(): a
+ * handler of a store kind (storeContributionHandler()) refuses there a name the store holds
+ * already. What take() still refuses are defects of the module or of the program's build (a
+ * factory that hands over nothing, a provider that names itself otherwise than its manifest
+ * entry, a program without exported symbols); the program ends then, as after any refused module
+ * (openModule()).
  *
  * May be called from several threads; the calls run one after the other. See
  * GContributionHandler for what a handler must not do.
@@ -183,6 +189,109 @@ template <typename ptr_type>
         );
     }
     return result;
+}
+
+/******************************************************************************/
+/**
+ * @brief What the handler of a kind whose contributions join a store asks of a provider: the
+ * name it gives itself, and the store of its kind as the provider's own code sees it.
+ *
+ * The second is how a program finds out that a module does not share its store: a module keeps
+ * a store of its own when the program that loads it is not linked with exported symbols (CMake
+ * ENABLE_EXPORTS) and the store is instantiated in the program.
+ */
+template <typename provider_type>
+concept StoredProvider = requires(const provider_type &provider) {
+    { provider.getMnemonic() } -> std::convertible_to<std::string>;
+    { provider.storeWitness() } -> std::same_as<const void *>;
+};
+
+/******************************************************************************/
+/**
+ * @brief The handler of a kind whose contributions are providers that join a store under their
+ * name (a user such as Geneva's handlers of algorithms and marshallers, or courtier's of
+ * consumers).
+ *
+ * check() refuses, before anything of the module is called, a contribution that states no name
+ * and one whose name the store holds already (built in, or contributed by another module), so
+ * that such a module is refused as a whole. take() calls the factory and refuses a provider that
+ * gives itself another name than the manifest states, one whose code sees another store than
+ * this program, and a name that is taken by then (the same name twice in one module); otherwise
+ * the provider joins the store under its name.
+ *
+ * @tparam ptr_type The smart pointer the factory of the kind allocates, to a StoredProvider
+ * @tparam store_type The store, keyed by name, of pointers to which @p ptr_type converts (deduced)
+ * @param kind The kind, with the prefix of its library
+ * @param noun What a contribution of the kind is, for messages
+ * @param store The store; the handler keeps it
+ * @return The handler
+ */
+template <typename ptr_type, typename store_type>
+    requires StoredProvider<typename ptr_type::element_type>
+[[nodiscard]] GContributionHandler
+storeContributionHandler(std::string kind, std::string noun, std::shared_ptr<store_type> store) {
+    checkThat(store != nullptr, "storeContributionHandler(): no store for the kind ", kind);
+    auto check = [noun,
+                  store](const GemContribution &contribution, const GContributionContext &context) {
+        const std::string stated =
+            contribution.name_or_mnemonic != nullptr ? contribution.name_or_mnemonic : "";
+        checkThat(
+            not stated.empty(),
+            "The module ",
+            context.description,
+            " contributes a ",
+            noun,
+            " without a name."
+        );
+        checkThat(
+            not store->contains(stated),
+            "The module ",
+            context.description,
+            " contributes the ",
+            noun,
+            " '",
+            stated,
+            "', but that name is already registered (built in, or by another module)."
+        );
+    };
+    auto take = [noun,
+                 store](const GemContribution &contribution, const GContributionContext &context) {
+        const auto provider = takeContribution<ptr_type>(contribution, context, noun);
+        const std::string name = provider->getMnemonic();
+        const std::string stated = contribution.name_or_mnemonic;
+        checkThat(
+            name == stated,
+            "The module ",
+            context.description,
+            " contributes the ",
+            noun,
+            " '",
+            stated,
+            "', but its provider calls itself '",
+            name,
+            "'."
+        );
+        checkThat(
+            provider->storeWitness() == static_cast<const void *>(store.get()),
+            "The module ",
+            context.description,
+            " does not share this program's store of the ",
+            noun,
+            " kind: a program that loads modules must be linked with exported symbols",
+            " (CMake: ENABLE_EXPORTS ON)."
+        );
+        checkThat(
+            store->setOnce(name, provider),
+            "The module ",
+            context.description,
+            " contributes the ",
+            noun,
+            " '",
+            name,
+            "', but that name is already registered (built in, or by another module)."
+        );
+    };
+    return {.kind = std::move(kind), .noun = std::move(noun), .check = check, .take = take};
 }
 
 /******************************************************************************/

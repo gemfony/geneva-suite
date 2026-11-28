@@ -92,9 +92,8 @@ const GemModuleManifest *consumerManifest() {
 /**
  * @brief The handler of consumer contributions for a program whose item type is
  * @p processable_type (Gem::Common::loadModule()). It refuses, before anything of the module is
- * called, a contribution for another item type; then it refuses a provider whose mnemonic is not
- * the one of its manifest entry, one that does not share the program's catalogue (the program
- * lacks exported symbols), and a mnemonic that is taken; otherwise the provider joins the
+ * called, a contribution for another item type and a mnemonic that is taken; then the checks of
+ * every store kind follow (Gem::Common::storeContributionHandler()), and the provider joins the
  * catalogue of the item type (consumerCatalog()).
  * @tparam processable_type The program's item type
  * @return The handler
