@@ -36,6 +36,10 @@
 #include <memory>
 #include <string>
 
+// Geneva headers go here
+#include "common/GGlobalOptionsT.hpp"
+#include "common/GSingletonT.hpp"
+
 namespace Gem::Common {
 
 class GParserBuilder;
@@ -89,7 +93,63 @@ public:
      * @param gpb The parser of the program's command line
      */
     virtual void addCLOptions(GParserBuilder &gpb) = 0;
+    /**
+     * @brief The store of this provider's kind (GProviderStoreT<T>) as the provider's own code sees
+     * it. A module whose code sees another store than the program (the program is not linked with
+     * exported symbols) is refused by the handler of its kind (storeContributionHandler()).
+     * @return The address of the store
+     */
+    [[nodiscard]] virtual const void *storeWitness() const;
 };
+
+/******************************************************************************/
+/**
+ * @brief A process-global, mnemonic-keyed registry of providers for an interface @c T.
+ *
+ * This is the single, reusable spelling of the "map of named providers" idiom: a
+ * @c GSingletonT wrapping a @c GGlobalOptionsT (the sanctioned keyed store over
+ * @c GThreadSafeKeyedStoreT, Inv 2) of @c GProviderT<T> handles. Each provider self-registers under its
+ * mnemonic at static init and hands out a usable @c T on @c provide() (see @c GProviderT for the two
+ * flavours -- a config-driven factory, or a shared prototype). A library that needs a registry of
+ * named providers instantiates THIS template rather than building a bespoke store; a provider with
+ * an interface of its own (not @c provide()) names it as @p provider_type. It is defined here,
+ * beside the interface whose storeWitness() names it; common/GProviderStoreT.hpp is the header
+ * its users include.
+ *
+ * @par The two-store rule (binding)
+ * There are exactly two store shapes in @c common/, and any new "registry" or "global constant" must be an
+ * instantiation of one of them, never a hand-rolled third:
+ *  - @c GProviderStoreT<T> (this) -- a mutable, keyed, iterable map of named providers; and
+ *  - @c Gem::Common::Concurrency::GLoadOnceCellT<T> -- one load-once-then-immutable payload.
+ * Growing a bespoke registry (a table + switch, an ad-hoc mutex + map) or a bespoke load-once constant (a
+ * hand-rolled @c once_flag + @c atomic) instead of these is an Inv-2 violation. The keyed shape is the
+ * KeyedStore concept (@c common/concurrency/GStoreCommon.hpp), which @c GGlobalOptionsT static_asserts.
+ *
+ * @tparam T The interface type the registered providers hand out (e.g. an optimization-algorithm base)
+ * @tparam provider_type The providers' interface; GProviderT<T> unless the providers have one of
+ *         their own (a user such as courtier's consumer catalogue)
+ */
+template <typename T, typename provider_type = GProviderT<T>>
+using GProviderStoreT = GSingletonT<GGlobalOptionsT<std::shared_ptr<provider_type>>>;
+
+/******************************************************************************/
+/**
+ * @brief Returns the process-global provider store for interface @c T (created on first access).
+ *
+ * @tparam T The interface type the registered providers hand out
+ * @return A shared pointer to the singleton keyed provider store (never nullptr)
+ */
+template <typename T>
+[[nodiscard]] inline std::shared_ptr<typename GProviderStoreT<T>::STYPE> providerStore() {
+    return GProviderStoreT<T>::instance();
+}
+
+/******************************************************************************/
+
+template <typename T>
+const void *GProviderT<T>::storeWitness() const {
+    return providerStore<T>().get();
+}
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

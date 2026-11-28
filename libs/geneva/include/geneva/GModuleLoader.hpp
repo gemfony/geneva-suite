@@ -70,10 +70,11 @@ struct LoadedModule {
  *  - an individual: its factory and module are recorded in @p taken for the caller to claim (the
  *    one content-creator slot is GOptimizer's); a second individual among the modules these
  *    handlers load is refused (one problem per process);
- *  - an optimization algorithm: registered through registerOptimizationAlgorithm() under its
- *    mnemonic;
+ *  - an optimization algorithm: registered in oaFactoryStore() under its mnemonic;
  *  - a GPU marshaller: registered in courtier's marshaller store under its device target.
- * A mnemonic or device target that is taken already is a refusal that names the module.
+ * Both are store kinds (Gem::Common::storeContributionHandler()): the name the manifest states
+ * must be the provider's, a name that is taken already is refused before anything of the module
+ * is called, and module and program must share the store.
  * @param taken What the handlers took; it must outlive their use
  * @return The three handlers
  */

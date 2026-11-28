@@ -40,12 +40,15 @@
 
 #include <array>
 #include <filesystem>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/GGlobalOptionsT.hpp"
 #include "common/GModuleLoader.hpp"
 #include "common/GModuleManifest.hpp"
 #include "modules/GTwoContributionsModule.hpp"
@@ -308,6 +311,175 @@ TEST_CASE("Module loader: the gates work without Geneva", "[common][moduleloader
             Gem::Common::openModule(GEM_TEST_MODULE_TWO_CONTRIBUTIONS);
         REQUIRE(manifest != nullptr);
         CHECK(manifest->contributions_count == 2);
+    }
+}
+
+/******************************************************************************/
+// The manifest of one contribution (singleContributionManifest()): what each kind's author helper
+// wrote by hand before -- the stamp, the name as module name and contribution name, the version,
+// one contribution with kind, factory and subject.
+namespace {
+
+/** @brief An author helper as a library writes one: a manifest per value of @p VALUE.
+ *  @tparam VALUE What the factory hands over
+ *  @param subject The subject of the contribution, or nullptr
+ *  @return The manifest */
+template <int VALUE>
+const GemModuleManifest *testManifest(const char *subject) {
+    return Gem::Common::singleContributionManifest<GTestPayloadPtr>(
+        TEST_KIND_FIRST,
+        "one",
+        [] { return std::make_shared<int>(VALUE); },
+        subject
+    );
+}
+
+} // anonymous namespace
+
+TEST_CASE("The manifest of one contribution", "[common][moduleloader]") {
+    const GemModuleManifest *manifest = testManifest<7>("the subject");
+    REQUIRE(manifest != nullptr);
+    CHECK(Gem::Common::moduleCompatMismatch(manifest->compat).empty());
+    CHECK(manifest->abi_version == GEM_MODULE_ABI_VERSION);
+    CHECK(manifest->manifest_size == sizeof(GemModuleManifest));
+    CHECK(manifest->contribution_size == sizeof(GemContribution));
+    CHECK(std::string_view(manifest->module_name) == "one");
+    CHECK(std::string_view(manifest->module_version) == GEM_VERSION_STRING);
+    REQUIRE(manifest->contributions_count == 1u);
+
+    const GemContribution &contribution = manifest->contributions[0];
+    CHECK(std::string_view(contribution.kind) == TEST_KIND_FIRST);
+    CHECK(std::string_view(contribution.name_or_mnemonic) == "one");
+    CHECK(std::string_view(contribution.subject) == "the subject");
+
+    // The factory hands over what make() built, as takeContribution() takes it
+    REQUIRE(contribution.make_factory != nullptr);
+    const auto payload = Gem::Common::takeContribution<GTestPayloadPtr>(
+        contribution,
+        GContributionContext{.path = {}, .description = "test", .index = 0},
+        "test payload"
+    );
+    CHECK(*payload == 7);
+
+    // A kind without a subject leaves it null
+    CHECK(testManifest<8>(nullptr)->contributions[0].subject == nullptr);
+    // Each instantiation of the calling helper has a manifest of its own
+    CHECK(testManifest<8>(nullptr) != manifest);
+    CHECK(testManifest<7>("the subject") == manifest);
+}
+
+/******************************************************************************/
+// The handler of a store kind (storeContributionHandler()), called as the loader calls it.
+namespace {
+
+/** @brief A provider of a store kind: a name, and the store it claims to see */
+struct GTestProvider {
+    std::string name;           ///< The name it gives itself
+    const void *seen = nullptr; ///< The store it claims to see
+
+    /** @brief The name it gives itself @return It */
+    [[nodiscard]] std::string getMnemonic() const {
+        return name;
+    }
+    /** @brief The store it claims to see @return Its address */
+    [[nodiscard]] const void *storeWitness() const {
+        return seen;
+    }
+};
+
+using GTestStore = Gem::Common::GGlobalOptionsT<std::shared_ptr<GTestProvider>>;
+
+/** @brief The store of these tests @return It */
+std::shared_ptr<GTestStore> &testStore() {
+    static auto store = std::make_shared<GTestStore>();
+    return store;
+}
+
+/** @brief The contribution of a one-contribution manifest of the store kind
+ *  @tparam N 1: a good provider; 2: it calls itself "given"; 3: it sees another store
+ *  @param stated The name the manifest states
+ *  @return The contribution */
+template <int N>
+const GemContribution &storeContribution(const char *stated) {
+    return Gem::Common::singleContributionManifest<std::shared_ptr<GTestProvider>>(
+               TEST_KIND_FIRST,
+               stated,
+               [] {
+                   constexpr bool SHARED = N != 3;
+                   static const int other_store = 0;
+                   return std::make_shared<GTestProvider>(GTestProvider{
+                       .name = N == 2 ? "given" : "stated",
+                       .seen = SHARED ? static_cast<const void *>(testStore().get()) : &other_store
+                   });
+               }
+    )->contributions[0];
+}
+
+} // anonymous namespace
+
+TEST_CASE("The handler of a store kind makes both checks", "[common][moduleloader]") {
+    const GContributionHandler handler =
+        Gem::Common::storeContributionHandler<std::shared_ptr<GTestProvider>>(
+            TEST_KIND_FIRST,
+            "test provider",
+            testStore()
+        );
+    const GContributionContext context{.path = {}, .description = "'probe'", .index = 0};
+    CHECK(handler.kind == TEST_KIND_FIRST);
+    CHECK(handler.noun == "test provider");
+
+    SECTION("a good contribution joins the store under its name") {
+        const GemContribution &contribution = storeContribution<1>("stated");
+        REQUIRE_NOTHROW(handler.check(contribution, context));
+        REQUIRE_NOTHROW(handler.take(contribution, context));
+        CHECK(testStore()->contains("stated"));
+
+        // Now the name is taken: the next one is refused before its factory is called
+        std::string msg;
+        try {
+            handler.check(contribution, context);
+        }
+        catch(const std::exception &e) {
+            msg = e.what();
+        }
+        CHECK(mentions(msg, "'stated'"));
+        CHECK(mentions(msg, "already registered"));
+        CHECK(testStore()->remove("stated"));
+    }
+
+    SECTION("a provider that calls itself otherwise than its manifest entry") {
+        const GemContribution &contribution = storeContribution<2>("stated");
+        REQUIRE_NOTHROW(handler.check(contribution, context));
+        std::string msg;
+        try {
+            handler.take(contribution, context);
+        }
+        catch(const std::exception &e) {
+            msg = e.what();
+        }
+        CHECK(mentions(msg, "'stated'"));
+        CHECK(mentions(msg, "calls itself 'given'"));
+        CHECK(testStore()->empty());
+    }
+
+    SECTION("a provider that sees another store") {
+        const GemContribution &contribution = storeContribution<3>("stated");
+        REQUIRE_NOTHROW(handler.check(contribution, context));
+        std::string msg;
+        try {
+            handler.take(contribution, context);
+        }
+        catch(const std::exception &e) {
+            msg = e.what();
+        }
+        CHECK(mentions(msg, "exported symbols"));
+        CHECK(testStore()->empty());
+    }
+
+    SECTION("a contribution without a name") {
+        GemContribution contribution = storeContribution<1>("stated");
+        contribution.name_or_mnemonic = nullptr;
+        CHECK_THROWS(handler.check(contribution, context));
     }
 }
 

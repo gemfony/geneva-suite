@@ -34,7 +34,6 @@
 
 // Standard header files go here
 #include <memory>
-#include <string>
 #include <typeinfo>
 
 // Geneva header files go here
@@ -81,30 +80,20 @@ inline constexpr const char *CONSUMER_CONTRIBUTION_KIND = "courtier.consumer";
 template <typename provider_type>
 const GemModuleManifest *consumerManifest() {
     using item_type = typename provider_type::item_type;
-    static constexpr auto factory_thunk = +[]() -> void * {
-        return new std::shared_ptr<GConsumerProviderT<item_type>>(
-            std::make_shared<provider_type>()
-        );
-    };
-    static const std::string mnemonic(provider_type::MNEMONIC);
-    static const GemContribution contribution{
+    return Gem::Common::singleContributionManifest<std::shared_ptr<GConsumerProviderT<item_type>>>(
         CONSUMER_CONTRIBUTION_KIND,
-        mnemonic.c_str(),
-        factory_thunk,
+        provider_type::MNEMONIC,
+        [] { return std::make_shared<provider_type>(); },
         typeid(item_type).name()
-    };
-    static const GemModuleManifest
-        manifest{GEM_MODULE_ABI_STAMP, mnemonic.c_str(), GEM_VERSION_STRING, &contribution, 1u};
-    return &manifest;
+    );
 }
 
 /******************************************************************************/
 /**
  * @brief The handler of consumer contributions for a program whose item type is
  * @p processable_type (Gem::Common::loadModule()). It refuses, before anything of the module is
- * called, a contribution for another item type; then it refuses a provider whose mnemonic is not
- * the one of its manifest entry, one that does not share the program's catalogue (the program
- * lacks exported symbols), and a mnemonic that is taken; otherwise the provider joins the
+ * called, a contribution for another item type and a mnemonic that is taken; then the checks of
+ * every store kind follow (Gem::Common::storeContributionHandler()), and the provider joins the
  * catalogue of the item type (consumerCatalog()).
  * @tparam processable_type The program's item type
  * @return The handler

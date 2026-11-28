@@ -70,13 +70,14 @@ using GOAProviderPtr = std::shared_ptr<Gem::Common::GProviderT<OA::GOptimization
 
 /******************************************************************************/
 /**
- * @brief THE registration seam for an optimization algorithm -- the single function through which an
- * algorithm becomes selectable by mnemonic.
+ * @brief THE registration of an optimization algorithm: its factory joins oaFactoryStore() under
+ * its own mnemonic, once.
  *
- * Both paths end here, with the same argument type and the same effect: a built-in algorithm registers at
- * static-init time through GInitializerT, and a runtime-loaded algorithm module registers at dlopen time
- * through GModuleLoader (which turns a false return into a diagnostic naming the module and the clashing
- * mnemonic). Nothing else may write to oaFactoryStore().
+ * A built-in algorithm registers here at static-init time, through GInitializerT. A runtime-loaded
+ * algorithm module makes the same registration at dlopen time, through the handler every store kind
+ * of module shares (Gem::Common::storeContributionHandler(), which turns a taken mnemonic into a
+ * diagnostic naming the module): the same object, the same key, the same refusal. Nothing else
+ * writes to oaFactoryStore().
  *
  * @param provider The algorithm's factory, as the provider handle the store holds (must not be empty)
  * @return true if the algorithm was registered, false if its mnemonic was already taken

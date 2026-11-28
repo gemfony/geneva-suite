@@ -55,8 +55,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * library-load time and GOptimizer needs no explicit registration call.
  *
  * The factory IS the provider (GOAFactoryT implements Gem::Common::GProviderT), and registration goes
- * through Gem::Geneva::registerOptimizationAlgorithm() -- the same function the module loader calls for a
- * runtime-loaded algorithm. There is exactly one registration seam, whatever the algorithm's origin.
+ * through Gem::Geneva::registerOptimizationAlgorithm() -- the same registration the module loader makes for
+ * a runtime-loaded algorithm (the factory under its mnemonic, once), whatever the algorithm's origin.
  *
  * @tparam oaf_type The concrete optimization-algorithm factory type to register.
  */

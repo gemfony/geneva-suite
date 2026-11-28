@@ -68,7 +68,8 @@
  * interface of the provider the payload points at, or a type its functions take). Also when
  * state that a module and its host must share moves from the module into a library of the
  * collection: an older module would keep its own copy next to the library's (version 5: the MPI
- * module's environment moved into libgemfony-courtier-mpi; version 6: kinds became names). Adding a
+ * module's environment moved into libgemfony-courtier-mpi; version 6: kinds became names; version
+ * 7: a provider tells the store it sees, storeWitness()). Adding a
  * NEW kind does not require a bump -- an older program already refuses a kind it does not accept.
  * Before 2.0 bumping is
  * free (every module is rebuilt anyway); afterwards a bump is a major-release event, so the counter
@@ -81,6 +82,9 @@
 // Standard headers go here
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <string_view>
+#include <type_traits>
 
 // Boost headers go here
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
@@ -93,7 +97,7 @@
  */
 // A macro, not an enum: it is part of the plain-C contract of this header.
 // NOLINTNEXTLINE(modernize-macro-to-enum)
-#define GEM_MODULE_ABI_VERSION 6u
+#define GEM_MODULE_ABI_VERSION 7u
 
 /* Two-level stringization, and the Geneva version as a "MAJOR.MINOR.PATCH[-PRERELEASE]" string literal
  * (a module's own version string when it is a Geneva-shipped module). GEM_VERSION_PRERELEASE
@@ -189,6 +193,48 @@ struct GFixedString {
         return value;
     }
 };
+
+/******************************************************************************/
+/**
+ * @brief The manifest of a module with one contribution: the body every kind's author helper
+ * shares (a user such as Geneva's oaManifest(), for example).
+ *
+ * The contribution's factory allocates a @p ptr_type holding what @p make returns; the handler of
+ * the kind takes it over with takeContribution<ptr_type>() (common/GModuleLoader.hpp). The module
+ * is named as its contribution.
+ *
+ * The manifest is a static of this function, so it is one per instantiation. @p make is a
+ * captureless lambda of the calling helper, and its type, unique to each instantiation of that
+ * helper, is a template argument: two modules loaded into one process (with RTLD_GLOBAL) keep a
+ * manifest each, as long as the calling helper is instantiated with a type of the module.
+ *
+ * @tparam ptr_type The smart-pointer type the handler of the kind takes over
+ * @tparam make_type The type of @p make (deduced)
+ * @param kind The kind, with the prefix of its library; a string with static storage duration
+ * @param name The name or mnemonic of the contribution, also the module's name
+ * @param make Builds the object the factory hands over; captureless, as the factory is plain C
+ * @param subject What the kind needs to know before it calls the factory (a consumer: the item
+ *        type), or nullptr; a string with static storage duration
+ * @return The process-lifetime manifest
+ */
+template <typename ptr_type, typename make_type>
+const GemModuleManifest *singleContributionManifest(
+    const char *kind,
+    std::string_view name,
+    [[maybe_unused]] make_type make,
+    const char *subject = nullptr
+) {
+    static_assert(
+        std::is_empty_v<make_type> && std::is_default_constructible_v<make_type>,
+        "singleContributionManifest(): make must be a captureless lambda"
+    );
+    static constexpr auto factory_thunk = +[]() -> void * { return new ptr_type(make_type{}()); };
+    static const std::string stated(name);
+    static const GemContribution contribution{kind, stated.c_str(), factory_thunk, subject};
+    static const GemModuleManifest
+        manifest{GEM_MODULE_ABI_STAMP, stated.c_str(), GEM_VERSION_STRING, &contribution, 1u};
+    return &manifest;
+}
 
 } // namespace Gem::Common
 

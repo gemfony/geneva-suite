@@ -67,8 +67,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * optimization-algorithm factory IS the thing that hands out algorithms by mnemonic, so it implements
  * Gem::Common::GProviderT directly rather than being wrapped in a separate provider adapter. That makes the
  * registration seam a single one: a built-in algorithm (GInitializerT, at static init) and a runtime-loaded
- * algorithm module (oaManifest() -> GModuleLoader) both hand the very same object -- this factory -- to
- * registerOptimizationAlgorithm().
+ * algorithm module (oaManifest() -> GModuleLoader) both put the very same object -- this factory -- into the
+ * store under its mnemonic (registerOptimizationAlgorithm()).
  *
  * @tparam oa_type The concrete optimization-algorithm type this factory produces
  */

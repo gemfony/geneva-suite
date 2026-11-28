@@ -71,6 +71,7 @@
 #include "geneva/genome/GGenomeLayoutSerialization.hpp" // ChannelLayout (de)serialisation (layout interning)
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualPlugin.hpp" // individualManifest
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
@@ -94,6 +95,8 @@
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
+using Gem::Common::GContributionContext;
+using Gem::Common::GContributionHandler;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 namespace Gem::Tests {
@@ -2917,6 +2920,8 @@ TEST_CASE(
     const GemContribution &contribution = manifest->contributions[0];
     CHECK(std::string_view(contribution.kind) == MARSHALLER_CONTRIBUTION_KIND);
     CHECK(std::string(contribution.name_or_mnemonic) == "cuda");
+    CHECK(std::string_view(manifest->module_name) == "cuda");
+    CHECK(contribution.subject == nullptr);
 
     // The contribution thunk yields the marshaller provider across the plain-C void* boundary (the same
     // move-out the loader does), carrying the device target, the GPU-consumer config path, and -- via the
@@ -2956,9 +2961,9 @@ TEST_CASE(
 /******************************************************************************/
 // ONE registration seam for optimization algorithms, whatever their origin. A built-in registers at static
 // init through GInitializerT; a runtime-loaded algorithm registers at dlopen through the module loader.
-// Both hand registerOptimizationAlgorithm() the same thing -- the algorithm's FACTORY, which is itself the
-// provider the store holds (GOAFactoryT implements Gem::Common::GProviderT). This pins that: a wrapper
-// re-appearing between factory and store, or a second write path to oaFactoryStore(), breaks it.
+// Both put the same thing into the store under its mnemonic -- the algorithm's FACTORY, which is itself
+// the provider the store holds (GOAFactoryT implements Gem::Common::GProviderT). This pins that: a wrapper
+// re-appearing between factory and store breaks it.
 TEST_CASE("A built-in and a module register an algorithm through the same seam", "[oa][plugin]") {
     using oa_provider_t = Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>;
     using oa_factory_t = OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>;
@@ -2978,11 +2983,14 @@ TEST_CASE("A built-in and a module register an algorithm through the same seam",
     // (b) The module path (the author helper an OA plugin's manifest entry point calls) produces the very
     // same handle: one contribution, tagged as the OA kind, whose thunk hands back the factory across the
     // plain-C void* boundary. Exercised here without a .so; example 20 covers the dlopen half.
-    const GemModuleManifest *manifest = Gem::Geneva::oaManifest<ea_factory_t, "EAProbe">();
+    const GemModuleManifest *manifest = Gem::Geneva::oaManifest<ea_factory_t, "ea">();
     REQUIRE(manifest != nullptr);
     CHECK(Gem::Common::moduleCompatMismatch(manifest->compat).empty());
     REQUIRE(manifest->contributions_count == 1);
     CHECK(std::string_view(manifest->contributions[0].kind) == Gem::Geneva::OA_CONTRIBUTION_KIND);
+    CHECK(std::string_view(manifest->contributions[0].name_or_mnemonic) == "ea");
+    CHECK(std::string_view(manifest->module_name) == "ea");
+    CHECK(manifest->contributions[0].subject == nullptr);
     REQUIRE(manifest->contributions[0].make_factory != nullptr);
 
     void *raw = manifest->contributions[0].make_factory();
@@ -3000,6 +3008,266 @@ TEST_CASE("A built-in and a module register an algorithm through the same seam",
     std::shared_ptr<oa_provider_t> still_there;
     REQUIRE(oaFactoryStore()->get("ea", still_there));
     CHECK(still_there == stored);
+}
+
+/******************************************************************************/
+// The handlers of the two store kinds of Geneva (algorithms, marshallers) make the checks of every
+// store kind (common's storeContributionHandler()): the name the manifest states is the name the
+// provider gives itself, a name the store holds already is refused before the module is called,
+// and the module shares the program's store. Called as the loader calls them, without a .so.
+namespace {
+
+/** @brief An algorithm provider that produces nothing; only its names matter. */
+class ProbeOAProvider final : public Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase> {
+public:
+    /** @brief Hands out nothing @return nullptr */
+    std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
+        return nullptr;
+    }
+    /** @brief The name it gives itself @return "x190-provider" */
+    [[nodiscard]] std::string getMnemonic() const override {
+        return "x190-provider";
+    }
+    /** @brief A name for listings @return "ProbeOAProvider" */
+    [[nodiscard]] std::string getName() const override {
+        return "ProbeOAProvider";
+    }
+    /** @brief Registers no options */
+    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
+    }
+};
+
+/** @brief A store other than the program's, as a module without the program's symbols sees it */
+const int g_other_store = 0;
+
+/** @brief An algorithm provider whose code sees another store than the program */
+class UnsharedOAProvider final : public Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase> {
+public:
+    /** @brief Hands out nothing @return nullptr */
+    std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
+        return nullptr;
+    }
+    /** @brief The name it gives itself @return "x190-unshared" */
+    [[nodiscard]] std::string getMnemonic() const override {
+        return "x190-unshared";
+    }
+    /** @brief A name for listings @return "UnsharedOAProvider" */
+    [[nodiscard]] std::string getName() const override {
+        return "UnsharedOAProvider";
+    }
+    /** @brief Registers no options */
+    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
+    }
+    /** @brief Another store than the program's @return Its address */
+    [[nodiscard]] const void *storeWitness() const override {
+        return &g_other_store;
+    }
+};
+
+/** @brief A marshaller provider whose code sees another store than the program */
+class UnsharedMarshallerProvider final : public Gem::Courtier::GPU::GGPUMarshallerProviderBase {
+public:
+    /** @brief Hands out nothing @return nullptr */
+    std::shared_ptr<Gem::Courtier::GPU::GGPUMarshallerHandle> provide() override {
+        return nullptr;
+    }
+    /** @brief The device target @return "x190-unshared" */
+    [[nodiscard]] std::string getMnemonic() const override {
+        return "x190-unshared";
+    }
+    /** @brief A name for listings @return "UnsharedMarshallerProvider" */
+    [[nodiscard]] std::string getName() const override {
+        return "UnsharedMarshallerProvider";
+    }
+    /** @brief Registers no options */
+    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
+    }
+    /** @brief The GPU consumer's configuration file @return An empty path */
+    [[nodiscard]] const std::string &gpuConfigFile() const override {
+        static const std::string none;
+        return none;
+    }
+    /** @brief Another store than the program's @return Its address */
+    [[nodiscard]] const void *storeWitness() const override {
+        return &g_other_store;
+    }
+};
+
+/** @brief The handler of @p kind among Geneva's @param taken What the handlers record
+ *  @param kind The kind @return A copy of the handler */
+GContributionHandler genevaHandler(Gem::Geneva::LoadedModule &taken, std::string_view kind) {
+    for(auto &handler : Gem::Geneva::genevaContributionHandlers(taken)) {
+        if(handler.kind == kind) {
+            return handler;
+        }
+    }
+    FAIL("no handler for the kind " << kind);
+    return {};
+}
+
+/** @brief Runs the check of @p handler on @p contribution, as the loader's first pass does
+ *  @param handler The handler @param contribution The contribution
+ *  @return The refusal, or empty */
+std::string checkRefusal(const GContributionHandler &handler, const GemContribution &contribution) {
+    try {
+        if(handler.check) {
+            handler.check(
+                contribution,
+                GContributionContext{.path = {}, .description = "'probe'", .index = 0}
+            );
+        }
+    }
+    catch(const std::exception &e) {
+        return e.what();
+    }
+    return {};
+}
+
+/** @brief Runs the take of @p handler on @p contribution, as the loader's second pass does
+ *  @param handler The handler @param contribution The contribution
+ *  @return The refusal, or empty */
+std::string takeRefusal(const GContributionHandler &handler, const GemContribution &contribution) {
+    try {
+        handler.take(
+            contribution,
+            GContributionContext{.path = {}, .description = "'probe'", .index = 0}
+        );
+    }
+    catch(const std::exception &e) {
+        return e.what();
+    }
+    return {};
+}
+
+} // anonymous namespace
+
+TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][plugin][reject]") {
+    Gem::Geneva::LoadedModule taken;
+    const GContributionHandler handler = genevaHandler(taken, Gem::Geneva::OA_CONTRIBUTION_KIND);
+
+    SECTION("a provider that calls itself otherwise than its manifest entry") {
+        const GemModuleManifest *manifest =
+            Gem::Common::singleContributionManifest<Gem::Geneva::GOAProviderPtr>(
+                Gem::Geneva::OA_CONTRIBUTION_KIND,
+                "x190-stated",
+                [] { return std::make_shared<ProbeOAProvider>(); }
+            );
+        CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
+        const std::string msg = takeRefusal(handler, manifest->contributions[0]);
+        CHECK(mentions(msg, "'x190-stated'"));
+        CHECK(mentions(msg, "'x190-provider'"));
+        CHECK_FALSE(oaFactoryStore()->contains("x190-stated"));
+        CHECK_FALSE(oaFactoryStore()->contains("x190-provider"));
+        (void)oaFactoryStore()->remove("x190-provider"); // as found, if the refusal failed
+    }
+
+    SECTION("a name a built-in holds is refused before the module is called") {
+        const GemModuleManifest *manifest =
+            Gem::Common::singleContributionManifest<Gem::Geneva::GOAProviderPtr>(
+                Gem::Geneva::OA_CONTRIBUTION_KIND,
+                "ea",
+                [] { return std::make_shared<ProbeOAProvider>(); }
+            );
+        const std::string msg = checkRefusal(handler, manifest->contributions[0]);
+        CHECK(mentions(msg, "'ea'"));
+        CHECK(mentions(msg, "already registered"));
+    }
+
+    SECTION("a module that does not share the program's store") {
+        const GemModuleManifest *manifest =
+            Gem::Common::singleContributionManifest<Gem::Geneva::GOAProviderPtr>(
+                Gem::Geneva::OA_CONTRIBUTION_KIND,
+                "x190-unshared",
+                [] { return std::make_shared<UnsharedOAProvider>(); }
+            );
+        CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
+        CHECK(mentions(takeRefusal(handler, manifest->contributions[0]), "exported symbols"));
+        CHECK_FALSE(oaFactoryStore()->contains("x190-unshared"));
+    }
+    CHECK(taken.oa_count == 0);
+}
+
+TEST_CASE(
+    "The marshaller handler makes the checks of a store kind",
+    "[flat][plugin][marshaller][reject]"
+) {
+    Gem::Geneva::LoadedModule taken;
+    const GContributionHandler handler =
+        genevaHandler(taken, Gem::Geneva::MARSHALLER_CONTRIBUTION_KIND);
+    auto store = Gem::Courtier::GPU::marshallerProviderStore();
+
+    SECTION("a provider that calls itself otherwise than its manifest entry") {
+        const GemModuleManifest *manifest =
+            Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
+                MARSHALLER_CONTRIBUTION_KIND,
+                "x190-stated",
+                [] {
+                    return std::make_shared<GGPUMarshallerProviderT<ProbeGPUMarshaller>>(
+                        "x190-provider",
+                        "config/ProbeGPU.json"
+                    );
+                }
+            );
+        CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
+        const std::string msg = takeRefusal(handler, manifest->contributions[0]);
+        CHECK(mentions(msg, "'x190-stated'"));
+        CHECK(mentions(msg, "'x190-provider'"));
+        CHECK_FALSE(store->contains("x190-stated"));
+        CHECK_FALSE(store->contains("x190-provider"));
+        (void)store->remove("x190-provider"); // as found, if the refusal failed
+    }
+
+    SECTION("a device target the store holds is refused before the module is called") {
+        registerGPUMarshaller<ProbeGPUMarshaller>("x190-taken", "config/ProbeGPU.json");
+        const GemModuleManifest *manifest =
+            Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
+                MARSHALLER_CONTRIBUTION_KIND,
+                "x190-taken",
+                [] {
+                    return std::make_shared<GGPUMarshallerProviderT<ProbeGPUMarshaller>>(
+                        "x190-taken",
+                        "config/ProbeGPU.json"
+                    );
+                }
+            );
+        const std::string msg = checkRefusal(handler, manifest->contributions[0]);
+        CHECK(mentions(msg, "'x190-taken'"));
+        CHECK(mentions(msg, "already registered"));
+        CHECK(store->remove("x190-taken"));
+    }
+
+    SECTION("a module that does not share the program's store") {
+        const GemModuleManifest *manifest =
+            Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
+                MARSHALLER_CONTRIBUTION_KIND,
+                "x190-unshared",
+                [] { return std::make_shared<UnsharedMarshallerProvider>(); }
+            );
+        CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
+        CHECK(mentions(takeRefusal(handler, manifest->contributions[0]), "exported symbols"));
+        CHECK_FALSE(store->contains("x190-unshared"));
+    }
+    CHECK(taken.marshaller_count == 0);
+}
+
+/******************************************************************************/
+
+TEST_CASE("The individual's author helper writes its manifest", "[flat][plugin]") {
+    const GemModuleManifest *manifest = Gem::Geneva::individualManifest<
+        GIndividualFactory<FactorySphere>,
+        "./config/ManifestProbe.json",
+        "ManifestProbe">();
+    REQUIRE(manifest != nullptr);
+    CHECK(Gem::Common::moduleCompatMismatch(manifest->compat).empty());
+    CHECK(std::string_view(manifest->module_name) == "ManifestProbe");
+    CHECK(std::string_view(manifest->module_version) == GEM_VERSION_STRING);
+    REQUIRE(manifest->contributions_count == 1);
+    const GemContribution &contribution = manifest->contributions[0];
+    CHECK(std::string_view(contribution.kind) == Gem::Geneva::INDIVIDUAL_CONTRIBUTION_KIND);
+    CHECK(std::string_view(contribution.name_or_mnemonic) == "ManifestProbe");
+    CHECK(contribution.subject == nullptr);
+    REQUIRE(contribution.make_factory != nullptr);
+    // The factory is not called: it would write its configuration file
 }
 
 /******************************************************************************/

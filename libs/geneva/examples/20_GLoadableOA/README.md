@@ -53,7 +53,7 @@ analogue of example 18 (a loadable problem) and has two artifacts:
    extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
        return Gem::Geneva::oaManifest<
            Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmFactoryT<GMyAlgorithm>,
-           "GMyAlgorithm">();
+           "myalg">();  // the algorithm's oa_mnemonic
    }
    ```
 
@@ -63,7 +63,8 @@ analogue of example 18 (a loadable problem) and has two artifacts:
 
    The `extern "C"` `gem_module_manifest()` is the only irreducible boilerplate (the loader resolves this
    fixed, unmangled symbol via `dlsym`); everything else is the typed helper
-   `Gem::Geneva::oaManifest<Factory, Name>()`. It builds the manifest: the **toolchain-compatibility
+   `Gem::Geneva::oaManifest<Factory, Name>()`, whose `Name` is the algorithm's mnemonic (`oa_mnemonic`; a
+   module whose factory gives another one is refused). It builds the manifest: the **toolchain-compatibility
    fingerprint** (`GemCompat`) and the **module-ABI stamp** (`GEM_MODULE_ABI_VERSION`), both validated
    by the loader before anything else is touched, plus one **OA contribution** whose thunk hands the loader
    your factory. The registrations are the same ones a compiled-in algorithm needs, so a checkpoint written
@@ -73,9 +74,10 @@ analogue of example 18 (a loadable problem) and has two artifacts:
    The module links **none** of the Geneva libraries: it needs only their headers and resolves their symbols
    from the host process at load time.
 
-That is the entire author-facing surface. The registration path is the same one Geneva's own algorithms
-take — `Gem::Geneva::registerOptimizationAlgorithm()` — reached from the module loader instead of from
-`GInitializerT`; there is no separate mechanism for a loaded algorithm.
+That is the entire author-facing surface. A loaded algorithm joins the store the way Geneva's own algorithms
+do (`Gem::Geneva::registerOptimizationAlgorithm()`, from `GInitializerT`): its factory, under its mnemonic,
+once; the module loader adds the checks every store kind of module gets (the stated name is the mnemonic,
+the name is free, module and program share the store).
 
 ## What the mechanism guarantees
 

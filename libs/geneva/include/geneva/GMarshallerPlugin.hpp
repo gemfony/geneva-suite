@@ -77,7 +77,7 @@ using GMarshallerProviderPtr = std::shared_ptr<Gem::Courtier::GPU::GGPUMarshalle
  * Like an OA (and unlike a claim-once individual), a marshaller is resolved by device target against a shared
  * store, so the contribution's factory thunk hands back a fully-built @c GGPUMarshallerProviderT (as a
  * @c GMarshallerProviderPtr on the heap, the plain-C @c void* boundary); the loader moves it out and
- * @c setOnce-registers it into @c marshallerProviderStore() under its device target. Registering a device
+ * registers it into @c marshallerProviderStore() under its device target. Registering a device
  * target a compiled-in marshaller (or another module) already holds is a hard error -- one problem per
  * process means at most one marshaller per target.
  *
@@ -96,30 +96,16 @@ template <
     Gem::Common::GFixedString DEVICE_TARGET,
     Gem::Common::GFixedString CONFIG_PATH>
 const GemModuleManifest *marshallerManifest() {
-    // Captureless thunk -> void*(*)(void): build the marshaller provider (device target + config path baked in
-    // from the compile-time NTTPs) on the heap; the loader moves-from and deletes it, then registers the
-    // provider in marshallerProviderStore().
-    static constexpr auto factory_thunk = +[]() -> void * {
-        return new GMarshallerProviderPtr(
-            std::make_shared<GGPUMarshallerProviderT<marshaller_type>>(
-                DEVICE_TARGET.c_str(),
-                CONFIG_PATH.c_str()
-            )
-        );
-    };
-    static const GemContribution contribution{
+    return Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
         MARSHALLER_CONTRIBUTION_KIND,
         DEVICE_TARGET.c_str(),
-        factory_thunk
-    };
-    static const GemModuleManifest manifest{
-        GEM_MODULE_ABI_STAMP,
-        DEVICE_TARGET.c_str(),
-        GEM_VERSION_STRING,
-        &contribution,
-        1u
-    };
-    return &manifest;
+        [] {
+            return std::make_shared<GGPUMarshallerProviderT<marshaller_type>>(
+                DEVICE_TARGET.c_str(),
+                CONFIG_PATH.c_str()
+            );
+        }
+    );
 }
 
 /******************************************************************************/
