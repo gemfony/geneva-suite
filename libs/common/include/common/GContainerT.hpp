@@ -144,7 +144,7 @@ template <typename T, typename container_type = std::vector<T>>
 struct PodStorage {
     /** @brief The logical element type exposed by the container interface. */
     using ValueType = T;
-    /** @brief The type actually stored in the container (identical to T for POD). */
+    /** @brief The type actually stored in the container (T itself: held by value). */
     using StoredType = T;
     /** @brief The underlying sequence container type. */
     using ContainerType = container_type;
@@ -152,7 +152,7 @@ struct PodStorage {
     /**
      * @brief Performs a deep copy of the container.
      *
-     * For POD types, a plain assignment is sufficient.
+     * For values held by value, a plain assignment is sufficient.
      *
      * @param src The source container.
      * @param dst The destination container; its previous contents are replaced.
@@ -236,7 +236,7 @@ struct UniquePtrStorage {
 /******************************************************************************/
 
 /**
- * @brief A unified generic container base class combining POD and smart-pointer
+ * @brief A unified generic container base class combining by-value and smart-pointer
  *        vector semantics under a single, policy-based interface.
  *
  * GContainerT is an abstract base class (pure-virtual destructor) that wraps
@@ -247,7 +247,7 @@ struct UniquePtrStorage {
  *
  * The underlying storage strategy is chosen at compile time via the
  * @p storage_policy_type parameter:
- *  - PodStorage<T>         — for POD element types
+ *  - PodStorage<T>         — for element types held by value (std::copyable)
  *  - SharedPtrStorage<T>   — for polymorphic objects held by std::shared_ptr
  *  - UniquePtrStorage<T>   — for polymorphic objects held by std::unique_ptr
  *
@@ -700,7 +700,7 @@ public:
     /**
      * @brief Resizes the container to @p amount elements (POD storage only).
      *
-     * For POD storage, new elements are zero-initialised.
+     * For PodStorage, new elements are value-initialised (zero for arithmetic types).
      * For SharedPtrStorage, use resize_clone/resize_noclone/resize_empty instead.
      *
      * @param amount The desired number of elements.
@@ -1602,9 +1602,9 @@ inline GContainerT<T, storage_policy_type>::~GContainerT() = default;
 /******************************************************************************/
 
 /**
- * @brief Convenience alias: a GContainerT for POD types backed by @p container_type.
+ * @brief Convenience alias: a GContainerT holding its elements by value in @p container_type.
  *
- * @tparam T         The POD element type.
+ * @tparam T         The element type (std::copyable).
  * @tparam container_type The underlying sequence container. Defaults to std::vector<T>.
  */
 template <typename T, typename container_type = std::vector<T>>

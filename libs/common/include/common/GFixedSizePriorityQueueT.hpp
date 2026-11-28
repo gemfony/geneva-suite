@@ -862,7 +862,7 @@ private:
     /***************************************************************************/
     /**
      * @brief Checks whether an item is the same entry (isSameEntry()) as one of a span of
-     * the items held, all of the item's evaluation
+     * the items held
      *
      * @param item The stored handle of the item to be checked
      * @param begin The position of the first item held to compare with
@@ -882,7 +882,7 @@ private:
 /**
  * @brief Convenience alias: a fixed-size priority queue holding items by value.
  *
- * @tparam T The (POD) item type
+ * @tparam T The item type, held by value (std::copyable)
  * @tparam container_type The underlying sequence container
  */
 template <typename T, typename container_type = std::vector<T>>
