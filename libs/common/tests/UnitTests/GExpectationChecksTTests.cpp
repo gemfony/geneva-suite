@@ -1343,3 +1343,66 @@ TEST_CASE("compare<time_point>: different time points differ", "[common][expecta
     checkDifferent(t1, t2);
     checkEqual(t1, t1);
 }
+
+// ---------------------------------------------------------------------------
+// compare(): a smart pointer to a type with its own compare() member but without the Gemfony
+// common interface is compared through that member, not by the pointer's address.
+
+namespace {
+
+/** @brief A record with a compare() member and no Gemfony common interface. */
+struct MemberCompared {
+    double x = 0.;
+
+    void compare(MemberCompared const &cp, expectation const &e, double const &limit) const {
+        GToken token("MemberCompared", e, limit);
+        compare_t(getIdentity(x, cp.x, "x", "cp.x"), token);
+        token.evaluate();
+    }
+};
+
+} // namespace
+
+TEST_CASE(
+    "compare: a smart pointer to a type with a compare() member compares its contents",
+    "[common][expectations][compare]"
+) {
+    static_assert(ComparedThroughMember<MemberCompared>);
+    static_assert(GemPointer<std::shared_ptr<MemberCompared>>);
+    static_assert(GemPointer<std::unique_ptr<MemberCompared>>);
+    static_assert(not ComparedByValue<MemberCompared>);
+    static_assert(not ComparedByValue<std::shared_ptr<MemberCompared>>);
+
+    // Two objects with the same contents at different addresses are equal ...
+    auto const a = std::make_shared<MemberCompared>(MemberCompared{1.});
+    auto const b = std::make_shared<MemberCompared>(MemberCompared{1.});
+    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY, 0.));
+    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY, 0.), g_expectation_violation);
+
+    // ... and two with other contents differ, under the limit of FP_SIMILARITY
+    auto const c = std::make_unique<MemberCompared>(MemberCompared{1.5});
+    auto const d = std::make_unique<MemberCompared>(MemberCompared{1.});
+    CHECK_THROWS_AS(compare(c, d, "c", "d", expectation::EQUALITY, 0.), g_expectation_violation);
+    CHECK_NOTHROW(compare(c, d, "c", "d", expectation::INEQUALITY, 0.));
+    CHECK_NOTHROW(compare(c, d, "c", "d", expectation::FP_SIMILARITY, 1.));
+
+    // The null rules of the pointer overload: two empty pointers are equal, empty and full differ
+    std::shared_ptr<MemberCompared> const empty_1;
+    std::shared_ptr<MemberCompared> const empty_2;
+    CHECK_NOTHROW(compare(empty_1, empty_2, "e1", "e2", expectation::EQUALITY, 0.));
+    CHECK_THROWS_AS(
+        compare(empty_1, a, "e1", "a", expectation::EQUALITY, 0.),
+        g_expectation_violation
+    );
+    CHECK_NOTHROW(compare(empty_1, a, "e1", "a", expectation::INEQUALITY, 0.));
+
+    // In a container, element by element through the member
+    std::vector<std::shared_ptr<MemberCompared>> const v1{a, std::make_shared<MemberCompared>()};
+    std::vector<std::shared_ptr<MemberCompared>> const v2{b, std::make_shared<MemberCompared>()};
+    std::vector<std::shared_ptr<MemberCompared>> const v3{b, std::make_shared<MemberCompared>(*c)};
+    CHECK_NOTHROW(compare(v1, v2, "v1", "v2", expectation::EQUALITY, 0.));
+    CHECK_THROWS_AS(
+        compare(v1, v3, "v1", "v3", expectation::EQUALITY, 0.),
+        g_expectation_violation
+    );
+}

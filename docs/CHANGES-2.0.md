@@ -1267,6 +1267,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `PodStorage` is `ValueStorage`, `GPodContainerT` is `GValueContainerT` and
   `GPodFixedSizePriorityQueueT` is `GValueFixedSizePriorityQueueT`. Their elements are held by
   value and need only be `std::copyable`, not plain old data; their behaviour is unchanged.
+- **common: `compare()` follows a smart pointer to any type with a `compare()` member.** A type
+  with a member `x.compare(y, expectation, limit)` (concept `ComparedThroughMember`; the types of
+  the common interface among them) is compared through that member, also behind a
+  `std::shared_ptr` / `std::unique_ptr` and inside a container; before, such a pointer was
+  compared by its address unless the type had the common interface. The null rules are those of
+  the common interface's pointers. geneva's `networkData::compare()` therefore checks the
+  contents of its training sets (it checked their number), and `trainingSet::compare()` finds sets
+  of different sizes unequal (it read past the end of the shorter one).
 
 ## 8. Checkpointing
 

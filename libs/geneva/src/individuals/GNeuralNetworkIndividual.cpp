@@ -117,19 +117,12 @@ void trainingSet::compare(
         token
     );
 
-    for(std::size_t i = 0; i < nInputNodes; i++) {
-        Gem::Common::compare_t(
-            Gem::Common::getIdentity(Input[i], cp.Input[i], "Input[i]", "cp.Input[i]"),
-            token
-        );
-    }
-
-    for(std::size_t i = 0; i < nOutputNodes; i++) {
-        Gem::Common::compare_t(
-            Gem::Common::getIdentity(Output[i], cp.Output[i], "Output[i]", "cp.Output[i]"),
-            token
-        );
-    }
+    // As whole vectors, so that sets of different sizes differ instead of being read past their end
+    Gem::Common::compare_t(Gem::Common::getIdentity(Input, cp.Input, "Input", "cp.Input"), token);
+    Gem::Common::compare_t(
+        Gem::Common::getIdentity(Output, cp.Output, "Output", "cp.Output"),
+        token
+    );
 
     // React on deviations from the expectation
     token.evaluate();
@@ -235,17 +228,12 @@ void networkData::compare(
 ) const {
     Gem::Common::GToken token("networkData", e, limit);
 
-    // The two entries localMembers_() leaves out of the comparison: the geometry and the number
-    // of training sets ...
+    // The entry localMembers_() leaves out of the comparison: the geometry ...
     Gem::Common::compare_t(
         Gem::Common::getIdentity(this->data_cnt_, cp.data_cnt_, "this->data_cnt_", "cp.data_cnt_"),
         token
     );
-    Gem::Common::compare_t(
-        Gem::Common::getIdentity(data_.size(), cp.data_.size(), "data_.size()", "cp.data_.size()"),
-        token
-    );
-    // ... and the members it compares
+    // ... and the members it compares, the training sets by their contents
     Gem::Common::g_compare_members(localMembers_(), cp.localMembers_(), token);
 
     // React on deviations from the expectation

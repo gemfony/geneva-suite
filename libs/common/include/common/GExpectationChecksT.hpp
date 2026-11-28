@@ -357,14 +357,29 @@ identity<base_type> getBaseIdentity(
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * Satisfied by a smart pointer (std::shared_ptr or std::unique_ptr) to a type with the Gemfony common
- * interface. compare() follows such a pointer to the compare() of the object it points to.
+ * Satisfied by the types compare() takes through their own compare() member: those with the Gemfony
+ * common interface, and every other type with a member x.compare(y, expectation, limit) (a user such
+ * as a data record that compares its fields under a GToken).
+ *
+ * @tparam T The type checked
+ */
+template <typename T>
+concept ComparedThroughMember =
+    gemfony_common_interface<T> ||
+    requires(T const &x, T const &y, Gem::Common::expectation e, double limit) {
+        x.compare(y, e, limit);
+    };
+
+/**
+ * Satisfied by a smart pointer (std::shared_ptr or std::unique_ptr) to a type compared through its
+ * own compare() member (see ComparedThroughMember). compare() follows such a pointer to the compare()
+ * of the object it points to.
  *
  * @tparam T The type checked
  */
 template <typename T>
 concept GemPointer =
-    gemfony_common_interface<std::remove_const_t<typename T::element_type>> &&
+    ComparedThroughMember<std::remove_const_t<typename T::element_type>> &&
     (std::same_as<T, std::shared_ptr<typename T::element_type>> ||
      std::same_as<T, std::unique_ptr<typename T::element_type, typename T::deleter_type>>);
 
@@ -372,25 +387,25 @@ concept GemPointer =
  * Satisfied by a container or other sized range that compare() takes element by element: a vector,
  * deque, list, set, map or array, also nested. An unordered container (a type with a hasher) is
  * compared with its own ==, which does not depend on the order of its elements. Strings (all types
- * with a traits_type) are compared as values, and an object with the Gemfony common interface through
- * its own compare(), even if it is a range as well.
+ * with a traits_type) are compared as values, and an object with its own compare() member (see
+ * ComparedThroughMember) through that member, even if it is a range as well.
  *
  * @tparam T The type checked
  */
 template <typename T>
 concept ComparedAsRange = std::ranges::input_range<T const> && std::ranges::sized_range<T const> &&
-                          !requires { typename T::traits_type; } && !gemfony_common_interface<T>;
+                          !requires { typename T::traits_type; } && !ComparedThroughMember<T>;
 
 /**
  * Satisfied by the types compare() takes as values, with == and !=, and prints with operator<<: all
- * types that are neither floating point, nor objects with the Gemfony common interface or pointers to
- * them, nor ranges.
+ * types that are neither floating point, nor objects compared through their own compare() member or
+ * pointers to them, nor ranges.
  *
  * @tparam T The type checked
  */
 template <typename T>
-concept ComparedByValue = !std::floating_point<T> && !gemfony_common_interface<T> &&
-                          !GemPointer<T> && !ComparedAsRange<T>;
+concept ComparedByValue =
+    !std::floating_point<T> && !ComparedThroughMember<T> && !GemPointer<T> && !ComparedAsRange<T>;
 
 /******************************************************************************/
 /**
@@ -477,7 +492,7 @@ template <typename printable_type>
 /**
  * This function checks whether two values fulfill a given expectation. It assumes that x and y
  * understand the == and != operators and may be streamed. A check for similarity is treated the same
- * as a check for equality. Floating point values, objects with the Gemfony common interface, pointers
+ * as a check for equality. Floating point values, objects with their own compare() member, pointers
  * to them and ranges have overloads of their own. The function will throw a g_expectation_violation
  * exception if the expectation was violated.
  *
@@ -619,10 +634,11 @@ void compare(
 
 /******************************************************************************/
 /**
- * This function checks whether two complex types meet a given expectation. It is assumed that
- * these types have the Gemfony common interface with corresponding "compare" functions.
+ * This function checks whether two complex types meet a given expectation, through their own
+ * compare() member: the types of the Gemfony common interface and every other type with a member
+ * compare(other, expectation, limit).
  *
- * @tparam gem_type A type satisfying the Gemfony common interface (provides a compare() member)
+ * @tparam gem_type A type compared through its compare() member (see ComparedThroughMember)
  * @param x The first parameter to be compared
  * @param y The second parameter to be compared
  * @param x_name The name of the first parameter
@@ -631,7 +647,7 @@ void compare(
  * @param limit The maximum allowed deviation of two floating point values, forwarded to the member compare()
  */
 template <typename gem_type>
-    requires Gem::Common::gemfony_common_interface<gem_type>
+    requires ComparedThroughMember<gem_type>
 void compare(
     gem_type const &x,
     gem_type const &y,
@@ -656,8 +672,8 @@ void compare(
 
 /******************************************************************************/
 /**
- * This function checks whether two smart pointers (std::shared_ptr or std::unique_ptr) to complex
- * types meet a given expectation. Two pointers that both hold an object are compared through the
+ * This function checks whether two smart pointers (std::shared_ptr or std::unique_ptr) to types
+ * compared through their own compare() member meet a given expectation. Two pointers that both hold an object are compared through the
  * compare() of these objects; two empty pointers are equal; an empty and a full pointer differ.
  *
  * @tparam pointer_type The smart pointer type (see GemPointer)
@@ -721,8 +737,8 @@ void compare(
 /**
  * @brief Tells whether two elements of a range meet an expectation, without composing a message.
  *
- * Floating point values and values (see ComparedByValue) are compared directly; objects with the
- * Gemfony common interface, pointers to them and nested ranges through their compare() overload.
+ * Floating point values and values (see ComparedByValue) are compared directly; objects with their
+ * own compare() member, pointers to them and nested ranges through their compare() overload.
  *
  * @tparam T The element type of the range
  * @param x The first element
@@ -754,7 +770,7 @@ template <typename T>
  * meet the expectation pairwise; the message of the first pair that does not is the message of the
  * violation, its names indexed by the position (x_name[i]). INEQUALITY is met if the sizes differ or
  * one pair of elements differs. Elements are compared by their kind: floating point values with the
- * limit, objects with the Gemfony common interface and pointers to them through their compare(),
+ * limit, objects with their own compare() member and pointers to them through that member,
  * nested ranges by this function, all others as values. An unordered container (std::unordered_set,
  * std::unordered_map and their multi forms) has no order of its own: two equal ones may iterate in
  * different orders, so it is compared with its == (exactly, also under FP_SIMILARITY). The function
