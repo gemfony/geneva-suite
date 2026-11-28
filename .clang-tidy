@@ -225,7 +225,7 @@ CheckOptions:
   # Geneva enum constants are UPPER_CASE: TEXT, XML, BINARY, LOWERISBETTER, etc.
   readability-identifier-naming.EnumConstantCase: UPPER_CASE
   readability-identifier-naming.ScopedEnumConstantCase: UPPER_CASE
-  # Geneva 5.B / §4 STL carve-out: GContainerT (and its GPodContainerT /
+  # Geneva 5.B / §4 STL carve-out: GContainerT (and its GValueContainerT /
   # GPtrContainerT typedefs) deliberately mirror the std:: container
   # surface — value_type, const_iterator, size_type, difference_type,
   # reverse_iterator, etc. Forcing CamelCase here would break the STL

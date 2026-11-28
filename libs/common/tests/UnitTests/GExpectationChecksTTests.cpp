@@ -980,7 +980,7 @@ public:
     std::vector<double> v_{3.0, 4.0};
 };
 
-class LimitContainer : public GPodContainerT<double> {
+class LimitContainer : public GValueContainerT<double> {
 public:
     explicit LimitContainer(std::vector<double> const &values) {
         for(double const v : values) {

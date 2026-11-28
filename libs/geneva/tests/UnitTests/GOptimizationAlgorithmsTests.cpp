@@ -2544,7 +2544,7 @@ TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa][ps]") {
-    // Regression for the copy ctor that dropped the GPodContainerT base: a cloned GRID scan
+    // Regression for the copy ctor that dropped the GValueContainerT base: a cloned GRID scan
     // (scan_randomly = false) used to lose its pre-computed grid, so getCurrentItem -> at(step_) threw
     // during the sweep. We build a grid scan, CLONE it (via the copy ctor that clone() uses), and run the
     // clone: it must sweep the intact grid and find the origin (which is on a 3-step [-5, 5] grid).

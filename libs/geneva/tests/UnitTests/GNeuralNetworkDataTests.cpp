@@ -147,7 +147,7 @@ TEST_CASE("networkData: disk round-trip preserves all data", "[individuals][nn]"
 
 // The GArchive codecs (binary + JSON) round-trip the same training data as the disk path. This covers
 // the archive-generic serialize that a Boost-free saveToDisk will use: the value vectors via
-// archive_named, the GPodContainerT<size_t> geometry base slice, and the std::vector<shared_ptr<
+// archive_named, the GValueContainerT<size_t> geometry base slice, and the std::vector<shared_ptr<
 // trainingSet>> whose concrete (non-polymorphic) elements reconstruct element-wise through the
 // concrete-pointer path -- the std::vectors serialized directly, with no make_array, explicit count or
 // bounds limit. (The training data never crosses the wire -- it is rebuilt from nnTrainingDataStore()

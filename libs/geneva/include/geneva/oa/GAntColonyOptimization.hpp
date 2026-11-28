@@ -110,7 +110,7 @@ void gem_archive_serialize(archive_type &ar, ACOSolution &sol) {
 class GACOSolutionArchive // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<
         GACOSolutionArchive,
-        Gem::Common::GPodFixedSizePriorityQueueT<ACOSolution>> {
+        Gem::Common::GValueFixedSizePriorityQueueT<ACOSolution>> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -133,7 +133,7 @@ public:
     explicit GACOSolutionArchive(std::size_t max_size)
       : Gem::Common::GReflectiveInterfaceT<
             GACOSolutionArchive,
-            Gem::Common::GPodFixedSizePriorityQueueT<ACOSolution>>(max_size) {
+            Gem::Common::GValueFixedSizePriorityQueueT<ACOSolution>>(max_size) {
     }
     /** @brief The copy constructor. @param cp The archive to copy. */
     GACOSolutionArchive(const GACOSolutionArchive &cp) = default;

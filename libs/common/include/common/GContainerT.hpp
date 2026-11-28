@@ -130,9 +130,7 @@ concept HasFrontInsertion = requires(C c, typename C::value_type v) {
  * every operation is an assignment; nothing here inspects an object
  * representation, so triviality and standard layout are not required (they
  * were originally demanded, which kept out perfectly well-behaved value types
- * such as a record holding a @c std::vector). The name says POD because the
- * POD case is the overwhelmingly common one and because renaming a public
- * type is a separate, deliberate decision -- read it as "held by value".
+ * such as a record holding a @c std::vector).
  *
  * @tparam T         The element type. Must be @c std::copyable.
  * @tparam container_type The underlying sequence container. Defaults to
@@ -141,7 +139,7 @@ concept HasFrontInsertion = requires(C c, typename C::value_type v) {
  */
 template <typename T, typename container_type = std::vector<T>>
     requires std::copyable<T>
-struct PodStorage {
+struct ValueStorage {
     /** @brief The logical element type exposed by the container interface. */
     using ValueType = T;
     /** @brief The type actually stored in the container (T itself: held by value). */
@@ -247,7 +245,7 @@ struct UniquePtrStorage {
  *
  * The underlying storage strategy is chosen at compile time via the
  * @p storage_policy_type parameter:
- *  - PodStorage<T>         — for element types held by value (std::copyable)
+ *  - ValueStorage<T>         — for element types held by value (std::copyable)
  *  - SharedPtrStorage<T>   — for polymorphic objects held by std::shared_ptr
  *  - UniquePtrStorage<T>   — for polymorphic objects held by std::unique_ptr
  *
@@ -257,10 +255,10 @@ struct UniquePtrStorage {
  * operation is attempted.
  *
  * @tparam T             The logical element type.
- * @tparam storage_policy_type The storage policy: PodStorage<T,...>, SharedPtrStorage<T,...>
+ * @tparam storage_policy_type The storage policy: ValueStorage<T,...>, SharedPtrStorage<T,...>
  *                       or UniquePtrStorage<T,...>.
  */
-template <typename T, typename storage_policy_type = PodStorage<T>>
+template <typename T, typename storage_policy_type = ValueStorage<T>>
 class GContainerT {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
@@ -321,7 +319,7 @@ public:
      * @brief Constructs the container with @p n_val copies of @p val.
      *
      * Only participates in overload resolution when storage_policy_type is
-     * PodStorage (i.e., StoredType == ValueType).
+     * ValueStorage (i.e., StoredType == ValueType).
      *
      * @param n_val The number of elements to create.
      * @param val  The value assigned to every element.
@@ -334,7 +332,7 @@ public:
     /**
      * @brief Copy constructor — performs a deep copy via the storage policy.
      *
-     * For PodStorage a plain container copy suffices. For SharedPtrStorage
+     * For ValueStorage a plain container copy suffices. For SharedPtrStorage
      * every element is cloned via the Gemfony clone()/load() protocol.
      *
      * @param cp The source object.
@@ -374,7 +372,7 @@ public:
     GContainerT &operator=(GContainerT &&) noexcept = default;
 
     /**
-     * @brief Assignment from the raw underlying container (PodStorage only).
+     * @brief Assignment from the raw underlying container (ValueStorage only).
      *
      * Enables `podContainer = someStdVector;`.
      *
@@ -388,7 +386,7 @@ public:
         return *this;
     }
 
-    /** @brief Move-assign from raw underlying container (PodStorage only). */
+    /** @brief Move-assign from raw underlying container (ValueStorage only). */
     GContainerT &operator=(ContainerType &&cont)
         requires std::same_as<StoredType, ValueType>
     {
@@ -698,9 +696,9 @@ public:
     }
 
     /**
-     * @brief Resizes the container to @p amount elements (POD storage only).
+     * @brief Resizes the container to @p amount elements (value storage only).
      *
-     * For PodStorage, new elements are value-initialised (zero for arithmetic types).
+     * For ValueStorage, new elements are value-initialised (zero for arithmetic types).
      * For SharedPtrStorage, use resize_clone/resize_noclone/resize_empty instead.
      *
      * @param amount The desired number of elements.
@@ -824,7 +822,7 @@ public:
     /**
      * @brief Constructs an element in-place at the back of the container.
      *
-     * Only available for PodStorage (emplace_back on shared_ptr would require
+     * Only available for ValueStorage (emplace_back on shared_ptr would require
      * passing constructor arguments for the pointee, which is not meaningful
      * in this context).
      *
@@ -881,7 +879,7 @@ public:
      * @brief Constructs an element in-place at the front of the container.
      *
      * @note Only available when ContainerType satisfies HasFrontInsertion
-     *       and StoredType == ValueType (PodStorage).
+     *       and StoredType == ValueType (ValueStorage).
      * @tparam args_type Argument types forwarded to the element constructor.
      * @param args Arguments forwarded to the element constructor.
      */
@@ -970,7 +968,7 @@ public:
     /**
      * @brief Constructs an element in-place before @p pos.
      *
-     * Only available for PodStorage (same rationale as emplace_back()).
+     * Only available for ValueStorage (same rationale as emplace_back()).
      *
      * @tparam args_type Argument types forwarded to the element constructor.
      * @param pos  An iterator pointing to the insertion position.
@@ -1016,7 +1014,7 @@ public:
     /**
      * @brief Counts the number of elements equal to @p item.
      *
-     * For PodStorage, equality is checked by value. For SharedPtrStorage the
+     * For ValueStorage, equality is checked by value. For SharedPtrStorage the
      * function is overloaded below with the appropriate null-pointer guard.
      *
      * @param item The value to search for.
@@ -1031,7 +1029,7 @@ public:
     /**
      * @brief Returns an iterator to the first element equal to @p item.
      *
-     * For PodStorage only; SharedPtrStorage uses its own overload below.
+     * For ValueStorage only; SharedPtrStorage uses its own overload below.
      *
      * @param item The value to search for.
      * @return An iterator to the found element, or end() if not found.
@@ -1443,7 +1441,7 @@ public:
     /**
      * @brief Creates a deep copy of the internal data container into @p cp.
      *
-     * For PodStorage, a plain assignment suffices.
+     * For ValueStorage, a plain assignment suffices.
      * For SharedPtrStorage, every element is cloned independently.
      *
      * @param cp The destination container. Its previous content is discarded.
@@ -1608,7 +1606,7 @@ inline GContainerT<T, storage_policy_type>::~GContainerT() = default;
  * @tparam container_type The underlying sequence container. Defaults to std::vector<T>.
  */
 template <typename T, typename container_type = std::vector<T>>
-using GPodContainerT = GContainerT<T, PodStorage<T, container_type>>;
+using GValueContainerT = GContainerT<T, ValueStorage<T, container_type>>;
 
 /**
  * @brief Convenience alias: a GContainerT for polymorphic objects

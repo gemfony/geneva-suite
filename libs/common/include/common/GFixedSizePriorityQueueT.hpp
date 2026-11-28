@@ -50,7 +50,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
-#include "common/GContainerT.hpp" // PodStorage / SharedPtrStorage / UniquePtrStorage
+#include "common/GContainerT.hpp" // ValueStorage / SharedPtrStorage / UniquePtrStorage
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
@@ -79,13 +79,13 @@ constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::sortOrder::LOWERISBETTER;
  * argument, reusing the very policies GContainerT is built on, so container and
  * archive can never drift apart in their notion of "deep copy":
  *
- *  - `PodStorage<T, std::vector<T>>` — items are held **by value**.
+ *  - `ValueStorage<T, std::vector<T>>` — items are held **by value**.
  *  - `SharedPtrStorage<T, std::vector<std::shared_ptr<T>>>` — items are held by
  *    shared handle (the default, so `GFixedSizePriorityQueueT<T>` keeps its meaning).
  *  - `UniquePtrStorage<T, std::vector<std::unique_ptr<T>>>` — items are **solely
  *    owned** by the queue.
  *
- * The convenience aliases GPodFixedSizePriorityQueueT / GPtrFixedSizePriorityQueueT /
+ * The convenience aliases GValueFixedSizePriorityQueueT / GPtrFixedSizePriorityQueueT /
  * GUniquePtrFixedSizePriorityQueueT below name the three instantiations.
  *
  * @par Insertion: two semantics, spelled identically for every holder
@@ -98,7 +98,7 @@ constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::sortOrder::LOWERISBETTER;
  *    co-owner; for value storage the value is moved in.
  *  - `addClone(StoredType const &)` — the queue stores an **independent copy** and
  *    the caller keeps its handle untouched (clone() for the pointer policies, a
- *    value copy for POD).
+ *    value copy for value storage).
  *
  * A caller that wants the old "share the handle, do not clone" behaviour with shared
  * storage writes `q.add(StoredType{ptr})`, which says "here is a second owner" in
@@ -106,7 +106,7 @@ constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::sortOrder::LOWERISBETTER;
  *
  * @par Validity and duplicates
  * Every candidate passes isValid() first; an item that fails is skipped. The
- * default rejects an empty handle (and accepts every value for POD storage), and a
+ * default rejects an empty handle (and accepts every value for value storage), and a
  * derived class narrows it further (e.g. "only already-evaluated items").
  * The queue keeps one item of each set of items that are the same entry
  * (isSameEntry()): for the pointer policies by default the *same object* inserted
@@ -138,7 +138,7 @@ public:
     /** @brief Read-only traversal of the stored handles, best first. */
     using const_iterator = typename ContainerType::const_iterator;
 
-    /** @brief True when items are held by value (PodStorage), false for the pointer policies. */
+    /** @brief True when items are held by value (ValueStorage), false for the pointer policies. */
     static constexpr bool holds_values = std::same_as<StoredType, ValueType>;
 
 private:
@@ -640,7 +640,7 @@ protected:
      *
      * This is the queue's single admission gate: every insertion path consults it, so
      * a derived class states its admission rule exactly once. The default accepts any
-     * value (POD storage) and any non-empty handle (pointer storage); a derived class
+     * value (value storage) and any non-empty handle (pointer storage); a derived class
      * narrows it further and chains to this implementation for the emptiness check.
      *
      * @param item The stored handle to be checked
@@ -700,7 +700,7 @@ private:
      * @brief Produces an independent copy of a stored handle
      *
      * @param item The handle whose item is to be copied
-     * @return A fresh handle owning a deep copy (a plain value copy for POD storage)
+     * @return A fresh handle owning a deep copy (a plain value copy for value storage)
      */
     static StoredType cloneStored_(StoredType const &item) {
         if constexpr(holds_values) {
@@ -886,7 +886,7 @@ private:
  * @tparam container_type The underlying sequence container
  */
 template <typename T, typename container_type = std::vector<T>>
-using GPodFixedSizePriorityQueueT = GFixedSizePriorityQueueT<T, PodStorage<T, container_type>>;
+using GValueFixedSizePriorityQueueT = GFixedSizePriorityQueueT<T, ValueStorage<T, container_type>>;
 
 /**
  * @brief Convenience alias: a fixed-size priority queue holding items by shared handle.

@@ -189,7 +189,7 @@ networkData::deepCopyOfTrainingSets(const networkData &cp) {
  * @param cp A constant reference to another networkData object whose data is deep-copied
  */
 networkData::networkData(const networkData &cp)
-  : Gem::Common::GPodContainerT<std::size_t>(cp)
+  : Gem::Common::GValueContainerT<std::size_t>(cp)
   , data_(deepCopyOfTrainingSets(cp))
   , init_range_(cp.init_range_) { /* nothing */
 }
@@ -212,7 +212,7 @@ networkData::~networkData() = default;
  */
 networkData &networkData::operator=(const networkData &cp) {
     if(this != &cp) {
-        Gem::Common::GPodContainerT<std::size_t>::operator=(cp);
+        Gem::Common::GValueContainerT<std::size_t>::operator=(cp);
         data_ = deepCopyOfTrainingSets(cp);
         init_range_ = cp.init_range_;
     }

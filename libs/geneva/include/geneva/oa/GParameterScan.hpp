@@ -154,7 +154,7 @@ public:
  */
 template <typename T>
 class GBaseScanParT
-  : public Gem::Common::GPodContainerT<T>
+  : public Gem::Common::GValueContainerT<T>
   , public GScanParInterface
   , public Gem::Common::GReflectiveInterfaceBaseT<
         GBaseScanParT<T>,
@@ -165,7 +165,7 @@ class GBaseScanParT
 
     /** @brief Single declaration of this class'es members, so the GReflectiveInterfaceBaseT-generated
      *  name_()/load_()/compare_() (and the disambiguating serialize() below) all derive from one list.
-     *  The pre-computed grid held by the GPodContainerT base is tied in here as data_cnt_ (the container's
+     *  The pre-computed grid held by the GValueContainerT base is tied in here as data_cnt_ (the container's
      *  only state -- GContainerT serialises just data_cnt_), so the container stays a behaviour-only base
      *  and needs no base_object handling. GScanParInterface is a stateless pure-virtual interface. */
     // The member list is written ONCE, in the static template helper below. self_type is deduced as
@@ -220,7 +220,7 @@ public:
         bool random_scan,
         const std::string &t // type_description_
     )
-      : Gem::Common::GPodContainerT<T>()
+      : Gem::Common::GValueContainerT<T>()
       , index_(pps.index)
       , step_(0)
       , n_steps_(pps.nSteps)

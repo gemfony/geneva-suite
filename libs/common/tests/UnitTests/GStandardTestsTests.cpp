@@ -407,14 +407,14 @@ TEST_CASE(
 
 namespace {
 
-class PodValues : public GPodContainerT<double> {
+class HeldValues : public GValueContainerT<double> {
 public:
-    explicit PodValues(std::vector<double> const &values) {
+    explicit HeldValues(std::vector<double> const &values) {
         for(double const v : values) {
             this->push_back(v);
         }
     }
-    ~PodValues() override = default;
+    ~HeldValues() override = default;
 };
 
 } // namespace
@@ -423,8 +423,8 @@ TEST_CASE(
     "GEqualityPrinter: a container is compared with a vector of its values",
     "[common][standard-tests]"
 ) {
-    PodValues const values({1.0, 2.0});
-    GEqualityPrinter const gep("pod", 1e-2, not CE_WITH_MESSAGES);
+    HeldValues const values({1.0, 2.0});
+    GEqualityPrinter const gep("value", 1e-2, not CE_WITH_MESSAGES);
     CHECK(gep.isEqual(values, std::vector<double>{1.0, 2.0}));
     CHECK_FALSE(gep.isEqual(values, std::vector<double>{1.0, 2.0 + 1e-3}));
     CHECK_FALSE(gep.isEqual(values, std::vector<double>{1.0}));

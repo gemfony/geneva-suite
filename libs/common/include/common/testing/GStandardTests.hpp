@@ -173,7 +173,7 @@ public:
     template <typename gem_simplecontainer_type>
         requires std::derived_from<
             gem_simplecontainer_type,
-            Gem::Common::GPodContainerT<typename gem_simplecontainer_type::value_type>>
+            Gem::Common::GValueContainerT<typename gem_simplecontainer_type::value_type>>
     [[nodiscard]] bool isEqual(
         const gem_simplecontainer_type &x,
         const std::vector<typename gem_simplecontainer_type::value_type> &y
@@ -215,7 +215,7 @@ public:
     template <typename gem_simplecontainer_type>
         requires std::derived_from<
             gem_simplecontainer_type,
-            Gem::Common::GPodContainerT<typename gem_simplecontainer_type::value_type>>
+            Gem::Common::GValueContainerT<typename gem_simplecontainer_type::value_type>>
     [[nodiscard]] bool isSimilar(
         const gem_simplecontainer_type &x,
         const std::vector<typename gem_simplecontainer_type::value_type> &y

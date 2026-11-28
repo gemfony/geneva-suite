@@ -152,7 +152,7 @@ private:
  * the first attached number being the input layer and the last one the output layer. In-between
  * numbers are hidden layers.
  */
-class networkData : public Gem::Common::GPodContainerT<std::size_t> {
+class networkData : public Gem::Common::GValueContainerT<std::size_t> {
     /////////////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
 
@@ -160,7 +160,7 @@ class networkData : public Gem::Common::GPodContainerT<std::size_t> {
      * @brief The members serialize() writes and compare() checks, in archive order.
      *
      * Two entries are not compared through the list, and compare() checks them itself: the
-     * geometry (the GPodContainerT base, compared by its entries) and the training sets (compared
+     * geometry (the GValueContainerT base, compared by its entries) and the training sets (compared
      * by their number only: a pointer to a trainingSet, which has no Gemfony common interface,
      * would be compared by its address).
      *
@@ -170,7 +170,7 @@ class networkData : public Gem::Common::GPodContainerT<std::size_t> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_base_object_member<Gem::Common::GPodContainerT<std::size_t>>(
+            Gem::Common::make_base_object_member<Gem::Common::GValueContainerT<std::size_t>>(
                 "GStdSimpleVectorInterfaceT_size_t",
                 self
             ),
