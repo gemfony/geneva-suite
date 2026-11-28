@@ -49,6 +49,7 @@
 #include <boost/asio/strand.hpp>
 
 // Geneva headers go here
+#include "common/concurrency/GBackoff.hpp"
 #include "common/concurrency/GMPMCQueueT.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/transport/GMPICallsI.hpp"
@@ -293,7 +294,7 @@ private:
 
     // Touched by the chain only (on its strand), and by drainSends() and shutdown() when no handler
     // runs:
-    std::chrono::microseconds pause_;                   ///< The next pause
+    Gem::Common::Concurrency::GBackoff pause_;          ///< The pauses of the chain
     std::vector<GMPIRequest> requests_;                 ///< Sends under way
     std::vector<std::unique_ptr<std::string>> buffers_; ///< Their bytes, same order
     std::vector<bool> ended_ranks_;                     ///< Receivers that have ended, by rank

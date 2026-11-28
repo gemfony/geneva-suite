@@ -69,6 +69,7 @@ ENDFUNCTION()
 # Test executables — one per production feature, alphabetical.
 
 gem_weft_test(GBinaryArchiveTests          S  GBinaryArchiveTests.cpp)
+gem_weft_test(GByteOrderTests              S  GByteOrderTests.cpp)
 gem_weft_test(GArchiveCoverageTests        S  GArchiveCoverageTests.cpp)
 gem_weft_test(GJsonArchiveTests            S  GJsonArchiveTests.cpp)
 gem_weft_test(GPolymorphicRegistryTests    S  GPolymorphicRegistryTests.cpp)

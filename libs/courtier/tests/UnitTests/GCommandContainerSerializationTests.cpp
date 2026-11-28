@@ -302,6 +302,18 @@ TEST_CASE("The binary layout of a HELLO is fixed", "[courtier][serialization]") 
     REQUIRE(message.size() >= 4 + head_fields.size());
     CHECK(message.substr(4, head_fields.size()) == head_fields);
 
+    // The length of the head is its four first bytes, least significant first
+    const std::size_t head_size = sent.headToString(BIN).size();
+    REQUIRE(head_size < 0x10000);
+    const std::string length_bytes{
+        static_cast<char>(head_size & 0xFFU),
+        static_cast<char>((head_size >> 8) & 0xFFU),
+        '\0',
+        '\0'
+    };
+    CHECK(message.substr(0, 4) == length_bytes);
+    CHECK(message.substr(4 + head_size) == sent.payloadToString(BIN));
+
     // A head to which a later release has appended a field is read by this one
     const std::string appended{
         "\x05\x00\x00\x00\x00\x00\x00\x00"

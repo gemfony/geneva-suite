@@ -39,12 +39,12 @@
 #include "common/GLogger.hpp"
 #include "dietrich/GPlotDesigner.hpp"
 #include "dietrich/plotting/detail/GPlotDetail.hpp"
+#include "weft/GByteOrder.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -227,21 +227,17 @@ std::string emitCsv(const std::vector<dataSeries> &series, const canvasInfo &can
 
 /******************************************************************************/
 // NPZ mode: build a numpy .npz (an uncompressed ZIP of float64 .npy members) by hand,
-// with no new C++ dependency. Helpers below assume a little-endian host (every platform
-// Geneva targets) -- the float64 / uint bytes are emitted in native order.
+// with no new C++ dependency. Every number is written little-endian on every host, as the
+// ZIP format and the `<f8` / `<i4` of the .npy header say.
 
 /** @brief Append a uint16 little-endian to a byte buffer. */
 void putU16(std::string &buf, std::uint16_t v) {
-    buf.push_back(static_cast<char>(v & 0xFFu));
-    buf.push_back(static_cast<char>((v >> 8) & 0xFFu));
+    Gem::Weft::appendLittleEndian(buf, v);
 }
 
 /** @brief Append a uint32 little-endian to a byte buffer. */
 void putU32(std::string &buf, std::uint32_t v) {
-    buf.push_back(static_cast<char>(v & 0xFFu));
-    buf.push_back(static_cast<char>((v >> 8) & 0xFFu));
-    buf.push_back(static_cast<char>((v >> 16) & 0xFFu));
-    buf.push_back(static_cast<char>((v >> 24) & 0xFFu));
+    Gem::Weft::appendLittleEndian(buf, v);
 }
 
 /** @brief A table-based CRC-32 (the ISO-HDLC / ZIP polynomial 0xEDB88320), built once. */
@@ -307,17 +303,12 @@ std::string buildNpy(const std::vector<GPlotColumn> &columns, std::size_t rows) 
     npy += dict;
 
     // The raw payload in C order: row-major, i.e. all columns of row 0, then row 1...
-    // Each value is written in its native (little-endian) byte width matching `descr`.
+    // Each value is written little-endian at the width `descr` names, whatever the host.
     npy.reserve(npy.size() + rows * cols * elem_size);
     for(std::size_t r = 0; r < rows; ++r) {
         for(std::size_t c = 0; c < cols; ++c) {
             std::visit(
-                [&npy, r](const auto *v) {
-                    const auto val = (*v)[r];
-                    char bytes[sizeof(val)];
-                    std::memcpy(bytes, &val, sizeof(val)); // native (little-endian) order
-                    npy.append(bytes, sizeof(val));
-                },
+                [&npy, r](const auto *v) { Gem::Weft::appendLittleEndian(npy, (*v)[r]); },
                 columns[c]
             );
         }

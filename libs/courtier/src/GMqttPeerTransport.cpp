@@ -53,6 +53,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/concurrency/GBackoff.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 
 namespace Gem::Courtier::Consumers {
@@ -953,7 +954,8 @@ struct GMqttListener::GJoins {
     /// Counts the clients made and given up: a hook of one that is not the current one is ignored
     std::uint64_t generation = 0;
     boost::asio::steady_timer retry; ///< The pause before the next client is made
-    std::chrono::milliseconds pause = GCLIENTRECONNECTPAUSEMIN; ///< Its next length
+    /// Its lengths
+    Gem::Common::Concurrency::GBackoff pauses{GCLIENTRECONNECTPAUSEMIN, GCLIENTRECONNECTPAUSEMAX};
     bool down = false;    ///< The broker was lost and has not answered again (said once in the log)
     bool decided = false; ///< start() has its answer (strand only)
     std::string why;      ///< Why the client could not subscribe; empty if it did
@@ -1091,7 +1093,7 @@ void GMqttListener::connect_() {
                 this->joinsBroken_(generation, "the broker refused the subscription: " + why);
                 return;
             }
-            joins_->pause = GCLIENTRECONNECTPAUSEMIN;
+            joins_->pauses.reset();
             if(joins_->down) {
                 joins_->down = false;
                 GEM_LOGGER << "In " << name_
@@ -1132,8 +1134,7 @@ void GMqttListener::joinsBroken_(std::uint64_t generation, const std::string &wh
                    << what << "): no client can join until it has connected again" << '\n'
                    << GEM_WARNING;
     }
-    joins_->retry.expires_after(joins_->pause);
-    joins_->pause = std::min(2 * joins_->pause, GCLIENTRECONNECTPAUSEMAX);
+    joins_->retry.expires_after(joins_->pauses.next());
     joins_->retry.async_wait([this](const error_code &ec) {
         if(not ec && not stopped_.load()) {
             this->connect_();

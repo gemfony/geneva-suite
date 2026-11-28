@@ -45,6 +45,7 @@
 
 // Geneva headers go here
 #include "weft/GArchive.hpp"
+#include "weft/GByteOrder.hpp"
 #include "weft/GWeftError.hpp"
 
 namespace Gem::Weft {
@@ -77,18 +78,6 @@ namespace Gem::Weft {
 /******************************************************************************/
 
 namespace detail {
-
-/** @brief Byte-swaps @p u to little-endian storage order on a big-endian host; identity on little-endian. */
-template <typename uint_type>
-constexpr uint_type to_le(uint_type u) noexcept {
-    static_assert(std::is_unsigned_v<uint_type>);
-    if constexpr(std::endian::native == std::endian::big) {
-        return std::byteswap(u);
-    }
-    else {
-        return u;
-    }
-}
 
 #if defined(__SIZEOF_FLOAT128__)
 static_assert(sizeof(__float128) == 16, "binary128 must be 16 bytes");
@@ -160,9 +149,7 @@ public:
     template <typename int_type>
     void put_scalar(int_type v) {
         static_assert(std::is_integral_v<int_type>);
-        using UInt = std::make_unsigned_t<int_type>;
-        UInt le = detail::to_le(static_cast<UInt>(v));
-        append_raw(&le, sizeof(le));
+        appendLittleEndian(buffer_, v);
     }
 
     /** @brief Writes a floating-point value as a canonical LE IEEE-754 bit pattern (binary32/64, or
@@ -170,13 +157,8 @@ public:
     template <typename float_type>
     void put_fp(float_type v) {
         static_assert(std::is_floating_point_v<float_type>);
-        if constexpr(std::is_same_v<float_type, float>) {
-            std::uint32_t le = detail::to_le(std::bit_cast<std::uint32_t>(v));
-            append_raw(&le, sizeof(le));
-        }
-        else if constexpr(std::is_same_v<float_type, double>) {
-            std::uint64_t le = detail::to_le(std::bit_cast<std::uint64_t>(v));
-            append_raw(&le, sizeof(le));
+        if constexpr(std::is_same_v<float_type, float> || std::is_same_v<float_type, double>) {
+            appendLittleEndian(buffer_, v);
         }
         else {
 #if defined(__SIZEOF_FLOAT128__)
@@ -269,27 +251,15 @@ public:
     template <typename int_type>
     void get_scalar(int_type &v) {
         static_assert(std::is_integral_v<int_type>);
-        using UInt = std::make_unsigned_t<int_type>;
-        UInt le{};
-        read_raw(&le, sizeof(le));
-        v = static_cast<int_type>(
-            detail::to_le(le)
-        ); // to_le is its own inverse (identity or byteswap)
+        v = readLittleEndian<int_type>(take(sizeof(int_type)));
     }
 
     /** @brief Reads a floating-point value into @p v (LE IEEE bits for float/double; raw bytes for long double). */
     template <typename float_type>
     void get_fp(float_type &v) {
         static_assert(std::is_floating_point_v<float_type>);
-        if constexpr(std::is_same_v<float_type, float>) {
-            std::uint32_t le{};
-            read_raw(&le, sizeof(le));
-            v = std::bit_cast<float>(detail::to_le(le));
-        }
-        else if constexpr(std::is_same_v<float_type, double>) {
-            std::uint64_t le{};
-            read_raw(&le, sizeof(le));
-            v = std::bit_cast<double>(detail::to_le(le));
+        if constexpr(std::is_same_v<float_type, float> || std::is_same_v<float_type, double>) {
+            v = readLittleEndian<float_type>(take(sizeof(float_type)));
         }
         else {
 #if defined(__SIZEOF_FLOAT128__)
@@ -361,9 +331,15 @@ private:
         }
     }
     void read_raw(void *p, std::size_t n) {
+        const std::string_view bytes = take(n);
+        std::memcpy(p, bytes.data(), n);
+    }
+    // The next n bytes of the stream (checked by require()); the cursor moves past them.
+    std::string_view take(std::size_t n) {
         require(n);
-        std::memcpy(p, data_.data() + pos_, n);
+        const std::string_view bytes = data_.substr(pos_, n);
         pos_ += n;
+        return bytes;
     }
 
     std::string_view data_;
