@@ -61,6 +61,7 @@
 #include "common/GSerializableFunctionObjectT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp" // serialization of std::chrono time_point (GProcessable timing)
 #include "courtier/GProcessable.hpp"              // the non-generic processing-lifecycle base
+#include "courtier/GTypedProcessableT.hpp"        // the typed half: result store and processors
 #include "courtier/GWireProtocolT.hpp"            // the wire-protocol seam (befriended below)
 #include "courtier/GWireSerializationContext.hpp" // layout send-once: the wire (de)serialization context
 #include "geneva/GOptimizationEnums.hpp"
@@ -108,12 +109,12 @@ namespace Gem::Geneva::Genome {
  * Feasibility is a concrete operation on the base (GGenome::fulfillsConstraints), reading this
  * genome's values through the shared GProblemPolicy's constraint -- the genome adds no feasibility hook.
  *
- * As courtier's work item, GGenome derives Gem::Courtier::GProcessable directly, not courtier's
- * GProcessingContainerT: it supplies its own result store and process(), which add the steps of an
- * optimization (feasibility, the evaluation policy, multi-criterion fitness).
+ * As courtier's work item, GGenome derives courtier's GTypedProcessableT (the result store and the
+ * pre-/post-processors), not GProcessingContainerT: it supplies its own process(), which adds the
+ * steps of an optimization (feasibility, the evaluation policy, multi-criterion fitness).
  */
 class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Courtier::GProcessable
+  : public Gem::Courtier::GTypedProcessableT<GGenome, individual_processing_result>
   , public Gem::Common::GReflectiveInterfaceBaseT<GGenome, Gem::Common::GCommonInterfaceT<GGenome>>
   , public Interface::GRateableI {
     ///////////////////////////////////////////////////////////////////////
@@ -123,13 +124,20 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     /// population element, which is exactly what the protected result/validity setters exist for.
     friend struct Gem::Courtier::GWireProtocolT<GGenome>;
 
+    /** @brief The typed half this class derives (result store and pre-/post-processors) */
+    using typed_base = Gem::Courtier::GTypedProcessableT<GGenome, individual_processing_result>;
+
     /** @brief Single declaration of ALL this class's data, feeding the GReflectiveInterfaceBaseT-generated
      *  name_()/load_()/compare_() as well as save()/load() below.
      *
-     *  - the GProcessable lifecycle base (a stateful non-container base) rides make_base_object_member<>;
-     *  - the four plain veto/feasibility members are ordinary make_member (serialized + loaded + compared);
-     *  - the cloneable pre-/post-processors, the shared 1:N policy and the result store are state but not
-     *    per-individual identity, so they use the cmp_skip factories (serialized + loaded, not compared);
+     *  - the typed base (GTypedProcessableT: the GProcessable lifecycle, the result store and the
+     *    pre-/post-processors with their vetoes) rides make_base_object_member<>: serialized and loaded
+     *    as a whole, not compared;
+     *  - the two vetoes are object state and are compared: the base lists them as compare-only
+     *    descriptors (vetoMembersForCompare_()), which it serializes and loads itself;
+     *  - the two plain feasibility members are ordinary make_member (serialized + loaded + compared);
+     *  - the shared 1:N policy is state but not per-individual identity (serialized + loaded, not
+     *    compared);
      *  - the OA scratch is copy-loaded and not compared, and its wire form (serialized on a checkpoint,
      *    omitted on the wire) rides make_wire_omitted_ptr_member;
      *  - the four value channels are plain members;
@@ -142,28 +150,22 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
      *  @return A tuple of named member references */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(
-            Gem::Common::make_base_object_member<Gem::Courtier::GProcessable>("GProcessable", self),
-            Gem::Common::make_member("pre_processing_disabled_", self.pre_processing_disabled_),
-            Gem::Common::make_member("post_processing_disabled_", self.post_processing_disabled_),
-            Gem::Common::make_member("assigned_iteration_", self.assigned_iteration_),
-            Gem::Common::make_member("validity_level_", self.validity_level_),
-            Gem::Common::make_uncompared_cloneable_member(
-                "pre_processor_ptr_",
-                self.pre_processor_ptr_
+        return std::tuple_cat(
+            std::make_tuple(
+                Gem::Common::make_base_object_member<typed_base>("GTypedProcessableT", self)
             ),
-            Gem::Common::make_uncompared_cloneable_member(
-                "post_processor_ptr_",
-                self.post_processor_ptr_
-            ),
-            Gem::Common::make_uncompared_member("policy_", self.policy_),
-            Gem::Common::make_uncompared_member("stored_results_cnt_", self.stored_results_cnt_),
-            Gem::Courtier::make_wire_omitted_ptr_member("scratch_", self.scratch_),
-            Gem::Common::make_member("dv_", self.dv_),
-            Gem::Common::make_member("fv_", self.fv_),
-            Gem::Common::make_member("iv_", self.iv_),
-            Gem::Common::make_member("bv_", self.bv_),
-            Gem::Common::make_load_only_member("layout_", self.layout_)
+            self.vetoMembersForCompare_(),
+            std::make_tuple(
+                Gem::Common::make_member("assigned_iteration_", self.assigned_iteration_),
+                Gem::Common::make_member("validity_level_", self.validity_level_),
+                Gem::Common::make_uncompared_member("policy_", self.policy_),
+                Gem::Courtier::make_wire_omitted_ptr_member("scratch_", self.scratch_),
+                Gem::Common::make_member("dv_", self.dv_),
+                Gem::Common::make_member("fv_", self.fv_),
+                Gem::Common::make_member("iv_", self.iv_),
+                Gem::Common::make_member("bv_", self.bv_),
+                Gem::Common::make_load_only_member("layout_", self.layout_)
+            )
         );
     }
 
@@ -883,11 +885,8 @@ private:
     // ---- Processing, evaluation results, fitness and problem policy ----
 
 public:
-    using payload_type = GGenome;
-    using result_type = individual_processing_result;
-
     /***************************************************************************/
-    // Processing: the result store + the evaluation orchestration.
+    // Processing: the evaluation orchestration (the result store is the typed base's).
 
     /**
      * @brief Performs the evaluation of this candidate: drives the optional pre-processor, the
@@ -938,75 +937,6 @@ public:
      * @throws gem_exception if @p evaluation is empty (the candidate is left untouched)
      */
     individual_processing_result process(evaluation_function evaluation);
-
-    /**
-     * @brief Sets the vector of stored results to a given collection and marks the candidate PROCESSED.
-     */
-    individual_processing_result
-    markAsProcessedWith(std::vector<individual_processing_result> const &result_cnt);
-
-    /**
-     * @brief Read-only retrieval of a stored result. Throws if the PROCESSED flag is not set.
-     */
-    [[nodiscard]] individual_processing_result getStoredResult(std::size_t id = 0) const;
-
-    /** @brief @return The number of result slots held by this candidate */
-    [[nodiscard]] std::size_t getNStoredResults() const {
-        return stored_results_cnt_.size();
-    }
-
-    /** @brief Read-only retrieval of the whole result store (no PROCESSED-flag precondition, unlike
-     *  getStoredResult()), used to carry results across a return reconciliation. @return The result store */
-    [[nodiscard]] const std::vector<individual_processing_result> &getStoredResults() const {
-        return stored_results_cnt_;
-    }
-
-    /***************************************************************************/
-    // Pre-/post-processing (used by nested / post-optimizing algorithms).
-
-    /** @brief @return true if pre-processing is currently allowed (not vetoed) */
-    [[nodiscard]] bool mayBePreProcessed() const noexcept {
-        return not pre_processing_disabled_;
-    }
-    /** @brief Allow or veto pre-processing. @param veto true to disable, false to allow */
-    void vetoPreProcessing(bool veto) noexcept {
-        pre_processing_disabled_ = veto;
-    }
-    /** @brief Registers a pre-processor (ignored if empty). @param pre_processor_ptr The processor */
-    void registerPreProcessor(
-        const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> &pre_processor_ptr
-    ) {
-        if(pre_processor_ptr) {
-            pre_processor_ptr_ = pre_processor_ptr;
-        }
-    }
-
-    /** @brief @return true if post-processing is currently allowed (not vetoed) */
-    [[nodiscard]] bool mayBePostProcessed() const {
-        return not post_processing_disabled_;
-    }
-    /** @brief Allow or veto post-processing. @param veto true to disable, false to allow */
-    void vetoPostProcessing(bool veto) {
-        post_processing_disabled_ = veto;
-    }
-    /** @brief Registers a post-processor (ignored if empty). @param post_processor_ptr The processor */
-    void registerPostProcessor(
-        const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>>
-            &post_processor_ptr
-    ) {
-        if(post_processor_ptr) {
-            post_processor_ptr_ = post_processor_ptr;
-        }
-    }
-    /** @brief @return The registered post-processor, or an empty pointer if none is registered */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>>
-    postProcessor() const {
-        return post_processor_ptr_;
-    }
-    /** @brief Removes any registered post-processor */
-    void clearPostProcessor() {
-        post_processor_ptr_.reset();
-    }
 
     /***************************************************************************/
     // Fitness accessors / multi-criterion support.
@@ -1505,31 +1435,6 @@ protected:
      */
     void setFitness_(std::vector<double> const &f_cnt);
 
-    /** @brief Modifiable retrieval of a stored result. @param id The position. @return A modifiable reference */
-    individual_processing_result &modifyStoredResult(std::size_t id = 0) {
-        return stored_results_cnt_.at(id);
-    }
-    /** @brief Sets the number of stored results, copying new_val into new positions.
-     *  @param n_stored_results The new number of result slots. @param new_val The fill value */
-    void setNStoredResults(std::size_t n_stored_results, individual_processing_result new_val) {
-        stored_results_cnt_.resize(n_stored_results, new_val);
-    }
-    /** @brief Sets the number of stored results, default-initializing new positions.
-     *  @param n_stored_results The new number of result slots */
-    void setNStoredResults(std::size_t n_stored_results) {
-        stored_results_cnt_.resize(n_stored_results, individual_processing_result());
-    }
-    /** @brief Registers a result at a given position. @param id The position. @param r The result */
-    void registerResult(std::size_t id, const individual_processing_result &r) {
-        stored_results_cnt_.at(id) = r;
-    }
-    /** @brief Replaces the whole result store WITHOUT touching the processing status (unlike
-     *  markAsProcessedWith(), which forces PROCESSED). Used to carry results across a return
-     *  reconciliation, where the status is set separately from the returned lifecycle.
-     *  @param results The result store to install */
-    void setStoredResults(const std::vector<individual_processing_result> &results) {
-        stored_results_cnt_ = results;
-    }
     /** @brief Records the feasibility (validity) level -- normally filled by fulfillsConstraints() during
      *  evaluation; exposed here so a return reconciliation can carry the worker-computed value.
      *  @param validity_level The validity level (<= 1 == feasible) */
@@ -1684,13 +1589,6 @@ private:
      *  runEvaluation_() and setFitness_() (formerly two identical copies). */
     void applyInvalidityPolicy_();
 
-    /** @brief Runs the registered pre-processor (if allowed) on this candidate (the GProcessable
-     *  hook of the lifecycle's pre-processing step; final, so a member of that name in a derived
-     *  individual cannot replace the registered pre-processor without a word) */
-    void preProcess_() final;
-    /** @brief Runs the registered post-processor (if allowed) on this candidate */
-    void postProcess_();
-
     /** @brief Sets every raw and transformed fitness to the same value. @param val The value */
     void setAllFitnessTo(double val) {
         this->setAllFitnessTo(val, val);
@@ -1698,32 +1596,11 @@ private:
     /** @brief Sets every raw fitness to raw_value and every transformed fitness to transformed_value. */
     void setAllFitnessTo(double raw_value, double transformed_value);
 
-    /** @brief Resets every stored result to a default-constructed value */
-    void clear_stored_results_vec();
-    /** @brief Bridges the GProcessable status machine to the result store (clears it on a status reset) */
-    void clearStoredResults_() override {
-        this->clear_stored_results_vec();
-    }
-
     /** @brief Creates a deep clone of this object (supplied by the concrete leaf). @return A heap copy */
     [[nodiscard]] GGenome *clone_() const override = 0;
 
     /***************************************************************************/
     // Data.
-
-    bool pre_processing_disabled_ = false;  ///< Whether pre-processing was disabled entirely
-    bool post_processing_disabled_ = false; ///< Whether post-processing was disabled entirely
-
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>>
-        pre_processor_ptr_; ///< Actions to be performed before processing
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>>
-        post_processor_ptr_; ///< Actions to be performed after processing
-
-    std::vector<individual_processing_result> stored_results_cnt_ =
-        std::vector<individual_processing_result>(
-            1,
-            individual_processing_result()
-        ); ///< The result store
 
     /** @brief The shared, problem-uniform feasibility / ranking policy (referenced 1:N) */
     std::shared_ptr<GProblemPolicy> policy_ = std::make_shared<GProblemPolicy>();
@@ -1742,12 +1619,6 @@ private:
 /******************************************************************************/
 
 } /* namespace Gem::Geneva::Genome */
-
-/******************************************************************************/
-/**
- * @brief Needed for GArchive serialization
- */
-/******************************************************************************/
 
 /******************************************************************************/
 // The wire-protocol seam: what a courtier message MEANS to Geneva (the geneva_command vocabulary and

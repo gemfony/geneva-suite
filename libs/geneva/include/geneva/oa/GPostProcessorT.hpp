@@ -149,7 +149,7 @@ protected:
     /**
 	  * @brief Post-processing is triggered here. Eligibility (the mnemonic gate) is decided by the optimization
 	  * algorithm at setup, which vetoes post-processing on ineligible work items (see
-	  * GProcessingContainerT::vetoPostProcessing); by the time we are invoked the veto has already gated us.
+	  * GTypedProcessableT::vetoPostProcessing); by the time we are invoked the veto has already gated us.
 	  *
 	  * @param p A reference to the individual to be post-processed in place
 	  * @return true if the individual was modified by the post-processing, false otherwise
