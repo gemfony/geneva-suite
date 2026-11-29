@@ -1318,8 +1318,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   compiler reports an incomplete `GCLParsableI` (or the linker a missing
   `registerCLRepeatableParameter()`). `courtier/GLauncherT.hpp` includes it, so a program whose
   options are registered through the launcher needs nothing new. `GLogger.hpp` no longer includes
-  eight standard headers and `common/GTupleIO.hpp` that it did not use; a file that relied on
-  them includes them itself.
+  eight standard headers that it did not use; a file that relied on them includes them itself.
 - **common: the configuration facet is a class of its own, `GConfigurableI`**
   (`common/GConfigurableI.hpp`), a public base of `GCommonInterfaceT`. It holds
   `addConfigurationOptions()`, `writeConfigFile()`, `readConfigFile()` and the hook
@@ -1340,6 +1339,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | Before | Now |
   |---|---|
   | `Gem::Common::assignVecConst(v, c)` | `std::ranges::fill(v, c)` |
+  | `common/GTupleIO.hpp`: `g_to_string()`, `operator<<` for a `std::tuple` | `std::format("{}", t)` |
 - **common: `getMinMax()` answers a vector of one element.** Its one element (for a vector of
   tuples, its one entry) is both the minimum and the maximum; before, a vector of fewer than two
   elements was refused with a `gem_exception`. An empty vector is still refused.

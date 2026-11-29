@@ -123,7 +123,6 @@ gem_common_test(GStopwatchTests                S  GStopwatchTests.cpp)
 gem_common_test(GThreadGroupTests              S  GThreadGroupTests.cpp)
 gem_common_test(GThreadPoolTests               S  GThreadPoolTests.cpp)
 gem_common_test(GThreadPoolAsioTests           S  GThreadPoolAsioTests.cpp)
-gem_common_test(GTupleIOTests                  S  GTupleIOTests.cpp)
 gem_common_test(GTypeToStringTTests            S  GTypeToStringTTests.cpp)
 gem_common_test(GTypeTraitsTTests              S  GTypeTraitsTTests.cpp)
 

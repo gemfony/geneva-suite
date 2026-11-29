@@ -41,7 +41,6 @@
 #include "common/GParserBuilder.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GStopRequest.hpp" // stopRequested()
-#include "common/GTupleIO.hpp"     // g_to_string()
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GSubmissionStatusT.hpp"
 #include "geneva/GOptimizationDescription.hpp" // consumerModules() -- where the default consumer lies
@@ -57,6 +56,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -735,11 +735,18 @@ void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
         break;
 
     case Gem::Geneva::infoMode::INFOPROCESSING: {
-        // We output raw values here, as this is likely what the user is interested in
-        std::cout << this->getIteration() << ": "
-                  << Gem::Common::g_to_string(this->getBestCurrentPrimaryFitness())
-                  << " // best past: "
-                  << Gem::Common::g_to_string(this->getBestKnownPrimaryFitness()) << '\n'
+        // We output raw values here, as this is likely what the user is interested in. Each value
+        // has six significant digits ({:g}, the default of a stream).
+        auto const [current_raw, current_transformed] = this->getBestCurrentPrimaryFitness();
+        auto const [known_raw, known_transformed] = this->getBestKnownPrimaryFitness();
+        std::cout << std::format(
+                         "{}: ({:g}, {:g}) // best past: ({:g}, {:g})\n",
+                         this->getIteration(),
+                         current_raw,
+                         current_transformed,
+                         known_raw,
+                         known_transformed
+                     )
                   << std::flush;
     } break;
 

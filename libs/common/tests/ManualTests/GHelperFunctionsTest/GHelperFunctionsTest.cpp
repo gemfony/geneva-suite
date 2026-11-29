@@ -32,6 +32,7 @@
  ********************************************************************************/
 
 // Standard headers go here
+#include <format>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -40,7 +41,6 @@
 
 // Geneva headers go here
 #include "common/GCommonHelperFunctions.hpp"
-#include "common/GTupleIO.hpp"
 
 using namespace Gem::Common;
 
@@ -64,7 +64,7 @@ int main(int argc, char **argv) {
 
         std::vector<std::tuple<unsigned int, unsigned int>>::iterator it;
         for(it = result_tuple.begin(); it != result_tuple.end(); ++it) {
-            std::cout << *it << " ";
+            std::cout << std::format("{} ", *it);
         }
         std::cout << '\n';
     }
