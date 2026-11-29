@@ -62,6 +62,9 @@
 ADD_SUBDIRECTORY ( include/geneva )
 ADD_SUBDIRECTORY ( src )
 
+# The programs installed into bin/ (geneva-optimize)
+ADD_SUBDIRECTORY ( apps )
+
 # The test individuals serve the unit tests and a benchmark, so they are declared for either.
 IF ( GEM_BUILD_TESTS OR GEM_BUILD_BENCHMARKS )
 	ADD_SUBDIRECTORY ( tests/individuals )

@@ -96,6 +96,10 @@ GENEVA_DECLARE_INDIVIDUAL(GExternalEvaluatorIndividual
 	SOURCES individuals/GExternalEvaluatorIndividual.cpp
 	PLUGIN  individuals/GExternalEvaluatorIndividualPlugin.cpp
 	CONFIG  ./config/GExternalEvaluatorIndividual.json)
+# Installed beside libgemfony-geneva, where --individual GExternalEvaluatorIndividual finds it
+# (GOptimizationDescription.cpp): the problem whose evaluation is an external program, for
+# geneva-optimize (libs/geneva/apps).
+INSTALL ( TARGETS GExternalEvaluatorIndividual DESTINATION ${INSTALL_PREFIX_LIBS} )
 
 # GDelayIndividual is a pure benchmarking / testing individual (it performs no real optimisation -- its
 # fitness just sleeps, its genome is transport ballast) and deliberately owns its own config parsing and

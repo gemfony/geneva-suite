@@ -30,12 +30,14 @@
 #include "geneva/GOptimizationDescription.hpp"
 
 // Standard header files go here
+#include <filesystem>
 #include <format>
 #include <mutex>
 
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
@@ -56,6 +58,37 @@ namespace Gem::Geneva {
 namespace {
 /// An object of this library: its address names the library to directoryOf()
 const char THIS_LIBRARY = 0;
+
+/**
+ * A plain name -- no directory and no extension, e.g. "GExternalEvaluatorIndividual" -- names an
+ * individual module shipped with Geneva, lib<name>.so in the directory of this library (where the
+ * consumer modules lie as well, in the build tree as in an installation). Anything else is a path.
+ *
+ * @param named The value of --individual or of individual_plugin_path
+ * @return The path of the module to load
+ * @throws gem_exception if a plain name names no shipped module
+ */
+std::filesystem::path individualModule(const std::string &named) {
+    const std::filesystem::path given(named);
+    if(given.has_parent_path() or given.has_extension()) {
+        return given;
+    }
+    const std::filesystem::path shipped =
+        (Gem::Common::directoryOf(&THIS_LIBRARY) / std::format("lib{}.so", named))
+            .lexically_normal();
+    Gem::Common::checkThat(
+        std::filesystem::exists(shipped),
+        "'",
+        named,
+        "' was given as the optimization problem (--individual), but Geneva ships no individual "
+        "module of that name (looked for ",
+        shipped.string(),
+        "). A module of your own is named by its path, e.g. ./lib",
+        named,
+        ".so"
+    );
+    return shipped;
+}
 } // namespace
 
 /**
@@ -97,8 +130,9 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
         std::string(),
         [this](std::string const &p) { file_individual_ = p; }
     ) << "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at "
-         "startup."
+         "startup,"
       << '\n'
+      << "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual)." << '\n'
       << "Empty (the default) means the individual is compiled into this binary. The --individual"
       << '\n'
       << "command-line option overrides this setting.";
@@ -111,8 +145,10 @@ void GOptimizationDescription::addEarlyOptions(Gem::Common::GParserBuilder &gpb)
         cl_individual_,
         std::string(),
         "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at "
-        "startup. Overrides the individual_plugin_path config-file setting. Omit it to use an "
-        "individual compiled into this binary."
+        "startup, or the plain name of one shipped with Geneva (e.g. "
+        "GExternalEvaluatorIndividual). "
+        "Overrides the individual_plugin_path config-file setting. Omit it to use an individual "
+        "compiled into this binary."
     );
 }
 
@@ -126,11 +162,11 @@ std::vector<Gem::Common::GContributionHandler> GOptimizationDescription::moduleH
 
 /******************************************************************************/
 std::vector<std::filesystem::path> GOptimizationDescription::modulesToLoad() {
-    const std::string &path = cl_individual_.empty() ? file_individual_ : cl_individual_;
-    if(path.empty()) {
+    const std::string &named = cl_individual_.empty() ? file_individual_ : cl_individual_;
+    if(named.empty()) {
         return {};
     }
-    return {std::filesystem::path(path)};
+    return {individualModule(named)};
 }
 
 /******************************************************************************/
