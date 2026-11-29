@@ -135,7 +135,7 @@ Genome::GenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config &
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < minima.size(); npar++) {
         // structure only; the adaptor lives on the OA config (see getAdaptionConfig())
-        b.addDouble(c.par_min, c.par_min, c.par_max);
+        b.addDouble(Genome::Bounds{c.par_min, c.par_max});
     }
     return b.build();
 }

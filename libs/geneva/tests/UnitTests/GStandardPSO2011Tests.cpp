@@ -67,7 +67,8 @@ public:
 public:
     SpherePSO() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N_DIM, -5., 5.).init(3.0); // structure only; SPSO needs no adaptor
+        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.})
+            .init(3.0); // structure only; SPSO needs no adaptor
         this->setGenome(b.build());
     }
     SpherePSO(const SpherePSO &) = default;

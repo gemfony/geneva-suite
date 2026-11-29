@@ -73,7 +73,7 @@ public:
     /** @brief Declares the parameters: two doubles in [-5, 5], both starting at 4 */
     GFirstProblem() {
         Genome::GGenomeBuilder builder;
-        builder.addDoubles(2, Genome::bounds{-5., 5.}).init(4.);
+        builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
         this->setGenome(builder.build());
     }
     GFirstProblem(const GFirstProblem &) = default;

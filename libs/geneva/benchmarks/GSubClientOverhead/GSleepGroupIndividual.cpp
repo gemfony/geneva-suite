@@ -144,7 +144,7 @@ std::shared_ptr<GSleepGroupIndividual> GSleepGroupIndividual::create(
     p->split_ = c.split_evaluation;
     Genome::GGenomeBuilder gb;
     for(std::size_t var = 0; var < c.n_variables; var++) {
-        gb.addDouble(0.5);
+        gb.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.5);
     }
     p->setGenome(gb.build());
     return p;

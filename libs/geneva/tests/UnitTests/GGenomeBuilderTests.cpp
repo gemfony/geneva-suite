@@ -92,74 +92,74 @@ std::vector<FormPair> tableOfForms() {
         // double
         {"addDouble(init, min, max)",
          [](B &b) { b.addDouble(1., -10., 10.); },
-         [](B &b) { b.addDouble(Genome::bounds{-10., 10.}).init(1.); }},
+         [](B &b) { b.addDouble(Genome::Bounds{-10., 10.}).init(1.); }},
         {"addDouble(init)",
          [](B &b) { b.addDouble(0.5); },
-         [](B &b) { b.addDouble(Genome::unbounded{.init_range = {0., 1.}}).init(0.5); }},
+         [](B &b) { b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.5); }},
         {"addDoubleGroup(n, min, max)",
          [](B &b) { b.addDoubleGroup(3, -5., 5.); },
-         [](B &b) { b.addDoubles(3, Genome::bounds{-5., 5.}); }},
+         [](B &b) { b.addDoubles(3, Genome::Bounds{-5., 5.}); }},
         {"addDoubleArray(n, min, max)",
          [](B &b) { b.addDoubleArray(3, -5., 5.); },
-         [](B &b) { b.addDoubles(3, Genome::bounds{-5., 5.}).separateGroups(); }},
+         [](B &b) { b.addDoubles(3, Genome::Bounds{-5., 5.}).separateGroups(); }},
         {"addDoublePlainGroup(n, lo, hi)",
          [](B &b) { b.addDoublePlainGroup(4, -1., 1.); },
-         [](B &b) { b.addDoubles(4, Genome::unbounded{.init_range = {-1., 1.}}); }},
+         [](B &b) { b.addDoubles(4, Genome::Unbounded{.init_range = {-1., 1.}}); }},
         {"addDoublePlainArray(n, lo, hi)",
          [](B &b) { b.addDoublePlainArray(4, -1., 1.); },
          [](B &b) {
-             b.addDoubles(4, Genome::unbounded{.init_range = {-1., 1.}}).separateGroups();
+             b.addDoubles(4, Genome::Unbounded{.init_range = {-1., 1.}}).separateGroups();
          }},
         {"addDoubleGroup(starts, min, max)",
          [](B &b) { b.addDoubleGroup(d_starts, -1., 1.); },
-         [](B &b) { b.addDoubles(d_starts.size(), Genome::bounds{-1., 1.}).init(d_starts); }},
+         [](B &b) { b.addDoubles(d_starts.size(), Genome::Bounds{-1., 1.}).init(d_starts); }},
         {"addDoublePlainGroup(starts, lo, hi)",
          [](B &b) { b.addDoublePlainGroup(d_starts, -2., 2.); },
          [](B &b) {
-             b.addDoubles(d_starts.size(), Genome::unbounded{.init_range = {-2., 2.}})
+             b.addDoubles(d_starts.size(), Genome::Unbounded{.init_range = {-2., 2.}})
                  .init(d_starts);
          }},
         {"addDoubleRandom(min, max)",
          [](B &b) { b.addDoubleRandom(-3., 7.); },
-         [](B &b) { b.addDouble(Genome::bounds{-3., 7.}); }},
+         [](B &b) { b.addDouble(Genome::Bounds{-3., 7.}); }},
         {"addDoublePlainRandom(lo, hi)",
          [](B &b) { b.addDoublePlainRandom(-2., 2.); },
-         [](B &b) { b.addDouble(Genome::unbounded{.init_range = {-2., 2.}}); }},
+         [](B &b) { b.addDouble(Genome::Unbounded{.init_range = {-2., 2.}}); }},
         // float
         {"addFloat(init, min, max)",
          [](B &b) { b.addFloat(1.f, -10.f, 10.f); },
-         [](B &b) { b.addFloat(Genome::bounds{-10.f, 10.f}).init(1.f); }},
+         [](B &b) { b.addFloat(Genome::Bounds{-10.f, 10.f}).init(1.f); }},
         {"addFloat(init)",
          [](B &b) { b.addFloat(0.5f); },
-         [](B &b) { b.addFloat(Genome::unbounded{.init_range = {0.f, 1.f}}).init(0.5f); }},
+         [](B &b) { b.addFloat(Genome::Unbounded{.init_range = {0.f, 1.f}}).init(0.5f); }},
         {"addFloatGroup(n, min, max)",
          [](B &b) { b.addFloatGroup(3, -5.f, 5.f); },
-         [](B &b) { b.addFloats(3, Genome::bounds{-5.f, 5.f}); }},
+         [](B &b) { b.addFloats(3, Genome::Bounds{-5.f, 5.f}); }},
         {"addFloatArray(n, min, max)",
          [](B &b) { b.addFloatArray(3, -5.f, 5.f); },
-         [](B &b) { b.addFloats(3, Genome::bounds{-5.f, 5.f}).separateGroups(); }},
+         [](B &b) { b.addFloats(3, Genome::Bounds{-5.f, 5.f}).separateGroups(); }},
         {"addFloatGroup(starts, min, max)",
          [](B &b) { b.addFloatGroup(f_starts, -1.f, 1.f); },
-         [](B &b) { b.addFloats(f_starts.size(), Genome::bounds{-1.f, 1.f}).init(f_starts); }},
+         [](B &b) { b.addFloats(f_starts.size(), Genome::Bounds{-1.f, 1.f}).init(f_starts); }},
         {"addFloatRandom(min, max)",
          [](B &b) { b.addFloatRandom(-3.f, 7.f); },
-         [](B &b) { b.addFloat(Genome::bounds{-3.f, 7.f}); }},
+         [](B &b) { b.addFloat(Genome::Bounds{-3.f, 7.f}); }},
         {"addFloatPlainRandom(lo, hi)",
          [](B &b) { b.addFloatPlainRandom(-2.f, 2.f); },
-         [](B &b) { b.addFloat(Genome::unbounded{.init_range = {-2.f, 2.f}}); }},
+         [](B &b) { b.addFloat(Genome::Unbounded{.init_range = {-2.f, 2.f}}); }},
         // int32
         {"addInt32(init, min, max)",
          [](B &b) { b.addInt32(3, -100, 100); },
-         [](B &b) { b.addInt32(Genome::bounds{-100, 100}).init(3); }},
+         [](B &b) { b.addInt32(Genome::Bounds{-100, 100}).init(3); }},
         {"addInt32(init)",
          [](B &b) { b.addInt32(7); },
-         [](B &b) { b.addInt32(Genome::unbounded{.init_range = {0, 1}}).init(7); }},
+         [](B &b) { b.addInt32(Genome::Unbounded{.init_range = {0, 1}}).init(7); }},
         {"addInt32Group(n, min, max)",
          [](B &b) { b.addInt32Group(3, 0, 9); },
-         [](B &b) { b.addInt32s(3, Genome::bounds{0, 9}); }},
+         [](B &b) { b.addInt32s(3, Genome::Bounds{0, 9}); }},
         {"addInt32Array(n, min, max)",
          [](B &b) { b.addInt32Array(3, 0, 9); },
-         [](B &b) { b.addInt32s(3, Genome::bounds{0, 9}).separateGroups(); }},
+         [](B &b) { b.addInt32s(3, Genome::Bounds{0, 9}).separateGroups(); }},
         // bool
         {"addBool(init)", [](B &b) { b.addBool(true); }, [](B &b) { b.addBool().init(true); }},
         {"addBoolGroup(n)", [](B &b) { b.addBoolGroup(4); }, [](B &b) { b.addBools(4); }},
@@ -191,10 +191,10 @@ void checkSameGenome(const GGenomeBuilder &old_builder, const GGenomeBuilder &na
 
 template <typename lower_type, typename upper_type>
 concept MakesBounds =
-    requires(lower_type lower, upper_type upper) { Genome::bounds{lower, upper}; };
+    requires(lower_type lower, upper_type upper) { Genome::Bounds{lower, upper}; };
 
 template <typename T>
-concept MakesUnbounded = requires(T lo, T hi) { Genome::unbounded{.init_range = {lo, hi}}; };
+concept MakesUnbounded = requires(T lo, T hi) { Genome::Unbounded{.init_range = {lo, hi}}; };
 
 template <typename... args_type>
 concept CallsAddDoubles = requires(GGenomeBuilder b, args_type... args) { b.addDoubles(args...); };
@@ -243,33 +243,15 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/**
- * The layout of the pinned-id test of GGenomeTests.cpp, written in the named forms: the content id is the
- * one the old forms gave it before the named forms existed, so what is serialized has not changed.
- */
-TEST_CASE(
-    "GGenomeBuilder: the named forms give the pinned layout id",
-    "[flat][builder][layoutid]"
-) {
-    GGenomeBuilder b;
-    b.addDoubles(5, Genome::bounds{-10., 10.}).label("x");
-    b.addInt32s(2, Genome::bounds{-5, 5});
-    b.addBools(3).separateGroups();
-    const LayoutId id = b.build().layout->layoutId();
-    CHECK(id.hi == 0x3ab2f5c7d557a43bULL);
-    CHECK(id.lo == 0x36f5220c4a8d4ea3ULL);
-}
-
-/******************************************************************************/
 TEST_CASE("GGenomeBuilder: every type has every form", "[flat][builder]") {
     GGenomeBuilder b;
     // The forms the old interface had for double only: unbounded groups, and a start value each
-    b.addFloats(2, Genome::unbounded{.init_range = {-1.f, 1.f}}).separateGroups();
-    b.addInt32s(3, Genome::unbounded{.init_range = {-4, 4}})
+    b.addFloats(2, Genome::Unbounded{.init_range = {-1.f, 1.f}}).separateGroups();
+    b.addInt32s(3, Genome::Unbounded{.init_range = {-4, 4}})
         .init(std::vector<std::int32_t>{1, 2, 3});
-    b.addInt32s(2, Genome::bounds{0, 9}).init(std::vector<std::int32_t>{8, 9});
+    b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{8, 9});
     b.addBools(3).init(std::vector<bool>{true, false, true});
-    b.addDouble(Genome::bounds{4., 4.}); // equal bounds: a parameter fixed at 4
+    b.addDouble(Genome::Bounds{4., 4.}); // equal bounds: a parameter fixed at 4
     const GenomeData g = b.build();
 
     const ChannelLayout<float> &f = g.layout->f;
@@ -318,10 +300,10 @@ TEST_CASE(
     "[flat][builder]"
 ) {
     GGenomeBuilder b;
-    b.addDoubles(2, Genome::bounds{-5., 5.});
-    b.addDoubles(2, Genome::unbounded{.init_range = {-1., 1.}});
-    b.addDoubles(2, Genome::bounds{-5., 5.}).init(4.);
-    b.addDoubles(2, Genome::bounds{-5., 5.}).init(std::vector<double>{-2., 3.});
+    b.addDoubles(2, Genome::Bounds{-5., 5.});
+    b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 1.}});
+    b.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
+    b.addDoubles(2, Genome::Bounds{-5., 5.}).init(std::vector<double>{-2., 3.});
     GBuilderFormsIndividual ind(b.build());
     const std::vector<double> expected{-5., -5., -1., -1., 4., 4., -2., 3.};
     const std::vector<double> values = ind.parameterValues<double>();
@@ -345,14 +327,14 @@ TEST_CASE("GGenomeBuilder: the calls of a handle may come in any order", "[flat]
     const std::vector<double> starts{0.1, 0.2, 0.3};
 
     GGenomeBuilder one;
-    one.addDoubles(3, Genome::bounds{-1., 1.})
+    one.addDoubles(3, Genome::Bounds{-1., 1.})
         .label("x")
         .adaptionMode(adaptionMode::NEVER)
         .init(starts)
         .separateGroups();
 
     GGenomeBuilder other;
-    other.addDoubles(3, Genome::bounds{-1., 1.})
+    other.addDoubles(3, Genome::Bounds{-1., 1.})
         .separateGroups()
         .separateGroups() // a second call changes nothing
         .init(starts)
@@ -377,9 +359,9 @@ TEST_CASE("GGenomeBuilder: the calls of a handle may come in any order", "[flat]
 /******************************************************************************/
 TEST_CASE("GGenomeBuilder: a handle stays usable after further add calls", "[flat][builder]") {
     GGenomeBuilder b;
-    auto first = b.addDoubles(2, Genome::bounds{-1., 1.});
-    auto ints = b.addInt32s(2, Genome::bounds{0, 9});
-    b.addDoubles(3, Genome::bounds{-2., 2.});
+    auto first = b.addDoubles(2, Genome::Bounds{-1., 1.});
+    auto ints = b.addInt32s(2, Genome::Bounds{0, 9});
+    b.addDoubles(3, Genome::Bounds{-2., 2.});
 
     first.init(0.5).label("first").adaptionMode(adaptionMode::NEVER);
     ints.separateGroups(); // no further int32 parameters were added: allowed
@@ -407,26 +389,26 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
 
     SECTION("a count of zero or below") {
         CHECK_THROWS_WITH(
-            b.addDoubles(0, Genome::bounds{-5., 5.}),
+            b.addDoubles(0, Genome::Bounds{-5., 5.}),
             ContainsSubstring("asked for 0 parameter(s)")
         );
-        CHECK_THROWS_WITH(b.addInt32s(-2, Genome::bounds{0, 9}), ContainsSubstring("asked for -2"));
+        CHECK_THROWS_WITH(b.addInt32s(-2, Genome::Bounds{0, 9}), ContainsSubstring("asked for -2"));
         CHECK_THROWS_AS(b.addBools(std::size_t{0}), Gem::Common::gem_exception);
         CHECK(b.build().layout->d.groups.empty()); // nothing was added
     }
 
     SECTION("an inverted range") {
-        CHECK_THROWS_WITH(b.addDoubles(2, Genome::bounds{5., -5.}), ContainsSubstring("inverted"));
-        CHECK_THROWS_WITH(b.addInt32(Genome::bounds{9, 0}), ContainsSubstring("inverted"));
+        CHECK_THROWS_WITH(b.addDoubles(2, Genome::Bounds{5., -5.}), ContainsSubstring("inverted"));
+        CHECK_THROWS_WITH(b.addInt32(Genome::Bounds{9, 0}), ContainsSubstring("inverted"));
         CHECK_THROWS_WITH(
-            b.addFloats(2, Genome::unbounded{.init_range = {1.f, -1.f}}),
+            b.addFloats(2, Genome::Unbounded{.init_range = {1.f, -1.f}}),
             ContainsSubstring("inverted")
         );
-        CHECK_NOTHROW(b.addDouble(Genome::bounds{4., 4.})); // equal: a fixed parameter
+        CHECK_NOTHROW(b.addDouble(Genome::Bounds{4., 4.})); // equal: a fixed parameter
     }
 
     SECTION("a start vector of another size") {
-        auto handle = b.addDoubles(3, Genome::bounds{-5., 5.});
+        auto handle = b.addDoubles(3, Genome::Bounds{-5., 5.});
         CHECK_THROWS_WITH(
             handle.init(std::vector<double>{1., 2.}),
             ContainsSubstring("2 start value(s) were given for 3 parameter(s)")
@@ -439,7 +421,7 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
     }
 
     SECTION("a start value outside the bounds, when the genome is set") {
-        b.addDoubles(2, Genome::bounds{-1., 1.}).init(std::vector<double>{0., 1.5});
+        b.addDoubles(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0., 1.5});
         CHECK_THROWS_AS(GBuilderFormsIndividual(b.build()), Gem::Common::gem_exception);
     }
 }
@@ -460,24 +442,24 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms does not compile", "[flat][
     STATIC_REQUIRE_FALSE(MakesUnbounded<bool>);
 
     // An add call takes the range with numbers of its own type
-    STATIC_REQUIRE(CallsAddDoubles<int, Genome::bounds<double>>);
-    STATIC_REQUIRE(CallsAddDoubles<std::size_t, Genome::unbounded<double>>);
-    STATIC_REQUIRE_FALSE(CallsAddDoubles<int, Genome::bounds<std::int32_t>>);
-    STATIC_REQUIRE_FALSE(CallsAddDoubles<int, Genome::bounds<float>>);
-    STATIC_REQUIRE(CallsAddFloats<int, Genome::bounds<float>>);
-    STATIC_REQUIRE_FALSE(CallsAddFloats<int, Genome::bounds<double>>);
-    STATIC_REQUIRE_FALSE(CallsAddFloats<int, Genome::unbounded<double>>);
-    STATIC_REQUIRE(CallsAddInt32s<int, Genome::unbounded<std::int32_t>>);
-    STATIC_REQUIRE_FALSE(CallsAddInt32s<int, Genome::bounds<double>>);
+    STATIC_REQUIRE(CallsAddDoubles<int, Genome::Bounds<double>>);
+    STATIC_REQUIRE(CallsAddDoubles<std::size_t, Genome::Unbounded<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<int, Genome::Bounds<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<int, Genome::Bounds<float>>);
+    STATIC_REQUIRE(CallsAddFloats<int, Genome::Bounds<float>>);
+    STATIC_REQUIRE_FALSE(CallsAddFloats<int, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddFloats<int, Genome::Unbounded<double>>);
+    STATIC_REQUIRE(CallsAddInt32s<int, Genome::Unbounded<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddInt32s<int, Genome::Bounds<double>>);
 
     // A bool parameter has no range
     STATIC_REQUIRE(CallsAddBools<int>);
-    STATIC_REQUIRE_FALSE(CallsAddBools<int, Genome::bounds<std::int32_t>>);
-    STATIC_REQUIRE_FALSE(CallsAddBools<int, Genome::unbounded<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<int, Genome::Bounds<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<int, Genome::Unbounded<double>>);
 
     // A count is an integer: a start value written in its place is not taken for one
-    STATIC_REQUIRE_FALSE(CallsAddDoubles<double, Genome::bounds<double>>);
-    STATIC_REQUIRE_FALSE(CallsAddInt32s<float, Genome::bounds<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<double, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddInt32s<float, Genome::Bounds<std::int32_t>>);
     STATIC_REQUIRE_FALSE(CallsAddBools<double>);
 
     // Numbers without the name that says what they are: the shape that could be misread

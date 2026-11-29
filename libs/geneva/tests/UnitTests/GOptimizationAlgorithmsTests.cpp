@@ -132,7 +132,7 @@ public:
 public:
     SphereOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N_DIM, -5., 5.)
+        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.})
             .init(3.0); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
@@ -194,7 +194,7 @@ public:
 public:
     SphereWideOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N_DIM, -25., 25.).init(3.0);
+        b.addDoubles(N_DIM, Genome::Bounds{-25., 25.}).init(3.0);
         this->setGenome(b.build());
     }
     SphereWideOA(const SphereWideOA &) = default;
@@ -226,7 +226,7 @@ public:
         Genome::GGenomeBuilder b;
         // sigma1, sigmaSigma1, minSigma1, maxSigma1, sigma2, sigmaSigma2, minSigma2, maxSigma2,
         // delta, sigmaDelta, minDelta, maxDelta, adProb
-        b.addDoubleGroup(N_DIM, -5., 5.)
+        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.})
             .init(3.0); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
@@ -268,7 +268,7 @@ public:
 public:
     IntSphereOA() {
         Genome::GGenomeBuilder b;
-        b.addInt32Group(N_INT, -10, 10)
+        b.addInt32s(N_INT, Genome::Bounds{-10, 10})
             .init(7); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
@@ -308,7 +308,7 @@ public:
 public:
     OneMaxOA() {
         Genome::GGenomeBuilder b;
-        b.addBoolGroup(N_BOOL).init(false); // structure only; the adaptor lives on the OA config
+        b.addBools(N_BOOL).init(false); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
     OneMaxOA(const OneMaxOA &) = default;
@@ -348,8 +348,8 @@ public:
 public:
     FrozenOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(2, -5., 5.).init(3.0);
-        b.addDouble(4., 4., 4.); // a parameter frozen at 4 (lower == upper)
+        b.addDoubles(2, Genome::Bounds{-5., 5.}).init(3.0);
+        b.addDouble(Genome::Bounds{4., 4.}).init(4.); // a parameter frozen at 4 (lower == upper)
         this->setGenome(b.build());
     }
     FrozenOA(const FrozenOA &) = default;
@@ -388,7 +388,7 @@ public:
 public:
     ScanIntProbe() {
         Genome::GGenomeBuilder b;
-        b.addInt32Group(1, -10, 10).init(0);
+        b.addInt32s(1, Genome::Bounds{-10, 10}).init(0);
         this->setGenome(b.build());
     }
     ScanIntProbe(const ScanIntProbe &) = default;
@@ -413,7 +413,7 @@ public:
 public:
     ScanBoolProbe() {
         Genome::GGenomeBuilder b;
-        b.addBoolGroup(1).init(false);
+        b.addBools(1).init(false);
         this->setGenome(b.build());
     }
     ScanBoolProbe(const ScanBoolProbe &) = default;
@@ -438,8 +438,8 @@ public:
 public:
     ScanBoolDoubleProbe() {
         Genome::GGenomeBuilder b;
-        b.addBoolGroup(1).init(false);
-        b.addDoubleGroup(1, -5., 5.).init(0.0);
+        b.addBools(1).init(false);
+        b.addDoubles(1, Genome::Bounds{-5., 5.}).init(0.0);
         this->setGenome(b.build());
     }
     ScanBoolDoubleProbe(const ScanBoolDoubleProbe &) = default;
@@ -466,7 +466,7 @@ public:
 public:
     ScanPairProbe() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(2, -5., 5.).init(0.0);
+        b.addDoubles(2, Genome::Bounds{-5., 5.}).init(0.0);
         this->setGenome(b.build());
     }
     ScanPairProbe(const ScanPairProbe &) = default;
@@ -497,7 +497,7 @@ public:
 public:
     Sphere1D() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(1, -5., 5.).init(3.0);
+        b.addDoubles(1, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
     Sphere1D(const Sphere1D &) = default;
@@ -510,8 +510,8 @@ protected:
 };
 
 /** @brief A flat individual with INVERTED bounds (lower > upper): three constrained doubles declared as
- *  [5, -5]. The genome builder does not reject this, so it is used to confirm the swarm rejects the
- *  resulting negative velocity range with a clear error instead of hitting undefined behaviour. */
+ *  [5, -5]. The genome builder refuses such a range itself, so the bounds are swapped in a copy of the
+ *  layout it built: a layout need not come from the builder, and setGenome() has to refuse it as well. */
 class InvertedBoundsOA : public Genome::GGenomeT<InvertedBoundsOA> {
 public:
     using genome_only =
@@ -521,8 +521,12 @@ public:
 public:
     InvertedBoundsOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(3, 5., -5.); // lower = 5 > upper = -5 (intentionally inverted)
-        this->setGenome(b.build());
+        b.addDoubles(3, Genome::Bounds{-5., 5.});
+        Genome::GenomeData g = b.build();
+        auto inverted = std::make_shared<Genome::GGenomeLayout>(*g.layout);
+        std::swap(inverted->d.lower, inverted->d.upper); // lower = 5 > upper = -5
+        g.layout = inverted;
+        this->setGenome(g);
     }
     InvertedBoundsOA(const InvertedBoundsOA &) = default;
 
@@ -549,8 +553,8 @@ public:
 public:
     MixedOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(3, -5., 5.).init(3.0);
-        b.addInt32Group(2, -10, 10).init(7);
+        b.addDoubles(3, Genome::Bounds{-5., 5.}).init(3.0);
+        b.addInt32s(2, Genome::Bounds{-10, 10}).init(7);
         this->setGenome(b.build());
     }
     MixedOA(const MixedOA &) = default;
@@ -579,11 +583,13 @@ public:
 
     AllChannelsOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(2, -1., 1.);
-        b.addFloatGroup(2, -1.f, 1.f);
-        b.addInt32Group(2, 0, 9);
-        b.addBoolArray(2);
-        b.addDouble(0., -1., 1.).adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+        b.addDoubles(2, Genome::Bounds{-1., 1.});
+        b.addFloats(2, Genome::Bounds{-1.f, 1.f});
+        b.addInt32s(2, Genome::Bounds{0, 9});
+        b.addBools(2).separateGroups();
+        b.addDouble(Genome::Bounds{-1., 1.})
+            .init(0.)
+            .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
         this->setGenome(b.build());
     }
     AllChannelsOA(const AllChannelsOA &) = default;
@@ -3177,7 +3183,7 @@ public:
 public:
     HighDimSphere() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N, -5., 5.).init(3.0);
+        b.addDoubles(N, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
     HighDimSphere(const HighDimSphere &) = default;
@@ -3224,7 +3230,7 @@ public:
 public:
     BiObjective() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N_DIM, -5., 5.).init(3.0);
+        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
         this->setNStoredResults(2); // two evaluation criteria
     }

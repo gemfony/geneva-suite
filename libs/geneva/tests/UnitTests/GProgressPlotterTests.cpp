@@ -81,7 +81,7 @@ public:
 public:
     Sphere3() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(3, -5., 5.).init(2.0);
+        b.addDoubles(3, Genome::Bounds{-5., 5.}).init(2.0);
         this->setGenome(b.build());
     }
     Sphere3(const Sphere3 &) = default;

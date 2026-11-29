@@ -52,7 +52,9 @@ GParaboloidGroupIndividual::GParaboloidGroupIndividual() {
     constexpr double PARMAX = 10.;
     Genome::GGenomeBuilder builder;
     for(std::size_t npar = 0; npar < NPARAMETERS; npar++) {
-        builder.addDouble(PARMIN, PARMIN, PARMAX); // structure only; the adaptor is the algorithm's
+        builder.addDouble(
+            Genome::Bounds{PARMIN, PARMAX}
+        ); // structure only; the adaptor is the algorithm's
     }
     this->setGenome(builder.build());
     this->randomInit(activityMode::ALLPARAMETERS);

@@ -78,8 +78,8 @@ public:
         // The builder declares only the genome's STRUCTURE; the adaptors live on an OA-owned config
         // (getAdaptionConfig()), authored from the same parameters.
         Genome::GGenomeBuilder b;
-        b.addDoubles(2, Genome::bounds{-10., 10.}); // two doubles in [-10, 10), one adaption group
-        b.addInt32(Genome::bounds{0, 5});           // one int32 in [0, 5]
+        b.addDoubles(2, Genome::Bounds{-10., 10.}); // two doubles in [-10, 10), one adaption group
+        b.addInt32(Genome::Bounds{0, 5});           // one int32 in [0, 5]
         this->setGenome(b.build());
         this->randomInit(activityMode::ALLPARAMETERS);
     }
@@ -188,17 +188,17 @@ int main(int argc, char **argv) {
     // GOptimizer::registerAdaptionConfig).
     //
     // Every parameter type has the same calls, and a call says what its numbers are:
-    //   addDoubles(n, Genome::bounds{lower, upper})               -- n bounded parameters, ONE adaption group
-    //   addDoubles(n, Genome::unbounded{.init_range = {lo, hi}})  -- n parameters without bounds
+    //   addDoubles(n, Genome::Bounds{lower, upper})               -- n bounded parameters, ONE adaption group
+    //   addDoubles(n, Genome::Unbounded{.init_range = {lo, hi}})  -- n parameters without bounds
     //   addDouble(...)                                            -- a single parameter
     //   .init(value) / .init(vector)                              -- start values
     //   .separateGroups()                                         -- each parameter its own adaption group
 
     { // Constrained doubles: a single scalar (group 0), a shared-sigma group (1), and an array (2 & 3).
         Genome::GGenomeBuilder b;
-        b.addDouble(Genome::bounds{-10., 10.}).init(1.);
-        b.addDoubles(3, Genome::bounds{-5., 5.});
-        b.addDoubles(2, Genome::bounds{-1., 1.}).separateGroups();
+        b.addDouble(Genome::Bounds{-10., 10.}).init(1.);
+        b.addDoubles(3, Genome::Bounds{-5., 5.});
+        b.addDoubles(2, Genome::Bounds{-1., 1.}).separateGroups();
         auto genome = b.build();
         auto cfg = std::make_shared<OA::GAdaptionConfigBase>(*genome.layout);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
@@ -211,8 +211,8 @@ int main(int argc, char **argv) {
     { // Doubles without bounds: the init range says where a random start is drawn and how wide a Gauss
         // step is, but it is NOT a constraint (no folding takes place).
         Genome::GGenomeBuilder b;
-        b.addDouble(Genome::unbounded{.init_range = {0., 1.}}).init(0.5); // left un-adapted here
-        b.addDoubles(4, Genome::unbounded{.init_range = {-10., 10.}});
+        b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.5); // left un-adapted here
+        b.addDoubles(4, Genome::Unbounded{.init_range = {-10., 10.}});
         auto genome = b.build();
         auto cfg = std::make_shared<OA::GAdaptionConfigBase>(*genome.layout);
         cfg->groupDouble(1).gauss(0.025, 0.1, 0., 1., 1.); // group 1 is the group of four
@@ -221,7 +221,7 @@ int main(int argc, char **argv) {
 
     { // Floats behave exactly like doubles, on their own value channel.
         Genome::GGenomeBuilder b;
-        b.addFloat(Genome::bounds{-2.f, 2.f}).init(0.f);
+        b.addFloat(Genome::Bounds{-2.f, 2.f}).init(0.f);
         auto genome = b.build();
         auto cfg = std::make_shared<OA::GAdaptionConfigBase>(*genome.layout);
         cfg->groupFloat(0).gauss(0.5f, 0.8f, 1e-3f, 2.f, 1.f);
@@ -230,7 +230,7 @@ int main(int argc, char **argv) {
 
     { // A bi-gaussian adaptor (two superimposed gaussians) on a constrained double.
         Genome::GGenomeBuilder b;
-        b.addDouble(Genome::bounds{-10., 10.}).init(0.);
+        b.addDouble(Genome::Bounds{-10., 10.}).init(0.);
         auto genome = b.build();
         auto cfg = std::make_shared<OA::GAdaptionConfigBase>(*genome.layout);
         cfg->groupDouble(0).biGauss(
@@ -253,8 +253,8 @@ int main(int argc, char **argv) {
 
     { // Integer parameters: an integer Gauss adaptor and a flip adaptor.
         Genome::GGenomeBuilder b;
-        b.addInt32(Genome::bounds{-100, 100}).init(0);
-        b.addInt32s(3, Genome::bounds{0, 9});
+        b.addInt32(Genome::Bounds{-100, 100}).init(0);
+        b.addInt32s(3, Genome::Bounds{0, 9});
         auto genome = b.build();
         auto cfg = std::make_shared<OA::GAdaptionConfigBase>(*genome.layout);
         cfg->groupInt32(0).intGauss(2., 0.8, 1., 5., 1.);
@@ -277,9 +277,9 @@ int main(int argc, char **argv) {
         // "inactive" group) stays on the builder; the adaptor is authored on the config for the active groups.
         //! [problem-handle-tuning#1]
         Genome::GGenomeBuilder b;
-        b.addDoubles(2, Genome::bounds{-10., 10.}).init(3.);
-        b.addDoubles(2, Genome::bounds{-10., 10.}).perimeter(-1., 1.);
-        b.addDoubles(2, Genome::bounds{-10., 10.}).adaptionMode(adaptionMode::NEVER); // frozen
+        b.addDoubles(2, Genome::Bounds{-10., 10.}).init(3.);
+        b.addDoubles(2, Genome::Bounds{-10., 10.}).perimeter(-1., 1.);
+        b.addDoubles(2, Genome::Bounds{-10., 10.}).adaptionMode(adaptionMode::NEVER); // frozen
         //! [problem-handle-tuning#1]
         //! [problem-handle-tuning#3]
         auto genome = b.build();

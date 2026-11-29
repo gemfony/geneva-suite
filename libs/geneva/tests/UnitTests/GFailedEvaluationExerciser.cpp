@@ -79,7 +79,7 @@ public:
 
     FailedEvaluationSphere() {
         GGenomeBuilder b;
-        b.addDoubleGroup(2, -5., 5.).init(1.0);
+        b.addDoubles(2, Genome::Bounds{-5., 5.}).init(1.0);
         this->setGenome(b.build());
     }
     FailedEvaluationSphere(const FailedEvaluationSphere &) = default;

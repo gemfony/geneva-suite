@@ -85,11 +85,11 @@ private:
     void buildGenome() {
         // Structure + labels only; the adaptors are authored on the OA config (see authoredConfig()).
         GGenomeBuilder b;
-        b.addDoubleGroup(3, -5., 5.).label("position"); // d group 0
-        b.addDoubleGroup(2, -5., 5.).label("position"); // d group 1
-        b.addDouble(0., -5., 5.);                       // d group 2 (unlabelled)
-        b.addInt32Group(2, -10, 10).label("count");     // i group 0
-        b.addBoolGroup(2);                              // b group 0
+        b.addDoubles(3, Genome::Bounds{-5., 5.}).label("position"); // d group 0
+        b.addDoubles(2, Genome::Bounds{-5., 5.}).label("position"); // d group 1
+        b.addDouble(Genome::Bounds{-5., 5.}).init(0.);              // d group 2 (unlabelled)
+        b.addInt32s(2, Genome::Bounds{-10, 10}).label("count");     // i group 0
+        b.addBools(2);                                              // b group 0
         this->setGenome(b.build());
     }
 };
@@ -163,7 +163,7 @@ TEST_CASE(
 
     // A structurally different genome (1 double, no other channels) -> throws.
     GGenomeBuilder other;
-    other.addDouble(0., -1., 1.); // structure only
+    other.addDouble(Genome::Bounds{-1., 1.}).init(0.); // structure only
     std::shared_ptr<const GGenomeLayout> const other_layout = other.buildLayout();
     CHECK_THROWS_AS(cfg.checkConsistency(*other_layout), Gem::Common::gem_exception);
 }

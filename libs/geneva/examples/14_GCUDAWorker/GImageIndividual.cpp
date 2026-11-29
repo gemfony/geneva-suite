@@ -185,13 +185,15 @@ Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
 
     Genome::GGenomeBuilder bld;
 
-    // Adds one constrained gimage_fp_t parameter, dispatching to the matching builder channel.
-    auto addParam = [&bld](gimage_fp_t init, gimage_fp_t lo, gimage_fp_t hi) {
-        if constexpr(std::is_same_v<gimage_fp_t, float>) {
-            return bld.addFloat(init, lo, hi);
+    // Adds one constrained gimage_fp_t parameter, dispatching to the matching builder channel. The value
+    // type is a parameter of the lambda, so only the branch of that type is compiled: the bounds of a
+    // float parameter are floats, those of a double parameter doubles.
+    auto addParam = [&bld]<typename T>(T init, T lo, T hi) -> Genome::ParamHandle<T> {
+        if constexpr(std::is_same_v<T, float>) {
+            return bld.addFloat(Genome::Bounds{lo, hi}).init(init);
         }
         else {
-            return bld.addDouble(init, lo, hi);
+            return bld.addDouble(Genome::Bounds{lo, hi}).init(init);
         }
     };
     // The Gauss adaptors live on the OA-owned config (authored in applyConfig()), not the genome layout.

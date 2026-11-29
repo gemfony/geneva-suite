@@ -577,22 +577,22 @@ Genome::GenomeData GFunctionIndividual::buildGenome(const Config &c) {
     Genome::GGenomeBuilder b;
     switch(c.p_t) {
     case parameterType::UNBOUNDED_SHARED: { // unbounded, one shared group
-        b.addDoublePlainGroup(n_data, min_v, max_v);
+        b.addDoubles(n_data, Genome::Unbounded{.init_range = {min_v, max_v}});
     } break;
 
     case parameterType::BOUNDED_SHARED: { // bounded, one shared group
-        b.addDoubleGroup(n_data, min_v, max_v);
+        b.addDoubles(n_data, Genome::Bounds{min_v, max_v});
     } break;
 
     case parameterType::UNBOUNDED_PER_PARAMETER: { // unbounded, a group per parameter
         for(std::size_t i = 0; i < n_data; i++) {
-            b.addDouble(min_v).perimeter(min_v, max_v);
+            b.addDouble(Genome::Unbounded{.init_range = {min_v, max_v}});
         }
     } break;
 
     case parameterType::BOUNDED_PER_PARAMETER: { // bounded, a group per parameter
         for(std::size_t i = 0; i < n_data; i++) {
-            b.addDouble(min_v, min_v, max_v);
+            b.addDouble(Genome::Bounds{min_v, max_v});
         }
     } break;
 

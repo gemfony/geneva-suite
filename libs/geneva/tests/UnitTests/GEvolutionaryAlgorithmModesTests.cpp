@@ -100,7 +100,7 @@ public:
 public:
     HighDimSphere() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N, -5., 5.).init(2.0);
+        b.addDoubles(N, Genome::Bounds{-5., 5.}).init(2.0);
         this->setGenome(b.build());
     }
     HighDimSphere(const HighDimSphere &) = default;
@@ -244,8 +244,8 @@ public:
 
     TwoBandGenome() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(3, -1., 1.).label("loc");
-        b.addDoubleGroup(4, -1., 1.).label("main");
+        b.addDoubles(3, Genome::Bounds{-1., 1.}).label("loc");
+        b.addDoubles(4, Genome::Bounds{-1., 1.}).label("main");
         this->setGenome(b.build());
     }
     TwoBandGenome(const TwoBandGenome &) = default;

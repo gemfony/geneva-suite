@@ -69,7 +69,7 @@ struct GenomeData {
 /******************************************************************************/
 /**
  * The types of a parameter that has a range: double, float and std::int32_t. A bool parameter has none,
- * so there is no Genome::bounds and no Genome::unbounded for it.
+ * so there is no Genome::Bounds and no Genome::Unbounded for it.
  */
 template <typename T>
 concept RangedParameter =
@@ -79,7 +79,7 @@ concept RangedParameter =
 /**
  * The range of bounded parameters, as the argument of GGenomeBuilder's add calls:
  *
- *     builder.addDoubles(2, Genome::bounds{-5., 5.});
+ *     builder.addDoubles(2, Genome::Bounds{-5., 5.});
  *
  * A double or float parameter stays in the half-open range [lower, upper): an algorithm's step beyond it
  * is folded back, and a value assigned from outside the range is refused. An int32 parameter stays in the
@@ -88,14 +88,13 @@ concept RangedParameter =
  * draws it inside the range.
  *
  * The two numbers have the type of the parameter -- doubles for addDoubles(), floats for addFloats()
- * (`Genome::bounds{-5.f, 5.f}`), ints for addInt32s() (`Genome::bounds{0, 9}`). Numbers of another type
+ * (`Genome::Bounds{-5.f, 5.f}`), ints for addInt32s() (`Genome::Bounds{0, 9}`). Numbers of another type
  * do not compile, and neither do bounds for a bool.
  *
  * @tparam T The type of the parameters: double, float or std::int32_t (deduced from the two numbers)
  */
 template <RangedParameter T>
-// NOLINTNEXTLINE(readability-identifier-naming): a word of the add call, decided 2026-11-27
-struct bounds {
+struct Bounds {
     T lower; ///< the lower end of the range, a value the parameter takes
     T upper; ///< the upper end: excluded for double and float, included for int32
 };
@@ -104,18 +103,17 @@ struct bounds {
 /**
  * Says that parameters have no bounds, as the argument of GGenomeBuilder's add calls:
  *
- *     builder.addDoubles(8, Genome::unbounded{.init_range = {-1., 1.}});
+ *     builder.addDoubles(8, Genome::Unbounded{.init_range = {-1., 1.}});
  *
  * The parameters may take any value. The range only says where randomInit() draws their start (double
  * and float: from [lo, hi), int32: from [lo, hi]) and how wide a step of an adaptor is: its sigma is a
  * fraction of hi - lo. Without a start value (ParamHandle::init()) a parameter starts at the lower end.
- * The numbers have the type of the parameter, as for Genome::bounds.
+ * The numbers have the type of the parameter, as for Genome::Bounds.
  *
  * @tparam T The type of the parameters: double, float or std::int32_t (deduced from the two numbers)
  */
 template <RangedParameter T>
-// NOLINTNEXTLINE(readability-identifier-naming): a word of the add call, decided 2026-11-27
-struct unbounded {
+struct Unbounded {
     /// The range of the random start, lower end first. A built-in array on purpose: from it the compiler
     /// deduces T in `{.init_range = {lo, hi}}`, which it cannot do from std::array or a nested struct.
     T init_range[2];
@@ -123,11 +121,11 @@ struct unbounded {
 
 /******************************************************************************/
 /**
- * What an add call for parameters of type T takes as their range: Genome::bounds or Genome::unbounded,
+ * What an add call for parameters of type T takes as their range: Genome::Bounds or Genome::Unbounded,
  * with numbers of exactly the type T.
  */
 template <typename spec_type, typename T>
-concept ParameterSpec = std::same_as<spec_type, bounds<T>> || std::same_as<spec_type, unbounded<T>>;
+concept ParameterSpec = std::same_as<spec_type, Bounds<T>> || std::same_as<spec_type, Unbounded<T>>;
 
 /******************************************************************************/
 /**
@@ -137,7 +135,7 @@ concept ParameterSpec = std::same_as<spec_type, bounds<T>> || std::same_as<spec_
  * onto the builder's channel + value array; it must not outlive the builder. Returned by the add calls and
  * meant to be used immediately, e.g.
  *
- *     builder.addDoubles(3, Genome::bounds{-10., 10.}).init(1.).label("position");
+ *     builder.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.).label("position");
  *
  * Its calls may be chained in any order, between the add call and build(). separateGroups() alone has a
  * condition: it is called before further parameters of the same type are added.
@@ -336,11 +334,11 @@ private:
  *
  * Every type has the same calls, and each says what its numbers are:
  *
- *     builder.addDoubles(2, Genome::bounds{-5., 5.}).init(4.);           // two doubles in [-5, 5), both 4
- *     builder.addDoubles(8, Genome::unbounded{.init_range = {-1., 1.}}); // eight doubles without bounds
- *     builder.addInt32s(3, Genome::bounds{0, 9}).separateGroups();       // three ints in [0, 9], a group each
+ *     builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);           // two doubles in [-5, 5), both 4
+ *     builder.addDoubles(8, Genome::Unbounded{.init_range = {-1., 1.}}); // eight doubles without bounds
+ *     builder.addInt32s(3, Genome::Bounds{0, 9}).separateGroups();       // three ints in [0, 9], a group each
  *     builder.addBools(4);                                               // four switches
- *     builder.addFloat(Genome::bounds{0.f, 1.f});                        // a single float in [0, 1)
+ *     builder.addFloat(Genome::Bounds{0.f, 1.f});                        // a single float in [0, 1)
  *
  * addDoubles(), addFloats(), addInt32s() and addBools() add n parameters that share one adaption group;
  * addDouble(), addFloat(), addInt32() and addBool() add one. The handle they return gives start values
@@ -355,8 +353,8 @@ public:
      * @brief Adds n double parameters that share one adaption group.
      * @param n The number of parameters, at least 1. An integer: a floating-point number does not compile,
      * so a start value cannot be taken for a count.
-     * @param spec `Genome::bounds{lower, upper}` for parameters in [lower, upper), or
-     * `Genome::unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are doubles.
+     * @param spec `Genome::Bounds{lower, upper}` for parameters in [lower, upper), or
+     * `Genome::Unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are doubles.
      * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
      */
     ParamHandle<double> addDoubles(std::integral auto n, const ParameterSpec<double> auto &spec) {
@@ -364,7 +362,7 @@ public:
     }
     /**
      * @brief Adds one double parameter.
-     * @param spec `Genome::bounds{lower, upper}` or `Genome::unbounded{.init_range = {lo, hi}}`, as for
+     * @param spec `Genome::Bounds{lower, upper}` or `Genome::Unbounded{.init_range = {lo, hi}}`, as for
      * addDoubles().
      * @return A handle to the new parameter.
      */
@@ -375,9 +373,9 @@ public:
     /**
      * @brief Adds n float parameters that share one adaption group.
      * @param n The number of parameters, at least 1 (an integer, as for addDoubles()).
-     * @param spec `Genome::bounds{lower, upper}` for parameters in [lower, upper), or
-     * `Genome::unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are floats
-     * (`Genome::bounds{-5.f, 5.f}`).
+     * @param spec `Genome::Bounds{lower, upper}` for parameters in [lower, upper), or
+     * `Genome::Unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are floats
+     * (`Genome::Bounds{-5.f, 5.f}`).
      * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
      */
     ParamHandle<float> addFloats(std::integral auto n, const ParameterSpec<float> auto &spec) {
@@ -385,7 +383,7 @@ public:
     }
     /**
      * @brief Adds one float parameter.
-     * @param spec `Genome::bounds{lower, upper}` or `Genome::unbounded{.init_range = {lo, hi}}`, as for
+     * @param spec `Genome::Bounds{lower, upper}` or `Genome::Unbounded{.init_range = {lo, hi}}`, as for
      * addFloats().
      * @return A handle to the new parameter.
      */
@@ -396,9 +394,9 @@ public:
     /**
      * @brief Adds n int32 parameters that share one adaption group.
      * @param n The number of parameters, at least 1 (an integer, as for addDoubles()).
-     * @param spec `Genome::bounds{lower, upper}` for parameters in the closed range [lower, upper], or
-     * `Genome::unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are ints
-     * (`Genome::bounds{0, 9}`).
+     * @param spec `Genome::Bounds{lower, upper}` for parameters in the closed range [lower, upper], or
+     * `Genome::Unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are ints
+     * (`Genome::Bounds{0, 9}`).
      * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
      */
     ParamHandle<std::int32_t>
@@ -407,7 +405,7 @@ public:
     }
     /**
      * @brief Adds one int32 parameter.
-     * @param spec `Genome::bounds{lower, upper}` or `Genome::unbounded{.init_range = {lo, hi}}`, as for
+     * @param spec `Genome::Bounds{lower, upper}` or `Genome::Unbounded{.init_range = {lo, hi}}`, as for
      * addInt32s().
      * @return A handle to the new parameter.
      */
@@ -729,7 +727,7 @@ private:
      * @return A handle to the new group.
      */
     template <typename T>
-    ParamHandle<T> add(std::integral auto n, const bounds<T> &spec) {
+    ParamHandle<T> add(std::integral auto n, const Bounds<T> &spec) {
         return this->add<T>(n, spec.lower, spec.upper, /*fold=*/true);
     }
 
@@ -741,7 +739,7 @@ private:
      * @return A handle to the new group.
      */
     template <typename T>
-    ParamHandle<T> add(std::integral auto n, const unbounded<T> &spec) {
+    ParamHandle<T> add(std::integral auto n, const Unbounded<T> &spec) {
         return this->add<T>(n, spec.init_range[0], spec.init_range[1], /*fold=*/false);
     }
 

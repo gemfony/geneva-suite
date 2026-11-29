@@ -272,10 +272,9 @@ void GFMinIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c
  */
 Genome::GenomeData GFMinIndividual::buildGenome(const Config &c) {
     Genome::GGenomeBuilder b;
-    b.addDoubleGroup(
+    b.addDoubles(
         c.par_dim,
-        c.min_var,
-        c.max_var
+        Genome::Bounds{c.min_var, c.max_var}
     ); // structure only; the adaptor lives on the OA config
     return b.build();
 }

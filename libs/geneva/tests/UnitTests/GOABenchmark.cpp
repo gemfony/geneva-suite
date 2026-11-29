@@ -145,10 +145,10 @@ public:
     BenchIndividual() {
         Genome::GGenomeBuilder b;
         if constexpr(FN == BenchFn::Rosenbrock) {
-            b.addDoubleGroup(N, -5., 10.).init(-1.0);
+            b.addDoubles(N, Genome::Bounds{-5., 10.}).init(-1.0);
         }
         else {
-            b.addDoubleGroup(N, -5.12, 5.12).init(4.0);
+            b.addDoubles(N, Genome::Bounds{-5.12, 5.12}).init(4.0);
         }
         this->setGenome(b.build());
     }

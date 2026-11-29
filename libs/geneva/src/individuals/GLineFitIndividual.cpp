@@ -116,7 +116,7 @@ void GLineFitIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config
 Genome::GenomeData GLineFitIndividual::buildGenome([[maybe_unused]] const Config &c) {
     Genome::GGenomeBuilder b;
     for(std::size_t i = 0; i < 2; i++) {
-        b.addDouble(0.);
+        b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.);
     }
     return b.build();
 }
