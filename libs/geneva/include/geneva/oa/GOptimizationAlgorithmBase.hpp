@@ -328,6 +328,7 @@ public:
      *
      * The argument is the OA-owned adaption configuration to adopt for this run.
      */
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink, the overrides keep the pointer
     virtual void setAdaptionConfig(std::shared_ptr<GAdaptionConfigBase> /* config */) { /* no-op */
     }
 
