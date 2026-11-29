@@ -31,7 +31,6 @@
 
 // Standard headers
 #include <cstddef>
-#include <cstring>
 #include <ranges>
 #include <span>
 #include <vector>
@@ -78,9 +77,8 @@ public:
         // The target image already uses the selected scalar -- pack it natively.
         blob.insert(blob.end(), t.rgb.begin(), t.rgb.end());
 
-        std::vector<std::byte> bytes(blob.size() * sizeof(gimage_fp_t));
-        std::memcpy(bytes.data(), blob.data(), bytes.size());
-        return bytes;
+        const auto bytes = std::as_bytes(std::span(blob));
+        return {bytes.begin(), bytes.end()};
     }
 
     /** @brief Use intra-item (pixel-stripe) parallelism: 256 cooperating threads per individual, so a

@@ -38,7 +38,6 @@
 
 // Standard headers
 #include <cstddef>
-#include <cstring>
 #include <span>
 #include <vector>
 
@@ -104,9 +103,8 @@ public:
      * @return A byte blob holding the int function id
      */
     [[nodiscard]] std::vector<std::byte> problemConstants() const override {
-        std::vector<std::byte> blob(sizeof(int));
-        std::memcpy(blob.data(), &func_id_, sizeof(int));
-        return blob;
+        const auto bytes = std::as_bytes(std::span(&func_id_, 1));
+        return {bytes.begin(), bytes.end()};
     }
 
 private:
