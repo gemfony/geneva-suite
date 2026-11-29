@@ -612,15 +612,12 @@ double GGenome::adoptRawResults_(
 
             main_raw_result = res_vec.begin()->rawFitness();
 
-            std::size_t pos = 0;
-            for(const auto &res : res_vec) {
+            for(const auto &[i, res] : res_vec | std::views::enumerate) {
+                auto const pos = static_cast<std::size_t>(i);
                 require_number(res.rawFitness(), pos);
-                if(pos == 0) {
-                    ++pos;
-                    continue; // skip the main raw result
+                if(pos != 0) { // the main raw result is stored above
+                    this->setResult(pos, res.rawFitness());
                 }
-                this->setResult(pos, res.rawFitness());
-                ++pos;
             }
         }
         else {
@@ -741,9 +738,8 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
             individual_processing_result()
         );
 
-        std::size_t pos = 0;
-        for(auto &p : processing_results) {
-            p.reset(f_cnt.at(pos));
+        for(auto &&[p, f] : std::views::zip(processing_results, f_cnt)) {
+            p.reset(f);
 
             if(evaluationPolicy::USESIGMOID == this->getEvaluationPolicy()) {
                 p.setTransformedFitnessWith([this](const double raw_value) {
@@ -753,7 +749,6 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
             else {
                 p.setTransformedFitnessToRaw();
             }
-            ++pos;
         }
 
         this->markAsProcessedWith(processing_results);
