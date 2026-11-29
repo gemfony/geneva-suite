@@ -1248,6 +1248,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   its numbers with them, and so do courtier's frame length and dietrich's `.npz` writer. The
   numbers of a `.npy` member are now little-endian on every host, as its `<f8` / `<i4` header
   says; they were written in the byte order of the machine.
+- **weft: `Gem::Weft::version()` returns `std::string_view`** (`weft/GWeft.hpp`), a view of the
+  version literal stamped in at build time, valid for the whole run of the program. *Migration*
+  (source-breaking where a `std::string` is needed): `std::string{Gem::Weft::version()}`.
 - **common: the doubling pause of a repeated wait is one type, `GBackoff`**
   (`common/concurrency/GBackoff.hpp`, `Gem::Common::Concurrency`). `GBackoff{min, max}` gives with
   `next()` the pauses min, 2·min, ... up to max, and starts at min again after `reset()`; its

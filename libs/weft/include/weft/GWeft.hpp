@@ -30,7 +30,7 @@
 #pragma once
 
 // Standard header files go here
-#include <string>
+#include <string_view>
 
 /**
  * @file GWeft.hpp
@@ -75,13 +75,14 @@ namespace Gem::Weft {
 
 /******************************************************************************/
 /**
- * @brief Returns the Weft library version as a human-readable string.
+ * @brief Returns the Weft library version as a human-readable string, a view of a
+ * string literal (valid for the whole run of the program).
  *
  * This is a genuine out-of-line symbol that anchors the @c gemfony-weft shared
  * object (the codecs and registry are otherwise header-only templates), so the
  * library builds and installs uniformly with the other Geneva libraries.
  */
-[[nodiscard]] std::string version();
+[[nodiscard]] std::string_view version();
 
 /******************************************************************************/
 
