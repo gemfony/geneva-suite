@@ -34,6 +34,7 @@
 #include "GImageHelperFunctions.hpp"
 
 #include <cstring>
+#include <filesystem>
 #include <ranges>
 
 namespace Gem::Common {
@@ -305,19 +306,9 @@ bool loadImageToRGB(
         first = false;
         l_fileName = fileName;
 
-        // Identify the suffix of the filename (trailing characters after the last dot
-        char const delimiter = '.';
-        std::string suffix{};
-        std::size_t const pos = l_fileName.find_last_of(delimiter);
-        if(pos == std::string::npos || pos == l_fileName.length() - 1) {
-            // No delimiter found, or delimiter is the last character
-            suffix = "none";
-        }
-        else {
-            suffix = l_fileName.substr(pos + 1);
-        }
-
-        if(suffix == "PNG" || suffix == "png") {
+        // The extension of the file name decides the format (only PNG is supported)
+        auto const suffix = std::filesystem::path(l_fileName).extension();
+        if(suffix == ".PNG" || suffix == ".png") {
             // Do the actual loading
             if(not Common::loadPngToRGB(l_fileName, l_imageData_vec, l_width, l_height)) {
                 std::cout << "Loading PNG image " << l_fileName << " from disc into RGB failed"
@@ -404,19 +395,9 @@ bool saveRGBImageToFile(
     const int width,
     const int height
 ) {
-    // Identify the suffix of the filename (trailing characters after the last dot
-    constexpr char delimiter = '.';
-    std::string suffix{};
-    std::size_t const pos = fileName.find_last_of(delimiter);
-    if(pos == std::string::npos || pos == fileName.length() - 1) {
-        // No delimiter found, or delimiter is the last character
-        suffix = "none";
-    }
-    else {
-        suffix = fileName.substr(pos + 1);
-    }
-
-    if(suffix == "PNG" || suffix == "png") {
+    // The extension of the file name decides the format (only PNG is supported)
+    auto const suffix = std::filesystem::path(fileName).extension();
+    if(suffix == ".PNG" || suffix == ".png") {
         return writeRGBtoPNG(fileName, imageData_vec, width, height);
     }
 
