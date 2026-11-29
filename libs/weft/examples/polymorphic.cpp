@@ -51,6 +51,7 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <numbers>
 #include <string>
 
 #include "weft/GArchivePolymorphic.hpp"
@@ -75,7 +76,7 @@ public:
       : radius_(radius) {
     }
     [[nodiscard]] double area() const override {
-        return 3.14159265358979 * radius_ * radius_;
+        return std::numbers::pi * radius_ * radius_;
     }
 
 private:

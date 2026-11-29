@@ -730,8 +730,8 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
             // already O(m*n), so a head index would buy nothing and would spread modular
             // arithmetic across both loops and the gamma scaling.
             if(count == lbfgs_memory_) { // ring is full: drop the oldest pair (shift down by one)
-                std::copy(s_hist.begin() + n, s_hist.end(), s_hist.begin());
-                std::copy(y_hist.begin() + n, y_hist.end(), y_hist.begin());
+                std::shift_left(s_hist.begin(), s_hist.end(), static_cast<std::ptrdiff_t>(n));
+                std::shift_left(y_hist.begin(), y_hist.end(), static_cast<std::ptrdiff_t>(n));
                 count = static_cast<std::uint32_t>(lbfgs_memory_ - 1);
             }
             const std::size_t slot = count * n;

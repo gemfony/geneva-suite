@@ -583,7 +583,7 @@ private:
             d().put_bool(v);
         }
         else if constexpr(std::is_enum_v<U>) {
-            const auto raw = static_cast<std::underlying_type_t<U>>(v);
+            const auto raw = std::to_underlying(v);
             d().put_scalar(raw);
         }
         else if constexpr(std::is_integral_v<U>) {
