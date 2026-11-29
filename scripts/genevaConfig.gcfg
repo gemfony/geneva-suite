@@ -32,6 +32,12 @@
 # as needed. Then configure Geneva with a command line similar to
 # "/where/geneva/resides/scripts/build.sh ./myGenevaConfig.gcfg"
 # Follow the instructions given by the script.
+#
+# This file is the one place of Geneva's default build settings: the tracked
+# CMakePresets.json at the top of the sources is generated from it. After a
+# change of a default here, generate it again at the top of the sources with
+# "scripts/build.sh --print-default-preset > CMakePresets.json" (the test
+# PresetsFromDefaultConfig fails while the two differ).
 
 
 # Where the cmake executable is located

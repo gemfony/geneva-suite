@@ -870,6 +870,16 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(BuildScriptFailsWhenCMakeFails PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(BuildScriptFailsWhenCMakeFails S)
 
+	# The tracked CMakePresets.json is what build.sh generates from scripts/genevaConfig.gcfg, the one
+	# home of the default settings.
+	ADD_TEST(
+		NAME PresetsFromDefaultConfig
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckPresetsGenerated.cmake
+	)
+	SET_TESTS_PROPERTIES(PresetsFromDefaultConfig PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(PresetsFromDefaultConfig S)
+
 	# Every Catch2 test case can be selected by its full name (no , [ ] " or \ in a name).
 	ADD_TEST(
 		NAME TestCaseNamesSelectable

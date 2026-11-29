@@ -224,6 +224,10 @@ Useful script options:
                       running it (handy for inspection or for an IDE)
   --generate-preset   write a CMakeUserPresets.json encoding the .gcfg settings,
                       for CLion or VS Code to pick up
+  --print-default-preset
+                      print the tracked CMakePresets.json as it is generated
+                      from scripts/genevaConfig.gcfg (the one place of the
+                      default settings)
   -y, --yes           assume "yes" for the interactive prompts
   --help, -h          show full usage
 

@@ -46,13 +46,14 @@ DRYRUN=0
 CLEAN=0
 BUILD=0
 GENERATE_PRESET=0
+PRINT_PRESET=0
 YES=0
 CONFIGFILE=""
 
 for arg in "$@"; do
 	case "$arg" in
 		--help|-h)
-			echo -e "\nUsage: $(basename "$0") [<config.gcfg>] [--clean] [--build] [--dryrun] [--generate-preset] [--help|-h]"
+			echo -e "\nUsage: $(basename "$0") [<config.gcfg>] [--clean] [--build] [--dryrun] [--generate-preset] [--print-default-preset] [--help|-h]"
 			echo -e "\nOptions:"
 			echo -e "  <config.gcfg>       Optional Geneva configuration file (must end in .gcfg)."
 			echo -e "                      If omitted, built-in defaults are used or a single .gcfg"
@@ -78,6 +79,10 @@ for arg in "$@"; do
 			echo -e "                      Copy the file to the project root so that CLion (or"
 			echo -e "                      VS Code) picks up the configuration automatically."
 			echo -e "                      Does not alter the build directory or run cmake."
+			echo -e "  --print-default-preset  Print the tracked CMakePresets.json as it is generated"
+			echo -e "                      from the .gcfg file (default: genevaConfig.gcfg beside"
+			echo -e "                      this script) and exit. Writes nothing; may be run at the"
+			echo -e "                      top of the sources: build.sh --print-default-preset > CMakePresets.json"
 			echo -e "  -y, --yes           Automatically answer yes to the 'Proceed? [y/N]'"
 			echo -e "                      prompt that --clean (and reconfigure-without-clean)"
 			echo -e "                      would otherwise show. Intended for non-interactive use."
@@ -95,6 +100,9 @@ for arg in "$@"; do
 			;;
 		--generate-preset)
 			GENERATE_PRESET=1
+			;;
+		--print-default-preset)
+			PRINT_PRESET=1
 			;;
 		-y|--yes)
 			YES=1
@@ -120,7 +128,7 @@ done
 # litter the source tree with CMake artifacts. This check is independent of all other options.
 _SRC_ROOT="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)"
 _BUILD_ROOT_CANON="$(cd "${GEM_BUILDROOT}" 2>/dev/null && pwd)"
-if [ -n "${_SRC_ROOT}" ] && [ "${_BUILD_ROOT_CANON}" = "${_SRC_ROOT}" ]; then
+if [ "${PRINT_PRESET}" = "0" ] && [ -n "${_SRC_ROOT}" ] && [ "${_BUILD_ROOT_CANON}" = "${_SRC_ROOT}" ]; then
 	echo -e "\nError: refusing to use the Geneva source tree as the build directory:"
 	echo -e "  ${_SRC_ROOT}"
 	echo -e "Geneva requires an out-of-source build. Run this script from a dedicated build"
@@ -132,8 +140,8 @@ fi
 
 # --clean may not be combined with --dryrun or --generate-preset.
 if [ "${CLEAN}" = "1" ]; then
-	if [ "${DRYRUN}" = "1" ] || [ "${GENERATE_PRESET}" = "1" ]; then
-		echo -e "\nError: --clean may not be combined with --dryrun or --generate-preset."
+	if [ "${DRYRUN}" = "1" ] || [ "${GENERATE_PRESET}" = "1" ] || [ "${PRINT_PRESET}" = "1" ]; then
+		echo -e "\nError: --clean may not be combined with --dryrun or a preset option."
 		echo -e "Usage: $(basename "$0") [<config.gcfg>] [--clean] [--build]\nLeaving...\n"
 		exit 1
 	fi
@@ -193,6 +201,15 @@ if [ "${BUILD}" = "1" ] && [ "${CLEAN}" = "0" ] && [ -z "${CONFIGFILE}" ] \
 	echo -e "---------------------------------------------------------------------\n"
 	make -C "${GEM_BUILDROOT}" -j"${_NCORES}"
 	exit $?
+fi
+
+####################################################################
+# --print-default-preset prints the preset on file descriptor 3 (standard output) and every message
+# on standard error; without a .gcfg it reads the one beside this script, never one of the call
+# directory.
+if [ "${PRINT_PRESET}" = "1" ]; then
+	exec 3>&1 1>&2
+	[ -z "${CONFIGFILE}" ] && CONFIGFILE="$(dirname "$0")/genevaConfig.gcfg"
 fi
 
 ####################################################################
@@ -281,7 +298,7 @@ _check_cuda_tristate() {
 	esac
 }
 
-if [ ! -x "${CMAKE}" ]; then
+if [ "${PRINT_PRESET}" = "0" ] && [ ! -x "${CMAKE}" ]; then
 	echo -e "\nError: Could not find cmake executable '${CMAKE}'"
 	echo -e "Please provide the correct path in the configuration file."
 	echo -e "Leaving...\n"
@@ -361,34 +378,29 @@ if [ -n "${CUDA_NVCC}" ] && [ ! -x "${CUDA_NVCC}" ]; then
 	CUDA_ROOT=""
 fi
 
-# Resolve COMPILER to actual executable paths.
-_C_COMPILER=""
-_CXX_COMPILER=""
+# The compilers COMPILER names; their paths are resolved for cmake, a preset names them as they are
+# (CMake looks a name up in the PATH), so that a generated preset holds no path of one machine.
+_C_NAME=""
+_CXX_NAME=""
 case "${COMPILER}" in
-	clang)
-		_C_COMPILER="$(command -v clang 2>/dev/null)"
-		_CXX_COMPILER="$(command -v clang++ 2>/dev/null)"
-		if [ -z "${_C_COMPILER}" ] || [ -z "${_CXX_COMPILER}" ]; then
-			echo -e "\nError: COMPILER=clang but clang/clang++ not found in PATH. Leaving...\n"
-			exit 1
-		fi
-		;;
-	gcc)
-		_C_COMPILER="$(command -v gcc 2>/dev/null)"
-		_CXX_COMPILER="$(command -v g++ 2>/dev/null)"
-		if [ -z "${_C_COMPILER}" ] || [ -z "${_CXX_COMPILER}" ]; then
-			echo -e "\nError: COMPILER=gcc but gcc/g++ not found in PATH. Leaving...\n"
-			exit 1
-		fi
-		;;
-	""|auto)
-		: # Let CMake choose the system default compiler
-		;;
+	clang) _C_NAME="clang"; _CXX_NAME="clang++" ;;
+	gcc)   _C_NAME="gcc";   _CXX_NAME="g++" ;;
+	""|auto) : ;; # Let CMake choose the system default compiler
 	*)
 		echo -e "\nError: COMPILER must be 'clang', 'gcc', or '' (auto). Got '${COMPILER}'. Leaving...\n"
 		exit 1
 		;;
 esac
+_C_COMPILER=""
+_CXX_COMPILER=""
+if [ -n "${_C_NAME}" ] && [ "${PRINT_PRESET}${GENERATE_PRESET}" = "00" ]; then
+	_C_COMPILER="$(command -v "${_C_NAME}" 2>/dev/null)"
+	_CXX_COMPILER="$(command -v "${_CXX_NAME}" 2>/dev/null)"
+	if [ -z "${_C_COMPILER}" ] || [ -z "${_CXX_COMPILER}" ]; then
+		echo -e "\nError: COMPILER=${COMPILER} but ${_C_NAME}/${_CXX_NAME} not found in PATH. Leaving...\n"
+		exit 1
+	fi
+fi
 
 ####################################################################
 # Find the project root (CMakeLists.txt must be one level above the
@@ -401,21 +413,22 @@ if [ ! -e "${PROJECTROOT}/CMakeLists.txt" ]; then
 fi
 
 ####################################################################
-# Optionally generate CMakeUserPresets.json and exit immediately.
-# The file is written to the call-site (build directory), not to the
-# project root, so it cannot accidentally overwrite an existing preset.
-# The user is shown explicit copy instructions.
+# The presets: --print-default-preset prints the tracked CMakePresets.json (the default build of
+# the source tree, generated from scripts/genevaConfig.gcfg; the test PresetsFromDefaultConfig
+# compares the two), --generate-preset writes CMakeUserPresets.json for this build directory, to be
+# copied to the project root for CLion or VS Code. Both exit without running cmake.
 
 _preset_add() {
 	[ -n "${_PRESET_VARS}" ] && _PRESET_VARS="${_PRESET_VARS},"
 	_PRESET_VARS="${_PRESET_VARS}
-        \"${1}\": { \"type\": \"${2}\", \"value\": \"${3}\" }"
+$(printf '        %-34s { "type": %-11s "value": "%s" }' "\"${1}\":" "\"${2}\"," "${3}")"
 }
 
-if [ "${GENERATE_PRESET}" = "1" ]; then
+# _print_preset <name> <display name> <description> <binary dir>
+_print_preset() {
 	_PRESET_VARS=""
-	_preset_add "CMAKE_INSTALL_PREFIX"            "PATH"   "${INSTALLDIR}"
-	_preset_add "CMAKE_VERBOSE_MAKEFILE"          "BOOL"   "${VERBOSEMAKEFILE}"
+	_preset_add "CMAKE_INSTALL_PREFIX"         "PATH"   "${INSTALLDIR}"
+	_preset_add "CMAKE_VERBOSE_MAKEFILE"       "BOOL"   "${VERBOSEMAKEFILE}"
 	_preset_add "GEM_BUILD_TYPE"               "STRING" "${BUILDMODE}"
 	_preset_add "GEM_BUILD_TESTS"              "BOOL"   "${BUILDTESTCODE}"
 	_preset_add "GEM_BUILD_EXAMPLES"           "BOOL"   "${BUILDEXAMPLES}"
@@ -424,52 +437,62 @@ if [ "${GENERATE_PRESET}" = "1" ]; then
 	_preset_add "GEM_BUILD_WITH_GPU_CONSUMER"  "STRING" "${BUILDGPUCONSUMER}"
 	_preset_add "GEM_BUILD_WITH_MQTT_CONSUMER" "STRING" "${BUILDMQTTCONSUMER}"
 	_preset_add "GEM_USE_CUDA_RNG"             "STRING" "${USECUDARNG}"
-
 	if [ -n "${BOOSTROOT}" ]; then
 		_preset_add "BOOST_ROOT"       "PATH" "${BOOSTROOT}"
 	elif [ -n "${BOOSTLIBS}" ]; then
 		_preset_add "BOOST_LIBRARYDIR" "PATH" "${BOOSTLIBS}"
 		_preset_add "BOOST_INCLUDEDIR" "PATH" "${BOOSTINCL}"
 	fi
-
-	[ -n "${MPIROOT}" ]          && _preset_add "MPI_HOME"               "PATH"   "${MPIROOT}"
-	_preset_add "GEM_SKIP_CUDA"              "BOOL"   "${SKIPALLCUDA}"
-	_preset_add "GEM_FORCE_CUDA"             "BOOL"   "${FORCECUDA}"
+	[ -n "${MPIROOT}" ] && _preset_add "MPI_HOME" "PATH" "${MPIROOT}"
+	_preset_add "GEM_SKIP_CUDA"                "BOOL"   "${SKIPALLCUDA}"
+	_preset_add "GEM_FORCE_CUDA"               "BOOL"   "${FORCECUDA}"
 	_preset_add "GIMAGE_USE_FLOAT"             "BOOL"   "${GIMAGE_USE_FLOAT}"
 	_preset_add "HAP_RANDOM_SOURCE"            "STRING" "${RANDOMSOURCE}"
-	_preset_add "GEM_BUILD_WITH_COVERAGE"    "BOOL"   "${WITHCOVERAGE}"
-	_preset_add "GEM_SANITIZER"              "STRING" "${SANITIZER}"
+	_preset_add "GEM_BUILD_WITH_COVERAGE"      "BOOL"   "${WITHCOVERAGE}"
+	_preset_add "GEM_SANITIZER"                "STRING" "${SANITIZER}"
 	[ -n "${CUDA_NVCC}" ] && [ "${SKIPALLCUDA}" = "0" ] && _preset_add "CMAKE_CUDA_COMPILER" "FILEPATH" "${CUDA_NVCC}"
 	[ -n "${CUDA_ROOT}" ] && [ "${SKIPALLCUDA}" = "0" ] && _preset_add "CUDAToolkit_ROOT"   "PATH"     "${CUDA_ROOT}"
-	[ -n "${CLANG_FORMAT}" ]     && _preset_add "GEM_CLANG_FORMAT"        "FILEPATH" "${CLANG_FORMAT}"
-	[ -n "${_C_COMPILER}" ]      && _preset_add "CMAKE_C_COMPILER"        "FILEPATH" "${_C_COMPILER}"
-	[ -n "${_CXX_COMPILER}" ]    && _preset_add "CMAKE_CXX_COMPILER"      "FILEPATH" "${_CXX_COMPILER}"
-	[ -n "${CXXEXTRAFLAGS}" ]    && _preset_add "CMAKE_CXX_FLAGS"         "STRING"   "${CXXEXTRAFLAGS}"
-	[ -n "${LINKEREXTRAFLAGS}" ] && _preset_add "CMAKE_EXE_LINKER_FLAGS"  "STRING"   "${LINKEREXTRAFLAGS}"
-
-	PRESET_FILE="${GEM_BUILDROOT}/CMakeUserPresets.json"
-	cat > "${PRESET_FILE}" <<ENDOFPRESET
+	[ -n "${CLANG_FORMAT}" ]     && _preset_add "GEM_CLANG_FORMAT"       "FILEPATH" "${CLANG_FORMAT}"
+	[ -n "${_C_NAME}" ]          && _preset_add "CMAKE_C_COMPILER"       "STRING"   "${_C_NAME}"
+	[ -n "${_CXX_NAME}" ]        && _preset_add "CMAKE_CXX_COMPILER"     "STRING"   "${_CXX_NAME}"
+	[ -n "${CXXEXTRAFLAGS}" ]    && _preset_add "CMAKE_CXX_FLAGS"        "STRING"   "${CXXEXTRAFLAGS}"
+	[ -n "${LINKEREXTRAFLAGS}" ] && _preset_add "CMAKE_EXE_LINKER_FLAGS" "STRING"   "${LINKEREXTRAFLAGS}"
+	cat <<ENDOFPRESET
 {
   "version": 3,
   "cmakeMinimumRequired": { "major": 3, "minor": 27, "patch": 0 },
   "configurePresets": [
     {
-      "name": "gem-from-script",
-      "displayName": "Geneva (build.sh config)",
-      "description": "Auto-generated by build.sh -- do not edit manually",
+      "name": "${1}",
+      "displayName": "${2}",
+      "description": "${3}",
       "generator": "Unix Makefiles",
-      "binaryDir": "${GEM_BUILDROOT}",
+      "binaryDir": "${4}",
       "cacheVariables": {${_PRESET_VARS}
       }
     }
   ]
 }
 ENDOFPRESET
-
 	if [ -n "${CMAKEEXTRAFLAGS}" ]; then
-		echo -e "Note: CMAKEEXTRAFLAGS='${CMAKEEXTRAFLAGS}' was not written to ${PRESET_FILE}."
-		echo -e "      Add these flags manually to the preset's 'cacheVariables' if needed.\n"
+		echo -e "Note: CMAKEEXTRAFLAGS='${CMAKEEXTRAFLAGS}' is not part of the preset." \
+			"Add these flags to its 'cacheVariables' if needed.\n" >&2
 	fi
+}
+
+if [ "${PRINT_PRESET}" = "1" ]; then
+	# shellcheck disable=SC2016 # ${sourceDir} is a macro of CMake's presets, not of the shell
+	_print_preset "gem-default" "Geneva (default config)" \
+		"Generated by scripts/build.sh --print-default-preset from $(basename "${CONFIGFILE}") -- do not edit" \
+		'${sourceDir}/../build' >&3
+	exit 0
+fi
+
+if [ "${GENERATE_PRESET}" = "1" ]; then
+	PRESET_FILE="${GEM_BUILDROOT}/CMakeUserPresets.json"
+	_print_preset "gem-from-script" "Geneva (build.sh config)" \
+		"Generated by build.sh --generate-preset from $(basename "${CONFIGFILE:-its built-in settings}")" \
+		"${GEM_BUILDROOT}" > "${PRESET_FILE}"
 	echo -e "Written '${PRESET_FILE}'."
 	echo -e "\nTo use this preset in CLion or VS Code, copy it to the project root:"
 	echo -e "  cp \"${PRESET_FILE}\" \"$(cd "${PROJECTROOT}" && pwd)/CMakeUserPresets.json\""
