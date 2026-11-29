@@ -96,10 +96,6 @@ GENEVA_DECLARE_INDIVIDUAL(GExternalEvaluatorIndividual
 	SOURCES individuals/GExternalEvaluatorIndividual.cpp
 	PLUGIN  individuals/GExternalEvaluatorIndividualPlugin.cpp
 	CONFIG  ./config/GExternalEvaluatorIndividual.json)
-# Installed beside libgemfony-geneva, where --individual GExternalEvaluatorIndividual finds it
-# (GOptimizationDescription.cpp): the problem whose evaluation is an external program, for
-# geneva-optimize (libs/geneva/apps).
-INSTALL ( TARGETS GExternalEvaluatorIndividual DESTINATION ${INSTALL_PREFIX_LIBS} )
 
 # GDelayIndividual is a pure benchmarking / testing individual (it performs no real optimisation -- its
 # fitness just sleeps, its genome is transport ballast) and deliberately owns its own config parsing and
@@ -115,6 +111,13 @@ GENEVA_DECLARE_INDIVIDUAL(GFunctionIndividual
 	SOURCES individuals/GFunctionIndividual.cpp
 	PLUGIN  individuals/GFunctionIndividualPlugin.cpp
 	CONFIG  ./config/GFunctionIndividual.json)
+
+# The modules of the loadable individuals are installed beside libgemfony-geneva, where
+# --individual finds them by their plain name (GOptimizationDescription.cpp), e.g.
+# "geneva-optimize --individual GExternalEvaluatorIndividual" (libs/geneva/apps): a problem whose
+# evaluation is an external program, without a compiler.
+INSTALL ( TARGETS GLineFitIndividual GNeuralNetworkIndividual GExternalEvaluatorIndividual
+	GFunctionIndividual DESTINATION ${INSTALL_PREFIX_LIBS} )
 
 # GMetaOptimizerIndividualT is the meta-optimization umbrella individual (example 10). It is a class template
 # whose default and only exported instantiation is GMetaOptimizerIndividualT<GFunctionIndividual>, so it needs

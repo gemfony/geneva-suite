@@ -44,13 +44,17 @@
 #     moved installation and GStarter is built, which also runs it once in the build
 #     tree (its configuration files are written by the program itself at build
 #     time); its unit test, which uses the installed standard-test harness, is built
-#     and run; both programs carry the commit of that tree, the identity
-#     GEM_STAMP_PROGRAM stamps them with (the stamp's source names it and its
+#     and run; GStarter carries the commit of that tree, the identity
+#     GEM_STAMP_PROGRAM stamps it with (the stamp's source names it and its
 #     object is part of the program's link); the quickstart is then
 #     installed, configured with CMAKE_INSTALL_RPATH_USE_LINK_PATH, and the
-#     installed GStarter is run. A program linked by hand with -L, -l and
+#     installed GStarter is run, and the quickstart's module is run by the installed
+#     geneva-optimize. A program linked by hand with -L, -l and
 #     -Wl,-rpath is run as well. INSTALL ("Finding the libraries at run time on
 #     Linux") states what these runs show; all of them run without LD_LIBRARY_PATH;
+#  3c. geneva-optimize lies in <prefix>/<CMAKE_INSTALL_BINDIR>, the individual modules shipped
+#     with Geneva in lib/, and the program runs the shipped GFunctionIndividual, named by its plain
+#     name, for two iterations;
 #  4. with the MPI consumer: the MPI module probe
 #     (libs/geneva/tests/OutOfTree/MpiModuleProbe) is configured, built and run,
 #     without LD_LIBRARY_PATH, so the run paths of the installed libraries and of
@@ -95,11 +99,12 @@
 #   HAP_DEFINE       hap's public compile definition (empty for the default source)
 #   GIT              the git executable (may be empty: the quickstart is then not stamped)
 #   JOBS             parallel build jobs for each probe
+#   BINDIR           CMAKE_INSTALL_BINDIR of the build: where the programs are installed
 # and, set by this script for a lane only: LANE, ROOT, GENERATOR.
 #
 ################################################################################
 
-FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER BUILD_TYPE BOOST_DIR JOBS)
+FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER BUILD_TYPE BOOST_DIR JOBS BINDIR)
 	IF(NOT DEFINED ${_var} OR "${${_var}}" STREQUAL "")
 		MESSAGE(FATAL_ERROR "CheckInstalledPackage.cmake needs -D${_var}=...")
 	ENDIF()
@@ -239,18 +244,18 @@ FUNCTION(gip_lane_quickstart)
 	gip_run("build the quickstart and run GStarter in its build tree" "${ROOT}/quickstart-build.log"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
 		"${CMAKE_COMMAND}" --build "${ROOT}/quickstart" -j ${JOBS}
-		--target GStarter GStarterGenericOptimizer GStarterIndividual)
+		--target GStarter GStarterIndividual)
 	# The quickstart's unit test runs the standard tests of the installed harness
 	# (common/testing/GStandardTests.hpp): it shows that the harness serves a project outside the tree.
 	gip_run("build the quickstart's unit test" "${ROOT}/quickstart-test-build.log"
 		"${CMAKE_COMMAND}" --build "${ROOT}/quickstart" -j ${JOBS} --target GStarterIndividualUnitTests)
 	gip_run("run the quickstart's unit test without LD_LIBRARY_PATH" "${ROOT}/quickstart-test-run.log"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/quickstart/GStarterIndividualUnitTests")
-	# Both programs carry the commit of the quickstart's tree: their stamp sets it, and the stamp's
-	# object is linked into them. (The id is not looked for in the programs themselves: an
+	# GStarter carries the commit of the quickstart's tree: its stamp sets it, and the stamp's
+	# object is linked into it. (The id is not looked for in the programs themselves: an
 	# optimizing compiler may build the string from immediate values instead of keeping it whole.)
 	IF(GIT)
-		FOREACH(_program GStarter GStarterGenericOptimizer)
+		FOREACH(_program GStarter)
 			SET(_stamp "${ROOT}/quickstart/${_program}-GemProgramStamp.cpp")
 			FILE(READ "${_stamp}" _stamp_source)
 			FILE(GLOB_RECURSE _stamp_object
@@ -268,6 +273,42 @@ FUNCTION(gip_lane_quickstart)
 	gip_run("run the installed GStarter without LD_LIBRARY_PATH" "${ROOT}/quickstart-run.log"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
 		"${ROOT}/quickstart-installed/bin/GStarter" --help)
+	# The quickstart's module, run by the installed generic optimizer from a directory of its own
+	# (it writes ./config there), for two iterations.
+	SET(_qs_run "${ROOT}/quickstart-module-run")
+	FILE(MAKE_DIRECTORY "${_qs_run}")
+	gip_run("run the quickstart's module with the installed geneva-optimize" "${ROOT}/quickstart-module.log"
+		"${CMAKE_COMMAND}" -E chdir "${_qs_run}"
+		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
+		"${ROOT}/moved/${BINDIR}/geneva-optimize"
+		--individual "${ROOT}/quickstart-installed/lib/libGStarterIndividual.so"
+		-a ea --eaMaxIterations 2)
+ENDFUNCTION()
+
+# 3c. The installed programs and the modules shipped with Geneva: geneva-optimize lies in
+#     <prefix>/<CMAKE_INSTALL_BINDIR>, the individual modules beside the libraries, where
+#     --individual finds them by their plain name; the program runs one of them.
+FUNCTION(gip_lane_programs)
+	SET(_program "${ROOT}/moved/${BINDIR}/geneva-optimize")
+	IF(NOT EXISTS "${_program}")
+		MESSAGE(FATAL_ERROR "The installation has no ${BINDIR}/geneva-optimize")
+	ENDIF()
+	FOREACH(_module GExternalEvaluatorIndividual GFunctionIndividual GLineFitIndividual
+			GNeuralNetworkIndividual)
+		IF(NOT EXISTS "${ROOT}/moved/lib/lib${_module}.so")
+			MESSAGE(FATAL_ERROR "The installation has no lib/lib${_module}.so")
+		ENDIF()
+	ENDFOREACH()
+	SET(_run "${ROOT}/programs-run")
+	FILE(MAKE_DIRECTORY "${_run}")
+	gip_run("run geneva-optimize with the shipped GFunctionIndividual" "${ROOT}/programs-run.log"
+		"${CMAKE_COMMAND}" -E chdir "${_run}"
+		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
+		"${_program}" --individual GFunctionIndividual -a ea --eaMaxIterations 2)
+	FILE(READ "${ROOT}/programs-run.log" _out)
+	IF(NOT _out MATCHES "Best result found")
+		MESSAGE(FATAL_ERROR "geneva-optimize reported no result:\n${_out}")
+	ENDIF()
 ENDFUNCTION()
 
 # 3b. A program linked by hand with -L and -l finds Geneva's libraries through the run path it is
@@ -429,6 +470,8 @@ IF(DEFINED LANE)
 		gip_lane_ldd()
 	ELSEIF(LANE STREQUAL "quickstart")
 		gip_lane_quickstart()
+	ELSEIF(LANE STREQUAL "programs")
+		gip_lane_programs()
 	ELSEIF(LANE STREQUAL "handlinked")
 		gip_lane_handlinked()
 	ELSEIF(LANE STREQUAL "mpi-probe")
@@ -487,7 +530,7 @@ IF(_build_modules OR NOT _modules STREQUAL "FindGeneva.cmake")
 ENDIF()
 
 # The ldd check of step 2 and steps 3 to 6: the lanes, all at the same time.
-SET(_lanes ldd quickstart handlinked findgeneva flags-CONFIG flags-MODULE)
+SET(_lanes ldd quickstart programs handlinked findgeneva flags-CONFIG flags-MODULE)
 IF(WITH_MPI)
 	LIST(APPEND _lanes mpi-probe)
 ENDIF()
@@ -499,7 +542,7 @@ ELSE()
 ENDIF()
 SET(_lane_args "")
 FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER CXX_LAUNCHER BUILD_TYPE BOOST_DIR CATCH2_DIR
-		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS ROOT)
+		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT)
 	STRING(APPEND _lane_args " '-D${_var}=${${_var}}'")
 ENDFOREACH()
 STRING(APPEND _lane_args " '-DGENERATOR=${_generator}' -P '${CMAKE_CURRENT_LIST_FILE}'")

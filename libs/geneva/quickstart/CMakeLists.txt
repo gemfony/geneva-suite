@@ -103,26 +103,19 @@ TARGET_LINK_LIBRARIES(GStarter PRIVATE GStarterIndividual-obj Geneva::geneva)
 TARGET_COMPILE_FEATURES(GStarter PRIVATE cxx_std_23)
 INSTALL(TARGETS GStarter DESTINATION bin)
 
-# (2) The LOADABLE variant's runner: a generic optimizer with NO problem compiled in,
-# which loads the just-built module at runtime via --individual (the GLoadableIndividual
-# example's pattern). ENABLE_EXPORTS so a plugin loaded RTLD_GLOBAL resolves against one
-# symbol namespace (single archive registry + Geneva singletons).
-ADD_EXECUTABLE(GStarterGenericOptimizer GStarterGenericOptimizer.cpp)
-SET_TARGET_PROPERTIES(GStarterGenericOptimizer PROPERTIES ENABLE_EXPORTS TRUE)
-TARGET_LINK_LIBRARIES(GStarterGenericOptimizer PRIVATE Geneva::geneva)
-TARGET_COMPILE_FEATURES(GStarterGenericOptimizer PRIVATE cxx_std_23)
-ADD_DEPENDENCIES(GStarterGenericOptimizer GStarterIndividual)
-INSTALL(TARGETS GStarterGenericOptimizer GStarterIndividual DESTINATION bin)
+# (2) The LOADABLE variant: the module libGStarterIndividual.so, run by the installed
+# generic optimizer of Geneva, which has no problem compiled in:
+#   <geneva-install-prefix>/bin/geneva-optimize --individual ./libGStarterIndividual.so
+INSTALL(TARGETS GStarterIndividual DESTINATION lib)
 #! [quickstart-cmake-declare]
 
 ################################################################################
-# Stamp both programs with the commit of this project's sources (when they are inside a git work
+# Stamp GStarter with the commit of this project's sources (when they are inside a git work
 # tree, at its top or in a subdirectory; "-dirty" when a tracked file has changed). A server names it in the greeting it sends
 # each client, and a client built from other sources ends instead of computing with them. Add
 # IDENTITY <text> to give a text of your own instead.
 
 GEM_STAMP_PROGRAM(GStarter)
-GEM_STAMP_PROGRAM(GStarterGenericOptimizer)
 
 ################################################################################
 # Materialize the configuration files from code defaults at build time, so the

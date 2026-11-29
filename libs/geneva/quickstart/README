@@ -60,6 +60,12 @@ project.
 
        ./GStarter --help
 
+   The same individual is also built as a module, libGStarterIndividual.so,
+   which Geneva's installed generic optimizer runs without a program of
+   your own:
+
+       <geneva-install-prefix>/bin/geneva-optimize --individual ./libGStarterIndividual.so
+
    "make install" of this project removes that run path; to keep it,
    configure with -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON (the INSTALL file
    of Geneva, "Finding the libraries at run time on Linux", has the

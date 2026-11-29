@@ -797,6 +797,7 @@ IF (GEM_BUILD_TESTS)
 				-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
 				-DGIT=${GIT_EXECUTABLE}
 				-DJOBS=4
+				-DBINDIR=${CMAKE_INSTALL_BINDIR}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
 		# The timeout guards against a hang only; how long the test may take is said by its size

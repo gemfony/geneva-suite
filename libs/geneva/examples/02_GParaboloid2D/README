@@ -20,8 +20,8 @@ GParaboloidIndividual2D.cpp holds the individual, GParaboloidIndividual2DPlugin.
 module's entry point (gem_module_manifest(), which names the individual's factory and its
 configuration file). A program with no individual compiled in loads it at run time:
 
-  GGenericOptimizer --individual ./libGParaboloid2D-module.so
+  geneva-optimize --individual ./libGParaboloid2D-module.so
 
 So this directory gives two programs from one individual: GParaboloid2D-fixed, with the
-individual compiled in (GParaboloid2D.cpp), and the module for the generic optimizer.
+individual compiled in (GParaboloid2D.cpp), and the module for the generic optimizer geneva-optimize.
 

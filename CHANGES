@@ -36,8 +36,8 @@ is removed; the websocket consumer ("beast") takes its place. Failures in the ne
 stay with the item they belong to; docs/CHANGES-2.0.md, section 5, has more.
 
 The GStarter starting point is now the self-contained quickstart in libs/geneva/quickstart/,
-built standalone against an installed Geneva; the numbered examples are renumbered and start with
-00_GQuickStart, a short complete program that the manual's Quick Start walks through.
+built against an installed Geneva; the renumbered examples start with 00_GQuickStart. The installed
+geneva-optimize (bin/) runs a problem module, or an external program, without a compiler.
 
 Preconditions (INSTALL has the full details and the build instructions):
 - A 64-bit x86-64 or AArch64 CPU. SIMD (AVX2 / NEON) and a CUDA GPU are used when present, never

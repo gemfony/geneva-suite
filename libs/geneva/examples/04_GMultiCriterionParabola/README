@@ -6,9 +6,9 @@ is set to 3 or 4 in config/GEvolutionaryAlgorithm.json (this is the default in
 the configuration file provided with this example).
 
 The example has no main() of its own: it is a runtime-loadable module,
-libGMultiCriterionParabolaIndividual.so, that the generic optimizer of example 18 loads:
+libGMultiCriterionParabolaIndividual.so, that Geneva's generic optimizer, geneva-optimize, loads:
 
-  GGenericOptimizer --individual ./libGMultiCriterionParabolaIndividual.so
+  geneva-optimize --individual ./libGMultiCriterionParabolaIndividual.so
 
 GMultiCriterionParabolaIndividual.{hpp,cpp} hold the individual (its criteria and their
 evaluation); GMultiCriterionParabolaIndividualPlugin.cpp is only the module's entry point

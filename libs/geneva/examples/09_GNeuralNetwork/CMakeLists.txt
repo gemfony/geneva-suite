@@ -95,12 +95,12 @@ SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIME
 	RESOURCE_LOCK GNeuralNetwork-workdir )
 GEM_TEST_SIZE(${EXECUTABLENAME} M)
 
-# The same individual loaded as a module by the generic optimizer (example 18). Nothing sets its
+# The same individual loaded as a module by the generic optimizer geneva-optimize. Nothing sets its
 # "trainingDataFile" option there, so it reads its default data file, ./DataSets/hyper_cube.dat,
 # materialized above; the test fails if the default names a file this example does not write. It
 # shares the working directory with the run above, hence the lock.
 ADD_TEST ( NAME ${EXECUTABLENAME}-module
-	COMMAND $<TARGET_FILE:GGenericOptimizer> --individual $<TARGET_FILE:GNeuralNetworkIndividual>
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GNeuralNetworkIndividual>
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}-module PROPERTIES LABELS "geneva;example" TIMEOUT 300
 	RESOURCE_LOCK GNeuralNetwork-workdir )

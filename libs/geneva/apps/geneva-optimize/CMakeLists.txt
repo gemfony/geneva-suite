@@ -36,4 +36,35 @@ ADD_EXECUTABLE ( geneva-optimize GenevaOptimize.cpp )
 SET_TARGET_PROPERTIES ( geneva-optimize PROPERTIES ENABLE_EXPORTS TRUE )
 TARGET_LINK_LIBRARIES ( geneva-optimize ${GENEVA_LIBNAME} ${Boost_LIBRARIES} )
 
-INSTALL ( TARGETS geneva-optimize DESTINATION ${INSTALL_PREFIX_DATA}/bin )
+# Into <prefix>/bin (CMAKE_INSTALL_BINDIR), also when the INSTALL_PREFIX_* locations are set
+INSTALL ( TARGETS geneva-optimize DESTINATION ${CMAKE_INSTALL_BINDIR} )
+
+# The program optimizes an external program through the shipped module, named by its plain name
+# (minimal-evaluator.py, a Python script: the test is registered where configure finds a Python 3
+# interpreter, as example 11's), and refuses a plain name that names no shipped module. Each run
+# takes a second or two (Inv 22).
+IF ( GEM_BUILD_TESTS )
+	FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
+	IF ( Python3_Interpreter_FOUND )
+		ADD_TEST ( NAME GenevaOptimizeExternalProgram
+			COMMAND ${CMAKE_COMMAND}
+				-DPROGRAM=$<TARGET_FILE:geneva-optimize>
+				-DEVALUATOR=${CMAKE_CURRENT_SOURCE_DIR}/minimal-evaluator.py
+				-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/external-program-run
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/RunWithExternalProgram.cmake )
+		SET_TESTS_PROPERTIES ( GenevaOptimizeExternalProgram PROPERTIES
+			LABELS "geneva;apps" TIMEOUT 120 )
+		GEM_TEST_SIZE ( GenevaOptimizeExternalProgram S )
+	ELSE ()
+		MESSAGE ( STATUS "geneva-optimize: no Python 3 interpreter found -- "
+			"GenevaOptimizeExternalProgram is not registered" )
+	ENDIF ()
+
+	ADD_TEST ( NAME GenevaOptimizeUnknownModule
+		COMMAND geneva-optimize --individual NoSuchIndividual
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
+	SET_TESTS_PROPERTIES ( GenevaOptimizeUnknownModule PROPERTIES
+		LABELS "geneva;apps" TIMEOUT 120
+		PASS_REGULAR_EXPRESSION "Geneva ships no individual module of that name" )
+	GEM_TEST_SIZE ( GenevaOptimizeUnknownModule S )
+ENDIF ()

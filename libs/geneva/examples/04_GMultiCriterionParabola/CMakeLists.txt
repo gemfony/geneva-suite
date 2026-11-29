@@ -28,7 +28,7 @@
 ################################################################################
 
 # Load-from-disk model: the multi-criterion problem is a runtime-loadable module optimized by the generic
-# optimizer (example 18's GGenericOptimizer) via --individual, not by a bespoke main.
+# optimizer geneva-optimize (libs/geneva/apps) via --individual, not by a bespoke main.
 GENEVA_DECLARE_INDIVIDUAL(GMultiCriterionParabolaIndividual
 	MODE    load
 	SOURCES GMultiCriterionParabolaIndividual.cpp
@@ -46,8 +46,8 @@ SET(_mc_cfg_dir ${CMAKE_CURRENT_BINARY_DIR}/config)
 SET(_mc_overrides ${CMAKE_CURRENT_SOURCE_DIR}/config/config-overrides.json)
 FILE(MAKE_DIRECTORY ${_mc_cfg_dir})
 # The materialization runs the freshly built generic optimizer against the freshly built module, so both
-# must exist first (GGenericOptimizer is configured before this example in examples/CMakeLists.txt).
-ADD_DEPENDENCIES(GMultiCriterionParabolaIndividual GGenericOptimizer)
+# must exist first (geneva-optimize is configured before the examples, libs/geneva/CMakeLists.txt).
+ADD_DEPENDENCIES(GMultiCriterionParabolaIndividual geneva-optimize)
 IF(TARGET GConfigOverlay)
 	ADD_DEPENDENCIES(GMultiCriterionParabolaIndividual GConfigOverlay)
 ENDIF()
@@ -57,7 +57,7 @@ ADD_CUSTOM_COMMAND(TARGET GMultiCriterionParabolaIndividual POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E rm -rf ${_mc_cfg_dir}
 	COMMAND ${CMAKE_COMMAND} -E make_directory ${_mc_cfg_dir}
 	COMMAND ${CMAKE_COMMAND}
-		"-DRQ_CMD=$<TARGET_FILE:GGenericOptimizer>|--individual|$<TARGET_FILE:GMultiCriterionParabolaIndividual>|--update-configs"
+		"-DRQ_CMD=$<TARGET_FILE:geneva-optimize>|--individual|$<TARGET_FILE:GMultiCriterionParabolaIndividual>|--update-configs"
 		"-DRQ_WD=${CMAKE_CURRENT_BINARY_DIR}"
 		"-DRQ_LOG=${CMAKE_CURRENT_BINARY_DIR}/config-materialization.log"
 		"-DRQ_DESC=Config materialization for GMultiCriterionParabolaIndividual"
@@ -76,7 +76,7 @@ ADD_CUSTOM_COMMAND(TARGET GMultiCriterionParabolaIndividual POST_BUILD
 # this problem needs): the stall criterion halts the run in well under a second.
 ADD_TEST(
 	NAME GMultiCriterionParabola
-	COMMAND $<TARGET_FILE:GGenericOptimizer> --individual $<TARGET_FILE:GMultiCriterionParabolaIndividual>
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GMultiCriterionParabolaIndividual>
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 )
 SET_TESTS_PROPERTIES(GMultiCriterionParabola PROPERTIES LABELS "geneva;example" TIMEOUT 120)

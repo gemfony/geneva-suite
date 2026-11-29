@@ -253,8 +253,9 @@ GENEVA_DECLARE_INDIVIDUAL(MyProblem
 allows exactly one optimization problem per process and refuses the second claim, naming both sources. (The
 same `.cpp` compiled into several *separate* binaries is fine; each is its own process.)
 
-See `examples/18_GLoadableIndividual/` for the end-to-end reference: a loadable problem `.so`, a
-generic optimizer that loads it, and the CTest that doubles as the single-process-singleton proof. To ship
+See `examples/18_GLoadableIndividual/` for the end-to-end reference: a loadable problem `.so`, run by
+the installed generic optimizer `geneva-optimize --individual ./libMyProblem.so`, and the CTest that
+doubles as the single-process-singleton proof. To ship
 an *optimization algorithm* rather than a problem, `examples/20_GLoadableOA/README.md` is the same story one
 layer up.
 

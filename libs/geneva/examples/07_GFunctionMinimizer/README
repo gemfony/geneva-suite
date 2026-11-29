@@ -4,9 +4,9 @@ the Geneva library collection. It also shows how an individual registers options
 in its configuration file (GFMinIndividual::describeConfig(), through common's GParserBuilder).
 
 The example has no main() of its own: it is a runtime-loadable module, libGFMinIndividual.so,
-that the generic optimizer of example 18 loads:
+that Geneva's generic optimizer, geneva-optimize, loads:
 
-  GGenericOptimizer --individual ./libGFMinIndividual.so
+  geneva-optimize --individual ./libGFMinIndividual.so
 
 GFMinIndividual.{hpp,cpp} hold the individual; GFMinIndividualPlugin.cpp is only the module's
 entry point (gem_module_manifest(), which names the individual's factory and its configuration

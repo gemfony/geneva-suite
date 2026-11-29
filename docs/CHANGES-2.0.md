@@ -607,6 +607,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   loaded with `--module <path>.so` (repeatable) — or, for the one
   module that carries the optimization problem, with `--individual <path>.so`. Example 20's
   `README.md` is the reference author path for an algorithm module, example 18's for a problem.
+- **Geneva installs a generic optimizer, `geneva-optimize`, into `<prefix>/bin`**
+  (`CMAKE_INSTALL_BINDIR`, also when the `INSTALL_PREFIX_*` locations are set). It has no problem
+  compiled in and runs the one a module brings, with every algorithm, consumer and option of a
+  Geneva program. A plain name given to `--individual` (or `individual_plugin_path`) -- no
+  directory, no extension -- names a module shipped with Geneva, `lib<name>.so` beside the
+  libraries; a path names a module of one's own, as before. The modules of the library's
+  individuals are installed there: `GExternalEvaluatorIndividual` (the problem is an external
+  program, `docs/external-program.md`), `GFunctionIndividual`, `GLineFitIndividual` and
+  `GNeuralNetworkIndividual`. So `geneva-optimize --individual GExternalEvaluatorIndividual`
+  optimizes an external program without a compiler. The generic optimizers of example 18
+  (`GGenericOptimizer`) and of the quickstart (`GStarterGenericOptimizer`) are removed; the module
+  examples and the quickstart's module are run with `geneva-optimize`, and the quickstart installs
+  its module into `lib/`.
 - **A module load either succeeds or says exactly what is wrong with the module.** Two gates run
   before any of a module's C++ is touched: the toolchain-compatibility fingerprint
   (`GemCompat` — compiler, standard library, Boost, build-mode ABI switches and Geneva version,
