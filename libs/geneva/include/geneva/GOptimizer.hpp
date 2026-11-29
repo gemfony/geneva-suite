@@ -90,8 +90,9 @@ public:
     GOptimizer();
     /**
      * @brief The driver of a program on the launcher: the algorithms of -a (they win over
-     * setAlgorithmChain()), the checkpoint of --cp_file, the key copy_best_individuals_only and
-     * the individual a module contributed (it claims the one content-creator slot)
+     * setAlgorithmChain()), the checkpoint of --cp_file, the key copy_best_individuals_only, the
+     * individual a module contributed (it claims the one content-creator slot) and, with the key
+     * record_best_fitness, a GFitnessMonitor
      * @param description Geneva's description, after the launcher's parse
      */
     explicit GOptimizer(const GOptimizationDescription &description);

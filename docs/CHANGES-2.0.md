@@ -1586,6 +1586,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GAdaptorPropertyLoggerT` "adaptor_properties", `GProcessingTimesLogger` "processing_times",
   `GOptOptMonitorT` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
+- **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
+  in every Geneva program, which then writes `records/best_fitness.csv` without code of its own.
 - **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionFileLogger`
   records. `GAllSolutionFileLogger::setFitnessOnly()` records what it did: the individual and its
   fitness values (raw or transformed, `setUseTrueFitness()`), without parameters and validity.

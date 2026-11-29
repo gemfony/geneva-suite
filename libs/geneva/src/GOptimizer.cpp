@@ -45,6 +45,7 @@
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "weft/GPolymorphicRegistry.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -77,6 +78,9 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
   , cl_algorithm_mnemonics_(description.algorithms()) {
     if(const auto individual = description.loadedIndividual()) {
         this->claimContentCreator_(individual, individualSource::LOADED);
+    }
+    if(description.recordBestFitness()) {
+        this->registerPluggableOM(std::make_shared<GFitnessMonitor>());
     }
 }
 

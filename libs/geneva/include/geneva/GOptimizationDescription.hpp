@@ -68,7 +68,8 @@ class GOptimizer;
  * @brief What Geneva, the producer of optimization work, says about itself to courtier's launcher
  * (Gem::Courtier::GLauncherT<GGenome>), in every process of a program:
  *  - the keys of the configuration file (n_producer_threads, copy_best_individuals_only,
- *    individual_plugin_path) and the option --individual, read before modules are loaded;
+ *    individual_plugin_path, record_best_fitness) and the option --individual, read before modules
+ *    are loaded;
  *  - what Geneva takes from a module (an individual, optimization algorithms, GPU marshallers)
  *    and the module of the individual; the consumer modules of GGenome (consumerModules());
  *  - the options -a, --cp_file and those of the optimization algorithms;
@@ -111,6 +112,9 @@ public:
     /** @brief Whether only the best individuals pass from one algorithm to the next
      *  @return The key copy_best_individuals_only */
     [[nodiscard]] bool copyBestIndividualsOnly() const;
+    /** @brief Whether the run records its best fitness (GFitnessMonitor)
+     *  @return The key record_best_fitness */
+    [[nodiscard]] bool recordBestFitness() const;
     /** @brief The threads of the random number factory @return The key n_producer_threads */
     [[nodiscard]] std::uint16_t nProducerThreads() const;
     /** @brief The individual a module contributed @return Its factory; null if none did */
@@ -119,6 +123,7 @@ public:
 private:
     std::uint16_t n_producer_threads_ = 0;   ///< The key n_producer_threads
     bool copy_best_individuals_only_ = true; ///< The key copy_best_individuals_only
+    bool record_best_fitness_ = false;       ///< The key record_best_fitness
     std::string file_individual_;            ///< The key individual_plugin_path
     std::string cl_individual_;              ///< --individual
     std::string cl_algorithms_;              ///< -a, as given

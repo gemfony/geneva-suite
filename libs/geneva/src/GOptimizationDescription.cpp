@@ -136,6 +136,14 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
       << "Empty (the default) means the individual is compiled into this binary. The --individual"
       << '\n'
       << "command-line option overrides this setting.";
+    gpb.registerFileParameter<bool>(
+        "record_best_fitness",
+        false,
+        [this](bool record) { record_best_fitness_ = record; }
+    ) << "Whether the run records the best fitness of every iteration in the stream best_fitness"
+      << '\n'
+      << "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's" << '\n'
+      << "process mode reads it";
 }
 
 /******************************************************************************/
@@ -265,6 +273,10 @@ const std::string &GOptimizationDescription::checkpointFile() const {
 
 bool GOptimizationDescription::copyBestIndividualsOnly() const {
     return copy_best_individuals_only_;
+}
+
+bool GOptimizationDescription::recordBestFitness() const {
+    return record_best_fitness_;
 }
 
 std::uint16_t GOptimizationDescription::nProducerThreads() const {

@@ -35,11 +35,21 @@
     },
     "individual_plugin_path": {
         "comment": [
-            "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at startup.",
+            "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at startup,",
+            "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual).",
             "Empty (the default) means the individual is compiled into this binary. The --individual",
             "command-line option overrides this setting."
         ],
         "default": "",
         "value": ""
+    },
+    "record_best_fitness": {
+        "comment": [
+            "Whether the run records the best fitness of every iteration in the stream best_fitness",
+            "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's",
+            "process mode reads it"
+        ],
+        "default": false,
+        "value": false
     }
 }
