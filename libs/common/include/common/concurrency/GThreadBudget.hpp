@@ -71,7 +71,7 @@ enum class ThreadElasticity : std::uint8_t {
  * and never refuses a request (it allocates its bookkeeping, so it may throw std::bad_alloc). Every reservation is granted in
  * full and the budget's only behavioural surface is a rate-limited warning,
  * naming the largest reservations, when the reserved total crosses a multiple
- * of the hardware ceiling (previously oversubscription was silent). The
+ * of the hardware ceiling. The
  * recorded ThreadElasticity is advisory metadata: it documents whether a pool
  * could correctly run smaller than requested, without affecting the grant.
  *

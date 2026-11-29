@@ -128,9 +128,8 @@ concept HasFrontInsertion = requires(C c, C::value_type v) {
  * @par What @p T has to be
  * Only that a value copy IS a deep copy, i.e. @c std::copyable. The policy's
  * every operation is an assignment; nothing here inspects an object
- * representation, so triviality and standard layout are not required (they
- * were originally demanded, which kept out perfectly well-behaved value types
- * such as a record holding a @c std::vector).
+ * representation, so triviality and standard layout are not required (a
+ * record holding a @c std::vector is a valid T).
  *
  * @tparam T         The element type. Must be @c std::copyable.
  * @tparam container_type The underlying sequence container. Defaults to
@@ -1263,8 +1262,7 @@ public:
             // Clone the prototype into an independent local FIRST: item_ptr frequently aliases an element
             // of this very container (e.g. resize_clone(n, data_cnt_[0])), and the reserve()/push_back()
             // below may reallocate the container, which would leave that reference dangling. The local
-            // owning copy is immune to the reallocation. (The by-value parameter used to provide this
-            // safety implicitly; a unique_ptr cannot be passed by value, hence the explicit local.)
+            // owning copy is immune to the reallocation.
             StoredType const prototype = clone_into_stored(item_ptr);
             data_cnt_.reserve(amount);
             for(std::size_t i = data_size; i < amount; ++i) {

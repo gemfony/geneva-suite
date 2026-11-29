@@ -67,9 +67,7 @@
  * or to the C++ type a kind's @c void* payload denotes or any class reachable from it (e.g. the
  * interface of the provider the payload points at, or a type its functions take). Also when
  * state that a module and its host must share moves from the module into a library of the
- * collection: an older module would keep its own copy next to the library's (version 5: the MPI
- * module's environment moved into libgemfony-courtier-mpi; version 6: kinds became names; version
- * 7: a provider tells the store it sees, storeWitness()). Adding a
+ * collection: an older module would keep its own copy next to the library's. Adding a
  * NEW kind does not require a bump -- an older program already refuses a kind it does not accept.
  * Before 2.0 bumping is
  * free (every module is rebuilt anyway); afterwards a bump is a major-release event, so the counter

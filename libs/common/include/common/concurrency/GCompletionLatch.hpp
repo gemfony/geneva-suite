@@ -50,8 +50,9 @@ namespace Gem::Common::Concurrency {
 /**
  * A one-shot "wait for N completions" latch: one party arms it with a count, N worker parties each call
  * @c count_down() exactly once when their unit of work finishes, and one waiter blocks in @c wait() until
- * the count reaches zero. It replaces the hand-rolled per-batch @c atomic + @c mutex + @c condition_variable
- * triple (e.g. a thread-pool consumer waiting for one batch's items while the pool is shared across batches).
+ * the count reaches zero. It serves where a waiter would otherwise need a per-batch @c atomic + @c mutex +
+ * @c condition_variable (e.g. a thread-pool consumer waiting for one batch's items while the pool is shared
+ * across batches).
  *
  * @par Lifetime (important)
  * The waiter's predicate (@c remaining_ == 0) is satisfied by the atomic decrement in @c count_down(), which

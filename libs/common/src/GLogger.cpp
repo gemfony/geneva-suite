@@ -348,8 +348,7 @@ namespace {
 /**
  * @brief Assembles the boxed banner shared by the ERROR_REPORT, TERMINATION and WARNING log types.
  *
- * The three severities historically duplicated the same ostringstream layout, differing only in the
- * heading and the two-line advisory. This single builder reproduces that layout byte-for-byte.
+ * The three severities share this layout and differ only in the heading and the two-line advisory.
  *
  * @param severity The banner heading ("ERROR" or "WARNING")
  * @param when The recording timestamp (Gem::Common::currentTimeAsString())

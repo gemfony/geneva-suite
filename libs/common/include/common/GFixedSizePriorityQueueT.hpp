@@ -100,8 +100,8 @@ constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::sortOrder::LOWERISBETTER;
  *    the caller keeps its handle untouched (clone() for the pointer policies, a
  *    value copy for value storage).
  *
- * A caller that wants the old "share the handle, do not clone" behaviour with shared
- * storage writes `q.add(StoredType{ptr})`, which says "here is a second owner" in
+ * A caller that wants to share the handle with shared storage, not clone it,
+ * writes `q.add(StoredType{ptr})`, which says "here is a second owner" in
  * the code rather than in a flag.
  *
  * @par Validity and duplicates

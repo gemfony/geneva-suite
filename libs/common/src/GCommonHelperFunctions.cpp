@@ -396,7 +396,7 @@ GProgramResult runExternalCommand(
             " > " + shellQuotedForDisplay(command_output_file_name.string()) + " 2>&1";
     }
 
-    // A name without a directory part is looked up in PATH, as the shell used to do. A relative path
+    // A name without a directory part is looked up in PATH, as a shell does. A relative path
     // is made absolute here, because the child resolves it only after changing its directory.
     std::filesystem::path const executable = program.has_parent_path()
                                                ? std::filesystem::absolute(program)

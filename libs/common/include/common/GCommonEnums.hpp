@@ -80,9 +80,8 @@ using ENUMBASETYPE = std::uint16_t;
  * Opt-in numeric stream insertion/extraction for Geneva's enum classes (needed
  * for streaming / Gem::Common::fromString<>).
  *
- * Nearly every Geneva enum streams as its underlying numeric value; the
- * operator bodies used to be copy-pasted per enum across all libraries. An enum
- * now opts in by specializing the variable template below with the list of its
+ * Nearly every Geneva enum streams as its underlying numeric value. An enum
+ * opts in by specializing the variable template below with the list of its
  * valid values (in namespace Gem::Common, right next to the enum's definition),
  * and the two constrained operator templates that follow supply the one shared
  * implementation. The reader refuses a number that is none of the listed values
@@ -393,10 +392,8 @@ std::ostream &operator<<(std::ostream &o, Gem::Common::tribool const &x);
 
 /******************************************************************************/
 /**
- * The serialization modes that are currently allowed. The two GArchive (Weft) codecs are the only
- * modes; the numeric values 3/4 are retained (rather than renumbered to 0/1) so configuration files
- * carry stable mode values -- values 0-2 belonged to the removed Boost.Serialization text/XML/binary
- * archives and are simply no longer valid.
+ * The serialization modes. The two GArchive (Weft) codecs are the only modes; configuration files
+ * carry their numeric values 3 and 4, and the values 0-2 are not valid modes.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class serializationMode : Gem::Common::ENUMBASETYPE {

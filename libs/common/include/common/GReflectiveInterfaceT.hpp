@@ -172,10 +172,10 @@ concept ReflectiveInterfaceManaged =
  * *concrete* classes. It derives from the class's real parent_type and inserts no
  * data of its own, so it is transparent to serialization: the folded
  * serialize() writes the parent_type base slice (skipping this stateless layer) plus
- * the class's own members, exactly as the hand-written code did.
+ * the class's own members, exactly as a hand-written serialize() would.
  *
  * The three overriders and the folded serialize() are single-sourced here from
- * the managed class's localMembers_() declaration, so a class can no longer
+ * the managed class's localMembers_() declaration, so a class cannot
  * silently drop a member from one of the four (the failure mode Inv 4 exists to
  * prevent). Everything that varies is a template parameter or is recovered from
  * the hierarchy:

@@ -104,8 +104,7 @@ using enum_or_self_t = EnumOrSelf<T>::type;
  * does. We keep our own implementation rather than depend on the GSL -- it
  * additionally supports enum source/target types, throws std::overflow_error
  * (instead of introducing a gsl::narrowing_error type), and avoids pulling the
- * Microsoft.GSL library in as an extra Geneva dependency. It also supersedes
- * the previously used boost::numeric_cast.
+ * Microsoft.GSL library in as an extra Geneva dependency.
  *
  * What is checked, by target type:
  *   - integer / enum target: rejected unless the value fits (round-trip and
@@ -138,9 +137,9 @@ to_type narrow(from_type value) {
     );
 
     // For enum source/target types fall back to their underlying integer
-    // representation so the same range checks apply. Without this, casts
-    // like `narrow<gColor>(some_int)` silently degenerated to plain
-    // static_cast<gColor>(...) and dropped all bounds checking.
+    // representation so the same range checks apply. Without this, a cast
+    // like `narrow<gColor>(some_int)` would be a plain static_cast<gColor>(...)
+    // without any bounds check.
     using ToCheck = Detail::enum_or_self_t<to_type>;
     using FromCheck = Detail::enum_or_self_t<from_type>;
 
@@ -259,8 +258,7 @@ inline std::string generate_uuid_v4() {
     hi = (hi & 0xFFFFFFFFFFFF0FFFULL) | 0x0000000000004000ULL;
     // Set variant 10xx (top 2 bits of lo's most-significant byte)
     lo = (lo & 0xBFFFFFFFFFFFFFFFULL) | 0x8000000000000000ULL;
-    // Lowercase, zero-padded hex in the canonical 8-4-4-4-12 grouping (identical bytes to the
-    // former std::hex/std::setfill/std::setw manipulator chain).
+    // Lowercase, zero-padded hex in the canonical 8-4-4-4-12 grouping.
     return std::format(
         "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
         static_cast<std::uint32_t>(hi >> 32),
@@ -334,8 +332,7 @@ std::optional<T> parseWhole(std::string_view text) {
 
 /******************************************************************************/
 /**
- * @brief Converts a text to T with parseWhole(); it replaced boost::lexical_cast and, like that,
- * refuses a text that is not one value of T.
+ * @brief Converts a text to T with parseWhole(); it refuses a text that is not one value of T.
  *
  * @tparam T The type to read (see parseWhole())
  * @param s The text to convert
