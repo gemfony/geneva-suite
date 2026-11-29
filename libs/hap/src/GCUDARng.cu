@@ -38,10 +38,10 @@
 
 namespace Gem::Hap {
 
-namespace detail {
+namespace Detail {
 // Defined in GRandomFactory.cpp next to the process-wide GPU switch.
 [[nodiscard]] bool gpuRandomFailureSimulated() noexcept; ///< the failure seam for tests
-} /* namespace detail */
+} /* namespace Detail */
 
 namespace {
 
@@ -198,7 +198,7 @@ bool GCudaRNG::generate(result_type *dst, std::size_t n) {
             failed_ = true;
         return false;
     };
-    if(detail::gpuRandomFailureSimulated())
+    if(Detail::gpuRandomFailureSimulated())
         return failure();
 
     // cuRAND's curandGenerate produces 32-bit words; two of them make one

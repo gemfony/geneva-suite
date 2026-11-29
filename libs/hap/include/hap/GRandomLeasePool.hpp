@@ -124,9 +124,9 @@ public:
      */
     [[nodiscard]] Lease acquire() {
         if(auto recycled = free_.try_pop()) {
-            return Lease(*this, std::move(*recycled));
+            return {*this, std::move(*recycled)};
         }
-        return Lease(*this, std::make_unique<GRandom>());
+        return {*this, std::make_unique<GRandom>()};
     }
 
 private:

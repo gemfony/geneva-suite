@@ -41,7 +41,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace Gem::Hap::detail {
+namespace Gem::Hap::Detail {
 
 /******************************************************************************/
 /**
@@ -103,4 +103,4 @@ private:
 
 /******************************************************************************/
 
-} /* namespace Gem::Hap::detail */
+} /* namespace Gem::Hap::Detail */

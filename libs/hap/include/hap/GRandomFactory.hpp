@@ -131,6 +131,7 @@ class GRandomFactory; // Forward declaration, so we can make random_container co
  * regenerates only the consumed prefix: @c refresh() refills @f$[0,\texttt{current\_pos\_})@f$ and
  * resets the cursor, so a returned container costs only as much as was actually used.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class random_container {
     friend class
         GRandomFactory; // Needed so we can prevent construction of containers outside of the factory
@@ -217,7 +218,7 @@ private:
             rng.generate(r_.data(), n);
         }
         else {
-            std::generate(r_.begin(), r_.begin() + n, [&]() { return rng(); });
+            std::generate(r_.begin(), r_.begin() + n, [&] { return rng(); });
         }
     }
 
@@ -290,7 +291,7 @@ private:
  *
  * @par Algorithm
  * Each producer thread loops: take a recycled shell from the return buffer (or allocate one),
- * fill it through the shared @c detail::GFillBackend (one SIMD or cuRAND bulk call per package),
+ * fill it through the shared @c Detail::GFillBackend (one SIMD or cuRAND bulk call per package),
  * and block-push it onto the fresh buffer; at shutdown the buffers close and the loop exits. A
  * producer never lets an exception escape (that would call @c std::terminate); it logs and the
  * remaining producers carry on. Consumers (@c getNewRandomContainer()) pop with a timeout and

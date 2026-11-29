@@ -176,6 +176,7 @@ public:
 	 *
 	 * @param cp The object whose random number container is moved from (left in a pristine state)
 	 */
+    // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, re-supplying the source with a fresh container can fail
     GRandomT(GRandomT<Gem::Hap::randomSource::QUEUE> &&cp) noexcept(false)
       : p_(std::move(cp.p_))
       , grf_(randomFactory()) // Make sure we have a local pointer to the factory
@@ -211,6 +212,7 @@ public:
 	 * @return A reference to this object
 	 */
     GRandomT<Gem::Hap::randomSource::QUEUE> &
+    // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, re-supplying the source with a fresh container can fail
     operator=(GRandomT<Gem::Hap::randomSource::QUEUE> &&cp) noexcept(false) {
         p_ = std::move(cp.p_);
         // We keep our own pointer to the random factory
@@ -311,11 +313,11 @@ private:
  * production behaviour is unchanged unless the build explicitly opts into another
  * source.
  */
-#if defined(HAP_DEFAULT_SOURCE_LOCAL)
+#ifdef HAP_DEFAULT_SOURCE_LOCAL
 using GRandom = GRandomT<Gem::Hap::randomSource::LOCAL>;
-#elif defined(HAP_DEFAULT_SOURCE_STAGED)
+#elifdef HAP_DEFAULT_SOURCE_STAGED
 using GRandom = GRandomT<Gem::Hap::randomSource::STAGED>;
-#elif defined(HAP_DEFAULT_SOURCE_QUARANTINE)
+#elifdef HAP_DEFAULT_SOURCE_QUARANTINE
 using GRandom = GRandomT<Gem::Hap::randomSource::QUARANTINE>;
 #else
 using GRandom = GRandomT<Gem::Hap::randomSource::QUEUE>;
@@ -379,6 +381,7 @@ public:
 	 *
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 */
+    // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, it builds a fresh proxy whose seeding can fail
     GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> &&cp) noexcept(false)
       : GRandomT<Gem::Hap::randomSource::LOCAL>() { /* nothing */
     }
@@ -443,7 +446,7 @@ private:
  * The proxy keeps two private chunk-sized halves (@f$W=@f$ @c STAGED_CHUNK_WORDS words each). It
  * serves words from the @e active half; when that half drains it switches to the @e standby half
  * (an O(1) index flip) and refills the just-drained half by claiming a fresh chunk from the
- * shared, bulk-filled Gem::Hap::detail::GRotatingPool via @c detail::stagedClaim(), which @b copies
+ * shared, bulk-filled Gem::Hap::Detail::GRotatingPool via @c Detail::stagedClaim(), which @b copies
  * the chunk out (word-by-word, aligned 64-bit). Because the proxy serves only from its own private
  * copy, it pins no shared memory and is fully race-free once a chunk is copied -- so it is safe to
  * leave dormant indefinitely. Copy/move follow the LOCAL model (each instance claims its own
@@ -474,7 +477,7 @@ private:
  *
  * @par Concurrency
  * The cross-thread hazard is entirely inside the shared pool, not here: see
- * Gem::Hap::detail::GRotatingPool for the lock-free ring, the background producer, and the full
+ * Gem::Hap::Detail::GRotatingPool for the lock-free ring, the background producer, and the full
  * benign-race analysis. STAGED takes a private snapshot, so unlike QUARANTINE it does not depend on
  * the benign race while serving -- after the copy there is no shared access at all. Proxies that claim
  * faster than the pool's producer fills receive chunks a second time, so a number can be handed out
@@ -488,8 +491,8 @@ public:
 	 * @brief The standard constructor; fills both halves of the double buffer from the staging pool.
 	 */
     GRandomT() noexcept(false) {
-        Gem::Hap::detail::stagedClaim(buf_[0].data(), Gem::Hap::STAGED_CHUNK_WORDS);
-        Gem::Hap::detail::stagedClaim(buf_[1].data(), Gem::Hap::STAGED_CHUNK_WORDS);
+        Gem::Hap::Detail::stagedClaim(buf_[0].data(), Gem::Hap::STAGED_CHUNK_WORDS);
+        Gem::Hap::Detail::stagedClaim(buf_[1].data(), Gem::Hap::STAGED_CHUNK_WORDS);
     }
 
     /***************************************************************************/
@@ -508,6 +511,7 @@ public:
 	 *
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 */
+    // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, it builds a fresh proxy whose chunk claims can fail
     GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> &&cp) noexcept(false)
       : GRandomT<Gem::Hap::randomSource::STAGED>() { /* nothing */
     }
@@ -559,7 +563,7 @@ private:
             active_ ^= 1; // switch to the prefilled standby half (O(1), no copy)
             pos_ = 0;
             // Refill the half we just drained; it becomes the next standby.
-            Gem::Hap::detail::stagedClaim(buf_[active_ ^ 1].data(), Gem::Hap::STAGED_CHUNK_WORDS);
+            Gem::Hap::Detail::stagedClaim(buf_[active_ ^ 1].data(), Gem::Hap::STAGED_CHUNK_WORDS);
         }
         return buf_[active_][pos_++];
     }
@@ -568,7 +572,7 @@ private:
     /** @brief The two private double-buffer halves, each holding one claimed chunk */
     std::array<std::array<std::uint64_t, Gem::Hap::STAGED_CHUNK_WORDS>, 2> buf_{};
     /** @brief Index (0/1) of the half currently being served */
-    int active_ = 0;
+    std::size_t active_ = 0;
     /** @brief Read position within the active half */
     std::size_t pos_ = 0;
 };
@@ -580,7 +584,7 @@ private:
  * @brief QUARANTINE proxy: reads chunk spans in place from the shared rotating pool (no copy).
  *
  * The proxy claims a chunk-sized span (@f$W=@f$ @c QUARANTINE_CHUNK_WORDS words) from the shared
- * Gem::Hap::detail::GRotatingPool via @c detail::quarantineClaimSpan() and serves words @e directly
+ * Gem::Hap::Detail::GRotatingPool via @c Detail::quarantineClaimSpan() and serves words @e directly
  * out of that pool span -- no private copy. Skipping the copy makes it the lowest-overhead bulk
  * source (its distinction from STAGED), at the cost of depending on the pool's benign race on every
  * read. When the span is exhausted it claims the next one. Copy/move follow the LOCAL model.
@@ -607,7 +611,7 @@ private:
  * @par Concurrency -- relies on the benign race
  * Unlike STAGED, QUARANTINE does @e not snapshot: it reads pool memory directly, so each read may
  * race the background producer refilling a quarantined pool. That race is harmless under exactly
- * the conditions analysed in Gem::Hap::detail::GRotatingPool: aligned 64-bit reads are atomic on
+ * the conditions analysed in Gem::Hap::Detail::GRotatingPool: aligned 64-bit reads are atomic on
  * x86-64 / AArch64 (old-or-new, never torn), and there are no locks so it is deadlock-free. A number
  * can be handed out twice: a proxy that holds its span while the producer refills that pool reads
  * numbers a later claim hands out again, and proxies that claim faster than the producer fills
@@ -622,7 +626,7 @@ public:
 	 * @brief The standard constructor; claims a first span from the quarantine pool set.
 	 */
     GRandomT() noexcept(false)
-      : span_(Gem::Hap::detail::quarantineClaimSpan()) { /* nothing */
+      : span_(Gem::Hap::Detail::quarantineClaimSpan()) { /* nothing */
     }
 
     /***************************************************************************/
@@ -643,6 +647,7 @@ public:
 	 *
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 */
+    // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, it builds a fresh proxy whose span claim can fail
     GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> &&cp) noexcept(false)
       : GRandomT<Gem::Hap::randomSource::QUARANTINE>() { /* nothing */
     }
@@ -693,7 +698,7 @@ private:
 	 */
     GRandomBase::result_type int_random() override {
         if(pos_ >= Gem::Hap::QUARANTINE_CHUNK_WORDS) {
-            span_ = Gem::Hap::detail::quarantineClaimSpan();
+            span_ = Gem::Hap::Detail::quarantineClaimSpan();
             pos_ = 0;
         }
         return span_[pos_++];

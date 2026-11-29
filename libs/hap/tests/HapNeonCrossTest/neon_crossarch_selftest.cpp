@@ -32,7 +32,7 @@
 // build host is x86_64. Validates the NEON SIMD engine WITHOUT the full Geneva
 // stack.
 //
-//   aarch64-linux-gnu-g++ -std=c++20 -O2 -static -I hap/include \
+//   aarch64-linux-gnu-g++ -std=c++23 -O2 -static -I hap/include \
 //       neon_selftest.cpp -o neon_selftest
 //   qemu-aarch64 ./neon_selftest
 //

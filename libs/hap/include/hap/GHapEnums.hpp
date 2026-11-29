@@ -121,6 +121,7 @@ constexpr std::uint16_t MAXAUTOPRODUCERTHREADS = 8;
  * any streamed/serialized values are unaffected. STAGED=2 and QUARANTINE=3 are new sources
  * (no legacy value).
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class randomSource : Gem::Common::ENUMBASETYPE {
     QUEUE = 0, ///< numbers are taken from the central factory (the package queue) -- the default
     LOCAL = 1, ///< numbers are produced locally, from a per-proxy engine seeded by the factory

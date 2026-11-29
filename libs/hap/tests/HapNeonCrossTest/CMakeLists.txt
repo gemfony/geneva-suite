@@ -34,7 +34,7 @@
 # The build host is typically x86_64, so the NEON SIMD engine cannot be built by
 # the project compiler. When BOTH an AArch64 cross-compiler AND qemu-aarch64
 # (user-mode emulation) are present -- and the cross-compiler can actually
-# produce a static C++20 binary -- this cross-compiles a standalone self-test
+# produce a static C++23 binary -- this cross-compiles a standalone self-test
 # and registers a ctest case that runs it under qemu. On any system lacking
 # these tools (the common case) it is silently skipped: it is a developer
 # validation aid, NOT a portability gate. The NEON code's correctness, once
@@ -47,12 +47,12 @@ FIND_PROGRAM ( HAP_AARCH64_CXX
 FIND_PROGRAM ( HAP_QEMU_AARCH64 NAMES qemu-aarch64 qemu-aarch64-static )
 
 IF ( HAP_AARCH64_CXX AND HAP_QEMU_AARCH64 )
-	# Configure-time probe: can this cross-compiler build a STATIC C++20 binary?
+	# Configure-time probe: can this cross-compiler build a STATIC C++23 binary?
 	# (qemu-user runs static binaries without a sysroot lib path; if the toolchain
 	# lacks static libstdc++ we skip rather than break the build.)
 	FILE ( WRITE ${CMAKE_CURRENT_BINARY_DIR}/_neon_probe.cpp "int main(){return 0;}\n" )
 	EXECUTE_PROCESS (
-		COMMAND ${HAP_AARCH64_CXX} -std=c++20 -static
+		COMMAND ${HAP_AARCH64_CXX} -std=c++23 -static
 		        ${CMAKE_CURRENT_BINARY_DIR}/_neon_probe.cpp
 		        -o ${CMAKE_CURRENT_BINARY_DIR}/_neon_probe
 		RESULT_VARIABLE _hap_neon_probe_rc
@@ -65,7 +65,7 @@ IF ( HAP_AARCH64_CXX AND HAP_QEMU_AARCH64 )
 
 		ADD_CUSTOM_COMMAND (
 			OUTPUT  ${_bin}
-			COMMAND ${HAP_AARCH64_CXX} -std=c++20 -O2 -static -I ${_inc} ${_src} -o ${_bin}
+			COMMAND ${HAP_AARCH64_CXX} -std=c++23 -O2 -static -I ${_inc} ${_src} -o ${_bin}
 			DEPENDS ${_src}
 			        ${_inc}/hap/GXoshiro256pp.hpp
 			        ${_inc}/hap/GXoshiro256ppSIMD.hpp
@@ -80,7 +80,7 @@ IF ( HAP_AARCH64_CXX AND HAP_QEMU_AARCH64 )
 			"(${HAP_AARCH64_CXX} + ${HAP_QEMU_AARCH64})" )
 	ELSE ()
 		MESSAGE ( STATUS "Hap: NEON cross-arch self-test skipped "
-			"(AArch64 cross-compiler cannot build a static C++20 binary)" )
+			"(AArch64 cross-compiler cannot build a static C++23 binary)" )
 	ENDIF ()
 ELSE ()
 	MESSAGE ( STATUS "Hap: NEON cross-arch self-test skipped "

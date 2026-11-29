@@ -33,7 +33,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace Gem::Hap::detail {
+namespace Gem::Hap::Detail {
 
 /******************************************************************************/
 /**
@@ -41,7 +41,7 @@ namespace Gem::Hap::detail {
  *
  * The pool is a function-local static, constructed on the first claim (after the
  * random factory exists) and shared by every STAGED proxy. It is the same
- * lock-free Gem::Hap::detail::GRotatingPool the QUARANTINE source uses (see there for the
+ * lock-free Gem::Hap::Detail::GRotatingPool the QUARANTINE source uses (see there for the
  * ring, the producer, and the benign-race analysis), but STAGED copies the
  * claimed chunk out (word-by-word, each an aligned 64-bit atomic load) into the
  * caller's private double buffer: after the copy the proxy serves from its own
@@ -59,4 +59,4 @@ void stagedClaim(std::uint64_t *dst, [[maybe_unused]] std::size_t n) {
 
 /******************************************************************************/
 
-} /* namespace Gem::Hap::detail */
+} /* namespace Gem::Hap::Detail */

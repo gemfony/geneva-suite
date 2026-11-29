@@ -417,7 +417,7 @@ GRandomFactory::startProducers(std::uint16_t n_new) {
             // Counted before it runs: the producer counts itself out when it ends
             n_living_producers_.fetch_add(1);
             try {
-                producer_threads_.create_thread([this, start]() {
+                producer_threads_.create_thread([this, start] {
                     this->producer(this->getSeed(), start);
                 });
             }
@@ -526,6 +526,7 @@ void GRandomFactory::awaitStart(GProducerStart &start) {
  * @param seed A seed for this producer thread's local random number generator
  * @param start The state of the start this producer belongs to; it reports its stages there
  */
+// NOLINTNEXTLINE(readability-function-size): one thread body; its local start report serves only this loop
 void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> start) {
     // Reports the stages of this producer's start: that its engine is built, and -- exactly once --
     // that the start has finished: after its first fill, or, through the destructor, on any path that
@@ -544,13 +545,16 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
         void operator()() {
             if(start) {
                 (built ? start->n_filling : start->n_building).fetch_sub(1);
-                detail::gpuRandomSourceStartStage(GpuSourceStartStage::START_FINISHED);
+                Detail::gpuRandomSourceStartStage(GpuSourceStartStage::START_FINISHED);
                 std::ignore = start->finished.count_down();
                 start.reset();
             }
         }
         GStartReport(const GStartReport &) = delete;
         GStartReport &operator=(const GStartReport &) = delete;
+        // Throws nothing: the test hook throws only at the other stages, and start.reset() lets
+        // count_down() run once, within the armed count.
+        // NOLINTNEXTLINE(bugprone-exception-escape)
         ~GStartReport() {
             (*this)();
         }
@@ -558,7 +562,7 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
 
     // Keeps this producer's error for a draw that finds no producer left. The start is reported as
     // finished first: setNProducerThreads() holds thread_creation_mutex_ while it waits for a start.
-    auto keep_error = [&](std::string const &what) {
+    const auto keep_error = [&](std::string const &what) {
         report_start();
         std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);
         last_producer_error_ = what;
@@ -571,11 +575,11 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
         // process. It duck-types as a bulk URBG, so containers (re)fill straight
         // from it. The engine-selection / fall-back policy lives entirely in
         // GFillBackend and is shared with the staged source.
-        detail::GFillBackend backend(static_cast<std::uint64_t>(seed));
+        Detail::GFillBackend backend(static_cast<std::uint64_t>(seed));
         report_start.engineBuilt();
 
         // Fills (fresh=true) or refreshes (fresh=false) a container from the backend.
-        auto fill = [&](std::unique_ptr<random_container> &cont, bool fresh) {
+        const auto fill = [&](std::unique_ptr<random_container> &cont, bool fresh) {
             if(fresh) {
                 // random_container's constructor is private to its friend, this factory, so
                 // make_unique cannot reach it.
@@ -706,7 +710,13 @@ struct GRandomFactoryLifecycleGuard {
         factory_->finalize();
     }
 
-    std::shared_ptr<GRandomFactory> factory_;
+    GRandomFactoryLifecycleGuard(const GRandomFactoryLifecycleGuard &) = delete;
+    GRandomFactoryLifecycleGuard(GRandomFactoryLifecycleGuard &&) = delete;
+    GRandomFactoryLifecycleGuard &operator=(const GRandomFactoryLifecycleGuard &) = delete;
+    GRandomFactoryLifecycleGuard &operator=(GRandomFactoryLifecycleGuard &&) = delete;
+
+private:
+    std::shared_ptr<GRandomFactory> factory_; ///< Held so that the factory outlives the guard
 };
 const GRandomFactoryLifecycleGuard g_random_factory_lifecycle_guard;
 } // namespace
@@ -717,15 +727,12 @@ const GRandomFactoryLifecycleGuard g_random_factory_lifecycle_guard;
  * before any static constructor runs and survive until the last producer has been joined.
  */
 namespace {
-constinit std::atomic<bool> g_gpu_random_allowed{
-    true
-}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
-constinit std::atomic<std::size_t> g_n_gpu_random_sources{
-    0
-}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
-constinit std::atomic<bool> g_gpu_random_failure_simulated{
-    false
-}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+constinit std::atomic<bool> g_gpu_random_allowed{true};
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+constinit std::atomic<std::size_t> g_n_gpu_random_sources{0};
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+constinit std::atomic<bool> g_gpu_random_failure_simulated{false};
 } // namespace
 
 void setGpuRandomNumbersAllowed(bool allowed) noexcept {
@@ -758,7 +765,7 @@ void setProducerStartWarningPeriodsForTests(
     g_producer_start_repeat_warning_ms.store(repeat.count());
 }
 
-namespace detail {
+namespace Detail {
 void countGpuRandomSource(bool engaged) noexcept {
     if(engaged) {
         g_n_gpu_random_sources.fetch_add(1);
@@ -790,7 +797,7 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage) {
         throw std::runtime_error("A start of a GPU random-number source failed (test hook)");
     }
 }
-} /* namespace detail */
+} /* namespace Detail */
 
 /**
  * Holds bulk sources that start on the GPU at the given stage, or lets the held ones go.
