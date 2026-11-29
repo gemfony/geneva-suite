@@ -72,6 +72,7 @@ namespace Gem::Common {
  * @return The string produced by streaming @p t through an std::ostringstream
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::string g_to_string(const T &t) {
     std::ostringstream oss;
     oss << t;
@@ -92,6 +93,7 @@ std::string g_to_string(const T &t) {
  * @return The tuple rendered as "(e0, e1, ...)", or "()" for an empty tuple
  */
 template <class... args_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::string g_to_string(const std::tuple<args_type...> &t) {
     std::vector<std::string> parts;
     parts.reserve(sizeof...(args_type));

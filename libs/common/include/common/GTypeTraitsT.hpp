@@ -60,6 +60,7 @@ namespace Gem::Common {
  * @tparam T The type checked for being integral or floating-point
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 concept arithmetic = std::integral<T> || std::floating_point<T>;
 
 /******************************************************************************/
@@ -67,6 +68,7 @@ concept arithmetic = std::integral<T> || std::floating_point<T>;
 /******************************************************************************/
 // This simple class is used to simplify detection of classes that have the common
 // interface of Gemfony libraries.
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class gemfony_common_interface_indicator {};
 
 /**
@@ -79,6 +81,7 @@ class gemfony_common_interface_indicator {};
  * @tparam T The type checked for carrying the Gemfony common interface
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 concept gemfony_common_interface = std::is_base_of_v<gemfony_common_interface_indicator, T>;
 
 /******************************************************************************/

@@ -175,21 +175,21 @@ private:
 	  * @param desc The options description to which this option is added
 	  */
     void save_to(boost::program_options::options_description &desc) const override {
-        namespace po = boost::program_options;
+        namespace ProgramOptions = boost::program_options;
         if(GCL_IMPLICIT_ALLOWED == implicit_allowed_) {
             desc.add_options()(
-                (this->optionName()).c_str(),
-                po::value<parameter_type>(&stored_reference_)
+                this->optionName().c_str(),
+                ProgramOptions::value<parameter_type>(&stored_reference_)
                     ->implicit_value(impl_val_)
                     ->default_value(def_val_),
-                (this->comment()).c_str()
+                this->comment().c_str()
             );
         }
         else { // GCL_IMPLICIT_NOT_ALLOWED
             desc.add_options()(
-                (this->optionName()).c_str(),
-                po::value<parameter_type>(&stored_reference_)->default_value(def_val_),
-                (this->comment()).c_str()
+                this->optionName().c_str(),
+                ProgramOptions::value<parameter_type>(&stored_reference_)->default_value(def_val_),
+                this->comment().c_str()
             );
         }
     }
@@ -279,13 +279,13 @@ GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
     std::string const &comment
 ) {
     checkNotRegistered_(option_name, cl_parameter_proxies_);
-    namespace po = boost::program_options;
+    namespace ProgramOptions = boost::program_options;
     return addCLProxy_(
         std::make_shared<GCLSemanticParsableParameter>(
             option_name,
             comment,
             [&values] {
-                return po::value<std::vector<parameter_type>>(&values)->default_value(
+                return ProgramOptions::value<std::vector<parameter_type>>(&values)->default_value(
                     std::vector<parameter_type>{},
                     "" // No text for the empty default in the help
                 );

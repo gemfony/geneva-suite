@@ -44,7 +44,7 @@ namespace {
 
 // The one state a signal handler can share with the program: set by the handler, read by other
 // threads; an atomic without a lock is safe in both (false until a signal arrives)
-std::atomic<bool> stopFlag; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+std::atomic<bool> stop_flag; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 static_assert(
     std::atomic<bool>::is_always_lock_free,
     "a signal handler may only use lock-free atomics"
@@ -53,7 +53,7 @@ static_assert(
 #if defined(_MSC_VER) && (_MSC_VER >= 1020)
 BOOL WINAPI onConsoleEvent(DWORD event) {
     if(event == CTRL_CLOSE_EVENT) {
-        stopFlag.store(true);
+        stop_flag.store(true);
         return TRUE;
     }
     return FALSE;
@@ -61,7 +61,7 @@ BOOL WINAPI onConsoleEvent(DWORD event) {
 #else
 // Notes the request and nothing else (async-signal safety)
 void onStopSignal(int /* signum */) {
-    stopFlag.store(true);
+    stop_flag.store(true);
 }
 #endif
 
@@ -100,7 +100,7 @@ void installStopHandlers() {
  * @return true once one of its signals has arrived
  */
 bool stopRequested() {
-    return stopFlag.load();
+    return stop_flag.load();
 }
 
 /******************************************************************************/

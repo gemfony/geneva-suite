@@ -82,6 +82,7 @@ timeAndPlace(std::source_location const &loc = std::source_location::current()) 
  * error that ends the program (common/GFatalReport.hpp), GEM_ERROR (common/GLogger.hpp) where an
  * error ends a task -- so an error that a caller catches and handles prints nothing.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class g_error_streamer {
 public:
     /**************************************************************************/

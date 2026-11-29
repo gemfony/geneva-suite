@@ -160,7 +160,7 @@ public:
         -> std::future<std::invoke_result_t<F, args_type...>> {
         using result_type = std::invoke_result_t<F, args_type...>;
 
-        auto promise_ptr = std::make_shared<std::promise<result_type>>();
+        auto const promise_ptr = std::make_shared<std::promise<result_type>>();
         std::future<result_type> result = promise_ptr->get_future();
 
         // The task: bind f + its arguments by value, fulfil the promise on
@@ -168,7 +168,7 @@ public:
         // non-void via if constexpr.
         auto task = [promise_ptr,
                      f = std::forward<F>(f),
-                     ... args = std::forward<args_type>(args)]() mutable {
+                     ... args = std::forward<args_type>(args)] mutable {
             try {
                 if constexpr(std::is_void_v<result_type>) {
                     f(std::move(args)...);
@@ -220,7 +220,7 @@ public:
     template <typename F, typename... args_type>
         requires std::invocable<F, args_type...>
     void post(F &&f, args_type &&...args) {
-        auto task = [f = std::forward<F>(f), ... args = std::forward<args_type>(args)]() mutable {
+        auto task = [f = std::forward<F>(f), ... args = std::forward<args_type>(args)] mutable {
             try {
                 (void)f(std::move(args)...); // any return value is discarded
             }
@@ -267,14 +267,14 @@ public:
         if(items.empty()) {
             return;
         }
-        auto latch = std::make_shared<GCompletionLatch>(items.size());
+        auto const latch = std::make_shared<GCompletionLatch>(items.size());
         std::size_t n_refused = 0;
         std::size_t i = 0;
         try {
             for(; i < items.size(); ++i) {
                 // a stable pointer into the caller's span, which outlives this blocking call
                 T *elem = &items[i];
-                auto task = [elem, &per_item, latch]() {
+                auto task = [elem, &per_item, latch] {
                     // Counted down on every way out of the task -- also if the report below
                     // throws -- so that the join never hangs
                     const std::unique_ptr<GCompletionLatch, void (*)(GCompletionLatch *)> arrival(

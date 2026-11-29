@@ -123,7 +123,7 @@ public:
             "Use contains(key) to check before calling, or get(key, value) "
             "which signals absence via its return value."
         );
-        return *value;
+        return std::move(value).value();
     }
 
     /***************************************************************************/

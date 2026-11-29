@@ -157,14 +157,14 @@ public:
     void addSink(std::string const &name, std::shared_ptr<GSink> sink);
 
 private:
-    friend class detail::GStreamCore;
+    friend class Detail::GStreamCore;
     /** @brief Frees the name of a stream that has closed */
-    void forget_(detail::GStreamCore const *core);
+    void forget_(Detail::GStreamCore const *core);
 
     mutable std::mutex mutex_; ///< Guards the three members below
     std::filesystem::path directory_ =
         std::filesystem::path(".") / "records"; ///< See setDirectory()
-    std::map<std::string, std::shared_ptr<detail::GStreamCore>, std::less<>>
+    std::map<std::string, std::shared_ptr<Detail::GStreamCore>, std::less<>>
         streams_; ///< The open streams, by name
     std::map<std::string, std::vector<std::shared_ptr<GSink>>, std::less<>>
         added_sinks_; ///< Sinks for the next declaration of a name (addSink())

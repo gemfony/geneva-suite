@@ -57,7 +57,7 @@
 
 namespace Gem::Common {
 
-namespace detail {
+namespace Detail {
 
 /******************************************************************************/
 /**
@@ -81,7 +81,7 @@ inline constexpr char const *OBJECT_STRING_TAG = "object";
 
 /******************************************************************************/
 
-} /* namespace detail */
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -114,7 +114,7 @@ std::string archiveToString(char const *name, value_type const &value, serializa
         return oa.str();
     }
     }
-    detail::refuseSerializationMode(mode);
+    Detail::refuseSerializationMode(mode);
 }
 
 /******************************************************************************/
@@ -151,7 +151,7 @@ void archiveFromString(
         return;
     }
     }
-    detail::refuseSerializationMode(mode);
+    Detail::refuseSerializationMode(mode);
 }
 
 /******************************************************************************/
@@ -222,7 +222,7 @@ void archiveFromFile(
 template <typename T>
 std::string
 sharedPtrToString(std::shared_ptr<T> gt_ptr, const Gem::Common::serializationMode &ser_mod) {
-    return archiveToString(detail::OBJECT_STRING_TAG, gt_ptr, ser_mod);
+    return archiveToString(Detail::OBJECT_STRING_TAG, gt_ptr, ser_mod);
 }
 
 /******************************************************************************/
@@ -242,7 +242,7 @@ template <typename T>
 std::shared_ptr<T>
 sharedPtrFromString(const std::string &gt_string, const Gem::Common::serializationMode &ser_mod) {
     std::shared_ptr<T> gt_ptr;
-    archiveFromString(detail::OBJECT_STRING_TAG, gt_ptr, gt_string, ser_mod);
+    archiveFromString(Detail::OBJECT_STRING_TAG, gt_ptr, gt_string, ser_mod);
     return gt_ptr;
 }
 

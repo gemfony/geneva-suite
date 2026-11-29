@@ -106,7 +106,7 @@ public:
      *  @return true on a hit (out written), false on a miss. */
     bool get(const id_type &id, blob_type &out) const {
         std::scoped_lock const lk(mtx_);
-        auto it = blobs_.find(id);
+        auto const it = blobs_.find(id);
         if(it == blobs_.end()) {
             return false;
         }
@@ -120,7 +120,7 @@ public:
      *  @param id The content id. @param blob The blob to cache. */
     void set(const id_type &id, blob_type blob) {
         std::scoped_lock const lk(mtx_);
-        auto it = blobs_.find(id);
+        auto const it = blobs_.find(id);
         if(it != blobs_.end()) {
             it->second.blob = std::move(blob);
             touch_locked(it->second.lru_pos);
@@ -139,7 +139,7 @@ public:
     template <typename make_blob_type>
     bool internFor(const peer_type &peer, const id_type &id, make_blob_type &&make_blob) {
         std::scoped_lock const lk(mtx_);
-        if(auto it = blobs_.find(id); it != blobs_.end()) {
+        if(auto const it = blobs_.find(id); it != blobs_.end()) {
             touch_locked(it->second.lru_pos);
         }
         else {
@@ -156,7 +156,7 @@ public:
      *  @return true iff the peer was previously recorded as holding this id. */
     bool peerHas(const peer_type &peer, const id_type &id) const {
         std::scoped_lock const lk(mtx_);
-        auto it = peer_acked_.find(peer);
+        auto const it = peer_acked_.find(peer);
         return it != peer_acked_.end() && it->second.contains(id);
     }
 
@@ -220,13 +220,13 @@ private:
      *  a read (@c get, a const op) refreshes recency. */
     struct Entry {
         blob_type blob; ///< the cached blob
-        mutable typename std::list<id_type>::iterator
+        mutable std::list<id_type>::iterator
             lru_pos; ///< this id's node in lru_ (front == most recent)
     };
 
     /** @brief Moves an id to the front of the recency list (most-recently-used). Caller holds mtx_.
      *  @param pos The id's current node in lru_ (updated in place to the new front node). */
-    void touch_locked(typename std::list<id_type>::iterator &pos) const {
+    void touch_locked(std::list<id_type>::iterator &pos) const {
         lru_.splice(lru_.begin(), lru_, pos);
         pos = lru_.begin();
     }

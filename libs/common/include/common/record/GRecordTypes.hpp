@@ -74,6 +74,7 @@ enum class withTime { // NOLINT(readability-identifier-naming) -- the names the 
 /**
  * The type of a column. The order is that of the alternatives of GValue.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class columnType {
     INTEGER,  ///< A signed integer (std::int64_t)
     UNSIGNED, ///< An unsigned integer (std::uint64_t)

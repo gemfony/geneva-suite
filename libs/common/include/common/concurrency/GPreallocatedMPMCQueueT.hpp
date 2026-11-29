@@ -106,21 +106,26 @@ class GPreallocatedMPMCQueueT final {
     /** @brief One ring slot. The contained T's lifetime is managed by hand (the union member is left
      *  uninitialised by the slot's constructor and only ever constructed/destroyed explicitly). */
     union Slot {
-        T value_;
+        T value;
         Slot() noexcept {
         } // leave the storage uninitialised
         ~Slot() noexcept {
         } // the owning queue destroys live elements explicitly
+        // A slot is never copied or moved: its element is moved out by hand (take_after_permit_()).
+        Slot(Slot const &) = delete;
+        Slot &operator=(Slot const &) = delete;
+        Slot(Slot &&) = delete;
+        Slot &operator=(Slot &&) = delete;
     };
 
     /// The semaphores never exceed CAP permits (free_ starts at CAP; items_ tops out at CAP), so CAP
     /// is a sufficient -- and tight -- LeastMaxValue.
-    static constexpr std::ptrdiff_t sem_max_ = static_cast<std::ptrdiff_t>(CAP);
+    static constexpr std::ptrdiff_t SEM_MAX = static_cast<std::ptrdiff_t>(CAP);
 
     /// How long a blocked producer/consumer sleeps before waking to re-check close(). Work arrival
     /// wakes it sooner (via a semaphore release); this only bounds how long a *full/empty* wait runs
     /// before noticing a shutdown.
-    static constexpr std::chrono::milliseconds close_poll_{50};
+    static constexpr std::chrono::milliseconds CLOSE_POLL{50};
 
 public:
     using value_type = T;
@@ -151,7 +156,8 @@ public:
             std::size_t idx = head_;
             const std::size_t n = count_.load(std::memory_order_relaxed);
             for(std::size_t k = 0; k < n; ++k) {
-                ring_[idx].value_.~T();
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access): the slot's element is managed by hand
+                ring_[idx].value.~T();
                 idx = next_index(idx);
             }
             count_.store(0, std::memory_order_relaxed);
@@ -197,7 +203,7 @@ public:
             if(closed_.load(std::memory_order_acquire)) {
                 return false;
             }
-            if(free_.try_acquire_for(close_poll_)) {
+            if(free_.try_acquire_for(CLOSE_POLL)) {
                 break; // got a free slot
             }
         }
@@ -257,7 +263,7 @@ public:
      */
     [[nodiscard]] std::optional<T> pop() {
         for(;;) {
-            if(items_.try_acquire_for(close_poll_)) {
+            if(items_.try_acquire_for(CLOSE_POLL)) {
                 return take_after_permit_();
             }
             if(closed_.load(std::memory_order_acquire)) {
@@ -365,15 +371,15 @@ private:
     /*************************************************************************/
     /**
      * @brief Clamps a remaining-time slice to the poll interval, so a blocking wait still wakes to
-     *  re-check close() at least every close_poll_.
+     *  re-check close() at least every CLOSE_POLL.
      * @tparam duration_type The std::chrono::duration type of the remaining-time argument
      * @param remaining The time left until the caller's deadline
-     * @return The smaller of @p remaining and close_poll_, expressed in nanoseconds
+     * @return The smaller of @p remaining and CLOSE_POLL, expressed in nanoseconds
      */
     template <typename duration_type>
     [[nodiscard]] static std::chrono::nanoseconds poll_slice_(duration_type const &remaining) {
         const auto r = std::chrono::duration_cast<std::chrono::nanoseconds>(remaining);
-        const auto p = std::chrono::duration_cast<std::chrono::nanoseconds>(close_poll_);
+        const auto p = std::chrono::duration_cast<std::chrono::nanoseconds>(CLOSE_POLL);
         return (std::min)(r, p);
     }
 
@@ -397,8 +403,11 @@ private:
             return false;
         }
         try {
-            ::new (static_cast<void *>(std::addressof(ring_[tail_].value_)))
-                T(std::forward<U>(item));
+            // The slot's element is managed by hand. The analyzer's path starts in a test that pushes a
+            // moved-from item on purpose.
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+            ::new (static_cast<void *>(std::addressof(ring_[tail_].value)))
+                T(std::forward<U>(item)); // NOLINT(clang-analyzer-cplusplus.Move)
         }
         catch(...) {
             // The element constructor threw, so the slot stays empty and nothing is published.
@@ -425,8 +434,10 @@ private:
         std::optional<T> result;
         {
             std::scoped_lock const lock(head_mtx_);
-            T &slot = ring_[head_].value_;
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access): the slot's element is managed by hand
+            T &slot = ring_[head_].value;
             result.emplace(std::move(slot));
+            // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from element is destroyed, as it must be
             slot.~T();
             head_ = next_index(head_);
         }
@@ -443,10 +454,10 @@ private:
     std::size_t tail_ = 0; ///< Index of the next free slot to push into (under tail_mtx_)
     std::size_t head_ = 0; ///< Index of the next item to pop (under head_mtx_)
 
-    std::counting_semaphore<sem_max_> free_{
+    std::counting_semaphore<SEM_MAX> free_{
         static_cast<std::ptrdiff_t>(CAP)
     }; ///< Empty-slot permits
-    std::counting_semaphore<sem_max_> items_{0}; ///< Filled-slot permits
+    std::counting_semaphore<SEM_MAX> items_{0}; ///< Filled-slot permits
 
     std::atomic<std::size_t> count_{0}; ///< Live item count, for observers only (not correctness)
     std::atomic<bool> closed_{false};   ///< Set by close(); terminal

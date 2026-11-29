@@ -67,18 +67,21 @@ struct GStreamOptions {
      *  is greater than resumeAfter (the rows the earlier run wrote after its checkpoint; after a
      *  crash, also a row cut in the middle) is dropped before the first append. Empty: only a last
      *  row cut by a crash is dropped */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::string resumeColumn;
     /** With resume and resumeColumn: the last value whose rows are kept (for a run, the iteration of
      *  its checkpoint) */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     double resumeAfter = 0.;
     /** The rows are handed to the sinks every this many rows, and when the stream closes; 1 (the
      *  default) loses at most the row being written when a run crashes */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::size_t flushEvery = 1;
 };
 
 class GRecorder;
 
-namespace detail {
+namespace Detail {
 
 /******************************************************************************/
 /**
@@ -136,7 +139,7 @@ private:
     bool closed_ = false;         ///< The stream was closed
 };
 
-} /* namespace detail */
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -177,9 +180,9 @@ public:
 private:
     friend class GRecorder;
     /** @brief A handle of a declared stream */
-    explicit GStream(std::shared_ptr<detail::GStreamCore> core);
+    explicit GStream(std::shared_ptr<Detail::GStreamCore> core);
 
-    std::shared_ptr<detail::GStreamCore> core_; ///< The stream; empty for an empty handle
+    std::shared_ptr<Detail::GStreamCore> core_; ///< The stream; empty for an empty handle
 };
 
 /******************************************************************************/

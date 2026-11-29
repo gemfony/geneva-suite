@@ -111,6 +111,7 @@ public:
         // safe because saving never mutates.
         const g_class_type *local = &self;
         std::shared_ptr<g_class_type> const sp(
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates, see above
             const_cast<g_class_type *>(local),
             [](g_class_type *) {
                 /* borrowed: nothing to delete */
@@ -375,6 +376,7 @@ protected:
 
     /***************************************************************************/
     /** @brief Allow access to this classes compare_ function */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     friend void compare_base_t<GCommonInterfaceT<g_class_type>>(
         GCommonInterfaceT<g_class_type> const &,
         GCommonInterfaceT<g_class_type> const &,
@@ -443,7 +445,7 @@ private:
      * @return The name of this class / object
      */
     [[nodiscard]] virtual std::string name_() const {
-        return std::string("GCommonInterfaceT<g_class_type>");
+        return {"GCommonInterfaceT<g_class_type>"};
     }
 
     /***************************************************************************/

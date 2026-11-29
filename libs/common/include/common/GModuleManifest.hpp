@@ -102,6 +102,7 @@
 /* Two-level stringization, and the Geneva version as a "MAJOR.MINOR.PATCH[-PRERELEASE]" string literal
  * (a module's own version string when it is a Geneva-shipped module). GEM_VERSION_PRERELEASE
  * (GGlobalDefines.hpp) carries its own leading dash and is empty for a final release. */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 #define GEM_MODULE_STRINGIZE_(x) #x
 #define GEM_MODULE_STRINGIZE(x)  GEM_MODULE_STRINGIZE_(x)
 #define GEM_VERSION_STRING                                                                         \
@@ -120,12 +121,12 @@ extern "C" {
  * The loader's cast of the factory's @c void* is unchecked, so a host refuses a consumer for
  * another item type before it calls the factory. Every other kind leaves @c subject null.
  */
-typedef struct GemContribution {
+struct GemContribution {
     const char *kind;             /* NUL-terminated; "<library>.<kind>", e.g. "mylib.solver"    */
     const char *name_or_mnemonic; /* NUL-terminated; the mnemonic/name the host resolves by     */
-    void *(*make_factory)(void);  /* returns the base factory ptr for `kind` (loader casts it)  */
-    const char *subject;          /* consumer: typeid(item type).name(); NULL for other kinds   */
-} GemContribution;
+    void *(*make_factory)();      /* returns the base factory ptr for `kind` (loader casts it)  */
+    const char *subject;          /* consumer: typeid(item type).name(); null for other kinds   */
+};
 
 /**
  * @brief The single manifest a module exports via gem_module_manifest(). Plain C.
@@ -136,7 +137,7 @@ typedef struct GemContribution {
  * (the ABI version first: only a module of this version is known to have the two sizes behind
  * it), and only once BOTH gates pass does it touch anything further along.
  */
-typedef struct GemModuleManifest {
+struct GemModuleManifest {
     GemCompat compat;            /* gate 1: the toolchain, validated before any C++   */
     std::uint32_t abi_version;   /* gate 2: == GEM_MODULE_ABI_VERSION                 */
     std::uint32_t manifest_size; /* sizeof(GemModuleManifest), for the diagnostic     */
@@ -146,7 +147,7 @@ typedef struct GemModuleManifest {
     const char *module_version;           /* the module's own version string                   */
     const GemContribution *contributions; /* array of length contributions_count               */
     std::uint32_t contributions_count;
-} GemModuleManifest;
+};
 
 } /* extern "C" */
 
@@ -228,12 +229,21 @@ const GemModuleManifest *singleContributionManifest(
         std::is_empty_v<make_type> && std::is_default_constructible_v<make_type>,
         "singleContributionManifest(): make must be a captureless lambda"
     );
-    static constexpr auto factory_thunk = +[]() -> void * { return new ptr_type(make_type{}()); };
-    static const std::string stated(name);
-    static const GemContribution contribution{kind, stated.c_str(), factory_thunk, subject};
+    static constexpr auto FACTORY_THUNK = +[] -> void * { return new ptr_type(make_type{}()); };
+    static const std::string STATED(name);
+    static const GemContribution CONTRIBUTION{
+        .kind = kind,
+        .name_or_mnemonic = STATED.c_str(),
+        .make_factory = FACTORY_THUNK,
+        .subject = subject
+    };
+    // Positional: GEM_MODULE_ABI_STAMP expands to the leading fields, which cannot be mixed with
+    // designators.
+    // NOLINTBEGIN(modernize-use-designated-initializers)
     static const GemModuleManifest
-        manifest{GEM_MODULE_ABI_STAMP, stated.c_str(), GEM_VERSION_STRING, &contribution, 1u};
-    return &manifest;
+        MANIFEST{GEM_MODULE_ABI_STAMP, STATED.c_str(), GEM_VERSION_STRING, &CONTRIBUTION, 1u};
+    // NOLINTEND(modernize-use-designated-initializers)
+    return &MANIFEST;
 }
 
 } // namespace Gem::Common

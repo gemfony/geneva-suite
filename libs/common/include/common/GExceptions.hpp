@@ -64,6 +64,7 @@ namespace Gem::Common {
  * throw gem_exception(g_error_streamer() << ...) (common/GErrorStreamer.hpp),
  * which puts the time and place of the throw in front of the message.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class gem_exception : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
@@ -82,6 +83,7 @@ std::ostream &operator<<(std::ostream &o, const gem_exception &g);
  * An exception to be thrown in case of an expectation violation. This is used
  * in the compare infrastructure, but listed here to resolve a circular dependency.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class g_expectation_violation : public gem_exception {
 public:
     using gem_exception::gem_exception;

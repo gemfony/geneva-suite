@@ -103,6 +103,8 @@ public:
     GMPMCQueueT &operator=(GMPMCQueueT const &) = delete;
     GMPMCQueueT(GMPMCQueueT &&) = delete;
     GMPMCQueueT &operator=(GMPMCQueueT &&) = delete;
+    /** @brief The destructor; the backend's destructor closes and empties it */
+    ~GMPMCQueueT() = default;
 
     /*************************************************************************/
     /**

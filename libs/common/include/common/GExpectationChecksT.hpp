@@ -38,6 +38,7 @@
 #include <cmath>
 #include <concepts>
 #include <cstdlib>
+#include <format>
 #include <iostream>
 #include <memory>
 #include <ranges>
@@ -189,6 +190,7 @@ std::ostream &operator<<(std::ostream &s, GToken const &g);
  * @tparam T The type of the two items (held by const reference) to be compared
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct identity // NOLINT(cppcoreguidelines-special-member-functions)
 {
 public:
@@ -258,7 +260,7 @@ private:
      */
     template <typename base_type>
         requires std::is_base_of_v<base_type, T>
-    identity<base_type> to() const {
+    [[nodiscard]] identity<base_type> to() const {
         auto const &x_conv = dynamic_cast<base_type const &>(x);
         auto const &y_conv = dynamic_cast<base_type const &>(y);
 
@@ -541,7 +543,7 @@ void compare(
  * @note The trailing double `limit` argument is an unused tolerance value,
  *       present only to match the common compare() signature.
  */
-template <typename clock_type, typename duration_type = typename clock_type::duration>
+template <typename clock_type, typename duration_type = clock_type::duration>
 void compare(
     std::chrono::time_point<clock_type, duration_type> const &x,
     std::chrono::time_point<clock_type, duration_type> const &y,
@@ -798,8 +800,12 @@ void compare(
     auto const x_size = std::ranges::size(x);
     auto const y_size = std::ranges::size(y);
     auto const violation = [&] {
-        return "Expectation of " + Gem::Common::enumName(e) + " was violated for parameters " +
-               x_name + " and " + y_name;
+        return std::format(
+            "Expectation of {} was violated for parameters {} and {}",
+            Gem::Common::enumName(e),
+            x_name,
+            y_name
+        );
     };
 
     if constexpr(requires { typename range_type::hasher; }) {
@@ -828,9 +834,14 @@ void compare(
 
         if(x_size != y_size) {
             throw g_expectation_violation(
-                violation() + ": different sizes " + x_name +
-                ".size() = " + std::to_string(x_size) + ", " + y_name +
-                ".size() = " + std::to_string(y_size) + '\n'
+                std::format(
+                    "{}: different sizes {}.size() = {}, {}.size() = {}\n",
+                    violation(),
+                    x_name,
+                    x_size,
+                    y_name,
+                    y_size
+                )
             );
         }
 
@@ -866,6 +877,7 @@ void compare(
  * counts and error messages
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void compare_t(identity<T> const &data, GToken &token) {
     try {
         token.incrTestCounter();
@@ -898,6 +910,7 @@ void compare_t(identity<T> const &data, GToken &token) {
  * @param token The token holding the expectation and accumulating test / success counts and error messages
  */
 template <typename base_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void compare_base_t(base_type const &x, base_type const &y, GToken &token) {
     try {
         token.incrTestCounter();
@@ -953,6 +966,7 @@ void compare_base_t(base_type const &x, base_type const &y, GToken &token) {
  * @param token The token holding the expectation and recording the comparison result
  */
 template <typename A, typename B, typename ser_type, typename load_type, typename cmp_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void g_compare_one(
     const member_desc<A, ser_type, load_type, cmp_type> &a,
     const member_desc<B, ser_type, load_type, cmp_type> &b,
@@ -984,6 +998,7 @@ void g_compare_one(
  *       drive the comparison fold; it has no runtime value.
  */
 template <typename a_tuple_type, typename b_tuple_type, std::size_t... I>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void g_compare_members_impl(
     const a_tuple_type &a,
     const b_tuple_type &b,
@@ -1003,6 +1018,7 @@ void g_compare_members_impl(
  * @param token The token holding the expectation and accumulating the per-member comparison results
  */
 template <typename a_tuple_type, typename b_tuple_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void g_compare_members(a_tuple_type a, b_tuple_type b, GToken &token) {
     static_assert(
         std::tuple_size_v<a_tuple_type> == std::tuple_size_v<b_tuple_type>,

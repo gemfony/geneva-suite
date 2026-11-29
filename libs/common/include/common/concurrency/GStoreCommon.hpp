@@ -52,12 +52,12 @@ namespace Gem::Common::Concurrency {
  * the per-peer tracking of the content-addressed store), but it never spells one of these five
  * operations differently.
  *
- * @tparam S     The store type being checked for conformance
- * @tparam Key   The key type the store is expected to take
- * @tparam Value The value type the store is expected to hold
+ * @tparam S          The store type being checked for conformance
+ * @tparam key_type   The key type the store is expected to take
+ * @tparam value_type The value type the store is expected to hold
  */
-template <typename S, typename Key, typename Value>
-concept KeyedStore = requires(S s, const S cs, const Key key, Value value) {
+template <typename S, typename key_type, typename value_type>
+concept KeyedStore = requires(S s, const S cs, const key_type key, value_type value) {
     { cs.contains(key) } -> std::same_as<bool>;
     { cs.get(key, value) } -> std::same_as<bool>;
     { s.set(key, std::move(value)) } -> std::same_as<void>;

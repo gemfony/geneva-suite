@@ -87,6 +87,7 @@ struct GDefaultValueT<std::string> {
      *
      * @return An empty std::string
      */
+    // NOLINTNEXTLINE(modernize-use-string-view): the trait returns a T, from which generic code initializes a T
     static std::string value() {
         return {};
     }

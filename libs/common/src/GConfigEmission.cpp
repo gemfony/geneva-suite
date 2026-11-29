@@ -67,7 +67,9 @@ bool configEmissionRequested(int argc, char **argv) {
  */
 void beginConfigEmission() {
     GParserBuilder::setUpdateInPlace(true);
-    // NOLINTNEXTLINE(concurrency-mt-unsafe) -- read-only getenv during single-threaded startup
+    // getenv during single-threaded startup; CONFIG_REFERENCE_ENV views a string literal, so data()
+    // is NUL-terminated.
+    // NOLINTNEXTLINE(concurrency-mt-unsafe,bugprone-suspicious-stringview-data-usage)
     if(std::getenv(CONFIG_REFERENCE_ENV.data()) != nullptr) {
         GParserBuilder::setEmitTimestamp(false);
     }

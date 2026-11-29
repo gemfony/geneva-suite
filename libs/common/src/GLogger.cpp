@@ -76,7 +76,7 @@ void GConsoleLogger::log(std::string const &msg) const {
  * @param extension An identifier of the logging source, emitted as a textual prefix
  */
 void GConsoleLogger::logWithSource(std::string const &msg, std::string const &extension) const {
-    this->log(std::string("Message from source \"") + extension + "\":\n" + msg);
+    this->log(std::format("Message from source \"{}\":\n{}", extension, msg));
 }
 
 /******************************************************************************/
@@ -86,17 +86,17 @@ namespace {
 // True while THIS thread hands a message to the log targets (GLogger::log(), logWithSource()). A
 // logger call that arrives from inside a target then does not lock the logger's mutex again.
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) -- a per-thread state flag: it must change
-thread_local bool thisThreadDelivers = false;
+thread_local bool this_thread_delivers = false;
 
 // Marks this thread as handing a message to the targets, for the life of the object -- so the
 // mark is cleared on every way out, also when a target throws.
 class GDeliveryScope {
 public:
     GDeliveryScope() {
-        thisThreadDelivers = true;
+        this_thread_delivers = true;
     }
     ~GDeliveryScope() {
-        thisThreadDelivers = false;
+        this_thread_delivers = false;
     }
     GDeliveryScope(GDeliveryScope const &) = delete;
     GDeliveryScope(GDeliveryScope &&) = delete;
@@ -113,7 +113,7 @@ public:
  * @return The lock; one that owns nothing in that case
  */
 std::unique_lock<std::mutex> GLogger::lock_() const {
-    if(thisThreadDelivers) {
+    if(this_thread_delivers) {
         return {logger_mutex_, std::defer_lock};
     }
     return std::unique_lock<std::mutex>(logger_mutex_);
@@ -169,7 +169,7 @@ void GLogger::deliver_(
     std::string const *extension,
     logType severity
 ) const {
-    if(thisThreadDelivers) {
+    if(this_thread_delivers) {
         std::cerr << message;
         return;
     }
@@ -353,7 +353,7 @@ namespace {
  *
  * @param severity The banner heading ("ERROR" or "WARNING")
  * @param when The recording timestamp (Gem::Common::currentTimeAsString())
- * @param accompInfo Accompanying context recorded by the manipulator
+ * @param accomp_info Accompanying context recorded by the manipulator
  * @param body The accumulated log message
  * @param advice The two-line "if you suspect ..." advisory (differs between errors and warnings)
  * @return The fully formatted banner string
@@ -361,7 +361,7 @@ namespace {
 std::string assembleBanner(
     std::string_view severity,
     std::string_view when,
-    std::string_view accompInfo,
+    std::string_view accomp_info,
     std::string_view body,
     std::string_view advice
 ) {
@@ -379,7 +379,7 @@ std::string assembleBanner(
         "================================================\n",
         severity,
         when,
-        accompInfo,
+        accomp_info,
         body,
         advice
     );
@@ -523,7 +523,7 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
             '\n',
             "You need to supply a file name like this:",
             '\n',
-            "GEM_LOGGER.toFile(\"filename.txt\") << \"some log text\" << GEM_FILE"
+            R"(GEM_LOGGER.toFile("filename.txt") << "some log text" << GEM_FILE)"
         );
         appendToFile(this->getOneTimeLogFile(), oss_.str());
     } break;

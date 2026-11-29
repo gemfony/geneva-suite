@@ -74,9 +74,9 @@ boost::json::parse_options gemParseOptions() {
  * @param depth The current indentation depth (number of four-space levels)
  */
 void prettyPrintImpl(std::ostream &os, boost::json::value const &jv, std::size_t depth) {
-    constexpr std::size_t indent_width = 4;
-    const std::string pad(depth * indent_width, ' ');
-    const std::string child_pad((depth + 1) * indent_width, ' ');
+    constexpr std::size_t INDENT_WIDTH = 4;
+    const std::string pad(depth * INDENT_WIDTH, ' ');
+    const std::string child_pad((depth + 1) * INDENT_WIDTH, ' ');
 
     switch(jv.kind()) {
     case boost::json::kind::object: {
@@ -242,7 +242,7 @@ void applyConfigOverrides(boost::json::value &base, boost::json::value const &ov
         std::string_view const key = member.key();
         boost::json::value const &override_value = member.value();
 
-        auto const it = base_obj.find(key);
+        auto *const it = base_obj.find(key);
         if(it == base_obj.end()) {
             throw gem_exception(
                 g_error_streamer()

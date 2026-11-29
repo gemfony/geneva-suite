@@ -231,31 +231,33 @@ template <typename ptr_type, typename store_type>
 [[nodiscard]] GContributionHandler
 storeContributionHandler(std::string kind, std::string noun, std::shared_ptr<store_type> store) {
     checkThat(store != nullptr, "storeContributionHandler(): no store for the kind ", kind);
-    auto check = [noun,
-                  store](const GemContribution &contribution, const GContributionContext &context) {
-        const std::string stated =
-            contribution.name_or_mnemonic != nullptr ? contribution.name_or_mnemonic : "";
-        checkThat(
-            not stated.empty(),
-            "The module ",
-            context.description,
-            " contributes a ",
-            noun,
-            " without a name."
-        );
-        checkThat(
-            not store->contains(stated),
-            "The module ",
-            context.description,
-            " contributes the ",
-            noun,
-            " '",
-            stated,
-            "', but that name is already registered (built in, or by another module)."
-        );
-    };
-    auto take = [noun,
-                 store](const GemContribution &contribution, const GContributionContext &context) {
+    auto const check =
+        [noun, store](const GemContribution &contribution, const GContributionContext &context) {
+            const std::string stated =
+                contribution.name_or_mnemonic != nullptr ? contribution.name_or_mnemonic : "";
+            checkThat(
+                not stated.empty(),
+                "The module ",
+                context.description,
+                " contributes a ",
+                noun,
+                " without a name."
+            );
+            checkThat(
+                not store->contains(stated),
+                "The module ",
+                context.description,
+                " contributes the ",
+                noun,
+                " '",
+                stated,
+                "', but that name is already registered (built in, or by another module)."
+            );
+        };
+    auto const take = [noun, store = std::move(store)](
+                          const GemContribution &contribution,
+                          const GContributionContext &context
+                      ) {
         const auto provider = takeContribution<ptr_type>(contribution, context, noun);
         const std::string name = provider->getMnemonic();
         const std::string stated = contribution.name_or_mnemonic;

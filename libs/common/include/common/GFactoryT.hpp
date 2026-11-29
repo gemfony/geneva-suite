@@ -80,7 +80,8 @@ class GFactoryT {
     /**
      * @brief The single declaration of the factory's persistent members, from which serialize(), the
      * copy operations and load() are derived. The mutex and the parse cache are not members of the
-     * list: a copy starts with fresh ones, and every place that loads the list calls membersLoaded_().
+     * list: a copy starts with fresh ones, and every place that loads the list into an existing object
+     * calls membersLoaded_().
      * @return A tuple of named member references
      */
     template <typename self_type>
@@ -122,10 +123,10 @@ public:
     /**
 	  * The standard constructor
 	  *
-	  * @param configFile The path of a configuration file holding information about objects of type prod_type
+	  * @param config_file The path of a configuration file holding information about objects of type prod_type
 	  */
-    explicit GFactoryT(std::filesystem::path configFile)
-      : config_path_(std::move(configFile)) { /* nothing */
+    explicit GFactoryT(std::filesystem::path config_file)
+      : config_path_(std::move(config_file)) { /* nothing */
     }
 
     /***************************************************************************/
@@ -139,8 +140,9 @@ public:
      * @param cp The factory to copy from
      */
     GFactoryT(const GFactoryT<prod_type> &cp) {
+        // No membersLoaded_(): the parse cache of a new object is cold already, and a derived factory
+        // is not constructed yet, so configurationLoaded_() would not reach it (it starts fresh anyway).
         Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
-        this->membersLoaded_();
     }
 
     /** @brief The (virtual, defaulted) destructor */
@@ -201,10 +203,10 @@ public:
 	  * new file -- otherwise the document parsed from the previous path would keep being re-applied
 	  * and this call would have no effect at all.
 	  *
-	  * @param configFile The new configuration-file name (interpreted as a filesystem path)
+	  * @param config_file The new configuration-file name (interpreted as a filesystem path)
 	  */
-    void setConfigFile(const std::string &configFile) {
-        config_path_ = std::filesystem::path(configFile);
+    void setConfigFile(const std::string &config_file) {
+        config_path_ = std::filesystem::path(config_file);
         this->membersLoaded_();
     }
 
@@ -352,7 +354,7 @@ protected:
         // the next call retries rather than caching a failure.
         bool this_call_parsed = false;
         boost::json::value const &config_document =
-            config_document_cell_.getOrCompute([this, &gpb, &this_call_parsed]() {
+            config_document_cell_.getOrCompute([this, &gpb, &this_call_parsed] {
                 boost::json::value parsed;
                 gpb.parseConfigFile(config_path_, &parsed);
                 this_call_parsed = true;

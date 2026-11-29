@@ -116,14 +116,14 @@ private:
  * fails, so a check that holds costs one comparison; a line break ends the message. The time and
  * the place of the check are put in front of it (g_error_streamer).
  *
- * @tparam part_types The types of the message parts (anything that can be streamed)
+ * @tparam part_type The types of the message parts (anything that can be streamed)
  * @param condition The checked condition (a bool; the place of the call is recorded with it)
  * @param message_parts What went wrong, in one or more parts streamed one after the other
  * @throw gem_exception if the condition does not hold
  */
-template <typename... part_types>
-void checkThat(GCheckCondition const &condition, part_types const &...message_parts) {
-    static_assert(sizeof...(part_types) > 0, "checkThat(): a check says what went wrong");
+template <typename... part_type>
+void checkThat(GCheckCondition const &condition, part_type const &...message_parts) {
+    static_assert(sizeof...(part_type) > 0, "checkThat(): a check says what went wrong");
     if(not condition.holds()) [[unlikely]] {
         g_error_streamer message(condition.place());
         (message << ... << message_parts) << '\n';

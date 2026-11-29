@@ -70,6 +70,10 @@
 // Standard headers go here
 #include <cstdint>
 
+// The values of this file are macros, not enumerators: they are chosen by #if from the predefined macros
+// of the compiler that builds a translation unit and stamped into the plain-C struct below there.
+// NOLINTBEGIN(modernize-macro-to-enum)
+
 /******************************************************************************/
 /*
  * Compat struct version. Bump ONLY when the layout of GemCompat itself changes; the leading
@@ -109,7 +113,7 @@
  */
 extern "C" {
 
-typedef struct GemCompat {
+struct GemCompat {
     std::uint32_t struct_version;  /* == GEM_COMPAT_STRUCT_VERSION                         */
     std::uint32_t struct_size;     /* sizeof(GemCompat), for forward tolerance             */
     std::uint32_t gem_version;     /* GEM_VERSION baked in at build time                   */
@@ -122,7 +126,7 @@ typedef struct GemCompat {
     std::uint32_t glibcxx_cxx11_abi; /* _GLIBCXX_USE_CXX11_ABI (0/1); 0 when not libstdc++      */
     std::uint32_t boost_version;     /* BOOST_VERSION                                           */
     std::uint32_t abi_flags;         /* GEM_ABI_FLAG_* bitfield                                 */
-} GemCompat;
+};
 
 } /* extern "C" */
 
@@ -134,11 +138,11 @@ typedef struct GemCompat {
  */
 
 /* Compiler family + version. Check __clang__ FIRST: clang also defines __GNUC__. */
-#if defined(__clang__)
+#ifdef __clang__
 #define GEM_FP_COMPILER_FAMILY GEM_COMPILER_FAMILY_CLANG
 #define GEM_FP_COMPILER_MAJOR  (static_cast<std::uint32_t>(__clang_major__))
 #define GEM_FP_COMPILER_MINOR  (static_cast<std::uint32_t>(__clang_minor__))
-#elif defined(__GNUC__)
+#elifdef __GNUC__
 #define GEM_FP_COMPILER_FAMILY GEM_COMPILER_FAMILY_GNU
 #define GEM_FP_COMPILER_MAJOR  (static_cast<std::uint32_t>(__GNUC__))
 #define GEM_FP_COMPILER_MINOR  (static_cast<std::uint32_t>(__GNUC_MINOR__))
@@ -149,12 +153,12 @@ typedef struct GemCompat {
 #endif
 
 /* Standard library family + version. */
-#if defined(_LIBCPP_VERSION)
+#ifdef _LIBCPP_VERSION
 #define GEM_FP_STDLIB_FAMILY  GEM_STDLIB_FAMILY_LIBCXX
 #define GEM_FP_STDLIB_VERSION (static_cast<std::uint32_t>(_LIBCPP_VERSION))
-#elif defined(__GLIBCXX__)
+#elifdef __GLIBCXX__
 #define GEM_FP_STDLIB_FAMILY GEM_STDLIB_FAMILY_LIBSTDCXX
-#if defined(_GLIBCXX_RELEASE)
+#ifdef _GLIBCXX_RELEASE
 #define GEM_FP_STDLIB_VERSION (static_cast<std::uint32_t>(_GLIBCXX_RELEASE))
 #else
 #define GEM_FP_STDLIB_VERSION 0u
@@ -165,7 +169,7 @@ typedef struct GemCompat {
 #endif
 
 /* libstdc++ dual-ABI switch (irrelevant / absent under libc++). */
-#if defined(_GLIBCXX_USE_CXX11_ABI)
+#ifdef _GLIBCXX_USE_CXX11_ABI
 #define GEM_FP_GLIBCXX_CXX11_ABI (static_cast<std::uint32_t>(_GLIBCXX_USE_CXX11_ABI))
 #else
 #define GEM_FP_GLIBCXX_CXX11_ABI 0u
@@ -183,22 +187,22 @@ typedef struct GemCompat {
 #endif
 
 /* Build-mode ABI switches. */
-#if defined(_GLIBCXX_DEBUG)
+#ifdef _GLIBCXX_DEBUG
 #define GEM_FP_FLAG_GLIBCXX_DEBUG GEM_ABI_FLAG_GLIBCXX_DEBUG
 #else
 #define GEM_FP_FLAG_GLIBCXX_DEBUG 0u
 #endif
 
-#if defined(_GLIBCXX_ASSERTIONS)
+#ifdef _GLIBCXX_ASSERTIONS
 #define GEM_FP_FLAG_GLIBCXX_ASSERTIONS GEM_ABI_FLAG_GLIBCXX_ASSERTIONS
 #else
 #define GEM_FP_FLAG_GLIBCXX_ASSERTIONS 0u
 #endif
 
 /* ASan: __SANITIZE_ADDRESS__ on GCC; __has_feature(address_sanitizer) on Clang. */
-#if defined(__SANITIZE_ADDRESS__)
+#ifdef __SANITIZE_ADDRESS__
 #define GEM_FP_FLAG_ASAN GEM_ABI_FLAG_ASAN
-#elif defined(__has_feature)
+#elifdef __has_feature
 #if __has_feature(address_sanitizer)
 #define GEM_FP_FLAG_ASAN GEM_ABI_FLAG_ASAN
 #else
@@ -209,9 +213,9 @@ typedef struct GemCompat {
 #endif
 
 /* TSan: __SANITIZE_THREAD__ on GCC; __has_feature(thread_sanitizer) on Clang. */
-#if defined(__SANITIZE_THREAD__)
+#ifdef __SANITIZE_THREAD__
 #define GEM_FP_FLAG_TSAN GEM_ABI_FLAG_TSAN
-#elif defined(__has_feature)
+#elifdef __has_feature
 #if __has_feature(thread_sanitizer)
 #define GEM_FP_FLAG_TSAN GEM_ABI_FLAG_TSAN
 #else
@@ -231,6 +235,8 @@ typedef struct GemCompat {
 #else
 #define GEM_FP_FLAG_UBSAN 0u
 #endif
+
+// NOLINTEND(modernize-macro-to-enum)
 
 #define GEM_FP_ABI_FLAGS                                                                           \
     (GEM_FP_FLAG_GLIBCXX_DEBUG | GEM_FP_FLAG_GLIBCXX_ASSERTIONS | GEM_FP_FLAG_ASAN |               \

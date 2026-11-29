@@ -66,7 +66,7 @@ namespace Gem::Common {
  * The rules shared by the three range checks below -- checkRangeCompliance(), checkValueRange()
  * and enforceRangeConstraint() -- stated once.
  */
-namespace detail {
+namespace Detail {
 
 /**
  * @brief The prefix of a range message naming the caller: "[caller] ", or nothing for "" or "empty".
@@ -118,7 +118,7 @@ bool inRange(
     return above_lower && below_upper;
 }
 
-} /* namespace detail */
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -144,15 +144,15 @@ fp_type enforceRangeConstraint(
     const std::string &caller = "empty",
     bool verbose = false
 ) {
-    if(detail::inRange(val, lower, upper, false, false, caller)) {
+    if(Detail::inRange(val, lower, upper, false, false, caller)) {
         return val;
     }
 
-    checkThat(not std::isnan(val), detail::rangeCaller(caller), "value NaN lies in no range");
+    checkThat(not std::isnan(val), Detail::rangeCaller(caller), "value NaN lies in no range");
     const bool below = val < lower;
     const fp_type bound = below ? lower : upper;
     if(verbose) {
-        GEM_LOGGER << detail::rangeCaller(caller) << "value " << val
+        GEM_LOGGER << Detail::rangeCaller(caller) << "value " << val
                    << (below ? " < lower boundary " : " > upper boundary ") << bound << '\n'
                    << "Will be adapted to " << bound << '\n'
                    << GEM_WARNING;
@@ -182,7 +182,7 @@ bool checkRangeCompliance(
     const num_type &upper,
     const std::string &caller = "empty"
 ) {
-    return detail::inRange(val, lower, upper, false, false, caller);
+    return Detail::inRange(val, lower, upper, false, false, caller);
 }
 
 /******************************************************************************/
@@ -310,7 +310,7 @@ num_type checkValueRange(
     bool warn_only = false,
     const std::string &var_name = std::string()
 ) {
-    if(detail::inRange(val, min, max, lower_open, upper_open, var_name)) {
+    if(Detail::inRange(val, min, max, lower_open, upper_open, var_name)) {
         return val;
     }
 
@@ -409,6 +409,7 @@ auto getMinMax(const std::vector<std::tuple<tuple_element_type...>> &ext_dat) {
  * @return The arithmetic mean of the values stored in par_vec
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 T GMean(const std::vector<T> &par_vec) {
     checkThat(not par_vec.empty(), "par_vec has size 0");
 
@@ -431,6 +432,7 @@ T GMean(const std::vector<T> &par_vec) {
  * @return A std::tuple {mean, sigma} holding the mean value and the standard deviation of par_vec
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 auto GStandardDeviation(const std::vector<T> &par_vec) {
     // GMean throws if par_vec is empty
     T mean = GMean(par_vec);
@@ -460,6 +462,7 @@ auto GStandardDeviation(const std::vector<T> &par_vec) {
  * @return The value of B raised to the power E, computed at compile time
  */
 template <std::size_t B, std::size_t E>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 constexpr std::size_t PowSmallPosInt() {
     std::size_t result = 1uz;
     for(std::size_t i = 0; i < E; ++i) {
@@ -589,7 +592,7 @@ squareSumTupleVec(const std::vector<std::tuple<fp_type, fp_type>> &data_points) 
  */
 template <std::floating_point fp_type>
 fp_type productSumTupleVec(const std::vector<std::tuple<fp_type, fp_type>> &data_points) {
-    fp_type result = fp_type(0.);
+    auto result = fp_type(0.);
     for(const auto &p : data_points) {
         result += std::get<0>(p) * std::get<1>(p);
     }
@@ -612,7 +615,7 @@ fp_type squareDeviation(
     const fp_type &a,
     const fp_type &b
 ) {
-    fp_type result = fp_type(0);
+    auto result = fp_type(0);
     for(const auto &p : data_points) {
         const auto d = std::get<1>(p) - a - (b * std::get<0>(p));
         result += d * d;
@@ -643,9 +646,9 @@ auto getRegressionParameters(const std::vector<std::tuple<fp_type, fp_type>> &da
         };
     }
 
-    fp_type a = fp_type(0);
-    fp_type b = fp_type(0);
-    fp_type n = fp_type(data_points.size());
+    auto a = fp_type(0);
+    auto b = fp_type(0);
+    auto const n = fp_type(data_points.size());
 
     std::tuple<fp_type, fp_type> sum_xy = sumTupleVec(data_points);
     fp_type sum_x = std::get<0>(sum_xy);
@@ -784,6 +787,7 @@ bool isClose(fp_type val, fp_type target = 0, fp_type margin = static_cast<fp_ty
  * @return The softsign value, strictly inside (-barrier, +barrier)
  */
 template <std::floating_point fp_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 fp_type grational_sigmoid(fp_type var, fp_type barrier, fp_type steepness) {
     checkThat(steepness > fp_type(0), "steepness must be > 0, got ", steepness);
     const auto lvar = static_cast<long double>(var);

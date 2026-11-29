@@ -57,10 +57,10 @@
 #include <utility>
 #include <vector>
 
-#if defined(__linux__)
+#ifdef __linux__
 #include <sched.h> // sched_getaffinity
 #endif
-#if not defined(_MSC_VER)
+#ifndef _MSC_VER
 #include <sys/wait.h> // WIFSIGNALED, WTERMSIG, WEXITSTATUS
 #endif
 
@@ -94,7 +94,7 @@ namespace {
  * @return The number of assigned hardware threads, or 0 if the system does not say
  */
 unsigned int askNHardwareThreads() {
-#if defined(__linux__)
+#ifdef __linux__
     cpu_set_t assigned;
     CPU_ZERO(&assigned);
     if(0 == sched_getaffinity(0, sizeof(assigned), &assigned)) {
@@ -130,7 +130,7 @@ bool parseSeparatedNumbers(
 ) {
     std::size_t i = 0;
     const std::size_t n = s.size();
-    auto skipws = [&]() {
+    auto const skipws = [&] {
         while(i < n && std::isspace(static_cast<unsigned char>(s[i])) != 0) {
             ++i;
         }
@@ -178,9 +178,9 @@ bool parseSeparatedNumbers(
  * @return The word, quoted where needed
  */
 std::string shellQuotedForDisplay(std::string const &word) {
-    constexpr std::string_view plain_characters =
+    constexpr std::string_view PLAIN_CHARACTERS =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@%+=:,./-";
-    if(not word.empty() and word.find_first_not_of(plain_characters) == std::string::npos) {
+    if(not word.empty() and word.find_first_not_of(PLAIN_CHARACTERS) == std::string::npos) {
         return word;
     }
     std::string quoted{"'"};
@@ -376,13 +376,14 @@ std::vector<std::string> loadTextLinesFromFile(std::filesystem::path const &p) {
  * @throws gem_exception if the program is not found, the output file cannot be opened, or the
  * program cannot be started or waited for
  */
+// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity): one run, start to end: the command line, the child, its wait and its end
 GProgramResult runExternalCommand(
     std::filesystem::path const &program,
     std::vector<std::string> const &arguments,
     std::filesystem::path const &command_output_file_name,
     GProgramLimits const &limits
 ) {
-    namespace bp = boost::process::v2;
+    namespace Process = boost::process::v2;
     using clock = std::chrono::steady_clock;
 
     GProgramResult result;
@@ -399,7 +400,7 @@ GProgramResult runExternalCommand(
     // is made absolute here, because the child resolves it only after changing its directory.
     std::filesystem::path const executable = program.has_parent_path()
                                                ? std::filesystem::absolute(program)
-                                               : bp::environment::find_executable(program);
+                                               : Process::environment::find_executable(program);
     if(executable.empty()) {
         throw gem_exception(
             g_error_streamer() << "In runExternalCommand(): program " << program.string()
@@ -429,21 +430,21 @@ GProgramResult runExternalCommand(
     boost::asio::io_context context;
     boost::system::error_code ec;
     // Not const: the launcher calls the setup hooks of non-const objects only and skips the others
-    bp::process_stdio stdio{
+    Process::process_stdio stdio{
         .in = {},
         .out = output_file ? output_file.get() : stdout,
         .err = output_file ? output_file.get() : stderr
     };
     GTimeLimit const time_limit{limits.time_limit};
     auto child = limits.working_directory.empty()
-                   ? bp::default_process_launcher()(context, ec, executable, arguments, stdio)
-                   : bp::default_process_launcher()(
+                   ? Process::default_process_launcher()(context, ec, executable, arguments, stdio)
+                   : Process::default_process_launcher()(
                          context,
                          ec,
                          executable,
                          arguments,
                          stdio,
-                         bp::process_start_dir{limits.working_directory}
+                         Process::process_start_dir{limits.working_directory}
                      );
 
     if(not ec) {
@@ -491,7 +492,7 @@ GProgramResult runExternalCommand(
         context.run();
 
         if(not ec) {
-#if defined(_MSC_VER)
+#ifdef _MSC_VER
             result.code = child.exit_code(); // no signals on Windows
 #else
             int const status = child.native_exit_code();
@@ -640,32 +641,32 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
     std::size_t i = 0;
     const std::size_t n = s.size();
 
-    auto skipws = [&]() {
+    auto skipws = [&] {
         while(i < n && std::isspace(static_cast<unsigned char>(s[i])) != 0) {
             ++i;
         }
     };
-    auto throwFail = [&]() {
+    auto throw_fail = [&] {
         throw gem_exception(
             g_error_streamer() << "the text \"" << raw
                                << "\" is not a list of pairs (a,b) of integers >= 0 separated by"
                                << " ','; it stops being one at \"" << s.substr(i) << "\"" << '\n'
         );
     };
-    auto expect = [&](char c) {
+    auto const expect = [&](char c) {
         skipws();
         if(i >= n || s[i] != c) {
-            throwFail();
+            throw_fail();
         }
         ++i;
     };
-    auto parseUInt = [&]() -> unsigned int {
+    auto const parse_uint = [&] -> unsigned int {
         skipws();
         unsigned int value = 0;
         const char *first = s.data() + i;
         auto [ptr, ec] = std::from_chars(first, s.data() + n, value);
         if(ec != std::errc() || ptr == first) {
-            throwFail();
+            throw_fail();
         }
         i = static_cast<std::size_t>(ptr - s.data());
         return value;
@@ -673,14 +674,14 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
 
     skipws();
     if(i >= n) { // the grammar requires at least one tuple
-        throwFail();
+        throw_fail();
     }
 
     while(true) {
         expect('(');
-        unsigned int const a = parseUInt();
+        unsigned int const a = parse_uint();
         expect(',');
-        unsigned int const b = parseUInt();
+        unsigned int const b = parse_uint();
         expect(')');
         result.emplace_back(a, b);
 
@@ -689,7 +690,7 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
             break; // list fully consumed
         }
         if(s[i] != ',') { // trailing garbage
-            throwFail();
+            throw_fail();
         }
         ++i; // consume the tuple separator and parse the next pair
     }

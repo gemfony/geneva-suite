@@ -108,10 +108,7 @@ GThreadPool::~GThreadPool() {
  * @param n The number of additional worker threads to create
  */
 void GThreadPool::start_workers(unsigned int n) {
-    worker_group_.create_threads(
-        [this](std::stop_token st) { this->worker_loop(std::move(st)); },
-        n
-    );
+    worker_group_.create_threads([this](std::stop_token const &st) { this->worker_loop(st); }, n);
 }
 
 /******************************************************************************/
@@ -169,6 +166,7 @@ namespace {
 // The pool whose worker THIS thread is (nullptr on any other thread), set at the start of the
 // worker loop. It lets nested work see that it runs on a pool worker, and a pool refuse a call
 // from its own workers that waits for its own tasks.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): a per-thread state, set by each worker
 thread_local GThreadPool const *t_worker_pool = nullptr;
 } // namespace
 
@@ -215,7 +213,7 @@ void GThreadPool::worker_loop(const std::stop_token &st) {
     // stop", not an abrupt abandon. (A stop_token cannot by itself wake a blocked pop(); closing
     // the queue can, which is why we route the stop through close().)
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- engaged for the workers' whole lifetime
-    const std::stop_callback stop_cb(st, [this]() { task_queue_->close(); });
+    const std::stop_callback stop_cb(st, [this] { task_queue_->close(); });
 
     t_worker_pool = this; // this thread spends its life running this pool's tasks
 
@@ -241,7 +239,7 @@ void GThreadPool::worker_loop(const std::stop_token &st) {
  */
 void GThreadPool::drain() {
     std::unique_lock<std::mutex> cnt_lck(counter_mutex_);
-    all_done_.wait(cnt_lck, [this]() -> bool { return 0 == tasks_in_flight_; });
+    all_done_.wait(cnt_lck, [this] -> bool { return 0 == tasks_in_flight_; });
 }
 
 /******************************************************************************/

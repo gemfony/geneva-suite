@@ -66,7 +66,7 @@ namespace {
  * mapped. Hence a deliberately leaked store; the operating system releases the modules with the
  * process.
  */
-std::mutex moduleMutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+std::mutex module_mutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 std::vector<boost::dll::shared_library> &keptModules() {
     static auto *libs = new std::vector<boost::dll::shared_library>();
@@ -125,7 +125,7 @@ std::string describeCompat(const GemCompat &c) {
  */
 std::string compatMismatch(const GemCompat &host, const GemCompat &mod) {
     std::ostringstream os;
-    auto axis = [&os](const char *name, unsigned long long modv, unsigned long long hostv) {
+    auto const axis = [&os](const char *name, unsigned long long modv, unsigned long long hostv) {
         os << "toolchain mismatch on " << name << ": module=" << modv << ", this program=" << hostv;
     };
     if(mod.compiler_family != host.compiler_family) {
@@ -168,7 +168,7 @@ std::string compatMismatch(const GemCompat &host, const GemCompat &mod) {
 
 /**
  * @brief dlopens @p path (RTLD_GLOBAL | RTLD_NOW) and keeps the handle resident for the process
- * lifetime. Caller must hold moduleMutex. Returns a reference to the stored handle.
+ * lifetime. Caller must hold module_mutex. Returns a reference to the stored handle.
  */
 boost::dll::shared_library &openAndKeep(const std::string &path_str) {
     boost::dll::shared_library lib;
@@ -288,7 +288,7 @@ std::string describeModule(const GemModuleManifest &manifest, const std::string 
 /** @brief The shared open-and-validate prologue of openModule() and loadModule(): opens (and keeps)
  *  the shared object, requires the unified manifest entry point, and runs both gates -- the
  *  GemCompat toolchain fingerprint and the module-ABI stamp -- BEFORE any C++ contribution is
- *  touched. The caller must hold moduleMutex.
+ *  touched. The caller must hold module_mutex.
  *  @param path_str The module path (as a string, for the error texts)
  *  @param caller The calling function's name, used in the error texts
  *  @return The module's (non-null, fully gated) manifest */
@@ -419,7 +419,7 @@ std::string moduleCompatMismatch(const GemCompat &module_compat) {
 
 const GemModuleManifest *openModule(const std::filesystem::path &module_path) {
     const std::string path_str = module_path.string();
-    std::scoped_lock const lock(moduleMutex);
+    std::scoped_lock const lock(module_mutex);
 
     return openModuleLocked(path_str, "openModule");
 }
@@ -435,7 +435,7 @@ void loadModule(
     validateHandlersOrThrow(handlers);
 
     const std::string path_str = module_path.string();
-    std::scoped_lock const lock(moduleMutex);
+    std::scoped_lock const lock(module_mutex);
 
     // Open + require-manifest + validate GemCompat and the ABI stamp, via the prologue shared
     // with openModule(); then hand every contribution to the handler of its kind.

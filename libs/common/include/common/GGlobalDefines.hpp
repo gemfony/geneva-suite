@@ -81,9 +81,12 @@
  * This is the only place where the version is written: the top-level CMakeLists.txt and the
  * installed FindGeneva.cmake read it from the macros below.
  */
+// Macros, not enumerators: CMake reads them from this file, and GEM_VERSION_STRING stringizes them.
+// NOLINTBEGIN(modernize-macro-to-enum)
 #define GEM_VERSION_MAJOR 1
 #define GEM_VERSION_MINOR 99
 #define GEM_VERSION_PATCH 0
+// NOLINTEND(modernize-macro-to-enum)
 /* The pre-release tag, INCLUDING its leading dash (e.g. "-beta1"); an empty string literal for a
  * final release. Appended to the human-facing GEM_VERSION_STRING (GModuleManifest.hpp); the
  * numeric GEM_VERSION below is unaffected. */
