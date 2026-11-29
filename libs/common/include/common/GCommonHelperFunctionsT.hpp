@@ -73,20 +73,12 @@ namespace Gem::Common {
 
 /******************************************************************************/
 // Helper for narrow: maps an enum to its underlying integer; otherwise
-// passes the type through unchanged. std::conditional_t cannot be used
-// directly because it eagerly evaluates both branches and
-// std::underlying_type<int> is ill-formed.
+// passes the type through unchanged. Only the chosen branch's ::type is
+// formed, so std::underlying_type<T> is never completed for a non-enum.
 namespace Detail {
-template <typename T, bool = std::is_enum_v<T>>
-struct EnumOrSelf {
-    using type = T;
-};
 template <typename T>
-struct EnumOrSelf<T, true> {
-    using type = std::underlying_type_t<T>;
-};
-template <typename T>
-using enum_or_self_t = EnumOrSelf<T>::type;
+using enum_or_self_t =
+    std::conditional_t<std::is_enum_v<T>, std::underlying_type<T>, std::type_identity<T>>::type;
 } /* namespace Detail */
 
 /******************************************************************************/
