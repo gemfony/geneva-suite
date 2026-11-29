@@ -41,7 +41,6 @@
 
 #include "dietrich/plotting/GBasePlotter.hpp" // GPlotColumn
 
-#include "common/GClassicStream.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
@@ -50,6 +49,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <locale>
 #include <memory>
 #include <ranges>
@@ -794,19 +794,15 @@ inline void warnPadOverflow(
 }
 
 /**
- * @brief Emit one numeric column as a bracketed, comma-separated list literal `[v0, v1, ...]` at
- * full (round-trippable) precision -- the shared shape of a Python list and an Octave row vector.
- * Works for both float64 and int32 element types (an int column emits integer literals).
+ * @brief Emit one numeric column as a bracketed, comma-separated list literal `[v0, v1, ...]` --
+ * the shared shape of a Python list and an Octave row vector. It is how std::format writes a range:
+ * a floating-point value as the shortest text that reads back as the same value, independent of
+ * the locale. Works for both float64 and int32 element types (an int column emits integer
+ * literals).
  */
 template <typename T>
 std::string bracketedRow(const std::vector<T> &col) {
-    Gem::Common::GClassicStream out;
-    out << '[';
-    for(std::size_t i = 0; i < col.size(); ++i) {
-        out << (i == 0 ? "" : ", ") << col[i];
-    }
-    out << ']';
-    return out.str();
+    return std::format("{}", col);
 }
 
 /** @brief Emit a type-tagged column (float64 or int32) as a bracketed list literal. */
