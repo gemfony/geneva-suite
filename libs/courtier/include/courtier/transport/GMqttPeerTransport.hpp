@@ -176,7 +176,7 @@ public:
         GMqttOptions,
         std::string,
         GSide,
-        const boost::asio::any_io_executor &,
+        boost::asio::any_io_executor,
         const boost::asio::any_io_executor & = {}
     );
     /** @brief The destructor */

@@ -278,7 +278,7 @@ GMqttPeer::GMqttPeer(
     GMqttOptions options,
     std::string id,
     GSide side,
-    const boost::asio::any_io_executor &io,
+    boost::asio::any_io_executor io,
     const boost::asio::any_io_executor &handler_executor
 )
   : options_(std::move(options))
@@ -287,7 +287,7 @@ GMqttPeer::GMqttPeer(
   , in_topic_(options_.topic + "/" + id_ + (side_ == GSide::SERVER ? "/up" : "/down"))
   , out_topic_(options_.topic + "/" + id_ + (side_ == GSide::SERVER ? "/down" : "/up"))
   , limit_(limitFor(options_.keepAlive))
-  , io_(io)
+  , io_(std::move(io))
   , handler_strand_(
         handler_executor ? boost::asio::any_io_executor(boost::asio::make_strand(handler_executor))
                          : io_

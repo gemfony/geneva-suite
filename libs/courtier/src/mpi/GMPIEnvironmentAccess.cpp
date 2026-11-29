@@ -64,7 +64,7 @@ namespace {
 using environment_type = Consumers::GMPIEnvironment;
 
 /// Guards the two pointers below: the environment is created at most once while one is alive.
-std::mutex environmentMutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+std::mutex environment_mutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 /// The environment, without keeping it: the holders (the consumer, the client, the cascade, ...)
 /// decide how long it lives, and MPI is finalized when the last of them lets go. Once it has
@@ -82,7 +82,7 @@ std::shared_ptr<environment_type>
     anchor; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 /// Whether this thread is building the environment (obtainLocked()), and so runs make_base with
-/// environmentMutex held: a call of the three functions from there would lock it again, which
+/// environment_mutex held: a call of the three functions from there would lock it again, which
 /// std::mutex does not allow (a deadlock).
 thread_local bool building = false; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
@@ -121,7 +121,7 @@ public:
 };
 
 /** @brief The living environment, or a new one on @p make_base (anchored). Call with
- *  environmentMutex held.
+ *  environment_mutex held.
  *  @param make_base Returns the base communicator once MPI is initialized
  *  @return The environment */
 std::shared_ptr<environment_type> obtainLocked(const std::function<MPI_Comm()> &make_base) {
@@ -149,7 +149,7 @@ MPI_Comm worldCommunicator() {
  */
 std::shared_ptr<Consumers::GMPIEnvironment> mpiEnvironment() {
     refuseWhileBuilding("mpiEnvironment()");
-    const std::scoped_lock lock(environmentMutex);
+    const std::scoped_lock lock(environment_mutex);
     auto result = obtainLocked(worldCommunicator);
     anchor.reset(); // a holder has it now
     return result;
@@ -166,7 +166,7 @@ std::shared_ptr<Consumers::GMPIEnvironment> mpiEnvironment() {
 std::shared_ptr<Consumers::GMPIEnvironment>
 mpiEnvironmentOn(const std::function<MPI_Comm()> &make_base) {
     refuseWhileBuilding("mpiEnvironmentOn()");
-    const std::scoped_lock lock(environmentMutex);
+    const std::scoped_lock lock(environment_mutex);
     if(not environment.expired()) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
@@ -186,7 +186,7 @@ mpiEnvironmentOn(const std::function<MPI_Comm()> &make_base) {
  */
 processRole mpiProcessRole() {
     refuseWhileBuilding("mpiProcessRole()");
-    const std::scoped_lock lock(environmentMutex);
+    const std::scoped_lock lock(environment_mutex);
     return obtainLocked(worldCommunicator)->role();
 }
 

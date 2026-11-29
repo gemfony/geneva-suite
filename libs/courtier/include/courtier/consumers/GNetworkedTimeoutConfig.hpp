@@ -63,10 +63,10 @@ struct GNetworkedTimeoutConfig {
     std::int64_t give_up_window_ms = 0;
 
     /**
-     * @brief Reads the configuration from @p configFile, writing the defaults if it is absent.
-     * @param configFile Path to the Geneva-style JSON config file (created with defaults if missing)
+     * @brief Reads the configuration from @p config_file, writing the defaults if it is absent.
+     * @param config_file Path to the Geneva-style JSON config file (created with defaults if missing)
      */
-    void load(const std::string &configFile) {
+    void load(const std::string &config_file) {
         Gem::Common::GParserBuilder gpb;
         gpb.registerFileParameter<std::int64_t>(
             "reclaim_lease_ms",
@@ -85,7 +85,7 @@ struct GNetworkedTimeoutConfig {
             "last result, is given up and its open items go to the submission policy; 0 (the "
             "default): never"
         );
-        gpb.parseConfigFile(configFile);
+        gpb.parseConfigFile(config_file);
     }
 };
 
