@@ -33,8 +33,10 @@
 
 #include "GImageHelperFunctions.hpp"
 
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <memory>
 #include <ranges>
 
 namespace Gem::Common {
@@ -56,8 +58,13 @@ bool loadPngToRGB(
     int &outWidth,
     int &outHeight
 ) {
-    // Open the file using C stdio
-    FILE *fp = fopen(filename.c_str(), "rb");
+    // Open the file using C stdio; it is closed on every way out. It is owned before the setjmp
+    // below, so that no object with a destructor is created between the setjmp and a longjmp of
+    // libpng.
+    std::unique_ptr<std::FILE, int (*)(std::FILE *)> const fp(
+        std::fopen(filename.c_str(), "rb"),
+        &std::fclose
+    );
     if(!fp) {
         std::cerr << "Error opening the PNG file: " << filename << '\n';
         return false;
@@ -66,26 +73,23 @@ bool loadPngToRGB(
     // Create the main libpng structures
     png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
     if(!png_ptr) {
-        fclose(fp);
         return false;
     }
 
     png_infop info_ptr = png_create_info_struct(png_ptr);
     if(!info_ptr) {
         png_destroy_read_struct(&png_ptr, nullptr, nullptr);
-        fclose(fp);
         return false;
     }
 
     // Error handling via setjmp/longjmp in libpng
     if(setjmp(png_jmpbuf(png_ptr))) {
         png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
-        fclose(fp);
         return false;
     }
 
     // Initialize libpng I/O
-    png_init_io(png_ptr, fp);
+    png_init_io(png_ptr, fp.get());
     png_read_info(png_ptr, info_ptr);
 
     // Get image width/height and color/bit info
@@ -127,7 +131,6 @@ bool loadPngToRGB(
     png_byte *image_data = static_cast<png_byte *>(malloc(rowbytes * height));
     if(!image_data) {
         png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
-        fclose(fp);
         return false;
     }
 
@@ -136,7 +139,6 @@ bool loadPngToRGB(
     if(!row_pointers) {
         free(image_data);
         png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
-        fclose(fp);
         return false;
     }
 
@@ -148,7 +150,6 @@ bool loadPngToRGB(
     // Read the image data
     png_read_image(png_ptr, row_pointers);
     png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
-    fclose(fp);
     free(row_pointers);
 
     // We want pure 3-channel RGB data (24 bits total).
@@ -209,8 +210,12 @@ bool writeRGBtoPNG(
         return false;
     }
 
-    // Open the file in binary write mode
-    FILE *fp = fopen(filename.c_str(), "wb");
+    // Open the file in binary write mode; it is closed on every way out (owned before the setjmp
+    // below, see loadPngToRGB())
+    std::unique_ptr<std::FILE, int (*)(std::FILE *)> const fp(
+        std::fopen(filename.c_str(), "wb"),
+        &std::fclose
+    );
     if(!fp) {
         fprintf(stderr, "Error creating PNG file: %s\n", filename.c_str());
         return false;
@@ -219,7 +224,6 @@ bool writeRGBtoPNG(
     // Create PNG write struct
     png_structp png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
     if(!png_ptr) {
-        fclose(fp);
         return false;
     }
 
@@ -227,19 +231,17 @@ bool writeRGBtoPNG(
     png_infop info_ptr = png_create_info_struct(png_ptr);
     if(!info_ptr) {
         png_destroy_write_struct(&png_ptr, nullptr);
-        fclose(fp);
         return false;
     }
 
     // Error handling for libpng
     if(setjmp(png_jmpbuf(png_ptr))) {
         png_destroy_write_struct(&png_ptr, &info_ptr);
-        fclose(fp);
         return false;
     }
 
     // Initialize PNG I/O
-    png_init_io(png_ptr, fp);
+    png_init_io(png_ptr, fp.get());
 
     // Set header info (8 bits per channel, RGB)
     png_set_IHDR(
@@ -268,7 +270,6 @@ bool writeRGBtoPNG(
 
     // Cleanup
     png_destroy_write_struct(&png_ptr, &info_ptr);
-    fclose(fp);
 
     return true;
 }
