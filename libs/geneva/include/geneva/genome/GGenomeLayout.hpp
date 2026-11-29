@@ -60,6 +60,7 @@ namespace Gem::Geneva::Genome {
  * @tparam T The parameter type whose adaption floating-point type is being selected.
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct adaption_fp {
     using type = double;
 };
@@ -72,7 +73,7 @@ struct adaption_fp<float> {
     using type = float;
 };
 template <typename T>
-using adaption_fp_t = typename adaption_fp<T>::type;
+using adaption_fp_t = adaption_fp<T>::type;
 
 /******************************************************************************/
 /**
@@ -370,9 +371,13 @@ ng_scale_type<T> ngAnchor(ChannelLayout<T> const &ch, std::size_t k) {
 /******************************************************************************/
 /** @brief Identifies one of the four value channels (used to address a group across channels). */
 enum class ChannelTag : std::uint8_t {
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     Double,
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     Float,
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     Int32,
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     Bool
 };
 
@@ -558,9 +563,9 @@ public:
      * @return A reference to the label string, or a reference to an empty string for -1 / out-of-range.
      */
     const std::string &labelName(std::int32_t id) const {
-        static const std::string empty;
+        static const std::string EMPTY;
         if(id < 0 || static_cast<std::size_t>(id) >= labels.size()) {
-            return empty;
+            return EMPTY;
         }
         return labels[static_cast<std::size_t>(id)];
     }
@@ -618,7 +623,7 @@ private:
      *  @param c The channel to absorb. */
     template <typename T>
     static void hashChannel(content_hasher &h, const ChannelLayout<T> &c) {
-        auto fp = [&](const std::vector<T> &v) {
+        const auto fp = [&](const std::vector<T> &v) {
             h.value<std::uint64_t>(v.size());
             for(const T &x : v) {
                 h.value<T>(x);
@@ -649,7 +654,7 @@ private:
      *  be absorbed by value (a plain bool), not by object representation. @param h The hasher.
      *  @param c The bool channel to absorb. */
     static void hashChannel(content_hasher &h, const ChannelLayout<bool> &c) {
-        auto bv = [&](const std::vector<bool> &v) {
+        const auto bv = [&](const std::vector<bool> &v) {
             h.value<std::uint64_t>(v.size());
             for(bool const x : v) {
                 h.value<std::uint8_t>(x ? std::uint8_t{1} : std::uint8_t{0});

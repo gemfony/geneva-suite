@@ -76,6 +76,8 @@ struct TunableParam {
  * always carries valid values, and derives the actual adaption settings from them (e.g.
  * max_sigma = min_sigma + sigma_range; start_sigma = min_sigma + sigma_range_pct * sigma_range).
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4), the knob names
+// are the configuration keys they spell
 namespace ea_tunable {
 inline constexpr const char *n_parents = "n_parents";       ///< Number of parents (int)
 inline constexpr const char *n_children = "n_children";     ///< Number of children (int)
@@ -92,6 +94,7 @@ inline constexpr const char *sigma_range_pct =
     "sigma_range_pct";                                    ///< Start of sigma within its range [0,1]
 inline constexpr const char *sigma_sigma = "sigma_sigma"; ///< Strength of sigma self-adaption
 } /* namespace ea_tunable */
+// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 

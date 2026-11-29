@@ -47,8 +47,7 @@ namespace Gem::Geneva::Genome {
  */
 individual_processing_result::individual_processing_result(const double raw_fitness)
   : raw_fitness_(raw_fitness)
-  , transformed_fitness_(raw_fitness_)
-  , transformed_fitness_set_(false) {
+  , transformed_fitness_(raw_fitness_) {
     /* nothing */
 }
 

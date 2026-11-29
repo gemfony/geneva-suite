@@ -293,7 +293,7 @@ void GAntColonyOptimization::seedInitialArchive() {
  * transparently (the archive is always ranked as a minimization).
  */
 ACOSolution GAntColonyOptimization::solutionFromSlot(std::size_t pos) {
-    auto &ind = (*this->at(pos));
+    const auto &ind = (*this->at(pos));
 
     ACOSolution sol;
     sol.parms = ind.internalFPValues(activityMode::ACTIVEONLY);
@@ -360,7 +360,7 @@ void GAntColonyOptimization::computeSelectionProbabilities() {
     else {
         // Degenerate fallback (should not happen for q,k > 0): uniform.
         const double uni = 1. / static_cast<double>(archive_size_);
-        std::fill(selection_probabilities_.begin(), selection_probabilities_.end(), uni);
+        std::ranges::fill(selection_probabilities_, uni);
     }
 }
 
@@ -511,7 +511,7 @@ std::tuple<double, double> GAntColonyOptimization::cycleLogic_() {
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
     for(std::size_t pos = 0; pos < n_eval; ++pos) {
-        auto &ind = (*this->at(pos));
+        const auto &ind = (*this->at(pos));
         if(isBetter(ind.transformed_fitness(0), std::get<G_TRANSFORMED_FITNESS>(best_fitness), m)) {
             best_fitness = ind.getFitnessTuple();
         }

@@ -52,6 +52,7 @@ namespace Gem::Geneva {
 /**
  * Indicates whether an individual should be maximized or minimized
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class maxMode : Gem::Common::ENUMBASETYPE {
     MINIMIZE = 0,
     MAXIMIZE = 1
@@ -90,6 +91,7 @@ constexpr std::size_t DEFMAXRETRIESUNTILVALID = 10;
 /**
  * Indicates whether only active, inactive or all parameters should be extracted
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class activityMode : Gem::Common::ENUMBASETYPE {
     ACTIVEONLY = 0 // Extract only active parameters
         ,
@@ -302,6 +304,7 @@ constexpr double DEFAULTQUALITYTHRESHOLD = 0.;
 /**
  * Selection of policy for validity-check combiner
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class validityCheckCombinerPolicy : Gem::Common::ENUMBASETYPE {
     MULTIPLYINVALID =
         0 // Multiplies all invalid checks (i.e. return values > 1) or returns 0, if all checks are valid
@@ -313,6 +316,7 @@ enum class validityCheckCombinerPolicy : Gem::Common::ENUMBASETYPE {
 /**
  * Selection of policy for evaluation
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class evaluationPolicy : Gem::Common::ENUMBASETYPE {
     USESIMPLEEVALUATION = 0 // Run evaluation function even for invalid parameter sets
         ,
@@ -334,6 +338,7 @@ enum class evaluationPolicy : Gem::Common::ENUMBASETYPE {
  * - RANDOMDUPLICATIONSCHEME chooses the parents to be replicated randomly from all parents
  * - VALUEDUPLICATIONSCHEME prefers parents with a higher fitness
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class duplicationScheme : Gem::Common::ENUMBASETYPE {
     DEFAULTDUPLICATIONSCHEME = 0,
     RANDOMDUPLICATIONSCHEME = 1,
@@ -345,6 +350,7 @@ enum class duplicationScheme : Gem::Common::ENUMBASETYPE {
 /**
  * The info function can be called in these three modes
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class infoMode : Gem::Common::ENUMBASETYPE {
     INFOINIT = 0,
     INFOPROCESSING = 1,
@@ -359,6 +365,7 @@ enum class infoMode : Gem::Common::ENUMBASETYPE {
  * MUNU1PRETAIN_SINGLEEVAL means that the best parent of the last generation will also become a new parent
  * (unless a better child was found). All other parents are selected from children only.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class sortingMode : Gem::Common::ENUMBASETYPE {
     MUPLUSNU_SINGLEEVAL = 0,
     MUCOMMANU_SINGLEEVAL = 1,
@@ -388,6 +395,7 @@ constexpr std::uint32_t DEFAULTADAPTIONTHRESHOLD =
 /******************************************************************************/
 // Adaption modes
 
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class adaptionMode : Gem::Common::ENUMBASETYPE {
     ALWAYS = 0,
     WITHPROBABILITY = 1,
@@ -412,6 +420,7 @@ constexpr std::size_t DEFAULTNNEIGHBORHOODMEMBERS =
 /**
  * Specifies different update rules in swarms
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class updateRule : Gem::Common::ENUMBASETYPE {
     SWARM_UPDATERULE_LINEAR = 0,
     SWARM_UPDATERULE_CLASSIC = 1,

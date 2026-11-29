@@ -84,7 +84,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * (evaluatePopulationRange_) and clone_(). It derives through GOptimizationAlgorithmT so that the name it
  * states is the one it reports.
  */
-class GMetaEvolutionaryAlgorithm
+class GMetaEvolutionaryAlgorithm // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GMetaEvolutionaryAlgorithm, GEvolutionaryAlgorithm> {
 protected:
     /***************************************************************************/

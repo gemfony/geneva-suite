@@ -79,10 +79,10 @@ public:
     /**
 	  * The standard constructor
 	  *
-	  * @param configFile path object of a configuration file holding information about objects of type T
+	  * @param config_file path object of a configuration file holding information about objects of type T
 	  */
-    explicit GGenomeFactory(std::filesystem::path const &configFile)
-      : Gem::Common::GFactoryT<GGenome>(configFile) { /* nothing */
+    explicit GGenomeFactory(std::filesystem::path const &config_file)
+      : Gem::Common::GFactoryT<GGenome>(config_file) { /* nothing */
     }
 
     /***************************************************************************/

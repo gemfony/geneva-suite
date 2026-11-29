@@ -246,23 +246,23 @@ public:
      * @brief Adds n unbounded (Plain) double parameters sharing ONE adaption group; min/max set only the
      * random-init perimeter and Gauss step range, NOT a constraint (no fold).
      * @param n The number of parameters in the group.
-     * @param initMin The lower random-init / step-range bound (not a constraint).
-     * @param initMax The upper random-init / step-range bound (not a constraint).
+     * @param init_min The lower random-init / step-range bound (not a constraint).
+     * @param init_max The upper random-init / step-range bound (not a constraint).
      * @return A handle to the new group, for fluent tuning.
      */
-    ParamHandle<double> addDoublePlainGroup(std::size_t n, double initMin, double initMax) {
-        return addGrouped(layout_.d, dv_, n, initMin, initMax, /*fold=*/false);
+    ParamHandle<double> addDoublePlainGroup(std::size_t n, double init_min, double init_max) {
+        return addGrouped(layout_.d, dv_, n, init_min, init_max, /*fold=*/false);
     }
     /**
-     * @brief Adds n unbounded (Plain) double parameters, each its own adaption group of size 1; initMin/
-     * initMax set only the random-init perimeter and Gauss step range, NOT a constraint (no fold).
+     * @brief Adds n unbounded (Plain) double parameters, each its own adaption group of size 1; init_min/
+     * init_max set only the random-init perimeter and Gauss step range, NOT a constraint (no fold).
      * @param n The number of parameters (and the number of size-1 groups created).
-     * @param initMin The lower random-init / step-range bound (not a constraint).
-     * @param initMax The upper random-init / step-range bound (not a constraint).
+     * @param init_min The lower random-init / step-range bound (not a constraint).
+     * @param init_max The upper random-init / step-range bound (not a constraint).
      * @return A handle spanning all n new groups, for fluent tuning.
      */
-    ParamHandle<double> addDoublePlainArray(std::size_t n, double initMin, double initMax) {
-        return addArray(layout_.d, dv_, n, initMin, initMax, /*fold=*/false);
+    ParamHandle<double> addDoublePlainArray(std::size_t n, double init_min, double init_max) {
+        return addArray(layout_.d, dv_, n, init_min, init_max, /*fold=*/false);
     }
 
     // Convenience (§2.6): per-element start vectors (group size inferred from the vector) and random-init
@@ -281,15 +281,15 @@ public:
     }
     /**
      * @brief Adds an unbounded (Plain) double GROUP of size starts.size() from a per-element start vector;
-     * initMin/initMax set the init perimeter / Gauss step range (NOT a constraint, no fold).
+     * init_min/init_max set the init perimeter / Gauss step range (NOT a constraint, no fold).
      * @param starts Per-element start values; the group size is starts.size().
-     * @param initMin The lower random-init / step-range bound (not a constraint).
-     * @param initMax The upper random-init / step-range bound (not a constraint).
+     * @param init_min The lower random-init / step-range bound (not a constraint).
+     * @param init_max The upper random-init / step-range bound (not a constraint).
      * @return A handle to the new group, for fluent tuning.
      */
     ParamHandle<double>
-    addDoublePlainGroup(const std::vector<double> &starts, double initMin, double initMax) {
-        return addGroupedWithStarts(layout_.d, dv_, starts, initMin, initMax, /*fold=*/false);
+    addDoublePlainGroup(const std::vector<double> &starts, double init_min, double init_max) {
+        return addGroupedWithStarts(layout_.d, dv_, starts, init_min, init_max, /*fold=*/false);
     }
     /**
      * @brief Adds one constrained double, randomly initialized within [min, max) at setup. A convenience
@@ -302,14 +302,14 @@ public:
         return addOne(layout_.d, dv_, min, min, max, /*fold=*/true);
     }
     /**
-     * @brief Adds one unbounded (Plain) double with init perimeter [initMin, initMax), randomly
+     * @brief Adds one unbounded (Plain) double with init perimeter [init_min, init_max), randomly
      * initialized within it at setup; the value may later roam outside the perimeter (no hard bound).
-     * @param initMin The lower random-init / step-range bound (not a constraint).
-     * @param initMax The upper random-init / step-range bound (not a constraint).
+     * @param init_min The lower random-init / step-range bound (not a constraint).
+     * @param init_max The upper random-init / step-range bound (not a constraint).
      * @return A handle to the new group, for fluent tuning.
      */
-    ParamHandle<double> addDoublePlainRandom(double initMin, double initMax) {
-        return addOne(layout_.d, dv_, initMin, initMin, initMax, /*fold=*/false);
+    ParamHandle<double> addDoublePlainRandom(double init_min, double init_max) {
+        return addOne(layout_.d, dv_, init_min, init_min, init_max, /*fold=*/false);
     }
 
     /***************************************************************************/
@@ -376,14 +376,14 @@ public:
         return addOne(layout_.f, fv_, min, min, max, /*fold=*/true);
     }
     /**
-     * @brief Adds one unbounded (Plain) float with init perimeter [initMin, initMax), randomly
+     * @brief Adds one unbounded (Plain) float with init perimeter [init_min, init_max), randomly
      * initialized within it at setup; the value may later roam outside the perimeter (no hard bound).
-     * @param initMin The lower random-init / step-range bound (not a constraint).
-     * @param initMax The upper random-init / step-range bound (not a constraint).
+     * @param init_min The lower random-init / step-range bound (not a constraint).
+     * @param init_max The upper random-init / step-range bound (not a constraint).
      * @return A handle to the new group, for fluent tuning.
      */
-    ParamHandle<float> addFloatPlainRandom(float initMin, float initMax) {
-        return addOne(layout_.f, fv_, initMin, initMin, initMax, /*fold=*/false);
+    ParamHandle<float> addFloatPlainRandom(float init_min, float init_max) {
+        return addOne(layout_.f, fv_, init_min, init_min, init_max, /*fold=*/false);
     }
 
     /***************************************************************************/
@@ -441,7 +441,7 @@ public:
      * @return A handle to the new group, for fluent tuning.
      */
     ParamHandle<bool> addBool(bool init) {
-        return addOne(layout_.b, bvBool_, init, false, true, /*fold=*/false);
+        return addOne(layout_.b, bv_bool_, init, false, true, /*fold=*/false);
     }
     /**
      * @brief Adds n bool parameters sharing ONE adaption group (a collection).
@@ -449,7 +449,7 @@ public:
      * @return A handle to the new group, for fluent tuning.
      */
     ParamHandle<bool> addBoolGroup(std::size_t n) {
-        return addGrouped(layout_.b, bvBool_, n, false, true, /*fold=*/false);
+        return addGrouped(layout_.b, bv_bool_, n, false, true, /*fold=*/false);
     }
     /**
      * @brief Adds n bool parameters, each its own adaption group of size 1.
@@ -457,7 +457,7 @@ public:
      * @return A handle spanning all n new groups, for fluent tuning.
      */
     ParamHandle<bool> addBoolArray(std::size_t n) {
-        return addArray(layout_.b, bvBool_, n, false, true, /*fold=*/false);
+        return addArray(layout_.b, bv_bool_, n, false, true, /*fold=*/false);
     }
 
     /***************************************************************************/
@@ -471,8 +471,8 @@ public:
         g.dv = dv_;
         g.fv = fv_;
         g.iv = iv_;
-        g.bv.reserve(bvBool_.size());
-        for(bool const v : bvBool_) {
+        g.bv.reserve(bv_bool_.size());
+        for(bool const v : bv_bool_) {
             g.bv.push_back(v ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0));
         }
         g.layout = std::make_shared<const GGenomeLayout>(layout_);
@@ -641,7 +641,7 @@ private:
     std::vector<double> dv_;
     std::vector<float> fv_;
     std::vector<std::int32_t> iv_;
-    std::vector<bool> bvBool_;
+    std::vector<bool> bv_bool_;
 };
 
 /******************************************************************************/

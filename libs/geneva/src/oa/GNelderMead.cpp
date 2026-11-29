@@ -341,10 +341,9 @@ std::tuple<double, double> GNelderMead::cycleLogic_() {
     // actOnStalls_, which must not dirty individuals) because the whole population is
     // re-evaluated this iteration anyway.
     if(restart_threshold_ != 0 && afterFirstIteration() &&
-       getStallCounter() >= restart_threshold_ && (getStallCounter() % restart_threshold_ == 0)) {
-        if(this->restartSimplices()) {
-            trials_pending_ = false;
-        }
+       getStallCounter() >= restart_threshold_ && (getStallCounter() % restart_threshold_ == 0) &&
+       this->restartSimplices()) {
+        trials_pending_ = false;
     }
 
     if(afterFirstIteration() && trials_pending_) {
@@ -363,7 +362,7 @@ std::tuple<double, double> GNelderMead::cycleLogic_() {
     std::tuple<double, double> fitness_candidate =
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
-    auto m = this->at(0)->getMaxMode();
+    const auto m = this->at(0)->getMaxMode();
     for(std::size_t s = 0; s < n_simplices_; s++) {
         for(std::size_t v = 0; v <= n_fp_parms_first_; v++) {
             auto &ind = this->at(vertexPos(s, v));
@@ -519,7 +518,7 @@ void GNelderMead::applyNelderMeadDecision() {
         const double f_c = minOnly_transformed_fitness((*this->at(trialPos(s, NM_CONTRACT))));
         const double f_oc = minOnly_transformed_fitness((*this->at(trialPos(s, NM_OCONTRACT))));
 
-        auto accept_trial_into_worst = [&](std::size_t trial_slot) {
+        const auto accept_trial_into_worst = [&](std::size_t trial_slot) {
             this->at(vertexPos(s, w))->load(this->at(trialPos(s, trial_slot)));
             this->at(vertexPos(s, w))
                 ->getPersonalityTraits<GPositionPersonalityTraits>()

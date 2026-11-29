@@ -263,19 +263,17 @@ void GParameterPropertyParser::parse() {
             << "maximum of 1 is allowed" << '\n'
         );
     }
-    if(s_spec_vec_.size() ==
-       1) { // If we did find a "simple scan" entry, we will discard the other entries.
-        if(not d_spec_vec_.empty() || not f_spec_vec_.empty() || not i_spec_vec_.empty() ||
-           not b_spec_vec_.empty()) {
-            GEM_LOGGER << "You have specified both a simple-scan component and explicit" << '\n'
-                       << "scan-components. The explicit components will be discarded." << '\n'
-                       << GEM_WARNING;
+    // If we did find a "simple scan" entry, we will discard the other entries.
+    if(s_spec_vec_.size() == 1 && (not d_spec_vec_.empty() || not f_spec_vec_.empty() ||
+                                   not i_spec_vec_.empty() || not b_spec_vec_.empty())) {
+        GEM_LOGGER << "You have specified both a simple-scan component and explicit" << '\n'
+                   << "scan-components. The explicit components will be discarded." << '\n'
+                   << GEM_WARNING;
 
-            d_spec_vec_.clear();
-            f_spec_vec_.clear();
-            i_spec_vec_.clear();
-            b_spec_vec_.clear();
-        }
+        d_spec_vec_.clear();
+        f_spec_vec_.clear();
+        i_spec_vec_.clear();
+        b_spec_vec_.clear();
     }
 
     // Prevent further use of this function
@@ -295,13 +293,13 @@ std::vector<std::pair<char, std::string>> GParameterPropertyParser::tokenizeRaw(
     const std::string &s = raw_;
     std::size_t i = 0;
     const std::size_t n = s.size();
-    auto skipSep = [&]() {
+    const auto skip_sep = [&] {
         while(i < n &&
               (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' || s[i] == ',')) {
             ++i;
         }
     };
-    skipSep();
+    skip_sep();
     while(i < n) {
         const char type = s[i];
         if(type != 'd' && type != 'f' && type != 'i' && type != 'b' && type != 's') {
@@ -322,7 +320,7 @@ std::vector<std::pair<char, std::string>> GParameterPropertyParser::tokenizeRaw(
         }
         ++i; // consume ')'
         fragments.emplace_back(type, content);
-        skipSep();
+        skip_sep();
     }
 
     return fragments;
@@ -416,7 +414,7 @@ std::size_t GParameterPropertyParser::getNSimpleScanItems() const {
         " simple scan entries where at most 1 is allowed"
     );
 
-    return (s_spec_vec_.front()).nItems;
+    return s_spec_vec_.front().nItems;
 }
 
 /******************************************************************************/

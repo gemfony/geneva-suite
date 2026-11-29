@@ -48,6 +48,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * This class adds variables and functions to GPersonalityTraits that are specific
  * to swarm optimization.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class GSwarmAlgorithm_PersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::
         GReflectiveInterfaceT<GSwarmAlgorithm_PersonalityTraits, GPersonalityTraits> {

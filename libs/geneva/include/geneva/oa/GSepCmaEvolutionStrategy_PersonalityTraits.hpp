@@ -52,7 +52,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * selection rank (best == 0) and a pareto-front tag for the NSGA-II selection mode,
  * mirroring the informational tags the other algorithms' personalities carry.
  */
-// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions,readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class GSepCmaEvolutionStrategy_PersonalityTraits
   : public Gem::Common::
         GReflectiveInterfaceT<GSepCmaEvolutionStrategy_PersonalityTraits, GPersonalityTraits>

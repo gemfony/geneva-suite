@@ -511,7 +511,7 @@ TEST_CASE("GProcessingTimesLogger refuses histograms without bins", "[monitor][o
 namespace Gem::Geneva {
 struct GProgressPlotterTestAccess {
     template <typename fp_type>
-    static std::shared_ptr<detail::GLandscapePlotSink> &
+    static std::shared_ptr<Detail::GLandscapePlotSink> &
     landscapeSink(GProgressPlotterT<fp_type> &p) {
         return p.landscape_sink_;
     }
@@ -526,7 +526,7 @@ TEST_CASE(
     using Gem::Geneva::GProgressPlotterTestAccess;
     Gem::Geneva::GProgressPlotter source;
     GProgressPlotterTestAccess::landscapeSink(source) =
-        std::make_shared<Gem::Geneva::detail::GLandscapePlotSink>(
+        std::make_shared<Gem::Geneva::Detail::GLandscapePlotSink>(
             Gem::Dietrich::GDataLog("landscape", 1, 1),
             Gem::Dietrich::GDataLog::SeriesId{0}
         );

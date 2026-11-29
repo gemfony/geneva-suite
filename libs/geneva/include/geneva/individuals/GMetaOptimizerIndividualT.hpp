@@ -72,6 +72,7 @@ namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
 // Different types of optimization targets
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class metaOptimizationTarget : Gem::Common::ENUMBASETYPE {
     BESTFITNESS = 0,
     MINSOLVERCALLS = 1,
@@ -160,10 +161,6 @@ public:
      */
     GMetaOptimizerIndividualT()
       : Genome::GGenomeT<GMetaOptimizerIndividualT<ind_type>>()
-      , n_runs_per_optimization_(GMETAOPT_DEF_NRUNSPEROPT)
-      , fitness_target_(GMETAOPT_DEF_FITNESSTARGET)
-      , iteration_threshold_(GMETAOPT_DEF_ITERATIONTHRESHOLD)
-      , mo_target_(GMETAOPT_DEF_MOTARGET)
       , sub_ea_config_(GMETAOPT_DEF_SUBEACONFIG)
       , ind_factory_() { /* nothing */
     }
@@ -182,7 +179,7 @@ public:
             // meta-optimizer has no factory yet, so only a present one is cloned.
             cp.ind_factory_ ? Gem::Common::g_ptr_conversion<
                                   Gem::Common::GFactoryT<Genome::GGenome>,
-                                  typename ind_type::FACTORYTYPE>((cp.ind_factory_)->clone())
+                                  typename ind_type::FACTORYTYPE>(cp.ind_factory_->clone())
                             : std::shared_ptr<typename ind_type::FACTORYTYPE>()
         ) {
         Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
@@ -212,7 +209,7 @@ public:
      *
      * @return The path and name of the (sub-)EA configuration file
      */
-    std::string getSubEAConfig() const {
+    [[nodiscard]] std::string getSubEAConfig() const {
         return sub_ea_config_;
     }
 
@@ -237,7 +234,7 @@ public:
      *
      * @return The number of optimization runs per sub-optimization
      */
-    std::size_t getNRunsPerOptimization() const {
+    [[nodiscard]] std::size_t getNRunsPerOptimization() const {
         return n_runs_per_optimization_;
     }
 
@@ -257,7 +254,7 @@ public:
      *
      * @return The fitness target for each sub-optimization
      */
-    double getFitnessTarget() const {
+    [[nodiscard]] double getFitnessTarget() const {
         return fitness_target_;
     }
 
@@ -277,7 +274,7 @@ public:
      *
      * @return The maximum allowed number of iterations per sub-optimization
      */
-    std::uint32_t getIterationThreshold() const {
+    [[nodiscard]] std::uint32_t getIterationThreshold() const {
         return iteration_threshold_;
     }
 
@@ -302,7 +299,7 @@ public:
      *
      * @return The current meta-optimization target
      */
-    metaOptimizationTarget getMetaOptimizationTarget() const {
+    [[nodiscard]] metaOptimizationTarget getMetaOptimizationTarget() const {
         return mo_target_;
     }
 
@@ -312,7 +309,7 @@ public:
      *
      * @return The number of parents currently encoded in the genome
      */
-    std::size_t getNParents() const {
+    [[nodiscard]] std::size_t getNParents() const {
         return static_cast<std::size_t>(readTuned().at(OA::ea_tunable::n_parents));
     }
 
@@ -322,7 +319,7 @@ public:
      *
      * @return The number of children currently encoded in the genome
      */
-    std::size_t getNChildren() const {
+    [[nodiscard]] std::size_t getNChildren() const {
         return static_cast<std::size_t>(readTuned().at(OA::ea_tunable::n_children));
     }
 
@@ -332,7 +329,7 @@ public:
      *
      * @return The adaption probability derived from min_ad_prob and the ad_prob range/start percentage
      */
-    double getAdProb() const {
+    [[nodiscard]] double getAdProb() const {
         const auto v = readTuned();
         return v.at(OA::ea_tunable::min_ad_prob) +
                (v.at(OA::ea_tunable::ad_prob_start_pct) * v.at(OA::ea_tunable::ad_prob_range));
@@ -344,7 +341,7 @@ public:
      *
      * @return The lower sigma boundary currently encoded in the genome
      */
-    double getMinSigma() const {
+    [[nodiscard]] double getMinSigma() const {
         return readTuned().at(OA::ea_tunable::min_sigma);
     }
 
@@ -354,7 +351,7 @@ public:
      *
      * @return The sigma range currently encoded in the genome
      */
-    double getSigmaRange() const {
+    [[nodiscard]] double getSigmaRange() const {
         return readTuned().at(OA::ea_tunable::sigma_range);
     }
 
@@ -364,7 +361,7 @@ public:
      *
      * @return The sigma-sigma (sigma self-adaption strength) currently encoded in the genome
      */
-    double getSigmaSigma() const {
+    [[nodiscard]] double getSigmaSigma() const {
         return readTuned().at(OA::ea_tunable::sigma_sigma);
     }
 
@@ -418,7 +415,7 @@ public:
      *
      * @return A shared pointer to the populated OA-owned adaption config
      */
-    std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
         cfg->groupInt32(0).flip(1.);                             // n_parents
         cfg->groupInt32(1).intGauss(0.025, 0.2, 0.001, 0.5, 1.); // n_children
@@ -435,22 +432,22 @@ public:
      * @param with_fitness Whether the fitness line should be included in the output
      * @return A human-readable, multi-line description of this individual's parameters
      */
-    std::string print(bool with_fitness = true) const {
+    [[nodiscard]] std::string print(bool with_fitness = true) const {
         std::ostringstream result;
         // Retrieve the parameters from the flat genome by name (see readTuned()).
-        namespace n = OA::ea_tunable;
+        namespace Knob = OA::ea_tunable;
         const auto v = readTuned();
-        const auto npar = static_cast<std::int32_t>(v.at(n::n_parents));
-        const auto nch = static_cast<std::int32_t>(v.at(n::n_children));
-        const double amalgamation = v.at(n::amalgamation);
-        const double min_ad_prob = v.at(n::min_ad_prob);
-        const double ad_prob_range = v.at(n::ad_prob_range);
-        const double ad_prob_start_percentage = v.at(n::ad_prob_start_pct);
-        const double adapt_adprob = v.at(n::adapt_ad_prob);
-        const double minsigma = v.at(n::min_sigma);
-        const double sigmarange = v.at(n::sigma_range);
-        const double sigma_range_percentage = v.at(n::sigma_range_pct);
-        const double sigmasigma = v.at(n::sigma_sigma);
+        const auto npar = static_cast<std::int32_t>(v.at(Knob::n_parents));
+        const auto nch = static_cast<std::int32_t>(v.at(Knob::n_children));
+        const double amalgamation = v.at(Knob::amalgamation);
+        const double min_ad_prob = v.at(Knob::min_ad_prob);
+        const double ad_prob_range = v.at(Knob::ad_prob_range);
+        const double ad_prob_start_percentage = v.at(Knob::ad_prob_start_pct);
+        const double adapt_adprob = v.at(Knob::adapt_ad_prob);
+        const double minsigma = v.at(Knob::min_sigma);
+        const double sigmarange = v.at(Knob::sigma_range);
+        const double sigma_range_percentage = v.at(Knob::sigma_range_pct);
+        const double sigmasigma = v.at(Knob::sigma_sigma);
 
         // Stream the results
 
@@ -712,7 +709,7 @@ protected:
 
     std::vector<double> evaluate() override {
         // Retrieve the parameters from the flat genome by name (see readTuned()).
-        namespace n = OA::ea_tunable;
+        namespace Knob = OA::ea_tunable;
         const auto v = readTuned();
 
         // Check that we have been given a factory. This guard runs in release builds too: without it the
@@ -726,16 +723,16 @@ protected:
         }
 
         // Derive the sub-individuals' adaptor config from the meta-optimised knobs.
-        auto sub_adaption_config = buildSubAdaptionConfig(v);
+        const auto sub_adaption_config = buildSubAdaptionConfig(v);
 
         // Set up a population factory for serial execution
         OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea(sub_ea_config_);
 
         // Run the required number of optimizations
-        auto n_children = static_cast<std::uint32_t>(v.at(n::n_children));
-        auto n_parents = static_cast<std::uint32_t>(v.at(n::n_parents));
+        auto n_children = static_cast<std::uint32_t>(v.at(Knob::n_children));
+        auto n_parents = static_cast<std::uint32_t>(v.at(Knob::n_parents));
         std::uint32_t const pop_size = n_parents + n_children;
-        double const amalgamation_likelihood = v.at(n::amalgamation);
+        double const amalgamation_likelihood = v.at(Knob::amalgamation);
 
         SubRunMeasurements measurements;
 
@@ -769,21 +766,21 @@ protected:
      * @return An OA-owned single-Gauss adaption config for the sub-individuals
      */
     auto buildSubAdaptionConfig(const std::map<std::string, double> &v) {
-        namespace n = OA::ea_tunable;
-        double const min_sigma = v.at(n::min_sigma);
-        double const sigma_range = v.at(n::sigma_range);
+        namespace Knob = OA::ea_tunable;
+        double const min_sigma = v.at(Knob::min_sigma);
+        double const sigma_range = v.at(Knob::sigma_range);
         double const max_sigma = min_sigma + sigma_range;
-        double const sigma_range_percentage = v.at(n::sigma_range_pct);
+        double const sigma_range_percentage = v.at(Knob::sigma_range_pct);
         double const start_sigma = min_sigma + (sigma_range_percentage * sigma_range);
-        double const sigma_sigma = v.at(n::sigma_sigma);
+        double const sigma_sigma = v.at(Knob::sigma_sigma);
 
-        double const min_ad_prob = v.at(n::min_ad_prob);
-        double const ad_prob_range = v.at(n::ad_prob_range);
+        double const min_ad_prob = v.at(Knob::min_ad_prob);
+        double const ad_prob_range = v.at(Knob::ad_prob_range);
         double const max_ad_prob = min_ad_prob + ad_prob_range;
-        double const ad_prob_start_percentage = v.at(n::ad_prob_start_pct);
+        double const ad_prob_start_percentage = v.at(Knob::ad_prob_start_pct);
         double const start_ad_prob = min_ad_prob + (ad_prob_start_percentage * ad_prob_range);
 
-        double const adapt_ad_prob = v.at(n::adapt_ad_prob);
+        double const adapt_ad_prob = v.at(Knob::adapt_ad_prob);
 
         auto sub_adaption_config = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(
             dynamic_cast<const Genome::GGenome &>(*ind_factory_->get())
@@ -825,10 +822,11 @@ protected:
         if(metaOptimizationTarget::MINSOLVERCALLS == mo_target_) {
             evaluation = std::get<0>(sd);
         }
-        else if(metaOptimizationTarget::BESTFITNESS == mo_target_) {
-            evaluation = std::get<0>(best_mean);
-        }
-        else if(metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == mo_target_) {
+        else if(
+            metaOptimizationTarget::BESTFITNESS == mo_target_ ||
+            metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == mo_target_
+        ) {
+            // MC_MINSOLVER_BESTFITNESS adds the solver calls as its second criterion below
             evaluation = std::get<0>(best_mean);
         }
 
@@ -863,7 +861,7 @@ private:
      *
      * @return A map from each manifest knob name to its current value in the genome
      */
-    std::map<std::string, double> readTuned() const {
+    [[nodiscard]] std::map<std::string, double> readTuned() const {
         auto const iv = this->template parameterValues<std::int32_t>();
         auto const dv = this->template parameterValues<double>();
 
@@ -883,11 +881,13 @@ private:
 
     /***************************************************************************/
 
-    std::size_t
-        n_runs_per_optimization_; ///< The number of runs performed for each (sub-)optimization
-    double fitness_target_;       ///< The quality target to be reached by
-    std::uint32_t iteration_threshold_; ///< The maximum allowed number of iterations
-    metaOptimizationTarget mo_target_;  ///< The target used for the meta-optimization
+    std::size_t n_runs_per_optimization_ =
+        GMETAOPT_DEF_NRUNSPEROPT; ///< The number of runs performed for each (sub-)optimization
+    double fitness_target_ = GMETAOPT_DEF_FITNESSTARGET; ///< The quality target to be reached by
+    std::uint32_t iteration_threshold_ =
+        GMETAOPT_DEF_ITERATIONTHRESHOLD; ///< The maximum allowed number of iterations
+    metaOptimizationTarget mo_target_ =
+        GMETAOPT_DEF_MOTARGET; ///< The target used for the meta-optimization
     std::string
         sub_ea_config_; ///< Path and name of the configuration file needed for (sub-)evolutionary algorithms
 
@@ -939,12 +939,12 @@ inline void registerTunableOptions(
 
     for(std::size_t i = 0; i < manifest.size(); ++i) {
         OA::TunableParam const &knob = manifest[i];
-        auto add_option = [&gpb, &knob](
-                              std::string const &key,
-                              double default_value,
-                              double &value,
-                              std::string const &comment
-                          ) {
+        const auto add_option = [&gpb, &knob](
+                                    std::string const &key,
+                                    double default_value,
+                                    double &value,
+                                    std::string const &comment
+                                ) {
             if(knob.is_integer) {
                 gpb.registerFileParameter<std::int32_t>(
                     key,
@@ -1016,7 +1016,7 @@ public:
      *
      * @param config_file The name of the configuration file
      */
-    GMetaOptimizerIndividualFactoryT(std::filesystem::path const &config_file)
+    explicit GMetaOptimizerIndividualFactoryT(std::filesystem::path const &config_file)
       : Gem::Common::GFactoryT<Genome::GGenome>(config_file) { /* nothing */
     }
 
@@ -1217,8 +1217,7 @@ public:
     /**
      * The destructor
      */
-    ~GOptOptMonitorT() override { /* nothing */
-    }
+    ~GOptOptMonitorT() override = default;
 
     /***************************************************************************/
     /**
@@ -1266,6 +1265,7 @@ protected:
 
     /***************************************************************************/
     /** @brief Allow access to this classes compare_ function */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     friend void Gem::Common::compare_base_t<GOptOptMonitorT<ind_type>>(
         GOptOptMonitorT<ind_type> const &,
         GOptOptMonitorT<ind_type> const &,
@@ -1317,7 +1317,7 @@ private:
      * @return The name of this class
      */
     [[nodiscard]] std::string name_() const override {
-        return std::string("GOptOptMonitorT<>");
+        return {"GOptOptMonitorT<>"};
     }
 
     /***************************************************************************/
@@ -1349,11 +1349,8 @@ private:
 
         case Gem::Geneva::infoMode::INFOPROCESSING: {
             // The best individual is always in the first position with evolutionary algorithms
-            auto const *const ea = static_cast<OA::GEvolutionaryAlgorithm const *const>(
-                goa
-            ); // NOLINT(cppcoreguidelines-init-variables)
             std::shared_ptr<GMetaOptimizerIndividualT<ind_type>> const p =
-                ea->at(0)->clone<GMetaOptimizerIndividualT<ind_type>>();
+                goa->at(0)->clone<GMetaOptimizerIndividualT<ind_type>>();
             const double min_sigma = p->getMinSigma();
             const double sigma_range = p->getSigmaRange();
 

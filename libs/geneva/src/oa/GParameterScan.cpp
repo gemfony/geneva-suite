@@ -152,6 +152,7 @@ std::vector<float> fillWithData<float>(std::size_t n_steps, float lower, float u
         );
     }
 
+    result.reserve(n_steps);
     for(std::size_t i = 0; i < n_steps; i++) {
         result.push_back(
             lower + ((upper - lower) * static_cast<float>(i) / static_cast<float>(n_steps - 1))
@@ -182,6 +183,7 @@ std::vector<double> fillWithData<double>(std::size_t n_steps, double lower, doub
         );
     }
 
+    result.reserve(n_steps);
     for(std::size_t i = 0; i < n_steps; i++) {
         result.push_back(
             lower + ((upper - lower) * static_cast<double>(i) / static_cast<double>(n_steps - 1))
@@ -327,7 +329,7 @@ std::tuple<double, double> GParameterScan::cycleLogic_() {
     // Retrieve information about the best fitness found and disallow re-evaluation
     GParameterScan::iterator it;
     std::tuple<double, double> new_eval = std::make_tuple(0., 0.);
-    auto m =
+    const auto m =
         this->at(0)->getMaxMode(); // We assume that the maxMode is the same for all individuals
     for(it = this->begin(); it != this->end(); ++it) {
         checkThat((*it)->is_processed(), "individual ", it - this->begin(), " is not processed");
@@ -379,22 +381,22 @@ void GParameterScan::updateSelectedParameters() {
 
             // 1) For boolean data
             for(const auto &b_par : p_s->bParVec) {
-                this->addDataPoint<bool>(b_par, b_data);
+                GParameterScan::addDataPoint<bool>(b_par, b_data);
             }
 
             // 2) For std::int32_t data
             for(const auto &i_par : p_s->iParVec) {
-                this->addDataPoint<std::int32_t>(i_par, i_data);
+                GParameterScan::addDataPoint<std::int32_t>(i_par, i_data);
             }
 
             // 3) For float values
             for(const auto &f_par : p_s->fParVec) {
-                this->addDataPoint<float>(f_par, f_data);
+                GParameterScan::addDataPoint<float>(f_par, f_data);
             }
 
             // 4) For double values
             for(const auto &d_par : p_s->dParVec) {
-                this->addDataPoint<double>(d_par, d_data);
+                GParameterScan::addDataPoint<double>(d_par, d_data);
             }
 
             // A floating-point scan grid is generated over the CLOSED interval [lower, upper] the user
@@ -403,7 +405,7 @@ void GParameterScan::updateSelectedParameters() {
             // write would (correctly) reject it. Snap such an endpoint to the largest representable value
             // just inside the bound, so a "scan up to the boundary" samples the boundary instead of
             // throwing. Unbounded parameters report ±max() bounds, so they are left untouched.
-            auto snapHalfOpen = [](auto &data, const auto &l, const auto &u) {
+            const auto snap_half_open = [](auto &data, const auto &l, const auto &u) {
                 for(std::size_t k = 0; k < data.size(); ++k) {
                     if(data[k] >= u[k]) {
                         data[k] = std::nextafter(u[k], l[k]);
@@ -416,11 +418,11 @@ void GParameterScan::updateSelectedParameters() {
             std::vector<double> d_lo;
             std::vector<double> d_hi;
             ind.boundaries<double>(d_lo, d_hi);
-            snapHalfOpen(d_data, d_lo, d_hi);
+            snap_half_open(d_data, d_lo, d_hi);
             std::vector<float> f_lo;
             std::vector<float> f_hi;
             ind.boundaries<float>(f_lo, f_hi);
-            snapHalfOpen(f_data, f_lo, f_hi);
+            snap_half_open(f_data, f_lo, f_hi);
 
             // Copy the data back into the individual
             ind.assignValueVector<bool>(b_data);
@@ -516,14 +518,18 @@ void GParameterScan::randomInitPopulation() {
  * @brief Resets all parameter objects (booleans, integers, floats and doubles) to their start position.
  */
 void GParameterScan::resetParameterObjects() {
-    for(auto &p : b_cnt_)
+    for(const auto &p : b_cnt_) {
         p->resetPosition();
-    for(auto &p : int32_cnt_)
+    }
+    for(const auto &p : int32_cnt_) {
         p->resetPosition();
-    for(auto &p : f_cnt_)
+    }
+    for(const auto &p : f_cnt_) {
         p->resetPosition();
-    for(auto &p : d_cnt_)
+    }
+    for(const auto &p : d_cnt_) {
         p->resetPosition();
+    }
     // simple_scan_items_ is NOT reset here: it is set by the user via setNSimpleScans()
     // and must survive across resetParameterObjects() calls within a single optimize() run.
 }
@@ -539,8 +545,8 @@ std::shared_ptr<parSet> GParameterScan::getParameterSet() {
     // Create a new parSet object
     auto result = std::make_shared<parSet>();
 
-    auto append = [this](const auto &scan_par_cnt, auto &target_vec) {
-        using single_t = typename std::remove_reference_t<decltype(target_vec)>::value_type;
+    const auto append = [this](const auto &scan_par_cnt, auto &target_vec) {
+        using single_t = std::remove_reference_t<decltype(target_vec)>::value_type;
         for(const auto &scan_par : scan_par_cnt) {
             target_vec.push_back(
                 single_t{
@@ -658,7 +664,7 @@ void GParameterScan::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) 
     gpb.registerFileParameter<std::string>(
         "parameter_options",
         std::string("d(0, -10., 10., 100), d(1, -10., 10., 100)"),
-        [this](std::string par_specs) { this->setParameterSpecs(std::move(par_specs)); }
+        [this](const std::string &par_specs) { this->setParameterSpecs(par_specs); }
     ) << "Specification of the parameters to be used in the parameter scan"
       << '\n';
 
@@ -750,7 +756,7 @@ void GParameterScan::setParameterSpecs(const std::string &par_str) {
             t_d = ppp.getIterators<double>();
 
         auto d_cit = std::get<0>(t_d);
-        auto d_end = std::get<1>(t_d);
+        const auto d_end = std::get<1>(t_d);
         for(; d_cit != d_end;
             ++d_cit) { // Note: d_cit is already set to the begin of the double parameter arrays
             d_cnt_.push_back(std::make_shared<GDScanPar>(*d_cit, scan_randomly_));
@@ -763,7 +769,7 @@ void GParameterScan::setParameterSpecs(const std::string &par_str) {
             t_f = ppp.getIterators<float>();
 
         auto f_cit = std::get<0>(t_f);
-        auto f_end = std::get<1>(t_f);
+        const auto f_end = std::get<1>(t_f);
         for(; f_cit != f_end;
             ++f_cit) { // Note: f_cit is already set to the begin of the float parameter arrays
             f_cnt_.push_back(std::make_shared<GFScanPar>(*f_cit, scan_randomly_));
@@ -776,7 +782,7 @@ void GParameterScan::setParameterSpecs(const std::string &par_str) {
             t_i = ppp.getIterators<std::int32_t>();
 
         auto i_cit = std::get<0>(t_i);
-        auto i_end = std::get<1>(t_i);
+        const auto i_end = std::get<1>(t_i);
         for(; i_cit != i_end;
             ++i_cit) { // Note: i_cit is already set to the begin of the double parameter arrays
             int32_cnt_.push_back(std::make_shared<GInt32ScanPar>(*i_cit, scan_randomly_));
@@ -789,7 +795,7 @@ void GParameterScan::setParameterSpecs(const std::string &par_str) {
             t_b = ppp.getIterators<bool>();
 
         auto b_cit = std::get<0>(t_b);
-        auto b_end = std::get<1>(t_b);
+        const auto b_end = std::get<1>(t_b);
         for(; b_cit != b_end;
             ++b_cit) { // Note: b_cit is already set to the begin of the double parameter arrays
             b_cnt_.push_back(std::make_shared<GBScanPar>(*b_cit, scan_randomly_));
@@ -952,7 +958,7 @@ std::shared_ptr<GPersonalityTraits> GParameterScan::getPersonalityTraits_() cons
  */
 void GParameterScan::adjustPopulation_() {
     // Check how many individuals we already have
-    std::size_t n_start = this->size();
+    const std::size_t n_start = this->size();
 
     // Do some error checking ...
 
@@ -968,7 +974,6 @@ void GParameterScan::adjustPopulation_() {
     // individuals will be discarded.
     if(n_start > 1) {
         this->resize(1);
-        n_start = 1;
     }
 
     // Check that we have a valid default population size

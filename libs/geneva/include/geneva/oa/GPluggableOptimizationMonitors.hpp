@@ -125,7 +125,7 @@ private:
      */
     void informationFunction_(
         infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
+        OA::GOptimizationAlgorithmBase const *goa
     ) override;
 };
 //! [monitors:custom-decl]
@@ -208,8 +208,7 @@ private:
     /**
      * @brief Declares the stream at the first INFOINIT and records the bests at INFOPROCESSING
      */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override;
+    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
 
     /************************************************************************/
 
@@ -301,8 +300,7 @@ private:
     /**
      * @brief Aggregates the work of all registered pluggable monitors
      */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override;
+    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
 
     std::vector<std::shared_ptr<OA::GBasePluggableOM>>
         pluggable_monitors_; ///< The collection of monitors
@@ -312,7 +310,7 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 
-namespace detail {
+namespace Detail {
 
 /******************************************************************************/
 /**
@@ -357,7 +355,7 @@ private:
     std::vector<std::array<double, 3>> grid_; ///< The latest grid
 };
 
-} /* namespace detail */
+} /* namespace Detail */
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -652,7 +650,7 @@ public:
 	  * @param canvas_dimensions A tuple holding the canvas dimensions in x- and y-direction
 	  */
     void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t> canvas_dimensions) {
-        canvas_dimensions_ = canvas_dimensions;
+        canvas_dimensions_ = std::move(canvas_dimensions);
     }
 
     /***************************************************************************/
@@ -895,7 +893,7 @@ private:
                 points.floor_shadow = true;
                 layout.overlaySeries(map_id, points);
                 landscape_sink_ =
-                    std::make_shared<detail::GLandscapePlotSink>(std::move(layout), map_id);
+                    std::make_shared<Detail::GLandscapePlotSink>(std::move(layout), map_id);
                 plot = landscape_sink_;
             }
         } break;
@@ -1048,7 +1046,7 @@ private:
     /// transient: the stream, declared at the first INFOINIT; a copy has none
     OA::GMonitorStream stream_;
     /// transient: the plot sink that draws the landscape, if one is asked for; a copy has none
-    std::shared_ptr<detail::GLandscapePlotSink> landscape_sink_;
+    std::shared_ptr<Detail::GLandscapePlotSink> landscape_sink_;
 };
 
 /******************************************************************************/
@@ -1192,8 +1190,7 @@ private:
     /**
      * @brief Declares the stream at the first INFOINIT and records the population
      */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override;
+    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
 
     /**
      * @brief Declares the stream, its parameter columns taken from the first individual
@@ -1330,8 +1327,7 @@ private:
      * @brief Declares the stream and its plot at the first INFOINIT and records the numbers of
      * adaptions at INFOPROCESSING
      */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override;
+    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
 
     std::string stream_name_ = "n_adaptions"; ///< The name of the stream
 
@@ -1515,7 +1511,7 @@ public:
 	  * @param canvas_dimensions A tuple holding the canvas dimensions in x- and y-direction
 	  */
     void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t> canvas_dimensions) {
-        canvas_dimensions_ = canvas_dimensions;
+        canvas_dimensions_ = std::move(canvas_dimensions);
     }
 
     /***************************************************************************/
@@ -1815,8 +1811,7 @@ private:
      * @brief Declares the stream and its plot at the first INFOINIT and records the times at
      * INFOPROCESSING
      */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override;
+    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
 
     /************************************************************************/
 

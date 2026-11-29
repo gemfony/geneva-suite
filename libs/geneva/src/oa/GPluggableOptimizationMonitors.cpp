@@ -571,11 +571,14 @@ void GAllSolutionFileLogger::recordPopulation_(OA::GOptimizationAlgorithmBase co
         }
         const bool processed = ind->is_processed();
         for(std::size_t i = 0; i < ind->getNStoredResults(); ++i) {
-            row.emplace_back(
-                not processed      ? std::numeric_limits<double>::quiet_NaN()
-                : use_raw_fitness_ ? ind->raw_fitness(i)
-                                   : ind->transformed_fitness(i)
-            );
+            if(not processed) {
+                row.emplace_back(std::numeric_limits<double>::quiet_NaN());
+            }
+            else {
+                row.emplace_back(
+                    use_raw_fitness_ ? ind->raw_fitness(i) : ind->transformed_fitness(i)
+                );
+            }
         }
         if(show_validity_ && not fitness_only_) {
             row.emplace_back(processed && ind->isValid());
@@ -639,7 +642,7 @@ bool GNAdpationsLogger::getMonitorBestOnly() const {
 void GNAdpationsLogger::setCanvasDimensions(
     std::tuple<std::uint32_t, std::uint32_t> canvas_dimensions
 ) {
-    canvas_dimensions_ = canvas_dimensions;
+    canvas_dimensions_ = std::move(canvas_dimensions);
 }
 
 /******************************************************************************/
@@ -816,7 +819,7 @@ std::string GProcessingTimesLogger::getStreamName() const {
 void GProcessingTimesLogger::setCanvasDimensions(
     std::tuple<std::uint32_t, std::uint32_t> canvas_dimensions
 ) {
-    canvas_dimensions_ = canvas_dimensions;
+    canvas_dimensions_ = std::move(canvas_dimensions);
 }
 
 /******************************************************************************/
@@ -899,6 +902,7 @@ std::size_t GProcessingTimesLogger::getNBinsY() const {
  * @param im The stage of the information cycle (INFOINIT, INFOPROCESSING or INFOEND)
  * @param goa A pointer to the optimization algorithm calling this function
  */
+// NOLINTNEXTLINE(readability-function-size) -- one switch over the stages; INFOINIT declares the columns and the eight plots of the stream in one place
 void GProcessingTimesLogger::informationFunction_(
     infoMode im,
     OA::GOptimizationAlgorithmBase const *const goa
@@ -915,10 +919,10 @@ void GProcessingTimesLogger::informationFunction_(
                 const char *label;
             };
             static constexpr std::array<Time, 4> TIMES{
-                {{"pre", "Pre-processing time [s]"},
-                 {"main", "Main processing time [s]"},
-                 {"post", "Post-processing time [s]"},
-                 {"total", "Overall processing time [s]"}}
+                {{.column = "pre", .label = "Pre-processing time [s]"},
+                 {.column = "main", .label = "Main processing time [s]"},
+                 {.column = "post", .label = "Post-processing time [s]"},
+                 {.column = "total", .label = "Overall processing time [s]"}}
             };
             std::vector<Gem::Common::Record::GColumn> columns;
             columns.push_back({.name = "individual", .type = columnType::UNSIGNED});

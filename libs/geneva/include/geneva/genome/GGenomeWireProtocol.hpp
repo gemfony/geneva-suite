@@ -60,6 +60,7 @@ namespace Gem::Geneva::Genome {
  * - `evaluated_and_modified`: worker -> server, the whole individual, whose genome the worker
  *   changed.
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 //! [courtier-geneva-commands#1]
 enum class geneva_command : std::uint32_t {
     evaluate = 0,              ///< server -> worker: evaluate this
@@ -67,6 +68,7 @@ enum class geneva_command : std::uint32_t {
     evaluated_and_modified = 2 ///< worker -> server: the whole individual
 };
 //! [courtier-geneva-commands#1]
+// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 /**

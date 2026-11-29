@@ -103,10 +103,9 @@ double profileMin(
         return f; // single parameter: nothing to minimise over
     }
 
-    const GLineSearch line_search;
     const GLineSearchOptions ls_opts;
-    constexpr std::size_t max_inner = 100;
-    for(std::size_t it = 0; it < max_inner; ++it) {
+    constexpr std::size_t MAX_INNER = 100;
+    for(std::size_t it = 0; it < MAX_INNER; ++it) {
         // Central finite-difference gradient over the FREE parameters (the jfix component stays 0).
         std::vector<std::vector<double>> pts;
         std::vector<std::size_t> idx;
@@ -135,7 +134,7 @@ double profileMin(
         if(gnorm2 <= 1.e-18) {
             break; // already at the free minimum
         }
-        const GLineSearchResult r = line_search.search(eval_fn, x, dir, f, -gnorm2, ls_opts);
+        const GLineSearchResult r = GLineSearch::search(eval_fn, x, dir, f, -gnorm2, ls_opts);
         n_evals += r.n_evaluations;
         if(not r.success || r.f_new >= f) {
             break; // no further progress
@@ -160,7 +159,7 @@ double profileMin(
  *  must treat nullopt as "no reliable MINOS bound on this side" and must NOT mark the result valid.
  */
 template <typename G>
-std::optional<double> minosBound(G &&g, double x0, double sigma_step) {
+std::optional<double> minosBound(const G &g, double x0, double sigma_step) {
     double a = x0; // g(a) < 0 (the minimum lies below target)
     double b = x0 + sigma_step;
     double gb = g(b);
@@ -514,7 +513,7 @@ void GHesseError::computeMinos(
             all_ok = false; // a flat direction we could not even attempt -> result not fully valid
             continue;       // no curvature / flat direction -> cannot bracket
         }
-        auto gdev = [&](double xj) {
+        const auto gdev = [&](double xj) {
             return profileMin(eval_fn, x_min, j, xj, step_sizes, result.n_evaluations) - target;
         };
         any = true;

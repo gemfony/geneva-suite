@@ -138,6 +138,7 @@ public:
             );
         }
 
+        best_individuals.reserve(best_base_individuals.size());
         for(auto &ind_ptr : best_base_individuals) {
             best_individuals.push_back(
                 castBest_<individual_type>(std::move(ind_ptr), "getBestGlobalIndividuals")
@@ -201,6 +202,7 @@ public:
             );
         }
 
+        best_individuals.reserve(best_base_individuals.size());
         for(auto &ind_ptr : best_base_individuals) {
             best_individuals.push_back(
                 castBest_<individual_type>(std::move(ind_ptr), "getBestIterationIndividuals")
@@ -296,7 +298,7 @@ private:
     static std::unique_ptr<individual_type>
     castBest_(std::unique_ptr<Genome::GGenome> ind_ptr, std::string_view accessor) {
         if(auto *converted = dynamic_cast<individual_type *>(ind_ptr.get()); converted != nullptr) {
-            ind_ptr.release(); // ownership passes to the converted pointer
+            std::ignore = ind_ptr.release(); // ownership passes to the converted pointer
             return std::unique_ptr<individual_type>(converted);
         }
         throw Gem::Common::gem_exception(

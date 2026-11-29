@@ -169,63 +169,105 @@ GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
 /******************************************************************************/
 
 std::vector<TunableParam> GType::tunableManifest() {
-    namespace n = ea_tunable;
+    namespace Knob = ea_tunable;
     // The keys of amalgamation and of the two start positions predate the knobs' names
     return {
-        {n::n_parents, true, 1., 1., 6., "number of parents", "", false},
-        {n::n_children, true, 100., 5., 250., "number of children", "", false},
-        {n::amalgamation,
-         false,
-         0.,
-         0.,
-         1.,
-         "likelihood that a child is created by cross-over",
-         "amalgamation_lklh",
-         false},
-        {n::min_ad_prob, false, 0., 0., 0.1, "lower bound of the adaption probability", "", false},
-        {n::ad_prob_range,
-         false,
-         0.9,
-         0.1,
-         0.9,
-         "range of the adaption probability above its lower bound",
-         "",
-         false},
-        {n::ad_prob_start_pct,
-         false,
-         1.,
-         0.,
-         1.,
-         "start of the adaption probability within its range",
-         "ad_prob_start_percentage",
-         true},
-        {n::adapt_ad_prob,
-         false,
-         0.1,
-         0.,
-         1.,
-         "strength of the adaption probability's self-adaption",
-         "",
-         false},
-        {n::min_sigma, false, 0.001, 0.001, 0.09999, "lower bound of sigma", "", false},
-        {n::sigma_range, false, 0.2, 0.1, 0.9, "range of sigma above its lower bound", "", false},
-        {n::sigma_range_pct,
-         false,
-         1.,
-         0.,
-         1.,
-         "start of sigma within its range",
-         "sigma_range_percentage",
-         true},
-        {n::sigma_sigma, false, 0.1, 0., 1., "strength of sigma's self-adaption", "", false}
+        {.name = Knob::n_parents,
+         .is_integer = true,
+         .init = 1.,
+         .lower = 1.,
+         .upper = 6.,
+         .description = "number of parents",
+         .config_key = "",
+         .fixed_range = false},
+        {.name = Knob::n_children,
+         .is_integer = true,
+         .init = 100.,
+         .lower = 5.,
+         .upper = 250.,
+         .description = "number of children",
+         .config_key = "",
+         .fixed_range = false},
+        {.name = Knob::amalgamation,
+         .is_integer = false,
+         .init = 0.,
+         .lower = 0.,
+         .upper = 1.,
+         .description = "likelihood that a child is created by cross-over",
+         .config_key = "amalgamation_lklh",
+         .fixed_range = false},
+        {.name = Knob::min_ad_prob,
+         .is_integer = false,
+         .init = 0.,
+         .lower = 0.,
+         .upper = 0.1,
+         .description = "lower bound of the adaption probability",
+         .config_key = "",
+         .fixed_range = false},
+        {.name = Knob::ad_prob_range,
+         .is_integer = false,
+         .init = 0.9,
+         .lower = 0.1,
+         .upper = 0.9,
+         .description = "range of the adaption probability above its lower bound",
+         .config_key = "",
+         .fixed_range = false},
+        {.name = Knob::ad_prob_start_pct,
+         .is_integer = false,
+         .init = 1.,
+         .lower = 0.,
+         .upper = 1.,
+         .description = "start of the adaption probability within its range",
+         .config_key = "ad_prob_start_percentage",
+         .fixed_range = true},
+        {.name = Knob::adapt_ad_prob,
+         .is_integer = false,
+         .init = 0.1,
+         .lower = 0.,
+         .upper = 1.,
+         .description = "strength of the adaption probability's self-adaption",
+         .config_key = "",
+         .fixed_range = false},
+        {.name = Knob::min_sigma,
+         .is_integer = false,
+         .init = 0.001,
+         .lower = 0.001,
+         .upper = 0.09999,
+         .description = "lower bound of sigma",
+         .config_key = "",
+         .fixed_range = false},
+        {.name = Knob::sigma_range,
+         .is_integer = false,
+         .init = 0.2,
+         .lower = 0.1,
+         .upper = 0.9,
+         .description = "range of sigma above its lower bound",
+         .config_key = "",
+         .fixed_range = false},
+        {.name = Knob::sigma_range_pct,
+         .is_integer = false,
+         .init = 1.,
+         .lower = 0.,
+         .upper = 1.,
+         .description = "start of sigma within its range",
+         .config_key = "sigma_range_percentage",
+         .fixed_range = true},
+        {.name = Knob::sigma_sigma,
+         .is_integer = false,
+         .init = 0.1,
+         .lower = 0.,
+         .upper = 1.,
+         .description = "strength of sigma's self-adaption",
+         .config_key = "",
+         .fixed_range = false}
     };
 }
 
 /******************************************************************************/
 
 void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) {
-    constexpr bool donotreplace = false;
-    constexpr bool replace = true;
+    constexpr bool DO_NOT_REPLACE = false;
+    constexpr bool REPLACE = true;
 
     checkThat(not this->empty(), "Tried to retrieve the best individuals of an empty population");
 
@@ -236,7 +278,7 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
         best_individuals.addClone(
             this->data_cnt_.begin(),
             this->data_cnt_.begin() + this->getNParents(),
-            donotreplace
+            DO_NOT_REPLACE
         );
         break;
 
@@ -246,7 +288,7 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
         // those over rather than cloning them a second time.
         std::vector<std::unique_ptr<Genome::GGenome>> pareto_inds;
         this->extractCurrentParetoIndividuals(pareto_inds);
-        best_individuals.add(std::move(pareto_inds), replace);
+        best_individuals.add(std::move(pareto_inds), REPLACE);
     } break;
     }
 }
@@ -255,7 +297,7 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
 
 void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) {
     // The archive describes this iteration only: its content is replaced, in every mode
-    constexpr bool replace = true;
+    constexpr bool REPLACE = true;
 
     checkThat(not this->empty(), "Tried to retrieve the best individuals of an empty population");
 
@@ -266,7 +308,7 @@ void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_
         best_individuals.addClone(
             this->data_cnt_.begin(),
             this->data_cnt_.begin() + this->getNParents(),
-            replace
+            REPLACE
         );
     } break;
 
@@ -275,7 +317,7 @@ void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_
         // See updateGlobalBestsPQ_(): the extracted individuals are already clones.
         std::vector<std::unique_ptr<Genome::GGenome>> pareto_inds;
         this->extractCurrentParetoIndividuals(pareto_inds);
-        best_individuals.add(std::move(pareto_inds), replace);
+        best_individuals.add(std::move(pareto_inds), REPLACE);
     } break;
     }
 }
@@ -379,7 +421,7 @@ void GType::evaluatePopulation_() {
         this->at(i)->setSubstitutable(i >= this->getNParents());
     }
 
-    auto status = this->evaluatePopulationRange_(std::get<0>(range), std::get<1>(range));
+    const auto status = this->evaluatePopulationRange_(std::get<0>(range), std::get<1>(range));
 
     // Only an evaluation outside courtier (the meta-EA's) can leave unusable individuals behind
     this->discardUnusableItems_(status);
@@ -502,7 +544,7 @@ void GType::initRunState_() {
  * run -- is pushed into every slot.
  */
 void GType::installStepController() {
-    auto cfg = this->adaption_config_;
+    const auto cfg = this->adaption_config_;
     if(not cfg) {
         return; // a non-adapting / non-flat individual: nothing to install
     }
@@ -597,7 +639,7 @@ void GType::driveGlobalSigmaController() {
     if(step_control_ != stepControl::ONE_FIFTH && step_control_ != stepControl::CSA) {
         return;
     }
-    auto cfg = this->adaption_config_;
+    const auto cfg = this->adaption_config_;
     if(not cfg || this->empty()) {
         return;
     }
@@ -613,9 +655,9 @@ void GType::driveGlobalSigmaController() {
         if(step_control_ == stepControl::ONE_FIFTH) {
             // Rechenberg 1/5 success rule: grow sigma while more than 1/5 of the offspring improve on
             // their parent, shrink it otherwise. A responsive damping lets sigma track the success rate.
-            constexpr double target = 1. / 5.;
-            constexpr double damping = 0.2;
-            global_sigma_ *= std::exp((p_success - target) / (1. + damping));
+            constexpr double TARGET = 1. / 5.;
+            constexpr double DAMPING = 0.2;
+            global_sigma_ *= std::exp((p_success - TARGET) / (1. + DAMPING));
         }
         else { // CSA (scalar success-rate path)
             // A scalar evolution path that accumulates the success-rate deviation from the 1/5 target.
@@ -625,8 +667,8 @@ void GType::driveGlobalSigmaController() {
             const double n = std::max<double>(1., static_cast<double>(controller_dim_));
             const double c_sigma =
                 1. / (1. + std::sqrt(n) / 4.); // O(1/sqrt(n)) time constant, floored
-            constexpr double target = 1. / 5.;
-            const double signal = (p_success - target) / (1. - target); // in [-0.25, +1]
+            constexpr double TARGET = 1. / 5.;
+            const double signal = (p_success - TARGET) / (1. - TARGET); // in [-0.25, +1]
             p_sigma_ = ((1. - c_sigma) * p_sigma_) + (std::sqrt(c_sigma * (2. - c_sigma)) * signal);
             global_sigma_ *= std::exp(0.3 * p_sigma_);
         }
@@ -668,7 +710,7 @@ void GType::recombine() {
        step_control_ != stepControl::SELF_ADAPT_SCALED) {
         return; // the global-sigma modes share one sigma already
     }
-    auto cfg = this->adaption_config_;
+    const auto cfg = this->adaption_config_;
     if(not cfg || this->empty()) {
         return;
     }
@@ -734,7 +776,7 @@ void GType::sortMunu1pretainMode() {
         (*(*(GOptimizationAlgorithmBase::data_cnt_.begin() + n_parents_)))
     );
     double const best_parent =
-        minOnly_transformed_fitness((*(*(GOptimizationAlgorithmBase::data_cnt_.begin()))));
+        minOnly_transformed_fitness((*(*GOptimizationAlgorithmBase::data_cnt_.begin())));
 
     if(best_child < best_parent) {
         std::swap_ranges(

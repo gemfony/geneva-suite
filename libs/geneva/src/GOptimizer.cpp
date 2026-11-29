@@ -67,7 +67,7 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
   : copy_best_individuals_only_(description.copyBestIndividualsOnly())
   , cp_file_(description.checkpointFile())
   , cl_algorithm_mnemonics_(description.algorithms()) {
-    if(auto individual = description.loadedIndividual()) {
+    if(const auto individual = description.loadedIndividual()) {
         this->claimContentCreator_(individual, individualSource::LOADED);
     }
 }
@@ -336,7 +336,7 @@ void GOptimizer::claimContentCreator_(
     const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr,
     individualSource source
 ) {
-    auto sourceStr = [](individualSource s) -> const char * {
+    const auto source_str = [](individualSource s) -> const char * {
         switch(s) {
         case individualSource::COMPILED_IN:
             return "compiled in (registerContentCreator)";
@@ -350,7 +350,7 @@ void GOptimizer::claimContentCreator_(
     if(not cc_ptr) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "Tried to register an empty content creator (source: " << sourceStr(source) << ")"
+            << "Tried to register an empty content creator (source: " << source_str(source) << ")"
             << '\n'
         );
     }
@@ -359,8 +359,8 @@ void GOptimizer::claimContentCreator_(
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "An optimization problem (individual) is already provided ("
-            << sourceStr(content_creator_source_) << ");" << '\n'
-            << "refusing to add another (" << sourceStr(source) << ")." << '\n'
+            << source_str(content_creator_source_) << ");" << '\n'
+            << "refusing to add another (" << source_str(source) << ")." << '\n'
             << "Exactly one individual may exist per process -- compile one in OR load one, not "
                "both, and"
             << '\n'

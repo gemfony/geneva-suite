@@ -319,7 +319,8 @@ private:
         custom_options_; ///< Any custom options that need to be provided to the external program
     std::string parameter_file_base_name_; ///< The name of the parameter file in the run directory
     std::string run_id_;                   ///< Identifies this run with a unique id
-    bool remove_exec_temporaries_; ///< Indicates whether the run directories should be removed
+    bool remove_exec_temporaries_ =
+        GEEI_DEF_REMOVETEMPORARIES; ///< Indicates whether the run directories should be removed
     std::chrono::seconds evaluation_time_limit_{GEEI_DEF_EVALUATIONTIMELIMIT}; ///< 0: none
 };
 

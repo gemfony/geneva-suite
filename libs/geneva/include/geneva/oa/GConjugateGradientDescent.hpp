@@ -61,6 +61,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * conjugate gradient (CG) variants differ in their choice of beta; LBFGS builds its quasi-Newton
  * direction with the two-loop recursion over the last m (s,y) pairs.
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 //! [algo-gd-gradient-method-enum]
 enum class gradientMethod : std::uint8_t {
     CONJUGATE_PR_PLUS = 0, ///< Polak-Ribiere+ nonlinear CG with restarts (the default)
@@ -71,11 +72,13 @@ enum class gradientMethod : std::uint8_t {
     LBFGS = 5              ///< Limited-memory BFGS quasi-Newton (last m (s,y) pairs)
 };
 //! [algo-gd-gradient-method-enum]
+// NOLINTEND(readability-identifier-naming)
 
 /**
  * Selects whether (and how thoroughly) a MINUIT-style parameter-error estimate is computed at the
  * minimum once the descent has converged. Opt-in (off by default).
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class errorEstimationMode : std::uint8_t {
     NONE = 0, ///< No error estimate (the default)
     DIAGONAL =

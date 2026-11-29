@@ -51,6 +51,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * adaptive evolutionary algorithm ("ea"). It is a near-twin of GSepCmaEvolutionStrategy_PersonalityTraits
  * (same pareto-front tag), but derives from the parent/child traits.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class GEvolutionaryAlgorithm_PersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<
         GEvolutionaryAlgorithm_PersonalityTraits,

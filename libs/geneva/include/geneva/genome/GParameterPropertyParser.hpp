@@ -64,6 +64,7 @@ namespace Gem::Geneva::Genome {
  * @tparam par_type The parameter type described by this spec (e.g. float, double, std::int32_t or bool)
  */
 template <typename par_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class parPropSpec // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GCommonInterfaceT<parPropSpec<par_type>> {
     ///////////////////////////////////////////////////////////////////////
@@ -126,8 +127,11 @@ public:
     // Data ...
 
     std::size_t index = 0; ///< The position of the parameter in the value channel of its type
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     par_type lowerBoundary = par_type(0); ///< The lower boundary for the parameter scan
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     par_type upperBoundary = par_type(1); ///< The upper boundary for the parameter scan
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::size_t nSteps =
         10; ///< The number of steps from the lower boundary to the upper boundary (or possibly the number of random values from this parameter range, depending on the scan mode and parameter type)
 
@@ -167,6 +171,7 @@ protected:
 
     /***************************************************************************/
     /** @brief Allow access to this classes compare_ function */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     friend void Gem::Common::compare_base_t<parPropSpec<par_type>>(
         parPropSpec<par_type> const &,
         parPropSpec<par_type> const &,
@@ -242,7 +247,9 @@ private:
  * parameter scans, where all variables are varied randomly. Currently the only
  * data component is the number of items to be scanned.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct simpleScanSpec {
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::size_t nItems;
 };
 
@@ -293,6 +300,8 @@ public:
     GParameterPropertyParser() = delete;
     /** @brief The standard constructor -- assignment of the "raw" parameter property string */
     explicit GParameterPropertyParser(const std::string &rw);
+    /** @brief The destructor */
+    ~GParameterPropertyParser() = default;
 
     /** @brief Retrieves the raw parameter description */
     [[nodiscard]] std::string getRawParameterDescription() const;
@@ -307,7 +316,7 @@ public:
 
 private:
     /** @brief Tokenizes raw_ into (type, content) fragments of the form type'('content')'. */
-    std::vector<std::pair<char, std::string>> tokenizeRaw() const;
+    [[nodiscard]] std::vector<std::pair<char, std::string>> tokenizeRaw() const;
     /** @brief Applies one parsed (type, content) fragment to the matching per-type spec vector. */
     void applyFragment(char type, std::string const &content);
     /** @brief applyFragment() 'b' branch: parse a boolean parameter-scan spec (bounds / nSteps). */
@@ -350,7 +359,7 @@ public:
             );
         }
 
-        const auto &vec = [this]() -> auto const & {
+        const auto &vec = [this] -> const auto & {
             if constexpr(std::is_same_v<par_type, double>) {
                 return d_spec_vec_;
             }

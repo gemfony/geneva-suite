@@ -92,6 +92,7 @@ using Gem::Geneva::Genome::GroupStructure;
  *                       path p_sigma). Per-group log-normal self-adaption is suppressed; the OA pushes
  *                       the global sigma into every group's state each generation. O(n) controller state.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class stepControl : std::uint8_t {
     SELF_ADAPT = 0,
     SELF_ADAPT_SCALED = 1,
@@ -232,7 +233,7 @@ public:
         adfp max_delta,
         adfp ad_prob,
         bool use_symmetric_sigmas = false,
-        adfp adapt_ad_prob = adfp(0),
+        adfp adapt_ad_prob = static_cast<adfp>(0),
         std::uint32_t adaption_threshold = 1,
         adaptionMode mode = adaptionMode::WITHPROBABILITY,
         adfp min_ad_prob = static_cast<adfp>(0),
@@ -972,7 +973,7 @@ public:
         const double c = learning_rate_c_;
         const double tau_global = c / std::sqrt(2. * static_cast<double>(n));
         const double tau_coord = c / std::sqrt(2. * std::sqrt(static_cast<double>(n)));
-        auto rescale = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
+        const auto rescale = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
             for(GroupSpec<T> &g : groups) {
                 const auto rate =
                     static_cast<adaption_fp_t<T>>(g.len == 1 ? tau_coord : tau_global);
@@ -998,7 +999,7 @@ public:
      * self-adapts σ on its own.
      */
     void suppressPerGroupSigmaSelfAdaption() {
-        auto zero = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
+        const auto zero = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
             for(GroupSpec<T> &g : groups) {
                 g.gauss.sigma_sigma = adaption_fp_t<T>(0);
                 g.bigauss.sigma_sigma1 = adaption_fp_t<T>(0);
@@ -1177,12 +1178,9 @@ private:
      */
     template <typename T>
     static bool noneWithLabel(const std::vector<GroupSpec<T>> &groups, std::int32_t id) {
-        for(const GroupSpec<T> &g : groups) {
-            if(g.label_id == id) {
-                return false;
-            }
-        }
-        return true;
+        return std::ranges::none_of(groups, [id](const GroupSpec<T> &g) {
+            return g.label_id == id;
+        });
     }
 
     /***************************************************************************/

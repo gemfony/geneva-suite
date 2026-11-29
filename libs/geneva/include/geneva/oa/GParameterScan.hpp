@@ -604,6 +604,7 @@ public:
  * @tparam T The parameter value type (bool, std::int32_t, float, double)
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct singleParameter {
     T value{};          ///< The parameter value to be written into the individual
     std::size_t pos{0}; ///< The parameter's position within its value channel
@@ -619,10 +620,15 @@ using singleDPar = singleParameter<double>;
 /**
  * This struct holds the entire data to be updated inside of an individual
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct parSet {
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::vector<singleBPar> bParVec;
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::vector<singleInt32Par> iParVec;
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::vector<singleFPar> fParVec;
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::vector<singleDPar> dParVec;
 };
 

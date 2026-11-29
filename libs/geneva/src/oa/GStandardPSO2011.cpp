@@ -56,8 +56,8 @@ using Gem::Geneva::activityMode;
 /******************************************************************************/
 /** The SPSO-2011 inertia / acceleration constants */
 namespace {
-const double SPSO_W = 1. / (2. * std::log(2.)); ///< inertia weight w = 1/(2 ln 2)
-const double SPSO_C = 0.5 + std::log(2.);       ///< acceleration c = 1/2 + ln 2
+const double SPSO_W = 1. / (2. * std::numbers::ln2); ///< inertia weight w = 1/(2 ln 2)
+const double SPSO_C = 0.5 + std::numbers::ln2;       ///< acceleration c = 1/2 + ln 2
 constexpr double SPSO_VMAX_FACTOR =
     0.2; ///< velocity clamp as a fraction of the normalized unit interval
 } // namespace
@@ -304,7 +304,7 @@ void GStandardPSO2011::evaluatePopulation_() {
  */
 void GStandardPSO2011::buildTopology() {
     for(auto &row : informs_) {
-        std::fill(row.begin(), row.end(), false);
+        std::ranges::fill(row, false);
     }
 
     for(std::size_t i = 0; i < swarm_size_; ++i) {
@@ -338,12 +338,11 @@ std::vector<double> GStandardPSO2011::localBest(std::size_t particle) const {
     bool found = false;
 
     for(std::size_t j = 0; j < swarm_size_; ++j) {
-        if(informs_[j][particle]) { // particle j informs 'particle'
-            if(not found || personal_best_fitness_[j] < best_fit) {
-                best = j;
-                best_fit = personal_best_fitness_[j];
-                found = true;
-            }
+        // particle j informs 'particle'
+        if(informs_[j][particle] && (not found || personal_best_fitness_[j] < best_fit)) {
+            best = j;
+            best_fit = personal_best_fitness_[j];
+            found = true;
         }
     }
 
@@ -368,28 +367,28 @@ void GStandardPSO2011::updatePositions() {
         // The particle is its own best informant iff its local best position equals its personal best.
         const bool p_is_local = (l == p);
 
-        // Build the center of gravity G.
-        std::vector<double> G(n_fp_parms_, 0.);
+        // Build the center of gravity G (g_center).
+        std::vector<double> g_center(n_fp_parms_, 0.);
         if(p_is_local) {
-            // 2-point center: G = (x + P) / 2, with P = x + c (p - x).
+            // 2-point center: G = (x + p') / 2, with p' = x + c (p - x) (p_prime).
             for(std::size_t d = 0; d < n_fp_parms_; ++d) {
-                const double P = x[d] + (SPSO_C * (p[d] - x[d]));
-                G[d] = 0.5 * (x[d] + P);
+                const double p_prime = x[d] + (SPSO_C * (p[d] - x[d]));
+                g_center[d] = 0.5 * (x[d] + p_prime);
             }
         }
         else {
-            // 3-point center: G = (x + P + L) / 3.
+            // 3-point center: G = (x + p' + l') / 3, with l' = x + c (l - x) (l_prime).
             for(std::size_t d = 0; d < n_fp_parms_; ++d) {
-                const double P = x[d] + (SPSO_C * (p[d] - x[d]));
-                const double L = x[d] + (SPSO_C * (l[d] - x[d]));
-                G[d] = (x[d] + P + L) / 3.;
+                const double p_prime = x[d] + (SPSO_C * (p[d] - x[d]));
+                const double l_prime = x[d] + (SPSO_C * (l[d] - x[d]));
+                g_center[d] = (x[d] + p_prime + l_prime) / 3.;
             }
         }
 
         // Radius of the sampling hypersphere: r = || G - x || .
         double r2 = 0.;
         for(std::size_t d = 0; d < n_fp_parms_; ++d) {
-            const double diff = G[d] - x[d];
+            const double diff = g_center[d] - x[d];
             r2 += diff * diff;
         }
         const double r = std::sqrt(r2);
@@ -414,12 +413,12 @@ void GStandardPSO2011::updatePositions() {
         std::vector<double> x_prime(n_fp_parms_, 0.);
         if(norm > 0. && r > 0.) {
             for(std::size_t d = 0; d < n_fp_parms_; ++d) {
-                x_prime[d] = G[d] + (r * radius_factor * (dir[d] / norm));
+                x_prime[d] = g_center[d] + (r * radius_factor * (dir[d] / norm));
             }
         }
         else {
             // Degenerate sphere (r == 0): the trial point collapses to G.
-            x_prime = G;
+            x_prime = g_center;
         }
 
         // Velocity and position update, with per-dimension velocity clamping (Vmax). Strict SPSO-2011
@@ -461,7 +460,7 @@ std::tuple<double, double> GStandardPSO2011::updateBests() {
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
     for(std::size_t i = 0; i < swarm_size_; ++i) {
-        auto &ind = (*this->at(i));
+        const auto &ind = (*this->at(i));
         const double fit = minOnly_transformed_fitness(ind);
 
         // Update the personal best (lower minimization fitness is always better).

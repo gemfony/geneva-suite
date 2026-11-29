@@ -194,7 +194,10 @@ void saveChannelLayout(archive_type &ar, const ChannelLayout<T> &c) {
     ); // const referent -> T deduces const; both backends save it
     if(compact) {
         // One representative value-set per group; per-value arrays + `active` are rebuilt on load.
-        std::vector<T> g_lower, g_upper, g_init_lower, g_init_upper;
+        std::vector<T> g_lower;
+        std::vector<T> g_upper;
+        std::vector<T> g_init_lower;
+        std::vector<T> g_init_upper;
         std::vector<std::uint8_t> g_fold;
         const std::size_t ng = c.groups.size();
         g_lower.reserve(ng);
@@ -240,7 +243,10 @@ void loadChannelLayout(archive_type &ar, ChannelLayout<T> &c) {
     archive_named(ar, "compact", compact);
     archive_named(ar, "groups", c.groups);
     if(compact) {
-        std::vector<T> g_lower, g_upper, g_init_lower, g_init_upper;
+        std::vector<T> g_lower;
+        std::vector<T> g_upper;
+        std::vector<T> g_init_lower;
+        std::vector<T> g_init_upper;
         std::vector<std::uint8_t> g_fold;
         archive_named(ar, "g_lower", g_lower);
         archive_named(ar, "g_upper", g_upper);

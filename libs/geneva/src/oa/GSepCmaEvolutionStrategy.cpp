@@ -186,7 +186,7 @@ void GSepCmaEvolutionStrategy::resetToOptimizationStart_() {
     n_ = 0;
     sigma_ = 0.;
     m_.clear();
-    C_.clear();
+    c_diag_.clear();
     p_sigma_.clear();
     p_c_.clear();
     state_initialized_ = false;
@@ -369,7 +369,7 @@ void GSepCmaEvolutionStrategy::init() {
         // per-parameter range scaling -- the physical scale is reapplied by the external transform).
         sigma_ = initial_sigma_;
 
-        C_.assign(n_, 1.); // unit diagonal covariance
+        c_diag_.assign(n_, 1.); // unit diagonal covariance
         p_sigma_.assign(n_, 0.);
         p_c_.assign(n_, 0.);
         state_initialized_ = true;
@@ -380,8 +380,8 @@ void GSepCmaEvolutionStrategy::init() {
         if(m_.size() != n_) {
             m_ = mean;
         }
-        if(C_.size() != n_) {
-            C_.assign(n_, 1.);
+        if(c_diag_.size() != n_) {
+            c_diag_.assign(n_, 1.);
         }
         if(p_sigma_.size() != n_) {
             p_sigma_.assign(n_, 0.);
@@ -425,7 +425,7 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
         }
         std::vector<double> x(n_);
         for(std::size_t i = 0; i < n_; ++i) {
-            x[i] = m_[i] + (sigma_ * std::sqrt(C_[i]) * z[i]);
+            x[i] = m_[i] + (sigma_ * std::sqrt(c_diag_[i]) * z[i]);
         }
 
         // Write the sampled values into the individual. A bounded coordinate that overshot its range is
@@ -457,18 +457,14 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
 
     const std::size_t sz = this->size();
     std::vector<std::size_t> idx(sz);
-    std::iota(idx.begin(), idx.end(), 0);
+    std::ranges::iota(idx, 0);
 
     const bool maximize = (this->at(0)->getMaxMode() == maxMode::MAXIMIZE);
-    std::stable_sort(
-        idx.begin(),
-        idx.end(),
-        [this, maximize](std::size_t a, std::size_t b) -> bool {
-            double const fa = this->at(a)->transformed_fitness();
-            double const fb = this->at(b)->transformed_fitness();
-            return maximize ? (fa > fb) : (fa < fb);
-        }
-    );
+    std::ranges::stable_sort(idx, [this, maximize](std::size_t a, std::size_t b) -> bool {
+        double const fa = this->at(a)->transformed_fitness();
+        double const fb = this->at(b)->transformed_fitness();
+        return maximize ? (fa > fb) : (fa < fb);
+    });
 
     return idx;
 }
@@ -533,7 +529,8 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
     const double cs_factor = std::sqrt(c_sigma_ * (2. - c_sigma_) * mu_eff_);
     double ps_norm_sq = 0.;
     for(std::size_t j = 0; j < n_; ++j) {
-        p_sigma_[j] = ((1. - c_sigma_) * p_sigma_[j]) + (cs_factor * (y_w[j] / std::sqrt(C_[j])));
+        p_sigma_[j] =
+            ((1. - c_sigma_) * p_sigma_[j]) + (cs_factor * (y_w[j] / std::sqrt(c_diag_[j])));
         ps_norm_sq += p_sigma_[j] * p_sigma_[j];
     }
     const double ps_norm = std::sqrt(ps_norm_sq);
@@ -569,11 +566,11 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
                 double const yj = (selected[i][j] - m_old[j]) / sigma_old;
                 rank_mu += w * yj * yj;
             }
-            C_[j] = ((1. - c_1_ - c_mu_) * C_[j]) +
-                    (c_1_ * (p_c_[j] * p_c_[j] + delta_hsig * C_[j])) + (c_mu_ * rank_mu);
+            c_diag_[j] = ((1. - c_1_ - c_mu_) * c_diag_[j]) +
+                         (c_1_ * (p_c_[j] * p_c_[j] + delta_hsig * c_diag_[j])) + (c_mu_ * rank_mu);
             // Numerical floor so sqrt(C) stays well-defined.
-            if(not(C_[j] > 1.e-300)) {
-                C_[j] = 1.e-300;
+            if(not(c_diag_[j] > 1.e-300)) {
+                c_diag_[j] = 1.e-300;
             }
         }
     }
