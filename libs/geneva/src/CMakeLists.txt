@@ -130,6 +130,13 @@ GENEVA_DECLARE_INDIVIDUAL(GMetaOptimizerIndividualT
 	MODE    compile
 	SOURCES individuals/GMetaOptimizerIndividualT.cpp)
 
+# GMetaOptimizerProgramIndividual is the umbrella of the meta-optimizer's process mode: every
+# sub-optimization is a run of a finished program. Like the in-process umbrella it is evaluated by
+# GMetaEvolutionaryAlgorithm only, so MODE compile: an object library, no module (yet).
+GENEVA_DECLARE_INDIVIDUAL(GMetaOptimizerProgramIndividual
+	MODE    compile
+	SOURCES individuals/GMetaOptimizerProgramIndividual.cpp)
+
 ADD_LIBRARY ( ${GENEVA_LIBNAME} SHARED ${OPTIMIZATIONSOURCES} )
 
 SET_TARGET_PROPERTIES(

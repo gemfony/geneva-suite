@@ -43,6 +43,7 @@ SET(LIBRARIES_TO_LINK
 		# The meta-optimizer and its umbrella individual are no longer in the geneva library; compiled in via
 		# their object libraries (the meta individual's instantiation needs GFunctionIndividual's symbols too).
 		GMetaOptimizerIndividualT-obj
+		GMetaOptimizerProgramIndividual-obj
 		GFunctionIndividual-obj)
 
 
@@ -100,6 +101,36 @@ FOREACH ( _mode IN ITEMS limit USR1 )
 	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}Restart-${_mode} PROPERTIES LABELS "geneva;example"
 		TIMEOUT 150 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME}Restart-${_mode} S )
+ENDFOREACH ()
+
+# The same in the process mode (--tuneProgram): every sub-optimization is a run of example
+# simple-optimizer with generated configuration files, a few iterations each (the budget grows
+# from 2 to at most 10), one run at a time. The tuning description names the program and its
+# materialized configuration in the build tree, so it is generated here.
+SET ( PROGRAM_MODE_CONFIG ${CMAKE_CURRENT_BINARY_DIR}/program-mode/config )
+FILE ( GENERATE OUTPUT ${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json CONTENT "{
+  \"program\": \"$<TARGET_FILE:GSimpleOptimizer>\",
+  \"base_config_directory\": \"$<TARGET_FILE_DIR:GSimpleOptimizer>/config\",
+  \"fixed\": { \"GEvolutionaryAlgorithm.json\":
+    { \"max_stall_iteration\": 0, \"cp_interval\": 0, \"report_iteration\": 1 } },
+  \"knobs\": [
+    { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"population/size\", \"type\": \"int\",
+      \"lower\": 6, \"upper\": 30, \"init\": 12 },
+    { \"file\": \"GFunctionIndividual.json\", \"key\": \"sigma1\", \"type\": \"double\",
+      \"lower\": 0.001, \"upper\": 0.5, \"init\": 0.025 } ],
+  \"budget\": { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"max_iteration\",
+    \"start\": 2, \"factor\": 1.5, \"cap\": 10 }
+}
+" )
+FOREACH ( _mode IN ITEMS limit USR1 )
+	ADD_TEST ( NAME ${EXECUTABLENAME}ProgramRestart-${_mode}
+		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh ${_mode} 3 +ea json
+			config/GEvolutionaryAlgorithm.json checkpoints ${PROGRAM_MODE_CONFIG}
+			-- $<TARGET_FILE:${EXECUTABLENAME}> --tuneProgram
+		WORKING_DIRECTORY ${META_RESTART_WORKDIR} )
+	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ProgramRestart-${_mode} PROPERTIES
+		LABELS "geneva;example" TIMEOUT 150 )
+	GEM_TEST_SIZE ( ${EXECUTABLENAME}ProgramRestart-${_mode} M )
 ENDFOREACH ()
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

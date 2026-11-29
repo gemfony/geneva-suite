@@ -31,6 +31,8 @@
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 // Standard headers
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -38,6 +40,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
+#include "common/GLogger.hpp"
 #include "common/GStopRequest.hpp"
 #include "geneva/genome/GGenome.hpp"
 
@@ -68,6 +71,18 @@ void throwSubRunInterrupted(std::string_view umbrella) {
 
 /******************************************************************************/
 /**
+ * The budget of a meta-iteration.
+ *
+ * @param meta_iteration The meta-iteration g
+ * @return min(cap, round(start * factor^g)), at least 1
+ */
+std::uint32_t GMetaBudget::iterations(std::uint32_t meta_iteration) const {
+    double const budget = std::round(start * std::pow(factor, static_cast<double>(meta_iteration)));
+    return static_cast<std::uint32_t>(std::clamp(budget, 1., static_cast<double>(cap)));
+}
+
+/******************************************************************************/
+/**
  * Takes over every setting of a configured evolutionary algorithm -- as the algorithm store produces
  * it from its configuration file and the --ea... options --, so that a meta-run is configured, limited
  * and checkpointed like any run of the EA. The EA's own load_() copies the settings of the EA and of
@@ -86,10 +101,18 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     // Build the orchestration pool on first use (transient run state; 0 threads means the hardware
     // threads assigned to the process). It is this meta-EA's OWN pool -- separate from the process-wide work consumer the
     // umbrella-individuals' sub-optimizations submit to -- which is what keeps the two tiers deadlock-free.
+    // An umbrella may limit the evaluations at once (GMetaUmbrellaI).
     if(not orchestration_pool_) {
+        unsigned int n_threads = n_orchestration_threads_;
+        auto const *umbrella =
+            start < end ? dynamic_cast<GMetaUmbrellaI const *>(this->at(start).get()) : nullptr;
+        if(umbrella != nullptr and umbrella->maxConcurrentEvaluations() > 0) {
+            auto const cap = static_cast<unsigned int>(umbrella->maxConcurrentEvaluations());
+            n_threads = n_threads == 0 ? cap : std::min(n_threads, cap);
+        }
         orchestration_pool_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(
             "meta:orchestration",
-            n_orchestration_threads_,
+            n_threads,
             Gem::Common::Concurrency::ThreadElasticity::Elastic
         );
     }
@@ -132,20 +155,22 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
  * One iteration of the EA. The population is kept before it; when the evaluation reports an
  * interruption (evaluatePopulationRange_()), the population returns to the kept state and the
  * iteration reports its best, so that the base loop checkpoints the state before the iteration and
- * ends on the stop request.
+ * ends on the stop request. The time of the iteration is kept for the look-ahead (customHalt_()).
  *
  * @return The best fitness of the iteration, or of the restored population
  * @throws gem_exception if the first iteration of a run was interrupted
  */
 std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
+    auto const started = std::chrono::steady_clock::now();
     std::vector<std::unique_ptr<Genome::GGenome>> before;
     before.reserve(this->size());
     for(auto const &ind : *this) {
         before.push_back(ind->clone());
     }
 
+    std::tuple<double, double> best;
     try {
-        return GEvolutionaryAlgorithm::cycleLogic_();
+        best = GEvolutionaryAlgorithm::cycleLogic_();
     }
     catch(GIterationInterrupted const &) {
         Gem::Common::checkThat(
@@ -157,8 +182,40 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
         for(auto &ind : before) {
             this->push_back(std::move(ind));
         }
-        return this->at(0)->getFitnessTuple();
+        best = this->at(0)->getFitnessTuple();
     }
+    last_iteration_ = std::chrono::steady_clock::now() - started;
+    job_time_ += last_iteration_;
+    return best;
+}
+
+/******************************************************************************/
+/**
+ * The look-ahead of max_duration: the run ends before a meta-iteration whose estimated end lies
+ * beyond it. The estimate is the time this job's meta-iterations took plus the last one's, scaled
+ * by the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the
+ * run once max_duration has passed, as for every algorithm.
+ *
+ * @return Whether the run ends
+ */
+bool GMetaEvolutionaryAlgorithm::customHalt_() const {
+    std::chrono::duration<double> const max_duration = this->getMaxTime();
+    std::uint32_t const next = this->getIteration();
+    if(max_duration.count() <= 0. or last_iteration_.count() <= 0. or next == 0 or this->empty()) {
+        return false;
+    }
+    double growth = 1.;
+    if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(this->at(0).get())) {
+        growth = umbrella->iterationCost(next) / umbrella->iterationCost(next - 1);
+    }
+    std::chrono::duration<double> const projected = job_time_ + last_iteration_ * growth;
+    if(projected <= max_duration) {
+        return false;
+    }
+    GEM_LOGGER << "The meta-iteration " << next << " would end after about " << projected.count()
+               << " s, beyond max_duration (" << max_duration.count() << " s)" << '\n'
+               << GEM_LOGGING;
+    return true;
 }
 
 /******************************************************************************/

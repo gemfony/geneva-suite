@@ -24,3 +24,21 @@ optimization yet.
 
 NOTE that this example can be computationally *very* expensive. 
 Finding good configuration options may well take a day or more.
+
+The meta level is the meta-EA built from the configured EA: config/GEvolutionaryAlgorithm.json
+and the --ea... options (--eaMaxIterations, ...) apply to it, and with cp_interval set a meta-run
+writes checkpoints and is resumed with --cp_file (without -a, which would replace the meta-EA by a
+plain EA). A stop request (SIGUSR1, SIGHUP) ends a meta-run after dropping the meta-iteration it
+interrupted; the final checkpoint holds the state before it.
+
+PROCESS MODE. With --tuneProgram every sub-optimization is a run of a finished program -- for
+example another Geneva program -- with configuration files generated for the candidate
+(GMetaOptimizerProgramIndividual). config/GMetaOptimizerProgramIndividual.json names the tuning
+description (tuning_file, by default config/GMetaOptimizerTuning.json) and sets the runs per
+candidate, the candidates evaluated at once (1 by default), a time limit per run and the directory
+of the runs. The tuning description names the program, its complete configuration files
+(base_config_directory), fixed overrides, the knobs searched and the budget, an iteration key that
+grows with the meta-iteration; the class comment of GMetaOptimizerProgramIndividual describes it.
+The program's GOptimizer.json gets record_best_fitness = true, and the best fitness its run records
+is the candidate's result. The tests of this example generate a tuning description for example
+simple-optimizer in the build tree (program-mode/config/GMetaOptimizerTuning.json).

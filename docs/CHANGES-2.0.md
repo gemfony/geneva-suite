@@ -1502,6 +1502,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   meta-iteration that a stop request interrupts is dropped as a whole (the checkpoint holds the
   state before it), and a sub-run cut short is not scored. The in-process umbrella's sub-EA stops
   as its own configuration file says; `iteration_threshold` only bounds its `max_iteration`.
+- **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
+  same name; example meta-optimizer with `--tuneProgram`) runs a finished program per
+  sub-optimization with configuration files generated from a tuning description, and reads the
+  best fitness its run records (`record_best_fitness`). Its keys in
+  `GMetaOptimizerProgramIndividual.json`: `tuning_file` (the tuning description),
+  `n_runs_per_optimization` (runs per candidate), `max_concurrent_runs` (candidates at once,
+  default 1), `sub_run_time_limit` (seconds per run, 0: none), `run_directory` (where the runs
+  take place). The meta-EA evaluates at most `max_concurrent_runs` umbrellas at once
+  (`GMetaUmbrellaI`), and with `max_duration` set it does not start a meta-iteration that would end
+  beyond it.
 - **A malformed JSON checkpoint or archive throws `Gem::Weft::weft_exception`** naming the path
   of the value in the document and the reason (text that is no JSON, a value of the wrong type, a
   missing key, an array of the wrong length, a number out of range, a malformed floating-point or

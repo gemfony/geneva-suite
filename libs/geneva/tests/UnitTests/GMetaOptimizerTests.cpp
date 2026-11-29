@@ -29,27 +29,33 @@
 
 /**
  * @file
- * @brief Tests of the meta-optimizer: the stop settings of the sub-EA's configuration file hold, and
- * a sub-run that a stop request cut short is not scored. A test that requests a stop is hidden
+ * @brief Tests of the meta-optimizer: the stop settings of the sub-EA's configuration file hold, a
+ * sub-run that a stop request cut short is not scored, and the process mode generates the
+ * configuration of its runs, gives every candidate of a meta-iteration the same budget, runs one
+ * program at a time and looks ahead at max_duration. A test that requests a stop is hidden
  * ([.meta-stop-...]) and runs in a process of its own (its CTest entry), as a stop request cannot be
  * cleared.
  */
 
+#include <chrono>
 #include <csignal>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GStopRequest.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/individuals/GMetaOptimizerIndividualT.hpp"
+#include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 
@@ -185,4 +191,153 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
         CHECK(not ind->has_errors());
     }
     CHECK(meta->at(0)->getFitnessTuple() == meta->getBestKnownPrimaryFitness());
+}
+
+/******************************************************************************/
+// The process mode: GMetaOptimizerProgramIndividual runs /bin/sh with a small script as its program
+
+namespace {
+
+/** @brief Records the budget of the run (config/B.json) as its best fitness, as a Geneva program
+ *  records its own; it also logs its start, with the budget, and its end to ../../runs.log */
+constexpr std::string_view BUDGET_AS_FITNESS =
+    R"(b=$(sed -n 's/.*"value": *\([0-9][0-9]*\).*/\1/p' config/B.json)
+echo "start $b" >> ../../runs.log
+mkdir -p records
+printf 'rank,global_best\n0,%s\n' "$b" > records/best_fitness.csv
+sleep 0.05
+echo end >> ../../runs.log
+)";
+
+/**
+ * @brief The factory of a process umbrella in @p dir: the program is sh with @p script, the base
+ * configuration holds GOptimizer.json, T.json (the knob @p knob_key, a double in [0, 1)) and B.json
+ * (the budget "iterations": start @p start, factor 2, cap 8); the runs take place in dir/runs
+ */
+std::unique_ptr<Individuals::GMetaOptimizerProgramIndividualFactory> programFactory(
+    fs::path const &dir,
+    std::string_view script,
+    std::string const &knob_key = "knob",
+    int start = 1
+) {
+    fs::create_directories(dir / "base");
+    writeFile(dir / "base" / "GOptimizer.json", R"({ "record_best_fitness": { "value": false } })");
+    writeFile(dir / "base" / "T.json", R"({ "knob": { "value": 0.5 } })");
+    writeFile(dir / "base" / "B.json", R"({ "iterations": { "value": 1 } })");
+    writeFile(dir / "target.sh", std::string(script));
+    writeFile(
+        dir / "tuning.json",
+        R"({ "program": "/bin/sh", "arguments": [")" + (dir / "target.sh").string() +
+            R"("], "base_config_directory": ")" + (dir / "base").string() +
+            R"(", "knobs": [ { "file": "T.json", "key": ")" + knob_key +
+            R"(", "type": "double", "lower": 0, "upper": 1, "init": 0.5 } ],
+            "budget": { "file": "B.json", "key": "iterations", "start": )" +
+            std::to_string(start) + R"(, "factor": 2, "cap": 8 } })"
+    );
+    writeFile(
+        dir / "GMetaOptimizerProgramIndividual.json",
+        R"({ "tuning_file": { "value": ")" + (dir / "tuning.json").string() +
+            R"(" }, "run_directory": { "value": ")" + (dir / "runs").string() + R"(" } })"
+    );
+    return std::make_unique<Individuals::GMetaOptimizerProgramIndividualFactory>(
+        dir / "GMetaOptimizerProgramIndividual.json"
+    );
+}
+
+/** @brief A meta-EA of four umbrellas from @p factory, two parents, comma selection */
+std::shared_ptr<OA::GMetaEvolutionaryAlgorithm>
+programMetaEA(Individuals::GMetaOptimizerProgramIndividualFactory &factory) {
+    auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    meta->setPopulationSizes(4, 2);
+    meta->setReportIteration(0);
+    meta->setSortingScheme(sortingMode::MUCOMMANU_SINGLEEVAL);
+    auto const umbrella = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
+    meta->push_back(umbrella->clone());
+    meta->setAdaptionConfig(factory.getAdaptionConfig(*umbrella));
+    return meta;
+}
+
+} // namespace
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer process mode: a knob the file does not hold is refused",
+    "[geneva][meta]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-unknown-key");
+    auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS, "no_such_key");
+    auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+    CHECK_THROWS_WITH(umbrella->configFiles(0), ContainsSubstring("\"no_such_key\""));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer process mode: every candidate of a meta-iteration gets its budget",
+    "[geneva][meta]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-budget");
+    auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
+    auto meta = programMetaEA(*factory);
+    meta->setMaxIteration(3);
+    meta->optimize();
+
+    // The budget of meta-iteration g is 2^g, for all its candidates: four runs with 1 (the parents
+    // are evaluated in the first iteration), then two children with 2 and two with 4. The runs did
+    // not overlap (max_concurrent_runs 1), and every run directory is gone.
+    std::vector<std::string> expected;
+    for(std::string const budget : {"1", "1", "1", "1", "2", "2", "4", "4"}) {
+        expected.push_back("start " + budget);
+        expected.emplace_back("end");
+    }
+    CHECK(Gem::Common::loadTextLinesFromFile(dir.path() / "runs.log") == expected);
+    CHECK(fs::is_empty(dir.path() / "runs"));
+    // The parents are the best candidates of the last meta-iteration (comma selection)
+    CHECK(meta->at(0)->raw_fitness(0) == 4.);
+    CHECK(meta->at(1)->raw_fitness(0) == 4.);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-EA: a meta-iteration that would end beyond max_duration does not start",
+    "[geneva][meta]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-look-ahead");
+    // A run of budget b takes b/10 s: 0.2 s in the first meta-iteration, twice that in the second
+    auto factory = programFactory(
+        dir.path(),
+        "sleep 0.$(sed -n 's/.*\"value\": *\\([0-9]*\\).*/\\1/p' config/B.json)\n" +
+            std::string(BUDGET_AS_FITNESS),
+        "knob",
+        2
+    );
+    auto meta = programMetaEA(*factory);
+    meta->setMaxIteration(10);
+    meta->setMaxTime(std::chrono::seconds(2));
+    meta->optimize();
+
+    // The first meta-iteration takes four runs of 0.2 s; the second would take about twice that
+    // again, which ends beyond 2 s by the look-ahead's estimate, so the run ends after the first.
+    // Without the look-ahead the second (0.8 s) and the third (1.6 s) would run.
+    CHECK(meta->getIteration() == 1);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer process mode: a run ended by a stop request is not scored",
+    "[.meta-stop-program]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-stop-program");
+    // The program asks for the stop itself, while it runs; the umbrella ends it at once
+    auto factory = programFactory(dir.path(), "kill -USR1 $PPID\nexec sleep 30\n");
+    auto umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+    Gem::Common::installStopHandlers();
+
+    auto const started = std::chrono::steady_clock::now();
+    CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("interrupted by a stop request"));
+    CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(20));
+    CHECK(umbrella->has_errors());
 }

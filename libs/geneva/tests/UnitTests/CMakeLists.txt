@@ -83,6 +83,7 @@ SET(LIBRARIES_TO_LINK
 		GDelayIndividual-obj
 		GFunctionIndividual-obj
 		GMetaOptimizerIndividualT-obj
+		GMetaOptimizerProgramIndividual-obj
 		# The test individuals (libs/geneva/tests/individuals)
 		GTestIndividual1-obj
 		GTestIndividual2-obj
@@ -193,7 +194,7 @@ ENDFOREACH()
 
 # The cases that request a stop, each in a process of its own: a stop request cannot be cleared, so a
 # shard that ran one would stop every later case. Their tags begin with a dot, so no shard selects them.
-FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea)
+FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-program)
 	ADD_TEST(NAME ${EXECUTABLENAME}-${_stop_case} COMMAND ${EXECUTABLENAME} "[.${_stop_case}]")
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_stop_case} PROPERTIES LABELS "geneva")
 	GEM_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)

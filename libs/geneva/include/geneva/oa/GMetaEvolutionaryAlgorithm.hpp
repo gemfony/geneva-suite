@@ -33,7 +33,9 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <tuple>
@@ -55,6 +57,37 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * candidate gets no result, and the meta-EA drops the meta-iteration (see GMetaEvolutionaryAlgorithm)
  */
 [[noreturn]] void throwSubRunInterrupted(std::string_view umbrella);
+
+/******************************************************************************/
+/**
+ * @brief The growing budget of a meta-optimization: the iterations every sub-run of a meta-iteration
+ * gets, the same for all its candidates and growing from one meta-iteration to the next
+ */
+struct GMetaBudget {
+    double start = 1.;     ///< The budget of the first meta-iteration
+    double factor = 1.;    ///< The growth from one meta-iteration to the next
+    std::uint32_t cap = 1; ///< The largest budget
+
+    /** @brief The budget of a meta-iteration g: min(cap, round(start * factor^g)), at least 1 */
+    [[nodiscard]] std::uint32_t iterations(std::uint32_t meta_iteration) const;
+};
+
+/******************************************************************************/
+/**
+ * @brief What GMetaEvolutionaryAlgorithm asks of an umbrella-individual that implements it: how many
+ * evaluations may run at once, and how the cost of an evaluation grows with the meta-iteration. An
+ * umbrella that does not implement it is evaluated without a limit and at a constant cost.
+ */
+class GMetaUmbrellaI { // NOLINT(cppcoreguidelines-special-member-functions)
+public:
+    /** @brief The destructor */
+    virtual ~GMetaUmbrellaI() = default;
+    /** @brief The evaluations that may run at once (0: no limit) @return Their number */
+    [[nodiscard]] virtual std::size_t maxConcurrentEvaluations() const = 0;
+    /** @brief The relative cost of an evaluation in a meta-iteration, in any unit
+     *  @param meta_iteration The meta-iteration @return The cost */
+    [[nodiscard]] virtual double iterationCost(std::uint32_t meta_iteration) const = 0;
+};
 
 /******************************************************************************/
 /**
@@ -94,6 +127,12 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * the run ends with the checkpoint of that state, numbered as the dropped iteration. A run resumed
  * from it draws the candidates anew. An interrupted first iteration has no state to return to and
  * ends the run with an error.
+ *
+ * @par Limits of a meta-run
+ * At most n_orchestration_threads umbrellas (0: the hardware threads) are evaluated at once, and
+ * no more than an umbrella's GMetaUmbrellaI::maxConcurrentEvaluations(). With max_duration set, a
+ * meta-iteration that would end beyond it does not start: the estimate is the time of the last
+ * meta-iteration, scaled by the growth of GMetaUmbrellaI::iterationCost().
  *
  * It derives from GEvolutionaryAlgorithm to reuse all of the evolutionary machinery (selection, adaption,
  * sorting, personality traits -- its individuals are evolved exactly like an EA's, hence the EA's
@@ -186,9 +225,18 @@ protected:
     std::tuple<double, double> cycleLogic_() override;
 
 private:
+    /** @brief Ends the run before a meta-iteration that would end beyond max_duration
+     *  @return Whether the run ends */
+    bool customHalt_() const override;
+
     /***************************************************************************/
     std::unique_ptr<Gem::Common::Concurrency::GThreadPool>
         orchestration_pool_; ///< transient: a run-time resource, built on first use
+    /// transient: the time the meta-iterations of this job took (a resumed job measures its own)
+    std::chrono::duration<double> job_time_{0.};
+    std::chrono::duration<double> last_iteration_{
+        0.
+    }; ///< transient: the last meta-iteration's time
     unsigned int n_orchestration_threads_ =
         0; ///< Orchestration-pool size (0: the hardware threads assigned to the process)
 };
