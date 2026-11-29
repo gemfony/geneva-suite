@@ -34,10 +34,9 @@
  * @brief Library-private helpers shared by the plotting implementation files (GPlotDesigner.cpp, the
  * plot-type implementations GGraphPlots.cpp / GHistogramPlots.cpp, and the per-backend emitters
  * GRootEmitter.cpp / GGnuplotEmitter.cpp / ...). These are implementation details of the dietrich
- * plotting library: the header lives under a `detail/` subdirectory and is deliberately NOT part of
- * the installed public API (it is not in the INSTALL list) -- do not include it from outside the
- * dietrich sources. It was extracted from the former monolithic GPlotDesigner.cpp when that was split
- * into several translation units, so every plotting TU shares one definition.
+ * plotting library: the header lives under a `detail/` subdirectory and, although it is installed
+ * with the other headers, is no part of the documented interface -- do not include it from outside
+ * the dietrich sources. Every plotting TU shares its one definition.
  */
 
 #include "dietrich/plotting/GBasePlotter.hpp" // GPlotColumn
@@ -119,8 +118,7 @@ inline std::string rootEscape(const std::string &in) {
 /******************************************************************************/
 /**
  * Builds the "// <marker>" ROOT comment for a data-set marker, or an empty string when no marker was
- * set. This construction used to be copy-pasted (in an assignment and a direct-streaming form, plus
- * a redundant emptiness ternary at the use sites) throughout the graph / histogram plotters.
+ * set. The graph and histogram plotters share it.
  *
  * @param ds_marker The (unescaped) data-set marker; may be empty
  * @return The escaped ROOT comment line content, or an empty string
@@ -600,8 +598,8 @@ inline void emitRootLogAxisLabels(std::ostream &s, const std::string &indent) {
 /******************************************************************************/
 /**
  * Emits one ROOT SetTitle line for @p obj into @p s: the escaped @p label if one was set, else the
- * single-space placeholder ROOT needs to suppress its default object title. This block used to be
- * copy-pasted into every graph / histogram plotter's footer.
+ * single-space placeholder ROOT needs to suppress its default object title. The footers of the graph
+ * and histogram plotters share it.
  *
  * @param s The stream the ROOT macro line is written to
  * @param indent The indentation prefix of the emitted line

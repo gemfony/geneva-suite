@@ -381,9 +381,8 @@ public:
     /**
 	  * Projects the data onto axis I, returning a 1-d histogram of that axis'es
 	  * values. Only available for all-double collectors (any other element type
-	  * is rejected at compile time). This one generic implementation replaces
-	  * the nine per-arity/per-axis specializations that used to be copy-pasted
-	  * across the histogram / graph headers.
+	  * is rejected at compile time). One implementation serves every arity and
+	  * axis.
 	  *
 	  * In case of a default-constructed range, suitable histogram boundaries are
 	  * derived from the minimum and maximum values of the projected data.
@@ -494,13 +493,10 @@ public:
             return;
         }
 
-        // Reproduce the previous behaviour byte-for-byte: the old storage was a
-        // std::vector<item_t> and was sorted with std::sort comparing only the
-        // x-component (axis 0). std::sort is not stable, so the exact order of
-        // x-ties is an artefact of the algorithm operating on that very element
-        // sequence. We therefore materialize the item tuples, run the identical
-        // sort, and scatter the result back into the columns -- this co-sorts all
-        // axes (a row stays together) and matches the old ordering exactly.
+        // The columns are sorted together, row by row: the item tuples are
+        // materialized, sorted with std::sort on their x-component (axis 0) alone,
+        // and scattered back into the columns, so a row stays together. std::sort
+        // is not stable: the order of rows with equal x is unspecified.
         std::vector<item_t> items = asTuples();
         std::ranges::sort(items, [](const item_t &a, const item_t &b) -> bool {
             return std::get<0>(a) < std::get<0>(b);
@@ -610,9 +606,8 @@ protected:
 	  */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        // Expose one named member per column, so each column is compared via the
-        // existing sequence-container comparison path (exactly as the former single
-        // data_ vector was). The columns are the serialized / compared state.
+        // Expose one named member per column, so each column is compared as a
+        // sequence container. The columns are the serialized / compared state.
         return localMembersImpl_(self, std::make_index_sequence<N_AXES>{});
     }
 
@@ -724,9 +719,8 @@ private:
     /***************************************************************************/
     /**
 	  * Materializes the columnar data into a vector of item tuples (an
-	  * array-of-tuples view). Used by the few legacy call sites (project<>() and
-	  * the GGraph4D footer) that drive the free getMinMax(vector-of-tuples) helper
-	  * and by sortX().
+	  * array-of-tuples view). Used by project<>(), which drives the free
+	  * getMinMax(vector-of-tuples) helper, and by sortX().
 	  *
 	  * @return A vector of item tuples reconstructed from the columns
 	  */
@@ -809,8 +803,8 @@ private:
 /******************************************************************************/
 /**
  * The five named data collectors are thin aliases over the single variadic
- * GDataCollectorT. They preserve the historical names, arities and the exact
- * stored layout (std::tuple<std::vector<Ts>...>) the concrete plotters rely on.
+ * GDataCollectorT, one name per arity the concrete plotters use; each stores its
+ * data as std::tuple<std::vector<Ts>...>.
  *
  * - GDataCollector1T<X>        : 1-d data (e.g. for histograms)
  * - GDataCollector2T<X,Y>      : 2-d data (e.g. for a TGraph)

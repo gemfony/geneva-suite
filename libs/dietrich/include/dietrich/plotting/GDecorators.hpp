@@ -85,7 +85,7 @@ class GDecorator<dimensions::Dim2, coordinate_type>
     ///////////////////////////////////////////////////////////////////////
 
     // coordinate_type is constrained to be arithmetic via the Gem::Common::arithmetic
-    // concept on the template parameter (clearer diagnostics than the former static_assert).
+    // concept on the template parameter (clearer diagnostics than a static_assert).
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
@@ -343,7 +343,7 @@ class GDecorator<dimensions::Dim3, coordinate_type>
     ///////////////////////////////////////////////////////////////////////
 
     // coordinate_type is constrained to be arithmetic via the Gem::Common::arithmetic
-    // concept on the template parameter (clearer diagnostics than the former static_assert).
+    // concept on the template parameter (clearer diagnostics than a static_assert).
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
@@ -437,12 +437,10 @@ class GDecoratorContainer<dimensions::Dim2, coordinate_type>
     ///////////////////////////////////////////////////////////////////////
     // This class multiply-inherits GPtrContainerT for its container BEHAVIOUR, but
     // that base's entire serialized state is its data_cnt_ vector -- tied into
-    // localMembers_ below via make_cloneable_container_member. So the quartet folds
-    // onto the single-Parent GReflectiveInterfaceBaseT (Parent = the GCommonInterfaceT root)
-    // exactly as the hand-written serialize (base_object<GPtrContainerT>), load_
-    // (GPtrContainerT::operator=) and compare_ (compare_t on data_cnt_) did.
-    // GReflectiveInterfaceAccess lets the mixin reach localMembers_(); the boost and GArchive
-    // access shims both call the one-line serialize() below.
+    // localMembers_ below via make_cloneable_container_member. So serialize, load_,
+    // compare_ and clone_ come from the single-Parent GReflectiveInterfaceBaseT
+    // (Parent = the GCommonInterfaceT root). GReflectiveInterfaceAccess lets the mixin
+    // reach localMembers_(); GArchive's access shim calls the one-line serialize() below.
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -461,9 +459,8 @@ class GDecoratorContainer<dimensions::Dim2, coordinate_type>
     /**
      * @brief One-line serialize(): required only to DISAMBIGUATE the two inherited serialize()s
      * (GReflectiveInterfaceBaseT's generated one and GPtrContainerT's) -- a member declared here hides both.
-     * data_cnt_ rides in localMembers_, so this ties the same single vector the base_object<GPtrContainerT>
-     * form used to (no base_object needed; the GCommonInterfaceT root is stateless). load_/compare_/name_/
-     * clone_ still fold onto the mixin.
+     * data_cnt_ rides in localMembers_, so this ties the base's one vector (no base_object needed; the
+     * GCommonInterfaceT root is stateless). load_/compare_/name_/clone_ come from the mixin.
      * @tparam archive_type The GArchive codec type
      * @param ar The archive to serialize to / from
      * @param version The (unused) serialization format version
@@ -475,7 +472,7 @@ class GDecoratorContainer<dimensions::Dim2, coordinate_type>
     ///////////////////////////////////////////////////////////////////////
 
     // coordinate_type is constrained to be arithmetic via the Gem::Common::arithmetic
-    // concept on the template parameter (clearer diagnostics than the former static_assert).
+    // concept on the template parameter (clearer diagnostics than a static_assert).
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
@@ -633,7 +630,7 @@ class GDecoratorContainer<dimensions::Dim3, coordinate_type>
     // Multiply-inherits GPtrContainerT for container BEHAVIOUR; that base's sole
     // serialized state (data_cnt_) rides in localMembers_, so the quartet folds onto
     // the single-Parent GReflectiveInterfaceBaseT. GReflectiveInterfaceAccess lets the mixin reach
-    // localMembers_(); the boost and GArchive access shims both call the one-line serialize() below.
+    // localMembers_(); GArchive's access shim calls the one-line serialize() below.
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -652,7 +649,7 @@ class GDecoratorContainer<dimensions::Dim3, coordinate_type>
     /**
      * @brief One-line serialize(): DISAMBIGUATES the two inherited serialize()s
      * (GReflectiveInterfaceBaseT's and GPtrContainerT's); data_cnt_ rides in localMembers_, so it ties the
-     * same single vector base_object<GPtrContainerT> used to. load_/compare_/name_/clone_ fold onto the mixin.
+     * base's one vector. load_/compare_/name_/clone_ come from the mixin.
      * @tparam archive_type The GArchive codec type
      * @param ar The archive to serialize to / from
      * @param version The (unused) serialization format version
@@ -664,7 +661,7 @@ class GDecoratorContainer<dimensions::Dim3, coordinate_type>
     ///////////////////////////////////////////////////////////////////////
 
     // coordinate_type is constrained to be arithmetic via the Gem::Common::arithmetic
-    // concept on the template parameter (clearer diagnostics than the former static_assert).
+    // concept on the template parameter (clearer diagnostics than a static_assert).
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */

@@ -52,11 +52,10 @@ namespace Gem::Dietrich {
 
 /******************************************************************************/
 /**
- * The kind of plot a plotter represents. This used to be encoded only implicitly,
- * by which concrete GBasePlotter subclass was instantiated (GGraph2D vs.
- * GHistogram2D ...). Making it a first-class value lets each plotter REPORT what it
- * is, so that the data-only backend's manifest (CSV/.npz) can fully describe each
- * plot for an external renderer without re-deriving the type.
+ * The kind of plot a plotter represents. Each plotter REPORTS its kind as a value,
+ * so that the data-only backend's manifest (CSV/.npz) can fully describe each plot
+ * for an external renderer without deriving it from the plotter's class (GGraph2D
+ * vs. GHistogram2D ...).
  */
 // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class plotKind {
@@ -97,8 +96,8 @@ namespace Gem::Dietrich {
 /******************************************************************************/
 /**
  * Derives the DEFAULT semantic role for a plot kind. The role is a free-form string
- * (deliberately not a second enum) so that a future monitor can set a richer intent;
- * for now it is derived from the kind.
+ * (deliberately not a second enum) so that a user can set a richer intent; by default
+ * it is derived from the kind.
  *
  * @param k The plot kind whose default role is requested
  * @return The default role string (e.g. "xy", "distribution", "function")
@@ -221,8 +220,8 @@ struct GPlotSpec {
      * The member order is stable (kind, role, name, labels, axis scales, drawing_args, columns,
      * bins, ranges, then the settings of a function, a 4-d graph, a 3-d graph, a pad and a line),
      * so the output is deterministic. A setting that is absent, or at its rule (a linear axis, no
-     * arrows, no legend room), is left out, so the object of a plot that does not use a setting is
-     * what it was before the setting existed.
+     * arrows, no legend room), is left out, so the object of a plot that does not use a setting does
+     * not mention it.
      *
      * @return A JSON object describing this plot spec
      */

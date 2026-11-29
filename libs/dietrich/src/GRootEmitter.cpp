@@ -623,8 +623,8 @@ std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
     // The draw, then a pad update, then the axis titles -- and that order is load-bearing. A
     // TGraph2D owns no axes of its own: GetXaxis() reaches into an internal histogram that ROOT
     // REBUILDS when the graph is painted with a surface or colour-map option (SURF*, COLZ, TRI*).
-    // Titles set before the painting are discarded with the old histogram, which left every
-    // scanned landscape with unlabelled axes. Update() forces the painting to happen here, so the
+    // Titles set before the painting would be discarded with the replaced histogram, and the axes
+    // would stay unlabelled. Update() forces the painting to happen here, so the
     // titles below land on the histogram that is finally drawn -- for every drawing option, plain
     // point clouds included.
     // A shadow is drawn under the points: an overlay's shadow before its points (the primary has
