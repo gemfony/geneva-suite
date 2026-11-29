@@ -90,6 +90,26 @@ inline constexpr std::string_view CONFIG_REFERENCE_ENV = "GEM_CONFIG_REFERENCE";
 
 /******************************************************************************/
 /**
+ * @brief The command-line switch that lets a configuration file hold keys no parameter reads.
+ *
+ * By default such a key ends the program (GParserBuilder::setUnknownKeyIsError()), because a
+ * misspelled key would otherwise leave its default in force unnoticed. With this switch the key is
+ * warned about and ignored. Like CONFIG_EMISSION_FLAG it is found by a scan of the command line
+ * (commandLineHasFlag()), because configuration files are read before the options are parsed.
+ */
+inline constexpr std::string_view IGNORE_UNKNOWN_KEYS_FLAG = "--ignore-unknown-keys";
+
+/******************************************************************************/
+/**
+ * @brief Reports whether a switch appears in the command line, as a whole argument.
+ *
+ * A side-effect-free scan of @p argv, for the few switches that must act before the program's own
+ * option parser runs (CONFIG_EMISSION_FLAG, IGNORE_UNKNOWN_KEYS_FLAG).
+ */
+bool commandLineHasFlag(int argc, char *const *argv, std::string_view flag);
+
+/******************************************************************************/
+/**
  * @brief Reports whether the configuration-emission switch appears in the command line.
  *
  * This is a side-effect-free scan of @p argv for CONFIG_EMISSION_FLAG, meant to be called before the

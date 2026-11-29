@@ -296,6 +296,24 @@ template <named_enum enum_type>
     return std::nullopt;
 }
 
+/**
+ * @brief The names of an enum for a message, from its table (see enum_names_v): "A, B or C"
+ * @tparam enum_type The enum whose names are listed
+ * @return The names in the order of the table, separated by commas and a final "or"
+ */
+template <named_enum enum_type>
+[[nodiscard]] std::string enumNameList() {
+    auto const &names = enum_names_v<enum_type>;
+    std::string text;
+    for(std::size_t pos = 0; pos < names.size(); ++pos) {
+        if(pos > 0) {
+            text += (pos + 1 == names.size()) ? " or " : ", ";
+        }
+        text += names.at(pos).second;
+    }
+    return text;
+}
+
 /******************************************************************************/
 /**
  * The limit for similarity checks of floating point numbers

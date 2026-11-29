@@ -168,8 +168,8 @@
         "comment": [
             "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by integer ID"
         ],
-        "default": 0,
-        "value": 0
+        "default": "PARABOLA",
+        "value": "PARABOLA"
     },
     "eval_policy": {
         "comment": [
@@ -178,8 +178,8 @@
             "1 (a.k.a. USEWORSTCASEFORINVALID) : Assign the worst possible value to our fitness and evaluate only valid solutions",
             "2 (a.k.a. USESIGMOID): Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations"
         ],
-        "default": 0,
-        "value": 0
+        "default": "USESIMPLEEVALUATION",
+        "value": "USESIMPLEEVALUATION"
     },
     "steepness": {
         "comment": [

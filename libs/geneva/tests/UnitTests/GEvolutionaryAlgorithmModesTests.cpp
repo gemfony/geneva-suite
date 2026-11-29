@@ -36,10 +36,12 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -50,7 +52,10 @@
 #include <tuple>
 #include <vector>
 
+#include <boost/json/parse.hpp>
+
 #include "GTestIndividual1.hpp"
+#include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExit.hpp"
@@ -786,4 +791,41 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
     for(const std::string &text : recorder.at_flush) {
         CHECK(text.ends_with('\n')); // flushed at the end of a line, never inside one
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("ea writes its sorting method by name and reads a name or a number", "[ea][oa][config]") {
+    using Gem::Geneva::sortingMode;
+    const auto dir = std::filesystem::temp_directory_path() / "geneva_ea_config_tests";
+    std::filesystem::create_directories(dir);
+    const auto cfg = dir / "GEvolutionaryAlgorithm.json";
+    {
+        auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        Gem::Common::GParserBuilder gpb;
+        ea->addConfigurationOptions(gpb);
+        gpb.writeConfigFile(cfg);
+    }
+    const auto written = Gem::Common::parseJsonFile(cfg);
+    std::filesystem::remove(cfg);
+    CHECK(written.at("sorting_method").at("value") == boost::json::value("MUCOMMANU_SINGLEEVAL"));
+
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    Gem::Common::GParserBuilder gpb;
+    ea->addConfigurationOptions(gpb);
+    gpb.loadFromDocument(
+        boost::json::parse(R"({ "sorting_method": { "value": "MUPLUSNU_PARETO" } })")
+    );
+    CHECK(ea->getSortingScheme() == sortingMode::MUPLUSNU_PARETO);
+    gpb.loadFromDocument(boost::json::parse(R"({ "sorting_method": { "value": 0 } })"));
+    CHECK(ea->getSortingScheme() == sortingMode::MUPLUSNU_SINGLEEVAL);
+    CHECK_THROWS_WITH(
+        gpb.loadFromDocument(
+            boost::json::parse(R"({ "sorting_method": { "value": "MUPLUSNU" } })")
+        ),
+        Catch::Matchers::ContainsSubstring(
+            "which is not one of the names MUPLUSNU_SINGLEEVAL, MUCOMMANU_SINGLEEVAL, "
+            "MUNU1PRETAIN_SINGLEEVAL, MUPLUSNU_PARETO or MUCOMMANU_PARETO"
+        )
+    );
 }

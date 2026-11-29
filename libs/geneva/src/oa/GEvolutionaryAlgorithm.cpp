@@ -340,13 +340,13 @@ void GType::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
         [this](sortingMode sm) { this->setSortingScheme(sm); }
     ) << "The sorting scheme. Options"
       << '\n'
-      << "0: MUPLUSNU mode with a single evaluation criterion" << '\n'
-      << "1: MUCOMMANU mode with a single evaluation criterion" << '\n'
-      << "2: MUCOMMANU mode with single evaluation criterion," << '\n'
+      << "MUPLUSNU_SINGLEEVAL: MUPLUSNU mode with a single evaluation criterion" << '\n'
+      << "MUCOMMANU_SINGLEEVAL: MUCOMMANU mode with a single evaluation criterion" << '\n'
+      << "MUNU1PRETAIN_SINGLEEVAL: MUCOMMANU mode with single evaluation criterion," << '\n'
       << "   the best parent of the last iteration is retained" << '\n'
       << "   unless a better individual has been found" << '\n'
-      << "3: MUPLUSNU mode for multiple evaluation criteria, pareto selection" << '\n'
-      << "4: MUCOMMANU mode for multiple evaluation criteria, pareto selection";
+      << "MUPLUSNU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto selection" << '\n'
+      << "MUCOMMANU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection";
 
     gpb.registerFileParameter<std::uint8_t>(
         "step_control",

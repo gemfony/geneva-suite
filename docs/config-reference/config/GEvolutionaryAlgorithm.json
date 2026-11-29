@@ -138,8 +138,8 @@
             "The format of checkpoint files:",
             "binary (3) or JSON (4)"
         ],
-        "default": 4,
-        "value": 4
+        "default": "GEM_JSON",
+        "value": "GEM_JSON"
     },
     "quality_termination": {
         "threshold": {
@@ -236,16 +236,16 @@
     "sorting_method": {
         "comment": [
             "The sorting scheme. Options",
-            "0: MUPLUSNU mode with a single evaluation criterion",
-            "1: MUCOMMANU mode with a single evaluation criterion",
-            "2: MUCOMMANU mode with single evaluation criterion,",
+            "MUPLUSNU_SINGLEEVAL: MUPLUSNU mode with a single evaluation criterion",
+            "MUCOMMANU_SINGLEEVAL: MUCOMMANU mode with a single evaluation criterion",
+            "MUNU1PRETAIN_SINGLEEVAL: MUCOMMANU mode with single evaluation criterion,",
             "the best parent of the last iteration is retained",
             "unless a better individual has been found",
-            "3: MUPLUSNU mode for multiple evaluation criteria, pareto selection",
-            "4: MUCOMMANU mode for multiple evaluation criteria, pareto selection"
+            "MUPLUSNU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto selection",
+            "MUCOMMANU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection"
         ],
-        "default": 1,
-        "value": 1
+        "default": "MUCOMMANU_SINGLEEVAL",
+        "value": "MUCOMMANU_SINGLEEVAL"
     },
     "step_control": {
         "comment": [

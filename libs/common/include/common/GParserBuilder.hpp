@@ -91,10 +91,11 @@ class GCLReferenceParsableParameterT; // common/GCommandLineParser.hpp
  * Internal helpers shared by the file-parameter proxies for reading and writing the JSON
  * configuration format. A parameter node is a JSON object `{ "comment": [ ... ], "default": ...,
  * "value": ... }`; scalars are stored natively (arithmetic types and numeric enumerations as JSON
- * numbers, booleans as JSON bools, strings as JSON strings, and durations / other custom types as
- * strings via Gem::Common::to_string), and vectors / arrays store their elements as JSON arrays
- * under the "default"/"value" keys. A number, a boolean or a numeric enumeration in quotes is
- * refused (cfgScalarFromJson()). Comments are write-only decoration (regenerated from each proxy's
+ * numbers, an enumeration with a name table (named_enum) as the JSON string of its name, booleans
+ * as JSON bools, strings as JSON strings, and durations / other custom types as strings via
+ * Gem::Common::to_string), and vectors / arrays store their elements as JSON arrays under the
+ * "default"/"value" keys. A number, a boolean or a numeric enumeration in quotes is refused
+ * (cfgScalarFromJson()); a named enumeration is read by its name or by its number without quotes. Comments are write-only decoration (regenerated from each proxy's
  * registered comment on every write) and are never read back.
  */
 namespace Detail {
@@ -126,8 +127,9 @@ std::string cfgScalarToString(T const &v) {
 /** @brief Names, for an error text, what a configuration value of type T must be.
  *  @tparam T The type of the value
  *  @return "a boolean (true, false, 1 or 0)", "an integer from 0 to 255" (an 8-bit integer), "an
- *  integer", "an integer >= 0", "a number", "one of the values 0, 1 or 2" (an enum, see
- *  numeric_enum_values_v), or "a value of its type" */
+ *  integer", "an integer >= 0", "a number", "one of the names A, B or C" (an enum with names, see
+ *  enum_names_v), "one of the values 0, 1 or 2" (an enum, see numeric_enum_values_v), or "a value
+ *  of its type" */
 template <typename T>
 std::string cfgExpectedValue() {
     if constexpr(std::is_same_v<T, bool>) {
@@ -145,6 +147,9 @@ std::string cfgExpectedValue() {
     }
     else if constexpr(std::is_floating_point_v<T>) {
         return "a number";
+    }
+    else if constexpr(named_enum<T>) {
+        return "one of the names " + enumNameList<T>();
     }
     else if constexpr(numeric_io_enum<T>) {
         return "one of the values " + numericEnumValueList<T>();
@@ -183,8 +188,9 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
 /******************************************************************************/
 /** @brief Converts a scalar configuration value to its on-disk JSON form.
  *
- *  Plain arithmetic types and booleans are stored as native JSON numbers / bools, and a numeric
- *  enumeration (numeric_io_enum) as the JSON number of its value; strings are stored as JSON
+ *  Plain arithmetic types and booleans are stored as native JSON numbers / bools, an enumeration
+ *  with a name table (named_enum) as the JSON string of its name, and another numeric enumeration
+ *  (numeric_io_enum) as the JSON number of its value; strings are stored as JSON
  *  strings; everything else (durations, other custom types) is stored as a JSON string produced by
  *  cfgScalarToString, preserving that type's to_string/from_string round-trip. The read path is
  *  cfgScalarFromJson().
@@ -202,6 +208,9 @@ boost::json::value cfgScalarToJson(T const &v) {
     else if constexpr(std::is_same_v<T, std::string> || std::is_arithmetic_v<T>) {
         // A string, a bool or another arithmetic type has a native JSON form
         return boost::json::value(v);
+    }
+    else if constexpr(named_enum<T>) {
+        return boost::json::value(enumName(v));
     }
     else if constexpr(numeric_io_enum<T>) {
         // Wide, so that an enumeration based on a (u)int8_t is a number and not a character
@@ -309,10 +318,59 @@ inline std::string cfgValueToString(boost::json::value const &v) {
 }
 
 /******************************************************************************/
+/** @brief Reads the JSON value of a configuration entry as an enumeration with a name table: a
+ *  string is the name of a value (see enum_names_v), a number without quotes the number of a value
+ *  (as files written before the names were introduced hold them). A number in quotes is no name and
+ *  is refused, as for every other number (the error says so).
+ *  @tparam T The enumeration
+ *  @param v The JSON value of the entry
+ *  @param key The configuration key the value belongs to (named in the error text)
+ *  @return The value read
+ *  @throws gem_exception if @p v is neither a name nor the number of a value of T; the text lists
+ *          the names and proposes the nearest one, if one is close */
+template <named_enum T>
+T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
+    if(v.is_string()) {
+        const std::string_view name(v.get_string().data(), v.get_string().size());
+        if(const std::optional<T> value = enumFromName<T>(name)) {
+            return *value;
+        }
+        std::vector<std::string> names;
+        for(auto const &entry : enum_names_v<T>) {
+            names.emplace_back(entry.second);
+        }
+        const std::optional<std::string> nearest = nearestName(name, names);
+        throw gem_exception(
+            g_error_streamer()
+            << "The configuration entry \"" << key << "\" has the name "
+            << boost::json::serialize(v) << ", which is not one of the names " << enumNameList<T>()
+            << (nearest ? "; did you mean \"" + *nearest + "\"?" : std::string())
+            << (parseWhole<std::int64_t>(name) ? "; a number is written without quotes" : "")
+            << '\n'
+        );
+    }
+    if(v.is_int64() || v.is_uint64()) {
+        for(auto const &entry : enum_names_v<T>) {
+            if(v.is_int64() ? std::cmp_equal(v.get_int64(), std::to_underlying(entry.first))
+                            : std::cmp_equal(v.get_uint64(), std::to_underlying(entry.first))) {
+                return entry.first;
+            }
+        }
+    }
+    throw gem_exception(
+        g_error_streamer() << "The configuration entry \"" << key << "\" has the value "
+                           << boost::json::serialize(v) << ", which is not "
+                           << cfgExpectedValue<T>() << " (or the number of one, without quotes)"
+                           << '\n'
+    );
+}
+
+/******************************************************************************/
 /** @brief Reads the JSON value of a configuration entry as its parameter type. A number, a boolean
  *  and a numeric enumeration (numeric_io_enum) are written without quotes; a string in their place
- *  is refused, so that "5" is never read as the number 5. Every other type (a string, a duration, a
- *  custom type) is stored as a string and read through cfgScalarFromString().
+ *  is refused, so that "5" is never read as the number 5. An enumeration with a name table is read
+ *  by cfgEnumFromJson(). Every other type (a string, a duration, a custom type) is stored as a
+ *  string and read through cfgScalarFromString().
  *  @tparam T The scalar parameter type
  *  @param v The JSON value of the entry
  *  @param key The configuration key the value belongs to (named in the error text)
@@ -321,21 +379,26 @@ inline std::string cfgValueToString(boost::json::value const &v) {
  *          or is not a value of type T */
 template <typename T>
 T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
-    if constexpr(std::is_arithmetic_v<T> || numeric_io_enum<T>) {
-        checkThat(
-            not v.is_string(),
-            "The configuration entry \"",
-            key,
-            "\" has the string ",
-            boost::json::serialize(v),
-            ", which is not ",
-            cfgExpectedValue<T>(),
-            ": ",
-            std::is_same_v<T, bool> ? "a boolean" : "a number",
-            " is written without quotes"
-        );
+    if constexpr(named_enum<T>) {
+        return cfgEnumFromJson<T>(v, key);
     }
-    return cfgScalarFromString<T>(cfgValueToString(v), key);
+    else {
+        if constexpr(std::is_arithmetic_v<T> || numeric_io_enum<T>) {
+            checkThat(
+                not v.is_string(),
+                "The configuration entry \"",
+                key,
+                "\" has the string ",
+                boost::json::serialize(v),
+                ", which is not ",
+                cfgExpectedValue<T>(),
+                ": ",
+                std::is_same_v<T, bool> ? "a boolean" : "a number",
+                " is written without quotes"
+            );
+        }
+        return cfgScalarFromString<T>(cfgValueToString(v), key);
+    }
 }
 
 /******************************************************************************/
@@ -1339,11 +1402,11 @@ public:
     static void setEmitTimestamp(bool enabled);
     /** @brief Retrieves whether the header creation-timestamp line is emitted */
     static bool emitTimestamp();
-    /** @brief Globally enables/disables the unknown-configuration-key diagnostic (default: enabled; warns on config keys no registered parameter consumes). */
+    /** @brief Globally enables/disables the unknown-configuration-key check (default: enabled; refuses, or warns about, config keys no registered parameter consumes -- see setUnknownKeyIsError()). */
     static void setCheckUnknownKeys(bool enabled);
     /** @brief Retrieves whether the unknown-configuration-key diagnostic is enabled */
     static bool checkUnknownKeys();
-    /** @brief Globally selects whether an unknown configuration-file key is an error (true) or a warning (false, the default). Only takes effect when the check is enabled. Call once at startup. */
+    /** @brief Globally selects whether an unknown configuration-file key is an error (true, the default) or a warning (false; a program's --ignore-unknown-keys). Either names the nearest known key. Only takes effect when the check is enabled. Call once at startup. */
     static void setUnknownKeyIsError(bool is_error);
     /** @brief Retrieves whether unknown configuration-file keys are treated as an error */
     static bool unknownKeyIsError();

@@ -501,4 +501,16 @@ inline constexpr auto enum_names_v<Gem::Geneva::evaluationPolicy> =
          {Gem::Geneva::evaluationPolicy::USEWORSTCASEFORINVALID, "USEWORSTCASEFORINVALID"},
          {Gem::Geneva::evaluationPolicy::USESIGMOID, "USESIGMOID"}}
     );
+
+/** @brief The names of the sorting modes, as a configuration file holds them (see enum_names_v in
+ *  GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::sortingMode> =
+    std::to_array<std::pair<Gem::Geneva::sortingMode, std::string_view>>(
+        {{Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL, "MUPLUSNU_SINGLEEVAL"},
+         {Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL, "MUCOMMANU_SINGLEEVAL"},
+         {Gem::Geneva::sortingMode::MUNU1PRETAIN_SINGLEEVAL, "MUNU1PRETAIN_SINGLEEVAL"},
+         {Gem::Geneva::sortingMode::MUPLUSNU_PARETO, "MUPLUSNU_PARETO"},
+         {Gem::Geneva::sortingMode::MUCOMMANU_PARETO, "MUCOMMANU_PARETO"}}
+    );
 } /* namespace Gem::Common */

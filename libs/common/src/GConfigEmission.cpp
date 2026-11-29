@@ -41,6 +41,24 @@ namespace Gem::Common {
 
 /******************************************************************************/
 /**
+ * @brief Reports whether a switch appears in the command line, as a whole argument.
+ *
+ * @param argc The argument count as passed to main()
+ * @param argv The argument vector as passed to main()
+ * @param flag The switch, with its leading dashes (e.g. CONFIG_EMISSION_FLAG)
+ * @return true if one of the arguments after the program name is @p flag, false otherwise
+ */
+bool commandLineHasFlag(int argc, char *const *argv, std::string_view flag) {
+    for(int i = 1; i < argc; ++i) {
+        if(std::string_view(argv[i]) == flag) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/******************************************************************************/
+/**
  * @brief Reports whether the configuration-emission switch appears in the command line.
  *
  * @param argc The argument count as passed to main()
@@ -48,12 +66,7 @@ namespace Gem::Common {
  * @return true if the configuration-emission switch is present, false otherwise
  */
 bool configEmissionRequested(int argc, char *const *argv) {
-    for(int i = 1; i < argc; ++i) {
-        if(std::string_view(argv[i]) == CONFIG_EMISSION_FLAG) {
-            return true;
-        }
-    }
-    return false;
+    return commandLineHasFlag(argc, argv, CONFIG_EMISSION_FLAG);
 }
 
 /******************************************************************************/

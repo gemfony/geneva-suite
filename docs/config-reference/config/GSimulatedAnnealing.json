@@ -138,8 +138,8 @@
             "The format of checkpoint files:",
             "binary (3) or JSON (4)"
         ],
-        "default": 4,
-        "value": 4
+        "default": "GEM_JSON",
+        "value": "GEM_JSON"
     },
     "quality_termination": {
         "threshold": {

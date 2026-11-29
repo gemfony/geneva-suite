@@ -1045,3 +1045,39 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
         CHECK(catalog->remove("x190-good"));
     }
 }
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Launcher: an unknown key of the configuration file ends the run unless "
+    "--ignore-unknown-keys is given",
+    "[launcher]"
+) {
+    const auto config = std::filesystem::temp_directory_path() / "GLauncherUnknownKey.json";
+    {
+        std::ofstream out(config);
+        out << R"({ "consumr": { "value": "stc" } })" << '\n';
+    }
+    int produced = 0;
+    auto run = [&](std::vector<std::string> args) {
+        CommandLine cl(std::move(args));
+        launcher_type launcher(cl.argc(), cl.data(), config);
+        launcher.setConsumerModules(testModules());
+        return refusalOf([&] {
+            (void)launcher.run({.produce = [&] {
+                ++produced;
+                return 0;
+            }});
+        });
+    };
+
+    const std::string msg = run({});
+    CHECK(mentions(msg, R"(contains the unknown key "consumr")"));
+    CHECK(mentions(msg, R"(Did you mean "consumer"?)"));
+    CHECK(produced == 0);
+
+    CHECK(run({"--ignore-unknown-keys"}).empty());
+    CHECK(produced == 1);
+    Gem::Common::GParserBuilder::resetProcessSettings();
+    std::filesystem::remove(config);
+}

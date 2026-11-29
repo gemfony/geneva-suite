@@ -542,6 +542,69 @@ std::string trimWhitespace(std::string_view s) {
 
 /******************************************************************************/
 /**
+ * @brief The number of typing errors between two words: insertions, deletions, substitutions and
+ * swaps of two neighbouring characters (the optimal string alignment distance; a swap counts once,
+ * and no character is edited twice). Case counts: "Size" and "size" are one error apart.
+ *
+ * @param first One word
+ * @param second The other word
+ * @return The smallest number of such errors that turns @p first into @p second
+ */
+std::size_t editDistance(std::string_view first, std::string_view second) {
+    // Three rows of the distance matrix: the one two back (for a swap), the last and the current
+    std::vector<std::size_t> before(second.size() + 1);
+    std::vector<std::size_t> last(second.size() + 1);
+    std::vector<std::size_t> current(second.size() + 1);
+    for(std::size_t col = 0; col <= second.size(); ++col) {
+        last.at(col) = col;
+    }
+    for(std::size_t row = 1; row <= first.size(); ++row) {
+        current.at(0) = row;
+        for(std::size_t col = 1; col <= second.size(); ++col) {
+            const std::size_t substitution = first[row - 1] == second[col - 1] ? 0 : 1;
+            current.at(col) = std::min(
+                {last.at(col) + 1, current.at(col - 1) + 1, last.at(col - 1) + substitution}
+            );
+            if(row > 1 && col > 1 && first[row - 1] == second[col - 2] &&
+               first[row - 2] == second[col - 1]) {
+                current.at(col) = std::min(current.at(col), before.at(col - 2) + 1);
+            }
+        }
+        std::swap(before, last);
+        std::swap(last, current);
+    }
+    return last.at(second.size());
+}
+
+/******************************************************************************/
+/**
+ * @brief The name closest to a word that is none of them, for a message such as "did you mean
+ * ...?". A name is close if it is at most a third of the word's length (and at least two) typing
+ * errors away (see editDistance()); a word that resembles no name gets no proposal rather than an
+ * arbitrary one. Of equally close names the first in alphabetical order is returned.
+ *
+ * @param word The word that was not found, e.g. a misspelled configuration key
+ * @param names The names it may have been meant as
+ * @return The closest name, or nothing if no name is close
+ */
+std::optional<std::string>
+nearestName(std::string_view word, std::vector<std::string> const &names) {
+    const std::size_t limit = std::max<std::size_t>(2, word.size() / 3);
+    std::optional<std::string> nearest;
+    std::size_t nearest_distance = limit + 1;
+    for(auto const &name : names) {
+        const std::size_t distance = editDistance(word, name);
+        if(distance < nearest_distance ||
+           (distance == nearest_distance && nearest.has_value() && name < *nearest)) {
+            nearest = name;
+            nearest_distance = distance;
+        }
+    }
+    return nearest;
+}
+
+/******************************************************************************/
+/**
  * @brief Splits a string into a vector of strings, according to a separator character.
  *
  * The fragments of splitFields() without the empty ones: "a,,b" and "a,b," both give {"a", "b"}.
