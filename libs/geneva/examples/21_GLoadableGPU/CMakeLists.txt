@@ -86,11 +86,11 @@ GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 # test simply does not exist. Where it IS built, the test needs no device -- deliberately, so that a machine
 # with the GPU consumer compiled in but no usable device (a sandbox, a CI container) still gates the module
 # ABI instead of reporting a device problem as an ABI failure.
-ADD_TEST(
-	NAME GLoadableGPU_CPU
-	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer stc
+# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
+# minimum 0).
+GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-)
+	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer stc)
 SET_TESTS_PROPERTIES(GLoadableGPU_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GLoadableGPU_CPU S)
 

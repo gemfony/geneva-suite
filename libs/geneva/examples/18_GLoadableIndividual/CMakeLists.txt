@@ -44,11 +44,11 @@ GENEVA_ADD_INDIVIDUAL_MODULE(GLoadableParaboloid GLoadableParaboloidPlugin.cpp)
 # change to that ABI must be gated on it. The configuration files are written with their defaults on the
 # first run, and the stall criterion halts it after a few dozen iterations in well under a second, so it
 # costs the suite nothing (Inv 22).
-ADD_TEST(
-	NAME GLoadableIndividual
-	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GLoadableParaboloid>
+# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
+# minimum 0).
+GEM_ADD_BEST_OF_TEST(NAME GLoadableIndividual ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-)
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GLoadableParaboloid>)
 # A dlopen smoke test that hangs (rather than fails) would otherwise stall the gate for CTest's 25-minute
 # default; a sub-second run gets a generous but finite bound.
 SET_TESTS_PROPERTIES(GLoadableIndividual PROPERTIES LABELS "geneva;example" TIMEOUT 120)

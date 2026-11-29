@@ -54,8 +54,11 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # End-to-end test of the algorithm CHAIN: each algorithm halts on the stall criterion and hands its
 # best individuals to the next, so the whole chain finishes in well under a second. This is the only
 # in-tree exercise of GOptimizationAlgorithmBase::addCleanStoredBests() -- the hand-over path.
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
+# minimum 0).
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	COMMAND ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 

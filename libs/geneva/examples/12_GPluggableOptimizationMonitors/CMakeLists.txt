@@ -53,9 +53,11 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # End-to-end test on the materialized default configuration: the stall criterion halts the run in well
 # under a second, and every pluggable monitor of the example is registered and exercised on the way,
 # recording into its stream under the default names.
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-	--monitorSpec "d(0, -10, 10)" --logAll --monitorAdaptions --logSigma --monitorTimings
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
+# minimum 0).
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	COMMAND ${EXECUTABLENAME} --monitorSpec "d(0, -10, 10)" --logAll --monitorAdaptions --logSigma --monitorTimings)
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 

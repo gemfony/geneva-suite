@@ -55,10 +55,16 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 #
 # --maxIterations caps the run at 5 iterations; the example's own default is 200, which takes half a
 # minute and verifies nothing the first few iterations do not (Inv 22).
+# The result is checked (CMakeModules/GemRunBestOf.cmake): one of 3 jobs ends with a best result of
+# at most 10 on a parabola with its minimum 0 -- a working run gets from about 100 to below 1 in its
+# five iterations. The launcher's arguments reach the driver as one list.
+SET(_mpi_arguments ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} $<TARGET_FILE:${EXECUTABLENAME}>
+        ${MPIEXEC_POSTFLAGS} --maxIterations 5)
+LIST(REMOVE_ITEM _mpi_arguments "")
+STRING(REPLACE ";" "$<SEMICOLON>" _mpi_arguments "${_mpi_arguments}")
 GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME} TIMEOUT 300
-        COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 4
-                ${MPIEXEC_PREFLAGS} $<TARGET_FILE:${EXECUTABLENAME}> ${MPIEXEC_POSTFLAGS}
-                --maxIterations 5
+        COMMAND ${CMAKE_COMMAND} -DPROGRAM=${MPIEXEC_EXECUTABLE} "-DARGS=${_mpi_arguments}"
+                -DATTEMPTS=3 -DBEST_BELOW=10 -P ${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 #
 # PROCESSORS 4 tells the `ctest -j` scheduler what this entry really costs: one CTest slot but four

@@ -75,11 +75,11 @@ GEM_MATERIALIZE_CONFIGS(GLoadableOAOptimizer
 # ONE set of singletons / one serialization registry (the loaded algorithm submits through the process
 # consumer). Registered unconditionally for the reason given in example 18's CMakeLists.txt: this trio is the
 # only automated coverage of the loadable-module ABI, and the run costs well under a second.
-ADD_TEST(
-	NAME GLoadableOA
-	COMMAND GLoadableOAOptimizer --module $<TARGET_FILE:GRandomSearch> --optimizationAlgorithms rsearch
+# The result is checked: one of 3 runs ends with a best result of at most 0.5 (a parabola with its
+# minimum 0, searched at random; a working run gets below 0.1).
+GEM_ADD_BEST_OF_TEST(NAME GLoadableOA ATTEMPTS 3 BEST_BELOW 0.5
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-)
+	COMMAND GLoadableOAOptimizer --module $<TARGET_FILE:GRandomSearch> --optimizationAlgorithms rsearch)
 SET_TESTS_PROPERTIES(GLoadableOA PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GLoadableOA S)
 

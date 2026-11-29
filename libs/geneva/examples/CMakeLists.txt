@@ -59,6 +59,25 @@ IF(GEM_GPU_CONSUMER_ENABLED)
 		GCUDAWorker)
 ENDIF()
 
+# GEM_ADD_BEST_OF_TEST(NAME <name> ATTEMPTS <n> BEST_BELOW <value> WORKING_DIRECTORY <dir>
+#                      [EXPECT <text>...] COMMAND <program> [<argument>...]): a ctest entry that
+# checks an example's result, not only its exit code: one of <n> runs must end with 0 and report a
+# best result of at most <value> (and contain every EXPECT text); CMakeModules/GemRunBestOf.cmake says
+# how the result is read. The search is stochastic, hence several runs (Invariant 18). A program
+# given as a target name is run from its target file.
+FUNCTION(GEM_ADD_BEST_OF_TEST)
+	CMAKE_PARSE_ARGUMENTS(_t "" "NAME;ATTEMPTS;BEST_BELOW;WORKING_DIRECTORY" "COMMAND;EXPECT" ${ARGN})
+	LIST(POP_FRONT _t_COMMAND _program)
+	IF(TARGET ${_program})
+		SET(_program $<TARGET_FILE:${_program}>)
+	ENDIF()
+	ADD_TEST(NAME ${_t_NAME}
+		COMMAND ${CMAKE_COMMAND} -DPROGRAM=${_program} "-DARGS=${_t_COMMAND}"
+			-DATTEMPTS=${_t_ATTEMPTS} -DBEST_BELOW=${_t_BEST_BELOW} "-DEXPECT=${_t_EXPECT}"
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake
+		WORKING_DIRECTORY ${_t_WORKING_DIRECTORY})
+ENDFUNCTION()
+
 ADD_SUBDIRECTORY( 00_GQuickStart )
 ADD_SUBDIRECTORY( 01_GSimpleOptimizer )
 ADD_SUBDIRECTORY( 02_GParaboloid2D )

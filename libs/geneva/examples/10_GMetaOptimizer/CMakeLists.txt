@@ -61,8 +61,11 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # knobs is reachable from the command line (the meta level is driven by a directly constructed
 # GMetaEvolutionaryAlgorithm, and the sub-EA comes from its own factory), and a user who wants a
 # convergence-scale meta-optimization raises them in the config, which is what it is for.
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+# The result is checked: one of 2 runs ends with a best result of at most 1e-3 (the best result of
+# the inner runs on a parabola with its minimum 0).
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 2 BEST_BELOW 1e-3
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	COMMAND ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
 	FIXTURES_REQUIRED GMetaOptimizer_fresh FIXTURES_SETUP GMetaOptimizer_figure)
 GEM_TEST_SIZE(${EXECUTABLENAME} L)
