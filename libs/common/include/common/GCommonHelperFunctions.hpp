@@ -298,23 +298,5 @@ void replaceFileAtomically(
 );
 
 /******************************************************************************/
-/**
- * @brief Converts a std::chrono::high_resolution_clock::time_point into an arithmetic number.
- */
-// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-std::chrono::milliseconds::rep
-time_point_to_milliseconds(std::chrono::high_resolution_clock::time_point const &val);
-// NOLINTEND(readability-identifier-naming)
-
-/******************************************************************************/
-/**
- * @brief Converts an arithmetic number into a std::chrono::high_resolution_clock::time_point.
- */
-// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-std::chrono::high_resolution_clock::time_point
-milliseconds_to_time_point(std::chrono::milliseconds::rep const &val);
-// NOLINTEND(readability-identifier-naming)
-
-/******************************************************************************/
 
 } /* namespace Gem::Common */

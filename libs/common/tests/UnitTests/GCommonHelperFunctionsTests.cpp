@@ -416,19 +416,6 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// time_point_to_milliseconds / milliseconds_to_time_point
-
-TEST_CASE("time_point round-trip via ms representation", "[common][helper-nonT][time]") {
-    auto now = std::chrono::high_resolution_clock::now();
-    auto ms = time_point_to_milliseconds(now);
-    auto rt = milliseconds_to_time_point(ms);
-
-    // Re-encoding the recovered time_point should give an identical ms count
-    // (the round-trip is lossy below ms precision but exact at ms granularity).
-    CHECK(time_point_to_milliseconds(rt) == ms);
-}
-
-// ---------------------------------------------------------------------------
 // backupExistingFile
 //
 // Regression guard. The output sites of the optimization monitors once carried hand-copied

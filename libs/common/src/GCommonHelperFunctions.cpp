@@ -961,29 +961,5 @@ void replaceFileAtomically(
 }
 
 /******************************************************************************/
-/**
- * Converts a std::chrono::high_resolution_clock::time_point into an arithmetic number
- *
- * @param val The time point to convert
- * @return The number of milliseconds since the clock's epoch
- */
-std::chrono::milliseconds::rep
-time_point_to_milliseconds(std::chrono::high_resolution_clock::time_point const &val) {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(val.time_since_epoch()).count();
-}
-
-/******************************************************************************/
-/**
- * Converts an arithmetic number into a std::chrono::high_resolution_clock::time_point
- *
- * @param val A number of milliseconds since the clock's epoch
- * @return The corresponding std::chrono::high_resolution_clock::time_point
- */
-std::chrono::high_resolution_clock::time_point
-milliseconds_to_time_point(std::chrono::milliseconds::rep const &val) {
-    return std::chrono::high_resolution_clock::time_point(std::chrono::milliseconds(val));
-}
-
-/******************************************************************************/
 
 } /* namespace Gem::Common */
