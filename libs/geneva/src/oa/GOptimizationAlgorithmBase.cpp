@@ -214,20 +214,9 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
                          (cp_interval_ != 0 && this->halted());
 
     if(do_save) {
-        // Create the checkpoint directory lazily, at the first actual write (configuring an
-        // algorithm must not touch the filesystem -- see setCheckpointBaseName()).
-        const auto &cp_dir = getCheckpointDirectoryPath();
-        if(not std::filesystem::exists(cp_dir)) {
-            std::error_code ec;
-            if(not std::filesystem::create_directories(cp_dir, ec) || ec) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
-                    << "Could not create checkpoint directory " << cp_dir.string()
-                    << (ec ? (": " + ec.message()) : std::string()) << '\n'
-                );
-            }
-        }
-
+        // The checkpoint directory is created at the first actual write, by the file's
+        // replacement (configuring an algorithm must not touch the filesystem -- see
+        // setCheckpointBaseName()).
         saveCheckpoint(output_file);
 
         // Remove the last checkoint file if requested by the user

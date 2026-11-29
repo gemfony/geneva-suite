@@ -205,10 +205,6 @@ void GPlotSink::close() {
     }
     this->completeLog_(log_);
 
-    if(not path_.parent_path().empty()) {
-        std::error_code ec;
-        std::filesystem::create_directories(path_.parent_path(), ec);
-    }
     Gem::Common::backupExistingFile(path_.string(), "GPlotSink::close(): Warning!");
     GPlotDesigner designer = log_.toDesigner();
     designer.setEmitter(makeEmitter(backend_));

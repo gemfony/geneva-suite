@@ -172,9 +172,12 @@ TEST_CASE(
     );
     CHECK(text_of(dir / "visualization.py").contains("matplotlib"));
 
-    // A file that cannot be written is refused, not left unwritten in silence
+    // A missing directory is created; a file that cannot be written (a file where its directory
+    // would be) is refused, not left unwritten in silence
+    ind.writeVisualizationFile((dir / "no-such-directory" / "visualization.C").string());
+    CHECK(text_of(dir / "no-such-directory" / "visualization.C").contains("TGraph2D"));
     CHECK_THROWS_AS(
-        ind.writeVisualizationFile((dir / "no-such-directory" / "visualization.C").string()),
+        ind.writeVisualizationFile((dir / "visualization.C" / "visualization.C").string()),
         Gem::Common::gem_exception
     );
     std::filesystem::remove_all(dir);

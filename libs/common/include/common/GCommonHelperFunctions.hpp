@@ -264,7 +264,8 @@ bool backupExistingFile(const std::string &file_name, std::string_view context);
  * (a failed stream as a gem_exception naming @p context). Only a process that is ended while it
  * writes leaves its temporary file behind.
  *
- * @param target The file to replace (it need not exist yet; its directory must)
+ * @param target The file to replace (it need not exist yet; a missing directory is created; a path
+ *        without a file name is refused)
  * @param write Writes the new content into the stream it is given
  * @param context The caller, named in the messages of the exceptions
  */

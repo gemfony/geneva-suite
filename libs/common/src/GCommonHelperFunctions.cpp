@@ -818,6 +818,26 @@ void replaceFileAtomically(
     std::function<void(std::ostream &)> const &write,
     std::string_view context
 ) {
+    checkThat(
+        not target.filename().empty(),
+        "In ",
+        context,
+        ": the path \"",
+        target.string(),
+        "\" names no file"
+    );
+    if(not target.parent_path().empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(target.parent_path(), ec);
+        if(ec) {
+            throw gem_exception(
+                g_error_streamer() << "In " << context << ": Error!" << '\n'
+                                   << "Could not create the directory "
+                                   << target.parent_path().string() << ": " << ec.message() << '\n'
+            );
+        }
+    }
+
     // The same directory, so the same filesystem: the rename below is atomic there. A name of
     // its own per call, so that writers of one target never share a temporary file; noreplace
     // refuses a name that exists already instead of filling another writer's file.
@@ -834,7 +854,12 @@ void replaceFileAtomically(
     };
 
     {
-        std::ofstream ofs(tmp_path, std::ofstream::out | std::ofstream::noreplace);
+        // binary: the bytes reach the file as the writer gives them (a binary archive, a plot with
+        // NUL bytes), on every platform
+        std::ofstream ofs(
+            tmp_path,
+            std::ofstream::out | std::ofstream::binary | std::ofstream::noreplace
+        );
         if(not ofs) {
             // Not fail(): removing the name could remove a file that is not ours
             throw gem_exception(

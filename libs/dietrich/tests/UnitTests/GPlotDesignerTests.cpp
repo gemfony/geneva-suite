@@ -2642,8 +2642,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// writeToFile() did not look at its stream: a file it could not open (a directory that does not
-// exist, an empty name) was left unwritten without a word, and the caller believed the plot saved.
+// writeToFile() did not look at its stream: a file it could not open (a directory that cannot be
+// created, an empty name) was left unwritten without a word, and the caller believed the plot saved.
 TEST_CASE("writeToFile refuses a file it cannot write", "[plotting]") {
     auto g = std::make_shared<GGraph2D>();
     (*g) & std::tuple<double, double>(1.0, 2.0);
@@ -2653,7 +2653,11 @@ TEST_CASE("writeToFile refuses a file it cannot write", "[plotting]") {
     const std::filesystem::path dir =
         std::filesystem::temp_directory_path() / ("dietrich-write-" + std::to_string(::getpid()));
     std::filesystem::create_directories(dir);
-    CHECK_THROWS_AS(gpd.writeToFile(dir / "no-such-directory" / "figure.C"), gem_exception);
+    // A directory that does not exist is created; one that cannot be (a file in its place) is not
+    gpd.writeToFile(dir / "no-such-directory" / "figure.C");
+    CHECK(std::filesystem::exists(dir / "no-such-directory" / "figure.C"));
+    gpd.writeToFile(dir / "plain");
+    CHECK_THROWS_AS(gpd.writeToFile(dir / "plain" / "figure.C"), gem_exception);
     CHECK_THROWS_AS(gpd.writeToFile(std::filesystem::path{}), gem_exception);
 
     // A file that can be written is written in full.

@@ -29,6 +29,7 @@
 
 #include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
@@ -48,7 +49,6 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
-#include <fstream>
 #include <geneva/individuals/GNeuralNetworkIndividual.hpp>
 #include <memory>
 #include <mutex>
@@ -707,8 +707,9 @@ void GNeuralNetworkIndividual::writeVisualizationFile(
 void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_file) {
     Gem::Common::checkThat(not header_file.empty(), "Received empty file name.");
 
-    std::ofstream header(header_file);
-    Gem::Common::checkThat(header.is_open(), "Could not open the output file ", header_file);
+    // Written as a whole at the end (Gem::Common::replaceFileAtomically()): a program that
+    // includes the file never sees a part of it
+    std::ostringstream header;
 
     header
         << "/**" << '\n'
@@ -865,8 +866,11 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
            << '\n'
            << "#endif /* GENEVANEURALNETHEADER_HPP_ */" << '\n';
 
-    // Clean up
-    header.close();
+    Gem::Common::replaceFileAtomically(
+        header_file,
+        [&header](std::ostream &out) { out << header.view(); },
+        "GNeuralNetworkIndividual::writeTrainedNetwork()"
+    );
 }
 
 /******************************************************************************/

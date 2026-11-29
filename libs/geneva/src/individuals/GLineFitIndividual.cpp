@@ -42,8 +42,8 @@
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
-#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -166,16 +166,7 @@ void GLineFitIndividual::applyConfig(GLineFitIndividual &ind, const Config &c) {
         return;
     }
 
-    std::ifstream in(c.data_file);
-    if(not in) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Could not open the data-point file \"" << c.data_file << "\"" << '\n'
-        );
-    }
-
-    std::string line;
-    while(std::getline(in, line)) {
+    for(std::string const &line : Gem::Common::loadTextLinesFromFile(c.data_file)) {
         // Skip blank lines and '#' comments.
         const std::string trimmed = Gem::Common::trimWhitespace(line);
         if(trimmed.empty() or trimmed.front() == '#') {

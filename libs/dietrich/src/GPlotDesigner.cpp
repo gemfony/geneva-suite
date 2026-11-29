@@ -47,7 +47,6 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <iomanip>
 #include <ios>
 #include <istream>
@@ -824,8 +823,9 @@ GPlotDesigner &GPlotDesigner::operator=(GPlotDesigner const &cp) {
 
 /******************************************************************************/
 /**
- * Writes the plot to a file. A file that cannot be opened or written (an empty name, a directory
- * that does not exist, a full disk) is refused with an exception, not left unwritten in silence.
+ * Writes the plot to a file, as a whole (Gem::Common::replaceFileAtomically()): a reader sees the
+ * old file or the new one. A missing directory is created. A file that cannot be written (an empty
+ * name, a full disk) is refused with an exception, not left unwritten in silence.
  *
  * @param file_name The name of the file to which the data can be written
  */
@@ -835,20 +835,12 @@ void GPlotDesigner::writeToFile(const std::filesystem::path &file_name) const {
     // write the full byte length binary-safe so every backend round-trips intact (the text
     // backends are unaffected -- their bytes are the same in either mode).
     const std::string document = plot(file_name);
-    std::ofstream result(file_name, std::ios::binary);
-    Gem::Common::checkThat(
-        result.is_open(),
-        "Could not open the plot file \"",
-        file_name.string(),
-        "\""
-    );
-    result.write(document.data(), static_cast<std::streamsize>(document.size()));
-    result.close();
-    Gem::Common::checkThat(
-        not result.fail(),
-        "Could not write the plot file \"",
-        file_name.string(),
-        "\""
+    Gem::Common::replaceFileAtomically(
+        file_name,
+        [&document](std::ostream &out) {
+            out.write(document.data(), static_cast<std::streamsize>(document.size()));
+        },
+        "GPlotDesigner::writeToFile(\"" + file_name.string() + "\")"
     );
 }
 

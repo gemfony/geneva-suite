@@ -642,12 +642,28 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "replaceFileAtomically: a missing directory is a gem_exception",
+    "replaceFileAtomically: a missing directory is created",
     "[common][helper-nonT][replace-file]"
 ) {
     auto const dir = freshDir("replace-no-dir");
-    CHECK_THROWS_AS(replaceWith(dir / "absent" / "data.txt", "x"), gem_exception);
-    CHECK(entriesIn(dir) == 0);
+    auto const target = dir / "absent" / "below" / "data.txt";
+    replaceWith(target, "x");
+    CHECK(wholeFile(target) == "x");
+    CHECK(entriesIn(target.parent_path()) == 1);
+
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE(
+    "replaceFileAtomically: a directory that cannot be created is a gem_exception",
+    "[common][helper-nonT][replace-file]"
+) {
+    auto const dir = freshDir("replace-dir-is-file");
+    replaceWith(dir / "plain", "a file where the directory would be");
+    CHECK_THROWS_AS(replaceWith(dir / "plain" / "data.txt", "x"), gem_exception);
+    CHECK(wholeFile(dir / "plain") == "a file where the directory would be");
+    CHECK_THROWS_AS(replaceWith(dir / "", "x"), gem_exception); // a path that names no file
+    CHECK(entriesIn(dir) == 1);
 
     std::filesystem::remove_all(dir);
 }
