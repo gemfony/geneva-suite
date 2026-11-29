@@ -46,9 +46,11 @@
 #include <boost/json.hpp>
 
 // Geneva header files go here
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GConfigEmission.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/record/GRecorder.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -330,7 +332,20 @@ int main(int argc, char **argv) {
         }
         std::cout << '\n';
 
-        std::cout << "GDemoIndividual as CSV: " << ind.toCSV() << '\n';
+        // Record the values through common's recorder: a stream with one typed column per
+        // parameter, written to records/demo_individual.csv in the working directory
+        namespace Record = Gem::Common::Record;
+        {
+            auto values = Record::recorder().stream<double, double, std::int32_t>(
+                "demo_individual",
+                {"var0", "var1", "var2"}
+            );
+            values.append(after.at(0), after.at(1), ind.parameterValues<std::int32_t>().at(0));
+        } // the stream is closed with its handle
+        std::cout << "GDemoIndividual as recorded:" << '\n'
+                  << Gem::Common::loadTextDataFromFile(
+                         Record::recorder().directory() / "demo_individual.csv"
+                     );
     }
 
     //===========================================================================

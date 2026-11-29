@@ -382,14 +382,6 @@ public:
     /** @brief Transformation of the individual's parameters into a JSON object. */
     virtual boost::json::object toJSON() const;
 
-    /** @brief Transformation of the individual's parameters into a list of comma-separated values. */
-    virtual std::string toCSV(
-        bool with_name_and_type = false,
-        bool with_commas = true,
-        bool use_raw_fitness = true,
-        bool show_validity = true
-    ) const;
-
     /** @brief Perform a cross-over operation between this genome and another (a GGenome). */
     virtual std::shared_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
 

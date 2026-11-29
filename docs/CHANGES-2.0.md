@@ -1442,6 +1442,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Each row is flushed to its file. Courtier's launcher closes all streams when `run()` ends -- also after
   an exception or a stop request; a program without the launcher calls `recorder().closeAll()`
   itself.
+- **geneva: `GGenome::toCSV()` was removed.** It wrote an individual as a line of values joined
+  by a comma and a tab, without quoting, with the words "dirty" and "has_errors" in place of a
+  fitness -- a second way to what the recorder does. A program records an individual as a stream
+  with one typed column per parameter (`recorder().stream<double, double>("best", {"var0",
+  "var1"}).append(...)`, values from `parameterValues<T>()`), as `GAllSolutionFileLogger` does for
+  every individual of a run; example 03 shows it. `toJSON()` stays.
 - **The shipped monitors record streams instead of writing files of their own.** Each declares
   its stream at the first INFOINIT and appends at INFOPROCESSING; every row begins with
   `algorithm`, `iteration` (the algorithm's own) and `chain_iteration` (`GMonitorStream`). In a
