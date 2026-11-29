@@ -1,19 +1,110 @@
-This directory contains a script to help compiling Geneva, plus a number of
-helper scripts for running and testing Geneva jobs (locally and across hosts).
+This directory holds the scripts that build and check Geneva, the configuration
+file they read, and helper scripts for running Geneva jobs (locally and across
+hosts). <sources> below stands for the top of the Geneva sources.
 
-Build
------
+Building during development
+---------------------------
+
+Three steps, each in a build directory outside the source tree (the scripts
+refuse to configure inside it):
+
+1. Configure and build once, and again whenever the .gcfg changed:
+     mkdir -p ~/build/geneva-clang && cd ~/build/geneva-clang
+     cp <sources>/scripts/genevaConfig.gcfg . && edit it
+     <sources>/scripts/build.sh genevaConfig.gcfg --clean -y --build
+2. Before each commit, with one compiler in Debug mode:
+     <sources>/scripts/gate.sh ~/build/geneva-clang
+   Commit only when it says "gate: GREEN".
+3. Before a merge, with a build directory for every supported compiler (and,
+   optionally, a sanitizer build whose tests are run repeatedly):
+     <sources>/scripts/verify.sh ~/build/geneva-clang ~/build/geneva-gcc
+     <sources>/scripts/verify.sh --repeat 20 ~/build/geneva-asan \
+         ~/build/geneva-clang ~/build/geneva-gcc
+   Merge only when it says "verify: GREEN".
+
+gate.sh and verify.sh build incrementally; the commits of a series are not
+rebuilt one by one. Configure again from scratch (step 1 with --clean) only when
+a build directory is suspect or its .gcfg changed. A CI calls the same scripts.
 
 build.sh
-   A wrapper around CMake that eases compilation. Reads its settings from a
-   .gcfg file (defaulting to genevaConfig.gcfg).
-   Usage: ./build.sh [<config.gcfg>] [--clean] [--build] [-y|--yes] [--help]
-   Typical: cp genevaConfig.gcfg myConfig.gcfg && edit it, then
-            (cd ~/build && /path/to/scripts/build.sh myConfig.gcfg --clean -y && make -j)
+   Configures a build directory with CMake from the settings of a .gcfg file,
+   and builds it with --build. Run it from the build directory: that is the
+   directory it configures.
+   Usage: <sources>/scripts/build.sh [<config.gcfg>] [--clean] [--build] [-y|--yes]
+                                     [--dryrun] [--generate-preset]
+                                     [--print-default-preset] [--help|-h]
+   Shows its options with --help. Without a .gcfg it takes the only .gcfg in
+   the build directory, or else built-in settings of its own. --clean removes everything in the build directory except
+   the .gcfg files (it asks first unless -y is given); a directory that is
+   already configured is cleaned (after asking) before it is configured again.
+   --build alone in a configured directory only builds. --dryrun prints the
+   cmake call and runs nothing. --generate-preset writes CMakeUserPresets.json
+   (the settings for CLion or VS Code) into the build directory.
+   --print-default-preset prints CMakePresets.json as it is generated from the
+   .gcfg (default: genevaConfig.gcfg beside the script) and writes nothing; it
+   may be run anywhere, also at the top of the sources. To change a default
+   setting, change genevaConfig.gcfg and regenerate the tracked file there:
+     scripts/build.sh --print-default-preset > CMakePresets.json
+   (the test PresetsFromDefaultConfig fails while the two differ).
+   Prints the cmake call and the output of cmake and make. Exit status 0 on
+   success, 1 when the call or the .gcfg is wrong, the configuration fails or
+   the cleaning is declined; with --build the status of make.
+   Never configures in the source tree; removes nothing outside the build
+   directory and never a .gcfg file.
 
 genevaConfig.gcfg
-   The configuration file for build.sh (Boost location, build type,
-   examples/tests/benchmarks, CUDA/MPI, etc.).
+   The one documented place of the default build settings (compiler, build
+   type, Boost location, tests/examples/benchmarks, MPI/GPU/MQTT/CUDA,
+   sanitizer, coverage). Copy it into a build directory and adapt it there;
+   build.sh reads it. The tracked CMakePresets.json at the top of the sources
+   is generated from this file (see build.sh above).
+
+gate.sh
+   The check before a commit (DEVELOPMENT-INVARIANTS.md, Invariant 26).
+   Usage: <sources>/scripts/gate.sh <build-dir> [<ctest-argument> ...]
+   The build directory must have been configured by build.sh from the source
+   tree this gate.sh belongs to. In this order it
+     - checks that the build directory was configured from that tree (source),
+     - says which compiler, build type and sanitizer it has and whether CUDA
+       was found (config; CUDA not found is no error, but now visible),
+     - builds incrementally and counts warnings and errors (build),
+     - builds a second time, which must find nothing to do (rebuild),
+     - runs ctest -LE XL, or ctest with the arguments given (for example
+       -R GCourtier), and counts sanitizer reports in the test log (ctest).
+   The tests are not run when a step before is red: they would prove nothing.
+   Prints one line per step ("<step>: ok -- ..." or "<step>: RED -- ..."), the
+   failing tests, and last "gate: GREEN" or "gate: RED". The full output of
+   each step is in <build-dir>/gate/ (build.log, build2.log, ctest.log).
+   Exit status 0 when green, 1 when red (any warning, error, failing test or
+   sanitizer report is red), 2 when the build directory is not configured.
+   Environment: GEM_JOBS=<n> parallel jobs for the build and ctest (default:
+   all cores). GEM_GATE_TESTS_ONLY=1 skips both builds; verify.sh uses it for
+   its repeated runs, right after a whole gate of the same directory -- never
+   use it as a gate before a commit.
+   Never configures, cleans or removes anything; writes only <build-dir>/gate/
+   and what the build and the tests write into the build directory.
+
+verify.sh
+   The check before a merge: gate.sh for each build directory given (one per
+   supported compiler), and optionally repeated test runs in a sanitizer build.
+   Usage: <sources>/scripts/verify.sh [--repeat <n> <sanitizer-build-dir>
+                                      [--tests <ctest-regex>]] [<build-dir> ...]
+   At least one build directory or --repeat is given.
+   --repeat runs gate.sh on the sanitizer build (a build directory whose .gcfg
+   sets SANITIZER) with the selected tests -- all but XL, or those matching
+   --tests -- and, if it is green, n-1 more times without building. A repeated
+   run is meant for an occasion (AI-INVARIANTS.md, AI-6): a merge about to be
+   made, or a failure to reproduce. Tests that need an MQTT broker start a
+   mosquitto of their own on a free loopback port in every run (their CTest
+   fixture, libs/courtier/tests/mqttTestBroker.sh), and only when such a test
+   is selected.
+   Prints the output of each gate.sh, a line for every repeated run that is
+   red (its test log is kept as <sanitizer-build-dir>/gate/repeat-<i>-LastTest.log),
+   "repeat: ok|RED -- <n> runs, <k> failed", and last "verify: GREEN" or
+   "verify: RED". Exit status 0 when everything is green, 1 when anything is
+   red, 2 when the call is wrong (also: --repeat on a build without sanitizer).
+   Never configures or cleans a build directory, never checks out or changes
+   the sources, and never uses the host's MQTT broker (127.0.0.1:1883).
 
 Preparing a host
 ----------------
@@ -25,25 +116,31 @@ ansible/geneva-host.yml
    -e geneva_measure_server=true, a host that runs only the server of a
    distributed measurement (its header says what that sets up).
    Usage: ansible-playbook -K -i localhost, -c local ansible/geneva-host.yml
+   Asks for the sudo password (-K) and installs system packages; run it only
+   on a host meant for it.
 
 Running networked jobs (server + clients)
 -----------------------------------------
 
 A networked Geneva program is started once as a server and any number of times
-as a client (--client). Both helper scripts take an optional consumer mnemonic,
-"beast" (websocket, the default), and map it to the command-line options
---beast_ip/--beast_port; startLocalJobs.sh also takes "mpi".
+as a client (--client).
 
 startLocalJobs.sh
    Starts a Geneva program on the LOCAL host (reliable, low-latency networking)
    -- for testing networked execution without a cluster. Cleans up all child
    processes on exit.
-   Usage: ./startLocalJobs.sh <program> <n_clients> <port> [consumer: beast|mpi]
-   For beast it runs the program once as a server plus n_clients times as
-   clients over local TCP. For mpi it launches the program ONCE via mpirun with
+   Usage: ./startLocalJobs.sh <program> <n_clients> <port>
+                              [consumer: beast|mqtt|mpi] [-- <extra args>...]
+   For beast (websocket, the default) it runs the program once as a server
+   plus n_clients times as clients over local TCP. For mqtt it does the same,
+   and the port is that of an MQTT broker the processes meet on, which the
+   script does not start (INSTALL, "The broker of the MQTT consumer";
+   GEM_MQTT_BROKER names its host, default 127.0.0.1); every run gets a topic
+   prefix of its own. For mpi it launches the program ONCE via mpirun with
    n_clients + 1 ranks (one rank-0 master plus n_clients workers); the port is
-   ignored (MPI uses no listening socket -- pass any placeholder, e.g. 0) and the
-   launcher can be overridden with the MPIRUN environment variable.
+   ignored (pass any placeholder, e.g. 0) and the launcher can be overridden
+   with the MPIRUN environment variable. Everything after "--" is passed to
+   every program invocation.
    Set the environment variable GEM_RUN_TIMEOUT=<seconds> to run
    non-interactively: it then waits up to that long for the server (or mpirun job)
    to finish, tears everything down, and returns its exit code (124 on timeout).
@@ -52,20 +149,26 @@ startLocalJobs.sh
 startClients.sh
    Starts a Geneva program N times as clients only (no server) -- they connect
    to an already-running server (e.g. started by startLocalJobs.sh or on another
-   host). Cleans up the started clients on interrupt.
+   host). Cleans up the started clients on interrupt. Their output goes to
+   ./output/output_client_<i>.
    Usage: ./startClients.sh <program> <n_clients> <ip/hostname> <port> [consumer: beast]
+   Exit status 1 when the call is wrong, else 0 once all clients have ended.
 
 Driving many hosts (cluster helpers)
 ------------------------------------
 
 sshList.sh
    Runs a command on every host listed in a host file (one host per line; the
-   file extension MUST be .hcfg), via ssh.
+   file extension MUST be .hcfg), via ssh, and stops at the first ssh call that
+   fails.
    Usage: ./sshList.sh <optional ssh options> <hostFile.hcfg> <command>
+   Exit status 1 when the call is wrong or an ssh call failed, else 0.
 
 rsyncList.sh
-   rsyncs a local directory to a target directory on every host in a host file.
+   rsyncs a local directory to a target directory on every host in a host
+   file, and stops at the first rsync call that fails.
    Usage: ./rsyncList.sh <options> </local/dir> <hostFile.hcfg:/remote/dir> <options>
+   Exit status 1 when the call is wrong or an rsync call failed, else 0.
 
 sampleHostFile.hcfg
    A sample host file (one host per line) for sshList.sh and rsyncList.sh.
@@ -77,3 +180,5 @@ Testing/repeatedRun.sh
    Runs a given command N times and appends each run's output (with a timestamp)
    to a result file -- useful for shaking out intermittent/flaky behaviour.
    Usage: ./Testing/repeatedRun.sh <command> <count> <result_file>
+   Ends with status 0 whatever the runs returned: read the result file. For
+   the test suite in a sanitizer build, use verify.sh --repeat instead.

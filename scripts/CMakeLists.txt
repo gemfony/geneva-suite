@@ -35,10 +35,12 @@ SET ( GEMCONFFILES
 
 SET ( GEMSCRIPTS
 	build.sh
+	gate.sh
 	rsyncList.sh
 	sshList.sh
     startClients.sh
 	startLocalJobs.sh
+	verify.sh
 )
 
 INSTALL ( FILES ${GEMCONFFILES} DESTINATION ${INSTALL_PREFIX_DATA}/scripts )

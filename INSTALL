@@ -333,6 +333,39 @@ build with the GPU consumer enabled. Configure says so for each one it leaves
 out, so a missing test always has a stated reason.
 
 
+Building during development
+===========================
+
+Whoever changes Geneva builds and checks it in three steps, with the scripts
+in scripts/ (scripts/README describes each one in full):
+
+1. Configure and build a build directory with build.sh and a .gcfg, as in
+   "a) Using build.sh and a configuration file" above -- one build directory
+   per compiler. Configure it again from scratch (--clean) only when its .gcfg
+   changed or the directory is suspect; otherwise every build is incremental.
+
+2. Before each commit, run the gate with one compiler in Debug mode:
+
+   $GENEVAHOME/scripts/gate.sh $HOME/build/geneva-clang
+
+   It builds incrementally, builds a second time (which must find nothing to
+   do), counts warnings and errors, and runs "ctest -LE XL". Commit only when
+   it ends with "gate: GREEN"; a single warning makes it red.
+
+3. Before a merge, check the state to be merged with every supported compiler,
+   and optionally run the tests repeatedly in a sanitizer build (a build
+   directory whose .gcfg sets SANITIZER):
+
+   $GENEVAHOME/scripts/verify.sh $HOME/build/geneva-clang $HOME/build/geneva-gcc
+   $GENEVAHOME/scripts/verify.sh --repeat 20 $HOME/build/geneva-asan \
+       $HOME/build/geneva-clang $HOME/build/geneva-gcc
+
+   The commits of a series are not rebuilt one by one.
+
+Geneva has no continuous integration yet. A CI, when there is one, calls these
+same scripts, so that a developer's check and the CI's check are the same.
+
+
 Finding the libraries at run time on Linux
 ==========================================
 

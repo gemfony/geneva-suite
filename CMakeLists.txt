@@ -890,6 +890,21 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(HostListScriptsReportErrors PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(HostListScriptsReportErrors S)
 
+	# scripts/gate.sh and scripts/verify.sh are green exactly when a build directory is clean.
+	SET(_test_gate GateScriptVerdicts)
+	SET(_test_verify VerifyScriptVerdicts)
+	FOREACH(_part gate verify)
+		ADD_TEST(
+			NAME ${_test_${_part}}
+			COMMAND ${CMAKE_COMMAND} -DPART=${_part} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/gate.sh
+				-DVERIFY_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/verify.sh
+				-DWORK_DIR=${PROJECT_BINARY_DIR}/${_part}ScriptVerdicts
+				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGateScript.cmake
+		)
+		SET_TESTS_PROPERTIES(${_test_${_part}} PROPERTIES LABELS "conventions")
+		GEM_TEST_SIZE(${_test_${_part}} S)
+	ENDFOREACH()
+
 	# Every Catch2 test case can be selected by its full name (no , [ ] " or \ in a name).
 	ADD_TEST(
 		NAME TestCaseNamesSelectable
