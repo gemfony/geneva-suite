@@ -634,8 +634,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // Let the algorithm know that the optimization process hasn't been halted yet.
     halted_ = false; // general halt criterion
 
-    // Initialize the start time with the current time.
-    start_time_ = std::chrono::system_clock::now();
+    // The time limit of the run starts now
+    run_time_limit_ = Gem::Common::GTimeLimit{max_duration_};
 
     // Initialize a file-clock start time for the touchHalt feature, which compares it against a
     // termination file's last_write_time() (both are std::filesystem::file_time_type). C++20's
@@ -2050,13 +2050,10 @@ void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, dou
  * GOptimizationAlgorithm<GGenome>::setMaxTime()) has passed.
  * It is used in the GOptimizationAlgorithmBase::halt() function.
  *
- * @param current_time The reference time point against which the elapsed time since the start of the run is measured
  * @return true if the maximum duration has been exceeded, false otherwise
  */
-bool GOptimizationAlgorithmBase::timedHalt(
-    const std::chrono::system_clock::time_point &current_time
-) const {
-    if((current_time - start_time_) >= max_duration_) {
+bool GOptimizationAlgorithmBase::timedHalt() const {
+    if(run_time_limit_.expired()) {
         if(emit_termination_reason_) {
             GEM_LOGGER
                 << "Terminating optimization run because maximum time frame has been exceeded."
@@ -2073,13 +2070,10 @@ bool GOptimizationAlgorithmBase::timedHalt(
 /**
  * @brief This function checks whether a minimum amount of time has passed
  *
- * @param current_time The reference time point against which the elapsed time since the start of the run is measured
  * @return A boolean indicating whether the minimum required processing time has elapsed
  */
-bool GOptimizationAlgorithmBase::minTimePassed(
-    const std::chrono::system_clock::time_point &current_time
-) const {
-    return (current_time - start_time_) > min_duration_;
+bool GOptimizationAlgorithmBase::minTimePassed() const {
+    return run_time_limit_.elapsed() > min_duration_;
 }
 
 /******************************************************************************/
@@ -2265,9 +2259,6 @@ bool GOptimizationAlgorithmBase::customHalt_() const {
  * @return A boolean indicating whether a halt criterion has been reached
  */
 bool GOptimizationAlgorithmBase::halt() const {
-    // Retrieve the current time, so all time-based functions act on the same basis
-    std::chrono::system_clock::time_point const current_time = std::chrono::system_clock::now();
-
     //------------------------------------------------------------------------
     // The following halt criteria are triggered by the user. They override
     // all other (automatic) criteria
@@ -2295,7 +2286,7 @@ bool GOptimizationAlgorithmBase::halt() const {
     }
 
     // Has the minimum required optimization time been passed?
-    if(not minTimePassed(current_time)) {
+    if(not minTimePassed()) {
         return false;
     }
 
@@ -2314,10 +2305,8 @@ bool GOptimizationAlgorithmBase::halt() const {
         return true;
     }
 
-    // Do we have a scheduled halt time ? The comparatively expensive
-    // timedHalt() calculation is only called if max_duration_
-    // is at least one microsecond.
-    if(maxDurationHaltSet() && timedHalt(current_time)) {
+    // Do we have a scheduled halt time ?
+    if(maxDurationHaltSet() && timedHalt()) {
         return true;
     }
 

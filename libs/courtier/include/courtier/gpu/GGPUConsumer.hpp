@@ -30,7 +30,6 @@
 #pragma once
 
 // Standard headers
-#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -42,6 +41,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GStopwatch.hpp"              // GStopwatch, the time of a batch
 #include "common/concurrency/GThreadPool.hpp" // the one device thread
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GCourtierEnums.hpp" // processingStatus
@@ -249,7 +249,7 @@ private:
 
         // The batch is evaluated in one launch, so its time is one window that every item of the
         // batch reports as its processing time.
-        const auto evaluation_start = std::chrono::steady_clock::now();
+        const Gem::Common::GStopwatch evaluation;
         backend_->evaluate(
             params_.data(),
             n,
@@ -259,9 +259,7 @@ private:
             results_.data(),
             marshaller_->parallelWorkPerItem()
         );
-        const double evaluation_time =
-            std::chrono::duration<double>(std::chrono::steady_clock::now() - evaluation_start)
-                .count();
+        const double evaluation_time = evaluation.elapsedSeconds();
 
         marshaller_->scatter(items, results_, evaluation_time);
     }

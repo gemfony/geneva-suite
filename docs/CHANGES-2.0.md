@@ -1268,6 +1268,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   is the one it was before, and the wire still names the words `blob_id_hi` and `blob_id_lo`.
   *Migration* (source-breaking): `GWireBlobId` was a `std::array<std::uint64_t, 2>` -- `id[0]`
   is `id.hi`, `id[1]` is `id.lo`; `GWireBlobIdHash` is removed (`std::hash<GWireBlobId>` serves).
+- **common: time is measured on one steady stopwatch, `GStopwatch` and `GTimeLimit`**
+  (`common/GStopwatch.hpp`, `Gem::Common`). `GStopwatch` reads `std::chrono::steady_clock`:
+  `elapsed()`, `elapsedSeconds()`, `restart()`. `GTimeLimit{limit}` is a stopwatch and a limit
+  (zero or less means none): `expired()`, `remaining()`, `elapsed()`, `limit()`, `setLimit()`
+  (keeps the start) and `restart()`. An algorithm's `max_duration` and `min_duration`, a client's
+  `--max_client_duration` and the time limit of `runExternalCommand()` use it; the first two were
+  measured on the system clock, so a step of the system time ended a run early or let it run on.
+  As before, the limit of an algorithm counts from the start of `optimize()`, also when a run
+  resumes from a checkpoint. A negative `setMaxTime()` of an algorithm now means no limit (it
+  ended the run at its first halt check).
 - **common: one mutable process-global slot, `GMutableCellT<T>`**
   (`common/concurrency/GMutableCellT.hpp`, `Gem::Common::Concurrency`): `get()`, `set()`,
   `getOrSet(factory)` and `clear()` under one mutex, for a handle that is empty by default (a

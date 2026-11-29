@@ -56,6 +56,7 @@
 // Geneva header files go here
 #include "common/GConfigEmission.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GStopwatch.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/mpi/GMPICascade.hpp"
@@ -84,14 +85,11 @@ int optimize(GOptimizer &go) {
     go.registerAdaptionConfig("ea", GParaboloidGroupIndividual::buildAdaptionConfig(*individual));
     go & "ea";
 
-    const auto start = std::chrono::steady_clock::now();
+    const Gem::Common::GStopwatch stopwatch;
     const auto best = go.optimize().getBestGlobalIndividual<GParaboloidGroupIndividual>();
     std::println(
         "Optimization finished in {} milliseconds",
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - start
-        )
-            .count()
+        std::chrono::duration_cast<std::chrono::milliseconds>(stopwatch.elapsed()).count()
     );
     return 0;
 }

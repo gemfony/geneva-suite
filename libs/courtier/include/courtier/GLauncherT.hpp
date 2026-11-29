@@ -63,6 +63,7 @@
 #include "common/GModuleLoader.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GStopRequest.hpp"
+#include "common/GStopwatch.hpp"       // GStopwatch, the wait for clients
 #include "common/record/GRecorder.hpp" // --recordDir, closeAll() at the end of run()
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GConsumerPlugin.hpp"
@@ -848,7 +849,7 @@ bool GLauncherT<processable_type>::waitForClients_(
     if(wanted == 0) {
         return true;
     }
-    const auto start = std::chrono::steady_clock::now();
+    const Gem::Common::GStopwatch waiting;
     std::optional<std::size_t> connected = consumer.connectedClients();
     if(not connected) {
         std::cout << "Waiting for clients: the consumer \"" << mnemonic_
@@ -865,8 +866,7 @@ bool GLauncherT<processable_type>::waitForClients_(
                       << wanted << " clients connected; nothing is produced" << std::endl;
             return false;
         }
-        if(std::chrono::steady_clock::now() - start >=
-           std::chrono::seconds(cl_client_wait_limit_)) {
+        if(waiting.elapsed() >= std::chrono::seconds(cl_client_wait_limit_)) {
             throw refusal_(
                 "only " + std::to_string(*connected) + " of " + std::to_string(wanted) +
                 " clients connected within the limit of " + std::to_string(cl_client_wait_limit_) +
@@ -877,10 +877,9 @@ bool GLauncherT<processable_type>::waitForClients_(
         connected = consumer.connectedClients().value_or(0);
     }
     // Formatted apart, so that std::cout keeps its precision for what the program prints
-    const std::chrono::duration<double> waited = std::chrono::steady_clock::now() - start;
     std::cout << "Waiting for clients: " << *connected << " of " << wanted
-              << " clients connected after " << std::format("{:.1f}", waited.count()) << " s"
-              << std::endl;
+              << " clients connected after " << std::format("{:.1f}", waiting.elapsedSeconds())
+              << " s" << std::endl;
     return true;
 }
 

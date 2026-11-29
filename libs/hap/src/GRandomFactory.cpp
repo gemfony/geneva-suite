@@ -34,6 +34,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GStopwatch.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "hap/GRandomDefines.hpp"
 #include <array>
@@ -41,6 +42,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <mutex>
 #include <new>
@@ -487,16 +489,13 @@ void GRandomFactory::accountProducers(std::uint16_t n_running) {
  * @param start The state of the start, as startProducers() returned it
  */
 void GRandomFactory::awaitStart(GProducerStart &start) {
-    const auto begin = std::chrono::steady_clock::now();
+    const Gem::Common::GStopwatch waiting;
     auto period = std::chrono::milliseconds(g_producer_start_first_warning_ms.load());
     while(not start.finished.wait_for(period)) {
-        const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - begin
-        );
         GEM_LOGGER
             << "The start of " << start.finished.remaining() << " of " << start.n_producers
             << " producer thread(s) has not finished after "
-            << static_cast<double>(waited.count()) / 1000. << " s:" << '\n'
+            << std::format("{:.3f}", waiting.elapsedSeconds()) << " s:" << '\n'
             << start.n_building.load()
             << " still building its random-number engine (on a GPU: its CUDA"
             << " context, stream and cuRAND generator), " << start.n_filling.load()

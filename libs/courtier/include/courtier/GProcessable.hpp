@@ -34,7 +34,6 @@
 // Standard headers
 #include <array>
 #include <atomic>
-#include <chrono>
 #include <concepts>
 #include <cstdint>
 #include <functional>
@@ -52,6 +51,7 @@
 #include "common/GErrorStreamer.hpp" // g_error_streamer
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GStopwatch.hpp"           // GStopwatch, the times of the processing steps
 #include "courtier/GCourtierEnums.hpp"     // processingStatus, dispatchState, the id typedefs
 #include "courtier/GProcessingOutcome.hpp" // the transportable lifecycle record
 
@@ -680,11 +680,9 @@ protected:
         processing_begun_.begun = false;
 
         this->funnelProcessingStep_(context, [this] {
-            const auto start_time = std::chrono::steady_clock::now();
+            const Gem::Common::GStopwatch stopwatch;
             this->preProcess_();
-            pre_processing_time_ =
-                std::chrono::duration<double>(std::chrono::steady_clock::now() - start_time)
-                    .count();
+            pre_processing_time_ = stopwatch.elapsedSeconds();
 
             // An error flagged during pre-processing is the funnel's to handle. Any other change
             // of the status means the pre-processing step took the item out of processing.
@@ -730,25 +728,23 @@ protected:
         processing_begun_.begun = false;
 
         this->funnelProcessingStep_(context, [this, &core, &post, evaluation_time] {
-            const auto start_time = std::chrono::steady_clock::now();
+            Gem::Common::GStopwatch stopwatch;
             core();
 
             // The results have now been computed, so the work item is processed. Mark it PROCESSED
             // BEFORE post-processing: a post-processor refines an ALREADY-EVALUATED item and rejects
             // a dirty one. If processing flagged an error (ERROR_FLAGGED), the error status is left
             // intact and post-processing is skipped.
-            const auto after_processing = std::chrono::steady_clock::now();
+            const double core_time = stopwatch.elapsedSeconds();
+            stopwatch.restart();
             if(not this->has_errors()) {
                 processing_status_ = processingStatus::PROCESSED;
                 post();
             }
-            const auto after_post_processing = std::chrono::steady_clock::now();
 
             // Make a note of the time needed for each step
-            processing_time_ = evaluation_time +
-                               std::chrono::duration<double>(after_processing - start_time).count();
-            post_processing_time_ =
-                std::chrono::duration<double>(after_post_processing - after_processing).count();
+            processing_time_ = evaluation_time + core_time;
+            post_processing_time_ = stopwatch.elapsedSeconds();
         });
     }
 

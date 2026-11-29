@@ -81,6 +81,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GStopRequest.hpp"
+#include "common/GStopwatch.hpp"
 
 namespace {
 /******************************************************************************/
@@ -433,7 +434,7 @@ GProgramResult runExternalCommand(
         .out = output_file ? output_file.get() : stdout,
         .err = output_file ? output_file.get() : stderr
     };
-    auto const start = clock::now();
+    GTimeLimit const time_limit{limits.time_limit};
     auto child = limits.working_directory.empty()
                    ? bp::default_process_launcher()(context, ec, executable, arguments, stdio)
                    : bp::default_process_launcher()(
@@ -468,7 +469,7 @@ GProgramResult runExternalCommand(
                     if(limits.end_on_stop_request and stopRequested()) {
                         ended_by = ProgramEnd::STOP_REQUEST;
                     }
-                    else if(limits.time_limit.count() > 0 and now - start >= limits.time_limit) {
+                    else if(time_limit.expired()) {
                         ended_by = ProgramEnd::TIME_LIMIT;
                     }
                     if(ended_by) {
@@ -510,7 +511,7 @@ GProgramResult runExternalCommand(
             }
         }
     }
-    result.duration = clock::now() - start;
+    result.duration = time_limit.elapsed();
     if(ec) {
         throw gem_exception(
             g_error_streamer() << "In runExternalCommand(): the program could not be run: "

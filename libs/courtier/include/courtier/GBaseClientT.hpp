@@ -47,6 +47,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GStopwatch.hpp" // GTimeLimit, the client's time frame
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessable.hpp"
 
@@ -129,17 +130,17 @@ public:
 	  * @param maxDuration The maximum allowed processing time (a duration in seconds; 0 disables the time limit)
 	  */
     void setMaxTime(const std::chrono::duration<double> &maxDuration) {
-        max_duration_ = maxDuration;
+        max_time_.setLimit(maxDuration);
     }
 
     //---------------------------------------------------------------------------
     /**
-	  * @brief Retrieves the value of the max_duration_ parameter.
+	  * @brief Retrieves the maximum allowed processing time.
 	  *
 	  * @return The maximum allowed processing time (a duration in seconds; 0 means no limit)
 	  */
     std::chrono::duration<double> getMaxTime() {
-        return max_duration_;
+        return max_time_.limit();
     }
 
     //---------------------------------------------------------------------------
@@ -311,8 +312,7 @@ protected:
         }
 
         // Maximum duration reached ?
-        if(max_duration_.count() > 0. &&
-           ((std::chrono::high_resolution_clock::now() - start_time_) >= max_duration_)) {
+        if(max_time_.expired()) {
             return haltOnce("the maximum time frame was exceeded");
         }
 
@@ -353,10 +353,8 @@ private:
     //---------------------------------------------------------------------------
     // Data
 
-    std::chrono::high_resolution_clock::time_point start_time_ = std::chrono::
-        high_resolution_clock::now(); ///< Used to store the start time of the client's work
-    std::chrono::duration<double> max_duration_ =
-        std::chrono::microseconds(0); ///< Maximum time frame for the client's work
+    /// The time frame of the client's work, from its construction, on the steady clock; zero means none
+    Gem::Common::GTimeLimit max_time_;
 
     std::uint32_t processed_ = 0;   ///< The number of processed items so far
     std::uint32_t process_max_ = 0; ///< The maximum number of items to process

@@ -58,6 +58,7 @@
 #include "common/GContainerT.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
+#include "common/GStopwatch.hpp" // GTimeLimit, the run's time limit
 #include "common/concurrency/GThreadPool.hpp"
 #include "courtier/GCourtierEnums.hpp"     // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
 #include "courtier/GSubmissionStatusT.hpp" // submission_status_t (workOn's return type)
@@ -973,11 +974,11 @@ private:
     /**
      * @brief This function returns true once a given time has passed.
      */
-    bool timedHalt(const std::chrono::system_clock::time_point &current_time) const;
+    bool timedHalt() const;
     /**
      * @brief This function checks whether a minimum amount of time has passed.
      */
-    bool minTimePassed(const std::chrono::system_clock::time_point &current_time) const;
+    bool minTimePassed() const;
 
     /**
      * @brief This function returns true once the quality has passed a given threshold.
@@ -1105,10 +1106,12 @@ private:
     std::chrono::duration<double> min_duration_ = Gem::Common::duration_from_string(
         DEFAULTMINDURATION
     ); ///< Minimum time-frame for the optimization
-    /// transient: the start time of this run (mutable so the halt criteria can be const)
-    mutable std::chrono::system_clock::time_point start_time_;
-    /// transient: the start time of this run for the touchHalt feature, as system_clock and
-    /// file_time may not be comparable
+    /// transient: the time limit of this run (max_duration_ from the start of optimize()), on the
+    /// steady clock, which a step of the system time does not move; not checkpointed, so a resumed
+    /// run measures from its own start
+    Gem::Common::GTimeLimit run_time_limit_;
+    /// transient: the start time of this run for the touchHalt feature, on the clock of the
+    /// file system, against which the termination file's modification time is compared
     mutable std::filesystem::file_time_type file_start_time_;
     std::string termination_file_ =
         DEFAULTTERMINATIONFILE; ///< The name of a file which, when modified after the start of the optimization run, will cause termination of the run
