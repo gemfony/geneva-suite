@@ -57,6 +57,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "courtier/GProcessable.hpp"
 #include "geneva/individuals/GExternalEvaluatorIndividual.hpp"
+#include "geneva/testing/GIndividualTests.hpp"
 
 using namespace Gem::Geneva;
 using Catch::Matchers::ContainsSubstring;
@@ -521,4 +522,22 @@ TEST_CASE(
         before.insert("cwd");
         CHECK(scratch.entries() == before);
     }
+}
+
+/******************************************************************************/
+// The tests of what only a problem class can get wrong (geneva/testing/GIndividualTests.hpp), with
+// individuals of the factory and the script that stands in for the external program
+TEST_CASE(
+    "checkIndividual — GExternalEvaluatorIndividual",
+    "[geneva][individuals][external][individual-kit]"
+) {
+    GScratchDirectory const scratch("gem-external-kit");
+    auto const config =
+        writeConfig(scratch.path(), writeEvaluator(scratch.path(), GEvaluatorScript{}));
+    Individuals::GExternalEvaluatorIndividualFactory factory(config);
+    Gem::Geneva::Testing::checkIndividual<Individuals::GExternalEvaluatorIndividual>(
+        {.n_random_inits = 10, .make_individual = [&] {
+             return factory.get_as<Individuals::GExternalEvaluatorIndividual>();
+         }}
+    );
 }

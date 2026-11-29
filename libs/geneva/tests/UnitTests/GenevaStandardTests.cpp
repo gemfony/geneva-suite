@@ -78,6 +78,7 @@
 
 #include "common/GJsonIO.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "geneva/testing/GIndividualTests.hpp"
 
 #include <boost/json/value_to.hpp>
 
@@ -313,6 +314,65 @@ TEMPLATE_LIST_TEST_CASE(
 
 TEMPLATE_LIST_TEST_CASE("checkRoundTrips — monitor types", "[geneva][standard]", monitor_types) {
     Gem::Common::Testing::checkRoundTrips<TestType>();
+}
+
+// ============================================================================
+// The tests of what only a problem class can get wrong (geneva/testing/GIndividualTests.hpp)
+// ============================================================================
+
+/** @brief The individuals whose objects of makeTestObject() hold their parameters. The others of
+ *  individual_types get them from their factory and have test cases of their own below (and
+ *  GExternalEvaluatorIndividual in GExternalEvaluatorIndividualTests.cpp). */
+using kit_individual_types = std::tuple<
+    Individuals::GTestIndividual1,
+    Individuals::GTestIndividual2,
+    Individuals::GTestIndividual3,
+    Individuals::GLineFitIndividual,
+    Individuals::GNeuralNetworkIndividual>;
+
+TEMPLATE_LIST_TEST_CASE(
+    "checkIndividual — individual types",
+    "[geneva][standard][individual-kit]",
+    kit_individual_types
+) {
+    if constexpr(std::same_as<TestType, Individuals::GNeuralNetworkIndividual>) {
+        Individuals::Testing::provideNeuralNetworkTrainingData();
+    }
+    Gem::Geneva::Testing::checkIndividual<TestType>();
+}
+
+TEST_CASE("checkIndividual — GFunctionIndividual", "[geneva][standard][individual-kit]") {
+    Individuals::GFunctionIndividualFactory factory("./config/GFunctionIndividual.json");
+    Gem::Geneva::Testing::checkIndividual<Individuals::GFunctionIndividual>(
+        {.make_individual = [&] { return factory.get_as<Individuals::GFunctionIndividual>(); }}
+    );
+}
+
+// Its evaluation draws its result at random, on purpose: it stands for an evaluation that takes time.
+TEST_CASE("checkIndividual — GDelayIndividual", "[geneva][standard][individual-kit]") {
+    Gem::Geneva::Testing::checkIndividual<Individuals::GDelayIndividual>(
+        {.repeatable_evaluation = false}
+    );
+}
+
+// Its evaluation is an inner optimization, stochastic as every search (Invariant 18).
+TEST_CASE(
+    "checkIndividual — GMetaOptimizerIndividualT<GFunctionIndividual>",
+    "[geneva][standard][individual-kit]"
+) {
+    using meta_type = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
+    auto sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
+        "./config/GFunctionIndividual.json"
+    );
+    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
+        "./config/GMetaOptimizerIndividual.json"
+    );
+    factory.registerIndividualFactory(sub_factory);
+    Gem::Geneva::Testing::checkIndividual<meta_type>(
+        {.repeatable_evaluation = false, .n_random_inits = 10, .make_individual = [&] {
+             return factory.get_as<meta_type>();
+         }}
+    );
 }
 
 // ============================================================================

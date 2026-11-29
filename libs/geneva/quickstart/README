@@ -87,5 +87,10 @@ on GStarterIndividual -- construction, copying, cloning, loading and
 (de-)serialization -- and the individual's own test cases. The
 standard tests change the individual with its modifyForTest()
 function first, so that a copy or round-trip that loses a member
-shows. The test target is built when Catch2 v3 is found; otherwise it
-is skipped with a STATUS message.
+shows. It also runs checkIndividual<GStarterIndividual>() (the header
+geneva/testing/GIndividualTests.hpp), the tests of what only a problem
+class can get wrong: evaluate() gives the same results twice and as
+many as the class declares, a clone and a copy through either archive
+evaluate alike, a random start stays inside the bounds, and the class
+is registered. The test target is built when Catch2 v3 is found;
+otherwise it is skipped with a STATUS message.
