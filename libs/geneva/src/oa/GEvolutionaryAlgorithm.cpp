@@ -28,7 +28,9 @@
  ********************************************************************************/
 
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+//! [weft-register-archivable#1]
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
+//! [weft-register-archivable#1]
 
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
@@ -67,7 +69,9 @@
 
 /******************************************************************************/
 
+//! [weft-register-archivable#2]
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm) // NOLINT
+//! [weft-register-archivable#2]
 
 /******************************************************************************/
 

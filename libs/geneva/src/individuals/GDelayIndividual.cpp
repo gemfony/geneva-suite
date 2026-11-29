@@ -39,7 +39,6 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "hap/GRandomLeasePool.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -51,7 +50,6 @@
 #include <tuple>
 #include <vector>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GDelayIndividual) // NOLINT
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/

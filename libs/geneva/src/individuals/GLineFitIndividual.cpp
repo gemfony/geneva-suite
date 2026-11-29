@@ -38,7 +38,6 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -48,7 +47,6 @@
 #include <tuple>
 #include <vector>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GLineFitIndividual) // NOLINT
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/

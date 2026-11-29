@@ -38,6 +38,7 @@
 #include <cstddef>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
 // Geneva header files go here
 #include "common/GModuleManifest.hpp" // GFixedString
@@ -48,12 +49,16 @@ namespace Detail {
 
 /**
  * @brief The number of characters of one template argument in a class name.
- * @param arg An integer, or a pointer to a std::string_view with static storage duration
+ * @param arg An integer, an enumerator (written as its number), or a pointer to a std::string_view
+ *            with static storage duration
  * @return Its length when written
  */
 template <typename T>
 consteval std::size_t templateArgumentLength(T arg) {
-    if constexpr(std::integral<T>) {
+    if constexpr(std::is_enum_v<T>) {
+        return templateArgumentLength(std::to_underlying(arg));
+    }
+    else if constexpr(std::integral<T>) {
         std::size_t length = arg < 0 ? 2 : 1;
         for(auto rest = arg / 10; rest != 0; rest /= 10) {
             ++length;
@@ -71,13 +76,17 @@ consteval std::size_t templateArgumentLength(T arg) {
 
 /**
  * @brief Writes one template argument of a class name.
- * @param arg An integer, or a pointer to a std::string_view with static storage duration
+ * @param arg An integer, an enumerator, or a pointer to a std::string_view with static storage
+ *            duration
  * @param out Where to write
  * @return The position after the written characters
  */
 template <typename T>
 consteval char *writeTemplateArgument(T arg, char *out) {
-    if constexpr(std::integral<T>) {
+    if constexpr(std::is_enum_v<T>) {
+        return writeTemplateArgument(std::to_underlying(arg), out);
+    }
+    else if constexpr(std::integral<T>) {
         std::size_t const length = templateArgumentLength(arg);
         if(arg < 0) {
             *out = '-';
@@ -143,7 +152,7 @@ struct GTemplateClassNameStore {
  * templateClassName<"GWrapperT", &ind_type::class_name>() names the class_name of ind_type.
  *
  * @tparam NAME The name of the template
- * @tparam ARGS Its arguments: integers, or the addresses of class_name members
+ * @tparam ARGS Its arguments: integers, enumerators, or the addresses of class_name members
  * @return The name, with static storage duration
  */
 template <GFixedString NAME, auto... ARGS>

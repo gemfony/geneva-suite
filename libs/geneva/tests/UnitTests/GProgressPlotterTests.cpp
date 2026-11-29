@@ -45,6 +45,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -75,6 +76,8 @@ class Sphere3 : public Genome::GGenomeT<Sphere3> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "Sphere3";
+
 public:
     Sphere3() {
         Genome::GGenomeBuilder b;

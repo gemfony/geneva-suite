@@ -54,6 +54,7 @@
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExit.hpp"
+#include "common/GTemplateClassName.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -88,6 +89,9 @@ class HighDimSphere : public Genome::GGenomeT<HighDimSphere<N>> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"HighDimSphereModes", N>();
+
 public:
     HighDimSphere() {
         Genome::GGenomeBuilder b;
@@ -231,6 +235,7 @@ protected:
 class TwoBandGenome : public Genome::GGenomeT<TwoBandGenome> {
 public:
     using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "TwoBandGenome";
 
     TwoBandGenome() {
         Genome::GGenomeBuilder b;

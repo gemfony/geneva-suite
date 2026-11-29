@@ -54,6 +54,7 @@ namespace Gem::Geneva::Genome {
  * load_, compare_ and serialize are all GENERATED, so a minimal flat individual is just a constructor that
  * builds its genome, an evaluate(), the opt-in flat tag and a class_name of its own.
  *
+ * The class_name is required (a compile-time check in the destructor names the line to write).
  * GGenomeT registers derived_type for checkpoints and the network under its class_name, during the
  * static initialization of the program (or of a module, when it is loaded): no registration line is
  * written. The class_name is therefore unique among the problem classes of a program; a class template
@@ -132,21 +133,21 @@ public:
      * registration of derived_type for checkpoints and the network (archive_registration_).
      */
     ~GGenomeT() override {
+        static_assert(
+            &derived_type::class_name != &GGenome::class_name,
+            "A class derived from GGenomeT declares a class_name of its own, unique among the "
+            "problem classes of a program: static constexpr std::string_view class_name = "
+            "\"MyProblem\"; (a class template: Gem::Common::templateClassName<\"MyProblem\", N>())"
+        );
         static_cast<void>(archive_registration_);
     }
 
     /**
-     * @brief The tag under which derived_type travels in checkpoints and over the network: its
-     * class_name, if it declares one of its own, else empty (it is then not registered here).
-     * @return The tag, or an empty string
+     * @brief The tag under which derived_type travels in checkpoints and over the network.
+     * @return derived_type's class_name
      */
     static constexpr std::string_view archiveTag() {
-        if constexpr(&derived_type::class_name != &GGenome::class_name) {
-            return derived_type::class_name;
-        }
-        else {
-            return {};
-        }
+        return derived_type::class_name;
     }
 
 private:
@@ -158,17 +159,14 @@ private:
      * @return true
      */
     static bool registerForArchives_() noexcept {
-        if constexpr(!archiveTag().empty()) {
-            try {
-                Gem::Weft::register_archivable<derived_type>(archiveTag());
-            }
-            catch(std::exception const &e) {
-                std::cerr << e.what()
-                          << "A class derived from GGenomeT travels under its class_name \""
-                          << archiveTag() << "\": give one of the two classes another class_name."
-                          << std::endl;
-                std::terminate();
-            }
+        try {
+            Gem::Weft::register_archivable<derived_type>(archiveTag());
+        }
+        catch(std::exception const &e) {
+            std::cerr << e.what() << "A class derived from GGenomeT travels under its class_name \""
+                      << archiveTag() << "\": give one of the two classes another class_name."
+                      << std::endl;
+            std::terminate();
         }
         return true;
     }

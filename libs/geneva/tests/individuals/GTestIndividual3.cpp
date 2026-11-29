@@ -35,15 +35,12 @@
 #include "common/GLogger.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <memory>
 #include <ranges>
 #include <vector>
-
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GTestIndividual3) // NOLINT
 
 namespace Gem::Geneva::Individuals {
 

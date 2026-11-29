@@ -47,6 +47,7 @@
 #include <memory>
 #include <ranges>
 #include <set>
+#include <string_view>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -56,7 +57,6 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE + archive-generic dispatch
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -71,6 +71,8 @@ class LRSphere : public GGenomeT<LRSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "LRSphere";
+
 public:
     LRSphere() {
         GGenomeBuilder b;
@@ -96,6 +98,8 @@ class LRThrower : public GGenomeT<LRThrower> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "LRThrower";
+
 public:
     LRThrower() {
         GGenomeBuilder b;
@@ -143,8 +147,6 @@ constexpr SUBMISSION_UUID_TYPE U(std::uint64_t a, std::uint64_t b) {
 }
 
 } // namespace Gem::Tests
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::LRThrower) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::LRSphere)  // NOLINT
 
 using namespace Gem::Tests;
 

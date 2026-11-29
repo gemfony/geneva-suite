@@ -37,12 +37,14 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <random>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <tuple>
 #include <typeindex>
 #include <typeinfo>
@@ -52,6 +54,8 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "courtier/GCommandContainerT.hpp"
+#include "courtier/GConsumerRegistry.hpp"
+#include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -91,18 +95,6 @@ protected:
     }
 };
 
-/** @brief A problem without a class_name of its own: GGenomeT does not register it */
-class GUnnamedProblem final : public GGenomeT<GUnnamedProblem> {
-public:
-    using genome_only = void;
-
-protected:
-    /** @brief @return A constant */
-    std::vector<double> evaluate() override {
-        return {0.};
-    }
-};
-
 /** @brief A problem that bypasses GGenomeT and has no registration line */
 class GUnregisteredProblem final
   : public Gem::Common::GReflectiveInterfaceT<GUnregisteredProblem, GGenome> {
@@ -136,7 +128,6 @@ protected:
 namespace {
 
 using Gem::Tests::SelfRegistration::GSelfRegisteredProblem;
-using Gem::Tests::SelfRegistration::GUnnamedProblem;
 using Gem::Tests::SelfRegistration::GUnregisteredProblem;
 using registry = Gem::Weft::GPolymorphicRegistry<GGenome>;
 
@@ -155,11 +146,9 @@ std::vector<std::vector<double>> sortedParameters(OA::GEvolutionaryAlgorithm con
 /******************************************************************************/
 TEST_CASE("A GGenomeT class with a class_name registers itself under it", "[selfreg]") {
     static_assert(GSelfRegisteredProblem::archiveTag() == "GSelfRegisteredProblem");
-    static_assert(GUnnamedProblem::archiveTag().empty()); // the F9 test: no class_name of its own
 
     CHECK(registry::registered(std::type_index(typeid(GSelfRegisteredProblem))));
     CHECK(registry::tagOf(GSelfRegisteredProblem{}) == "GSelfRegisteredProblem");
-    CHECK_FALSE(registry::registered(std::type_index(typeid(GUnnamedProblem))));
     CHECK_FALSE(registry::registered(std::type_index(typeid(GUnregisteredProblem))));
 }
 
@@ -239,4 +228,96 @@ TEST_CASE("A run names an individual class that is not registered", "[selfreg][g
                 "GEM_REGISTER_ARCHIVABLE(Gem::Tests::SelfRegistration::GUnregisteredProblem)"
             )
     );
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "A self-registered class runs over a websocket consumer and resumes from its checkpoint",
+    "[selfreg][checkpoint][net]"
+) {
+    namespace c2 = Gem::Courtier;
+    namespace ccons = Gem::Courtier::Consumers;
+
+    c2::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .serializationMode = serializationMode::GEM_BINARY,
+        .nThreads = 2,
+    };
+    auto consumer = std::make_shared<c2::GWebsocketConsumerT<GGenome>>(config);
+    consumer->startServer();
+    config.port = consumer->getPort();
+    std::vector<std::shared_ptr<ccons::GWebsocketClientT<GGenome>>> clients;
+    std::vector<std::thread> client_threads;
+    std::atomic<bool> any_threw{false};
+    for(std::size_t c = 0; c < 2; ++c) {
+        auto client = std::make_shared<ccons::GWebsocketClientT<GGenome>>(config);
+        clients.push_back(client);
+        client_threads.emplace_back([client, &any_threw] {
+            try {
+                client->run();
+            }
+            catch(...) {
+                any_threw.store(true);
+            }
+        });
+    }
+    c2::GConsumerRegistryT<GGenome>::instance().setConsumer(consumer);
+
+    fs::path const cp_dir = fs::temp_directory_path() /
+                            ("geneva-selfreg-net-" + std::to_string(std::random_device{}()));
+    auto config_of = [] {
+        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(GSelfRegisteredProblem{});
+        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        return cfg;
+    };
+
+    // A short run whose individuals cross the wire, with a checkpoint at its end ...
+    OA::GEvolutionaryAlgorithm first;
+    for(std::size_t i = 0; i < 6; ++i) {
+        first.push_back(std::make_shared<GSelfRegisteredProblem>());
+    }
+    first.setAdaptionConfig(config_of());
+    first.setPopulationSizes(6, 2);
+    first.setMaxIteration(2);
+    first.setMaxStallIteration(0);
+    first.setReportIteration(0);
+    first.setCheckpointInterval(1000); // the first iteration and the final one
+    first.setCheckpointBaseName(cp_dir.string(), "selfreg-net.cp");
+    first.optimize();
+
+    fs::path final_cp;
+    for(auto const &entry : fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+            final_cp = entry.path();
+        }
+    }
+
+    // ... resumed for one more iteration over the same consumer.
+    OA::GEvolutionaryAlgorithm resumed;
+    bool resumed_ok = false;
+    if(not final_cp.empty()) {
+        resumed.loadCheckpoint(final_cp);
+        resumed.setAdaptionConfig(config_of());
+        resumed.setCheckpointInterval(0);
+        resumed.setReportIteration(0);
+        resumed.setMaxIteration(resumed.getIteration() + 2);
+        resumed.optimize(resumed.getIteration() + 1);
+        resumed_ok = true;
+    }
+
+    for(auto &client : clients) {
+        client->flagCloseRequested();
+    }
+    for(auto &t : client_threads) {
+        t.join();
+    }
+    consumer->stopServer();
+    c2::GConsumerRegistryT<GGenome>::instance().clear();
+    fs::remove_all(cp_dir);
+
+    REQUIRE_FALSE(final_cp.empty());
+    REQUIRE(resumed_ok);
+    CHECK(resumed.getIteration() > first.getIteration());
+    CHECK(resumed.getBestGlobalIndividual<GSelfRegisteredProblem>() != nullptr);
+    CHECK_FALSE(any_threw.load());
 }

@@ -35,7 +35,6 @@
 
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
 #include <any>
@@ -43,7 +42,6 @@
 #include <ranges>
 #include <utility>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::GFMinIndividual) // NOLINT
 namespace Gem::Geneva {
 
 /******************************************************************************/

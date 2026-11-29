@@ -70,6 +70,7 @@
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/GTemplateClassName.hpp"
 #include "common/record/GRecorder.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -186,6 +187,8 @@ class SphereWideOA : public Genome::GGenomeT<SphereWideOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "SphereWideOA";
+
 public:
     SphereWideOA() {
         Genome::GGenomeBuilder b;
@@ -214,6 +217,8 @@ class BiGaussSphereOA : public Genome::GGenomeT<BiGaussSphereOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "BiGaussSphereOA";
+
 public:
     BiGaussSphereOA() {
         Genome::GGenomeBuilder b;
@@ -256,6 +261,8 @@ class IntSphereOA : public Genome::GGenomeT<IntSphereOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "IntSphereOA";
+
 public:
     IntSphereOA() {
         Genome::GGenomeBuilder b;
@@ -294,6 +301,8 @@ class OneMaxOA : public Genome::GGenomeT<OneMaxOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "OneMaxOA";
+
 public:
     OneMaxOA() {
         Genome::GGenomeBuilder b;
@@ -332,6 +341,8 @@ class FrozenOA : public Genome::GGenomeT<FrozenOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "FrozenOA";
+
 public:
     FrozenOA() {
         Genome::GGenomeBuilder b;
@@ -370,6 +381,8 @@ class ScanIntProbe : public Genome::GGenomeT<ScanIntProbe> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanIntProbe";
+
 public:
     ScanIntProbe() {
         Genome::GGenomeBuilder b;
@@ -393,6 +406,8 @@ protected:
 class ScanBoolProbe : public Genome::GGenomeT<ScanBoolProbe> {
 public:
     using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanBoolProbe";
+
 public:
     ScanBoolProbe() {
         Genome::GGenomeBuilder b;
@@ -416,6 +431,8 @@ protected:
 class ScanBoolDoubleProbe : public Genome::GGenomeT<ScanBoolDoubleProbe> {
 public:
     using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanBoolDoubleProbe";
+
 public:
     ScanBoolDoubleProbe() {
         Genome::GGenomeBuilder b;
@@ -442,6 +459,8 @@ class ScanPairProbe : public Genome::GGenomeT<ScanPairProbe> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanPairProbe";
+
 public:
     ScanPairProbe() {
         Genome::GGenomeBuilder b;
@@ -471,6 +490,8 @@ class Sphere1D : public Genome::GGenomeT<Sphere1D> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "Sphere1D";
+
 public:
     Sphere1D() {
         Genome::GGenomeBuilder b;
@@ -493,6 +514,8 @@ class InvertedBoundsOA : public Genome::GGenomeT<InvertedBoundsOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "InvertedBoundsOA";
+
 public:
     InvertedBoundsOA() {
         Genome::GGenomeBuilder b;
@@ -519,6 +542,8 @@ class MixedOA : public Genome::GGenomeT<MixedOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "MixedOA";
+
 public:
     MixedOA() {
         Genome::GGenomeBuilder b;
@@ -548,6 +573,7 @@ protected:
 class AllChannelsOA : public Genome::GGenomeT<AllChannelsOA> {
 public:
     using genome_only = void;
+    static constexpr std::string_view class_name = "AllChannelsOA";
 
     AllChannelsOA() {
         Genome::GGenomeBuilder b;
@@ -792,7 +818,7 @@ TEST_CASE(
 
 /******************************************************************************/
 
-// A problem class without GEM_REGISTER_ARCHIVABLE ran locally and failed at the first checkpoint, after
+// A problem class without a registration for archives ran locally and failed at the first checkpoint, after
 // its first iteration, with a message that named the identity-only macro and a mangled type (U166
 // D4). A run that writes checkpoints now refuses it at its start, before anything is evaluated or
 // written, and the message names the macro and the class.
@@ -3143,6 +3169,9 @@ class HighDimSphere : public Genome::GGenomeT<HighDimSphere<N>> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"HighDimSphereOA", N>();
+
 public:
     HighDimSphere() {
         Genome::GGenomeBuilder b;
@@ -3188,6 +3217,8 @@ class BiObjective : public Genome::GGenomeT<BiObjective> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "BiObjective";
+
 public:
     BiObjective() {
         Genome::GGenomeBuilder b;

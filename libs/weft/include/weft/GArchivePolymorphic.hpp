@@ -485,7 +485,10 @@ constexpr std::string_view macroTag(std::string_view spelled) {
  * one at namespace scope in a single translation unit per type. Variadic so a
  * template instantiation with comma-separated arguments passes through intact.
  * The tag is the type as spelled here, unless the type names its own tag
- * (@ref Gem::Weft::Detail::macroTag).
+ * (@ref Gem::Weft::Detail::macroTag). A type that names its own tag registers
+ * itself (as the problem classes of a user such as Geneva do, through their
+ * base class); for such a type the line is meant for a loadable module only,
+ * where it registers the same tag and changes nothing.
  * @param ... The fully-qualified concrete type.
  */
 #define GEM_REGISTER_ARCHIVABLE(...)                                                               \

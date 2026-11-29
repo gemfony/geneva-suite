@@ -43,6 +43,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "geneva/GOptimizationEnums.hpp"
@@ -63,6 +64,7 @@ namespace {
 class ContractBowl final : public Genome::GGenomeT<ContractBowl> {
 public:
     using genome_only = void;
+    static constexpr std::string_view class_name = "ContractBowl";
 
     explicit ContractBowl(Gem::Geneva::maxMode mode = Gem::Geneva::maxMode::MINIMIZE)
       : sign_(mode == Gem::Geneva::maxMode::MAXIMIZE ? -1. : 1.) {

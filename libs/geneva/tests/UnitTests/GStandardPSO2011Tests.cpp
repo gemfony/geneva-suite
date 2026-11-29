@@ -37,8 +37,10 @@
 
 #include <cstddef>
 #include <memory>
+#include <string_view>
 #include <vector>
 
+#include "common/GTemplateClassName.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
@@ -59,6 +61,9 @@ class SpherePSO : public Genome::GGenomeT<SpherePSO<N_DIM>> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"SpherePSO", N_DIM>();
+
 public:
     SpherePSO() {
         Genome::GGenomeBuilder b;

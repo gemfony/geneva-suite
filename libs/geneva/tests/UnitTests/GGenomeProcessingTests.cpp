@@ -48,6 +48,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <tuple>
 #include <vector>
@@ -61,7 +62,6 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GProblemStoreT.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE + archive-generic dispatch
 
 #include "common/GSerializableFunctionObjectT.hpp"    // the pre-processor of process(evaluation)
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
@@ -87,6 +87,8 @@ class NewSphere : public GGenomeT<NewSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "NewSphere";
+
 public:
     NewSphere() {
         buildGenome(3, 2, 4);
@@ -128,8 +130,6 @@ private:
 
 } // namespace Gem::Tests
 
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::NewSphere) // NOLINT
-
 using Gem::Tests::NewSphere;
 
 namespace Gem::Tests {
@@ -144,6 +144,8 @@ class SeamSphere : public GGenomeT<SeamSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "SeamSphere";
+
 public:
     SeamSphere() {
         GGenomeBuilder b;
@@ -175,6 +177,8 @@ class SeamMulti : public GGenomeT<SeamMulti> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "SeamMulti";
+
 public:
     SeamMulti() {
         GGenomeBuilder b;
@@ -198,9 +202,6 @@ protected:
 };
 
 } // namespace Gem::Tests
-
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::SeamSphere) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::SeamMulti)  // NOLINT
 
 using Gem::Tests::SeamMulti;
 using Gem::Tests::SeamSphere;
@@ -492,6 +493,8 @@ class ErrorFlaggingSphere : public GGenomeT<ErrorFlaggingSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ErrorFlaggingSphere";
+
 public:
     ErrorFlaggingSphere() {
         GGenomeBuilder b;
@@ -509,8 +512,6 @@ protected:
 };
 
 } // namespace Gem::Tests
-
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::ErrorFlaggingSphere) // NOLINT
 
 TEST_CASE(
     "GGenome: an error flagged inside evaluate() survives as ERROR_FLAGGED",
@@ -542,6 +543,8 @@ class NaNSphere : public GGenomeT<NaNSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "NaNSphere";
+
 public:
     NaNSphere() {
         GGenomeBuilder b;
@@ -592,6 +595,8 @@ class OneBoolSphere : public GGenomeT<OneBoolSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "OneBoolSphere";
+
 public:
     OneBoolSphere() {
         GGenomeBuilder b;
@@ -655,6 +660,7 @@ SuppliedEvaluationLog suppliedEvaluationLog;
 class CountingSphere : public GGenomeT<CountingSphere> {
 public:
     using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "CountingSphere";
 
     CountingSphere() {
         GGenomeBuilder b;
@@ -695,8 +701,6 @@ private:
 };
 
 } // namespace Gem::Tests
-
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::CountingSphere) // NOLINT
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- a section per lifecycle rule
 TEST_CASE(

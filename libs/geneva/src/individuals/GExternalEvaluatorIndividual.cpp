@@ -43,7 +43,6 @@
 #include "geneva/genome/GMultiConstraintT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -58,7 +57,6 @@
 #include <utility>
 #include <vector>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GExternalEvaluatorIndividual) // NOLINT
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/

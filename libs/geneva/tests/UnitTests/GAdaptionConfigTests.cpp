@@ -35,6 +35,7 @@
 #include <functional>
 #include <limits>
 #include <ranges>
+#include <string_view>
 #include <vector>
 
 #include "common/GExceptions.hpp"
@@ -45,7 +46,6 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "hap/GRandomT.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE + archive-generic dispatch
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -63,6 +63,8 @@ class AdaptCfgIndividual : public GGenomeT<AdaptCfgIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "AdaptCfgIndividual";
+
 public:
     AdaptCfgIndividual() {
         buildGenome();
@@ -93,8 +95,6 @@ private:
 };
 
 } // namespace Gem::Tests
-
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::AdaptCfgIndividual) // NOLINT
 
 using Gem::Tests::AdaptCfgIndividual;
 

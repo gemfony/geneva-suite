@@ -44,8 +44,10 @@
 #include <cstdint>
 #include <memory>
 #include <numbers>
+#include <string_view>
 #include <vector>
 
+#include "common/GTemplateClassName.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
@@ -66,6 +68,9 @@ class SphereGSA : public Genome::GGenomeT<SphereGSA<N_DIM>> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"SphereGSA", N_DIM>();
+
 public:
     SphereGSA() {
         Genome::GGenomeBuilder b;
@@ -97,6 +102,9 @@ class RastriginGSA : public Genome::GGenomeT<RastriginGSA<N_DIM>> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"RastriginGSA", N_DIM>();
+
 public:
     RastriginGSA() {
         Genome::GGenomeBuilder b;

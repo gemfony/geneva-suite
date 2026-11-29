@@ -37,10 +37,6 @@
 #include <utility>
 
 GEM_REGISTER_ARCHIVABLE(
-    Gem::Geneva::Individuals::GMetaOptimizerIndividualT<
-        Gem::Geneva::Individuals::GFunctionIndividual>
-) // NOLINT
-GEM_REGISTER_ARCHIVABLE(
     Gem::Geneva::Individuals::GOptOptMonitorT<Gem::Geneva::Individuals::GFunctionIndividual>
 ) // NOLINT
 namespace Gem::Geneva::Individuals {

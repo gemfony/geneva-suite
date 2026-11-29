@@ -32,9 +32,9 @@
  * @brief Module "glue" that makes GFunctionIndividual a runtime-loadable Geneva individual.
  *
  * Compiled into the module .so ONLY (never the object library): it holds the fixed extern "C" entry point
- * gem_module_manifest(), whose symbol name must be unique per process. It does NOT re-emit the
- * individual's GEM_REGISTER_ARCHIVABLE -- those (GFunctionIndividual and the three demo constraints)
- * live once in GFunctionIndividual.cpp, compiled into both the module and any compile-in consumer.
+ * gem_module_manifest(), whose symbol name must be unique per process. GFunctionIndividual registers
+ * itself for archives (GGenomeT); the three demo constraints are registered in GFunctionIndividual.cpp,
+ * compiled into both the module and any compile-in consumer.
  * GFunctionIndividual is the canonical Tier-2 (config-driven) demo individual: the manifest hands back the
  * standard flat-individual factory on it.
  */

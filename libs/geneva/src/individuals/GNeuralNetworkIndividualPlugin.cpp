@@ -32,9 +32,8 @@
  * @brief Module "glue" that makes GNeuralNetworkIndividual a runtime-loadable Geneva individual.
  *
  * Compiled into the module .so ONLY (never the object library): it holds the fixed extern "C" entry point
- * gem_module_manifest(), whose symbol name must be unique per process. It does NOT re-emit the
- * individual's GEM_REGISTER_ARCHIVABLE -- that lives once in GNeuralNetworkIndividual.cpp, compiled into
- * both the module and any compile-in consumer. The neural network
+ * gem_module_manifest(), whose symbol name must be unique per process. The individual registers itself
+ * for archives (GGenomeT), in the module and in any compile-in consumer. The neural network
  * reads its training data from the config-named networkDataFile at construction (in the factory hooks).
  */
 

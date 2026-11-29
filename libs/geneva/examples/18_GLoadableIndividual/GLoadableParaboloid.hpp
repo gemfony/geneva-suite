@@ -38,6 +38,7 @@
 #include <functional>
 #include <memory>
 #include <ranges>
+#include <string_view>
 #include <vector>
 
 // Boost headers
@@ -69,13 +70,16 @@
  *    adaptors live on the algorithm, not the genome), which the factory exposes through its base so a
  *    generic optimizer program can wire it up WITHOUT knowing this concrete type;
  *  - @c evaluate() computing the objective;
- *  - a GEM_REGISTER_ARCHIVABLE in the .cpp, so the individual can cross the wire / a checkpoint (its
- *    serialize() is generated from the @c genome_only marker; nothing is written by hand).
+ *  - a class_name of its own: GGenomeT registers the individual under it, so it can cross the wire and
+ *    a checkpoint (its serialize() is generated from the @c genome_only marker; nothing is written by
+ *    hand).
  */
 class GLoadableParaboloid : public Gem::Geneva::Genome::GGenomeT<GLoadableParaboloid> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "GLoadableParaboloid";
+
 public:
     /** @brief The factory installs the genome via setGenome(), so the default constructor leaves it empty. */
     GLoadableParaboloid() = default;

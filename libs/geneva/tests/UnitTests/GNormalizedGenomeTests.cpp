@@ -52,6 +52,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -62,7 +63,6 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE + archive-generic dispatch
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -77,6 +77,8 @@ class NgBoxIndividual : public GGenomeT<NgBoxIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "NgBoxIndividual";
+
 public:
     NgBoxIndividual() {
         build(3, -10., 10.);
@@ -119,6 +121,8 @@ class NgMixedIndividual : public GGenomeT<NgMixedIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "NgMixedIndividual";
+
 public:
     NgMixedIndividual() {
         build();
@@ -159,6 +163,8 @@ class NgErgoIndividual : public GGenomeT<NgErgoIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "NgErgoIndividual";
+
 public:
     NgErgoIndividual() = default;
     explicit NgErgoIndividual(const GenomeData &g) {
@@ -178,10 +184,6 @@ protected:
 };
 
 } // namespace Gem::Tests
-
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::NgBoxIndividual)   // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::NgMixedIndividual) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::NgErgoIndividual)  // NOLINT
 
 using Gem::Tests::NgBoxIndividual;
 using Gem::Tests::NgErgoIndividual;

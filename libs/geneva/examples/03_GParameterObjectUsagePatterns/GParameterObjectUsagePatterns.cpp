@@ -33,12 +33,12 @@
 
 // Standard header files go here
 #include "common/GArchiveNamed.hpp"
-#include "weft/GArchivePolymorphic.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <iostream>
 #include <ranges>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -72,6 +72,7 @@ class GDemoIndividual : public Genome::GGenomeT<GDemoIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "GDemoIndividual";
 
     GDemoIndividual() {
         // The builder declares only the genome's STRUCTURE; the adaptors live on an OA-owned config
@@ -103,8 +104,6 @@ protected:
         )};
     }
 };
-
-GEM_REGISTER_ARCHIVABLE(GDemoIndividual) // NOLINT
 
 /******************************************************************************/
 /**

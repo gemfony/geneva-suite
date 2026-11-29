@@ -47,6 +47,7 @@
 #include <memory>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "common/GCommandLineParser.hpp"
@@ -62,7 +63,6 @@
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -75,6 +75,7 @@ namespace Gem::Tests {
 class FailedEvaluationSphere : public GGenomeT<FailedEvaluationSphere> {
 public:
     using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "FailedEvaluationSphere";
 
     FailedEvaluationSphere() {
         GGenomeBuilder b;
@@ -120,7 +121,6 @@ private:
 };
 
 } // namespace Gem::Tests
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::FailedEvaluationSphere) // NOLINT
 
 using Gem::Tests::FailedEvaluationSphere;
 using Gem::Tests::FailOnce;

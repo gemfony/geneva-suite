@@ -127,12 +127,7 @@ concept HasApplyConfigHook =
  *   GIndividualFactory<MyIndividual> f("config/MyIndividual.json");
  *   auto ind = f.get_as<MyIndividual>();
  * @endcode
- * The individual additionally carries its archive tag at file scope in its own .cpp (fully qualified,
- * in exactly one translation unit -- the stringized argument is the wire/checkpoint tag):
- * @code
- *   #include "weft/GArchivePolymorphic.hpp"
- *   GEM_REGISTER_ARCHIVABLE(Gem::Geneva::MyIndividual)
- * @endcode
+ * The individual's class_name is its tag in checkpoints and on the network; GGenomeT registers it.
  *
  * @tparam derived_type The concrete flat individual type, supplying the Config / describeConfig / buildGenome hooks
  */

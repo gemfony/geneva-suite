@@ -45,6 +45,7 @@
 #include <functional>
 #include <memory>
 #include <ranges>
+#include <string_view>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -63,7 +64,6 @@
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 #include "hap/GRandomLeasePool.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE + archive-generic dispatch
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -77,6 +77,8 @@ class FISphere : public GGenomeT<FISphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "FISphere";
+
 public:
     FISphere() {
         GGenomeBuilder b;
@@ -184,7 +186,6 @@ private:
 };
 
 } // namespace Gem::Tests
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::FISphere) // NOLINT
 
 using namespace Gem::Tests;
 

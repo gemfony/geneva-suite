@@ -42,6 +42,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -66,6 +67,8 @@ class InnerSphere : public Genome::GGenomeT<InnerSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "InnerSphere";
+
 public:
     InnerSphere() {
         Genome::GGenomeBuilder b;
@@ -100,6 +103,8 @@ class MetaSphere : public Genome::GGenomeT<MetaSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "MetaSphere";
+
 public:
     MetaSphere() {
         Genome::GGenomeBuilder b;
