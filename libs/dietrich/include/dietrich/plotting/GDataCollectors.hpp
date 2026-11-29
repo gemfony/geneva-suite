@@ -199,17 +199,7 @@ public:
         auto x = axis_t<0>(0);
 
         // Make sure the data can be converted to doubles
-        try {
-            x = Gem::Common::narrow<axis_t<0>>(x_undet);
-        }
-        catch(std::overflow_error &e) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "Encountered invalid cast with Gem::Common::narrow," << '\n'
-                << "with the message " << '\n'
-                << e.what() << '\n'
-            );
-        }
+        x = Gem::Common::narrow<axis_t<0>>(x_undet);
 
         // Add the converted data to our collection
         std::get<0>(columns_).push_back(x);
@@ -291,17 +281,7 @@ public:
         std::get<0>(columns_).reserve(std::get<0>(columns_).size() + x_cnt_undet.size());
         for(auto const &src : x_cnt_undet) {
             // Make sure the data can be converted to doubles
-            try {
-                x = Gem::Common::narrow<axis_t<0>>(src);
-            }
-            catch(std::overflow_error &e) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
-                    << "Encountered invalid cast with Gem::Common::narrow," << '\n'
-                    << "with the message " << '\n'
-                    << e.what() << '\n'
-                );
-            }
+            x = Gem::Common::narrow<axis_t<0>>(src);
 
             // Add the converted data to our collection
             std::get<0>(columns_).push_back(x);
@@ -324,17 +304,7 @@ public:
         std::get<0>(columns_).reserve(std::get<0>(columns_).size() + x_cnt_undet.size());
         for(auto const &src : x_cnt_undet) {
             // Make sure the data can be converted to doubles
-            try {
-                x = Gem::Common::narrow<axis_t<0>>(src);
-            }
-            catch(std::overflow_error &e) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
-                    << "Encountered invalid cast with Gem::Common::narrow," << '\n'
-                    << "with the message " << '\n'
-                    << e.what() << '\n'
-                );
-            }
+            x = Gem::Common::narrow<axis_t<0>>(src);
 
             // Add the converted data to our collection
             std::get<0>(columns_).push_back(x);
@@ -679,20 +649,8 @@ private:
 	  */
     template <std::size_t... INDICES>
     void appendRowImpl_(std::span<const double> row, std::index_sequence<INDICES...>) {
-        try {
-            (std::get<INDICES>(columns_).push_back(
-                 Gem::Common::narrow<axis_t<INDICES>>(row[INDICES])
-             ),
-             ...);
-        }
-        catch(std::overflow_error &e) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "Encountered invalid cast with Gem::Common::narrow," << '\n'
-                << "with the message " << '\n'
-                << e.what() << '\n'
-            );
-        }
+        (std::get<INDICES>(columns_).push_back(Gem::Common::narrow<axis_t<INDICES>>(row[INDICES])),
+         ...);
     }
 
     /***************************************************************************/
@@ -765,17 +723,7 @@ private:
 
     template <typename src_type, std::size_t... INDICES>
     item_t narrowItemImpl(const src_type &src, std::index_sequence<INDICES...>) const {
-        try {
-            return item_t(Gem::Common::narrow<axis_t<INDICES>>(std::get<INDICES>(src))...);
-        }
-        catch(std::overflow_error &e) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "Encountered invalid cast with Gem::Common::narrow," << '\n'
-                << "with the message " << '\n'
-                << e.what() << '\n'
-            );
-        }
+        return item_t(Gem::Common::narrow<axis_t<INDICES>>(std::get<INDICES>(src))...);
     }
 
     /***************************************************************************/

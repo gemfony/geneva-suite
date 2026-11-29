@@ -1115,6 +1115,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   change accordingly.
   `touch_time()` appends its content to an existing file and sets its last-write time; it used to
   empty the file.
+- **common: `narrow<>()` throws `Gem::Common::GNarrowingError`**, a `gem_exception`, where it
+  threw `std::overflow_error`; a caller that catches `gem_exception` catches it. Code that caught
+  `std::overflow_error` catches `GNarrowingError` (or `gem_exception`) instead. The data
+  collectors of dietrich pass it on as it is; they wrapped it in a `gem_exception` of their own.
 - **common: the limit passed to `compare()` is applied.** `compare(cp, FP_SIMILARITY, limit)` and
   the free `compare()` used 1e-5 for every floating-point member, whatever `limit` said; the limit
   now reaches every member, the parent slices, the elements of container members and

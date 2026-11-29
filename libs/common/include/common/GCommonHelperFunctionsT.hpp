@@ -91,7 +91,7 @@ using enum_or_self_t = EnumOrSelf<T>::type;
 /******************************************************************************/
 /**
  * Checked numeric/enum cast. Returns the converted value, or throws
- * std::overflow_error if a narrowing conversion would change it. Range
+ * GNarrowingError if a narrowing conversion would change it. Range
  * validation always happens *before* the value-changing static_cast, so an
  * out-of-range input never reaches a cast whose result would be undefined
  * behaviour (e.g. float->int or float->float out of range).
@@ -102,8 +102,8 @@ using enum_or_self_t = EnumOrSelf<T>::type;
  * `narrow_cast`: in the GSL `gsl::narrow_cast` is merely an *unchecked*
  * `static_cast` marker, so that name would advertise the opposite of what this
  * does. We keep our own implementation rather than depend on the GSL -- it
- * additionally supports enum source/target types, throws std::overflow_error
- * (instead of introducing a gsl::narrowing_error type), and avoids pulling the
+ * additionally supports enum source/target types, throws GNarrowingError, a
+ * gem_exception (instead of gsl::narrowing_error), and avoids pulling the
  * Microsoft.GSL library in as an extra Geneva dependency.
  *
  * What is checked, by target type:
@@ -124,7 +124,7 @@ using enum_or_self_t = EnumOrSelf<T>::type;
  * @tparam from_type The source arithmetic or enum type of the value (deduced)
  * @param value The value to be converted
  * @return The value converted to to_type
- * @throws std::overflow_error naming the value and both types if the narrowing conversion would
+ * @throws GNarrowingError naming the value and both types if the narrowing conversion would
  *         change the value
  */
 template <typename to_type, typename from_type>
@@ -145,14 +145,13 @@ to_type narrow(from_type value) {
 
     const auto check_value = static_cast<FromCheck>(value);
     [[maybe_unused]] auto const refuse = [&check_value] {
-        return std::overflow_error(
-            std::format(
-                "narrow: the value {} of type {} does not fit into {}",
-                +check_value,
-                boost::core::demangle(typeid(from_type).name()),
-                boost::core::demangle(typeid(to_type).name())
-            )
+        auto const what = std::format(
+            "narrow: the value {} of type {} does not fit into {}",
+            +check_value,
+            boost::core::demangle(typeid(from_type).name()),
+            boost::core::demangle(typeid(to_type).name())
         );
+        return GNarrowingError(g_error_streamer() << what << '\n');
     };
 
     if constexpr(std::is_integral_v<ToCheck> && std::is_integral_v<FromCheck>) {

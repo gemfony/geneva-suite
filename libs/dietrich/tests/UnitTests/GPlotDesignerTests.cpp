@@ -1429,9 +1429,9 @@ TEST_CASE("GHistogram1I is fillable through the generic appendRow path", "[plott
     const std::array<double, 1> frac_row{4.7};
     CHECK_NOTHROW(hist.appendRow(std::span<const double>(frac_row)));
 
-    // An out-of-int32-range value is rejected with a clear error
+    // An out-of-int32-range value is rejected with a clear error, an error of the collection
     const std::array<double, 1> big_row{3.0e10};
-    CHECK_THROWS(hist.appendRow(std::span<const double>(big_row)));
+    CHECK_THROWS_AS(hist.appendRow(std::span<const double>(big_row)), Gem::Common::gem_exception);
 
     // Both accepted rows are visible through the generic column view
     const auto cols = hist.dataColumns();
