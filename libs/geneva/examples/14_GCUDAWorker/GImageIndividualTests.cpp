@@ -31,6 +31,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -166,4 +167,44 @@ TEST_CASE(
         CHECK_NOTHROW(GImageIndividualFactory(cfg).get());
         std::filesystem::remove(cfg);
     }
+}
+
+/******************************************************************************/
+/** @brief The triangle count of a produced individual and of its genome */
+static std::pair<std::size_t, std::size_t> trianglesOf(GImageIndividualFactory &f) {
+    auto const ind = f.get_as<GImageIndividual>();
+    REQUIRE(ind);
+    return {ind->getNTriangles(), ind->getTriangleData().size()};
+}
+
+TEST_CASE(
+    "GImageIndividual: a factory pointed at another configuration file builds its genome anew",
+    "[examples][monalisa]"
+) {
+    auto const five = configWith("five.json", "n_triangles", 5);
+    auto const seven = configWith("seven.json", "n_triangles", 7);
+    using counts = std::pair<std::size_t, std::size_t>;
+
+    SECTION("setConfigFile()") {
+        GImageIndividualFactory f(five);
+        CHECK(trianglesOf(f) == counts{5, 5});
+        f.setConfigFile(seven.string());
+        CHECK(trianglesOf(f) == counts{7, 7});
+    }
+    SECTION("load()") {
+        GImageIndividualFactory f(five);
+        CHECK(trianglesOf(f) == counts{5, 5});
+        f.load(std::make_shared<GImageIndividualFactory>(seven));
+        CHECK(trianglesOf(f) == counts{7, 7});
+    }
+    SECTION("the new file is checked") {
+        auto const zero = configWith("zero.json", "n_triangles", 0);
+        GImageIndividualFactory f(five);
+        CHECK(trianglesOf(f) == counts{5, 5});
+        f.setConfigFile(zero.string());
+        CHECK_THROWS_AS(f.get(), Gem::Common::gem_exception);
+        std::filesystem::remove(zero);
+    }
+    std::filesystem::remove(five);
+    std::filesystem::remove(seven);
 }

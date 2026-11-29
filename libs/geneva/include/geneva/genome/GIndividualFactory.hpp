@@ -103,6 +103,8 @@ concept HasApplyConfigHook = requires(derived_type &d, const typename derived_ty
  * The shared layout is built exactly once (a structural guarantee, not a hand-managed optimisation):
  * the first produced individual triggers derived_type::buildGenome(config_), the result is cached, and every
  * subsequent individual is just a cheap value-array copy plus a bind to the same shared layout handle.
+ * Re-keying the factory (setConfigFile(), load(), deserialization) drops the cache, so the genome is
+ * built once per configuration.
  * The user's JSON config files are unchanged; pre/post-processor registration is inherited from
  * GGenomeFactory and is genome-agnostic.
  *
@@ -248,6 +250,20 @@ protected:
 
     /***************************************************************************/
     /**
+     * The factory was re-keyed: the genome of the previous configuration is finalized (as by the
+     * destructor) and dropped, so the next individual builds it from the new values.
+     */
+    void configurationLoaded_() override {
+        if constexpr(HasFinalizeHook<derived_type>) {
+            if(genome_cell_.loaded()) {
+                derived_type::finalize(config_);
+            }
+        }
+        genome_cell_.reset();
+    }
+
+    /***************************************************************************/
+    /**
      * Acts on the parsed configuration: builds the shared genome (value arrays + shared immutable
      * layout) exactly once, then installs it on the freshly produced individual (a cheap value-array
      * copy plus a bind to the shared layout handle).
@@ -316,7 +332,7 @@ private:
 
     /** @brief The genome (value arrays + shared layout) built once and reused by every individual. The
      *  load-once cell serialises the single build and lets every later produce read it lock-free; a copied
-     *  factory leaves it cold and rebuilds its own genome lazily. */
+     *  factory leaves it cold and rebuilds its own genome lazily; configurationLoaded_() drops it. */
     mutable Gem::Common::Concurrency::GLoadOnceCellT<GenomeData> genome_cell_;
 };
 
