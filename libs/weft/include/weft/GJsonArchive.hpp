@@ -43,7 +43,15 @@
 #include <vector>
 
 // Boost headers go here
-#include <boost/json.hpp>
+#include <boost/json/array.hpp>
+#include <boost/json/kind.hpp>
+#include <boost/json/object.hpp>
+#include <boost/json/parse.hpp>
+#include <boost/json/parse_options.hpp>
+#include <boost/json/serialize.hpp>
+#include <boost/json/string.hpp>
+#include <boost/json/value.hpp>
+#include <boost/system/error_code.hpp>
 
 // Geneva headers go here
 #include "weft/GArchive.hpp"
@@ -192,13 +200,13 @@ public:
 
 private:
     static std::string to_hex(const void *p, std::size_t n) {
-        static constexpr char digits[] = "0123456789abcdef";
+        static constexpr char DIGITS[] = "0123456789abcdef";
         const auto *b = static_cast<const unsigned char *>(p);
         std::string out;
         out.resize(2 * n);
         for(std::size_t i = 0; i < n; ++i) {
-            out[2 * i] = digits[b[i] >> 4];
-            out[2 * i + 1] = digits[b[i] & 0x0F];
+            out[2 * i] = DIGITS[b[i] >> 4];
+            out[2 * i + 1] = DIGITS[b[i] & 0x0F];
         }
         return out;
     }
@@ -218,7 +226,7 @@ private:
     }
 
     void open(boost::json::value container) {
-        stack_.push_back(Frame{std::move(container), pending_key_});
+        stack_.push_back(Frame{.node = std::move(container), .key = pending_key_});
     }
 
     void close() {
@@ -254,7 +262,7 @@ private:
         else {
             r = std::to_chars(buf.data(), buf.data() + buf.size(), v);
         }
-        return std::string(buf.data(), r.ptr);
+        return {buf.data(), r.ptr};
     }
 
     boost::json::value root_;
@@ -271,6 +279,7 @@ class GJsonIArchive : public GIArchiveT<GJsonIArchive> {
 public:
     /** @brief This archive reports an array of the wrong length itself, with its path (slot() and
      *  leave_array()), so GIArchiveT does not check the count of a tuple or std::array. */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     static constexpr bool reports_sequence_length = true;
 
     /** @brief Parses @p text as JSON to read from; text that is no JSON throws weft_exception.
@@ -348,7 +357,7 @@ public:
         if(not s.is_object()) {
             fail(expected("an object", s));
         }
-        stack_.push_back(Cursor{&s, 0, where_});
+        stack_.push_back(Cursor{.node = &s, .idx = 0, .where = where_});
     }
     void leave_object() {
         stack_.pop_back();
@@ -359,8 +368,8 @@ public:
         if(not s.is_array()) {
             fail(expected("an array", s));
         }
-        std::size_t n = s.get_array().size();
-        stack_.push_back(Cursor{&s, 0, where_});
+        const std::size_t n = s.get_array().size();
+        stack_.push_back(Cursor{.node = &s, .idx = 0, .where = where_});
         return n;
     }
     void end_seq() {
@@ -381,7 +390,7 @@ public:
         if(not s.is_array()) {
             fail(expected("an array", s));
         }
-        stack_.push_back(Cursor{&s, 0, where_});
+        stack_.push_back(Cursor{.node = &s, .idx = 0, .where = where_});
     }
     void end_raw() {
         leave_array();
@@ -400,7 +409,7 @@ private:
                 std::to_string(2 * n) + " were expected (for " + std::to_string(n) + " bytes)"
             );
         }
-        auto nibble = [this](char c) -> unsigned {
+        const auto nibble = [this](char c) -> unsigned {
             if(c >= '0' && c <= '9') {
                 return static_cast<unsigned>(c - '0');
             }
@@ -458,7 +467,8 @@ private:
     }
 
     // The string a value must be
-    const boost::json::string &text(const boost::json::value &v, const std::string &what) const {
+    [[nodiscard]] const boost::json::string &
+    text(const boost::json::value &v, const std::string &what) const {
         if(not v.is_string()) {
             fail(expected(what, v));
         }

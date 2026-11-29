@@ -34,8 +34,10 @@
 #include "courtier/mpi/GMPICascade.hpp"
 
 // Standard headers go here
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
@@ -73,6 +75,9 @@ constexpr int ROUNDGO = 1;
 /// The first number of rank 0's packed configuration (GMPICascade::packed_config_type)
 constexpr std::int64_t CONFIGFAILED = 0;
 constexpr std::int64_t CONFIGPROVIDED = 1;
+
+/// The longest part of rank 0's failure text that reaches the other ranks
+constexpr std::size_t MAXREASON = 4096;
 
 /******************************************************************************/
 /**
@@ -155,10 +160,10 @@ bool mpiUsable() noexcept {
  *             communicator other than MPI_COMM_WORLD implies that the program initialized MPI.
  * @throws gem_exception if an MPI environment exists already, if MPI has been finalized or
  *         cannot provide MPI_THREAD_MULTIPLE, if rank 0 could not provide the configuration (rank
- *         0 rethrows what its callable threw), or if the configuration is refused by
- *         GMPICascadeConfig::check() -- on every rank alike (a rank with an environment of its own
- *         throws that, the others that another rank could not take part); MPI is then finalized
- *         again if the environment initialized it
+ *         0 rethrows what its callable threw, the other ranks throw with its text), or if the
+ *         configuration is refused by GMPICascadeConfig::check() -- on every rank alike (a rank
+ *         with an environment of its own throws that, the others that another rank could not take
+ *         part); MPI is then finalized again if the environment initialized it
  */
 GMPICascade::GMPICascade(std::function<GMPICascadeConfig()> config_on_rank0, MPI_Comm base)
   : base_(base) {
@@ -509,15 +514,19 @@ void GMPICascade::abortJob(int code, std::string_view reason) {
  * @return Courtier's communicator: the submitter's and the leads' in SUBMITTER_AND_GROUPS,
  *         MPI_COMM_NULL on a member and on every process in GROUPS_ONLY
  * @throws gem_exception if rank 0 could not provide the configuration (rank 0 rethrows what
- *         its callable threw), or if GMPICascadeConfig::check() refuses it
+ *         its callable threw, the other ranks throw with its text), or if
+ *         GMPICascadeConfig::check() refuses it
  */
 MPI_Comm GMPICascade::split_(const std::function<GMPICascadeConfig()> &config_on_rank0) {
     this->mpiChecked_(MPI_Comm_rank(base_, &base_rank_), "MPI_Comm_rank");
 
-    // Rank 0's configuration, or a marker that it has none, for every rank.
+    // Rank 0's configuration, or a marker that it has none and the length of its reason, for
+    // every rank. The reason itself follows in a broadcast of its own (below), in a fixed buffer:
+    // nothing before a broadcast may throw.
     packed_config_type packed{};
     packed[0] = CONFIGFAILED;
     std::exception_ptr failure;
+    std::array<char, MAXREASON> reason{};
     if(base_rank_ == 0) {
         try {
             const GMPICascadeConfig provided = config_on_rank0();
@@ -531,6 +540,14 @@ MPI_Comm GMPICascade::split_(const std::function<GMPICascadeConfig()> &config_on
         }
         catch(...) {
             failure = std::current_exception();
+            try {
+                const std::string text = Gem::Common::describeException(failure);
+                const std::size_t length = std::min(text.size(), reason.size());
+                std::copy_n(text.begin(), length, reason.begin());
+                packed[1] = static_cast<std::int64_t>(length);
+            }
+            catch(...) { // NOLINT(bugprone-empty-catch): the other ranks then get no reason
+            }
         }
     }
     if(this->agree_(packed, false)) {
@@ -546,13 +563,27 @@ MPI_Comm GMPICascade::split_(const std::function<GMPICascadeConfig()> &config_on
         );
     }
     if(packed[0] != CONFIGPROVIDED) {
+        // Every rank prints rank 0's reason: rank 0 alone may be ended by the launcher before it
+        // prints, once another rank has failed and left.
+        const auto length = static_cast<std::size_t>(
+            std::clamp<std::int64_t>(packed[1], 0, static_cast<std::int64_t>(MAXREASON))
+        );
+        this->broadcast_(
+            reason.data(),
+            static_cast<int>(length),
+            MPI_CHAR,
+            base_,
+            GMPIPEERPOLLPAUSEMIN,
+            GMPIPEERPOLLPAUSEMAX,
+            "GMPICascade(), the broadcast of rank 0's failure"
+        );
         if(failure) {
             std::rethrow_exception(failure);
         }
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "Rank 0 of the base communicator could not provide the cascade's configuration"
-            << '\n'
+            << "Rank 0 of the base communicator could not provide the cascade's configuration: "
+            << std::string_view(reason.data(), length) << '\n'
         );
     }
     config_.groupSize = Gem::Common::narrow<std::uint16_t>(packed[1]);

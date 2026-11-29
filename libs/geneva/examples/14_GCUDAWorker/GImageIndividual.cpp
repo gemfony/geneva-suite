@@ -34,6 +34,10 @@
 #include "GImageIndividual.hpp"
 #include "GMonaLisaProblem.hpp"
 
+#include <initializer_list>
+#include <string>
+#include <utility>
+
 #include "common/GChecks.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
@@ -73,78 +77,103 @@ std::ostream &operator<<(std::ostream &os, const CircleTriangle &ct) {
 //////////////////////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
+ * Checks the values as the factory parsed them from the configuration file, before buildGenome() uses
+ * them; the allowed ranges are those the comments of describeConfig() state. The Gauss adaptor values
+ * are checked once for the main ("") and once for the location ("loc_") adaptor.
+ *
+ * @throw gem_exception naming the first value out of range
+ */
+void GImageIndividual::Config::check() const {
+    using namespace Gem::Common;
+    auto const range = [](double value,
+                          double lower,
+                          double upper,
+                          bool lower_open,
+                          bool upper_open,
+                          std::string const &name) {
+        checkValueRange(value, lower, upper, lower_open, upper_open, GFNOWARNING, name);
+    };
+
+    // [1,1000]: the GPU kernels hold at most 1000 triangles (MONALISA_MAXTRI)
+    checkValueRange<std::size_t>(n_triangles, 1, 1000, false, false, GFNOWARNING, "n_triangles");
+    range(min_size, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_size");
+    range(max_size, min_size, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_size");
+    if(start_size >= 0.) { // a value < 0 draws each radius at random in [min_size,max_size[
+        range(start_size, min_size, max_size, GFPLOWERCLOSED, GFPUPPEROPEN, "start_size");
+    }
+    range(min_opaqueness, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_opaqueness");
+    range(max_opaqueness, min_opaqueness, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_opaqueness");
+    for(auto const &[value, name] :
+        {std::pair<double, char const *>{bg_red, "bg_red"},
+         {bg_green, "bg_green"},
+         {bg_blue, "bg_blue"}}) {
+        if(value >= 0.) { // a value < 0 means a random background colour
+            range(value, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, name);
+        }
+    }
+
+    // The same ranges for the main ("") and the location ("loc_") Gauss adaptor
+    auto const gauss = [&range](
+                           std::string const &prefix,
+                           double sigma,
+                           double sigma_sigma,
+                           double min_sigma,
+                           double max_sigma,
+                           double ad_prob,
+                           double adapt_ad_prob,
+                           double min_ad_prob,
+                           double max_ad_prob
+                       ) {
+        range(sigma, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, prefix + "sigma");
+        range(min_sigma, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, prefix + "min_sigma");
+        range(max_sigma, min_sigma, 1., GFPLOWEROPEN, GFPUPPEROPEN, prefix + "max_sigma");
+        range(sigma_sigma, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, prefix + "sigma_sigma");
+        range(adapt_ad_prob, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, prefix + "adapt_ad_prob");
+        range(min_ad_prob, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, prefix + "min_ad_prob");
+        range(max_ad_prob, min_ad_prob, 1., GFPLOWEROPEN, GFPUPPERCLOSED, prefix + "max_ad_prob");
+        range(
+            ad_prob,
+            min_ad_prob,
+            max_ad_prob,
+            GFPLOWERCLOSED,
+            GFPUPPERCLOSED,
+            prefix + "ad_prob"
+        );
+    };
+    gauss(
+        "",
+        sigma,
+        sigma_sigma,
+        min_sigma,
+        max_sigma,
+        ad_prob,
+        adapt_ad_prob,
+        min_ad_prob,
+        max_ad_prob
+    );
+    gauss(
+        "loc_",
+        loc_sigma,
+        loc_sigma_sigma,
+        loc_min_sigma,
+        loc_max_sigma,
+        loc_ad_prob,
+        loc_adapt_ad_prob,
+        loc_min_ad_prob,
+        loc_max_ad_prob
+    );
+}
+
+/******************************************************************************/
+/**
 	 * Builds the flat genome's STRUCTURE for one candidate image. The genome holds 10 contiguous values
 	 * per triangle -- cx, cy, radius, angle1..3, r, g, b, a -- followed by the 3 background colours, all
 	 * constrained gimage_fp_t in their own Gauss group; the centre (cx, cy) groups carry the "loc" label
 	 * and everything else "main", so applyConfig() can author the matching OA-owned Gauss adaptor by label.
-	 * The configured ranges are validated up front.
+	 * The configured values are checked first (Config::check()).
 	 */
-/******************************************************************************/
-/**
- * @brief Validates the size / adaption-probability ranges of a GImageIndividual::Config, throwing a
- * gem_exception on any inconsistency. Extracted from buildGenome() (the validation preamble).
- *
- * @param c The Config whose size and (local) adaption-probability ranges are validated
- */
-static void validateBuildGenomeConfig(const GImageIndividual::Config &c) {
-    if(c.min_size < 0. || c.max_size > 1. || c.min_size >= c.max_size) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Invalid values for minSize and maxSize provided: "
-                                            << c.min_size << " / " << c.max_size << '\n'
-        );
-    }
-
-    // A start_size < 0 means a random radius in the range [min_size, max_size[
-    if(c.start_size >= 0. && c.start_size < c.min_size) {
-        // Cannot be < 0 as minSize may not be <= 0
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Invalid values for minSize and startSize provided: "
-                                            << c.min_size << " / " << c.start_size << '\n'
-        );
-    }
-
-    if(c.start_size >= c.max_size) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Invalid values for maxSize and startSize provided: "
-                                            << c.max_size << " / " << c.start_size << '\n'
-        );
-    }
-
-    if(c.adapt_ad_prob < 0. || c.adapt_ad_prob > 1.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Invalid value for adaptAdProb provided: " << c.adapt_ad_prob << '\n'
-        );
-    }
-
-    if(c.loc_adapt_ad_prob < 0. || c.loc_adapt_ad_prob > 1.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Invalid value for loc_adaptAdProb provided: " << c.loc_adapt_ad_prob << '\n'
-        );
-    }
-
-    if(c.min_ad_prob >= c.max_ad_prob || c.min_ad_prob < 0. || c.max_ad_prob > 1. ||
-       c.ad_prob < c.min_ad_prob || c.ad_prob > c.max_ad_prob) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Invalid values for minAdprob, maxAdProb or adProb provided: " << c.min_ad_prob
-            << " / " << c.max_ad_prob << " / " << c.ad_prob << '\n'
-        );
-    }
-
-    if(c.loc_min_ad_prob >= c.loc_max_ad_prob || c.loc_min_ad_prob < 0. || c.loc_max_ad_prob > 1. ||
-       c.loc_ad_prob < c.loc_min_ad_prob || c.loc_ad_prob > c.loc_max_ad_prob) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Invalid values for loc_minAdprob, loc_maxAdProb or loc_adProb provided: "
-            << c.loc_min_ad_prob << " / " << c.loc_max_ad_prob << " / " << c.loc_ad_prob << '\n'
-        );
-    }
-}
-
 Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
-    validateBuildGenomeConfig(c);
+    c.check();
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Build the flat genome via GGenomeBuilder. The parameter order is a positional contract --
@@ -413,17 +442,11 @@ std::vector<double> GImageIndividual::evaluate() {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * Registers the config-file options, binding them to the passed Config. The checkValueRange() guards
- * validate the defaults at registration time.
+ * Registers the config-file options, binding them to the passed Config. The ranges the comments
+ * name are checked on the parsed values, by Config::check() (called from buildGenome()).
  */
 // NOLINTNEXTLINE(readability-function-size) -- one coherent config-registration sweep (the Mona-Lisa problem's option list); splitting would scatter the option list across helper functions
 void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c) {
-    using namespace Gem::Common;
-
-    // Describe our own options
-    using namespace Gem::Courtier;
-    using namespace Gem::Common;
-
     std::string comment;
 
     comment = "";
@@ -436,7 +459,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(c.min_size, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, GFNOWARNING, "min_size");
 
     comment = "";
     comment += "The maximum size of the triangle in percent of the canvas;";
@@ -447,15 +469,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         GII_DEF_MAXSIZE,
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
-    );
-    checkValueRange(
-        c.max_size,
-        c.min_size,
-        1.,
-        GFPLOWEROPEN,
-        GFPUPPEROPEN,
-        GFNOWARNING,
-        "max_size"
     );
 
     comment = "";
@@ -470,22 +483,9 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         comment
     );
 
-    // A value < 0 means random in the range [min_size,max_size[
-    if(c.start_size >= 0.) {
-        checkValueRange(
-            c.start_size,
-            c.min_size,
-            c.max_size,
-            GFPLOWERCLOSED,
-            GFPUPPEROPEN,
-            GFNOWARNING,
-            "start_size"
-        );
-    }
-
     comment = "";
     comment += "The minimum allowed opaqueness of triangles;";
-    comment += "The allowed value range is [0,maxOpaqueness];";
+    comment += "The allowed value range is [0,maxOpaqueness[;";
     gpb.registerFileParameter<double>(
         "min_opaqueness",
         c.min_opaqueness,
@@ -493,34 +493,16 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(
-        c.min_opaqueness,
-        0.,
-        1.,
-        GFPLOWERCLOSED,
-        GFPUPPEROPEN,
-        GFNOWARNING,
-        "min_opaqueness"
-    );
 
     comment = "";
     comment += "The maximum allowed opaqueness of triangles;";
-    comment += "The allowed value range is [minOpaqueness,1];";
+    comment += "The allowed value range is ]minOpaqueness,1];";
     gpb.registerFileParameter<double>(
         "max_opaqueness",
         c.max_opaqueness,
         GII_DEF_MAXOPAQUENESS,
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
-    );
-    checkValueRange(
-        c.max_opaqueness,
-        c.min_opaqueness,
-        1.,
-        GFPLOWEROPEN,
-        GFPUPPEROPEN,
-        GFNOWARNING,
-        "max_opaqueness"
     );
 
     comment = "";
@@ -554,15 +536,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(
-        c.min_ad_prob,
-        0.,
-        1.,
-        GFPLOWERCLOSED,
-        GFPUPPERCLOSED,
-        GFNOWARNING,
-        "min_ad_prob"
-    );
 
     comment = "";
     comment += "The upper allowed boundary for adProb-variation;";
@@ -572,15 +545,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         GII_DEF_MAXADPROB,
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
-    );
-    checkValueRange(
-        c.max_ad_prob,
-        c.min_ad_prob,
-        1.,
-        GFPLOWERCLOSED,
-        GFPUPPERCLOSED,
-        GFNOWARNING,
-        "max_ad_prob"
     );
 
     comment = "";
@@ -592,15 +556,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(
-        c.loc_min_ad_prob,
-        0.,
-        1.,
-        GFPLOWERCLOSED,
-        GFPUPPERCLOSED,
-        GFNOWARNING,
-        "loc_min_ad_prob"
-    );
 
     comment = "";
     comment += "The upper allowed boundary for loc_adProb-variation;";
@@ -610,15 +565,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         GII_DEF_LOC_MAXADPROB,
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
-    );
-    checkValueRange(
-        c.loc_max_ad_prob,
-        c.loc_min_ad_prob,
-        1.,
-        GFPLOWERCLOSED,
-        GFPUPPERCLOSED,
-        GFNOWARNING,
-        "loc_max_ad_prob"
     );
 
     comment = "";
@@ -630,15 +576,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         GII_DEF_ADPROB,
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
-    );
-    checkValueRange(
-        c.ad_prob,
-        c.min_ad_prob,
-        c.max_ad_prob,
-        GFPLOWERCLOSED,
-        GFPUPPERCLOSED,
-        GFNOWARNING,
-        "ad_prob"
     );
 
     comment = "";
@@ -652,15 +589,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(
-        c.loc_ad_prob,
-        c.loc_min_ad_prob,
-        c.loc_max_ad_prob,
-        GFPLOWERCLOSED,
-        GFPUPPERCLOSED,
-        GFNOWARNING,
-        "loc_ad_prob"
-    );
 
     comment = "";
     comment += "The sigma for gauss-adaption in ES;";
@@ -673,7 +601,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(c.sigma, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, GFNOWARNING, "sigma");
 
     comment = "";
     comment += "The minimum value of sigma;";
@@ -685,7 +612,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(c.min_sigma, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, GFNOWARNING, "min_sigma");
 
     comment = "";
     comment += "The maximum value of sigma;";
@@ -696,15 +622,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         GII_DEF_MAXSIGMA,
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
-    );
-    checkValueRange(
-        c.max_sigma,
-        c.min_sigma,
-        1.,
-        GFPLOWEROPEN,
-        GFPUPPEROPEN,
-        GFNOWARNING,
-        "max_sigma"
     );
 
     comment = "";
@@ -718,15 +635,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(
-        c.sigma_sigma,
-        0.,
-        1.,
-        GFPLOWERCLOSED,
-        GFPUPPERCLOSED,
-        GFNOWARNING,
-        "sigma_sigma"
-    );
 
     comment = "";
     comment += "The sigma for gauss-adaption of location parameters in ES;";
@@ -739,7 +647,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(c.loc_sigma, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, GFNOWARNING, "loc_sigma");
 
     comment = "";
     comment += "The minimum value of sigma for location parameters;";
@@ -751,15 +658,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(
-        c.loc_min_sigma,
-        0.,
-        1.,
-        GFPLOWERCLOSED,
-        GFPUPPEROPEN,
-        GFNOWARNING,
-        "loc_min_sigma"
-    );
 
     comment = "";
     comment += "The maximum value of sigma for location parameters;";
@@ -770,15 +668,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         GII_DEF_LOC_MAXSIGMA,
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
-    );
-    checkValueRange(
-        c.loc_max_sigma,
-        c.loc_min_sigma,
-        1.,
-        GFPLOWEROPEN,
-        GFPUPPEROPEN,
-        GFNOWARNING,
-        "loc_max_sigma"
     );
 
     comment = "";
@@ -792,15 +681,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(
-        c.loc_sigma_sigma,
-        0.,
-        1.,
-        GFPLOWERCLOSED,
-        GFPUPPERCLOSED,
-        GFNOWARNING,
-        "loc_sigma_sigma"
-    );
 
     comment = "";
     comment += "The initial background color (red channel);";
@@ -813,7 +693,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(c.bg_red, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, GFNOWARNING, "bg_red");
 
     comment = "";
     comment += "The initial background color (green channel);";
@@ -826,7 +705,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(c.bg_green, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, GFNOWARNING, "bg_green");
 
     comment = "";
     comment += "The initial background color (blue channel);";
@@ -839,7 +717,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    checkValueRange(c.bg_blue, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, GFNOWARNING, "bg_blue");
 
     comment = "";
     comment += "The number of triangles that will constitute;";
@@ -852,7 +729,6 @@ void GImageIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
         Gem::Common::VAR_IS_ESSENTIAL,
         comment
     );
-    // checkValueRange<std::size_t>(std::size_t(c.n_triangles), std::size_t(1), std::size_t(1000), GINTLOWERCLOSED, GINTUPPERCLOSED, GFNOWARNING, "n_triangles");
 
     comment = "";
     comment += "Whether triangles should be sorted according;";

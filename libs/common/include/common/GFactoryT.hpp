@@ -108,10 +108,11 @@ class GFactoryT {
     /**
      * @brief Drops the parse cache after the member list was loaded: it was filled from the
      * previous configuration path. Called from every place that loads the list, so none can
-     * forget it.
+     * forget it; it then tells a derived factory through configurationLoaded_().
      */
     void membersLoaded_() {
         config_document_cell_.reset();
+        this->configurationLoaded_();
     }
 
     ///////////////////////////////////////////////////////////////////////
@@ -311,6 +312,14 @@ protected:
      * @param gpb The parser builder to which derived classes may register their configuration options
      */
     virtual void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) { /* nothing */ };
+
+    /**
+     * @brief Signals that the factory was re-keyed (setConfigFile(), load(), deserialization): a
+     * derived factory drops here what it built from the previous configuration. The default does
+     * nothing; the copy constructor reaches only the default (a copy starts with cold caches).
+     */
+    virtual void configurationLoaded_() { /* nothing */
+    }
 
     /**
      * @brief Allows to act on the configuration options received from the configuration file

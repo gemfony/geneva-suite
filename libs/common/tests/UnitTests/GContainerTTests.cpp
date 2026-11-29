@@ -181,32 +181,32 @@ struct TestDerived : TestBase {
 };
 
 /******************************************************************************/
-// Concrete GPodContainerT subclass for tests (GContainerT is abstract)
+// Concrete GValueContainerT subclass for tests (GContainerT is abstract)
 
-class ConcretePodVec : public Gem::Common::GPodContainerT<int> {
+class ConcreteValueVec : public Gem::Common::GValueContainerT<int> {
 public:
-    ConcretePodVec() = default;
-    explicit ConcretePodVec(std::size_t n, int v = 0)
-      : Gem::Common::GPodContainerT<int>(n, v) {
+    ConcreteValueVec() = default;
+    explicit ConcreteValueVec(std::size_t n, int v = 0)
+      : Gem::Common::GValueContainerT<int>(n, v) {
     }
-    ~ConcretePodVec() override = default;
+    ~ConcreteValueVec() override = default;
 };
 
-class ConcretePodVecDouble : public Gem::Common::GPodContainerT<double> {
+class ConcreteValueVecDouble : public Gem::Common::GValueContainerT<double> {
 public:
-    ConcretePodVecDouble() = default;
-    explicit ConcretePodVecDouble(std::size_t n, double v = 0.0)
-      : Gem::Common::GPodContainerT<double>(n, v) {
+    ConcreteValueVecDouble() = default;
+    explicit ConcreteValueVecDouble(std::size_t n, double v = 0.0)
+      : Gem::Common::GValueContainerT<double>(n, v) {
     }
-    ~ConcretePodVecDouble() override = default;
+    ~ConcreteValueVecDouble() override = default;
 };
 
-class ConcretePodDeque
-  : public Gem::Common::GContainerT<int, Gem::Common::PodStorage<int, std::deque<int>>> {
+class ConcreteValueDeque
+  : public Gem::Common::GContainerT<int, Gem::Common::ValueStorage<int, std::deque<int>>> {
 public:
-    using Base = Gem::Common::GContainerT<int, Gem::Common::PodStorage<int, std::deque<int>>>;
-    ConcretePodDeque() = default;
-    ~ConcretePodDeque() override = default;
+    using Base = Gem::Common::GContainerT<int, Gem::Common::ValueStorage<int, std::deque<int>>>;
+    ConcreteValueDeque() = default;
+    ~ConcreteValueDeque() override = default;
 };
 
 class ConcretePtrVec : public Gem::Common::GPtrContainerT<TestBase> {
@@ -228,12 +228,12 @@ public:
     ~ConcreteUniquePtrVec() override = default;
 };
 
-// std::list-backed POD container
-class ConcretePodList
-  : public Gem::Common::GContainerT<int, Gem::Common::PodStorage<int, std::list<int>>> {
+// std::list-backed by-value container
+class ConcreteValueList
+  : public Gem::Common::GContainerT<int, Gem::Common::ValueStorage<int, std::list<int>>> {
 public:
-    ConcretePodList() = default;
-    ~ConcretePodList() override = default;
+    ConcreteValueList() = default;
+    ~ConcreteValueList() override = default;
 };
 
 // GPtrContainerT backed by the serializable SerBase type
@@ -248,21 +248,21 @@ public:
 } // namespace
 
 /******************************************************************************/
-// ─────────────────────────── [pod][vector] ────────────────────────────────
+// ─────────────────────────── [value][vector] ────────────────────────────────
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- a flat catalogue of independent, self-contained per-operation micro-checks (each SECTION builds its own fixture); the length is coverage breadth over one backend's contract, not branching complexity, and splitting into standalone TEST_CASEs would only multiply the count with no shared setup to consolidate
 TEST_CASE(
-    "GContainerT: GPodContainerT<int> with std::vector backend",
-    "[GContainerT][pod][vector]"
+    "GContainerT: GValueContainerT<int> with std::vector backend",
+    "[GContainerT][value][vector]"
 ) {
     SECTION("Default construction") {
-        ConcretePodVec const c;
+        ConcreteValueVec const c;
         CHECK(c.empty());
         CHECK(c.empty());
     }
 
     SECTION("Construction with count and value") {
-        ConcretePodVec c(5, 42);
+        ConcreteValueVec c(5, 42);
         REQUIRE(c.size() == 5u);
         for(std::size_t i = 0; i < 5; ++i) {
             CHECK(c[i] == 42);
@@ -270,8 +270,8 @@ TEST_CASE(
     }
 
     SECTION("Copy construction — values are equal, independent storage") {
-        ConcretePodVec src(3, 7);
-        ConcretePodVec dst(src);
+        ConcreteValueVec src(3, 7);
+        ConcreteValueVec dst(src);
         REQUIRE(dst.size() == 3u);
         // Independence check
         src[0] = 99;
@@ -279,29 +279,29 @@ TEST_CASE(
     }
 
     SECTION("Move construction") {
-        ConcretePodVec const src(4, 1);
-        ConcretePodVec dst(std::move(src));
+        ConcreteValueVec const src(4, 1);
+        ConcreteValueVec dst(std::move(src));
         CHECK(dst.size() == 4u);
         CHECK(dst[0] == 1);
     }
 
     SECTION("Copy assignment") {
-        ConcretePodVec const src(3, 5);
-        ConcretePodVec dst(2, 0);
+        ConcreteValueVec const src(3, 5);
+        ConcreteValueVec dst(2, 0);
         dst = src;
         REQUIRE(dst.size() == 3u);
         CHECK(dst[0] == 5);
     }
 
     SECTION("Move assignment") {
-        ConcretePodVec const src(3, 5);
-        ConcretePodVec dst;
+        ConcreteValueVec const src(3, 5);
+        ConcreteValueVec dst;
         dst = std::move(src);
         CHECK(dst.size() == 3u);
     }
 
     SECTION("assign() — count + value") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign(4u, 99);
         REQUIRE(c.size() == 4u);
         CHECK(c.front() == 99);
@@ -310,21 +310,21 @@ TEST_CASE(
 
     SECTION("assign() — iterator range") {
         std::vector<int> src = {1, 2, 3, 4};
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign(src.begin(), src.end());
         REQUIRE(c.size() == 4u);
         CHECK(c[2] == 3);
     }
 
     SECTION("assign() — initializer_list") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({10, 20, 30});
         REQUIRE(c.size() == 3u);
         CHECK(c[1] == 20);
     }
 
     SECTION("push_back / pop_back") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.push_back(1);
         c.push_back(2);
         REQUIRE(c.size() == 2u);
@@ -334,7 +334,7 @@ TEST_CASE(
     }
 
     SECTION("emplaceBack") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.emplace_back(7);
         c.emplace_back(8);
         REQUIRE(c.size() == 2u);
@@ -343,7 +343,7 @@ TEST_CASE(
     }
 
     SECTION("insert — single") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 3});
         auto it = c.insert(c.begin() + 1, 2);
         REQUIRE(c.size() == 3u);
@@ -352,7 +352,7 @@ TEST_CASE(
     }
 
     SECTION("insert — count") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 5});
         c.insert(c.begin() + 1, 2u, 99);
         REQUIRE(c.size() == 4u);
@@ -361,7 +361,7 @@ TEST_CASE(
     }
 
     SECTION("insert — range") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({0, 4});
         std::vector<int> extra = {1, 2, 3};
         c.insert(c.begin() + 1, extra.begin(), extra.end());
@@ -371,7 +371,7 @@ TEST_CASE(
     }
 
     SECTION("insert — initializer_list") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({0, 4});
         c.insert(c.begin() + 1, {1, 2, 3});
         REQUIRE(c.size() == 5u);
@@ -379,7 +379,7 @@ TEST_CASE(
     }
 
     SECTION("emplace") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 3});
         auto it = c.emplace(c.begin() + 1, 2);
         REQUIRE(c.size() == 3u);
@@ -387,7 +387,7 @@ TEST_CASE(
     }
 
     SECTION("erase — single element") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 2, 3});
         auto it = c.erase(c.begin() + 1);
         REQUIRE(c.size() == 2u);
@@ -396,7 +396,7 @@ TEST_CASE(
     }
 
     SECTION("erase — range") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 2, 3, 4});
         c.erase(c.begin() + 1, c.begin() + 3);
         REQUIRE(c.size() == 2u);
@@ -404,13 +404,13 @@ TEST_CASE(
     }
 
     SECTION("at() throws on out-of-bounds") {
-        ConcretePodVec c(2, 0);
+        ConcreteValueVec c(2, 0);
         CHECK_THROWS_AS(c.at(5), std::out_of_range);
         CHECK_THROWS_AS(std::as_const(c).at(5), std::out_of_range);
     }
 
     SECTION("operator[] and front/back") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({10, 20, 30});
         CHECK(c[0] == 10);
         CHECK(c.front() == 10);
@@ -418,14 +418,14 @@ TEST_CASE(
     }
 
     SECTION("const operator[] and front/back") {
-        const ConcretePodVec c(3, 5);
+        const ConcreteValueVec c(3, 5);
         CHECK(c[0] == 5);
         CHECK(c.front() == 5);
         CHECK(c.back() == 5);
     }
 
     SECTION("data() — available and correct type") {
-        ConcretePodVec c(3, 7);
+        ConcreteValueVec c(3, 7);
         int const *ptr = c.data();
         REQUIRE(ptr != nullptr);
         CHECK(ptr[0] == 7);
@@ -437,7 +437,7 @@ TEST_CASE(
     }
 
     SECTION("Iterators: begin/end/cbegin/cend/rbegin/rend/crbegin/crend") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 2, 3});
 
         // forward
@@ -463,7 +463,7 @@ TEST_CASE(
     }
 
     SECTION("size / empty / maxSize / clear") {
-        ConcretePodVec c(3, 1);
+        ConcreteValueVec c(3, 1);
         CHECK(c.size() == 3u);
         CHECK_FALSE(c.empty());
         CHECK(c.max_size() > 0u);
@@ -473,7 +473,7 @@ TEST_CASE(
     }
 
     SECTION("capacity / reserve / shrinkToFit") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.reserve(100u);
         CHECK(c.capacity() >= 100u);
         c.assign(5u, 0);
@@ -483,7 +483,7 @@ TEST_CASE(
     }
 
     SECTION("resize (no value)") {
-        ConcretePodVec c(3, 5);
+        ConcreteValueVec c(3, 5);
         c.resize(5u);
         REQUIRE(c.size() == 5u);
         CHECK(c[3] == 0); // zero-initialised
@@ -492,7 +492,7 @@ TEST_CASE(
     }
 
     SECTION("resize with value") {
-        ConcretePodVec c(2, 1);
+        ConcreteValueVec c(2, 1);
         c.resize(4u, 9);
         REQUIRE(c.size() == 4u);
         CHECK(c[2] == 9);
@@ -500,14 +500,14 @@ TEST_CASE(
     }
 
     SECTION("count") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 2, 2, 3});
         CHECK(c.count(2) == 2u);
         CHECK(c.count(5) == 0u);
     }
 
     SECTION("find") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 2, 3});
         auto it = c.find(2);
         REQUIRE(it != c.end());
@@ -516,9 +516,9 @@ TEST_CASE(
     }
 
     SECTION("crossOver — equal length") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2, 3, 4});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({5, 6, 7, 8});
         a.crossOver(b, 2);
         // a[0..1] unchanged, a[2..3] swapped with b[2..3]
@@ -531,9 +531,9 @@ TEST_CASE(
     }
 
     SECTION("crossOver — different length") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2, 3, 4, 5});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({6, 7});
         // minSize = 2, swap at pos 1: a[1]<->b[1]; a[2..4] move to b
         a.crossOver(b, 1);
@@ -545,31 +545,31 @@ TEST_CASE(
     }
 
     SECTION("compare_base — equality") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2, 3});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({1, 2, 3});
         CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
     }
 
     SECTION("compare_base — inequality expectation met") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({3, 4});
         CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::INEQUALITY, 0.0));
     }
 
     SECTION("compare_base — equality expectation violated throws") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({3, 4});
         CHECK_THROWS(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
     }
 
     SECTION("getDataCopy") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 2, 3});
         std::vector<int> copy;
         c.getDataCopy(copy);
@@ -582,31 +582,31 @@ TEST_CASE(
     }
 
     SECTION("operator<=> — less") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({1, 3});
         CHECK((a <=> b) < 0);
     }
 
     SECTION("operator<=> — equal") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({1, 2});
         CHECK((a <=> b) == 0);
     }
 
     SECTION("operator<=> — greater") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({2, 2});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({1, 2});
         CHECK((a <=> b) > 0);
     }
 
     SECTION("std::ranges compatibility") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 2, 3});
         // std::ranges::range satisfied
         auto rb = std::ranges::begin(c);
@@ -621,7 +621,7 @@ TEST_CASE(
     }
 
     SECTION("copy self-assignment is safe") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         c.assign({1, 2, 3});
         // The copy-assignment operator guards against self-assignment (if-branch)
         auto *self = &c;
@@ -632,9 +632,9 @@ TEST_CASE(
     }
 
     SECTION("crossOver — cp longer than this") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({6, 7, 8, 9, 10});
         // minSize=2, swap at pos 1: a[1]<->b[1]; b[2..4] move to a
         a.crossOver(b, 1);
@@ -648,16 +648,19 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// ─────────────────────────── [pod][deque] ────────────────────────────────
+// ─────────────────────────── [value][deque] ────────────────────────────────
 
-TEST_CASE("GContainerT: GPodContainerT<int> with std::deque backend", "[GContainerT][pod][deque]") {
+TEST_CASE(
+    "GContainerT: GValueContainerT<int> with std::deque backend",
+    "[GContainerT][value][deque]"
+) {
     SECTION("Default construction") {
-        ConcretePodDeque const c;
+        ConcreteValueDeque const c;
         CHECK(c.empty());
     }
 
     SECTION("push_back and pop_back") {
-        ConcretePodDeque c;
+        ConcreteValueDeque c;
         c.push_back(1);
         c.push_back(2);
         CHECK(c.size() == 2u);
@@ -667,7 +670,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::deque backend", "[GContain
     }
 
     SECTION("push_front / emplaceFront / popFront — available") {
-        ConcretePodDeque c;
+        ConcreteValueDeque c;
         c.push_back(2);
         c.push_front(1);
         CHECK(c.front() == 1);
@@ -688,9 +691,9 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::deque backend", "[GContain
     }
 
     SECTION("crossOver — available (deque has random access)") {
-        ConcretePodDeque a;
+        ConcreteValueDeque a;
         a.assign({1, 2, 3, 4});
-        ConcretePodDeque b;
+        ConcreteValueDeque b;
         b.assign({5, 6, 7, 8});
         a.crossOver(b, 2);
         CHECK(a[2] == 7);
@@ -698,7 +701,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::deque backend", "[GContain
     }
 
     SECTION("assign range") {
-        ConcretePodDeque c;
+        ConcreteValueDeque c;
         std::deque<int> src = {10, 20, 30};
         c.assign(src.begin(), src.end());
         REQUIRE(c.size() == 3u);
@@ -706,34 +709,34 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::deque backend", "[GContain
     }
 
     SECTION("compare_base — equality") {
-        ConcretePodDeque a;
+        ConcreteValueDeque a;
         a.assign({1, 2, 3});
-        ConcretePodDeque b;
+        ConcreteValueDeque b;
         b.assign({1, 2, 3});
         CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
     }
 
     SECTION("compare_base — equality expectation violated throws") {
-        ConcretePodDeque a;
+        ConcreteValueDeque a;
         a.assign({1, 2});
-        ConcretePodDeque b;
+        ConcreteValueDeque b;
         b.assign({3, 4});
         CHECK_THROWS(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
     }
 
     SECTION("crossOver — invalid position throws") {
-        ConcretePodDeque a;
+        ConcreteValueDeque a;
         a.assign({1, 2, 3});
-        ConcretePodDeque b;
+        ConcreteValueDeque b;
         b.assign({4, 5, 6});
         CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::gem_exception);
         CHECK_NOTHROW(a.crossOver(b, 2));
     }
 
     SECTION("crossOver — this longer than cp") {
-        ConcretePodDeque a;
+        ConcreteValueDeque a;
         a.assign({1, 2, 3, 4, 5});
-        ConcretePodDeque b;
+        ConcreteValueDeque b;
         b.assign({6, 7});
         a.crossOver(b, 1);
         CHECK(a.size() == 2u);
@@ -744,9 +747,9 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::deque backend", "[GContain
     }
 
     SECTION("crossOver — cp longer than this") {
-        ConcretePodDeque a;
+        ConcreteValueDeque a;
         a.assign({1, 2});
-        ConcretePodDeque b;
+        ConcreteValueDeque b;
         b.assign({6, 7, 8, 9});
         a.crossOver(b, 1);
         CHECK(a.size() == 4u);
@@ -757,7 +760,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::deque backend", "[GContain
     }
 
     SECTION("GArchive round-trip via GContainerT::serialize()") {
-        ConcretePodDeque src;
+        ConcreteValueDeque src;
         src.assign({4, 5, 6});
         src[1] = 99;
 
@@ -767,7 +770,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::deque backend", "[GContain
             oa &Gem::Weft::make_nvp("c", src);
             blob = oa.str();
         }
-        ConcretePodDeque loaded;
+        ConcreteValueDeque loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
             ia &Gem::Weft::make_nvp("c", loaded);
@@ -1204,23 +1207,26 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// ─────────────────────────── [pod][list] ─────────────────────────────────────
+// ─────────────────────────── [value][list] ─────────────────────────────────────
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- a flat catalogue of independent, self-contained per-operation micro-checks (each SECTION builds its own fixture); the length is coverage breadth over one backend's contract, not branching complexity, and splitting into standalone TEST_CASEs would only multiply the count with no shared setup to consolidate
-TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContainerT][pod][list]") {
+TEST_CASE(
+    "GContainerT: GValueContainerT<int> with std::list backend",
+    "[GContainerT][value][list]"
+) {
     // std::list satisfies HasFrontInsertion but not HasRandomAccess,
     // HasContiguousStorage, or HasCapacity. crossOver and operator<=>
     // are therefore not available. Element access uses front()/back()
     // and std::next(begin(), n) rather than operator[].
 
     SECTION("Default construction") {
-        ConcretePodList const c;
+        ConcreteValueList const c;
         CHECK(c.empty());
         CHECK(c.empty());
     }
 
     SECTION("push_back and pop_back") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.push_back(10);
         c.push_back(20);
         c.push_back(30);
@@ -1232,7 +1238,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("push_front and pop_front — HasFrontInsertion satisfied") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.push_back(2);
         c.push_front(1);
         CHECK(c.front() == 1);
@@ -1244,14 +1250,14 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("emplace_back") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.emplace_back(42);
         REQUIRE(c.size() == 1u);
         CHECK(c.front() == 42);
     }
 
-    SECTION("emplace_front — HasFrontInsertion + PodStorage") {
-        ConcretePodList c;
+    SECTION("emplace_front — HasFrontInsertion + ValueStorage") {
+        ConcreteValueList c;
         c.push_back(2);
         c.emplace_front(1);
         CHECK(c.front() == 1);
@@ -1259,7 +1265,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("assign from initializer_list") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.assign({5, 6, 7, 8});
         REQUIRE(c.size() == 4u);
         CHECK(c.front() == 5);
@@ -1268,14 +1274,14 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
 
     SECTION("assign from iterator range") {
         std::list<int> src = {10, 20, 30};
-        ConcretePodList c;
+        ConcreteValueList c;
         c.assign(src.begin(), src.end());
         REQUIRE(c.size() == 3u);
         CHECK(*std::next(c.begin(), 1) == 20);
     }
 
     SECTION("assign from count + value") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.assign(4u, 99);
         REQUIRE(c.size() == 4u);
         for(auto v : c) {
@@ -1284,7 +1290,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("insert single and erase") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.assign({1, 3});
         auto it = std::next(c.begin(), 1); // points to 3
         c.insert(it, 2);                   // now {1, 2, 3}
@@ -1297,7 +1303,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("erase range") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.assign({1, 2, 3, 4, 5});
         auto first = std::next(c.begin(), 1);
         auto last = std::next(c.begin(), 4);
@@ -1308,7 +1314,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("insert count copies") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.push_back(0);
         c.push_back(0);
         c.insert(c.begin(), 3u, 7); // insert 3 copies of 7 at front
@@ -1319,7 +1325,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("iterators: begin/end/cbegin/cend/rbegin/rend") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.assign({1, 2, 3});
         CHECK(*c.begin() == 1);
         CHECK(*c.cbegin() == 1);
@@ -1332,7 +1338,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("size / empty / clear") {
-        ConcretePodList c;
+        ConcreteValueList c;
         CHECK(c.empty());
         c.assign({1, 2, 3});
         CHECK(c.size() == 3u);
@@ -1342,7 +1348,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("resize (no value)") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.assign({1, 2, 3});
         c.resize(5u);
         CHECK(c.size() == 5u);
@@ -1351,7 +1357,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("resize with value") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.push_back(1);
         c.resize(4u, 9);
         REQUIRE(c.size() == 4u);
@@ -1360,19 +1366,19 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("max_size") {
-        ConcretePodList const c;
+        ConcreteValueList const c;
         CHECK(c.max_size() > 0u);
     }
 
     SECTION("count") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.assign({1, 2, 2, 3});
         CHECK(c.count(2) == 2u);
         CHECK(c.count(9) == 0u);
     }
 
     SECTION("find") {
-        ConcretePodList c;
+        ConcreteValueList c;
         c.assign({10, 20, 30});
         auto it = c.find(20);
         REQUIRE(it != c.end());
@@ -1381,64 +1387,64 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
     }
 
     SECTION("compare_base — equality") {
-        ConcretePodList a;
+        ConcreteValueList a;
         a.assign({1, 2, 3});
-        ConcretePodList b;
+        ConcreteValueList b;
         b.assign({1, 2, 3});
         CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
     }
 
     SECTION("compare_base — inequality expectation met") {
-        ConcretePodList a;
+        ConcreteValueList a;
         a.assign({1, 2, 3});
-        ConcretePodList b;
+        ConcreteValueList b;
         b.assign({4, 5, 6});
         CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::INEQUALITY, 0.0));
     }
 
     SECTION("compare_base — equality expectation violated throws") {
-        ConcretePodList a;
+        ConcreteValueList a;
         a.assign({1, 2});
-        ConcretePodList b;
+        ConcreteValueList b;
         b.assign({3, 4});
         CHECK_THROWS(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
     }
 
     SECTION("copy construction — independent storage") {
-        ConcretePodList src;
+        ConcreteValueList src;
         src.assign({7, 8, 9});
-        ConcretePodList dst(src);
+        ConcreteValueList dst(src);
         REQUIRE(dst.size() == 3u);
         src.front() = 99;
         CHECK(dst.front() == 7); // independent
     }
 
     SECTION("move construction") {
-        ConcretePodList src;
+        ConcreteValueList src;
         src.assign({1, 2, 3});
-        ConcretePodList const dst(std::move(src));
+        ConcreteValueList const dst(std::move(src));
         CHECK(dst.size() == 3u);
     }
 
     SECTION("copy assignment") {
-        ConcretePodList a;
+        ConcreteValueList a;
         a.assign({1, 2, 3});
-        ConcretePodList b;
+        ConcreteValueList b;
         b = a;
         REQUIRE(b.size() == 3u);
         CHECK(b.front() == 1);
     }
 
     SECTION("move assignment") {
-        ConcretePodList a;
+        ConcreteValueList a;
         a.assign({1, 2, 3});
-        ConcretePodList b;
+        ConcreteValueList b;
         b = std::move(a);
         CHECK(b.size() == 3u);
     }
 
     SECTION("GArchive round-trip via GContainerT::serialize()") {
-        ConcretePodList src;
+        ConcreteValueList src;
         src.assign({11, 22, 33, 44});
         *std::next(src.begin(), 2) = 99;
 
@@ -1448,7 +1454,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
             oa &Gem::Weft::make_nvp("c", src);
             blob = oa.str();
         }
-        ConcretePodList loaded;
+        ConcreteValueList loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
             ia &Gem::Weft::make_nvp("c", loaded);
@@ -1465,7 +1471,7 @@ TEST_CASE("GContainerT: GPodContainerT<int> with std::list backend", "[GContaine
 
 TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     SECTION("Empty container queries") {
-        ConcretePodVec const c;
+        ConcreteValueVec const c;
         CHECK(c.empty());
         CHECK(c.empty());
         CHECK(c.cbegin() == c.cend());
@@ -1473,21 +1479,21 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     }
 
     SECTION("resize(0) on empty container") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         CHECK_NOTHROW(c.resize(0u));
         CHECK(c.empty());
     }
 
     SECTION("clear() on empty container") {
-        ConcretePodVec c;
+        ConcreteValueVec c;
         CHECK_NOTHROW(c.clear());
         CHECK(c.empty());
     }
 
     SECTION("crossOver at pos == 0") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2, 3});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({4, 5, 6});
         // All elements from pos 0 onward are swapped
         a.crossOver(b, 0);
@@ -1496,9 +1502,9 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     }
 
     SECTION("crossOver at pos == size-1 (equal-length)") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2, 3});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({4, 5, 6});
         a.crossOver(b, 2);
         CHECK(a[2] == 6);
@@ -1533,9 +1539,9 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     }
 
     SECTION("crossOver — invalid position throws") {
-        ConcretePodVec a;
+        ConcreteValueVec a;
         a.assign({1, 2, 3});
-        ConcretePodVec b;
+        ConcreteValueVec b;
         b.assign({4, 5, 6});
         // pos >= minSize(3) must throw
         CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::gem_exception);
@@ -1545,8 +1551,8 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
 
     SECTION("SharedPtrStorage emplaceBack not available — checked via type trait") {
         constexpr bool podHasEmplace = std::same_as<
-            Gem::Common::PodStorage<int>::StoredType,
-            Gem::Common::PodStorage<int>::ValueType>;
+            Gem::Common::ValueStorage<int>::StoredType,
+            Gem::Common::ValueStorage<int>::ValueType>;
         constexpr bool ptrHasEmplace = std::same_as<
             Gem::Common::SharedPtrStorage<TestBase>::StoredType,
             Gem::Common::SharedPtrStorage<TestBase>::ValueType>;
@@ -1555,8 +1561,8 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     }
 
     SECTION("const compare_base — double instantiation") {
-        const ConcretePodVecDouble a(3, 1.5);
-        const ConcretePodVecDouble b(3, 1.5);
+        const ConcreteValueVecDouble a(3, 1.5);
+        const ConcreteValueVecDouble b(3, 1.5);
         CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
     }
 
@@ -1581,16 +1587,16 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
 // ─────────────────────────── [serialization] ──────────────────────────────
 
 TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
-    // GContainerT is abstract. ConcretePodVec inherits GContainerT<int, PodStorage<int>>'s
+    // GContainerT is abstract. ConcreteValueVec inherits GContainerT<int, ValueStorage<int>>'s
     // template serialize() method which archives data_cnt_ via archive_named.
-    // These tests verify the full serialize/deserialize cycle for GPodContainerT.
+    // These tests verify the full serialize/deserialize cycle for GValueContainerT.
     //
     // GPtrContainerT serialization (with cloneable, pointer-held elements) is covered indirectly
     // by GenevaStandardTests: the optimization algorithms hold their individuals through
     // GUniquePtrContainerT and are exercised by the full serialization suite there.
 
-    SECTION("GPodContainerT<int> — binary archive round-trip of a filled container") {
-        ConcretePodVec src(5, 42);
+    SECTION("GValueContainerT<int> — binary archive round-trip of a filled container") {
+        ConcreteValueVec src(5, 42);
         src[2] = 99;
         src[4] = -1;
 
@@ -1600,7 +1606,7 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
             oa &Gem::Weft::make_nvp("c", src);
             blob = oa.str();
         }
-        ConcretePodVec loaded;
+        ConcreteValueVec loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
             ia &Gem::Weft::make_nvp("c", loaded);
@@ -1613,8 +1619,8 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
         CHECK(loaded[4] == -1);
     }
 
-    SECTION("GPodContainerT<int> — JSON archive round-trip") {
-        ConcretePodVec src;
+    SECTION("GValueContainerT<int> — JSON archive round-trip") {
+        ConcreteValueVec src;
         src.assign({10, 20, 30, 40});
 
         std::string blob;
@@ -1623,7 +1629,7 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
             oa &Gem::Weft::make_nvp("container", src);
             blob = oa.str();
         }
-        ConcretePodVec loaded;
+        ConcreteValueVec loaded;
         {
             Gem::Weft::GJsonIArchive ia(blob);
             ia &Gem::Weft::make_nvp("container", loaded);
@@ -1633,8 +1639,8 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
         CHECK(loaded[3] == 40);
     }
 
-    SECTION("GPodContainerT<int> — binary archive round-trip") {
-        ConcretePodVec src;
+    SECTION("GValueContainerT<int> — binary archive round-trip") {
+        ConcreteValueVec src;
         src.assign({-5, 0, 5, 100, -100});
 
         std::string blob;
@@ -1643,7 +1649,7 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
             oa &Gem::Weft::make_nvp("c", src);
             blob = oa.str();
         }
-        ConcretePodVec loaded;
+        ConcreteValueVec loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
             ia &Gem::Weft::make_nvp("c", loaded);
@@ -1654,8 +1660,8 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
         CHECK(loaded[4] == -100);
     }
 
-    SECTION("GPodContainerT<double> — binary archive round-trip") {
-        ConcretePodVecDouble src(3, 3.14);
+    SECTION("GValueContainerT<double> — binary archive round-trip") {
+        ConcreteValueVecDouble src(3, 3.14);
         src[1] = 2.718;
 
         std::string blob;
@@ -1664,7 +1670,7 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
             oa &Gem::Weft::make_nvp("c", src);
             blob = oa.str();
         }
-        ConcretePodVecDouble loaded;
+        ConcreteValueVecDouble loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
             ia &Gem::Weft::make_nvp("c", loaded);
@@ -1676,14 +1682,14 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     }
 
     SECTION("Empty container round-trip preserves zero size") {
-        ConcretePodVec const src;
+        ConcreteValueVec const src;
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
             oa &Gem::Weft::make_nvp("c", src);
             blob = oa.str();
         }
-        ConcretePodVec loaded;
+        ConcreteValueVec loaded;
         loaded.assign({1, 2, 3}); // pre-populate to ensure deserialization clears
         {
             Gem::Weft::GBinaryIArchive ia(blob);
@@ -2000,13 +2006,13 @@ TEST_CASE(
 
 /******************************************************************************/
 // The three storage policies side by side. Each case names its concrete container, how an element
-// is appended and how a search value is made: a value for PodStorage, a shared_ptr to the reference
+// is appended and how a search value is made: a value for ValueStorage, a shared_ptr to the reference
 // object for the two pointer policies.
 
 namespace {
 
-struct PodPolicyCase {
-    using container_type = ConcretePodVec;
+struct ValuePolicyCase {
+    using container_type = ConcreteValueVec;
     static int item(int v) {
         return v;
     }
@@ -2042,7 +2048,7 @@ struct UniquePolicyCase {
 TEMPLATE_TEST_CASE(
     "GContainerT: count() and find() by value for the three storage policies",
     "[GContainerT][search]",
-    PodPolicyCase,
+    ValuePolicyCase,
     SharedPolicyCase,
     UniquePolicyCase
 ) {
@@ -2059,7 +2065,7 @@ TEMPLATE_TEST_CASE(
     CHECK(std::distance(c.cbegin(), it) == 3);
     CHECK(std::as_const(c).find(TestType::item(4)) == c.cend());
 
-    if constexpr(not std::same_as<TestType, PodPolicyCase>) {
+    if constexpr(not std::same_as<TestType, ValuePolicyCase>) {
         // An empty slot matches nothing and is passed over
         c.resize_empty(c.size() + 1);
         CHECK(c.count(TestType::item(2)) == 2);
@@ -2131,10 +2137,10 @@ TEST_CASE(
 /******************************************************************************/
 // The public functions the catalogues above do not call (F5: each public function has a test).
 TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
-    SECTION("PodStorage: assignment from the underlying container, by copy and by move") {
-        ConcretePodVec c;
+    SECTION("ValueStorage: assignment from the underlying container, by copy and by move") {
+        ConcreteValueVec c;
         // A derived class's own operator= hides these two; they are reached through the base
-        Gem::Common::GPodContainerT<int> &base = c;
+        Gem::Common::GValueContainerT<int> &base = c;
         std::vector<int> const values{1, 2, 3};
         base = values;
         REQUIRE(c.size() == 3);
@@ -2147,7 +2153,7 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
     }
 
     SECTION("deque: push_front of a moved value") {
-        ConcretePodDeque c;
+        ConcreteValueDeque c;
         c.push_back(2);
         int v = 1;
         c.push_front(std::move(v));

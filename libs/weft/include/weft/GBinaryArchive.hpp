@@ -77,15 +77,15 @@ namespace Gem::Weft {
  */
 /******************************************************************************/
 
-namespace detail {
+namespace Detail {
 
-#if defined(__SIZEOF_FLOAT128__)
+#ifdef __SIZEOF_FLOAT128__
 static_assert(sizeof(__float128) == 16, "binary128 must be 16 bytes");
 
 /** @brief Reverses a 16-byte block in place (used to canonicalise binary128 to LE on a BE host). */
 inline void reverse16(std::array<std::byte, 16> &b) noexcept {
     for(std::size_t i = 0; i < 8; ++i) {
-        std::byte t = b[i];
+        const std::byte t = b[i];
         b[i] = b[15 - i];
         b[15 - i] = t;
     }
@@ -101,7 +101,7 @@ inline void reverse16(std::array<std::byte, 16> &b) noexcept {
  * slot. The 80->128 widening is lossless (binary128's 113-bit significand holds the 80-bit
  * format's 64-bit significand exactly).
  */
-inline std::array<std::byte, 16> long_double_to_le128(long double v) noexcept {
+inline std::array<std::byte, 16> longDoubleToLe128(long double v) noexcept {
     auto raw = std::bit_cast<std::array<std::byte, 16>>(static_cast<__float128>(v));
     if constexpr(std::endian::native == std::endian::big) {
         reverse16(raw);
@@ -109,8 +109,8 @@ inline std::array<std::byte, 16> long_double_to_le128(long double v) noexcept {
     return raw;
 }
 
-/** @brief The inverse of @ref long_double_to_le128: decodes a LE binary128 back to @c long @c double. */
-inline long double le128_to_long_double(std::array<std::byte, 16> raw) noexcept {
+/** @brief The inverse of @ref longDoubleToLe128: decodes a LE binary128 to @c long @c double. */
+inline long double le128ToLongDouble(std::array<std::byte, 16> raw) noexcept {
     if constexpr(std::endian::native == std::endian::big) {
         reverse16(raw);
     }
@@ -118,7 +118,7 @@ inline long double le128_to_long_double(std::array<std::byte, 16> raw) noexcept 
 }
 #endif
 
-} // namespace detail
+} // namespace Detail
 
 /******************************************************************************/
 /**
@@ -161,12 +161,12 @@ public:
             appendLittleEndian(buffer_, v);
         }
         else {
-#if defined(__SIZEOF_FLOAT128__)
+#ifdef __SIZEOF_FLOAT128__
             // long double: canonicalised to a little-endian IEEE-754 binary128 (16 bytes), so it is
             // portable across architectures (x86-64's 80-bit extended and AArch64's native binary128
             // both encode identically) and carries none of the indeterminate padding bytes an 80-bit
-            // long double has in its 16-byte slot. See detail::long_double_to_le128.
-            auto raw = detail::long_double_to_le128(v);
+            // long double has in its 16-byte slot. See Detail::longDoubleToLe128.
+            auto raw = Detail::longDoubleToLe128(v);
             append_raw(raw.data(), raw.size());
 #else
             // No 128-bit float type on this toolchain: fall back to raw platform bytes. Round-trips
@@ -262,13 +262,13 @@ public:
             v = readLittleEndian<float_type>(take(sizeof(float_type)));
         }
         else {
-#if defined(__SIZEOF_FLOAT128__)
+#ifdef __SIZEOF_FLOAT128__
             // long double: decode the little-endian binary128 written by put_fp (see
-            // detail::le128_to_long_double). The 128->native narrowing is exact for the value ranges an
-            // 80-bit or binary128 long double can represent.
+            // Detail::le128ToLongDouble). The 128->native narrowing is exact for the value ranges
+            // an 80-bit or binary128 long double can represent.
             std::array<std::byte, 16> raw{};
             read_raw(raw.data(), raw.size());
-            v = detail::le128_to_long_double(raw);
+            v = Detail::le128ToLongDouble(raw);
 #else
             read_raw(&v, sizeof(v));
 #endif

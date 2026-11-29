@@ -30,7 +30,7 @@
 /**
  * @file GContainerTBenchmark.cpp
  *
- * @brief Micro-benchmark comparing GContainerT (GPodContainerT / GPtrContainerT)
+ * @brief Micro-benchmark comparing GContainerT (GValueContainerT / GPtrContainerT)
  *        against raw std::vector and std::deque for push_back, random access,
  *        sort, erase, and clone-based operations.
  *
@@ -41,6 +41,8 @@
  *                        [--duration <secs>]
  *                        [--seed <n>]
  *                        [--quick]
+ *
+ * The mode pod benchmarks the containers whose elements are held by value (GValueContainerT).
  */
 
 #include <algorithm>
@@ -111,17 +113,17 @@ struct BenchObj : Gem::Common::gemfony_common_interface_indicator {
 /******************************************************************************/
 // Concrete GContainerT subclasses
 
-class PodVecBench : public Gem::Common::GPodContainerT<double> {
+class ValueVecBench : public Gem::Common::GValueContainerT<double> {
 public:
-    PodVecBench() = default;
-    ~PodVecBench() override = default;
+    ValueVecBench() = default;
+    ~ValueVecBench() override = default;
 };
 
-class PodDeqBench
-  : public Gem::Common::GContainerT<double, Gem::Common::PodStorage<double, std::deque<double>>> {
+class ValueDeqBench
+  : public Gem::Common::GContainerT<double, Gem::Common::ValueStorage<double, std::deque<double>>> {
 public:
-    PodDeqBench() = default;
-    ~PodDeqBench() override = default;
+    ValueDeqBench() = default;
+    ~ValueDeqBench() override = default;
 };
 
 class PtrVecBench : public Gem::Common::GPtrContainerT<BenchObj> {
@@ -162,11 +164,11 @@ void printRow(const BenchResult &r) {
 }
 
 /******************************************************************************/
-// POD benchmark — vector backend
+// By-value benchmark — vector backend
 
-BenchResult benchPodVector(std::size_t n) {
+BenchResult benchValueVector(std::size_t n) {
     // Warm up
-    PodVecBench warm;
+    ValueVecBench warm;
     warm.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
         warm.push_back(static_cast<double>(i));
@@ -175,7 +177,7 @@ BenchResult benchPodVector(std::size_t n) {
     auto t0 = Clock::now();
     std::size_t iterations = 0;
 
-    PodVecBench c;
+    ValueVecBench c;
     c.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
         c.push_back(static_cast<double>(i));
@@ -213,9 +215,9 @@ BenchResult benchPodVector(std::size_t n) {
 }
 
 /******************************************************************************/
-// POD benchmark — raw std::vector (baseline)
+// By-value benchmark — raw std::vector (baseline)
 
-BenchResult benchPodVectorBaseline(std::size_t n) {
+BenchResult benchValueVectorBaseline(std::size_t n) {
     auto t0 = Clock::now();
     std::size_t iterations = 0;
 
@@ -255,13 +257,13 @@ BenchResult benchPodVectorBaseline(std::size_t n) {
 }
 
 /******************************************************************************/
-// POD benchmark — deque backend
+// By-value benchmark — deque backend
 
-BenchResult benchPodDeque(std::size_t n) {
+BenchResult benchValueDeque(std::size_t n) {
     auto t0 = Clock::now();
     std::size_t iterations = 0;
 
-    PodDeqBench c;
+    ValueDeqBench c;
     for(std::size_t i = 0; i < n; ++i) {
         c.push_back(static_cast<double>(i));
     }
@@ -294,9 +296,9 @@ BenchResult benchPodDeque(std::size_t n) {
 }
 
 /******************************************************************************/
-// POD benchmark — raw std::deque (baseline)
+// By-value benchmark — raw std::deque (baseline)
 
-BenchResult benchPodDequeBaseline(std::size_t n) {
+BenchResult benchValueDequeBaseline(std::size_t n) {
     auto t0 = Clock::now();
     std::size_t iterations = 0;
 
@@ -431,14 +433,14 @@ void runFuzz(std::size_t n, int durationSecs, std::uint64_t seed) {
     std::uniform_int_distribution<int> opDist(0, 5);
     std::uniform_real_distribution<double> valDist(0.0, 1.0);
 
-    PodVecBench pod;
-    pod.reserve(n);
+    ValueVecBench by_value;
+    by_value.reserve(n);
     PtrVecBench ptr;
     ptr.reserve(n / 10);
 
     // Seed with initial data
     for(std::size_t i = 0; i < n; ++i) {
-        pod.push_back(valDist(rng));
+        by_value.push_back(valDist(rng));
     }
     for(std::size_t i = 0; i < n / 100; ++i) {
         ptr.push_back_clone(std::make_shared<BenchObj>(valDist(rng)));
@@ -452,26 +454,26 @@ void runFuzz(std::size_t n, int durationSecs, std::uint64_t seed) {
         int const op = opDist(rng);
         switch(op) {
         case 0: // push_back
-            pod.push_back(valDist(rng));
+            by_value.push_back(valDist(rng));
             ++opCount;
             break;
         case 1: // pop_back
-            if(!pod.empty()) {
-                pod.pop_back();
+            if(!by_value.empty()) {
+                by_value.pop_back();
             }
             ++opCount;
             break;
         case 2: // random access
-            if(!pod.empty()) {
-                std::uniform_int_distribution<std::size_t> idxDist(0, pod.size() - 1);
-                dummy += pod[idxDist(rng)];
+            if(!by_value.empty()) {
+                std::uniform_int_distribution<std::size_t> idxDist(0, by_value.size() - 1);
+                dummy += by_value[idxDist(rng)];
             }
             ++opCount;
             break;
         case 3: // erase middle
-            if(pod.size() > 2) {
-                auto mid = pod.begin() + static_cast<std::ptrdiff_t>(pod.size() / 2);
-                pod.erase(mid);
+            if(by_value.size() > 2) {
+                auto mid = by_value.begin() + static_cast<std::ptrdiff_t>(by_value.size() / 2);
+                by_value.erase(mid);
             }
             ++opCount;
             break;
@@ -560,23 +562,23 @@ int main(int argc, char *argv[]) {
               << "  duration=" << cfg.duration << "s"
               << "  seed=" << cfg.seed << "\n\n";
 
-    bool const doPod = (cfg.mode == "pod" || cfg.mode == "all");
+    bool const doValue = (cfg.mode == "pod" || cfg.mode == "all");
     bool const doPtr = (cfg.mode == "ptr" || cfg.mode == "all");
     bool const doFuzz = (cfg.mode == "fuzz" || cfg.mode == "all");
 
     bool const doVec = (cfg.container == "vector" || cfg.container == "all");
     bool const doDeq = (cfg.container == "deque" || cfg.container == "all");
 
-    if(doPod || doPtr) {
+    if(doValue || doPtr) {
         printHeader();
 
-        if(doPod && doVec) {
-            printRow(benchPodVector(cfg.size));
-            printRow(benchPodVectorBaseline(cfg.size));
+        if(doValue && doVec) {
+            printRow(benchValueVector(cfg.size));
+            printRow(benchValueVectorBaseline(cfg.size));
         }
-        if(doPod && doDeq) {
-            printRow(benchPodDeque(cfg.size));
-            printRow(benchPodDequeBaseline(cfg.size));
+        if(doValue && doDeq) {
+            printRow(benchValueDeque(cfg.size));
+            printRow(benchValueDequeBaseline(cfg.size));
         }
         if(doPtr && doVec) {
             printRow(benchPtrVector(cfg.size));

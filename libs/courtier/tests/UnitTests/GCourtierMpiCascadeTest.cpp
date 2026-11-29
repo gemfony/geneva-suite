@@ -1119,8 +1119,8 @@ enum class Refusal {
 
 /**
  * A configuration that is refused or missing (entries ...GroupSizeZero, ...PausesRefused,
- * ...ConfigThrows): every rank throws, none waits for ever, and MPI is finalized again, as the
- * cascade had initialized it.
+ * ...ConfigThrows): every rank throws with the reason (if rank 0's callable throws, rank 0's text),
+ * none waits for ever, and MPI is finalized again, as the cascade had initialized it.
  *
  * @param refusal What is wrong
  */
@@ -1150,8 +1150,12 @@ int refusedConfigScenario(Report &report, Refusal refusal) {
     }
     std::string_view expected = "The group size of the MPI cascade (sub_client_group_size) is 0";
     if(refusal == Refusal::RANK0_THROWS) {
-        expected = report.rank() == 0 ? "the configuration of rank 0 failed on purpose"
-                                      : "could not provide the cascade's configuration";
+        // Every rank says rank 0's reason; rank 0 alone may be ended before it prints.
+        expected = "the configuration of rank 0 failed on purpose";
+        report.check(
+            report.rank() == 0 || text.contains("could not provide the cascade's configuration"),
+            std::format("the text '{}' does not say that rank 0 failed", text)
+        );
     }
     if(refusal == Refusal::PAUSES) {
         expected = "pause_min is 500 us and pause_max is 100 us";
@@ -1484,7 +1488,8 @@ int insideCallbackScenario(Report &report, Reentry reentry) {
 /**
  * A configuration callable that asks for the process's MPI role (entry ...CallableAsksRole): the
  * call throws on rank 0 instead of locking the environment's mutex a second time; rank 0 rethrows
- * it, the others refuse because rank 0 could not provide the configuration; none waits.
+ * it, the others refuse because rank 0 could not provide the configuration, with rank 0's reason;
+ * none waits.
  */
 int callableAsksRoleScenario(Report &report) {
     std::string text;
@@ -1498,9 +1503,12 @@ int callableAsksRoleScenario(Report &report) {
     catch(const std::exception &e) {
         text = e.what();
     }
-    const std::string_view expected = report.rank() == 0
-                                        ? "was called while the MPI environment is being built"
-                                        : "could not provide the cascade's configuration";
+    // Every rank says rank 0's reason
+    const std::string_view expected = "was called while the MPI environment is being built";
+    report.check(
+        report.rank() == 0 || text.contains("could not provide the cascade's configuration"),
+        std::format("the text '{}' does not say that rank 0 failed", text)
+    );
     report.check(
         text.contains(expected),
         std::format("the text '{}' does not contain '{}'", text, expected)

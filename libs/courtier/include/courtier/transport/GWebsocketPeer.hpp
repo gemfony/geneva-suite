@@ -79,7 +79,8 @@ namespace Gem::Courtier::Consumers {
  *  - closes in the regular way after what was handed to send() before (rule 6): the close frame
  *    goes out when the write queue is empty, so a message of several frames is never cut. The
  *    wait for the queue and the close handshake are bounded by the handshake limit, so a peer that
- *    no longer reads cannot hold the connection. A close during the handshake waits for it on
+ *    no longer reads cannot hold the connection; a close whose frame could not go out within it
+ *    ends FAILED (what was queued may not have been written). A close during the handshake waits for it on
  *    the server's end (the client still hears what it says) and ends the client's end at once,
  *    as FAILED. What the peer reads after close() has been called is still delivered, until its
  *    own close frame has gone out; from then on Beast reads the connection itself and discards

@@ -1100,7 +1100,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   and `compare_t()` compares under it. A hand-written `compare_()` creates its token with the
   `limit` it receives, `GToken token("MyClass", e, limit)`; `identity` no longer carries a limit
   (its constructor takes the two items and their names). `GEqualityPrinter` of the standard tests
-  applies the limit it is made with; its overloads that compare a `GPodContainerT` with a
+  applies the limit it is made with; its overloads that compare a `GValueContainerT` with a
   `std::vector` of its values did not compile and do now.
 - **common: in `compare()` two NaN are equal.** `compare()` checks the equality of object states,
   so an object that holds a NaN now equals its clone and itself after a round trip; a NaN and a
@@ -1248,6 +1248,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   its numbers with them, and so do courtier's frame length and dietrich's `.npz` writer. The
   numbers of a `.npy` member are now little-endian on every host, as its `<f8` / `<i4` header
   says; they were written in the byte order of the machine.
+- **weft: `Gem::Weft::version()` returns `std::string_view`** (`weft/GWeft.hpp`), a view of the
+  version literal stamped in at build time, valid for the whole run of the program. *Migration*
+  (source-breaking where a `std::string` is needed): `std::string{Gem::Weft::version()}`.
 - **common: the doubling pause of a repeated wait is one type, `GBackoff`**
   (`common/concurrency/GBackoff.hpp`, `Gem::Common::Concurrency`). `GBackoff{min, max}` gives with
   `next()` the pauses min, 2·min, ... up to max, and starts at min again after `reset()`; its
@@ -1256,6 +1259,27 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   pause and the MQTT listener's pause use it. *Migration* (source-breaking):
   `Gem::Courtier::checkPollPauses(min, max)` is removed; call
   `Gem::Common::Concurrency::GBackoff::check(min, max)`.
+- **common: one mutable process-global slot, `GMutableCellT<T>`**
+  (`common/concurrency/GMutableCellT.hpp`, `Gem::Common::Concurrency`): `get()`, `set()`,
+  `getOrSet(factory)` and `clear()` under one mutex, for a handle that is empty by default (a
+  `std::shared_ptr`, a `std::optional`; concept `NullableHandle`). It is the third store shape
+  beside `GProviderStoreT` and `GLoadOnceCellT`. courtier's `GConsumerRegistryT` and geneva's
+  `GFaultInjectorRegistry` hold their object in it; the fault injector's registry is now safe to
+  use from any thread. *Migration* (source-breaking): `GFaultInjectorRegistry::get()` returns a
+  `std::shared_ptr<GFaultInjector>` (it returned a raw pointer, which a concurrent `clear()` or
+  `set()` could leave dangling).
+- **common: the by-value storage is named for what it does** (source-breaking, no aliases):
+  `PodStorage` is `ValueStorage`, `GPodContainerT` is `GValueContainerT` and
+  `GPodFixedSizePriorityQueueT` is `GValueFixedSizePriorityQueueT`. Their elements are held by
+  value and need only be `std::copyable`, not plain old data; their behaviour is unchanged.
+- **common: `compare()` follows a smart pointer to any type with a `compare()` member.** A type
+  with a member `x.compare(y, expectation, limit)` (concept `ComparedThroughMember`; the types of
+  the common interface among them) is compared through that member, also behind a
+  `std::shared_ptr` / `std::unique_ptr` and inside a container; before, such a pointer was
+  compared by its address unless the type had the common interface. The null rules are those of
+  the common interface's pointers. geneva's `networkData::compare()` therefore checks the
+  contents of its training sets (it checked their number), and `trainingSet::compare()` finds sets
+  of different sizes unequal (it read past the end of the shorter one).
 
 ## 8. Checkpointing
 

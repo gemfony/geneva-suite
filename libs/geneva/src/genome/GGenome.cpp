@@ -644,7 +644,8 @@ void GGenome::processingCore_(
     evaluation_function *evaluation
 ) {
     GFaultInjector::Fault injected_fault = GFaultInjector::Fault::NONE;
-    if(GFaultInjector *injector = GFaultInjectorRegistry::get(); injector != nullptr) {
+    // The shared owner keeps the injector alive for this call, also across a concurrent clear()
+    if(auto const injector = GFaultInjectorRegistry::get(); injector != nullptr) {
         // Rare (test-only) path: lease a proxy for the fault injector; the candidate holds no RNG.
         auto lease = Gem::Hap::randomLeasePool().acquire();
         injected_fault = injector->evaluate(*this, *lease);

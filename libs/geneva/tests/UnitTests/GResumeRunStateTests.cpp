@@ -41,6 +41,7 @@
 #include <filesystem>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <random>
 #include <string>
@@ -334,8 +335,9 @@ public:
 
     /** @brief @return The evaluations counted so far */
     [[nodiscard]] static std::size_t count() {
-        auto const *counter =
-            dynamic_cast<GEvaluationCounter const *>(Gem::Geneva::GFaultInjectorRegistry::get());
+        auto const counter = std::dynamic_pointer_cast<GEvaluationCounter const>(
+            Gem::Geneva::GFaultInjectorRegistry::get()
+        );
         REQUIRE(counter != nullptr);
         return counter->count();
     }

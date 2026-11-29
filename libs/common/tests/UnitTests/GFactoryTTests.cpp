@@ -67,10 +67,15 @@ public:
     int describe_calls = 0;
     int post_process_calls = 0;
     int get_object_calls = 0;
+    int configuration_loaded_calls = 0;
 
 protected:
     void init_() override {
         ++init_calls;
+    }
+
+    void configurationLoaded_() override {
+        ++configuration_loaded_calls;
     }
 
     void describeLocalOptions_([[maybe_unused]] GParserBuilder &gpb) override {
@@ -142,6 +147,20 @@ TEST_CASE("GFactoryT::setConfigFile updates the stored path", "[common][factory]
     TestFactory f(p1);
     f.setConfigFile(p2.string());
     CHECK(f.getConfigFilePath() == p2);
+}
+
+TEST_CASE(
+    "GFactoryT: setConfigFile() and load() tell the derived factory through configurationLoaded_()",
+    "[common][factory]"
+) {
+    auto p1 = make_config("loaded_a");
+    auto p2 = make_config("loaded_b");
+    TestFactory f(p1);
+    CHECK(f.configuration_loaded_calls == 0);
+    f.setConfigFile(p2.string());
+    CHECK(f.configuration_loaded_calls == 1);
+    f.load(std::make_shared<TestFactory>(p1));
+    CHECK(f.configuration_loaded_calls == 2);
 }
 
 // ---------------------------------------------------------------------------

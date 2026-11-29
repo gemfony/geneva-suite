@@ -39,9 +39,9 @@ namespace Gem::Weft {
  * configuration). Weft carries no dependency on Gem::Common's version macros so
  * that it stays a self-contained, reusable foundation library.
  *
- * @return The Weft version string (e.g. "1.99.0-beta1").
+ * @return The Weft version string (e.g. "1.99.0-beta1"), a view of a string literal
  */
-std::string version() {
+std::string_view version() {
 #ifdef WEFT_VERSION_STRING
     return WEFT_VERSION_STRING;
 #else

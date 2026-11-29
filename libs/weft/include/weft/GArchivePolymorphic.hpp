@@ -87,7 +87,7 @@ namespace Gem::Weft {
  */
 /******************************************************************************/
 
-namespace detail {
+namespace Detail {
 
 /**
  * @brief A type-erased per-hierarchy completeness checker: it appends to @p gaps a
@@ -107,7 +107,7 @@ using root_check_fn = void (*)(std::vector<std::string> &gaps);
  * from plugin-time registration, so coupling it to a facility with its own static
  * lifetime would recreate the initialization-order hazard it is built to defeat.
  */
-inline std::mutex &root_check_mutex() {
+inline std::mutex &rootCheckMutex() {
     static std::mutex m;
     return m;
 }
@@ -117,19 +117,19 @@ inline std::mutex &root_check_mutex() {
  * registries themselves) so cross-TU / plugin-time registration never touches a
  * torn-down container at static-destruction time.
  */
-inline std::vector<root_check_fn> &root_checks() {
+inline std::vector<root_check_fn> &rootChecks() {
     // NOLINTNEXTLINE(readability-identifier-naming) -- changed behind a const pointer: a variable
     static auto *const v = new std::vector<root_check_fn>();
     return *v;
 }
 
 /** @brief Appends a per-Root completeness checker (idempotence is the caller's concern). */
-inline void register_root_check(root_check_fn fn) {
-    const std::scoped_lock lock{root_check_mutex()};
-    root_checks().push_back(fn);
+inline void registerRootCheck(root_check_fn fn) {
+    const std::scoped_lock lock{rootCheckMutex()};
+    rootChecks().push_back(fn);
 }
 
-} // namespace detail
+} // namespace Detail
 
 /**
  * @brief Per-hierarchy table of typed serialize thunks: for each registered
@@ -140,6 +140,7 @@ inline void register_root_check(root_check_fn fn) {
 template <typename root_type>
 class GArchivePointerDispatch {
 public:
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     struct entry_t {
         void (*bin_o)(root_type &, GBinaryOArchive &);
         void (*bin_i)(root_type &, GBinaryIArchive &);
@@ -239,7 +240,7 @@ public:
 private:
     static const entry_t &lookup(std::string_view tag) {
         const std::scoped_lock lock{instance().mutex_};
-        auto it = instance().map_.find(std::string{tag});
+        const auto it = instance().map_.find(std::string{tag});
         if(it == instance().map_.end()) {
             throw weft_exception(
                 weft_error_streamer()
@@ -262,14 +263,14 @@ private:
         // NOLINTNEXTLINE(readability-identifier-naming) -- changed behind a const pointer: a variable
         static GArchivePointerDispatch *const inst = [] {
             auto *p = new GArchivePointerDispatch();
-            detail::register_root_check(&GArchivePointerDispatch::collectGaps);
+            Detail::registerRootCheck(&GArchivePointerDispatch::collectGaps);
             return p;
         }();
         return *inst;
     }
 
     /** @brief Guards @c map_. Invariant 2 exception for the same reason as
-     *  @ref detail::root_check_mutex(): a leaked, static-initialization-safe registry. */
+     *  @ref Detail::rootCheckMutex(): a leaked, static-initialization-safe registry. */
     std::mutex mutex_;
     std::unordered_map<std::string, entry_t> map_;
 };
@@ -292,14 +293,14 @@ private:
  */
 template <typename archive_type, typename smart_ptr_type>
 void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
-    using T = typename smart_ptr_type::element_type;
+    using T = smart_ptr_type::element_type;
     static_assert(
         requires { typename T::gemfony_common_root_t; },
         "gem_serialize_pointer: the pointer's element type must be a GCommonInterfaceT hierarchy "
         "type "
         "(exposing gemfony_common_root_t) to be dispatched polymorphically"
     );
-    using Root = typename T::gemfony_common_root_t;
+    using Root = T::gemfony_common_root_t;
 
     // The pointer serializes as ONE nested object {present[, tag, data]} so that,
     // in a self-describing codec, the several fields occupy a single member slot
@@ -307,11 +308,12 @@ void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
     // framing is free (no-ops) and this is just: flag [tag data].
     if constexpr(archive_type::is_saving) {
         ar.begin_object();
-        bool present = static_cast<bool>(p);
+        const bool present = static_cast<bool>(p);
         ar.member("present");
         ar & present;
         if(present) {
-            std::string tag = GPolymorphicRegistry<Root>::tagOf(static_cast<const Root &>(*p));
+            const std::string tag =
+                GPolymorphicRegistry<Root>::tagOf(static_cast<const Root &>(*p));
             ar.member("tag");
             ar & tag;
             ar.member("data");
@@ -368,8 +370,9 @@ void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
  * @return @c true (a value to seed a namespace-scope registration variable).
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline bool register_archivable(std::string_view tag) {
-    using Root = typename T::gemfony_common_root_t;
+    using Root = T::gemfony_common_root_t;
     if constexpr(std::is_default_constructible_v<T>) {
         // Public default constructor: the registry's own std::make_unique factory reaches it.
         GPolymorphicRegistry<Root>::template reg<T>(tag);
@@ -382,7 +385,7 @@ inline bool register_archivable(std::string_view tag) {
         GPolymorphicRegistry<Root>::reg(
             tag,
             std::type_index(typeid(T)),
-            +[]() -> std::unique_ptr<Root> { return gem_registry_construct_reflective<T>(); }
+            +[] -> std::unique_ptr<Root> { return gem_registry_construct_reflective<T>(); }
         );
     }
     GArchivePointerDispatch<Root>::template add<T>(tag);
@@ -409,8 +412,8 @@ inline bool register_archivable(std::string_view tag) {
  */
 inline std::vector<std::string> archiveRegistrationGaps() {
     std::vector<std::string> gaps;
-    const std::scoped_lock lock{detail::root_check_mutex()};
-    for(const auto fn : detail::root_checks()) {
+    const std::scoped_lock lock{Detail::rootCheckMutex()};
+    for(const auto fn : Detail::rootChecks()) {
         fn(gaps);
     }
     return gaps;
@@ -422,8 +425,8 @@ inline std::vector<std::string> archiveRegistrationGaps() {
  * @return The count of registered hierarchies.
  */
 inline std::size_t archiveRegisteredHierarchyCount() {
-    const std::scoped_lock lock{detail::root_check_mutex()};
-    return detail::root_checks().size();
+    const std::scoped_lock lock{Detail::rootCheckMutex()};
+    return Detail::rootChecks().size();
 }
 
 /**

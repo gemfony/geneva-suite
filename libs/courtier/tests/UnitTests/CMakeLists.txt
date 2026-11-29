@@ -211,27 +211,27 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 		SET_TESTS_PROPERTIES(GCourtierMqttBrokerStart PROPERTIES FIXTURES_SETUP courtier_mqtt_broker)
 		SET_TESTS_PROPERTIES(GCourtierMqttBrokerStop PROPERTIES FIXTURES_CLEANUP courtier_mqtt_broker)
 
+		# What the tests that include GMqttTestSupport.hpp are told: the fixture's broker directory,
+		# and for a broker of a case's own (OwnBroker) the script, mosquitto and a directory below
+		# which every instance makes one of its own (a case may run in several processes)
+		SET(_mqtt_test_definitions
+			GCOURTIER_MQTT_BROKER_DIR="${GEM_MQTT_TEST_BROKER_DIR}"
+			GCOURTIER_MQTT_OWN_BROKER_DIR="${GEM_MQTT_TEST_BROKER_DIR}-own"
+			GCOURTIER_MQTT_BROKER_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/../mqttTestBroker.sh"
+			GCOURTIER_MOSQUITTO="${GEM_MOSQUITTO_EXECUTABLE}")
 		gem_courtier_test(GCourtierMqttTransportTests M GCourtierMqttTransportTests.cpp GMqttTestSupport.hpp
 			GTcpRelay.hpp)
-		TARGET_COMPILE_DEFINITIONS(GCourtierMqttTransportTests
-			PRIVATE GCOURTIER_MQTT_BROKER_DIR="${GEM_MQTT_TEST_BROKER_DIR}")
+		TARGET_COMPILE_DEFINITIONS(GCourtierMqttTransportTests PRIVATE ${_mqtt_test_definitions})
 		SET_TESTS_PROPERTIES(GCourtierMqttTransportTests PROPERTIES FIXTURES_REQUIRED courtier_mqtt_broker)
 		# The MQTT consumer and its client when a process comes late or goes (a client before its
 		# server, a client that dies, a server that dies, the broker that restarts): about 20 s of
 		# waiting for limits
 		gem_courtier_test(GCourtierMqttConsumerTests L GCourtierMqttConsumerTests.cpp GMqttTestSupport.hpp
 			GTcpRelay.hpp)
-		# A case restarts a broker of its own with the same script, in a directory of its own below
-		# GCOURTIER_MQTT_OWN_BROKER_DIR (one per instance: the case may run in several processes)
-		TARGET_COMPILE_DEFINITIONS(GCourtierMqttConsumerTests
-			PRIVATE GCOURTIER_MQTT_BROKER_DIR="${GEM_MQTT_TEST_BROKER_DIR}"
-			GCOURTIER_MQTT_OWN_BROKER_DIR="${GEM_MQTT_TEST_BROKER_DIR}-restart"
-			GCOURTIER_MQTT_BROKER_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/../mqttTestBroker.sh"
-			GCOURTIER_MOSQUITTO="${GEM_MOSQUITTO_EXECUTABLE}")
+		TARGET_COMPILE_DEFINITIONS(GCourtierMqttConsumerTests PRIVATE ${_mqtt_test_definitions})
 		SET_TESTS_PROPERTIES(GCourtierMqttConsumerTests PROPERTIES FIXTURES_REQUIRED courtier_mqtt_broker)
 		# The rules of GPeerI.hpp on the MQTT transport too
-		TARGET_COMPILE_DEFINITIONS(GCourtierPeerRulesTests
-			PRIVATE GCOURTIER_MQTT_BROKER_DIR="${GEM_MQTT_TEST_BROKER_DIR}")
+		TARGET_COMPILE_DEFINITIONS(GCourtierPeerRulesTests PRIVATE ${_mqtt_test_definitions})
 		SET_TESTS_PROPERTIES(GCourtierPeerRulesTests PROPERTIES FIXTURES_REQUIRED courtier_mqtt_broker)
 	ELSE()
 		MESSAGE(STATUS "The tests of the MQTT transport are not registered: no mosquitto found")

@@ -29,9 +29,15 @@
 
 #pragma once
 
+// Catch2 (OwnBroker checks what it starts)
+#include <catch2/catch_test_macros.hpp>
+
 // Standard headers go here
 #include <chrono>
+#include <csignal>
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <future>
 #include <memory>
@@ -40,10 +46,14 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <tuple>
 #include <utility>
 #include <vector>
+
+// POSIX: kill() (OwnBroker::pause())
+#include <sys/types.h>
 
 // Boost headers go here
 #include <boost/asio/any_io_executor.hpp>
@@ -60,8 +70,8 @@
  * @file
  * What the tests of the MQTT transport share: the port of the tests' own broker (started by the
  * CTest fixture of tests/mqttTestBroker.sh, never the host's broker), a topic prefix of each
- * test's own, a listener whose ends are collected, and a connection made through listener and
- * connector.
+ * test's own, a listener whose ends are collected, a connection made through listener and
+ * connector, and a broker of a case's own that can be ended, started again and paused.
  */
 
 namespace Gem::Courtier::Tests {
@@ -229,6 +239,101 @@ inline std::pair<std::shared_ptr<Gem::Courtier::Consumers::GPeerI>, std::string>
     }
     return future.get();
 }
+
+/******************************************************************************/
+/**
+ * A broker of the case's own, started and ended by the tests' script (tests/mqttTestBroker.sh), on
+ * a free port that it keeps when it is started again: the fixture's broker serves the other tests
+ * at the same time and is not stopped. Every instance has a directory of its own (made with
+ * mkdtemp() below GCOURTIER_MQTT_OWN_BROKER_DIR), where the script keeps its pid, port and log, so
+ * that the case can run in several processes at once without one ending another's broker. The
+ * broker is ended when this goes (resumed first if it was paused), and its files and directory are
+ * removed then.
+ */
+class OwnBroker {
+public:
+    OwnBroker() {
+        std::error_code ignored;
+        std::filesystem::create_directories(GCOURTIER_MQTT_OWN_BROKER_DIR, ignored);
+        std::string pattern = std::string(GCOURTIER_MQTT_OWN_BROKER_DIR) + "/broker-XXXXXX";
+        REQUIRE(::mkdtemp(pattern.data()) != nullptr);
+        dir_ = pattern;
+        REQUIRE(this->script_("start") == 0);
+        std::ifstream file(dir_ + "/port");
+        unsigned int port = 0;
+        REQUIRE(static_cast<bool>(file >> port));
+        port_ = static_cast<unsigned short>(port);
+    }
+    ~OwnBroker() {
+        if(paused_) {
+            std::ignore = this->signal_(SIGCONT);
+        }
+        if(this->script_("stop") == 0) {
+            std::error_code ignored;
+            for(const char *name : {"/pid", "/port", "/broker.log"}) {
+                std::filesystem::remove(dir_ + name, ignored);
+            }
+            std::filesystem::remove(dir_, ignored); // only if it is empty
+        }
+    }
+    OwnBroker(const OwnBroker &) = delete;
+    OwnBroker(OwnBroker &&) = delete;
+    OwnBroker &operator=(const OwnBroker &) = delete;
+    OwnBroker &operator=(OwnBroker &&) = delete;
+
+    /** @brief @return Its port */
+    [[nodiscard]] unsigned short port() const {
+        return port_;
+    }
+    /** @brief Ends it (its process goes; its clients lose their connections) */
+    void stop() {
+        REQUIRE(this->script_("stop") == 0);
+    }
+    /** @brief Starts it again on its port */
+    void startAgain() {
+        REQUIRE(this->script_("start", port_) == 0);
+    }
+    /** @brief Stops its process (SIGSTOP): it reads, forwards and answers nothing, while its
+     *  clients' connections stay open and what they send waits in its sockets */
+    void pause() {
+        REQUIRE(this->signal_(SIGSTOP));
+        paused_ = true;
+    }
+    /** @brief Lets its process go on (SIGCONT) */
+    void resume() {
+        REQUIRE(this->signal_(SIGCONT));
+        paused_ = false;
+    }
+
+private:
+    /** @brief Sends @p signal to the broker of this directory's pid file, if that process is a
+     *  mosquitto (never any other) @param signal The signal @return Whether it was sent */
+    [[nodiscard]] bool signal_(int signal) const {
+        std::ifstream pid_file(dir_ + "/pid");
+        pid_t pid = 0;
+        if(not(pid_file >> pid) || pid <= 0) {
+            return false;
+        }
+        std::ifstream comm("/proc/" + std::to_string(pid) + "/comm");
+        std::string name;
+        return (comm >> name) && name == "mosquitto" && ::kill(pid, signal) == 0;
+    }
+
+    /** @brief Runs the script on this broker's directory (it ends within seconds)
+     *  @return Its exit status */
+    [[nodiscard]] int script_(const std::string &action, unsigned short port = 0) const {
+        std::string command = std::string("'") + GCOURTIER_MQTT_BROKER_SCRIPT + "' " + action +
+                              " '" + GCOURTIER_MOSQUITTO + "' '" + dir_ + "'";
+        if(port != 0) {
+            command += " " + std::to_string(port);
+        }
+        return std::system((command + " > /dev/null 2>&1").c_str());
+    }
+
+    std::string dir_;         ///< Its own directory
+    unsigned short port_ = 0; ///< Its port
+    bool paused_ = false;     ///< Whether pause() was called last
+};
 
 /******************************************************************************/
 

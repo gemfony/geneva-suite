@@ -139,7 +139,8 @@ public:
  * has done so. Only rank 0 of the base communicator calls the configuration callable, while the
  * environment is being built: it must not ask for the environment or the process's role
  * (mpiEnvironment(), mpiProcessRole()) nor build anything that does -- such a call throws, and
- * every rank refuses the cascade. Its values are broadcast and checked on every rank alike, so that
+ * every rank refuses the cascade. Whatever rank 0's callable throws, every rank's exception
+ * carries its text, so that the reason is printed even if rank 0 is ended before it prints. Its values are broadcast and checked on every rank alike, so that
  * a bad configuration is refused by every rank with the same text. The communicators the cascade
  * makes get MPI_ERRORS_ARE_FATAL.
  *
@@ -249,7 +250,8 @@ public:
 
 private:
     /// Rank 0's configuration as it travels: whether rank 0 could provide it, then the fields of
-    /// GMPICascadeConfig in their order
+    /// GMPICascadeConfig in their order; if it could not, the length of its reason instead, which
+    /// a broadcast of its own then carries to every rank
     using packed_config_type = std::array<std::int64_t, 5>;
 
     /** @brief The callable of the environment: broadcasts rank 0's configuration, makes the splits */

@@ -29,7 +29,7 @@
 
 // The MQTT transport's own cases, against the tests' broker (the CTest fixture of
 // tests/mqttTestBroker.sh): the handshake through listener and connector, the order of what a
-// connection carries and its close, a broker that cannot be reached, a broker connection that is
+// connection carries and its close (also while the broker lags behind), a broker that cannot be reached, a broker connection that is
 // cut (the end fails, the other end hears the will, and nothing connects again), the largest
 // message, and topic prefixes that keep servers apart. The rules of GPeerI.hpp are checked on this
 // transport by GCourtierPeerRulesTests.
@@ -74,6 +74,7 @@ using Gem::Courtier::Tests::makeRole;
 using Gem::Courtier::Tests::mqttConnect;
 using Gem::Courtier::Tests::MqttServer;
 using Gem::Courtier::Tests::mqttTestOptions;
+using Gem::Courtier::Tests::OwnBroker;
 using Gem::Courtier::Tests::Role;
 using namespace std::chrono_literals;
 
@@ -196,6 +197,63 @@ TEST_CASE(
     CHECK(server_role->events() == expected);
     CHECK(client_role->events().back() == "closed:CLOSED_HERE:NORMAL");
     CHECK(server.nPeers() == 1);
+}
+
+/******************************************************************************/
+/**
+ * A close while the broker lags behind (its process is stopped): the client's end has handed
+ * everything to its socket and closed, but the broker has read little of it when it forwards a
+ * message of the server's to the client. An end that disconnected at once lost the rest: Boost.MQTT5
+ * shuts its socket down with the DISCONNECT, the forwarded message made the kernel reset the
+ * connection, and the broker dropped what it had not read, published the will and the server's end
+ * ended SILENT. The end disconnects only when the broker has acknowledged its unsubscription.
+ */
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; Catch2 macros count
+TEST_CASE(
+    "MQTT transport: a close loses nothing while the broker lags behind",
+    "[courtier][mqtt]"
+) {
+    constexpr int N_MESSAGES = 200;
+    constexpr std::size_t PAD = 1000; // more than the broker reads at once
+    OwnBroker broker;
+    GMqttOptions options = mqttTestOptions();
+    options.port = broker.port();
+    MqttServer server(options);
+    JoinableIo client_io(1);
+    GMqttConnector connector(options);
+    auto [client_end, error] =
+        mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
+    REQUIRE(client_end);
+    REQUIRE(eventually([&] { return server.nPeers() == 1; }));
+    auto server_end = server.peer(0);
+    auto client_role = makeRole();
+    auto server_role = makeRole();
+    server_role->start(server_end);
+    client_role->start(client_end);
+    REQUIRE(eventually([&] {
+        return not client_role->events().empty() && not server_role->events().empty();
+    }));
+
+    broker.pause();
+    boost::asio::post(client_end->executor(), [client_role] {
+        for(int i = 0; i < N_MESSAGES; ++i) {
+            client_role->send(std::to_string(i) + std::string(PAD, '.'));
+        }
+        client_role->close(GPeerClose::RUN_ENDED);
+    });
+    boost::asio::post(server_end->executor(), [server_role] { server_role->send("hello"); });
+    // Without the broker's answer the close cannot end; an end that does not wait for it ends here
+    std::ignore = Gem::Courtier::Tests::eventually([&] { return client_role->nClosed() == 1; }, 1s);
+    broker.resume();
+
+    REQUIRE(eventually([&] { return client_role->nClosed() == 1 && server_role->nClosed() == 1; }));
+    std::vector<std::string> expected{"open"};
+    for(int i = 0; i < N_MESSAGES; ++i) {
+        expected.push_back("msg:" + std::to_string(i) + std::string(PAD, '.'));
+    }
+    expected.emplace_back("closed:CLOSED_THERE:RUN_ENDED");
+    CHECK(server_role->events() == expected);
+    CHECK(client_role->events().back() == "closed:CLOSED_HERE:NORMAL");
 }
 
 /******************************************************************************/

@@ -93,8 +93,11 @@
  *
  * **What travels.** Every payload on P/I/up and P/I/down begins with one byte: DATA (a message of
  * the role follows), CLOSE (followed by one byte, the GPeerClose), or GONE (the will). A close goes
- * on the same topic as the data, so it arrives after it (GPeerI.hpp, rule 6). After its close has
- * been published an end disconnects in the regular way, which discards its will.
+ * on the same topic as the data, so it arrives after it (GPeerI.hpp, rule 6). After its close an
+ * end unsubscribes from what it reads, and only when the broker has acknowledged that -- it has then
+ * read everything the end published before and forwards nothing more to it -- does the end
+ * disconnect in the regular way, which discards its will. A close that is not acknowledged within
+ * the handshake limit ends the end FAILED.
  *
  * **Ends.** Every end leaves a will on the topic its other end reads (payload GONE, no delay): the
  * broker publishes it when it loses that end's connection without a regular DISCONNECT -- at once
@@ -147,7 +150,8 @@ struct GMqttOptions {
  * Made by GMqttListener and GMqttConnector only, which hand it out once its MQTT client has
  * connected and subscribed. From then on it reads: what arrives before start()'s work has run waits
  * for it. It opens when start()'s work runs, unless close() was called before (rule 1); a close
- * goes out after what was handed to send() before it, bounded by the handshake limit.
+ * goes out after what was handed to send() before it, bounded by the handshake limit (FAILED when
+ * it runs out).
  *
  * Ownership: the pending work of its MQTT client owns the end, as do the handlers posted to its
  * strands; the end owns the role through the handlers until it has reported its end (rule 4), and
@@ -270,7 +274,7 @@ private:
     bool heard_ = false;        ///< Something of the other end has arrived
     bool publishing_ = false;   ///< A publish is outstanding
     bool closing_ = false;      ///< A close has begun: nothing is queued any more
-    bool close_sent_ = false;   ///< The close is being published
+    bool close_sent_ = false;   ///< The close has been published (written)
     bool finished_ = false;     ///< The end has been decided
     GPeerClose close_how_ = GPeerClose::NORMAL; ///< What this end's close says
     GPeerEnd end_ = GPeerEnd::FAILED;           ///< The end decided by finish_()

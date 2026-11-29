@@ -208,12 +208,15 @@ public:
         double loc_adapt_ad_prob = GII_DEF_LOC_ADAPTADPROB;
         double loc_min_ad_prob = GII_DEF_LOC_MINADPROB;
         double loc_max_ad_prob = GII_DEF_LOC_MAXADPROB;
+
+        /** @brief Checks the parsed values against the ranges describeConfig() documents */
+        void check() const;
     };
 
     /** @brief Registers the config-file options, binding them to the passed Config */
     static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /** @brief Builds the flat genome's labelled structure (per triangle: cx,cy,radius,3 angles,r,g,b,a,
-     *  then 3 background colours), validating the configured ranges */
+     *  then 3 background colours), after checking the Config (Config::check()) */
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: sets the local members and random-inits the active parameters */
     static void applyConfig(GImageIndividual &ind, const Config &c);

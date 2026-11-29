@@ -147,7 +147,7 @@ TEST_CASE("networkData: disk round-trip preserves all data", "[individuals][nn]"
 
 // The GArchive codecs (binary + JSON) round-trip the same training data as the disk path. This covers
 // the archive-generic serialize that a Boost-free saveToDisk will use: the value vectors via
-// archive_named, the GPodContainerT<size_t> geometry base slice, and the std::vector<shared_ptr<
+// archive_named, the GValueContainerT<size_t> geometry base slice, and the std::vector<shared_ptr<
 // trainingSet>> whose concrete (non-polymorphic) elements reconstruct element-wise through the
 // concrete-pointer path -- the std::vectors serialized directly, with no make_array, explicit count or
 // bounds limit. (The training data never crosses the wire -- it is rebuilt from nnTrainingDataStore()
@@ -221,6 +221,47 @@ TEST_CASE("networkData: compare covers what is serialized", "[individuals][nn]")
         n_d.compare(other_geometry, expectation::EQUALITY, 0.),
         Gem::Common::g_expectation_violation
     );
+}
+
+// compare() checked the training sets by their number only: two networkData with the same number
+// of different training sets compared equal. The training sets are now in the compared members,
+// and a pointer to a trainingSet is compared through trainingSet::compare().
+TEST_CASE("networkData: compare checks the contents of the training sets", "[individuals][nn]") {
+    using Gem::Common::expectation;
+    const networkData n_d = makeSampleData();
+
+    networkData other_sets(n_d);
+    auto t_s = std::make_shared<trainingSet>(2, 1);
+    t_s->Input[0] = 7.;
+    t_s->Input[1] = 8.;
+    t_s->Output[0] = 0.5;
+    other_sets.addTrainingSet(t_s, 1); // same number of sets, one with other contents
+    CHECK_THROWS_AS(
+        n_d.compare(other_sets, expectation::EQUALITY, 0.),
+        Gem::Common::g_expectation_violation
+    );
+    CHECK_NOTHROW(n_d.compare(other_sets, expectation::INEQUALITY, 0.));
+
+    // A deep copy holds other trainingSet objects with the same contents: equal
+    const networkData copy(n_d);
+    CHECK_NOTHROW(n_d.compare(copy, expectation::EQUALITY, 0.));
+}
+
+// Training sets of different sizes differ (the element loops of trainingSet::compare() read past the
+// end of the shorter one)
+TEST_CASE("trainingSet: compare refuses sets of different sizes", "[individuals][nn]") {
+    using Gem::Common::expectation;
+    trainingSet const small(1, 1);
+    trainingSet const large(3, 2);
+    CHECK_THROWS_AS(
+        small.compare(large, expectation::EQUALITY, 0.),
+        Gem::Common::g_expectation_violation
+    );
+    CHECK_THROWS_AS(
+        large.compare(small, expectation::EQUALITY, 0.),
+        Gem::Common::g_expectation_violation
+    );
+    CHECK_NOTHROW(large.compare(small, expectation::INEQUALITY, 0.));
 }
 
 // The archive of networkData is that of the hand-written serialize() it replaced: the same tags in

@@ -163,7 +163,7 @@ inline double evaluationOf(std::unique_ptr<TestItem> const &p) {
     return p->value();
 }
 
-GFSPQ_TEST_QUEUE(PodPQ, Gem::Common::GPodFixedSizePriorityQueueT<double>, double const &)
+GFSPQ_TEST_QUEUE(ValuePQ, Gem::Common::GValueFixedSizePriorityQueueT<double>, double const &)
 GFSPQ_TEST_QUEUE(
     SharedPQ,
     Gem::Common::GPtrFixedSizePriorityQueueT<TestItem>,
@@ -228,7 +228,7 @@ typename queue_type::StoredType item(double v) {
 } // namespace
 
 GEM_REGISTER_ARCHIVABLE(TestItem) // NOLINT
-GEM_REGISTER_ARCHIVABLE(PodPQ)    // NOLINT
+GEM_REGISTER_ARCHIVABLE(ValuePQ)  // NOLINT
 GEM_REGISTER_ARCHIVABLE(SharedPQ) // NOLINT
 GEM_REGISTER_ARCHIVABLE(UniquePQ) // NOLINT
 
@@ -237,7 +237,7 @@ GEM_REGISTER_ARCHIVABLE(UniquePQ) // NOLINT
 // body runs three times, once per storage policy.
 // ===========================================================================
 
-#define GFSPQ_ALL_HOLDERS PodPQ, SharedPQ, UniquePQ
+#define GFSPQ_ALL_HOLDERS ValuePQ, SharedPQ, UniquePQ
 
 // ---------------------------------------------------------------------------
 // Degenerate case: the empty queue
@@ -797,10 +797,10 @@ TEMPLATE_TEST_CASE(
 // Value storage
 
 TEST_CASE(
-    "GFixedSizePriorityQueueT<POD>: values are copied in and never aliased",
-    "[common][priority-queue][pod]"
+    "GFixedSizePriorityQueueT by value: values are copied in and never aliased",
+    "[common][priority-queue][value]"
 ) {
-    PodPQ pq(5);
+    ValuePQ pq(5);
     double v = 2.5;
     pq.addClone(v);
     v = 100.0; // mutating the source must not touch the stored entry
@@ -810,10 +810,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GFixedSizePriorityQueueT<POD>: equal values are never deduplicated",
-    "[common][priority-queue][pod]"
+    "GFixedSizePriorityQueueT by value: equal values are never deduplicated",
+    "[common][priority-queue][value]"
 ) {
-    PodPQ pq(5);
+    ValuePQ pq(5);
     double const v = 4.0;
     pq.addClone(v);
     pq.addClone(v);

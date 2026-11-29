@@ -62,6 +62,7 @@
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "hap/GRandomLeasePool.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE + archive-generic dispatch
 
 using namespace Gem::Geneva;
@@ -237,6 +238,25 @@ TEST_CASE("fault injector: an explicit NONE fault is a pass-through", "[faultinj
     CHECK_FALSE(ind.has_errors());
 
     GFaultInjectorRegistry::clear();
+}
+
+/******************************************************************************/
+// get() handed out a raw pointer while the registry kept the only owner: a clear() or set() on
+// another thread freed the injector that an evaluation was still calling (a use-after-free that
+// AddressSanitizer reports). get() now hands out a shared owner that the caller holds for the call.
+TEST_CASE("fault injector: what get() returned stays usable after a clear", "[faultinj]") {
+    GFaultInjectorRegistry::set(
+        std::make_unique<ConstantInjector>(GFaultInjector::Fault::FLAG_ERROR)
+    );
+    auto const held = GFaultInjectorRegistry::get();
+    REQUIRE(held != nullptr);
+
+    GFaultInjectorRegistry::clear(); // as another thread might, while an evaluation runs
+    CHECK(GFaultInjectorRegistry::get() == nullptr);
+
+    FISphere const ind;
+    auto lease = Gem::Hap::randomLeasePool().acquire();
+    CHECK(held->evaluate(ind, *lease) == GFaultInjector::Fault::FLAG_ERROR);
 }
 
 /******************************************************************************/
