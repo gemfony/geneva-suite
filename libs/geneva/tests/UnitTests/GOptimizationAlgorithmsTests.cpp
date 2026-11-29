@@ -44,16 +44,19 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <ranges>
 #include <set>
 #include <string>
@@ -81,10 +84,12 @@
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
@@ -94,6 +99,7 @@
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
+#include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (the counting monitor)
@@ -3810,19 +3816,21 @@ TEST_CASE(
 /******************************************************************************/
 
 namespace {
-/** @brief An EA of 2 parents and 20 children on the flat sphere, halted by nothing but its limit
- *  on evaluations (or by @p max_iteration). */
+/** @brief An EA of 2 parents and 20 children on a line fit (a class registered for checkpoints),
+ *  halted by nothing but its limit on evaluations (or by @p max_iteration). */
 std::shared_ptr<OA::GEvolutionaryAlgorithm>
 evaluationLimitedEA(std::uint64_t max_evaluations, std::uint32_t max_iteration = 1000) {
+    const Gem::Geneva::Individuals::GLineFitIndividual proto(
+        std::vector<std::tuple<double, double>>{{0., 0.}, {1., 1.}, {2., 2.}}
+    );
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->setPopulationSizes(22, 2);
     ea->setMaxIteration(max_iteration);
     ea->setMaxStallIteration(0);
     ea->setMaxEvaluations(max_evaluations);
     ea->setReportIteration(0);
-    SphereOA const src;
-    ea->push_back(src.clone());
-    ea->setAdaptionConfig(src.buildAdaptionConfig());
+    ea->push_back(proto.clone());
+    ea->setAdaptionConfig(proto.getAdaptionConfig());
     return ea;
 }
 } // namespace
@@ -3851,6 +3859,16 @@ TEST_CASE("a limit on evaluations ends the run before an iteration that would ex
 
 /******************************************************************************/
 
+namespace {
+/** @brief An EA that does not state the evaluations of its iterations, as an algorithm of a user's
+ *  own that leaves the hook at its default */
+class UnstatedCountEA : public OA::GEvolutionaryAlgorithm {
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
+        return std::nullopt;
+    }
+};
+} // namespace
+
 TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", "[oa]") {
     // The first iteration always runs: a limit below its 22 evaluations leaves no room for it
     auto const ea = evaluationLimitedEA(21);
@@ -3858,13 +3876,249 @@ TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", 
     CHECK(ea->getNEvaluations() == 0);
 
     // An algorithm that does not state the evaluations of its iterations refuses the limit
-    auto const nm = std::make_shared<OA::GNelderMead>();
-    nm->setMaxIteration(5);
-    nm->setMaxEvaluations(100);
-    nm->setReportIteration(0);
-    nm->push_back(SphereOA().clone());
+    auto const unstated = std::make_shared<UnstatedCountEA>();
+    unstated->setPopulationSizes(6, 2);
+    unstated->setMaxEvaluations(100);
+    unstated->setReportIteration(0);
+    unstated->push_back(SphereOA().clone());
     CHECK_THROWS_WITH(
-        nm->optimize(),
+        unstated->optimize(),
         Catch::Matchers::ContainsSubstring("does not support the limit max_evaluations")
     );
+
+    // Gradient descent's error estimate evaluates after the run, outside the limit's look-ahead
+    auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
+    cgd->setMaxEvaluations(1000);
+    cgd->setErrorEstimation(OA::errorEstimationMode::DIAGONAL);
+    cgd->setReportIteration(0);
+    cgd->push_back(SphereWideOA().clone());
+    CHECK_THROWS_WITH(
+        cgd->optimize(),
+        Catch::Matchers::ContainsSubstring("cannot be kept with an error estimation")
+    );
+}
+
+/******************************************************************************/
+
+namespace {
+/** @brief One algorithm of the evaluation-limit test: its mnemonic, how it is built, whether its
+ *  stated count is exact (or an upper bound) */
+struct LimitedAlgorithm {
+    std::string name;
+    std::function<std::shared_ptr<OA::GOptimizationAlgorithmBase>()> make;
+    bool exact = true;
+};
+
+/** @brief The algorithms of the test, each small (Inv 22) and halted by nothing but the limit or
+ *  the iteration count */
+std::vector<LimitedAlgorithm> limitedAlgorithms() {
+    auto const sphere = [](auto alg) {
+        SphereOA const src;
+        alg->push_back(src.clone());
+        return alg;
+    };
+    return {
+        {"ea",
+         [=] {
+             auto a = sphere(std::make_shared<OA::GEvolutionaryAlgorithm>());
+             a->setPopulationSizes(8, 2);
+             a->setAdaptionConfig(SphereOA().buildAdaptionConfig());
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         }},
+        {"sa",
+         [=] {
+             auto a = sphere(std::make_shared<OA::GSimulatedAnnealing>());
+             a->setPopulationSizes(8, 2);
+             a->setAdaptionConfig(SphereOA().buildAdaptionConfig());
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         }},
+        {"swarm",
+         [=] {
+             auto a = sphere(std::make_shared<OA::GSwarmAlgorithm>());
+             a->setSwarmSizes(2, 3);
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         }},
+        {"spso2011",
+         [=] {
+             auto a = sphere(std::make_shared<OA::GStandardPSO2011>());
+             a->setSwarmSize(6);
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         }},
+        {"sepcma",
+         [=] {
+             auto a = sphere(std::make_shared<OA::GSepCmaEvolutionStrategy>());
+             a->setLambda(6);
+             a->setMu(3);
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         }},
+        {"gsa",
+         [=] {
+             auto a = sphere(std::make_shared<OA::GGeneralizedSimulatedAnnealing>());
+             a->setNChains(3);
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         }},
+        {"nm",
+         [=] {
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(
+                 sphere(std::make_shared<OA::GNelderMead>())
+             );
+         }},
+        {"acor",
+         [=] {
+             auto a = sphere(std::make_shared<OA::GAntColonyOptimization>());
+             a->setArchiveSize(5);
+             a->setNAnts(2);
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         }},
+        {"ps",
+         [=] {
+             auto a = sphere(std::make_shared<OA::GParameterScan>());
+             a->setNSimpleScans(1000);
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         }},
+        {"cgd",
+         [] {
+             auto a = std::make_shared<OA::GConjugateGradientDescent>();
+             a->push_back(SphereWideOA().clone());
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         },
+         false},
+    };
+}
+
+/** @brief Runs @p alg with the given limits and no other halt
+ *  @return the algorithm after its run */
+std::shared_ptr<OA::GOptimizationAlgorithmBase> runLimited(
+    std::shared_ptr<OA::GOptimizationAlgorithmBase> alg,
+    std::uint32_t max_iteration,
+    std::uint64_t max_evaluations
+) {
+    alg->setMaxIteration(max_iteration);
+    alg->setMaxStallIteration(0);
+    alg->setMaxEvaluations(max_evaluations);
+    alg->setReportIteration(0);
+    alg->optimize();
+    return alg;
+}
+} // namespace
+
+TEST_CASE("every algorithm keeps a limit on evaluations", "[oa]") {
+    // Three iterations without a limit give the evaluations of three iterations. With exactly that
+    // limit (and no iteration limit) an algorithm that states its count exactly runs the same three
+    // iterations; one that states an upper bound (CGD's line searches) may end earlier, but never
+    // beyond the limit. The base throws if an iteration requests more than it announced.
+    for(auto const &[name, make, exact] : limitedAlgorithms()) {
+        INFO("algorithm " << name);
+        auto const free_run = runLimited(make(), 3, 0);
+        REQUIRE(free_run->getIteration() == 3);
+        std::uint64_t const three = free_run->getNEvaluations();
+        REQUIRE(three > 0);
+
+        auto const limited = runLimited(make(), 1000, three);
+        CHECK(limited->getNEvaluations() <= three);
+        CHECK(limited->getIteration() <= 3);
+        CHECK(limited->getIteration() >= 1);
+        if(exact) {
+            CHECK(limited->getIteration() == 3);
+            CHECK(limited->getNEvaluations() == three);
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("a parameter scan over a grid keeps a limit on evaluations", "[oa]") {
+    // A grid of 15 x 15 = 225 points is scanned in batches of the population size, 100: 100, 100
+    // and the last 25, which the scan states exactly
+    const auto scan = [](std::uint64_t max_evaluations) {
+        auto ps = std::make_shared<OA::GParameterScan>();
+        ps->setParameterSpecs("d(0, -5., 5., 15), d(1, -5., 5., 15)");
+        ps->setScanRandomly(false);
+        ps->push_back(SphereOA().clone());
+        runLimited(ps, 1000, max_evaluations);
+        return ps;
+    };
+    auto const whole = scan(0);
+    CHECK(whole->getNEvaluations() == 225);
+    CHECK(whole->getIteration() == 3);
+
+    auto const just = scan(225); // the last, shorter batch fits
+    CHECK(just->getNEvaluations() == 225);
+    CHECK(just->getIteration() == 3);
+
+    auto const cut = scan(224); // it does not
+    CHECK(cut->getNEvaluations() == 200);
+    CHECK(cut->getIteration() == 2);
+}
+
+/******************************************************************************/
+
+TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]") {
+    // The count is run state and travels in the checkpoint; the limit is the resuming job's. Job 1
+    // runs 2 iterations (22 + 20 evaluations); job 2 resumes it with the limit 123 and goes on to
+    // 122, as one run with that limit would. A third job with the same limit finds no room left.
+    namespace fs = std::filesystem;
+    auto const job1 = evaluationLimitedEA(0, 2);
+    const fs::path cp_dir = fs::temp_directory_path() / "geneva-evaluations-resume-test";
+    fs::remove_all(cp_dir);
+    job1->setCheckpointInterval(1);
+    job1->setCheckpointBaseName(cp_dir.string(), "evaluations.cp");
+    job1->optimize();
+    REQUIRE(job1->getNEvaluations() == 42);
+    const auto final_checkpoint = [&cp_dir] {
+        fs::path cp;
+        for(const auto &entry : fs::directory_iterator(cp_dir)) {
+            if(entry.path().filename().string().find("-final-") != std::string::npos) {
+                cp = entry.path();
+            }
+        }
+        return cp;
+    };
+    fs::path const cp1 = final_checkpoint();
+    REQUIRE(not cp1.empty());
+
+    auto const job2 = evaluationLimitedEA(123);
+    job2->clear();
+    job2->loadCheckpoint(cp1);
+    CHECK(job2->getNEvaluations() == 42);
+    job2->setMaxEvaluations(123); // the job's own setting, not the checkpoint's 0
+    CHECK(job2->getMaxEvaluations() == 123);
+    fs::remove_all(cp_dir);
+    job2->setCheckpointInterval(-1);
+    job2->setCheckpointBaseName(cp_dir.string(), "evaluations.cp");
+    job2->optimize(job2->getIteration() + 1);
+    CHECK(job2->getNEvaluations() == 122);
+    CHECK(job2->getIteration() == 6);
+
+    fs::path const cp2 = final_checkpoint();
+    REQUIRE(not cp2.empty());
+    auto const job3 = evaluationLimitedEA(123);
+    job3->clear();
+    job3->loadCheckpoint(cp2);
+    fs::remove_all(cp_dir);
+    CHECK(job3->getNEvaluations() == 122);
+    job3->setCheckpointInterval(0);
+    CHECK_THROWS_WITH(
+        job3->optimize(job3->getIteration() + 1),
+        Catch::Matchers::ContainsSubstring("leaves no room")
+    );
+}
+
+/******************************************************************************/
+
+TEST_CASE("the command line sets an algorithm's limit on evaluations", "[oa][factory]") {
+    const auto dir = std::filesystem::temp_directory_path() / "geneva-evaluations-cl-test";
+    std::filesystem::create_directories(dir);
+    std::filesystem::remove(dir / "GEvolutionaryAlgorithm.json");
+    EAFactory factory(dir / "GEvolutionaryAlgorithm.json");
+    Gem::Common::GParserBuilder gpb;
+    factory.addCLOptions(gpb);
+    std::string prog = "prog";
+    std::string opt = "--eaMaxEvaluations";
+    std::string val = "777";
+    std::array<char *, 3> argv{prog.data(), opt.data(), val.data()};
+    REQUIRE_NOTHROW(gpb.parseCommandLine(3, argv.data(), false));
+    CHECK(factory.maxEvaluationsCLSet());
+    CHECK(factory.get()->getMaxEvaluations() == 777);
+    std::filesystem::remove_all(dir);
 }

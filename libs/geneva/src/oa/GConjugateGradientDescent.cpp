@@ -1048,6 +1048,16 @@ void GConjugateGradientDescent::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
+    // The error estimate evaluates after the last iteration, outside every iteration the limit on
+    // evaluations looks ahead to, and its number of evaluations (MINOS profiles) is not bounded
+    checkThat(
+        0 == this->getMaxEvaluations() || errorEstimationMode::NONE == error_estimation_,
+        "The limit max_evaluations (",
+        this->getMaxEvaluations(),
+        ") cannot be kept with an error estimation, which evaluates after the run;",
+        " set one of the two to 0 / NONE"
+    );
+
     checkThat(
         step_size_ > 0. && step_size_ <= 1000.,
         "step_size_ ",
@@ -1167,6 +1177,27 @@ void GConjugateGradientDescent::resetCGState() {
             );
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * The evaluations the next iteration may request (the look-ahead of the limit on evaluations), an
+ * upper bound: the whole population (the starting points and their difference-quotient children)
+ * and, after the first iteration, one line search per starting point. A line search evaluates
+ * batches of probes_per_round probes until it has spent max_probes, so its last batch may exceed
+ * that budget by probes_per_round - 1 (GLineSearch::search()).
+ *
+ * @return An upper bound of the evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GConjugateGradientDescent::nextIterationEvaluations_() const {
+    std::uint64_t bound = this->size();
+    if(this->afterFirstIteration()) {
+        GLineSearchOptions const opts; // the options updateParentIndividuals() searches with
+        std::size_t const per_search =
+            opts.max_probes + std::max<std::size_t>(1, opts.probes_per_round) - 1;
+        bound += static_cast<std::uint64_t>(n_starting_points_ * per_search);
+    }
+    return bound;
 }
 
 /******************************************************************************/

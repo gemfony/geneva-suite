@@ -42,6 +42,7 @@
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -346,6 +347,37 @@ std::tuple<double, double> GParameterScan::cycleLogic_() {
 
     // Let the audience know
     return best_fitness;
+}
+
+/******************************************************************************/
+/**
+ * The evaluations the next iteration requests (the look-ahead of the limit on evaluations): the
+ * population, or what is left of the scan if that is less -- the random scans not yet made, or
+ * the parameter sets of the grid from the current one on (the positions of the parameters count
+ * as the digits of a mixed-radix number, the first parameter the fastest, as
+ * switchToNextParameterSet() advances them). After the last batch no iteration follows
+ * (customHalt_()). The count is exact.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
+    if(cycle_logic_halt_) {
+        return 0;
+    }
+    std::size_t left = 0;
+    if(0 == simple_scan_items_) {
+        std::size_t n_sets = 1;
+        std::size_t current = 0;
+        for(const auto &par : all_par_cnt_) {
+            current += par->getCurrentItemPos() * n_sets;
+            n_sets *= par->getNPositions();
+        }
+        left = n_sets > current ? n_sets - current : 0;
+    }
+    else {
+        left = simple_scan_items_ > scans_performed_ ? simple_scan_items_ - scans_performed_ : 0;
+    }
+    return static_cast<std::uint64_t>(std::min(this->getDefaultPopulationSize(), left));
 }
 
 /******************************************************************************/

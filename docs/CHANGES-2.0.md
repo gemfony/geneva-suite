@@ -169,6 +169,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   materialize/refresh their config files with `--update-configs` (programs without Geneva's
   launcher honor it too: `Gem::Common::finishConfigEmission()` logs the end of the pass and the
   program's `main()` returns after it; a GOptimizer program ends inside `optimize()`).
+- **A run can end after a number of evaluations: `max_evaluations`** (every algorithm's
+  configuration file, `--<mnemonic>MaxEvaluations` on the command line,
+  `setMaxEvaluations()`; 0, the default, means no limit). An iteration is never cut: before it
+  starts, the algorithm states the evaluations it will request (exactly, or an upper bound for
+  gradient descent's line searches), and the run ends instead if they would exceed the limit --
+  with 2 parents, 20 children and a limit of 123 after 6 iterations and 122 evaluations. The
+  count (`getNEvaluations()`) holds every individual an algorithm hands over for evaluation,
+  whatever the consumer; a consumer's resubmission of one is not counted again. It is kept in
+  the checkpoint, and the limit is that of the resuming job. A limit that leaves no room for the
+  first iteration, a limit together with gradient descent's error estimation, and a limit on an
+  algorithm of one's own that does not state its count (`nextIterationEvaluations_()`) are
+  refused at the start. In a chain each algorithm has its own limit.
 - **A parameter entry of the wrong form is refused.** Each parameter is an object with a
   `"value"` -- a list for a vector or array parameter -- as in
   `"scan_randomly": { "value": false }`; a combined parameter is an object of such entries. A

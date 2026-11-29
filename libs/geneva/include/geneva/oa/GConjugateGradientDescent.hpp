@@ -36,6 +36,7 @@
 #include <cstdint>
 #include <iosfwd>
 #include <memory>
+#include <optional>
 #include <span>
 #include <tuple>
 #include <vector>
@@ -418,6 +419,11 @@ private:
      * @brief Retrieve a GPersonalityTraits object belonging to this algorithm.
      */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
+
+    /** @brief The evaluations of the next iteration, an upper bound: the population and, after the
+     *  first iteration, the largest line search of every starting point
+     *  @return An upper bound of the evaluations of the next iteration */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
     /** @brief Determines the sizes of the population and does some error checks */
     void adjustPopulation_() override;
 

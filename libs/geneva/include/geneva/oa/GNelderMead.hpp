@@ -35,6 +35,7 @@
 // Standard headers go here
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -314,6 +315,13 @@ private:
      * @brief Retrieve a GPersonalityTraits object belonging to this algorithm.
      */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
+
+    /** @brief The evaluations of the next iteration: every vertex and trial point, each
+     *  iteration (exact)
+     *  @return The population size */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
+        return static_cast<std::uint64_t>(this->size());
+    }
     /** @brief Determines the sizes of the population and does some error checks */
     void adjustPopulation_() override;
 

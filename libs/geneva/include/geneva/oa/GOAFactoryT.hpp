@@ -181,6 +181,14 @@ public:
                    "] The maximum allowed duration in seconds or 0 to disable limit"
         )
             .setHidden();
+        gpb.registerCLParameter<std::int64_t>(
+               mn + "MaxEvaluations",
+               max_evaluations_cl_,
+               CL_UNSET,
+               "\t[FactoryT / " + mn +
+                   "] The maximum allowed number of evaluations or 0 to disable limit"
+        )
+            .setHidden();
     }
 
     /***************************************************************************/
@@ -379,6 +387,43 @@ public:
 
     /***************************************************************************/
     /**
+	  * Allows to manually set the maximum number of evaluations of a run, as is usually specified
+	  * on the command line
+	  *
+	  * @param max_evaluations_cl The maximum allowed number of evaluations of a run
+	  */
+    void setMaxEvaluationsCL(std::uint64_t max_evaluations_cl) {
+        max_evaluations_cl_ = Gem::Common::narrow<std::int64_t>(max_evaluations_cl);
+    }
+
+    /***************************************************************************/
+    /**
+	  * Allows to check whether the maximum number of evaluations was set on the command line or
+	  * with setMaxEvaluationsCL()
+	  *
+	  * @return true if a maximum number of evaluations was set, false otherwise
+	  */
+    [[nodiscard]] bool maxEvaluationsCLSet() const {
+        return max_evaluations_cl_ != CL_UNSET;
+    }
+
+    /***************************************************************************/
+    /**
+	  * Allows to retrieve the maximum number of evaluations as set on the command line
+	  *
+	  * @return The maximum number of evaluations set on the command line (throws if it was never set)
+	  */
+    [[nodiscard]] std::uint64_t getMaxEvaluationsCL() const {
+        if(max_evaluations_cl_ != CL_UNSET) {
+            return Gem::Common::narrow<std::uint64_t>(max_evaluations_cl_);
+        }
+        throw Gem::Common::gem_exception(
+            Gem::Common::g_error_streamer() << "max_evaluations_cl_ wasn't set" << '\n'
+        );
+    }
+
+    /***************************************************************************/
+    /**
 	  * Allows to manually set the maximum number of seconds for a run as is usually specified on the command line
 	  *
 	  * @param max_seconds_cl The maximum allowed run duration, in seconds
@@ -486,6 +531,11 @@ protected:
         if(this->maxSecondsCLSet()) {
             p->oa_type::setMaxTime(this->getMaxTimeCL());
         }
+
+        // The maximum number of evaluations until operation stops
+        if(this->maxEvaluationsCLSet()) {
+            p->oa_type::setMaxEvaluations(this->getMaxEvaluationsCL());
+        }
     }
 
     /***************************************************************************/
@@ -547,6 +597,8 @@ private:
         CL_UNSET; ///< Max improvement-free generations before stopping (CL_UNSET == not set)
     std::int32_t max_seconds_cl_ =
         CL_UNSET; ///< The maximum run duration in seconds (CL_UNSET == not set)
+    std::int64_t max_evaluations_cl_ =
+        CL_UNSET; ///< The maximum number of evaluations of a run (CL_UNSET == not set)
 };
 
 /******************************************************************************/

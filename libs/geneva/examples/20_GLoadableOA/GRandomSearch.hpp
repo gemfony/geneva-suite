@@ -34,6 +34,7 @@
 
 // Standard headers go here
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <tuple>
 
@@ -132,6 +133,12 @@ private:
     /** @brief Retrieves a fresh personality-traits object for this algorithm.
      *  @return A shared pointer to a new GPositionPersonalityTraits object */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
+
+    /** @brief The evaluations of the next iteration: the whole population, each iteration (exact)
+     *  @return The population size */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
+        return static_cast<std::uint64_t>(this->size());
+    }
 };
 
 /******************************************************************************/
