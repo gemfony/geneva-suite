@@ -408,9 +408,7 @@ std::vector<CircleTriangle> GImageIndividual::getTriangleData() const {
     if(alphaSort_) {
         // Sort circle_cnt so that items with higher opacity are in the front position
         // As a result, they will be drawn first
-        std::ranges::sort(circle_cnt, [](const CircleTriangle &x, const CircleTriangle &y) {
-            return x.a > y.a;
-        });
+        std::ranges::sort(circle_cnt, std::ranges::greater{}, &CircleTriangle::a);
     }
 
     return circle_cnt;

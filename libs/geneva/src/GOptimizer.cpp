@@ -845,8 +845,8 @@ GOptimizer::provider_(std::string const &mnemonic) {
  * caller that iterates over them after the run.
  */
 void GOptimizer::sortIndividualsByFitness() {
-    std::ranges::sort(this->begin(), this->end(), [](const auto &x_ptr, const auto &y_ptr) -> bool {
-        return minOnly_transformed_fitness(*x_ptr) < minOnly_transformed_fitness(*y_ptr);
+    std::ranges::sort(this->begin(), this->end(), std::ranges::less{}, [](const auto &ind_ptr) {
+        return minOnly_transformed_fitness(*ind_ptr);
     });
 }
 

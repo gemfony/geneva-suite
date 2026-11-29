@@ -468,8 +468,8 @@ public:
         // and scattered back into the columns, so a row stays together. std::sort
         // is not stable: the order of rows with equal x is unspecified.
         std::vector<item_t> items = asTuples();
-        std::ranges::sort(items, [](const item_t &a, const item_t &b) -> bool {
-            return std::get<0>(a) < std::get<0>(b);
+        std::ranges::sort(items, std::ranges::less{}, [](const item_t &item) -> const auto & {
+            return std::get<0>(item);
         });
         assignFromTuples(items, std::make_index_sequence<N_AXES>{});
     }

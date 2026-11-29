@@ -961,11 +961,9 @@ void GSwarmAlgorithm::evaluatePopulation_() {
 
     //--------------------------------------------------------------------------------
     // Sort according to the individuals' neighborhoods
-    std::ranges::sort(data_cnt_, [](const auto &x, const auto &y) -> bool {
-        return x->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
-                   ->getNeighborhood() <
-               y->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
-                   ->getNeighborhood();
+    std::ranges::sort(data_cnt_, std::ranges::less{}, [](const auto &item_ptr) {
+        return item_ptr->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+            ->getNeighborhood();
     });
 
     // Now update the number of items in each neighborhood: First reset the number of members of each neighborhood
