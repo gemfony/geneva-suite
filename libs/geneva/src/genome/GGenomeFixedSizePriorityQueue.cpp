@@ -36,7 +36,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <iterator>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <string>
 
@@ -66,21 +68,19 @@ GGenomeFixedSizePriorityQueue::GGenomeFixedSizePriorityQueue(const std::size_t &
 
 /******************************************************************************/
 /**
-	 * @brief Checks whether no item has the dirty flag set
-	 *
-	 * @param pos An out-parameter set to the number of items that were checked (the count of clean items preceding any dirty item, or the total count when all are clean)
-	 * @return true if all items are processed (clean), false as soon as a dirty item is found
-	 */
-bool GGenomeFixedSizePriorityQueue::allClean(std::size_t &pos) const {
-    pos = 0;
-    for(const auto &item_ptr : data_cnt_) {
-        if(not item_ptr->is_processed()) {
-            return false;
-        }
-        pos++;
+ * @brief The position of the first item with the dirty flag set, if there is one
+ *
+ * @return The position of the first item that is not processed, or no value if all items are
+ * processed (clean)
+ */
+std::optional<std::size_t> GGenomeFixedSizePriorityQueue::firstDirtyPosition() const {
+    auto const it = std::ranges::find_if_not(data_cnt_, [](const auto &item_ptr) {
+        return item_ptr->is_processed();
+    });
+    if(it == data_cnt_.end()) {
+        return std::nullopt;
     }
-
-    return true;
+    return static_cast<std::size_t>(std::distance(data_cnt_.begin(), it));
 }
 
 /******************************************************************************/

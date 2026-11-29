@@ -1340,6 +1340,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `Gem::Common::tribool`, `indeterminate()` | `std::optional<bool>` (no value: indeterminate) |
   | `time_point_to_milliseconds(tp)` | `std::chrono::duration_cast<std::chrono::milliseconds>(tp.time_since_epoch()).count()` |
   | `milliseconds_to_time_point(ms)` | `clock::time_point(std::chrono::milliseconds(ms))` |
+  | `double getQualityThreshold(bool &has_quality_threshold)` | `std::optional<double> getQualityThreshold()` (no value: not active) |
+  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `std::optional<std::string> getTerminationFile()` (no value: the touched halt is not active) |
+  | `bool GGenomeFixedSizePriorityQueue::allClean(std::size_t &pos)` | `std::optional<std::size_t> firstDirtyPosition()` (no value: all clean) |
 - **common: `getMinMax()` answers a vector of one element.** Its one element (for a vector of
   tuples, its one entry) is both the minimum and the maximum; before, a vector of fewer than two
   elements was refused with a `gem_exception`. An empty vector is still refused.

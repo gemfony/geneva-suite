@@ -33,7 +33,9 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <cstddef>
 #include <memory>
+#include <optional>
 #include <vector>
 
 // Boost header files go here
@@ -105,9 +107,9 @@ public:
     ~GGenomeFixedSizePriorityQueue() override = default;
 
     /**
-     * @brief Checks whether no item has the dirty flag set
+     * @brief The position of the first item with the dirty flag set, if there is one
      */
-    bool allClean(std::size_t &pos) const;
+    [[nodiscard]] std::optional<std::size_t> firstDirtyPosition() const;
     /**
      * @brief Emits information about the "dirty flag" of all items
      */

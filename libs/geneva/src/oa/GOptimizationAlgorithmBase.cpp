@@ -1039,14 +1039,14 @@ void GOptimizationAlgorithmBase::setQualityThreshold(
 
 /******************************************************************************/
 /**
- * Retrieves the current value of the quality threshold and also indicates whether
- * the threshold is active
+ * Retrieves the quality threshold if it is active
  *
- * @param has_quality_threshold Output parameter set to true if the threshold is active, false otherwise
- * @return The current value of the quality threshold
+ * @return The current value of the quality threshold, or no value if the threshold is not active
  */
-double GOptimizationAlgorithmBase::getQualityThreshold(bool &has_quality_threshold) const {
-    has_quality_threshold = has_quality_threshold_;
+std::optional<double> GOptimizationAlgorithmBase::getQualityThreshold() const {
+    if(not has_quality_threshold_) {
+        return std::nullopt;
+    }
     return quality_threshold_;
 }
 
@@ -1069,15 +1069,14 @@ void GOptimizationAlgorithmBase::setTerminationFile(
 
 /******************************************************************************/
 /**
- * Retrieves the current name of the termination file and also indicates whether
- * the "touched halt" is active
+ * Retrieves the name of the termination file if the "touched halt" is active
  *
- * @param terminate_on_file_modification Output parameter set to true if the touched-halt feature is active
- * @return The current value of the termination_file_ variable
+ * @return The name of the termination file, or no value if the touched halt is not active
  */
-std::string
-GOptimizationAlgorithmBase::getTerminationFile(bool &terminate_on_file_modification) const {
-    terminate_on_file_modification = terminate_on_file_modification_;
+std::optional<std::string> GOptimizationAlgorithmBase::getTerminationFile() const {
+    if(not terminate_on_file_modification_) {
+        return std::nullopt;
+    }
     return termination_file_;
 }
 
