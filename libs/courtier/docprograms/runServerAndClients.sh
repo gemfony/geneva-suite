@@ -66,8 +66,12 @@ case $consumer in
     *)     echo "runServerAndClients.sh: no networked consumer: $consumer"; exit 2 ;;
 esac
 
+# Emptied here, not by the redirection below: that one runs in the background, and the loop could
+# read the line it waits for from the server.log of an earlier run before it (a ctest directory is
+# reused), and signal a server that has not yet started
+: > server.log
 timeout 120 "$program" --consumer "$consumer" "${where[@]}" --waitForClients "$clients" \
-    --clientWaitLimit 60 "$@" > server.log 2>&1 &
+    --clientWaitLimit 60 "$@" >> server.log 2>&1 &
 server=$!
 for ((t = 0; t < 300; t++)); do
     grep -q '^Waiting for [0-9]* clients' server.log 2> /dev/null && break
