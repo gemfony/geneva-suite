@@ -84,4 +84,22 @@ SET_TESTS_PROPERTIES(GMetaOptimizerBestTitle PROPERTIES LABELS "geneva;example"
 	PASS_REGULAR_EXPRESSION "SetTitle[(]\"Best result as a function of the iteration\"[)]")
 GEM_TEST_SIZE(GMetaOptimizerBestTitle S)
 
+# A meta-run is a batch job like any other: job 1 ends by its iteration limit (limit) or on the batch
+# warning SIGUSR1 (an interrupted meta-iteration is dropped, the final checkpoint holds the state
+# before it), job 2 goes on from the final checkpoint with --cp_file (checkpointRestart.sh says what it
+# requires). The meta level is the program's default algorithm, built from the configured EA, so the
+# script passes no -a ("+ea"); the example's configuration keeps every sub-run short.
+SET ( META_RESTART_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/checkpoint-restart )
+FILE ( MAKE_DIRECTORY ${META_RESTART_WORKDIR} )
+FOREACH ( _mode IN ITEMS limit USR1 )
+	ADD_TEST ( NAME ${EXECUTABLENAME}Restart-${_mode}
+		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh ${_mode} 3 +ea json
+			config/GEvolutionaryAlgorithm.json checkpoints ${CMAKE_CURRENT_BINARY_DIR}/config
+			-- $<TARGET_FILE:${EXECUTABLENAME}>
+		WORKING_DIRECTORY ${META_RESTART_WORKDIR} )
+	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}Restart-${_mode} PROPERTIES LABELS "geneva;example"
+		TIMEOUT 150 )
+	GEM_TEST_SIZE ( ${EXECUTABLENAME}Restart-${_mode} M )
+ENDFOREACH ()
+
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

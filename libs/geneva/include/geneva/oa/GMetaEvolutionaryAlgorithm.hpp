@@ -35,6 +35,8 @@
 // Standard headers
 #include <cstddef>
 #include <memory>
+#include <string_view>
+#include <tuple>
 
 // Boost headers
 
@@ -46,6 +48,13 @@
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+/**
+ * @brief Ends the evaluation of an umbrella-individual whose sub-run a stop request cut short: the
+ * candidate gets no result, and the meta-EA drops the meta-iteration (see GMetaEvolutionaryAlgorithm)
+ */
+[[noreturn]] void throwSubRunInterrupted(std::string_view umbrella);
 
 /******************************************************************************/
 /**
@@ -77,6 +86,14 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * second consumer -- which keeps the "one consumer per process" rule intact AND avoids deadlock: the
  * orchestration pool and the work consumer are distinct pools, so an umbrella-individual blocking on its
  * sub-optimization's results (handled by the work consumer) never starves the pool it is running on.
+ *
+ * @par An interrupted meta-iteration is dropped
+ * When a stop was requested (a batch system's warning, Gem::Common::stopRequested()) and an umbrella
+ * of the iteration has no result -- its sub-run was cut short (throwSubRunInterrupted()) or not
+ * started --, the whole meta-iteration is dropped: the population returns to its state before it, and
+ * the run ends with the checkpoint of that state, numbered as the dropped iteration. A run resumed
+ * from it draws the candidates anew. An interrupted first iteration has no state to return to and
+ * ends the run with an error.
  *
  * It derives from GEvolutionaryAlgorithm to reuse all of the evolutionary machinery (selection, adaption,
  * sorting, personality traits -- its individuals are evolved exactly like an EA's, hence the EA's
@@ -130,6 +147,8 @@ public:
         Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
         /* orchestration_pool_ deliberately left null -- rebuilt on first use */
     }
+    /** @brief Takes over every setting of a configured evolutionary algorithm */
+    explicit GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &settings);
     /** @brief The standard destructor */
     ~GMetaEvolutionaryAlgorithm() override = default;
 
@@ -161,6 +180,10 @@ protected:
      */
     Gem::Courtier::submission_status_t
     evaluatePopulationRange_(std::size_t start, std::size_t end) override;
+
+    /** @brief One iteration of the EA; an interrupted one is dropped (see the class)
+     *  @return The best fitness of the iteration, or of the restored population */
+    std::tuple<double, double> cycleLogic_() override;
 
 private:
     /***************************************************************************/

@@ -45,6 +45,7 @@
 // thread pool, while their sub-optimizations submit to the one process-wide work consumer.
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 
@@ -114,10 +115,15 @@ int optimize(GOptimizer &go) {
     // its own orchestration pool, so each umbrella's sub-EA can submit to the one work consumer without
     // the meta level competing for it (a plain EA here would deadlock once the sub-EA shares that
     // consumer). It is a standard EA otherwise (mnemonic "ea"), so the registered adaption config and
-    // the EA-targeted monitor apply unchanged.
+    // the EA-targeted monitor apply unchanged. It takes over the settings of the configured EA -- the
+    // file config/GEvolutionaryAlgorithm.json and the --ea... options --, so a meta-run is limited and
+    // checkpointed like any EA run, and resumed with --cp_file.
     // clang-format off
     //! [meta.example-main#3]
-    go.registerDefaultAlgorithm(std::make_shared<OA::GMetaEvolutionaryAlgorithm>());
+    std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> ea;
+    oaFactoryStore()->get("ea", ea);
+    go.registerDefaultAlgorithm(std::make_shared<OA::GMetaEvolutionaryAlgorithm>(
+        dynamic_cast<OA::GEvolutionaryAlgorithm const &>(*ea->provide())));
 
     // Perform the actual optimization
     auto const bestIndividual_ptr =

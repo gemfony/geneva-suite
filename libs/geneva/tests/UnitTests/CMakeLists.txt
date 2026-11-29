@@ -59,6 +59,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GSepCmaEvolutionStrategyTests.cpp
 	GTestIndividualsTests.cpp
 	GExternalEvaluatorIndividualTests.cpp
+	GMetaOptimizerTests.cpp
 	GSelfRegistrationTests.cpp
 )
 
@@ -188,6 +189,14 @@ FOREACH(_i RANGE ${_last_shard_index})
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_shard_name} PROPERTIES LABELS "geneva")
 	GEM_TEST_SIZE(${EXECUTABLENAME}-${_shard_name} ${_shard_size})
 	LIST(APPEND GENEVA_STANDARD_TEST_SPECS "${_shard_spec}")
+ENDFOREACH()
+
+# The cases that request a stop, each in a process of its own: a stop request cannot be cleared, so a
+# shard that ran one would stop every later case. Their tags begin with a dot, so no shard selects them.
+FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea)
+	ADD_TEST(NAME ${EXECUTABLENAME}-${_stop_case} COMMAND ${EXECUTABLENAME} "[.${_stop_case}]")
+	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_stop_case} PROPERTIES LABELS "geneva")
+	GEM_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)
 ENDFOREACH()
 
 # The guard that keeps the sharding honest: it fails if any case is selected by no shard or by more

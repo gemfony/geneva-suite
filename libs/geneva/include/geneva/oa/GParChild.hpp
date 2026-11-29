@@ -314,6 +314,11 @@ protected:
      */
     std::shared_ptr<GAdaptionConfigBase> provided_adaption_config_;
 
+    /** @brief This function implements the logic that constitutes evolutionary algorithms;
+     *  protected so that a derived algorithm can wrap it (GMetaEvolutionaryAlgorithm drops an
+     *  interrupted iteration) */
+    std::tuple<double, double> cycleLogic_() override;
+
 private:
     /***************************************************************************/
     // Virtual or overridden private functions
@@ -324,8 +329,6 @@ private:
      *  @return A pointer to a freshly allocated deep copy of this object */
     GOptimizationAlgorithmBase *clone_() const override = 0;
 
-    /** @brief This function implements the logic that constitutes evolutionary algorithms */
-    std::tuple<double, double> cycleLogic_() override;
     /** @brief Calculates the fitness of all required individuals; to be re-implemented in derived classes */
     void evaluatePopulation_() override = 0;
 

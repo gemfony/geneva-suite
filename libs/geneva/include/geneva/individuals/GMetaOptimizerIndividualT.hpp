@@ -52,6 +52,7 @@
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GStopRequest.hpp"
 #include "common/GTemplateClassName.hpp"
 #include "common/record/GCsvSink.hpp"
 #include "common/record/GRecorder.hpp"
@@ -64,6 +65,7 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMonitorStream.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
@@ -130,6 +132,14 @@ const std::string GMETAOPT_DEF_SUBEACONFIG =
  * an optimization algorithm are optimized alongside a given "sub-"individual.
  * The individual is meant for tuning the parameters of Evolutionary Algorithms,
  * but may be used to find better optima as well.
+ *
+ * Its sub-optimizations run in this process. That is the mode for cheap problems: a sub-run of a
+ * parabola with a few iterations takes milliseconds, while starting a Geneva program (its
+ * configuration, the random number producers) takes a large multiple of that, so running each sub-run
+ * as a program of its own would spend nearly all the time on process starts. For a problem whose
+ * sub-runs take seconds or more, GMetaOptimizerProgramIndividual runs the finished program with
+ * generated configuration files instead, and reaches every setting of it. A sub-run that a stop
+ * request cut short is not scored: the evaluation ends with an error (throwSubRunInterrupted()).
  *
  * @tparam ind_type The type of sub-individual whose optimization is being tuned
  */
@@ -421,8 +431,8 @@ public:
      */
     [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
-        cfg->groupInt32(0).flip(1.);                             // n_parents
-        cfg->groupInt32(1).intGauss(0.025, 0.2, 0.001, 0.5, 1.); // n_children
+        cfg->forLabel(OA::ea_tunable::n_parents).flip(1.);
+        cfg->forLabel(OA::ea_tunable::n_children).intGauss(0.025, 0.2, 0.001, 0.5, 1.);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
             cfg->groupDouble(i).gauss(0.025, 0.2, 0.001, 0.5, 1.);
         }
@@ -569,7 +579,9 @@ protected:
             GMETAOPT_DEF_ITERATIONTHRESHOLD // The default value
             ,
             [this](std::uint32_t dit) { this->setIterationThreshold(dit); }
-        ) << "The maximum number of iterations per sub-optimization";
+        ) << "The maximum number of iterations per sub-optimization: an upper bound of the"
+          << '\n'
+          << "max_iteration of the sub-EA's configuration file (0 there: this value)";
 
         gpb.registerFileParameter<metaOptimizationTarget>(
             "meta_optimization_target" // The name of the variable
@@ -655,6 +667,11 @@ protected:
         ea_ptr->setReportIteration(0);
         ea_ptr->optimize();
 
+        // A stop request ends the sub-run after its current iteration: its result is not scored
+        if(Gem::Common::stopRequested()) {
+            OA::throwSubRunInterrupted("GMetaOptimizerIndividualT");
+        }
+
         // Book-keeping from the completed run.
         auto const best_individual = ea_ptr->getBestGlobalIndividual<Genome::GGenome>();
         const std::uint32_t iterations_consumed = ea_ptr->getIteration();
@@ -695,20 +712,17 @@ protected:
 
     /***************************************************************************/
     /**
-     * @brief runOneSubOptimization() setup: configure the sub-EA's stop criteria for the current
-     * meta-optimization target. MINSOLVERCALLS also stops on the quality threshold and disables stalls;
-     * the fitness / multi-criterion targets stop on max-iterations with a lenient stall threshold. Neither
-     * emits a termination reason.
+     * @brief runOneSubOptimization() setup: the sub-EA stops as its configuration file says
+     * (max_iteration, max_stall_iteration, ...), with iteration_threshold as an upper bound of its
+     * max_iteration; MINSOLVERCALLS also stops on the quality threshold. It emits no termination reason.
      */
     void configureSubEAStopCriteria(OA::GEvolutionaryAlgorithm &ea) const {
         ea.setEmitTerminationReason(false);
-        ea.setMaxIteration(iteration_threshold_);
+        if(0 == ea.getMaxIteration() or ea.getMaxIteration() > iteration_threshold_) {
+            ea.setMaxIteration(iteration_threshold_);
+        }
         if(metaOptimizationTarget::MINSOLVERCALLS == mo_target_) {
             ea.setQualityThreshold(fitness_target_, true);
-            ea.setMaxStallIteration(0); // do not stop due to stalls (the EA-config default)
-        }
-        else { // BESTFITNESS / MC_MINSOLVER_BESTFITNESS
-            ea.setMaxStallIteration(50);
         }
     }
 

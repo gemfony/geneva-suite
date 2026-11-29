@@ -1496,6 +1496,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **SIGHUP and SIGUSR1 end a run cleanly** (Slurm: `--signal=USR1@<s>`): after the current
   iteration, with its final checkpoint; SIGTERM still ends it at once. The launcher installs the
   handlers in every process (`common/GStopRequest.hpp`); a program no longer registers one itself.
+- **A meta-run is checkpointed and resumed like any run**: `GMetaEvolutionaryAlgorithm(const
+  GEvolutionaryAlgorithm &)` takes over the settings of a configured EA, and example meta-optimizer
+  builds its meta level from `config/GEvolutionaryAlgorithm.json` and the `--ea...` options. A
+  meta-iteration that a stop request interrupts is dropped as a whole (the checkpoint holds the
+  state before it), and a sub-run cut short is not scored. The in-process umbrella's sub-EA stops
+  as its own configuration file says; `iteration_threshold` only bounds its `max_iteration`.
 - **A malformed JSON checkpoint or archive throws `Gem::Weft::weft_exception`** naming the path
   of the value in the document and the reason (text that is no JSON, a value of the wrong type, a
   missing key, an array of the wrong length, a number out of range, a malformed floating-point or
