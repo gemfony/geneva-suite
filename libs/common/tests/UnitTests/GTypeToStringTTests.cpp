@@ -30,6 +30,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <typeinfo>
@@ -113,6 +114,11 @@ TEST_CASE("templateClassName(): one class_name per instantiation", "[common][typ
     STATIC_CHECK(templateClassName<"Shifted", -305>() == "Shifted<-305>");
     STATIC_CHECK(templateClassName<"Zero", 0U>() == "Zero<0>");
     STATIC_CHECK(templateClassName<"Pair", 2, 30>() == "Pair<2, 30>");
+    STATIC_CHECK(templateClassName<"Flag", true>() == "Flag<1>");
+    STATIC_CHECK(
+        templateClassName<"Lowest", std::numeric_limits<std::int64_t>::min()>() ==
+        "Lowest<-9223372036854775808>"
+    );
     STATIC_CHECK(templateClassName<"Chosen", 4, Gem::Tests::GChoice::SECOND>() == "Chosen<4, 2>");
     STATIC_CHECK(
         templateClassName<"GWrapperT", &Gem::Tests::GNamedArgument::class_name>() ==
