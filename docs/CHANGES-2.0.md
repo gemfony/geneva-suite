@@ -1259,6 +1259,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **weft: `Gem::Weft::version()` returns `std::string_view`** (`weft/GWeft.hpp`), a view of the
   version literal stamped in at build time, valid for the whole run of the program. *Migration*
   (source-breaking where a `std::string` is needed): `std::string{Gem::Weft::version()}`.
+- **dietrich: `Gem::Dietrich::defaultRole(plotKind)` returns `std::string_view`**
+  (`dietrich/plotting/GPlotSpec.hpp`), a view of a literal, valid for the whole run of the
+  program. *Migration* (source-breaking where a `std::string` is initialized from it):
+  `std::string{defaultRole(kind)}`; an assignment to a `std::string` compiles unchanged.
 - **common: the doubling pause of a repeated wait is one type, `GBackoff`**
   (`common/concurrency/GBackoff.hpp`, `Gem::Common::Concurrency`). `GBackoff{min, max}` gives with
   `next()` the pauses min, 2·min, ... up to max, and starts at min again after `reset()`; its

@@ -103,7 +103,7 @@ namespace Gem::Dietrich {
  * @param k The plot kind whose default role is requested
  * @return The default role string (e.g. "xy", "distribution", "function")
  */
-[[nodiscard]] inline std::string defaultRole(plotKind k) {
+[[nodiscard]] inline std::string_view defaultRole(plotKind k) {
     switch(k) {
     case plotKind::graph_2d:
         return "xy";
