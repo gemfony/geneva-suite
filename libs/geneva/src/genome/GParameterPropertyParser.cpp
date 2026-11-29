@@ -39,7 +39,6 @@
 #include <optional>
 #include <ranges>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -63,30 +62,6 @@ constexpr std::size_t GPP_DEF_NSTEPS = 100; // The default number of steps for a
 // step count stands that is not a step count is refused with a message naming it (a
 // progress plot names its variables with setVariableNames()).
 namespace {
-
-/**
- * @brief Splits a string on commas, trimming whitespace from each resulting token.
- *
- * An empty input yields a single empty token; a trailing comma yields a trailing empty token.
- * Gem::Common::splitString() is not used: it drops empty fields, and a spec such as "d(0,,1)" must be
- * refused instead of being read as "d(0,1)". Trimming is common's (the same characters).
- *
- * @param s The string to split (the comma-separated argument list of a spec)
- * @return The list of trimmed tokens between commas, in order
- */
-std::vector<std::string> splitOnComma(const std::string &s) {
-    std::vector<std::string> out;
-    std::string_view const sv{s};
-    std::string_view::size_type start = 0;
-    for(;;) {
-        auto const pos = sv.find(',', start);
-        out.push_back(Gem::Common::trimWhitespace(sv.substr(start, pos - start)));
-        if(pos == std::string_view::npos) {
-            return out;
-        }
-        start = pos + 1;
-    }
-}
 
 /**
  * @brief Aborts parsing by throwing a gem_exception that reports the offending fragment.
@@ -333,7 +308,8 @@ std::vector<std::pair<char, std::string>> GParameterPropertyParser::tokenizeRaw(
  * @param content The fragment's comma-separated content
  */
 void GParameterPropertyParser::applyFragment(char type, std::string const &content) {
-    const std::vector<std::string> tok = splitOnComma(content);
+    // The fields by position, empty ones kept: "d(0,,1)" is refused, not read as "d(0,1)"
+    const std::vector<std::string> tok = Gem::Common::splitFields(content, ",");
 
     if(type == 'd') {
         d_spec_vec_.push_back(makeNumericSpec<double>(tok, content));

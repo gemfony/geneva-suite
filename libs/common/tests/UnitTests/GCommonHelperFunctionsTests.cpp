@@ -301,6 +301,29 @@ TEST_CASE(
     CHECK_THROWS_AS(splitString("a,b", ""), gem_exception);
 }
 
+TEST_CASE(
+    "splitString: drops empty fragments and trims the others",
+    "[common][helper-nonT][split]"
+) {
+    CHECK(splitString(" a ,, b ,", ",") == std::vector<std::string>{"a", "b"});
+}
+
+TEST_CASE(
+    "splitFields: keeps empty fields by their position and trims each field",
+    "[common][helper-nonT][split]"
+) {
+    using fields = std::vector<std::string>;
+    // One row per text: a text of n separators has n + 1 fields
+    CHECK(splitFields("a,b,c", ",") == fields{"a", "b", "c"});
+    CHECK(splitFields(" 0 ,, 1 ", ",") == fields{"0", "", "1"});
+    CHECK(splitFields("a,", ",") == fields{"a", ""});
+    CHECK(splitFields(",a", ",") == fields{"", "a"});
+    CHECK(splitFields("", ",") == fields{""});
+    CHECK(splitFields(",", ",") == fields{"", ""});
+    CHECK(splitFields("a;b", ",") == fields{"a;b"});
+    CHECK_THROWS_AS(splitFields("a,b", ",;"), gem_exception);
+}
+
 TEST_CASE("stringToUIntVec: parses comma-separated unsigned ints", "[common][helper-nonT][split]") {
     auto v = stringToUIntVec("1,2,3,4", ',');
     REQUIRE(v.size() == 4);

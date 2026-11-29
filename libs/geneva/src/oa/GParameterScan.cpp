@@ -30,6 +30,7 @@
 #include "geneva/oa/GParameterScan.hpp"
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp" // evenlySpaced()
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -165,33 +166,18 @@ std::vector<float> fillWithData<float>(std::size_t n_steps, float lower, float u
 
 /******************************************************************************/
 /**
- * @brief Returns a set of double data items spread evenly over the scan interval.
+ * @brief Returns a set of double data items spread evenly over the scan interval (common's
+ * evenlySpaced()).
  *
  * @param n_steps The number of grid points to generate (must be at least 2)
  * @param lower The lower scan boundary (first generated value)
  * @param upper The upper scan boundary (last generated value)
  * @return A vector of n_steps double values evenly spaced over [lower, upper]
+ * @throws gem_exception if n_steps < 2
  */
 template <>
 std::vector<double> fillWithData<double>(std::size_t n_steps, double lower, double upper) {
-    std::vector<double> result;
-
-    // We require at least 2 steps, unless we are in random mode
-    if(n_steps < 2) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Number of requested steps is too low: " << n_steps << '\n'
-        );
-    }
-
-    result.reserve(n_steps);
-    for(std::size_t i = 0; i < n_steps; i++) {
-        result.push_back(
-            lower + ((upper - lower) * static_cast<double>(i) / static_cast<double>(n_steps - 1))
-        );
-    }
-
-    return result;
+    return Gem::Common::evenlySpaced(n_steps, lower, upper);
 }
 
 /******************************************************************************/

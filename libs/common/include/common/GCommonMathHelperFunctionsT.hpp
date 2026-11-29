@@ -36,6 +36,7 @@
 #include <algorithm>
 #include <cmath>
 #include <concepts>
+#include <cstddef>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -794,6 +795,51 @@ fp_type grational_sigmoid(fp_type var, fp_type barrier, fp_type steepness) {
     const auto lbarrier = static_cast<long double>(barrier);
     const auto lsteepness = static_cast<long double>(steepness);
     return static_cast<fp_type>(lbarrier * lvar / (lsteepness + std::abs(lvar)));
+}
+
+/******************************************************************************/
+/**
+ * @brief @p n evenly spaced values from @p lower to @p upper, both ends included: a grid or a scan
+ * over an interval.
+ *
+ * The i-th value is lower + (upper - lower) * i / (n - 1), computed in num_type for a floating-point
+ * type (the last value is @p upper up to rounding). For an integral type it is computed in double
+ * and rounded to the nearest integer, so that neighbouring values of a short interval with many
+ * steps can be equal.
+ *
+ * @tparam num_type The type of the values; an integral type or a floating-point type, not bool
+ * @param n The number of values; at least 2
+ * @param lower The first value
+ * @param upper The last value
+ * @return The n values, from lower to upper
+ * @throws gem_exception if n < 2
+ */
+template <arithmetic num_type>
+    requires (not std::same_as<num_type, bool>)
+std::vector<num_type> evenlySpaced(std::size_t n, num_type lower, num_type upper) {
+    checkThat(
+        n >= 2,
+        "evenly spaced values from a lower to an upper end need at least two values; asked for ",
+        n
+    );
+
+    std::vector<num_type> result;
+    result.reserve(n);
+    for(std::size_t i = 0; i < n; ++i) {
+        if constexpr(std::floating_point<num_type>) {
+            result.push_back(
+                lower + ((upper - lower) * static_cast<num_type>(i) / static_cast<num_type>(n - 1))
+            );
+        }
+        else {
+            // The width in double: upper - lower can leave the range of num_type
+            const double width = static_cast<double>(upper) - static_cast<double>(lower);
+            const double value = static_cast<double>(lower) +
+                                 (width * static_cast<double>(i) / static_cast<double>(n - 1));
+            result.push_back(static_cast<num_type>(std::llround(value)));
+        }
+    }
+    return result;
 }
 
 /******************************************************************************/

@@ -43,6 +43,7 @@
 // boost::filesystem, so the library does not link libboost_filesystem for the one dll::fs::path we
 // use.
 #define BOOST_DLL_USE_STD_FS 1 // NOLINT(cppcoreguidelines-macro-usage): Boost.DLL reads a macro
+#include <boost/dll/runtime_symbol_info.hpp>
 #include <boost/dll/shared_library.hpp>
 
 // Geneva headers go here
@@ -523,6 +524,22 @@ void loadModule(
                 GContributionContext{.path = module_path, .description = described, .index = i}
             );
     }
+}
+
+/******************************************************************************/
+/**
+ * The operating system's answer, through Boost.DLL (see the declaration).
+ */
+std::filesystem::path programDirectory() {
+    return boost::dll::program_location().parent_path();
+}
+
+/******************************************************************************/
+/**
+ * The operating system's answer (dladdr()), through Boost.DLL (see the declaration).
+ */
+std::filesystem::path directoryOf(const void *address_in_library) {
+    return boost::dll::symbol_location_ptr(address_in_library).parent_path();
 }
 
 /******************************************************************************/

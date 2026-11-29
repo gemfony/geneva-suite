@@ -204,6 +204,12 @@ std::vector<std::string> splitString(std::string const &str, const char *sep);
 
 /******************************************************************************/
 /**
+ * @brief Splits a string into its fields between separators, keeping empty fields.
+ */
+std::vector<std::string> splitFields(std::string const &str, const char *sep);
+
+/******************************************************************************/
+/**
  * @brief Splits a string into a vector of unsigned int values, if possible (throws on failure).
  */
 std::vector<unsigned int> stringToUIntVec(std::string const &raw, char sep = ',');

@@ -1330,6 +1330,21 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   As before, the limit of an algorithm counts from the start of `optimize()`, also when a run
   resumes from a checkpoint. A negative `setMaxTime()` of an algorithm now means no limit (it
   ended the run at its first halt check).
+- **common: small types and functions that several libraries wrote for themselves.**
+  `GOnce` (`common/concurrency/GOnce.hpp`, `Gem::Common::Concurrency`): `first()` is true for
+  exactly one call, from any number of threads -- a condition reported the first time only (as a
+  static once per process, as a member once per object). `GScopeExit` (`common/GScopeExit.hpp`):
+  runs a callable when its scope is left, also by an exception, unless `release()` was called; an
+  exception of the callable is logged as a warning, not thrown; move-only. `GClassicStream`
+  (`common/GClassicStream.hpp`): a `std::ostringstream` in the classic locale with the full
+  precision of a double, for text another program reads back. `typeName<T>()`,
+  `typeName(std::type_info)` and `typeName(const char *mangled)` (`common/GTypeToStringT.hpp`): the
+  readable name of a type for a message. `programDirectory()` and `directoryOf(address)`
+  (`common/GModuleLoader.hpp`): the directory of the running program and of the library an address
+  lies in. `splitFields()` (`common/GCommonHelperFunctions.hpp`): `splitString()` with the empty
+  fields kept, by position. `evenlySpaced<T>(n, lower, upper)`
+  (`common/GCommonMathHelperFunctionsT.hpp`): n values from lower to upper, both ends included.
+  All are additions; nothing changes for existing callers.
 - **common: one mutable process-global slot, `GMutableCellT<T>`**
   (`common/concurrency/GMutableCellT.hpp`, `Gem::Common::Concurrency`): `get()`, `set()`,
   `getOrSet(factory)` and `clear()` under one mutex, for a handle that is empty by default (a

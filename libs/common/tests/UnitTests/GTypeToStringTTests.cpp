@@ -31,6 +31,8 @@
 
 #include <cstdint>
 #include <string>
+#include <typeinfo>
+#include <vector>
 
 #include "common/GTypeToStringT.hpp"
 
@@ -55,4 +57,21 @@ TEST_CASE(
     CHECK(GTypeToStringT<std::uint8_t>::value() == "unknown");
     // Pointer / smart-pointer types also fall through.
     CHECK(GTypeToStringT<int *>::value() == "unknown");
+}
+
+namespace Gem::Tests {
+/** @brief A type of the tests, for its readable name */
+struct GNamedType {};
+} // namespace Gem::Tests
+
+TEST_CASE("typeName(): the readable name of a type", "[common][type-to-string]") {
+    CHECK(typeName<int>() == "int");
+    CHECK(typeName<const int &>() == "int"); // as typeid(): no reference, no const
+    CHECK(typeName<Gem::Tests::GNamedType>() == "Gem::Tests::GNamedType");
+    CHECK(typeName<std::vector<int>>().starts_with("std::vector<int"));
+
+    // The same name from the type's std::type_info and from the text type_info::name() gives
+    CHECK(typeName(typeid(Gem::Tests::GNamedType)) == "Gem::Tests::GNamedType");
+    CHECK(typeName(typeid(Gem::Tests::GNamedType).name()) == "Gem::Tests::GNamedType");
+    CHECK(typeName(static_cast<const char *>(nullptr)).empty());
 }
