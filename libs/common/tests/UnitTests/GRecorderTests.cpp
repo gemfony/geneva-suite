@@ -637,6 +637,119 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "GCsvSink::readValues() reads back every value the sink writes in each column type",
+    "[common][record]"
+) {
+    ScratchDirectory const dir("readvalues");
+    using std::chrono::duration_cast;
+    auto const stamp = [](std::chrono::nanoseconds since_epoch) {
+        return GTimeStamp(duration_cast<GTimeStamp::duration>(since_epoch));
+    };
+    using limits_i = std::numeric_limits<std::int64_t>;
+    using limits_u = std::numeric_limits<std::uint64_t>;
+    using limits_d = std::numeric_limits<double>;
+    // Per column type, the values written, the boundaries among them
+    const std::vector<std::pair<columnType, std::vector<GValue>>> table{
+        {columnType::INTEGER,
+         {std::int64_t{0}, std::int64_t{-1}, std::int64_t{42}, limits_i::min(), limits_i::max()}},
+        {columnType::UNSIGNED, {std::uint64_t{0}, std::uint64_t{7}, limits_u::max()}},
+        {columnType::FLOATING,
+         {0.,
+          -0.,
+          -2.5,
+          0.1,
+          1e-300,
+          limits_d::max(),
+          limits_d::infinity(),
+          -limits_d::infinity()}},
+        {columnType::BOOLEAN, {true, false}},
+        {columnType::TEXT,
+         {std::string(""),
+          std::string("plain"),
+          std::string(" space at the ends "),
+          std::string("a, b"),
+          std::string("say \"hi\""),
+          std::string("two\nlines")}},
+        {columnType::TIMESTAMP,
+         {GTimeStamp{},
+          stamp(std::chrono::nanoseconds{1'795'000'000'123'456'789}),
+          stamp(std::chrono::nanoseconds{-86'400'500'000'000}),
+          std::chrono::system_clock::now()}}
+    };
+    for(auto const &[type, values] : table) {
+        const std::string name = "values_" + Gem::Common::enumName(type);
+        const std::vector<GColumn> columns{GColumn{.name = "v", .type = type}};
+        {
+            auto s = recorder().stream(name, columns, withTime::none);
+            for(GValue const &value : values) {
+                s.append(GRow{value});
+            }
+        }
+        auto const rows = GCsvSink::readValues(dir / (name + ".csv"), columns);
+        REQUIRE(rows);
+        REQUIRE(rows->size() == values.size());
+        for(std::size_t i = 0; i < values.size(); ++i) {
+            CAPTURE(name, i);
+            CHECK((*rows)[i] == GRow{values[i]});
+        }
+    }
+
+    // A row of all types at once, and "nan" (which equals nothing)
+    const std::vector<GColumn> all{
+        GColumn{.name = "i", .type = columnType::INTEGER},
+        GColumn{.name = "u", .type = columnType::UNSIGNED},
+        GColumn{.name = "d", .type = columnType::FLOATING},
+        GColumn{.name = "b", .type = columnType::BOOLEAN},
+        GColumn{.name = "t", .type = columnType::TEXT},
+        GColumn{.name = "s", .type = columnType::TIMESTAMP}
+    };
+    const GRow row{
+        std::int64_t{-3},
+        std::uint64_t{3},
+        limits_d::quiet_NaN(),
+        true,
+        std::string("x,\"y\""),
+        GTimeStamp{}
+    };
+    {
+        auto s = recorder().stream("all", all, withTime::none);
+        s.append(row);
+    }
+    auto const rows = GCsvSink::readValues(dir / "all.csv", all);
+    REQUIRE(rows);
+    REQUIRE(rows->size() == 1);
+    CHECK(std::isnan(std::get<double>((*rows)[0][2])));
+    CHECK((*rows)[0][4] == row[4]);
+    CHECK((*rows)[0][5] == row[5]);
+
+    // A field that is no value of its column's type leaves its row out: a word that is no bool, a
+    // negative number in an unsigned column, a number with a remainder
+    {
+        std::ofstream(dir / "edited.csv") << "n,b\n1,true\n2,yes\n-3,false\n4x,true\n5,false\n";
+    }
+    const std::vector<GColumn> edited{
+        GColumn{.name = "n", .type = columnType::UNSIGNED},
+        GColumn{.name = "b", .type = columnType::BOOLEAN}
+    };
+    CHECK(
+        GCsvSink::readValues(dir / "edited.csv", edited) ==
+        std::vector<GRow>{{std::uint64_t{1}, true}, {std::uint64_t{5}, false}}
+    );
+    CHECK_FALSE(GCsvSink::readValues(dir / "missing.csv", edited));
+}
+
+TEST_CASE("asNumber() gives a value of each column type as a number", "[common][record]") {
+    CHECK(asNumber(GValue(std::int64_t{-3})) == -3.);
+    CHECK(asNumber(GValue(std::uint64_t{7})) == 7.);
+    CHECK(asNumber(GValue(-2.5)) == -2.5);
+    CHECK(asNumber(GValue(true)) == 1.);
+    CHECK(asNumber(GValue(false)) == 0.);
+    CHECK(asNumber(GValue(std::string("12"))) == 0.);
+    CHECK(asNumber(GValue(GTimeStamp{} + std::chrono::milliseconds{1500})) == 1.5);
+    CHECK(asNumber(GValue(GTimeStamp{} - std::chrono::seconds{2})) == -2.);
+}
+
+TEST_CASE(
     "a stream whose sink fails to open takes no further row and closes only the sinks it opened",
     "[common][record]"
 ) {

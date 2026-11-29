@@ -1430,6 +1430,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`GBaseConsumerT::recordEndOfRun()`, `endOfRunFigures()`): a networked consumer its connected
   clients, if it can tell, and its requeued items, dropped, foreign and dropped late returns and
   empty checkouts. A local consumer counts nothing and writes no report.
+- **A recorded CSV file reads back as values.** `GCsvSink::readValues(file, columns)` returns the
+  rows of a file the sink wrote as `GRow`s of the values that were written (the inverse of the
+  writer, so the words of a bool and the format of a time stamp are stated once); a row with a
+  field that is no value of its column's type is left out. `asNumber(GValue)` gives a value as a
+  number: a bool as 1 or 0, a text as 0, a time stamp as the seconds since the epoch. The plot
+  sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
 
 ---
 

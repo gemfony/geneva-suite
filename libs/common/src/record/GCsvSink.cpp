@@ -31,6 +31,8 @@
 
 // Standard header files go here
 #include <algorithm>
+#include <chrono>
+#include <cstdint>
 #include <format>
 #include <fstream>
 #include <istream>
@@ -45,6 +47,15 @@
 namespace Gem::Common::Record {
 
 namespace {
+
+/** @brief The words of a bool in a field */
+constexpr std::string_view TRUE_WORD = "true";
+constexpr std::string_view FALSE_WORD = "false";
+/** @brief A time stamp in a field, as std::format writes it: ISO 8601, in UTC */
+constexpr std::string_view TIME_STAMP_FIELD = "{:%FT%TZ}";
+/** @brief The same format as std::chrono::parse reads it: TIME_STAMP_FIELD without its braces */
+constexpr std::string_view TIME_STAMP_FORMAT =
+    TIME_STAMP_FIELD.substr(2, TIME_STAMP_FIELD.size() - 3);
 
 /******************************************************************************/
 /**
@@ -135,6 +146,41 @@ std::vector<std::string> fieldsOf(std::string_view line) {
     return fields;
 }
 
+/******************************************************************************/
+/**
+ * @brief The value of a field, read as GCsvSink::writeRow_() writes a value of its column type
+ * @param field The field (fieldsOf())
+ * @param type The type of its column
+ * @return The value; none if the field is no value of that type
+ */
+std::optional<GValue> valueOf(std::string const &field, columnType type) {
+    switch(type) {
+    case columnType::INTEGER:
+        return parseWhole<std::int64_t>(field);
+    case columnType::UNSIGNED:
+        return parseWhole<std::uint64_t>(field);
+    case columnType::FLOATING:
+        return parseWhole<double>(field);
+    case columnType::BOOLEAN:
+        if(field == TRUE_WORD || field == FALSE_WORD) {
+            return GValue(std::in_place_index<3>, field == TRUE_WORD);
+        }
+        return std::nullopt;
+    case columnType::TEXT:
+        return GValue(std::in_place_index<4>, field);
+    case columnType::TIMESTAMP: {
+        std::istringstream in(field);
+        GTimeStamp stamp;
+        in >> std::chrono::parse(std::string(TIME_STAMP_FORMAT), stamp);
+        if(in.fail() || in.peek() != std::istringstream::traits_type::eof()) {
+            return std::nullopt;
+        }
+        return GValue(std::in_place_index<5>, stamp);
+    }
+    }
+    return std::nullopt;
+}
+
 } /* namespace */
 
 /******************************************************************************/
@@ -163,6 +209,39 @@ GCsvSink::readRows(std::filesystem::path const &file, std::vector<GColumn> const
         }
     }
     return rows;
+}
+
+/******************************************************************************/
+/**
+ * The rows of a CSV file that a GCsvSink wrote for the given columns, as values of their types:
+ * the inverse of writeRow_(). The rows are those of readRows(); a row with a field that is no
+ * value of its column's type (a file edited by hand) is left out.
+ *
+ * @param file The file
+ * @param columns The columns of the stream
+ * @return The values of each row, in column order; none if there is no such file
+ */
+std::optional<std::vector<GRow>>
+GCsvSink::readValues(std::filesystem::path const &file, std::vector<GColumn> const &columns) {
+    const auto rows = readRows(file, columns);
+    if(not rows) {
+        return std::nullopt;
+    }
+    std::vector<GRow> values;
+    for(auto const &fields : *rows) {
+        GRow row;
+        for(std::size_t i = 0; i < columns.size(); ++i) {
+            auto value = valueOf(fields[i], columns[i].type);
+            if(not value) {
+                break;
+            }
+            row.push_back(std::move(*value));
+        }
+        if(row.size() == columns.size()) {
+            values.push_back(std::move(row));
+        }
+    }
+    return values;
 }
 
 /******************************************************************************/
@@ -203,13 +282,13 @@ void GCsvSink::writeRow_(std::ostream &out, GRow const &row) {
             [&line](auto const &value) {
                 using V = std::remove_cvref_t<decltype(value)>;
                 if constexpr(std::is_same_v<V, bool>) {
-                    line += value ? "true" : "false";
+                    line += value ? TRUE_WORD : FALSE_WORD;
                 }
                 else if constexpr(std::is_same_v<V, std::string>) {
                     line += csvField(value);
                 }
                 else if constexpr(std::is_same_v<V, GTimeStamp>) {
-                    line += std::format("{:%FT%TZ}", value);
+                    line += std::format(TIME_STAMP_FIELD, value);
                 }
                 else { // the integers and double: the shortest form that reads back unchanged
                     line += std::format("{}", value);

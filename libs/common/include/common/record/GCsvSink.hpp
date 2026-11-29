@@ -44,6 +44,7 @@
 
 // Geneva header files go here
 #include "common/record/GFileSink.hpp"
+#include "common/record/GRecordTypes.hpp"
 
 namespace Gem::Common::Record {
 
@@ -56,13 +57,17 @@ namespace Gem::Common::Record {
  * ("2026-11-21T22:15:03.123456789Z"). A text, and a column name, is enclosed in double quotes when
  * it holds a comma, a double quote (written twice), a line break, or space at its start or end;
  * a row with a line break in a text spans several lines of the file, and is read back, cut back
- * on a resume and returned by readRows() as one row. The default sink of a stream.
+ * on a resume and returned by readRows() as one row; readValues() reads the rows back as the values
+ * that were written. The default sink of a stream.
  */
 class GCsvSink final : public GFileSink {
 public:
     /** @brief The rows of a CSV file written for the given columns, as the text of their fields */
     [[nodiscard]] static std::optional<std::vector<std::vector<std::string>>>
     readRows(std::filesystem::path const &file, std::vector<GColumn> const &columns);
+    /** @brief The rows of a CSV file written for the given columns, as the values that were written */
+    [[nodiscard]] static std::optional<std::vector<GRow>>
+    readValues(std::filesystem::path const &file, std::vector<GColumn> const &columns);
 
 protected:
     /** @brief The extension */

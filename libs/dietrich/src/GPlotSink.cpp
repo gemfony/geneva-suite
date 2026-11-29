@@ -31,18 +31,13 @@
 
 // Standard header files go here
 #include <algorithm>
-#include <chrono>
 #include <optional>
 #include <set>
-#include <sstream>
 #include <string>
-#include <type_traits>
 #include <utility>
-#include <variant>
 
 // Geneva header files go here
-#include "common/GCommonHelperFunctions.hpp"  // backupExistingFile()
-#include "common/GCommonHelperFunctionsT.hpp" // parseWhole()
+#include "common/GCommonHelperFunctions.hpp" // backupExistingFile()
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/record/GCsvSink.hpp"
@@ -50,36 +45,12 @@
 
 namespace Gem::Dietrich {
 
+using Gem::Common::Record::asNumber;
 using Gem::Common::Record::columnType;
 using Gem::Common::Record::GRow;
 using Gem::Common::Record::GStreamInfo;
-using Gem::Common::Record::GTimeStamp;
 
 namespace {
-
-/******************************************************************************/
-/**
- * @brief A value of a row as a number of the plot
- * @param value The value; not a text (refused when the stream opens)
- * @return The number
- */
-double plotted(Gem::Common::Record::GValue const &value) {
-    return std::visit(
-        [](auto const &v) -> double {
-            using V = std::remove_cvref_t<decltype(v)>;
-            if constexpr(std::is_same_v<V, std::string>) {
-                return 0.;
-            }
-            else if constexpr(std::is_same_v<V, GTimeStamp>) {
-                return std::chrono::duration<double>(v.time_since_epoch()).count();
-            }
-            else {
-                return static_cast<double>(v);
-            }
-        },
-        value
-    );
-}
 
 /******************************************************************************/
 /**
@@ -96,36 +67,6 @@ std::size_t distinctValues(std::vector<std::vector<double>> const &rows, std::si
         }
     }
     return std::max<std::size_t>(values.size(), 1);
-}
-
-/******************************************************************************/
-/**
- * @brief The value of a field of a CSV row as a number of the plot, read as GCsvSink writes it
- * @param text The field
- * @param type The type of its column
- * @return The number; none if the field cannot be read (text cannot be plotted)
- */
-std::optional<double> numberOf(std::string const &text, columnType type) {
-    switch(type) {
-    case columnType::BOOLEAN:
-        if(text == "true" || text == "false") {
-            return text == "true" ? 1. : 0.;
-        }
-        return std::nullopt;
-    case columnType::TIMESTAMP: {
-        std::istringstream in(text);
-        std::chrono::sys_time<std::chrono::nanoseconds> stamp;
-        in >> std::chrono::parse("%FT%TZ", stamp);
-        if(in.fail()) {
-            return std::nullopt;
-        }
-        return std::chrono::duration<double>(stamp.time_since_epoch()).count();
-    }
-    case columnType::TEXT:
-        return std::nullopt;
-    default:
-        return Gem::Common::parseWhole<double>(text);
-    }
 }
 
 } /* namespace */
@@ -201,7 +142,7 @@ void GPlotSink::open(GStreamInfo const &info) {
  * @param info The stream
  */
 void GPlotSink::plotEarlierRows_(GStreamInfo const &info) {
-    const auto rows = Gem::Common::Record::GCsvSink::readRows(info.csvFile, info.columns);
+    const auto rows = Gem::Common::Record::GCsvSink::readValues(info.csvFile, info.columns);
     if(not rows) {
         return;
     }
@@ -211,28 +152,11 @@ void GPlotSink::plotEarlierRows_(GStreamInfo const &info) {
             std::ranges::find(info.columns, info.resumeColumn, &Gem::Common::Record::GColumn::name);
         resume_column = static_cast<std::size_t>(it - info.columns.begin());
     }
-    std::vector<double> values;
-    for(auto const &fields : *rows) {
-        if(resume_column) {
-            const auto value = numberOf(fields[*resume_column], info.columns[*resume_column].type);
-            if(not value || *value > info.resumeAfter) {
-                continue;
-            }
+    for(auto const &row : *rows) {
+        if(resume_column && asNumber(row[*resume_column]) > info.resumeAfter) {
+            continue;
         }
-        for(std::size_t id = 0; id < feeds_.size(); ++id) {
-            if(feeds_[id].empty()) {
-                continue;
-            }
-            values.clear();
-            for(std::size_t const column : feeds_[id]) {
-                if(const auto value = numberOf(fields[column], info.columns[column].type)) {
-                    values.push_back(*value);
-                }
-            }
-            if(values.size() == feeds_[id].size()) {
-                log_.append(id, values);
-            }
-        }
+        GPlotSink::write(std::span<GRow const>(&row, 1));
     }
 }
 
@@ -251,7 +175,7 @@ void GPlotSink::write(std::span<GRow const> rows) {
             }
             values.clear();
             for(std::size_t const column : feeds_[id]) {
-                values.push_back(plotted(row.at(column)));
+                values.push_back(asNumber(row.at(column)));
             }
             log_.append(id, values);
         }
