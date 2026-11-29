@@ -577,10 +577,11 @@ protected:
             GMETAOPT_DEF_MOTARGET // The default value
             ,
             [this](metaOptimizationTarget mot) { this->setMetaOptimizationTarget(mot); }
-        ) << "The target for the meta-optimization: best fitness (0),"
+        ) << "The target for the meta-optimization, one of these names:"
           << '\n'
-          << "minimum number of solver calls (1), multi-criterion with best fitness" << '\n'
-          << "and smallest number of solver calls as target (2);";
+          << "best fitness" << '\n'
+          << "minimum number of solver calls" << '\n'
+          << "multi-criterion target with best fitness, minimum number of solver calls";
 
         gpb.registerFileParameter<std::string>(
             "sub_ea_config" // The name of the variable

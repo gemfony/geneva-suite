@@ -29,7 +29,7 @@
 
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 //! [weft-register-archivable#1]
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
+#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 //! [weft-register-archivable#1]
 
 #include "common/GChecks.hpp"
