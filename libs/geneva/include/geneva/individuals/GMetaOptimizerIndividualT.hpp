@@ -52,6 +52,7 @@
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GTemplateClassName.hpp"
 #include "common/record/GCsvSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
@@ -153,8 +154,9 @@ class GMetaOptimizerIndividualT // NOLINT(cppcoreguidelines-special-member-funct
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
-    static constexpr std::string_view class_name = "GMetaOptimizerIndividualT<ind_type>";
+    /** @brief The class name, one per instantiation: also the tag in checkpoints and on the network. */
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"GMetaOptimizerIndividualT", &ind_type::class_name>();
     /***************************************************************************/
     /**
      * The default constructor.

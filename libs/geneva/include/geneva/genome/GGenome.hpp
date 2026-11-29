@@ -1198,7 +1198,7 @@ public:
             " were asked for"
         );
         std::array<par_type, N> out{};
-        std::ranges::copy(values, out.begin());
+        std::ranges::copy_n(values.begin(), N, out.begin()); // N, as checked: no bound to deduce
         return out;
     }
 

@@ -36,6 +36,7 @@
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
+#include "common/GTypeToStringT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -44,6 +45,7 @@
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "weft/GPolymorphicRegistry.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -52,6 +54,8 @@
 #include <memory>
 #include <ranges>
 #include <string>
+#include <typeindex>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -548,7 +552,33 @@ std::uint32_t GOptimizer::prepareInitialPopulation(std::uint32_t offset) {
     }
 
     this->fillPopulationFromContentCreator();
+    this->checkIndividualRegistered();
     return offset;
+}
+
+/******************************************************************************/
+/**
+ * @brief Throws if the class of the first individual is not registered for checkpoints and the
+ * network.
+ *
+ * Without the registration a run on threads works, and the first checkpoint or the first
+ * individual sent to another process fails. The check makes that visible at the start of every
+ * run, with the line that is missing.
+ */
+void GOptimizer::checkIndividualRegistered() const {
+    std::type_index const type{typeid(*this->front())};
+    if(not Gem::Weft::GPolymorphicRegistry<Genome::GGenome>::registered(type)) {
+        std::string const name = Gem::Common::typeName(typeid(*this->front()));
+        throw Gem::Common::gem_exception(
+            Gem::Common::g_error_streamer()
+            << "The individual's class " << name
+            << " is not registered for checkpoints and the network." << '\n'
+            << "Derive it from Genome::GGenomeT<" << name << "> with a class_name of its own,"
+            << '\n'
+            << "or write GEM_REGISTER_ARCHIVABLE(" << name
+            << ") at namespace scope in one of its source files." << '\n'
+        );
+    }
 }
 
 /******************************************************************************/

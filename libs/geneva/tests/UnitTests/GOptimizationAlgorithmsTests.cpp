@@ -123,6 +123,9 @@ class SphereOA : public Genome::GGenomeT<SphereOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    /** @brief Its own name: GOptimizer runs it, so it is registered for checkpoints and the network */
+    static constexpr std::string_view class_name = "SphereOA";
+
 public:
     SphereOA() {
         Genome::GGenomeBuilder b;
@@ -148,6 +151,25 @@ protected:
         }
         return {s};
     }
+};
+
+/******************************************************************************/
+/**
+ * SphereOA as a class of its own that is not registered for checkpoints and the network: it derives
+ * from SphereOA, not from GGenomeT, and has no registration line.
+ */
+class UnregisteredSphereOA final
+  : public Gem::Common::GReflectiveInterfaceT<UnregisteredSphereOA, SphereOA> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    /** @brief No members of its own @return An empty tuple */
+    template <typename self_type>
+    auto localMembers_(this self_type & /* self */) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "UnregisteredSphereOA";
 };
 
 /******************************************************************************/
@@ -783,7 +805,7 @@ TEST_CASE(
     fs::remove_all(cp_dir);
 
     OA::GEvolutionaryAlgorithm ea;
-    ea.push_back(SphereOA().clone()); // SphereOA is not registered for archives
+    ea.push_back(UnregisteredSphereOA().clone()); // not registered for archives
     ea.setPopulationSizes(6, 2);
     ea.setMaxIteration(2);
     ea.setReportIteration(0);
@@ -793,7 +815,7 @@ TEST_CASE(
     CHECK_THROWS_WITH(
         ea.optimize(),
         Catch::Matchers::ContainsSubstring("GEM_REGISTER_ARCHIVABLE") &&
-            Catch::Matchers::ContainsSubstring("SphereOA")
+            Catch::Matchers::ContainsSubstring("UnregisteredSphereOA")
     );
     CHECK(not fs::exists(cp_dir)); // refused before the first checkpoint
     CHECK(ea.getIteration() == 0);

@@ -32,10 +32,16 @@
 // Global checks, defines and includes needed for all of Geneva
 #include "common/GGlobalDefines.hpp"
 
+// Standard header files go here
+#include <exception>
+#include <iostream>
+#include <string_view>
+
 // Boost header files go here
 
 // Geneva headers go here
 #include "geneva/genome/GGenome.hpp"
+#include "weft/GArchivePolymorphic.hpp"
 
 namespace Gem::Geneva::Genome {
 
@@ -46,7 +52,13 @@ namespace Gem::Geneva::Genome {
  * The sole CRTP base a concrete flat individual derives. It is a thin adaptor over the GReflectiveInterfaceT
  * mixin (with GGenome as the parent, so the generated clone_ returns the hierarchy root): clone_, name_,
  * load_, compare_ and serialize are all GENERATED, so a minimal flat individual is just a constructor that
- * builds its genome, an evaluate(), the opt-in flat tag, and one GEM_REGISTER_ARCHIVABLE(derived_type).
+ * builds its genome, an evaluate(), the opt-in flat tag and a class_name of its own.
+ *
+ * GGenomeT registers derived_type for checkpoints and the network under its class_name, during the
+ * static initialization of the program (or of a module, when it is loaded): no registration line is
+ * written. The class_name is therefore unique among the problem classes of a program; a class template
+ * builds one per instantiation with Gem::Common::templateClassName(). A second class with the same
+ * class_name ends the program at start-up, naming both classes.
  *
  * Because GGenome holds all genome state generically, a genome-only individual adds no members of its own.
  * It opts into GGenomeT's generated empty member list by declaring the marker
@@ -64,15 +76,9 @@ namespace Gem::Geneva::Genome {
  *           b.addDouble(0., -10., 10.); // structure only; the adaptor lives on the OA-owned config
  *           this->setGenome(b.build());
  *       }
+ *       static constexpr std::string_view class_name = "MyIndividual";
  *       std::vector<double> evaluate() override { ... }
  *   };
- * @endcode
- * plus, at file scope in the individual's own .cpp (never in a header: the macro's stringized argument
- * IS the wire/checkpoint tag, so it must be spelled fully qualified and emitted in exactly one
- * translation unit):
- * @code
- *   #include "weft/GArchivePolymorphic.hpp"
- *   GEM_REGISTER_ARCHIVABLE(Gem::Geneva::MyIndividual)
  * @endcode
  *
  * Usage (with extra state): declare localMembers_() listing the extra members (do NOT declare the marker),
@@ -114,6 +120,61 @@ class GGenomeT : public Gem::Common::GReflectiveInterfaceT<derived_type, GGenome
 public:
     /** @brief Inherit the GGenome constructors (default + n-fitness-criteria). */
     using Gem::Common::GReflectiveInterfaceT<derived_type, GGenome>::GReflectiveInterfaceT;
+
+    GGenomeT() = default;
+    GGenomeT(GGenomeT const &) = default;
+    GGenomeT(GGenomeT &&) = default;
+    GGenomeT &operator=(GGenomeT const &) = default;
+    GGenomeT &operator=(GGenomeT &&) = default;
+
+    /**
+     * @brief The destructor. Every concrete derived_type instantiates it, and through it the
+     * registration of derived_type for checkpoints and the network (archive_registration_).
+     */
+    ~GGenomeT() override {
+        static_cast<void>(archive_registration_);
+    }
+
+    /**
+     * @brief The tag under which derived_type travels in checkpoints and over the network: its
+     * class_name, if it declares one of its own, else empty (it is then not registered here).
+     * @return The tag, or an empty string
+     */
+    static constexpr std::string_view archiveTag() {
+        if constexpr(&derived_type::class_name != &GGenome::class_name) {
+            return derived_type::class_name;
+        }
+        else {
+            return {};
+        }
+    }
+
+private:
+    /**
+     * @brief Registers derived_type for checkpoints and the network under archiveTag(). It runs
+     * during the static initialization of the program, or of a module when it is loaded. A
+     * second class with the same class_name ends the program there (std::terminate), after a
+     * message on std::cerr that names both classes; nothing can catch a failure at that time.
+     * @return true
+     */
+    static bool registerForArchives_() noexcept {
+        if constexpr(!archiveTag().empty()) {
+            try {
+                Gem::Weft::register_archivable<derived_type>(archiveTag());
+            }
+            catch(std::exception const &e) {
+                std::cerr << e.what()
+                          << "A class derived from GGenomeT travels under its class_name \""
+                          << archiveTag() << "\": give one of the two classes another class_name."
+                          << std::endl;
+                std::terminate();
+            }
+        }
+        return true;
+    }
+
+    /** @brief Set once, by the registration of derived_type for checkpoints and the network */
+    static inline bool const archive_registration_ = registerForArchives_();
 };
 
 /******************************************************************************/

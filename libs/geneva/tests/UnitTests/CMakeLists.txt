@@ -58,6 +58,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GSepCmaEvolutionStrategyTests.cpp
 	GTestIndividualsTests.cpp
 	GExternalEvaluatorIndividualTests.cpp
+	GSelfRegistrationTests.cpp
 )
 
 ADD_EXECUTABLE(${EXECUTABLENAME}
@@ -233,6 +234,20 @@ ADD_TEST(NAME GFailedEvaluation_ea-parent_ends
 SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva"
 		PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted")
 GEM_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
+
+#
+# Two problem classes with one class_name: the program ends during its static initialization with a
+# message naming both classes. The program ends through std::terminate, which ctest would count as a
+# failure of its own, so it runs under a shell that keeps its output and drops the signal; the
+# expression alone decides.
+#
+ADD_EXECUTABLE(GDuplicateClassNameExerciser GDuplicateClassNameExerciser.cpp)
+TARGET_LINK_LIBRARIES(GDuplicateClassNameExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
+ADD_TEST(NAME GDuplicateClassNameRefused
+		COMMAND sh -c "\"$0\" 2>&1 || true" $<TARGET_FILE:GDuplicateClassNameExerciser>)
+SET_TESTS_PROPERTIES(GDuplicateClassNameRefused PROPERTIES LABELS "geneva"
+		PASS_REGULAR_EXPRESSION "First::GTwinProblem and [^ ]*Second::GTwinProblem are both registered under the tag \"GTwinProblem\".*give one of the two classes another class_name")
+GEM_TEST_SIZE(GDuplicateClassNameRefused S)
 
 #
 # Take care of other particularities of this test

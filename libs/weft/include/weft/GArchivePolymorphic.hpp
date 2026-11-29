@@ -457,15 +457,41 @@ inline void verifyArchiveRegistrations() {
 
 } // namespace Gem::Weft
 
+namespace Gem::Weft::Detail {
+
+/**
+ * @brief The tag @ref GEM_REGISTER_ARCHIVABLE registers a type under: the type's own tag if it
+ * names one (a static @c archiveTag() that returns a non-empty string; such a type registers
+ * itself, and the line is then harmless), else the type as the macro's argument spells it.
+ * @tparam T The concrete type
+ * @param spelled The macro's argument, stringized
+ * @return The tag
+ */
+template <typename T>
+constexpr std::string_view macroTag(std::string_view spelled) {
+    if constexpr(requires { T::archiveTag(); }) {
+        if(!T::archiveTag().empty()) {
+            return T::archiveTag();
+        }
+    }
+    return spelled;
+}
+
+} // namespace Gem::Weft::Detail
+
 /**
  * @brief Registers a concrete polymorphic type for identity + @c GArchive
  * dispatch (see @ref Gem::Weft::register_archivable). Place exactly
  * one at namespace scope in a single translation unit per type. Variadic so a
  * template instantiation with comma-separated arguments passes through intact.
+ * The tag is the type as spelled here, unless the type names its own tag
+ * (@ref Gem::Weft::Detail::macroTag).
  * @param ... The fully-qualified concrete type.
  */
 #define GEM_REGISTER_ARCHIVABLE(...)                                                               \
     namespace {                                                                                    \
     const bool GEM_REGISTRY_CAT(gem_archivable_tag_, __COUNTER__) =                                \
-        ::Gem::Weft::register_archivable<__VA_ARGS__>(#__VA_ARGS__);                               \
+        ::Gem::Weft::register_archivable<__VA_ARGS__>(                                             \
+            ::Gem::Weft::Detail::macroTag<__VA_ARGS__>(#__VA_ARGS__)                               \
+        );                                                                                         \
     }
