@@ -67,22 +67,9 @@ int main(int argc, char **argv) {
         );
 
         // Add a content creator so GOptimizer can generate its own individuals, if necessary^
+        // The adapting algorithms (EA / SA) take the Gauss / bi-Gauss adaptor the factory authors for the
+        // active variables by themselves (fixed variables stay un-adapted).
         go.registerContentCreator(geei_ptr);
-
-        // The genome carries only structure; the configured Gauss / bi-Gauss adaptor for the active variables
-        // lives on an OA-owned config the factory authors (fixed variables stay un-adapted). Register it for
-        // the adapting algorithms (EA / SA) so GOptimizer hands it over before they run.
-        //
-        // Skipped in --update-configs mode: building the sample constructs an individual whose genome is
-        // defined by the external evaluator program (queried at construction), which is irrelevant to a
-        // configuration refresh and absent when the configs are materialized. GOptimizer still
-        // refreshes the individual's config via the content creator registered above.
-        if(not Gem::Common::GParserBuilder::updateInPlace()) {
-            auto sample = geei_ptr->get_as<Individuals::GExternalEvaluatorIndividual>();
-            auto cfg = geei_ptr->getAdaptionConfig(*sample);
-            go.registerAdaptionConfig("ea", cfg);
-            go.registerAdaptionConfig("sa", cfg);
-        }
 
         // Add a default optimization algorithm to the GOptimizer object
         go.registerDefaultAlgorithm("ea");

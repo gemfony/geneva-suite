@@ -121,18 +121,9 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
 
     //---------------------------------------------------------------------------
 
-    // Add a content creator so GOptimizer can generate its own individuals, if necessary
+    // Add a content creator so GOptimizer can generate its own individuals, if necessary; the adapting
+    // algorithms (EA / SA) take the adaption configuration the factory authors from it
     go.registerContentCreator(gfi_ptr);
-
-    // The genome carries only structure; the configured adaptor lives on an OA-owned config the factory
-    // authors. Register it for the adapting algorithms (EA / SA) so GOptimizer hands it over before
-    // they run.
-    {
-        auto sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
-        auto cfg = gfi_ptr->getAdaptionConfig(*sample);
-        go.registerAdaptionConfig("ea", cfg);
-        go.registerAdaptionConfig("sa", cfg);
-    }
 
     // Add a default optimization algorithm to the GOptimizer object. This is optional.
     // Indeed "ea" is the default setting anyway. However, if you do not like it, you

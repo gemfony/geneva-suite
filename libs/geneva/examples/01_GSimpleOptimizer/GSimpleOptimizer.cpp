@@ -62,14 +62,13 @@ int main(int argc, char **argv) {
         go.registerContentCreator(gfi_ptr);
 
         // The genome carries only structure; the configured adaptor lives on an OA-owned config
-        // the factory authors. Register it for the adapting algorithms (EA / SA) so GOptimizer
-        // hands it over before they run.
+        // the factory authors. GOptimizer would take it from the content creator by itself; it is
+        // registered here to show where a configuration of the program's own goes -- one call for
+        // every adapting algorithm (EA / SA), or registerAdaptionConfig("ea", cfg) for one of them.
         {
             //! [adaptors-goptimizer-register]
-            auto sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
-            auto cfg = gfi_ptr->getAdaptionConfig(*sample);
-            go.registerAdaptionConfig("ea", cfg);
-            go.registerAdaptionConfig("sa", cfg);
+            auto const sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
+            go.registerAdaptionConfig(gfi_ptr->getAdaptionConfig(*sample));
             //! [adaptors-goptimizer-register]
         }
 

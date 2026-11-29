@@ -176,9 +176,16 @@ public:
     }
 
     /** @brief Hands this mu/lambda algorithm an OA-owned adaption config to use. When set,
-     *  adjustPopulation_() adopts it (after validating it matches the population's genome) instead of
-     *  deriving a default from the genome layout. Transient run scratch -- NOT serialized. */
+     *  adjustPopulation_() adopts it (after validating it matches the population's genome and gives
+     *  every active group an adaptor) instead of deriving the default from the genome. Transient run
+     *  scratch -- NOT serialized. */
     void setAdaptionConfig(std::shared_ptr<GAdaptionConfigBase> config) override;
+
+    /** @brief Whether an adaption config was given with setAdaptionConfig()
+     *  @return true if one was given (it is then adopted in place of the derived default) */
+    [[nodiscard]] bool hasAdaptionConfig() const override {
+        return provided_adaption_config_ != nullptr;
+    }
 
     /** @brief The OA-owned adaption config adopted at the start of a run, for telemetry.
      *  @return A shared_ptr to the adaption configuration currently in effect */

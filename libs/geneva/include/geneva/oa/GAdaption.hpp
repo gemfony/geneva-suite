@@ -477,48 +477,65 @@ std::shared_ptr<config_type> makeAdaptionConfig(const Detail::GGenome &genome) {
 
 /******************************************************************************/
 /**
+ * @brief The numbers of the adaptors defaultAdaptionConfig() attaches. The defaults are the library
+ * defaults of GOptimizationEnums.hpp; a caller with a recipe of its own (the post-optimizer) passes
+ * other numbers. A sigma is a fraction of its parameter's range (the normalized coordinate of a
+ * floating-point parameter, the integer range of an int32 one), so one number suits every group
+ * whatever its bounds.
+ */
+struct AdaptionDefaults {
+    double sigma = DEFAULTSIGMA;             ///< start sigma of the Gauss adaptors
+    double sigma_sigma = DEFAULTSIGMASIGMA;  ///< strength of sigma's self-adaption
+    double min_sigma = DEFAULTMINSIGMA;      ///< lower bound of sigma
+    double max_sigma = DEFAULTMAXSIGMA;      ///< upper bound of sigma
+    double ad_prob = DEFAULTADPROB;          ///< probability that a Gauss adaptor changes one value
+    double flip_ad_prob = DEFAULTFLIPADPROB; ///< probability that a flip adaptor flips one value
+};
+
+/******************************************************************************/
+/**
  * @brief The adaption configuration an adapting algorithm derives from a genome when it was given
  * none: a Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group
- * and a flip adaptor on every bool group, each with the library defaults of GOptimizationEnums.hpp
- * (DEFAULTSIGMA and its neighbours, DEFAULTFLIPADPROB). A sigma is a fraction of its parameter's
- * range (the normalized coordinate of a floating-point parameter, the integer range of an int32
- * one), so one number suits every group whatever its bounds. A group the genome marks
- * adaptionMode::NEVER keeps its mark and is not adapted.
+ * and a flip adaptor on every bool group, each with the given numbers. A group the genome marks
+ * adaptionMode::NEVER keeps its mark and is not adapted. This is the one recipe of a configuration
+ * derived from the genome alone.
  *
  * @param genome The genome whose groups the configuration describes
+ * @param numbers The numbers of the adaptors (the library defaults unless given)
  * @return A configuration with an adaptor on every group
  */
-inline std::shared_ptr<GAdaptionConfigBase> defaultAdaptionConfig(const Detail::GGenome &genome) {
+inline std::shared_ptr<GAdaptionConfigBase>
+defaultAdaptionConfig(const Detail::GGenome &genome, const AdaptionDefaults &numbers = {}) {
     auto cfg = makeAdaptionConfig<GAdaptionConfigBase>(genome);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
         cfg->groupDouble(i).gauss(
-            DEFAULTSIGMA,
-            DEFAULTSIGMASIGMA,
-            DEFAULTMINSIGMA,
-            DEFAULTMAXSIGMA,
-            DEFAULTADPROB
+            numbers.sigma,
+            numbers.sigma_sigma,
+            numbers.min_sigma,
+            numbers.max_sigma,
+            numbers.ad_prob
         );
     }
     for(std::size_t i = 0; i < cfg->floatGroups().size(); ++i) {
         cfg->groupFloat(i).gauss(
-            static_cast<float>(DEFAULTSIGMA),
-            static_cast<float>(DEFAULTSIGMASIGMA),
-            static_cast<float>(DEFAULTMINSIGMA),
-            static_cast<float>(DEFAULTMAXSIGMA),
-            static_cast<float>(DEFAULTADPROB)
+            static_cast<float>(numbers.sigma),
+            static_cast<float>(numbers.sigma_sigma),
+            static_cast<float>(numbers.min_sigma),
+            static_cast<float>(numbers.max_sigma),
+            static_cast<float>(numbers.ad_prob)
         );
     }
     for(std::size_t i = 0; i < cfg->int32Groups().size(); ++i) {
         cfg->groupInt32(i).intGauss(
-            DEFAULTSIGMA,
-            DEFAULTSIGMASIGMA,
-            DEFAULTMINSIGMA,
-            DEFAULTMAXSIGMA,
-            DEFAULTADPROB
+            numbers.sigma,
+            numbers.sigma_sigma,
+            numbers.min_sigma,
+            numbers.max_sigma,
+            numbers.ad_prob
         );
     }
     for(std::size_t i = 0; i < cfg->boolGroups().size(); ++i) {
-        cfg->groupBool(i).flip(DEFAULTFLIPADPROB);
+        cfg->groupBool(i).flip(numbers.flip_ad_prob);
     }
     return cfg;
 }
@@ -699,8 +716,9 @@ inline double readRepresentativeMaxSigma(const GAdaptionConfigBase &cfg, double 
  * modify hooks, standalone perturbation loops, serialization benchmarks). Construct once with the
  * individual's authored OA-owned config and call adapt() repeatedly to preserve sigma self-adaptation
  * across iterations, exactly as the individual's former adapt() did via its own per-individual aux state.
- * The config is validated against the genome's structure and copied (its base data is all the
- * data-oriented adaption needs).
+ * The config is validated against the genome's structure, must give every active group an adaptor
+ * (as an adapting algorithm demands) and is copied (its base data is all the data-oriented adaption
+ * needs).
  */
 // clang-format off
 //! [adaptors-standalone]
@@ -712,6 +730,7 @@ public:
     )
       : cfg_(*cfg) {
         cfg_.checkConsistency(ind);
+        cfg_.checkActiveGroupsHaveAdaptors("StandaloneAdapter");
         cfg_.installInto(scratch_);
     }
 

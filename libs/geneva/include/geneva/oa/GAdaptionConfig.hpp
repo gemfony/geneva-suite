@@ -808,9 +808,10 @@ public:
      * first such group and both ways out: an adaptor, or adaptionMode::NEVER for a group that is
      * meant to stay fixed.
      *
-     * @param algorithm_mnemonic The mnemonic of the algorithm that refuses the configuration (for the message)
+     * @param user Who refuses the configuration, for the message: an algorithm's mnemonic, or
+     *        "StandaloneAdapter"
      */
-    void checkActiveGroupsHaveAdaptors(std::string_view algorithm_mnemonic) const {
+    void checkActiveGroupsHaveAdaptors(std::string_view user) const {
         const auto first_bare = [](const auto &groups, const auto &has_adaptor) -> std::ptrdiff_t {
             const auto it = std::ranges::find_if(groups, [&](const auto &g) {
                 return g.active and not has_adaptor(g);
@@ -833,9 +834,9 @@ public:
             }
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
-                << "The adaption configuration given to algorithm \"" << algorithm_mnemonic
-                << "\" leaves the " << channel << " group " << gi << label
-                << " without an adaptor, so it would never change." << '\n'
+                << "The adaption configuration given to \"" << user << "\" leaves the " << channel
+                << " group " << gi << label << " without an adaptor, so it would never change."
+                << '\n'
                 << "Either give it one, e.g. cfg->" << accessor << "(" << gi << ")." << adaptor
                 << "(...), or mark it as fixed with .adaptionMode(adaptionMode::NEVER) (in the "
                    "genome builder or on the configuration)."

@@ -148,24 +148,9 @@ int main(int argc, char **argv) {
             "./config/GNeuralNetworkIndividual.json"
         );
 
-        // Add a content creator so GOptimizer can generate its own individuals, if necessary
+        // Add a content creator so GOptimizer can generate its own individuals, if necessary. The
+        // adapting algorithms (EA / SA) take the per-weight Gauss adaptor the factory authors from it.
         go.registerContentCreator(gnn_ptr);
-
-        // The network genome carries only structure; the per-weight Gauss adaptor lives on an
-        // OA-owned config the factory authors. Register it for the adapting algorithms (EA / SA)
-        // so GOptimizer hands it over.
-        //
-        // Skipped in --update-configs mode: building the sample constructs a neural-network
-        // individual, which loads the training data set from disk -- irrelevant to a
-        // configuration refresh and unavailable when the configs are materialized (e.g. at build
-        // time). GOptimizer still refreshes the individual's config via the content creator
-        // registered above.
-        if(not Gem::Common::GParserBuilder::updateInPlace()) {
-            auto sample = gnn_ptr->get_as<Individuals::GNeuralNetworkIndividual>();
-            auto cfg = gnn_ptr->getAdaptionConfig(*sample);
-            go.registerAdaptionConfig("ea", cfg);
-            go.registerAdaptionConfig("sa", cfg);
-        }
 
         // Perform the actual optimization and retrieve the best individual
         auto const p =

@@ -58,14 +58,9 @@ int optimize(GOptimizer &go) {
     auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
         "./config/GFunctionIndividual.json"
     );
+    // The evolutionary algorithm takes the adaption configuration the factory authors by itself
+    // (gradient descent does not adapt).
     go.registerContentCreator(gfi_ptr);
-
-    // The genome carries only structure; the configured Gauss adaptor lives on an OA-owned config the
-    // factory authors. Register it for the evolutionary algorithm (gradient descent does not adapt).
-    {
-        auto sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
-        go.registerAdaptionConfig("ea", gfi_ptr->getAdaptionConfig(*sample));
-    }
 
     //---------------------------------------------------------------------------
     //! [algo-overview-chaining#1]

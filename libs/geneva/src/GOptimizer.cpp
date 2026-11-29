@@ -39,16 +39,20 @@
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeFactory.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <ranges>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Gem::Geneva {
@@ -85,15 +89,7 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
  * @param mn A small mnemonic for the optimization algorithm
  */
 void GOptimizer::registerDefaultAlgorithm(std::string const &mn) {
-    // Retrieve the algorithm from the global store
-    std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
-    if(not oaFactoryStore()->get(mn, p)) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Got invalid algorithm mnemonic " << mn << '\n'
-        );
-    }
-
-    this->registerDefaultAlgorithm(p->provide());
+    this->registerDefaultAlgorithm(provider_(mn)->provide());
 }
 
 /******************************************************************************/
@@ -284,15 +280,61 @@ GOptimizer &GOptimizer::operator&(const std::shared_ptr<GOABase> &alg) {
  * @param mn A small mnemonic identifying the optimization algorithm in the global factory store (e.g. "ea")
  */
 void GOptimizer::addAlgorithm(std::string const &mn) {
-    // Retrieve the algorithm from the global store
-    std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
-    if(not oaFactoryStore()->get(mn, p)) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Got invalid algorithm mnemonic " << mn << '\n'
-        );
-    }
+    this->addAlgorithm(provider_(mn)->provide()); // The provider's factory might add a monitor
+}
 
-    this->addAlgorithm(p->provide()); // The provider's factory might add a monitor to the object
+/***************************************************************************/
+/**
+ * @brief Adds an algorithm through its mnemonic, with an adaption configuration of its own.
+ *
+ * The configuration is given to the algorithm itself, so it wins over every configuration
+ * registered with registerAdaptionConfig(); a configuration that does not fit the population's
+ * genome, or leaves an active group without an adaptor, is refused when the algorithm starts.
+ *
+ * @param mnemonic The mnemonic of the algorithm in the global factory store (e.g. "ea")
+ * @param adaption The algorithm's adaption configuration; a null pointer adds the algorithm without one
+ */
+void GOptimizer::addAlgorithm(
+    std::string const &mnemonic,
+    std::shared_ptr<OA::GAdaptionConfigBase> adaption
+) {
+    auto const alg = provider_(mnemonic)->provide();
+    if(adaption) {
+        alg->setAdaptionConfig(std::move(adaption));
+    }
+    this->addAlgorithm(alg);
+}
+
+/***************************************************************************/
+/**
+ * @brief Adds an algorithm through its mnemonic, with its settings from a file of the caller's
+ * choice and optionally an adaption configuration of its own.
+ *
+ * The file is treated as every settings file: an absent one is written with the algorithm's
+ * defaults, a present one is read. Settings made in code are given as an algorithm object,
+ * addAlgorithm(alg).
+ *
+ * @param mnemonic The mnemonic of the algorithm in the global factory store (e.g. "ea")
+ * @param settings_file The algorithm's settings file
+ * @param adaption The algorithm's adaption configuration; a null pointer adds it without one
+ */
+void GOptimizer::addAlgorithm(
+    std::string const &mnemonic,
+    std::filesystem::path const &settings_file,
+    std::shared_ptr<OA::GAdaptionConfigBase> adaption
+) {
+    auto const factory = std::dynamic_pointer_cast<OA::GOAFactoryT<GOABase>>(provider_(mnemonic));
+    Gem::Common::checkThat(
+        factory != nullptr,
+        "the provider of algorithm \"",
+        mnemonic,
+        "\" cannot read another settings file than its own"
+    );
+    std::shared_ptr<GOABase> const alg = factory->provideFrom(settings_file);
+    if(adaption) {
+        alg->setAdaptionConfig(std::move(adaption));
+    }
+    this->addAlgorithm(alg);
 }
 
 /***************************************************************************/
@@ -595,6 +637,8 @@ void GOptimizer::createIndividualsFromContentCreator() {
  */
 void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
     total_iterations_ = 0;
+    // The problem's own adaption configuration, once: every algorithm of the chain sees one genome layout
+    auto const problem_config = this->problemAdaptionConfig_();
     for(auto const &[alg_index, alg_ptr] : algorithms_cnt_ | std::views::enumerate) {
         // Every algorithm submits through the one process consumer (registered in GConsumerRegistry
         // by the launcher). A standalone algorithm with none set builds the default consumer on
@@ -613,12 +657,13 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // Remove our local copies
         this->clear();
 
-        // If an OA-owned adaption config was registered for this algorithm's mnemonic, hand
-        // it over now (before it runs). The algorithm adopts it -- validating it against the population's
-        // genome -- in place of deriving a default from the genome layout.
-        if(const auto it = adaption_config_registry_.find(alg_ptr->getAlgorithmMnemonic());
-           it != adaption_config_registry_.end()) {
-            alg_ptr->setAdaptionConfig(it->second);
+        // Hand over the adaption configuration GOptimizer holds for this algorithm (before it runs),
+        // unless the algorithm holds one of its own. The algorithm adopts it -- validating it against
+        // the population's genome -- or, with none, derives the default from the genome.
+        if(not alg_ptr->hasAdaptionConfig()) {
+            if(auto cfg = this->adaptionConfigFor_(*alg_ptr, problem_config)) {
+                alg_ptr->setAdaptionConfig(std::move(cfg));
+            }
         }
 
         // The iterations of the chain before this algorithm. The first algorithm of a run resumed
@@ -682,6 +727,79 @@ void GOptimizer::registerAdaptionConfig(
     else {
         adaption_config_registry_.erase(oa_mnemonic);
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief Registers an OA-owned adaption configuration for every adapting algorithm of the chain.
+ *
+ * It is handed to an algorithm that holds no configuration of its own and has none registered
+ * for its mnemonic; it wins over the problem's own configuration and the derived default.
+ *
+ * @param config The adaption configuration for every adapting algorithm; a null pointer clears it
+ */
+void GOptimizer::registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfigBase> config) {
+    adaption_config_for_all_ = std::move(config);
+}
+
+/******************************************************************************/
+/**
+ * @brief The adaption configuration GOptimizer hands to an algorithm without one of its own: the
+ * one registered for its mnemonic, else the one for every algorithm, else the problem's own.
+ *
+ * @param alg The algorithm about to run
+ * @param problem_config The problem's own adaption configuration, or null
+ * @return The configuration to hand over, or null (the algorithm then derives the default)
+ */
+std::shared_ptr<OA::GAdaptionConfigBase> GOptimizer::adaptionConfigFor_(
+    GOABase const &alg,
+    std::shared_ptr<OA::GAdaptionConfigBase> const &problem_config
+) const {
+    if(const auto it = adaption_config_registry_.find(alg.getAlgorithmMnemonic());
+       it != adaption_config_registry_.end()) {
+        return it->second;
+    }
+    if(adaption_config_for_all_) {
+        return adaption_config_for_all_;
+    }
+    return problem_config;
+}
+
+/******************************************************************************/
+/**
+ * @brief The problem's own adaption configuration: what the content creator's
+ * getAdaptionConfig() builds for the population's genome. A program that loads its problem as a
+ * module (or registers a GIndividualFactory) thus runs with the problem's configuration without
+ * a line of its own.
+ *
+ * @return The problem's configuration, or null (no content creator, no such hook, no individuals)
+ */
+std::shared_ptr<OA::GAdaptionConfigBase> GOptimizer::problemAdaptionConfig_() const {
+    auto const factory = std::dynamic_pointer_cast<Genome::GGenomeFactory>(content_creator_ptr_);
+    if(not factory or this->empty()) {
+        return {};
+    }
+    return factory->getAdaptionConfig(*this->front());
+}
+
+/******************************************************************************/
+/**
+ * @brief The provider of a mnemonic from the global algorithm store.
+ *
+ * @param mnemonic The mnemonic of the algorithm (e.g. "ea")
+ * @return The provider; an unknown mnemonic throws
+ */
+std::shared_ptr<Gem::Common::GProviderT<GOABase>>
+GOptimizer::provider_(std::string const &mnemonic) {
+    std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
+    if(not oaFactoryStore()->get(mnemonic, p)) {
+        throw Gem::Common::gem_exception(
+            Gem::Common::g_error_streamer()
+            << "Got invalid algorithm mnemonic \"" << mnemonic << "\"." << '\n'
+            << "No algorithm found for this string." << '\n'
+        );
+    }
+    return p;
 }
 
 /******************************************************************************/
@@ -818,17 +936,7 @@ std::string GOptimizer::getAlgorithmName_() const {
  */
 void GOptimizer::resolveAlgorithmChain_(std::vector<std::string> const &mnemonics) {
     for(const auto &alg_str : mnemonics) {
-        // Retrieve the algorithm provider from the global store
-        std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
-        if(not oaFactoryStore()->get(alg_str, p)) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "Got invalid algorithm mnemonic \"" << alg_str << "\"." << '\n'
-                << "No algorithm found for this string." << '\n'
-            );
-        }
-        // Retrieve an algorithm from the provider and add it to the list
-        algorithms_cnt_.push_back(p->provide());
+        algorithms_cnt_.push_back(provider_(alg_str)->provide());
     }
 }
 

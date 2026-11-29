@@ -252,9 +252,8 @@ inline Timings measureParallel(
     for(const auto &delay : schedule.delays) {
         const auto individual = make_individual(delay);
 
-        // The same OA-owned adaption as the reference: the genome carries structure only, so an
-        // evolutionary algorithm that is handed none refuses to init(), and the identical adaptor
-        // on both sides is what makes the two halves comparable at all.
+        // The same OA-owned adaption as the reference: the identical adaptor on both sides is
+        // what makes the two halves comparable at all.
         go.registerAdaptionConfig("ea", ballastAdaption(*individual));
 
         // One run that is not measured, before the first delay: the clients (connected, if the

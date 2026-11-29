@@ -50,6 +50,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -75,6 +76,7 @@
 #include "geneva/genome/GAdaptionKernels.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeFactory.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
@@ -1195,8 +1197,7 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
         const int code = launcher.run(geneva, {.produce = [&] {
                                           Gem::Geneva::GOptimizer go(geneva);
                                           go.push_back(proto.clone());
-                                          go.registerAdaptionConfig("ea", adaption_config);
-                                          go.registerAdaptionConfig("sa", adaption_config);
+                                          go.registerAdaptionConfig(adaption_config);
                                           auto plotter =
                                               std::make_shared<Gem::Geneva::GProgressPlotter>();
                                           plotter->setProfileSpec("d(0, -10, 10)");
@@ -1305,8 +1306,7 @@ TEST_CASE(
                                     if(cp_file.empty()) {
                                         go.push_back(proto.clone());
                                     }
-                                    go.registerAdaptionConfig("ea", adaption_config);
-                                    go.registerAdaptionConfig("sa", adaption_config);
+                                    go.registerAdaptionConfig(adaption_config);
                                     go.registerPluggableOM(
                                         std::make_shared<Gem::Geneva::GFitnessMonitor>()
                                     );
@@ -1390,8 +1390,7 @@ TEST_CASE(
     const Individuals::GLineFitIndividual proto(data_points);
     Gem::Geneva::GOptimizer go;
     go.push_back(proto.clone());
-    go.registerAdaptionConfig("ea", proto.getAdaptionConfig());
-    go.registerAdaptionConfig("sa", proto.getAdaptionConfig());
+    go.registerAdaptionConfig(proto.getAdaptionConfig());
     auto sa = std::make_shared<OA::GSimulatedAnnealing>();
     sa->setPopulationSizes(4, 2);
     sa->setMaxIteration(3);
@@ -3631,4 +3630,179 @@ TEST_CASE("isBetter under a maxMode follows the direction and orders NaN last", 
         CHECK(isWorse(nan, 1., m));
         CHECK_FALSE(isWorse(1., nan, m));
     }
+}
+
+/******************************************************************************/
+
+namespace {
+/** @brief A Gauss configuration for SphereOA whose start sigma tells where it came from */
+std::shared_ptr<OA::GAdaptionConfigBase> sphereConfigWithSigma(double sigma) {
+    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(SphereOA());
+    cfg->groupDouble(0).gauss(sigma, 0.8, 1e-3, 2., 1.);
+    return cfg;
+}
+
+/** @brief A short EA (Invariant 22) */
+std::shared_ptr<OA::GEvolutionaryAlgorithm> shortEA() {
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->setPopulationSizes(4, 1);
+    ea->setMaxIteration(1);
+    ea->setReportIteration(0);
+    return ea;
+}
+
+/** @brief A short SA (Invariant 22) */
+std::shared_ptr<OA::GSimulatedAnnealing> shortSA() {
+    auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+    sa->setPopulationSizes(4, 1);
+    sa->setMaxIteration(1);
+    sa->setReportIteration(0);
+    return sa;
+}
+
+/** @brief The start sigma of an algorithm's first double group, after its run */
+double startSigmaOf(OA::GOptimizationAlgorithmBase const &alg) {
+    auto const cfg = alg.getAdaptionConfig();
+    REQUIRE(cfg);
+    return cfg->doubleGroups().at(0).start_sigma;
+}
+
+/**
+ * A content creator for SphereOA whose own adaption configuration (the problem's) has the given
+ * start sigma, or none for a sigma of 0.
+ */
+class SphereFactoryOA final : public Genome::GGenomeFactory {
+public:
+    SphereFactoryOA(std::filesystem::path const &config_file, double sigma)
+      : Genome::GGenomeFactory(config_file)
+      , sigma_(sigma) { /* nothing */
+    }
+
+    std::shared_ptr<OA::GAdaptionConfigBase>
+    getAdaptionConfig([[maybe_unused]] const Genome::GGenome &sample) const override {
+        return sigma_ > 0. ? sphereConfigWithSigma(sigma_) : nullptr;
+    }
+
+protected:
+    /** @brief A settings file needs one parameter at least */
+    void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
+        gpb.registerFileParameter<double>(
+            "unused",
+            unused_,
+            0.,
+            Gem::Common::VAR_IS_ESSENTIAL,
+            "Not used"
+        );
+    }
+    std::unique_ptr<Genome::GGenome> getObject_(Gem::Common::GParserBuilder &) override {
+        return std::make_unique<SphereOA>();
+    }
+    void postProcess_(std::unique_ptr<Genome::GGenome> &) override { /* nothing */
+    }
+
+private:
+    double sigma_;
+    double unused_ = 0.;
+};
+} /* anonymous namespace */
+
+TEST_CASE("GOptimizer hands each algorithm the most specific adaption config", "[oa][goptimizer]") {
+    // Own (given to the algorithm) > registered for its mnemonic > registered for all
+    Gem::Geneva::GOptimizer go;
+    go.push_back(SphereOA().clone());
+    go.registerAdaptionConfig("ea", sphereConfigWithSigma(0.11));
+    go.registerAdaptionConfig(sphereConfigWithSigma(0.22));
+    auto own = shortEA();
+    own->setAdaptionConfig(sphereConfigWithSigma(0.33));
+    auto by_mnemonic = shortEA();
+    auto for_all = shortSA();
+    go & own & by_mnemonic & for_all;
+    REQUIRE_NOTHROW(go.optimize());
+    CHECK(startSigmaOf(*own) == 0.33);
+    CHECK(startSigmaOf(*by_mnemonic) == 0.11);
+    CHECK(startSigmaOf(*for_all) == 0.22);
+}
+
+TEST_CASE(
+    "GOptimizer takes the problem's adaption config before the derived default",
+    "[oa][goptimizer]"
+) {
+    namespace fs = std::filesystem;
+    const fs::path config_file = fs::temp_directory_path() / "geneva-u208-sphere-factory.json";
+
+    for(double const problem_sigma : {0.44, 0.}) {
+        CAPTURE(problem_sigma);
+        Gem::Geneva::GOptimizer go;
+        go.registerContentCreator(std::make_shared<SphereFactoryOA>(config_file, problem_sigma));
+        auto ea = shortEA();
+        go & ea;
+        REQUIRE_NOTHROW(go.optimize());
+        // The problem's own, or (without one) the default derived from the genome
+        CHECK(
+            startSigmaOf(*ea) == (problem_sigma > 0. ? problem_sigma : Gem::Geneva::DEFAULTSIGMA)
+        );
+    }
+
+    // A configuration registered for all adapting algorithms wins over the problem's
+    Gem::Geneva::GOptimizer go;
+    go.registerContentCreator(std::make_shared<SphereFactoryOA>(config_file, 0.44));
+    go.registerAdaptionConfig(sphereConfigWithSigma(0.22));
+    auto ea = shortEA();
+    go & ea;
+    REQUIRE_NOTHROW(go.optimize());
+    CHECK(startSigmaOf(*ea) == 0.22);
+    fs::remove(config_file);
+}
+
+TEST_CASE(
+    "addAlgorithm() by mnemonic takes a settings file and an adaption config",
+    "[oa][goptimizer]"
+) {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "geneva-u208-settings-file";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const fs::path settings = dir / "my-ea.json";
+
+    // Absent: written with the defaults; the configuration is the algorithm's own
+    {
+        Gem::Geneva::GOptimizer go;
+        go.addAlgorithm("ea", settings, sphereConfigWithSigma(0.33));
+        REQUIRE(fs::exists(settings));
+        auto const alg = go.getRegisteredAlgorithms().at(0);
+        CHECK(alg->hasAdaptionConfig());
+        CHECK(alg->getMaxIteration() == 1000);
+    }
+
+    // Present: read
+    {
+        std::ifstream in(settings);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        auto const key = text.find("\"max_iteration\"");
+        REQUIRE(key != std::string::npos);
+        auto const value = text.find("\"value\": 1000", key);
+        REQUIRE(value != std::string::npos);
+        text.replace(value, std::string("\"value\": 1000").size(), "\"value\": 7");
+        std::ofstream(settings) << text;
+    }
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm("ea", settings);
+    go.addAlgorithm("sa", sphereConfigWithSigma(0.33));
+    auto const algs = go.getRegisteredAlgorithms();
+    REQUIRE(algs.size() == 2);
+    CHECK(algs[0]->getMaxIteration() == 7);
+    CHECK_FALSE(algs[0]->hasAdaptionConfig());
+    CHECK(algs[1]->getAlgorithmMnemonic() == "sa");
+    CHECK(algs[1]->hasAdaptionConfig());
+
+    // The mnemonic's own factory still reads its own file
+    std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
+    REQUIRE(oaFactoryStore()->get("ea", p));
+    auto const factory =
+        std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(p);
+    REQUIRE(factory);
+    CHECK(factory->getConfigFilePath() != settings);
+
+    CHECK_THROWS_AS(go.addAlgorithm("no-such-algorithm", settings), Gem::Common::gem_exception);
+    fs::remove_all(dir);
 }

@@ -72,6 +72,25 @@ SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOU
 	FIXTURES_REQUIRED GQuickStart_fresh)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
+# The same main() with every algorithm the program offers (-a <mnemonic>, the list taken from --help at
+# test time) and with one chain, as the Quick Start chapter invites; none of them needs an adaption
+# configuration in main(). Left out is the parameter scan (ps): it samples the space without
+# searching it, so it is not expected to meet the program's tolerance on the known minimum; the
+# algorithm contract test (GenevaStandardTests-contract) runs it, minimizing and maximizing. The runs
+# have a working directory of their own, so they do not touch the figure GQuickStartTitles reads.
+# Up to 15 attempts per algorithm: the ant colony (acor) met the tolerance in 10 of 20 measured runs
+# with its default settings, so three attempts would fail about one gate in eight; fifteen fail
+# about one in 30000 (Invariant 18), and an algorithm that is broken fails all of them.
+SET(_every_algorithm_dir ${CMAKE_CURRENT_BINARY_DIR}/every-algorithm)
+FILE(MAKE_DIRECTORY ${_every_algorithm_dir})
+ADD_TEST(NAME GQuickStartEveryAlgorithm
+	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}> -DATTEMPTS=15 -DEXCLUDE=ps
+		-DCHAIN=ea,nm -DBEST_OF=${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/RunEveryAlgorithm.cmake
+	WORKING_DIRECTORY ${_every_algorithm_dir})
+SET_TESTS_PROPERTIES(GQuickStartEveryAlgorithm PROPERTIES LABELS "geneva;example" TIMEOUT 240)
+GEM_TEST_SIZE(GQuickStartEveryAlgorithm S)
+
 # The progress figure the run writes shows each text once, and its one pad has one title
 # (CheckFigureTitles.cmake): read after the run, in its working directory.
 ADD_TEST(NAME GQuickStartTitles

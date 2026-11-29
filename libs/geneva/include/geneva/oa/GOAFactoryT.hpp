@@ -40,6 +40,7 @@
 // Standard header files go here
 #include <chrono>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -282,6 +283,22 @@ public:
 	  */
     std::shared_ptr<oa_type> provide() override {
         return Gem::Common::GFactoryT<oa_type>::get();
+    }
+
+    /***************************************************************************/
+    /**
+	  * Hands out a configured algorithm whose settings come from another file than this factory's:
+	  * a copy of the factory (clone()) is re-keyed to @p settings_file and produces it, so this
+	  * factory and its cached configuration stay as they are. As for every settings file, an absent
+	  * one is written with the defaults and a present one is read.
+	  *
+	  * @param settings_file The algorithm's settings file
+	  * @return A shared pointer to a newly created algorithm, configured from @p settings_file
+	  */
+    std::shared_ptr<oa_type> provideFrom(std::filesystem::path const &settings_file) const {
+        auto const copy = this->clone();
+        copy->setConfigFile(settings_file.string());
+        return copy->get();
     }
 
     /***************************************************************************/

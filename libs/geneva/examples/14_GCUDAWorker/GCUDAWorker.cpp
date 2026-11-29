@@ -370,19 +370,9 @@ int main(int argc, char **argv) {
                  go.registerPluggableOM(std::make_shared<GImagePOM>("./results/", emitBestOnly));
              }
 
-             // The genome carries only structure; its main + location Gauss adaptors live on an OA-owned config the
-             // loaded factory authors. Reach it generically through GGenomeFactory::getAdaptionConfig(),
-             // so this program need not know the concrete type. Register it for the only adapting algorithm we may
-             // select: the dimension-aware evolutionary algorithm (ea). The from-scratch sep-CMA strategy (sepcma)
-             // manages its own search distribution and needs no adaption config.
-             auto oef = std::dynamic_pointer_cast<Genome::GGenomeFactory>(factory);
-             auto sample = factory->get(); // a sample individual (also parses the factory's config)
-             const auto *flat = dynamic_cast<const Genome::GGenome *>(sample.get());
-             if(oef && (flat != nullptr)) {
-                 if(auto cfg = oef->getAdaptionConfig(*flat)) {
-                     go.registerAdaptionConfig("ea", cfg);
-                 }
-             }
+             // The evolutionary algorithm (ea) takes the main + location Gauss adaptors the loaded factory
+             // authors by itself. The from-scratch sep-CMA strategy (sepcma) manages its own search
+             // distribution and needs no adaption config.
 
              // ---- run the optimization with the algorithm chosen by mnemonic --------------------------
              // Default is "ea"; override on the command line to compare against the from-scratch sep-CMA strategy,

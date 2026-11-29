@@ -100,17 +100,24 @@ cfg->forLabel("position").gauss(0.3, 0.8, 1e-3, 1., 1.);          // configure b
 ```
 
 `makeAdaptionConfig<config_type>(genome)` returns a `shared_ptr<config_type>` sized to the genome's groups.
-The config is validated against the genome (`checkConsistency`) when it is adopted.
+The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
+every active group an adaptor: a group left without one is refused at the start, naming the group and
+both ways out -- an adaptor, or `.adaptionMode(adaptionMode::NEVER)` for a group meant to stay fixed.
 
 ## 4. Distribute the config to the optimization algorithm
 
-There are three ways to give an algorithm its adaption config:
+None is needed: an adapting algorithm that is given none derives the default (section 5). To give
+one, the most specific way wins:
 
-- **Directly on the algorithm** — `oa_ptr->setAdaptionConfig(cfg);`
-- **Through GOptimizer (by algorithm mnemonic)** — when you let GOptimizer build the chain:
-  ```cpp
-  go.registerAdaptionConfig("ea", cfg);   // every EA in the chain adopts this cfg
-  ```
+- **To the algorithm itself** — `go.addAlgorithm("ea", cfg);`, `go.addAlgorithm("ea", "my-ea.json", cfg);`
+  (with the algorithm's settings from that file: written with the defaults if absent, read if present),
+  or `oa_ptr->setAdaptionConfig(cfg);` on an algorithm object configured in code (`go.addAlgorithm(oa_ptr)`).
+- **Through GOptimizer, for one mnemonic** — `go.registerAdaptionConfig("ea", cfg);`: every EA of the
+  chain without a configuration of its own adopts it, also one chosen at start-up with `-a`.
+- **Through GOptimizer, for every adapting algorithm** — `go.registerAdaptionConfig(cfg);`.
+- **The problem's own** — a content creator whose individual provides the `buildAdaptionConfig` hook
+  (section 6; `GGenomeFactory::getAdaptionConfig()`): GOptimizer hands it to an adapting algorithm that
+  has none of the above, so a loaded problem brings its configuration without a line in `main()`.
 - **Self-driven adaption (no OA)** — to adapt a genome outside an algorithm:
   ```cpp
   OA::StandaloneAdapter adapter(genome, cfg);
@@ -124,7 +131,6 @@ the program gives it:
 int main(int argc, char **argv) {
     return Gem::Geneva::runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
         go.registerContentCreator(factory);
-        go.registerAdaptionConfig("ea", cfg);
         auto best = go.optimize().getBestGlobalIndividual<MyProblem>();
         return 0;
     }});
@@ -140,12 +146,19 @@ whole job: Geneva's description (`GOptimizationDescription`, built by `runOptimi
 `Gem::Common::installFatalReport()` (`common/GFatalReport.hpp`) as the terminate handler. A
 program without it calls it in the first line of `main()`.
 
-## 5. Adapting without a config is a hard error
+## 5. Adapting without a config: the default is derived, and said so
 
-An algorithm that needs to adapt but has **no** adaption config is a **fatal error** at setup — there
-is no silent auto-derivation of adaptors from the genome. Always provide a config via one of the
-mechanisms above (or, for a quick start, build a default from the genome's structure with
-`makeAdaptionConfig` + a Gaussian on every FP group, as the generic post-optimizer does).
+An adapting algorithm (EA, SA, or a loaded one deriving from `GParChild`) that has **no** adaption
+config from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
+Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
+adaptor on every bool group, with the library defaults (`DEFAULTSIGMA` = 0.025 of the range and its
+neighbours in `GOptimizationEnums.hpp`, `DEFAULTFLIPADPROB` = 0.05); a group marked `NEVER` stays fixed.
+It logs at the start of its run that it does so. The same function with numbers of one's own
+(`OA::AdaptionDefaults`) is a quick way to a configuration to register:
+
+```cpp
+go.registerAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
+```
 
 ## Why this split?
 

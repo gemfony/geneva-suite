@@ -137,26 +137,20 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
 
     // The genome carries only structure -- the adaptors live on an OA-owned config. The post-optimizer is
     // a GENERIC local refiner with no knowledge of the problem's specific adaptor configuration, so it
-    // authors a default adaption config from the genome's own structure: a Gauss adaptor on every FP
-    // group, an integer-Gauss adaptor on every int32 group and a flip adaptor on every bool group. Each
-    // Gauss step is scaled by the group's comparative range, so a single relative sigma suits any
-    // parameter bounds. Without this the sub-EA has no adaption config and would hard-error at init().
-    if(const auto *flat = dynamic_cast<const Genome::GGenome *>(p_unopt_ptr.get())) {
-        const auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*flat);
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-            cfg->groupDouble(i).gauss(0.5, 0.8, 1e-3, 2., 1.);
-        }
-        for(std::size_t i = 0; i < cfg->floatGroups().size(); ++i) {
-            cfg->groupFloat(i).gauss(0.5f, 0.8f, 1e-3f, 2.f, 1.f);
-        }
-        for(std::size_t i = 0; i < cfg->int32Groups().size(); ++i) {
-            cfg->groupInt32(i).intGauss(0.5, 0.8, 1e-3, 2., 1.);
-        }
-        for(std::size_t i = 0; i < cfg->boolGroups().size(); ++i) {
-            cfg->groupBool(i).flip(1.);
-        }
-        ea_ptr->setAdaptionConfig(cfg);
-    }
+    // takes the configuration derived from the genome's own structure (Gauss on every FP group, integer
+    // Gauss on every int32 group, flip on every bool group), with numbers of its own: a wide start sigma
+    // that self-adapts fast, as a refiner of a single individual wants.
+    ea_ptr->setAdaptionConfig(
+        OA::defaultAdaptionConfig(
+            *p_unopt_ptr,
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .ad_prob = 1.,
+             .flip_ad_prob = 1.}
+        )
+    );
 
     // Perform the actual (sub-)optimization
     ea_ptr->optimize();

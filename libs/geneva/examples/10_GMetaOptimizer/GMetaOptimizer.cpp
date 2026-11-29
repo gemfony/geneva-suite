@@ -101,11 +101,11 @@ int optimize(GOptimizer &go) {
     //! [meta.example-main#2]
     // The meta genome carries only structure; its adaptors (n_parents flip, n_children
     // integer-Gauss, doubles Gauss) live on an OA-owned config the meta individual
-    // authors. Register it for the outer EA.
+    // authors. Register it for the outer algorithm (EA or SA).
     {
         auto sample =
             gmoi_ptr->get_as<Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>();
-        go.registerAdaptionConfig("ea", sample->getAdaptionConfig());
+        go.registerAdaptionConfig(sample->getAdaptionConfig());
     }
     //! [meta.example-main#2]
     // clang-format on

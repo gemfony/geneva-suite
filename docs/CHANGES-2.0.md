@@ -105,8 +105,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The genome is pure data; mutation lives on the algorithm.** Adaptors are no longer
   attached to parameters. Author them on an **OA-owned `GAdaptionConfig`** (via
   `OA::makeAdaptionConfig<...>(genome)` and the fluent API) and distribute it
-  (`setAdaptionConfig`, `GOptimizer::registerAdaptionConfig`, or `OA::StandaloneAdapter`). An
-  adapting algorithm with **no** config is a hard error — there is no auto-derivation.
+  (`setAdaptionConfig`, `GOptimizer::addAlgorithm(mnemonic, ..., cfg)`,
+  `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)`, or `OA::StandaloneAdapter`); the most specific
+  wins, then the problem's own (`GGenomeFactory::getAdaptionConfig()`). An adapting algorithm with
+  **no** config derives the default from the genome (`OA::defaultAdaptionConfig()`) and logs that it
+  does; a given config that leaves an active group without an adaptor is refused at the start.
 - **OA state removed from the individual.** The per-individual best-known-fitness and
   stall counters are gone (that bookkeeping lives only on the algorithm). The
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved

@@ -31,6 +31,7 @@ SET ( EXECUTABLENAME GenevaStandardTests )
 
 SET ( ${EXECUTABLENAME}_SRCS
 	GenevaStandardTests.cpp
+	GAlgorithmContractTests.cpp
 	GLineSearchTests.cpp
 	GHesseErrorTests.cpp
 	GAuxiliaryStoreTests.cpp
@@ -167,8 +168,9 @@ SET(GENEVA_STANDARD_TEST_SHARDS
 	"ea-highdim"     XL "[highdim]"
 	"gsa"            XL "[gsa]"
 	"net"            M  "[net]"
-	"oa"             M  "[oa]~[highdim10k]~[highdim]~[gsa]~[net]"
-	"core"           M  "~[oa]~[highdim10k]~[highdim]~[gsa]~[net]")
+	"contract"       M  "[contract]"
+	"oa"             M  "[oa]~[highdim10k]~[highdim]~[gsa]~[net]~[contract]"
+	"core"           M  "~[oa]~[highdim10k]~[highdim]~[gsa]~[net]~[contract]")
 
 SET(GENEVA_STANDARD_TEST_SPECS "")
 LIST(LENGTH GENEVA_STANDARD_TEST_SHARDS _n_shard_entries)

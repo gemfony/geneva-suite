@@ -63,22 +63,10 @@ int main(int argc, char **argv) {
         {.produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
             //---------------------------------------------------------------------------
             // The optimization problem came from the loaded plugin (or, if you compiled one in, from
-            // registerContentCreator()). Pull its OA-owned adaption config from the factory through the base
-            // interface -- the program never needs to know the concrete problem type -- and hand it to the
-            // adapting algorithms. Skipping this is a hard error for an adapting algorithm (EA / SA).
-            if(auto factory = go.getContentCreator()) {
-                auto oef = std::dynamic_pointer_cast<Genome::GGenomeFactory>(factory);
-                auto sample =
-                    (*factory)(); // a sample individual (also parses the factory's config)
-                const auto *flat = dynamic_cast<const Genome::GGenome *>(sample.get());
-                if(oef && (flat != nullptr)) {
-                    if(auto cfg = oef->getAdaptionConfig(*flat)) {
-                        go.registerAdaptionConfig("ea", cfg);
-                        go.registerAdaptionConfig("sa", cfg);
-                    }
-                }
-            }
-            else {
+            // registerContentCreator()). The adapting algorithms (EA / SA) take its OA-owned adaption
+            // config from the factory by themselves -- the program never needs to know the concrete
+            // problem type.
+            if(not go.getContentCreator()) {
                 std::cerr
                     << "No optimization problem is available. Load one with --individual <path>.so"
                     << " (or the individual_plugin_path config-file key)." << '\n';

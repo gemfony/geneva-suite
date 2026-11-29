@@ -341,7 +341,7 @@ GDelayIndividual::tupleToTime(const std::tuple<unsigned int, unsigned int> &time
  * @brief Builds a configured delay individual for one fixed sleep time.
  *
  * The genome is n_variables unbounded double parameters (structure only) -- pure transport ballast for
- * the overhead measurement, carrying no adaptor (no adaption config is registered for it).
+ * the overhead measurement, carrying no adaptor (the measuring program registers the one it wants).
  *
  * @param c The Config supplying crash, random-sleep and n_variables settings for the new individual
  * @param sleep_time The fixed sleep time assigned to the new individual, as a duration in seconds

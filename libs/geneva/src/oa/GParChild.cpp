@@ -959,16 +959,17 @@ void GParChild::adjustPopulation_() {
             adaption_config_ = provided_adaption_config_;
         }
         else {
-            adaption_config_ = defaultAdaptionConfig(genome);
+            const AdaptionDefaults numbers{};
+            adaption_config_ = defaultAdaptionConfig(genome, numbers);
             GEM_LOGGER
                 << "Algorithm \"" << getAlgorithmMnemonic()
                 << "\": no adaption configuration was given, so the default is derived from "
                    "the genome: a Gauss adaptor (sigma "
-                << DEFAULTSIGMA << " of the range) on " << adaption_config_->doubleGroups().size()
+                << numbers.sigma << " of the range) on " << adaption_config_->doubleGroups().size()
                 << " double and " << adaption_config_->floatGroups().size()
                 << " float groups, an integer Gauss adaptor on "
                 << adaption_config_->int32Groups().size()
-                << " int32 groups, a flip adaptor (probability " << DEFAULTFLIPADPROB << ") on "
+                << " int32 groups, a flip adaptor (probability " << numbers.flip_ad_prob << ") on "
                 << adaption_config_->boolGroups().size() << " bool groups." << '\n'
                 << "To choose another, give one with GOptimizer::registerAdaptionConfig() or "
                    "setAdaptionConfig()."
