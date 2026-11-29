@@ -58,6 +58,7 @@
 #include <string>
 #include <vector>
 
+#include "common/GCommonHelperFunctionsT.hpp" // from_string()
 #include "common/GContainerT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -518,13 +519,13 @@ Config parseArgs(int argc, char *argv[]) {
             cfg.container = argv[++i];
         }
         else if(arg == "--size" && i + 1 < argc) {
-            cfg.size = static_cast<std::size_t>(std::stoul(argv[++i]));
+            cfg.size = Gem::Common::from_string<std::size_t>(argv[++i]);
         }
         else if(arg == "--duration" && i + 1 < argc) {
-            cfg.duration = std::stoi(argv[++i]);
+            cfg.duration = Gem::Common::from_string<int>(argv[++i]);
         }
         else if(arg == "--seed" && i + 1 < argc) {
-            cfg.seed = static_cast<std::uint64_t>(std::stoull(argv[++i]));
+            cfg.seed = Gem::Common::from_string<std::uint64_t>(argv[++i]);
         }
         else if(arg == "--quick") {
             cfg.quick = true;

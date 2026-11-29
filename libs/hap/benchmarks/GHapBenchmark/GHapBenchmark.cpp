@@ -50,6 +50,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <print>
 #include <random>
 #include <string>
 #include <thread>
@@ -57,6 +58,7 @@
 #include <vector>
 
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctionsT.hpp" // from_string()
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
@@ -196,11 +198,11 @@ int main(int argc, char **argv) {
         if(a == "--quick")
             quick = true;
         else if(a == "--proxies" && i + 1 < argc)
-            proxies_override = static_cast<unsigned>(std::stoul(argv[++i]));
+            proxies_override = Gem::Common::from_string<unsigned>(argv[++i]);
         else if(a == "--producers" && i + 1 < argc)
-            producers = static_cast<unsigned>(std::stoul(argv[++i]));
+            producers = Gem::Common::from_string<unsigned>(argv[++i]);
         else if(a == "--total" && i + 1 < argc)
-            total_override = std::stoull(argv[++i]);
+            total_override = Gem::Common::from_string<std::uint64_t>(argv[++i]);
     }
 
     if(producers > 0) {
@@ -210,14 +212,14 @@ int main(int argc, char **argv) {
     const std::uint64_t total =
         total_override ? total_override : (quick ? 50'000'000ULL : 500'000'000ULL);
 
-    std::printf(
-        "Hap benchmark -- xoshiro256++ engine (factory + proxy)%s\n",
+    std::println(
+        "Hap benchmark -- xoshiro256++ engine (factory + proxy){}",
         quick ? "  [quick]" : ""
     );
-    std::printf("total draws per scenario = %llu\n\n", static_cast<unsigned long long>(total));
+    std::println("total draws per scenario = {}\n", total);
 
     // ---- sustained throughput ----
-    std::printf("case\tmode\t\tproxies\tthroughput_Mnum_s\twall_ms\n");
+    std::println("case\tmode\t\tproxies\tthroughput_Mnum_s\twall_ms");
     const Mode modes[] = {Mode::Raw, Mode::Uniform, Mode::Normal, Mode::BiNormal};
     const unsigned counts_full[] = {1, 4, 16};
     const unsigned counts_quick[] = {1, 4};
@@ -236,9 +238,9 @@ int main(int argc, char **argv) {
             unsigned const np = proxies_override ? proxies_override : counts[c];
             double wall = 0.;
             double const tput = sustained(np, mode_total, m, wall);
-            std::printf(
-                "S\t%-12s\t%u\t%16.2f\t%8.1f\n",
-                Gem::Common::enumName(m).c_str(),
+            std::println(
+                "S\t{:<12}\t{}\t{:16.2f}\t{:8.1f}",
+                Gem::Common::enumName(m),
                 np,
                 tput / 1e6,
                 wall
@@ -249,15 +251,14 @@ int main(int argc, char **argv) {
     }
 
     // ---- burst latency (raw draws, synchronised start) ----
-    std::printf("\n");
+    std::println();
     const unsigned burst_proxies = proxies_override ? proxies_override : (quick ? 16 : 64);
     const std::uint64_t per = quick ? 50'000ULL : 200'000ULL;
     LatResult const lr = burst_latency(burst_proxies, per);
-    std::printf(
-        "burst: %u proxies x %llu raw draws | %.2f Mnum/s | p50=%lld ns  p99=%lld ns  p999=%lld "
-        "ns\n",
+    std::println(
+        "burst: {} proxies x {} raw draws | {:.2f} Mnum/s | p50={} ns  p99={} ns  p999={} ns",
         burst_proxies,
-        static_cast<unsigned long long>(per),
+        per,
         lr.throughput / 1e6,
         lr.p50,
         lr.p99,

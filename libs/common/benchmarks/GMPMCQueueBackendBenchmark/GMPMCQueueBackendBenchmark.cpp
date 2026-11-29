@@ -52,10 +52,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <print>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "common/GCommonHelperFunctionsT.hpp" // from_string()
 #include "common/concurrency/GMPMCQueueT.hpp"
 
 using Gem::Common::Concurrency::GMPMCQueueT;
@@ -150,9 +152,9 @@ int main(int argc, char **argv) {
         if(a == "--quick")
             quick = true;
         else if(a == "--items" && i + 1 < argc)
-            total_items = std::atoll(argv[++i]);
+            total_items = Gem::Common::from_string<long long>(argv[++i]);
         else if(a == "--max" && i + 1 < argc)
-            max_n = std::atoi(argv[++i]);
+            max_n = Gem::Common::from_string<int>(argv[++i]);
     }
     if(max_n < 1)
         max_n = 1;
@@ -162,24 +164,24 @@ int main(int argc, char **argv) {
     // Fixed total work per configuration, so the wall-clock stays bounded as N grows.
     const long long items = (total_items > 0) ? total_items : (quick ? 1'000'000 : 8'000'000);
 
-    std::printf(
-        "GMPMCQueueT backend throughput sweep (capacity=%zu, fixed total=%lld items)\n",
+    std::println(
+        "GMPMCQueueT backend throughput sweep (capacity={}, fixed total={} items)",
         CAP,
         items
     );
-    std::printf(
-        "readers == writers; each row runs N producers + N consumers%s\n",
+    std::println(
+        "readers == writers; each row runs N producers + N consumers{}",
         quick ? " (quick)" : ""
     );
-    std::printf(
-        "%-4s | %14s | %14s | %8s | %s\n",
+    std::println(
+        "{:<4} | {:>14} | {:>14} | {:>8} | {}",
         "N",
         "Deque Mit/s",
         "Prealloc Mit/s",
         "P/D",
         "conserve"
     );
-    std::printf("-----+----------------+----------------+----------+---------\n");
+    std::println("-----+----------------+----------------+----------+---------");
 
     for(int n = 1; n <= max_n; ++n) {
         const RunResult d = run<QueueBackend::Deque>(n, items);
@@ -188,8 +190,8 @@ int main(int argc, char **argv) {
         const double pm = mitems_per_s(p);
         const double ratio = (dm > 0.0) ? (pm / dm) : 0.0;
         const bool ok = d.conserved && p.conserved;
-        std::printf(
-            "%-4d | %14.2f | %14.2f | %8.2f | %s\n",
+        std::println(
+            "{:<4} | {:14.2f} | {:14.2f} | {:8.2f} | {}",
             n,
             dm,
             pm,
@@ -198,9 +200,9 @@ int main(int argc, char **argv) {
         );
     }
 
-    std::printf(
+    std::println(
         "\nP/D > 1.0 means the preallocated ring was faster than the deque queue at that "
-        "reader/writer count.\n"
+        "reader/writer count."
     );
     return 0;
 }
