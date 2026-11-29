@@ -38,7 +38,6 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
-#include "common/concurrency/GOnce.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
@@ -59,6 +58,7 @@
 #include <future>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <ostream>
 #include <ranges>
 #include <span>
@@ -849,8 +849,8 @@ void GType::selectParetoParents(bool include_parents) {
 
 void GType::sortMuPlusNuParetoMode() {
     if(not(*this->begin())->hasMultipleFitnessCriteria()) {
-        static Gem::Common::Concurrency::GOnce warned;
-        if(warned.first()) {
+        static std::once_flag warned;
+        std::call_once(warned, [] {
             GEM_LOGGER
                 << "A PARETO sorting mode was selected, but the individuals expose only a single"
                 << '\n'
@@ -858,7 +858,7 @@ void GType::sortMuPlusNuParetoMode() {
                 << '\n'
                 << "MUPLUSNU selection." << '\n'
                 << GEM_WARNING;
-        }
+        });
         this->sortMuPlusNuMode();
         return;
     }
@@ -870,8 +870,8 @@ void GType::sortMuPlusNuParetoMode() {
 
 void GType::sortMuCommaNuParetoMode() {
     if(not(*this->begin())->hasMultipleFitnessCriteria()) {
-        static Gem::Common::Concurrency::GOnce warned;
-        if(warned.first()) {
+        static std::once_flag warned;
+        std::call_once(warned, [] {
             GEM_LOGGER
                 << "A PARETO sorting mode was selected, but the individuals expose only a single"
                 << '\n'
@@ -879,7 +879,7 @@ void GType::sortMuCommaNuParetoMode() {
                 << '\n'
                 << "MUCOMMANU selection." << '\n'
                 << GEM_WARNING;
-        }
+        });
         this->sortMuCommaNuMode();
         return;
     }

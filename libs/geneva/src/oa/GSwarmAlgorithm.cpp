@@ -34,7 +34,6 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
-#include "common/concurrency/GOnce.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -47,6 +46,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 #include <random>
 #include <ranges>
 #include <span>
@@ -450,8 +450,8 @@ void GSwarmAlgorithm::init() {
     // first is optimized and the others are silently ignored -- warn once so this is not mistaken for a
     // multi-objective run.
     if(this->at(0)->hasMultipleFitnessCriteria()) {
-        static Gem::Common::Concurrency::GOnce warned;
-        if(warned.first()) {
+        static std::once_flag warned;
+        std::call_once(warned, [] {
             GEM_LOGGER
                 << "The individuals expose more than one fitness criterion, but the swarm" << '\n'
                 << "algorithm is single-objective: it optimizes only the first criterion" << '\n'
@@ -461,7 +461,7 @@ void GSwarmAlgorithm::init() {
                 << '\n'
                 << "multi-objective optimization." << '\n'
                 << GEM_WARNING;
-        }
+        });
     }
 }
 
