@@ -823,10 +823,17 @@ std::shared_ptr<Gem::Common::GProviderT<GOABase>>
 GOptimizer::provider_(std::string const &mnemonic) {
     std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
     if(not oaFactoryStore()->get(mnemonic, p)) {
+        std::vector<std::string> available = oaFactoryStore()->keys();
+        std::ranges::sort(available);
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "Got invalid algorithm mnemonic \"" << mnemonic << "\"." << '\n'
-            << "No algorithm found for this string." << '\n'
+            << "The available algorithms are: "
+            << (available | std::views::join_with(std::string(", ")) |
+                std::ranges::to<std::string>())
+            << '\n'
+            << "(an algorithm of a module is available once the module is given with --module)."
+            << '\n'
         );
     }
     return p;

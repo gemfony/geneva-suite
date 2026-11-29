@@ -251,6 +251,67 @@ SET_TESTS_PROPERTIES(GDuplicateClassNameRefused PROPERTIES LABELS "geneva"
 GEM_TEST_SIZE(GDuplicateClassNameRefused S)
 
 #
+# The first error message a user sees, for typical mistakes in a problem class, in main(), on the
+# command line and in a configuration file: each entry runs the quick start with one mistake
+# (GUserMistakeExerciser <mistake> [options]) and passes when the output names the cause and the fix.
+#
+ADD_EXECUTABLE(GUserMistakeExerciser GUserMistakeExerciser.cpp)
+# The default consumer comes from Geneva's module "stc" (see above)
+SET_TARGET_PROPERTIES(GUserMistakeExerciser PROPERTIES ENABLE_EXPORTS ON)
+TARGET_LINK_LIBRARIES(GUserMistakeExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
+
+# GEM_USER_MISTAKE(<name> <mistake> <expected texts> [options...]): the exerciser with the mistake and
+# the options, in a working directory of its own (its configuration files), must end with the exit
+# code 1 within 60 s, and its output must contain every expected text (a list) and no abort.
+FUNCTION(GEM_USER_MISTAKE _name _mistake _expect)
+	SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/${_name})
+	FILE(MAKE_DIRECTORY ${_workdir})
+	ADD_TEST(NAME GUserMistake_${_name}
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GUserMistakeExerciser>;${_mistake};${ARGN}"
+			-DEXPECT_EXIT=1 "-DEXPECT=${_expect}" "-DREFUSE=terminate called" -DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
+		WORKING_DIRECTORY ${_workdir})
+	SET_TESTS_PROPERTIES(GUserMistake_${_name} PROPERTIES LABELS "geneva")
+	GEM_TEST_SIZE(GUserMistake_${_name} S)
+ENDFUNCTION()
+
+# Mistakes in the problem class and in main()
+GEM_USER_MISTAKE(NoResult no_result
+	"evaluate() returned 0 result(s), but 1 were expected;Return one result per criterion")
+GEM_USER_MISTAKE(TwoResults two_results
+	"evaluate() returned 2 result(s), but 1 were expected;setNStoredResults(")
+GEM_USER_MISTAKE(EvaluationThrows evaluation_throws
+	"Processing has thrown an exception: my simulation failed")
+GEM_USER_MISTAKE(NoIndividual no_individual
+	"No optimization problem (individual) is available;push_back()")
+GEM_USER_MISTAKE(InvertedBounds inverted_bounds
+	"the range [5, -5] of an add call is inverted (the lower end comes first)")
+GEM_USER_MISTAKE(StartOutsideBounds start_outside_bounds
+	"External value 40 is outside the range [-5, 5] of bounded parameter 0")
+GEM_USER_MISTAKE(WrongParameterType wrong_parameter_type
+	"the genome has no float parameters; it has 2 double")
+GEM_USER_MISTAKE(WrongParameterCount wrong_parameter_count
+	"the genome has 1 double parameter(s), 2 were asked for")
+GEM_USER_MISTAKE(WrongAdaptionGroup wrong_group
+	"Group index 1 is out of range (1 groups)")
+# Mistakes on the command line and in a configuration file. Not here, as other tests have them: an
+# unknown key in a configuration file (GParserBuilder's tests), an unregistered class and two classes
+# of one class_name (GSelfRegistrationTests, GDuplicateClassNameRefused), a bare adaption group
+# (GOptimizationAlgorithmsTests); a missing adaption configuration and a missing class_name are no runtime
+# mistakes any more (a default is derived; the class does not compile).
+GEM_USER_MISTAKE(UnknownAlgorithm none
+	"Got invalid algorithm mnemonic \"foo\";The available algorithms are: acor, cgd," -a foo)
+GEM_USER_MISTAKE(UnknownConsumer none
+	"The consumer \"foo\" is not available;(available: " --consumer foo)
+GEM_USER_MISTAKE(BadOptionValue none
+	"the argument ('x') for option '--eaMaxIterations' is invalid" --eaMaxIterations x)
+SET(_malformed_dir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/MalformedConfigFile)
+FILE(WRITE ${_malformed_dir}/config/GOptimizer.json "{ \"consumer\": { \"value\": \"stc\" ")
+GEM_USER_MISTAKE(MalformedConfigFile none
+	"./config/GOptimizer.json could not be read or applied;incomplete JSON;remove it to have it written anew")
+
+#
 # Take care of other particularities of this test
 #
 

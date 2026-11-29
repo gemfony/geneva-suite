@@ -637,8 +637,10 @@ double GGenome::adoptRawResults_(
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
                     << (evaluation != nullptr ? "The evaluation given to process()" : "evaluate()")
-                    << " returned " << raw.size() << " result(s), but " << '\n'
-                    << this->getNStoredResults() << " were expected." << '\n'
+                    << " returned " << raw.size() << " result(s), but " << this->getNStoredResults()
+                    << " were expected." << '\n'
+                    << "Return one result per criterion. A class with several criteria declares "
+                    << "their number in its constructor, with setNStoredResults(<number>)." << '\n'
                 );
             }
             for(std::size_t pos = 0; pos < raw.size(); ++pos) {
