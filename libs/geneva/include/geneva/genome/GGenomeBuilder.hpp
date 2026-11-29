@@ -150,7 +150,8 @@ public:
      * @param ch The channel the group(s) live in (owned by the builder; not owned by the handle).
      * @param values The builder's start-value array for that channel (not owned by the handle).
      * @param group_index Index of the first group this handle refers to, within the channel's group list.
-     * @param group_count Number of consecutive groups this handle spans (1 for a single/group add, n for an array).
+     * @param group_count Number of consecutive groups this handle spans (1 after an add call; one per
+     * parameter after separateGroups()).
      * @param owner The owning layout, used to intern labels; may be nullptr (no label support).
      */
     ParamHandle(
@@ -169,10 +170,10 @@ public:
     }
 
     // NOTE: the builder attaches no adaptors: the genome layout carries only STRUCTURE. Adaptors are
-    // authored on the
-    // OA-owned GAdaptionConfig via its fluent API (groupDouble(i).gauss(...) / groupInt32(i).intGauss(...) /
-    // groupBool(i).flip(...) / forLabel(...)), built from the finished genome. Only the structural tuning
-    // (init / perimeter / adaptionMode / label) remains on the builder handle.
+    // authored on the OA-owned GAdaptionConfig via its fluent API (groupDouble(i).gauss(...) /
+    // groupInt32(i).intGauss(...) / groupBool(i).flip(...) / forLabel(...)), built from the finished
+    // genome. Only the structural tuning (init / separateGroups / perimeter / adaptionMode / label) is
+    // on the builder handle.
 
     /**
      * @brief Sets the adaption mode for this group; NEVER marks it inactive (never mutated). Structural --
@@ -265,16 +266,51 @@ public:
     }
 
     /**
-     * @brief Sets the random-initialization perimeter for this handle's group(s).
-     * @param lo The lower random-init boundary applied to every member of every spanned group.
-     * @param hi The upper random-init boundary applied to every member of every spanned group.
+     * @brief Narrows the region from which randomInit() draws the parameters of this handle: a start
+     * near a known region, inside bounds that stay wide.
+     *
+     * For bounded parameters only. A parameter without bounds says the range of its random start in
+     * `Genome::Unbounded{.init_range = {lo, hi}}`; for it, and for a bool, the call throws.
+     *
+     * @param lo The lower end of the region; not below the lower bound.
+     * @param hi The upper end of the region; not below lo and not above the upper bound.
      * @return *this, for fluent chaining.
      */
     ParamHandle &perimeter(T lo, T hi) {
-        this->forEachGroup([&](GroupStructure<T> &g) {
-            for(std::uint32_t k = 0; k < g.len; ++k) {
-                ch_->init_lower.at(g.start + k) = lo;
-                ch_->init_upper.at(g.start + k) = hi;
+        Gem::Common::checkThat(
+            not(hi < lo),
+            "ParamHandle::perimeter(): the region [",
+            lo,
+            ", ",
+            hi,
+            "] is inverted (the lower end comes first)"
+        );
+        this->forEachGroup([&](GroupStructure<T> const &g) {
+            for(std::uint32_t k = g.start; k < g.start + g.len; ++k) {
+                Gem::Common::checkThat(
+                    ch_->fold.at(k) != 0,
+                    "ParamHandle::perimeter() narrows the random start of a bounded parameter; a "
+                    "parameter",
+                    " without bounds says that range in Genome::Unbounded{.init_range = {lo, hi}}"
+                );
+                Gem::Common::checkThat(
+                    not(lo < ch_->lower.at(k)) && not(ch_->upper.at(k) < hi),
+                    "ParamHandle::perimeter(): the region [",
+                    lo,
+                    ", ",
+                    hi,
+                    "] is not inside the bounds [",
+                    ch_->lower.at(k),
+                    ", ",
+                    ch_->upper.at(k),
+                    "] of the parameter"
+                );
+            }
+        });
+        this->forEachGroup([&](GroupStructure<T> const &g) {
+            for(std::uint32_t k = g.start; k < g.start + g.len; ++k) {
+                ch_->init_lower.at(k) = lo;
+                ch_->init_upper.at(k) = hi;
             }
         });
         return *this;
@@ -297,7 +333,7 @@ public:
 
 private:
     /**
-     * @brief Applies fn to every group this handle spans (1 for a single/group add, n for an array).
+     * @brief Applies fn to every group this handle spans (one, or one per parameter after separateGroups()).
      * @tparam F A callable taking a GroupStructure<T>& reference.
      * @param fn The function invoked once per spanned group, with that group's GroupStructure<T>.
      */
@@ -430,267 +466,6 @@ public:
     }
 
     /***************************************************************************/
-    // Double channel
-
-    /**
-     * @brief Adds one constrained double parameter as its own adaption group (size 1).
-     * @param init The start value of the parameter.
-     * @param min The lower constraint boundary (also the lower random-init bound).
-     * @param max The upper constraint boundary (also the upper random-init bound).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<double> addDouble(double init, double min, double max) {
-        return addOne(layout_.d, dv_, init, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds one unbounded (Plain) double parameter as its own adaption group (size 1).
-     * @param init The start value of the parameter (random-init perimeter defaults to [0, 1)).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<double> addDouble(double init) {
-        return addOne(layout_.d, dv_, init, 0., 1., /*fold=*/false);
-    }
-    /**
-     * @brief Adds n constrained double parameters sharing ONE adaption group (a collection).
-     * @param n The number of parameters in the group.
-     * @param min The lower constraint boundary, shared by every member (also the lower init bound).
-     * @param max The upper constraint boundary, shared by every member (also the upper init bound).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<double> addDoubleGroup(std::size_t n, double min, double max) {
-        return addGrouped(layout_.d, dv_, n, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds n constrained double parameters, each its own adaption group of size 1.
-     * @param n The number of parameters (and the number of size-1 groups created).
-     * @param min The lower constraint boundary applied to every parameter (also the lower init bound).
-     * @param max The upper constraint boundary applied to every parameter (also the upper init bound).
-     * @return A handle spanning all n new groups, for fluent tuning.
-     */
-    ParamHandle<double> addDoubleArray(std::size_t n, double min, double max) {
-        return addArray(layout_.d, dv_, n, min, max, /*fold=*/true);
-    }
-    // Unbounded (plain) collections -- like GDoubleCollection / GDoubleObjectCollection: min/max are
-    // not constraints (no fold), they only set the random-init perimeter + the Gauss step range.
-    /**
-     * @brief Adds n unbounded (Plain) double parameters sharing ONE adaption group; min/max set only the
-     * random-init perimeter and Gauss step range, NOT a constraint (no fold).
-     * @param n The number of parameters in the group.
-     * @param init_min The lower random-init / step-range bound (not a constraint).
-     * @param init_max The upper random-init / step-range bound (not a constraint).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<double> addDoublePlainGroup(std::size_t n, double init_min, double init_max) {
-        return addGrouped(layout_.d, dv_, n, init_min, init_max, /*fold=*/false);
-    }
-    /**
-     * @brief Adds n unbounded (Plain) double parameters, each its own adaption group of size 1; init_min/
-     * init_max set only the random-init perimeter and Gauss step range, NOT a constraint (no fold).
-     * @param n The number of parameters (and the number of size-1 groups created).
-     * @param init_min The lower random-init / step-range bound (not a constraint).
-     * @param init_max The upper random-init / step-range bound (not a constraint).
-     * @return A handle spanning all n new groups, for fluent tuning.
-     */
-    ParamHandle<double> addDoublePlainArray(std::size_t n, double init_min, double init_max) {
-        return addArray(layout_.d, dv_, n, init_min, init_max, /*fold=*/false);
-    }
-
-    // Convenience (§2.6): per-element start vectors (group size inferred from the vector) and random-init
-    // singles that need no throwaway start value.
-    /**
-     * @brief Adds a constrained double GROUP of size starts.size(), each member seeded with its OWN start
-     * value (the others-seeded-to-min default of addDoubleGroup does not apply here). The start values are
-     * external user-coordinate values: an out-of-range start is range-validated and throws at setGenome.
-     * @param starts Per-element start values (external units); the group size is starts.size().
-     * @param min The lower constraint boundary, shared by every member (also the lower init bound).
-     * @param max The upper constraint boundary, shared by every member (also the upper init bound).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<double> addDoubleGroup(const std::vector<double> &starts, double min, double max) {
-        return addGroupedWithStarts(layout_.d, dv_, starts, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds an unbounded (Plain) double GROUP of size starts.size() from a per-element start vector;
-     * init_min/init_max set the init perimeter / Gauss step range (NOT a constraint, no fold).
-     * @param starts Per-element start values; the group size is starts.size().
-     * @param init_min The lower random-init / step-range bound (not a constraint).
-     * @param init_max The upper random-init / step-range bound (not a constraint).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<double>
-    addDoublePlainGroup(const std::vector<double> &starts, double init_min, double init_max) {
-        return addGroupedWithStarts(layout_.d, dv_, starts, init_min, init_max, /*fold=*/false);
-    }
-    /**
-     * @brief Adds one constrained double, randomly initialized within [min, max) at setup. A convenience
-     * over addDouble(init, min, max) when the start value is irrelevant (randomInit overwrites it).
-     * @param min The lower constraint boundary (also the lower random-init bound).
-     * @param max The upper constraint boundary (also the upper random-init bound).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<double> addDoubleRandom(double min, double max) {
-        return addOne(layout_.d, dv_, min, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds one unbounded (Plain) double with init perimeter [init_min, init_max), randomly
-     * initialized within it at setup; the value may later roam outside the perimeter (no hard bound).
-     * @param init_min The lower random-init / step-range bound (not a constraint).
-     * @param init_max The upper random-init / step-range bound (not a constraint).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<double> addDoublePlainRandom(double init_min, double init_max) {
-        return addOne(layout_.d, dv_, init_min, init_min, init_max, /*fold=*/false);
-    }
-
-    /***************************************************************************/
-    // Float channel
-
-    /**
-     * @brief Adds one constrained float parameter as its own adaption group (size 1).
-     * @param init The start value of the parameter.
-     * @param min The lower constraint boundary (also the lower random-init bound).
-     * @param max The upper constraint boundary (also the upper random-init bound).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<float> addFloat(float init, float min, float max) {
-        return addOne(layout_.f, fv_, init, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds one unbounded (Plain) float parameter as its own adaption group (size 1).
-     * @param init The start value of the parameter (random-init perimeter defaults to [0, 1)).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<float> addFloat(float init) {
-        return addOne(layout_.f, fv_, init, 0.f, 1.f, /*fold=*/false);
-    }
-    /**
-     * @brief Adds n constrained float parameters sharing ONE adaption group (a collection).
-     * @param n The number of parameters in the group.
-     * @param min The lower constraint boundary, shared by every member (also the lower init bound).
-     * @param max The upper constraint boundary, shared by every member (also the upper init bound).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<float> addFloatGroup(std::size_t n, float min, float max) {
-        return addGrouped(layout_.f, fv_, n, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds n constrained float parameters, each its own adaption group of size 1.
-     * @param n The number of parameters (and the number of size-1 groups created).
-     * @param min The lower constraint boundary applied to every parameter (also the lower init bound).
-     * @param max The upper constraint boundary applied to every parameter (also the upper init bound).
-     * @return A handle spanning all n new groups, for fluent tuning.
-     */
-    ParamHandle<float> addFloatArray(std::size_t n, float min, float max) {
-        return addArray(layout_.f, fv_, n, min, max, /*fold=*/true);
-    }
-
-    // Convenience (§2.6), float counterparts of the double helpers above.
-    /**
-     * @brief Adds a constrained float GROUP of size starts.size(), each member seeded with its own start
-     * value (external units; an out-of-range start throws at setGenome).
-     * @param starts Per-element start values; the group size is starts.size().
-     * @param min The lower constraint boundary, shared by every member.
-     * @param max The upper constraint boundary, shared by every member.
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<float> addFloatGroup(const std::vector<float> &starts, float min, float max) {
-        return addGroupedWithStarts(layout_.f, fv_, starts, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds one constrained float, randomly initialized within [min, max) at setup.
-     * @param min The lower constraint boundary (also the lower random-init bound).
-     * @param max The upper constraint boundary (also the upper random-init bound).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<float> addFloatRandom(float min, float max) {
-        return addOne(layout_.f, fv_, min, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds one unbounded (Plain) float with init perimeter [init_min, init_max), randomly
-     * initialized within it at setup; the value may later roam outside the perimeter (no hard bound).
-     * @param init_min The lower random-init / step-range bound (not a constraint).
-     * @param init_max The upper random-init / step-range bound (not a constraint).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<float> addFloatPlainRandom(float init_min, float init_max) {
-        return addOne(layout_.f, fv_, init_min, init_min, init_max, /*fold=*/false);
-    }
-
-    /***************************************************************************/
-    // Int32 channel
-
-    /**
-     * @brief Adds one constrained int32 parameter as its own adaption group (size 1).
-     * @param init The start value of the parameter.
-     * @param min The lower constraint boundary (closed range; also the lower random-init bound).
-     * @param max The upper constraint boundary (closed range; also the upper random-init bound).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<std::int32_t> addInt32(std::int32_t init, std::int32_t min, std::int32_t max) {
-        return addOne(layout_.i, iv_, init, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds one unbounded (Plain) int32 parameter as its own adaption group (size 1); the bounds
-     * default to the full int32 range.
-     * @param init The start value of the parameter.
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<std::int32_t> addInt32(std::int32_t init) {
-        // Unbounded (fold == false): there is no hard bound. The interval is only the init perimeter /
-        // mutation scale, conventionally [0, 1] for a bare scalar (the integer Gauss step then scales by
-        // a range of 1); the value may roam ℝ.
-        return addOne(layout_.i, iv_, init, 0, 1, /*fold=*/false);
-    }
-    /**
-     * @brief Adds n constrained int32 parameters sharing ONE adaption group (a collection).
-     * @param n The number of parameters in the group.
-     * @param min The lower constraint boundary, shared by every member (closed range).
-     * @param max The upper constraint boundary, shared by every member (closed range).
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<std::int32_t> addInt32Group(std::size_t n, std::int32_t min, std::int32_t max) {
-        return addGrouped(layout_.i, iv_, n, min, max, /*fold=*/true);
-    }
-    /**
-     * @brief Adds n constrained int32 parameters, each its own adaption group of size 1.
-     * @param n The number of parameters (and the number of size-1 groups created).
-     * @param min The lower constraint boundary applied to every parameter (closed range).
-     * @param max The upper constraint boundary applied to every parameter (closed range).
-     * @return A handle spanning all n new groups, for fluent tuning.
-     */
-    ParamHandle<std::int32_t> addInt32Array(std::size_t n, std::int32_t min, std::int32_t max) {
-        return addArray(layout_.i, iv_, n, min, max, /*fold=*/true);
-    }
-
-    /***************************************************************************/
-    // Bool channel
-
-    /**
-     * @brief Adds one bool parameter as its own adaption group (size 1).
-     * @param init The start value of the parameter.
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<bool> addBool(bool init) {
-        return addOne(layout_.b, bv_bool_, init, false, true, /*fold=*/false);
-    }
-    /**
-     * @brief Adds n bool parameters sharing ONE adaption group (a collection).
-     * @param n The number of parameters in the group.
-     * @return A handle to the new group, for fluent tuning.
-     */
-    ParamHandle<bool> addBoolGroup(std::size_t n) {
-        return addGrouped(layout_.b, bv_bool_, n, false, true, /*fold=*/false);
-    }
-    /**
-     * @brief Adds n bool parameters, each its own adaption group of size 1.
-     * @param n The number of parameters (and the number of size-1 groups created).
-     * @return A handle spanning all n new groups, for fluent tuning.
-     */
-    ParamHandle<bool> addBoolArray(std::size_t n) {
-        return addArray(layout_.b, bv_bool_, n, false, true, /*fold=*/false);
-    }
-
-    /***************************************************************************/
     /**
      * @brief Produces the value arrays + an interned, shared adaption layout.
      * @return A GenomeData carrying copies of the four channels' start-value arrays plus a
@@ -744,8 +519,8 @@ private:
     }
 
     /**
-     * @brief Checks the count and the range and appends one group of n parameters to the channel of T;
-     * every parameter starts at `lower`.
+     * @brief Checks the count and the range and appends one group of n parameters to the channel of T,
+     * extending its per-value arrays; every parameter starts at `lower`.
      * @tparam T The type of the parameters (double, float, std::int32_t or bool).
      * @param n The number of parameters; 0 or a negative number throws.
      * @param lower The lower end of the range; a range with lower > upper throws.
@@ -770,162 +545,27 @@ private:
             "] of an add call is inverted (the lower end comes first)"
         );
         // The channel of T and its start values: the member of each row that has the type asked for
-        return addGroupImpl(
-            std::get<ChannelLayout<T> &>(std::tie(layout_.d, layout_.f, layout_.i, layout_.b)),
-            std::get<std::vector<T> &>(std::tie(dv_, fv_, iv_, bv_bool_)),
-            static_cast<std::size_t>(n),
-            lower,
-            lower,
-            upper,
-            fold
-        );
-    }
+        auto &ch =
+            std::get<ChannelLayout<T> &>(std::tie(layout_.d, layout_.f, layout_.i, layout_.b));
+        auto &values = std::get<std::vector<T> &>(std::tie(dv_, fv_, iv_, bv_bool_));
 
-    /***************************************************************************/
-    /**
-     * @brief One parameter = one group of size 1; delegates to addGroupImpl with len == 1.
-     * @tparam T The channel's value type (double / float / int32 / bool).
-     * @param ch The channel to append to.
-     * @param values The channel's start-value array to append to.
-     * @param init The start value of the parameter.
-     * @param min The lower end of the parameter's interval [min, max].
-     * @param max The upper end of the parameter's interval [min, max].
-     * @param fold Whether the parameter folds into [min, max) (bounded) or roams freely (unbounded).
-     * @return A handle to the single new group.
-     */
-    template <typename T>
-    ParamHandle<T>
-    addOne(ChannelLayout<T> &ch, std::vector<T> &values, T init, T min, T max, bool fold) {
-        return addGroupImpl(ch, values, 1, init, min, max, fold);
-    }
-
-    /**
-     * @brief n parameters sharing one group; the start value of every member is set to min.
-     * @tparam T The channel's value type.
-     * @param ch The channel to append to.
-     * @param values The channel's start-value array to append to.
-     * @param n The number of parameters in the group.
-     * @param min The lower end of the interval; also seeds the start value of every member.
-     * @param max The upper end of the interval.
-     * @param fold Whether the parameters fold into [min, max) (bounded) or roam freely (unbounded).
-     * @return A handle to the single new group.
-     */
-    template <typename T>
-    ParamHandle<T> addGrouped(
-        ChannelLayout<T> &ch,
-        std::vector<T> &values,
-        std::size_t n,
-        T min,
-        T max,
-        bool fold
-    ) {
-        return addGroupImpl(ch, values, n, min, min, max, fold);
-    }
-
-    /**
-     * @brief n parameters, each its own group of size 1; returns a handle spanning all n new groups.
-     * @tparam T The channel's value type.
-     * @param ch The channel to append to.
-     * @param values The channel's start-value array to append to.
-     * @param n The number of size-1 groups to create.
-     * @param min The lower end of the interval; also seeds the start value of every parameter.
-     * @param max The upper end of the interval.
-     * @param fold Whether the parameters fold into [min, max) (bounded) or roam freely (unbounded).
-     * @return A handle spanning all n freshly-created groups.
-     */
-    template <typename T>
-    ParamHandle<T>
-    addArray(ChannelLayout<T> &ch, std::vector<T> &values, std::size_t n, T min, T max, bool fold) {
-        const std::size_t first_group = ch.groups.size();
-        for(std::size_t k = 0; k < n; ++k) {
-            addGroupImpl(ch, values, 1, min, min, max, fold);
-        }
-        // The handle spans all n freshly-created groups, so an adaptor / init / perimeter applied to it
-        // configures every one of them (not just the first).
-        return ParamHandle<T>(&ch, &values, first_group, n, &layout_);
-    }
-
-    /**
-     * @brief One group of starts.size() parameters, each seeded with its own external start value. Backs
-     * the vector-of-starts add* overloads: it adds the group via addGroupImpl (which seeds every member to
-     * a placeholder) and then overwrites the per-member start values from `starts`. The starts are kept in
-     * external user coordinates; setGenome() range-validates + converts them (an out-of-range start on a
-     * bounded group throws there), exactly as for a scalar start.
-     * @tparam T The channel's value type.
-     * @param ch The channel to append to.
-     * @param values The channel's start-value array to append to.
-     * @param starts Per-element start values; the group size is starts.size().
-     * @param min The lower end of the interval (bound if folding, init perimeter otherwise).
-     * @param max The upper end of the interval.
-     * @param fold Whether the group folds into [min, max) (bounded) or roams freely (unbounded).
-     * @return A handle to the single new group.
-     */
-    template <typename T>
-    ParamHandle<T> addGroupedWithStarts(
-        ChannelLayout<T> &ch,
-        std::vector<T> &values,
-        const std::vector<T> &starts,
-        T min,
-        T max,
-        bool fold
-    ) {
-        const std::size_t base = values.size();
-        ParamHandle<T> handle = addGroupImpl(ch, values, starts.size(), min, min, max, fold);
-        for(std::size_t k = 0; k < starts.size(); ++k) {
-            values[base + k] = starts[k];
-        }
-        return handle;
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief Appends one group of `len` values to a channel, extending all per-value vectors and registering
-     * the group. `init` seeds the start value of every member; the single interval [min, max] is the
-     * parameter's natural scale (and, when fold is set, its hard ceiling). A bare unbounded scalar passes
-     * the conservative [0, 1] perimeter, while an unbounded collection passes its caller-supplied [min, max].
-     * @tparam T The channel's value type.
-     * @param ch The channel to append the group to.
-     * @param values The channel's start-value array to append to.
-     * @param len The number of values in the new group.
-     * @param init The start value seeded into every member of the group.
-     * @param min The lower end of the parameter's interval [min, max] (the bound if folding, else the init perimeter).
-     * @param max The upper end of the parameter's interval [min, max].
-     * @param fold Whether the group folds into [min, max) (a bounded parameter) or roams freely (unbounded).
-     * @return A handle to the single new group.
-     */
-    template <typename T>
-    ParamHandle<T> addGroupImpl(
-        ChannelLayout<T> &ch,
-        std::vector<T> &values,
-        std::size_t len,
-        T init,
-        T min,
-        T max,
-        bool fold
-    ) {
-        const auto start = static_cast<std::uint32_t>(ch.size());
-
-        for(std::size_t k = 0; k < len; ++k) {
-            // [min, max] is the hard bound when folding (also the default init perimeter). For an
-            // unbounded parameter it is only the init perimeter / mutation scale. The init perimeter
-            // defaults to [min, max] and may be narrowed afterwards via the handle's perimeter().
-            ch.lower.push_back(min);
-            ch.upper.push_back(max);
-            ch.init_lower.push_back(min);
-            ch.init_upper.push_back(max);
+        GroupStructure<T> group;
+        group.start = static_cast<std::uint32_t>(ch.size());
+        group.len = static_cast<std::uint32_t>(n);
+        for(std::uint32_t k = 0; k < group.len; ++k) {
+            // [lower, upper] is the hard bound when folding. For a parameter without bounds it is only
+            // the range of the random start and the scale of an adaptor's step. The region of the random
+            // start is the whole range, until the handle's perimeter() narrows it for a bounded parameter.
+            ch.lower.push_back(lower);
+            ch.upper.push_back(upper);
+            ch.init_lower.push_back(lower);
+            ch.init_upper.push_back(upper);
             ch.fold.push_back(fold ? std::uint8_t{1} : std::uint8_t{0});
             ch.active.push_back(1);
-            values.push_back(init);
+            values.push_back(lower);
         }
-
-        GroupStructure<T> g;
-        g.start = start;
-        g.len = static_cast<std::uint32_t>(len);
-        g.active = true;
-
-        const std::size_t gi = ch.groups.size();
-        ch.groups.push_back(g);
-        return ParamHandle<T>(&ch, &values, gi, 1, &layout_);
+        ch.groups.push_back(group);
+        return ParamHandle<T>(&ch, &values, ch.groups.size() - 1, 1, &layout_);
     }
 
     /***************************************************************************/

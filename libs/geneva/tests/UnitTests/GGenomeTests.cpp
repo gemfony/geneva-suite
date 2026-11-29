@@ -1402,7 +1402,7 @@ protected:
 };
 
 /**
- * A flat individual with MANY single-value double groups (an addDoubleArray). Its layout is O(groups),
+ * A flat individual with MANY single-value double groups (separateGroups()). Its layout is O(groups),
  * so it makes the transport layout send-once visible: the full layout is sizeable, but every item after
  * the first to a peer carries only a 16-byte layout id.
  */

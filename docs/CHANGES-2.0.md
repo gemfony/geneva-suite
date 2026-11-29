@@ -72,8 +72,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the entity slice no longer travels under its own archive tag.
 - **Author a problem by subclassing `GGenome`** (typically via the CRTP helper
   `GGenomeT<derived_type>`). Build a flat, fixed-structure array of double / float / int32 /
-  bool values once in the constructor with `GGenomeBuilder` (`addDoubleGroup`,
-  `addDouble`, `addInt32Group`, `addBoolArray`, …) and install it with `setGenome()`.
+  bool values once in the constructor with `GGenomeBuilder` (`addDoubles(n, Genome::Bounds{lo, hi})`,
+  `addInt32s`, `addBools`, …; section 7 has the calls) and install it with `setGenome()`.
   Read values by position via `parameterValues<T>()` / `fpParameterValues()`.
 - **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
   registers the class under its `class_name`, which every class derived from it now declares (a
@@ -142,8 +142,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - A floating-point parameter is stored in a **normalized internal coordinate**; the
   user-visible value is its affine image. This is invisible above the genome
   read/write layer — `evaluate()` and inspection always see external (user) values.
-- A parameter is **bounded** (`addDouble(init, lo, hi)`, `addDoubleGroup`, …) or
-  **unbounded** (`addDoublePlainGroup`, `addDouble(init)`, …). A bounded value folds
+- A parameter is **bounded** (`Genome::Bounds{lo, hi}`) or **unbounded**
+  (`Genome::Unbounded{.init_range = {lo, hi}}`). A bounded value folds
   into `[lo, hi)` on every write; an out-of-range **external assignment throws**.
 - **Mutation parameters are dimensionless fractions of a parameter's range** (σ, σ
   bounds, the GD/CGD step, the PSO velocity fraction): `1.0` = the full range. The same
@@ -730,6 +730,49 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   checkpoint fits an algorithm is called `cp_mnemonic_fits()` (was `cp_personality_fits()`).
 
 ## 7. Renames and small API removals
+
+- **The genome builder's add calls say what their numbers are.** `addDouble(2, -5., 5.)` compiled
+  and was one parameter with the value 2; a reader of `addDoublePlainGroup(8, -1., 1.)` could not
+  see that -1 and 1 were no bounds. Every type now has the same eight calls -- `addDoubles`,
+  `addFloats`, `addInt32s`, `addBools` for n parameters in one adaption group, `addDouble`,
+  `addFloat`, `addInt32`, `addBool` for one -- and the range is a named value:
+  `Genome::Bounds{lower, upper}` or `Genome::Unbounded{.init_range = {lo, hi}}`. The 24 older
+  forms are gone (source-breaking); a program replaces each call by its line of this table, in
+  which `B{a, b}` stands for `Genome::Bounds{a, b}` and `U{a, b}` for
+  `Genome::Unbounded{.init_range = {a, b}}`:
+
+  | old call | new call |
+  |---|---|
+  | `addDouble(init, min, max)` | `addDouble(B{min, max}).init(init)` |
+  | `addDouble(init)` | `addDouble(U{0., 1.}).init(init)` |
+  | `addDoubleGroup(n, min, max)` | `addDoubles(n, B{min, max})` |
+  | `addDoubleArray(n, min, max)` | `addDoubles(n, B{min, max}).separateGroups()` |
+  | `addDoublePlainGroup(n, lo, hi)` | `addDoubles(n, U{lo, hi})` |
+  | `addDoublePlainArray(n, lo, hi)` | `addDoubles(n, U{lo, hi}).separateGroups()` |
+  | `addDoubleGroup(starts, min, max)` | `addDoubles(starts.size(), B{min, max}).init(starts)` |
+  | `addDoublePlainGroup(starts, lo, hi)` | `addDoubles(starts.size(), U{lo, hi}).init(starts)` |
+  | `addDoubleRandom(min, max)` | `addDouble(B{min, max})` |
+  | `addDoublePlainRandom(lo, hi)` | `addDouble(U{lo, hi})` |
+  | `addFloat...`, `addInt32...` | as for double, with `addFloats` / `addFloat`, `addInt32s` / `addInt32` |
+  | `addBool(init)` | `addBool().init(init)` |
+  | `addBoolGroup(n)` | `addBools(n)` |
+  | `addBoolArray(n)` | `addBools(n).separateGroups()` |
+
+  The layout these calls build, and with it what is serialized, is the same as before. What a
+  program meets beyond the new spelling:
+  - the numbers of a range have the type of the parameter: `Genome::Bounds{-5.f, 5.f}` for a
+    float, `Genome::Bounds{0, 9}` for an int32 (both ends are values it takes). Numbers of
+    another type, a range for a bool, a floating-point count and numbers without `Genome::Bounds`
+    or `Genome::Unbounded` around them do not compile;
+  - float and int32 have the forms only double had: groups without bounds, a vector of start
+    values (`.init(std::vector)`);
+  - a count of 0 and a range with `lower > upper` end the add call with a `gem_exception` (an
+    inverted range of doubles was refused later, by `setGenome()`; equal ends stay a parameter
+    fixed at that value);
+  - `.separateGroups()` is called before further parameters of the same type are added;
+  - `.perimeter(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
+    without bounds it is refused: `addDouble(x).perimeter(lo, hi)` is written
+    `addDouble(Genome::Unbounded{.init_range = {lo, hi}}).init(x)`.
 
 - **The libraries below geneva and the collection's build say `gem`, not `geneva`.** Their names
   are collection-neutral: inside a name `geneva` became `gem`, `Geneva` became `Gem`, `GENEVA`
