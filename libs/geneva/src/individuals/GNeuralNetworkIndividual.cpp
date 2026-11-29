@@ -1134,7 +1134,7 @@ void GNeuralNetworkIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, 
         c.t_f,
         GNN_DEF_TRANSFER,
         Gem::Common::VAR_IS_ESSENTIAL,
-        "The transferFunction: SIGMOID (0) or RBF/Radial Basis (1);"
+        "The transfer function: SIGMOID or RBF (radial basis function);"
     );
 }
 

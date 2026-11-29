@@ -264,9 +264,9 @@ void GParChild::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
         [this](duplicationScheme d) { this->setRecombinationMethod(d); }
     ) << "The recombination method. Options"
       << '\n'
-      << "0: default" << '\n'
-      << "1: random selection from available parents" << '\n'
-      << "2: selection according to the parent's value";
+      << "DEFAULTDUPLICATIONSCHEME: the default" << '\n'
+      << "RANDOMDUPLICATIONSCHEME: random selection from available parents" << '\n'
+      << "VALUEDUPLICATIONSCHEME: selection according to the parent's value";
 
     gpb.registerFileParameter<std::size_t, std::size_t>(
         "growth_rate" // The name of the variable

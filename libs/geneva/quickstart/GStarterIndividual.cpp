@@ -301,8 +301,8 @@ void GStarterIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config
         GO_DEF_TARGETFUNCTION
     ) << "Specifies which target function should be used:"
       << '\n'
-      << "0: Parabola" << '\n'
-      << "1: Berlich";
+      << "PARABOLA: a parabola" << '\n'
+      << "NOISYPARABOLA: a parabola with superimposed noise";
 }
 
 /******************************************************************************/

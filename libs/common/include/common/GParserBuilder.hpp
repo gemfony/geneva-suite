@@ -90,13 +90,13 @@ class GCLReferenceParsableParameterT; // common/GCommandLineParser.hpp
 /**
  * Internal helpers shared by the file-parameter proxies for reading and writing the JSON
  * configuration format. A parameter node is a JSON object `{ "comment": [ ... ], "default": ...,
- * "value": ... }`; scalars are stored natively (arithmetic types and numeric enumerations as JSON
- * numbers, an enumeration with a name table (named_enum) as the JSON string of its name, booleans
- * as JSON bools, strings as JSON strings, and durations / other custom types as strings via
- * Gem::Common::to_string), and vectors / arrays store their elements as JSON arrays under the
- * "default"/"value" keys. A number, a boolean or a numeric enumeration in quotes is refused
- * (cfgScalarFromJson()); a named enumeration is read by its name or by its number without quotes. Comments are write-only decoration (regenerated from each proxy's
- * registered comment on every write) and are never read back.
+ * "value": ... }`; scalars are stored natively (arithmetic types as JSON numbers, an enumeration
+ * as the JSON string of its name (enum_names_v), booleans as JSON bools, strings as JSON strings,
+ * and durations / other custom types as strings via Gem::Common::to_string), and vectors / arrays
+ * store their elements as JSON arrays under the "default"/"value" keys. A number or a boolean in
+ * quotes is refused (cfgScalarFromJson()); an enumeration is read by its name or by its number
+ * without quotes. Comments are write-only decoration (regenerated from each proxy's registered
+ * comment on every write) and are never read back.
  */
 namespace Detail {
 
@@ -127,9 +127,8 @@ std::string cfgScalarToString(T const &v) {
 /** @brief Names, for an error text, what a configuration value of type T must be.
  *  @tparam T The type of the value
  *  @return "a boolean (true, false, 1 or 0)", "an integer from 0 to 255" (an 8-bit integer), "an
- *  integer", "an integer >= 0", "a number", "one of the names A, B or C" (an enum with names, see
- *  enum_names_v), "one of the values 0, 1 or 2" (an enum, see numeric_enum_values_v), or "a value
- *  of its type" */
+ *  integer", "an integer >= 0", "a number", "one of the names A, B or C" (an enum, see
+ *  enum_names_v), or "a value of its type" */
 template <typename T>
 std::string cfgExpectedValue() {
     if constexpr(std::is_same_v<T, bool>) {
@@ -150,9 +149,6 @@ std::string cfgExpectedValue() {
     }
     else if constexpr(named_enum<T>) {
         return "one of the names " + enumNameList<T>();
-    }
-    else if constexpr(numeric_io_enum<T>) {
-        return "one of the values " + numericEnumValueList<T>();
     }
     else {
         return "a value of its type";
@@ -189,8 +185,8 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
 /** @brief Converts a scalar configuration value to its on-disk JSON form.
  *
  *  Plain arithmetic types and booleans are stored as native JSON numbers / bools, an enumeration
- *  with a name table (named_enum) as the JSON string of its name, and another numeric enumeration
- *  (numeric_io_enum) as the JSON number of its value; strings are stored as JSON
+ *  as the JSON string of its name (every enumeration of a configuration file has a name table,
+ *  enum_names_v; this is checked at compile time); strings are stored as JSON
  *  strings; everything else (durations, other custom types) is stored as a JSON string produced by
  *  cfgScalarToString, preserving that type's to_string/from_string round-trip. The read path is
  *  cfgScalarFromJson().
@@ -199,6 +195,11 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
  *  @return The JSON value stored under a parameter's "value"/"default" key */
 template <typename T>
 boost::json::value cfgScalarToJson(T const &v) {
+    static_assert(
+        not std::is_enum_v<T> || named_enum<T>,
+        "An enumeration in a configuration file is written by name: give it a name table "
+        "(enum_names_v in common/GCommonEnums.hpp)"
+    );
     if constexpr(std::is_same_v<T, std::int8_t> || std::is_same_v<T, std::uint8_t>) {
         // Widen (u)int8_t so it is emitted as a numeric value rather than a single character; the
         // symmetric read path (cfgScalarFromString) parses it back through the same wider integer.
@@ -211,10 +212,6 @@ boost::json::value cfgScalarToJson(T const &v) {
     }
     else if constexpr(named_enum<T>) {
         return boost::json::value(enumName(v));
-    }
-    else if constexpr(numeric_io_enum<T>) {
-        // Wide, so that an enumeration based on a (u)int8_t is a number and not a character
-        return boost::json::value(static_cast<std::int64_t>(std::to_underlying(v)));
     }
     else {
         return boost::json::value(cfgScalarToString(v));
@@ -366,24 +363,29 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
 }
 
 /******************************************************************************/
-/** @brief Reads the JSON value of a configuration entry as its parameter type. A number, a boolean
- *  and a numeric enumeration (numeric_io_enum) are written without quotes; a string in their place
- *  is refused, so that "5" is never read as the number 5. An enumeration with a name table is read
- *  by cfgEnumFromJson(). Every other type (a string, a duration, a custom type) is stored as a
+/** @brief Reads the JSON value of a configuration entry as its parameter type. A number and a
+ *  boolean are written without quotes; a string in their place is refused, so that "5" is never
+ *  read as the number 5. An enumeration is read by cfgEnumFromJson() (and must have a name table,
+ *  checked at compile time). Every other type (a string, a duration, a custom type) is stored as a
  *  string and read through cfgScalarFromString().
  *  @tparam T The scalar parameter type
  *  @param v The JSON value of the entry
  *  @param key The configuration key the value belongs to (named in the error text)
  *  @return The value read
- *  @throws gem_exception if @p v is a string for a number, a boolean or a numeric enumeration,
- *          or is not a value of type T */
+ *  @throws gem_exception if @p v is a string for a number or a boolean, or is not a value of type
+ *          T */
 template <typename T>
 T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
+    static_assert(
+        not std::is_enum_v<T> || named_enum<T>,
+        "An enumeration in a configuration file is read by name: give it a name table "
+        "(enum_names_v in common/GCommonEnums.hpp)"
+    );
     if constexpr(named_enum<T>) {
         return cfgEnumFromJson<T>(v, key);
     }
     else {
-        if constexpr(std::is_arithmetic_v<T> || numeric_io_enum<T>) {
+        if constexpr(std::is_arithmetic_v<T>) {
             checkThat(
                 not v.is_string(),
                 "The configuration entry \"",

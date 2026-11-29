@@ -253,7 +253,8 @@ void GFMinIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c
     );
 
     comment = "";
-    comment += "Specifies which target function should be used:;0: Parabola;1: Berlich;";
+    comment += "Specifies which target function should be used:;GFM_PARABOLA: a parabola;"
+               "GFM_NOISYPARABOLA: a parabola with superimposed noise;";
     gpb.registerFileParameter<targetFunction>(
         "target_function",
         c.target_function,

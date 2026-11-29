@@ -502,6 +502,30 @@ inline constexpr auto enum_names_v<Gem::Geneva::evaluationPolicy> =
          {Gem::Geneva::evaluationPolicy::USESIGMOID, "USESIGMOID"}}
     );
 
+/** @brief The names of the directions of an optimization, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::maxMode> =
+    std::to_array<std::pair<Gem::Geneva::maxMode, std::string_view>>(
+        {{Gem::Geneva::maxMode::MINIMIZE, "MINIMIZE"}, {Gem::Geneva::maxMode::MAXIMIZE, "MAXIMIZE"}}
+    );
+
+/** @brief The names of the recombination methods, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::duplicationScheme> =
+    std::to_array<std::pair<Gem::Geneva::duplicationScheme, std::string_view>>(
+        {{Gem::Geneva::duplicationScheme::DEFAULTDUPLICATIONSCHEME, "DEFAULTDUPLICATIONSCHEME"},
+         {Gem::Geneva::duplicationScheme::RANDOMDUPLICATIONSCHEME, "RANDOMDUPLICATIONSCHEME"},
+         {Gem::Geneva::duplicationScheme::VALUEDUPLICATIONSCHEME, "VALUEDUPLICATIONSCHEME"}}
+    );
+
+/** @brief The names of the swarm update rules, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::updateRule> =
+    std::to_array<std::pair<Gem::Geneva::updateRule, std::string_view>>(
+        {{Gem::Geneva::updateRule::SWARM_UPDATERULE_LINEAR, "SWARM_UPDATERULE_LINEAR"},
+         {Gem::Geneva::updateRule::SWARM_UPDATERULE_CLASSIC, "SWARM_UPDATERULE_CLASSIC"}}
+    );
+
 /** @brief The names of the sorting modes, as a configuration file holds them (see enum_names_v in
  *  GCommonEnums.hpp) */
 template <>

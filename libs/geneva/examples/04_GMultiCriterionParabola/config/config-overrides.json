@@ -1,5 +1,5 @@
 {
     "GEvolutionaryAlgorithm.json": {
-        "sorting_method": 3
+        "sorting_method": "MUPLUSNU_PARETO"
     }
 }

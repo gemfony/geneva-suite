@@ -43,6 +43,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -1047,9 +1048,8 @@ TEST_CASE(
     CHECK(o.at("d").at("value").is_double()); // native number
     CHECK(o.at("b").at("value").is_bool());   // native bool, not "true"
     CHECK(o.at("b").at("value").as_bool());
-    CHECK(o.at("s").at("value").is_string()); // strings stay strings
-    CHECK(o.at("o").at("value").is_int64());  // a numeric enumeration is a number, not "1"
-    CHECK(o.at("o").at("value").to_number<int>() == 1);
+    CHECK(o.at("s").at("value").is_string());                      // strings stay strings
+    CHECK(o.at("o").at("value") == json::value("HIGHERISBETTER")); // an enumeration: its name
 
     // The native form reads back; a number or a boolean in quotes (the earlier all-strings form) is
     // refused, naming the key and what the value must be.
@@ -1568,6 +1568,14 @@ namespace Gem::Common {
 template <>
 inline constexpr auto numeric_enum_values_v<oneToFour> =
     numeric_enum_range<oneToFour::ONE, oneToFour::FOUR>();
+template <>
+inline constexpr auto enum_names_v<oneToFour> =
+    std::to_array<std::pair<oneToFour, std::string_view>>(
+        {{oneToFour::ONE, "ONE"},
+         {oneToFour::TWO, "TWO"},
+         {oneToFour::THREE, "THREE"},
+         {oneToFour::FOUR, "FOUR"}}
+    );
 } /* namespace Gem::Common */
 
 TEST_CASE(
@@ -1593,9 +1601,10 @@ TEST_CASE(
     auto load = [&gpb](std::string const &text) { gpb.loadFromDocument(boost::json::parse(text)); };
 
     CHECK_THROWS_WITH(
-        load(R"({ "order": { "value": "HIGHERISBETTER" } })"),
+        load(R"({ "order": { "value": "HIGHER" } })"),
         ContainsSubstring(
-            R"("order" has the string "HIGHERISBETTER", which is not one of the values 0 or 1)"
+            R"("order" has the name "HIGHER", which is not one of the names LOWERISBETTER or )"
+            R"(HIGHERISBETTER)"
         )
     );
     CHECK_THROWS_WITH(load(R"({ "order": { "value": 1.5 } })"), ContainsSubstring(R"("order")"));
@@ -1603,7 +1612,7 @@ TEST_CASE(
     CHECK_THROWS_WITH(load(R"({ "order": { "value": "1" } })"), ContainsSubstring(R"("order")"));
     CHECK_THROWS_WITH(
         load(R"({ "dims": { "value": 0 } })"),
-        ContainsSubstring(R"(which is not one of the values 1, 2, 3 or 4)")
+        ContainsSubstring(R"(which is not one of the names ONE, TWO, THREE or FOUR)")
     );
     CHECK_THROWS_WITH(
         load(R"({ "count": { "value": -1 } })"),

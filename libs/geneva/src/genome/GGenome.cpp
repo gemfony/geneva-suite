@@ -987,13 +987,13 @@ void GGenome::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
         [this](const evaluationPolicy ep) { this->setEvaluationPolicy(ep); }
     ) << "Specifies which strategy should be used to calculate the evaluation:"
       << '\n'
-      << "0 (a.k.a. USESIMPLEEVALUATION): Always call the evaluation function, even for invalid "
+      << "USESIMPLEEVALUATION: Always call the evaluation function, even for invalid "
          "solutions"
       << '\n'
-      << "1 (a.k.a. USEWORSTCASEFORINVALID) : Assign the worst possible value to our fitness and "
+      << "USEWORSTCASEFORINVALID: Assign the worst possible value to our fitness and "
          "evaluate only valid solutions"
       << '\n'
-      << "2 (a.k.a. USESIGMOID): Assign a multiple of validity_level_ and sigmoid barrier to "
+      << "USESIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to "
          "invalid solutions, apply a sigmoid function to valid evaluations"
       << '\n';
 
@@ -1020,7 +1020,7 @@ void GGenome::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
         "maxmode",
         maxMode::MINIMIZE,
         [this](const maxMode mm) { this->setMaxMode(mm); }
-    ) << "Specifies whether the individual should be maximized (1) or minimized (0)"
+    ) << "Specifies whether the individual should be maximized (MAXIMIZE) or minimized (MINIMIZE)"
       << '\n'
       << "Note that minimization is the by far most common option.";
 }

@@ -336,6 +336,13 @@ template <>
 inline constexpr auto numeric_enum_values_v<sortOrder> =
     numeric_enum_range<sortOrder::LOWERISBETTER, sortOrder::HIGHERISBETTER>();
 
+/** @brief The names of the sort orders, as a configuration file holds them */
+template <>
+inline constexpr auto enum_names_v<sortOrder> =
+    std::to_array<std::pair<sortOrder, std::string_view>>(
+        {{sortOrder::LOWERISBETTER, "LOWERISBETTER"}, {sortOrder::HIGHERISBETTER, "HIGHERISBETTER"}}
+    );
+
 /******************************************************************************/
 /**
  * Different log and exception types

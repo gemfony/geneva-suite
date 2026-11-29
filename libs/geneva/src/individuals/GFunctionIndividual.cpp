@@ -533,8 +533,9 @@ void GFunctionIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Confi
     comment +=
         "Selects the flat-genome structure, along two axes -- bounded-vs-unbounded and "
         "shared-vs-per-"
-        "parameter adaptor group;(0) unbounded, one shared group;(1) bounded, one shared group;(2) "
-        "unbounded, one group per parameter;(3) bounded, one group per parameter;";
+        "parameter adaptor group;UNBOUNDED_SHARED: unbounded, one shared group;BOUNDED_SHARED: "
+        "bounded, one shared group;UNBOUNDED_PER_PARAMETER: unbounded, one group per "
+        "parameter;BOUNDED_PER_PARAMETER: bounded, one group per parameter;";
     gpb.registerFileParameter<parameterType>(
         "parameter_type",
         c.p_t,
@@ -545,7 +546,7 @@ void GFunctionIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Confi
 
     comment = "";
     comment +=
-        "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by integer ID;";
+        "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by its name;";
     gpb.registerFileParameter<solverFunction>(
         "demo_function",
         c.demo_function,

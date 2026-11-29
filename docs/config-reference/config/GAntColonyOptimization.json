@@ -136,7 +136,7 @@
     "cp_ser_mode": {
         "comment": [
             "The format of checkpoint files:",
-            "binary (3) or JSON (4)"
+            "GEM_BINARY or GEM_JSON"
         ],
         "default": "GEM_JSON",
         "value": "GEM_JSON"
