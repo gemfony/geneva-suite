@@ -36,7 +36,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <limits>
 #include <string>
 #include <type_traits>
@@ -44,6 +43,7 @@
 
 // Geneva headers go here
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/concurrency/GContentId.hpp" // LayoutId, GContentHasher128
 #include "common/concurrency/GLoadOnceCellT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
@@ -385,7 +385,8 @@ struct GroupRef {
 
 /******************************************************************************/
 /**
- * A 128-bit content id for a genome layout: a strong structural hash of the (structure-only) layout.
+ * The 128-bit content id of a genome layout (common's GContentId128): a strong structural hash of the
+ * (structure-only) layout.
  * It is the key the transport layer uses to send a layout once and reference it by id thereafter
  * (the layout send-once wire transport). Being a hash of the CONTENT -- not a process-local pointer or counter --
  * it is stable across processes and safe for evolving structure: a layout whose structure changes
@@ -393,18 +394,7 @@ struct GroupRef {
  * automatically, with no "layout changed" signalling. Hash collisions are guarded against by an exact
  * structural compare (GGenomeLayout::sameStructure) wherever a collision could cause incorrect dedup.
  */
-struct LayoutId {
-    std::uint64_t hi = 0; ///< the high 64 bits of the content hash
-    std::uint64_t lo = 0; ///< the low 64 bits of the content hash
-
-    /** @brief Bitwise equality of the two id halves. @return true iff both halves match. */
-    bool operator==(const LayoutId &) const = default;
-    /** @brief A total order over the 128-bit id (for use as an ordered-map key).
-     *  @param o The id to compare against. @return true iff this id sorts before o. */
-    bool operator<(const LayoutId &o) const noexcept {
-        return (hi != o.hi) ? (hi < o.hi) : (lo < o.lo);
-    }
-};
+using LayoutId = Gem::Common::Concurrency::GContentId128;
 
 /******************************************************************************/
 /**
@@ -617,55 +607,17 @@ private:
     }
 
     /***************************************************************************/
-    // Content-id hashing. A two-lane 64-bit FNV-1a (the two lanes use different basis values and an
-    // extra rotation on the second lane, so they decorrelate into an effective 128-bit hash). It is a
-    // fast, non-cryptographic hash; correctness against the rare collision is provided by sameStructure().
+    // Content-id hashing with common's GContentHasher128. Correctness against the rare collision is
+    // provided by sameStructure().
 
-    /** @brief The incremental two-lane hasher over the structural bytes of a layout. */
-    struct Hasher128 {
-        std::uint64_t h1 = 14695981039346656037ULL; ///< FNV-1a offset basis (lane 1)
-        std::uint64_t h2 =
-            14695981039346656037ULL ^ 0x9E3779B97F4A7C15ULL;     ///< distinct basis (lane 2)
-        static constexpr std::uint64_t prime = 1099511628211ULL; ///< the 64-bit FNV prime
-
-        /** @brief Folds one byte into both lanes. @param byte The byte to absorb. */
-        void absorb(std::uint8_t byte) {
-            h1 = (h1 ^ byte) * prime;
-            h2 = (h2 ^ byte) * prime;
-            h2 = (h2 << 13) | (h2 >> 51); // rotate lane 2 so the two lanes diverge
-        }
-        /** @brief Folds a trivially-copyable value's object representation into the hash.
-         *  @tparam T The value type. @param v The value whose bytes are absorbed. */
-        template <typename T>
-        void value(T v) {
-            static_assert(
-                std::is_trivially_copyable_v<T>,
-                "value() hashes the object representation"
-            );
-            const auto *p = reinterpret_cast<const unsigned char *>(&v);
-            for(std::size_t k = 0; k < sizeof(T); ++k) {
-                absorb(p[k]);
-            }
-        }
-        /** @brief Folds a string (length-prefixed, so "ab"+"c" ≠ "a"+"bc").
-         *  @param s The string to absorb. */
-        void string(const std::string &s) {
-            value<std::uint64_t>(s.size());
-            for(char const c : s) {
-                absorb(static_cast<std::uint8_t>(c));
-            }
-        }
-        /** @brief The accumulated 128-bit id. @return The two-lane hash as a LayoutId. */
-        [[nodiscard]] LayoutId id() const {
-            return LayoutId{.hi = h1, .lo = h2};
-        }
-    };
+    /** @brief The hasher of the content id */
+    using content_hasher = Gem::Common::Concurrency::GContentHasher128;
 
     /** @brief Folds one channel's full structural content into the hasher (length-prefixed throughout,
      *  so array boundaries are unambiguous). @tparam T The channel's value type. @param h The hasher.
      *  @param c The channel to absorb. */
     template <typename T>
-    static void hashChannel(Hasher128 &h, const ChannelLayout<T> &c) {
+    static void hashChannel(content_hasher &h, const ChannelLayout<T> &c) {
         auto fp = [&](const std::vector<T> &v) {
             h.value<std::uint64_t>(v.size());
             for(const T &x : v) {
@@ -696,7 +648,7 @@ private:
     /** @brief Hashes the bool channel. vector<bool> is a bit-packed proxy container, so its values must
      *  be absorbed by value (a plain bool), not by object representation. @param h The hasher.
      *  @param c The bool channel to absorb. */
-    static void hashChannel(Hasher128 &h, const ChannelLayout<bool> &c) {
+    static void hashChannel(content_hasher &h, const ChannelLayout<bool> &c) {
         auto bv = [&](const std::vector<bool> &v) {
             h.value<std::uint64_t>(v.size());
             for(bool const x : v) {
@@ -727,7 +679,7 @@ private:
     /** @brief Computes the 128-bit content id over all four channels and the label table.
      *  @return The freshly computed content id. */
     LayoutId computeLayoutId() const {
-        Hasher128 h;
+        content_hasher h;
         hashChannel(h, d);
         hashChannel(h, f);
         hashChannel(h, i);
@@ -761,19 +713,5 @@ private:
 /******************************************************************************/
 
 } /* namespace Gem::Geneva::Genome */
-
-/******************************************************************************/
-/** @brief std::hash specialization so a LayoutId can key an unordered_map (the transport registry). */
-template <>
-struct std::hash<Gem::Geneva::Genome::LayoutId> {
-    /** @brief Hashes a LayoutId by mixing its two halves.
-     *  @param id The id to hash. @return A size_t hash of the id. */
-    std::size_t operator()(const Gem::Geneva::Genome::LayoutId &id) const noexcept {
-        // The id is already a strong hash; xor-with-shift mixes the two halves into a size_t.
-        return static_cast<std::size_t>(
-            id.hi ^ (id.lo + 0x9E3779B97F4A7C15ULL + (id.hi << 6) + (id.hi >> 2))
-        );
-    }
-};
 
 /******************************************************************************/

@@ -206,10 +206,9 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
             return;
         }
 
-        const LayoutId lid = layout_->layoutId();
-        Gem::Courtier::GWireBlobId wid{lid.hi, lid.lo};
-        archive_named(ar, "blob_id_hi", wid[0]);
-        archive_named(ar, "blob_id_lo", wid[1]);
+        Gem::Courtier::GWireBlobId wid = layout_->layoutId();
+        archive_named(ar, "blob_id_hi", wid.hi);
+        archive_named(ar, "blob_id_lo", wid.lo);
         // Cached if new, the peer marked as holding it, and whether it is sent: one step
         bool layout_present = ctx->registry->internFor(ctx->peer, wid, [this]() {
             return layoutToWireBlob(*layout_);
@@ -245,8 +244,8 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         }
 
         Gem::Courtier::GWireBlobId wid{};
-        archive_named(ar, "blob_id_hi", wid[0]);
-        archive_named(ar, "blob_id_lo", wid[1]);
+        archive_named(ar, "blob_id_hi", wid.hi);
+        archive_named(ar, "blob_id_lo", wid.lo);
         bool layout_present = false;
         archive_named(ar, "layout_present", layout_present);
 

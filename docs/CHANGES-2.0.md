@@ -1259,6 +1259,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   pause and the MQTT listener's pause use it. *Migration* (source-breaking):
   `Gem::Courtier::checkPollPauses(min, max)` is removed; call
   `Gem::Common::Concurrency::GBackoff::check(min, max)`.
+- **common: a 128-bit content id and its hasher, `GContentId128` and `GContentHasher128`**
+  (`common/concurrency/GContentId.hpp`, `Gem::Common::Concurrency`), the key a
+  `GContentAddressedStoreT` needs. `GContentId128` is two words `hi` and `lo`, ordered by `hi`
+  then `lo`, with `std::hash`; `GContentHasher128` builds one with `absorb(byte)`, `value<T>(v)`
+  (a trivially copyable value's bytes), `string(s)` (length first) and `id()`. courtier's
+  `GWireBlobId` and geneva's `Genome::LayoutId` are now aliases of `GContentId128`; a layout's id
+  is the one it was before, and the wire still names the words `blob_id_hi` and `blob_id_lo`.
+  *Migration* (source-breaking): `GWireBlobId` was a `std::array<std::uint64_t, 2>` -- `id[0]`
+  is `id.hi`, `id[1]` is `id.lo`; `GWireBlobIdHash` is removed (`std::hash<GWireBlobId>` serves).
 - **common: one mutable process-global slot, `GMutableCellT<T>`**
   (`common/concurrency/GMutableCellT.hpp`, `Gem::Common::Concurrency`): `get()`, `set()`,
   `getOrSet(factory)` and `clear()` under one mutex, for a handle that is empty by default (a

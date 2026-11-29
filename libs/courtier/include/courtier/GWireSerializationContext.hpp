@@ -33,7 +33,6 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <list>
@@ -49,6 +48,7 @@
 #include "common/GCommonEnums.hpp"  // Gem::Common::serializationMode
 #include "common/GMemberReflectionT.hpp" // member_desc / load_copy_ptr / cmp_skip (the wire-omitted-ptr descriptor)
 #include "common/concurrency/GContentAddressedStoreT.hpp" // the generic store GWireBlobRegistry specializes
+#include "common/concurrency/GContentId.hpp"              // GContentId128, the blob id
 
 namespace Gem::Courtier {
 
@@ -78,23 +78,13 @@ namespace Gem::Courtier {
  */
 
 /******************************************************************************/
-/** @brief An opaque 128-bit content id of an interned blob (the high/low halves of a hash). */
-using GWireBlobId = std::array<std::uint64_t, 2>;
+/** @brief The 128-bit content id of an interned blob (common's content id; the using library computes
+ *  it, e.g. with GContentHasher128). */
+using GWireBlobId = Gem::Common::Concurrency::GContentId128;
 
 /** @brief Identifies a transport peer (a server-side session / a connected client). 0 == "no specific
  *  peer", used on the worker side where there is only the single upstream server. */
 using GWirePeerId = std::uint64_t;
-
-/******************************************************************************/
-/** @brief Hashes a GWireBlobId (which is already a strong hash) into a size_t for the registry maps. */
-struct GWireBlobIdHash {
-    /** @brief @param id The id to hash. @return A size_t hash of the id. */
-    static std::size_t operator()(const GWireBlobId &id) noexcept {
-        return static_cast<std::size_t>(
-            id[0] ^ (id[1] + 0x9E3779B97F4A7C15ULL + (id[0] << 6) + (id[0] >> 2))
-        );
-    }
-};
 
 /******************************************************************************/
 /**
@@ -115,10 +105,10 @@ struct GWireBlobIdHash {
  */
 class GWireBlobRegistry
   : public Gem::Common::Concurrency::
-        GContentAddressedStoreT<GWireBlobId, std::string, GWirePeerId, GWireBlobIdHash> {
+        GContentAddressedStoreT<GWireBlobId, std::string, GWirePeerId> {
 public:
-    using base_type = Gem::Common::Concurrency::
-        GContentAddressedStoreT<GWireBlobId, std::string, GWirePeerId, GWireBlobIdHash>;
+    using base_type =
+        Gem::Common::Concurrency::GContentAddressedStoreT<GWireBlobId, std::string, GWirePeerId>;
 
     GWireBlobRegistry() = default;
 
