@@ -27,8 +27,8 @@
 # removed when the test passes.
 mode=$1; limit=$2; mnemonic=$3; formats=$4; oa_config=$5; cp_dir=$6
 case $formats in
-json) ser_mode=4 ;;
-binary) ser_mode=3 ;;
+json) ser_mode=GEM_JSON ;;
+binary) ser_mode=GEM_BINARY ;;
 json,binary) shift 4
     for format in json binary; do
         echo "OK: checkpoints in the format $format"
@@ -65,7 +65,7 @@ cat > "$oa_config" <<JSON
   $population
   "max_stall_iteration": { "value": 0 },
   "cp_interval": { "value": 1 },
-  "cp_ser_mode": { "value": $ser_mode }
+  "cp_ser_mode": { "value": "$ser_mode" }
 }
 JSON
 
@@ -122,7 +122,7 @@ mkdir job1-checkpoints && mv "$cp_dir/$newest" job1-checkpoints/ || exit 2
 checkpoint=$PWD/job1-checkpoints/$newest
 # The iteration of the checkpoint: from its content (json), else from its name, else -- a final
 # checkpoint in the format binary -- the last one job 1 reported
-if [ "$ser_mode" = 4 ]; then
+if [ "$ser_mode" = GEM_JSON ]; then
     from=$(cp_content_iteration "$checkpoint")
     [ -n "$from" ] || fail "the checkpoint $newest cannot be read (no iteration in it)"
     [ "$(cp_name_iteration "$checkpoint")" = final ] || [ "$(cp_name_iteration "$checkpoint")" = "$from" ] ||
