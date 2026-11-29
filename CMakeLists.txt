@@ -782,22 +782,23 @@ IF (GEM_BUILD_TESTS)
 	IF (GEM_SANITIZER STREQUAL "none")
 		# git makes the quickstart's copy a work tree of its own, whose commit its programs carry
 		FIND_PACKAGE(Git QUIET)
+		SET(_gem_installed_probe_args
+			-DBUILD_DIR=${CMAKE_BINARY_DIR}
+			-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-DCXX_COMPILER=${CMAKE_CXX_COMPILER}
+			-DCXX_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
+			-DBUILD_TYPE=${CMAKE_BUILD_TYPE}
+			-DBOOST_DIR=${Boost_DIR}
+			-DCATCH2_DIR=${Catch2_DIR}
+			-DWITH_MPI=${GEM_BUILD_WITH_MPI_CONSUMER}
+			-DWITH_GPU=${GEM_INSTALLED_WITH_GPU}
+			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
+			-DGIT=${GIT_EXECUTABLE}
+			-DJOBS=4
+			-DBINDIR=${CMAKE_INSTALL_BINDIR})
 		ADD_TEST(
 			NAME GenevaInstalledPackageProbes
-			COMMAND ${CMAKE_COMMAND}
-				-DBUILD_DIR=${CMAKE_BINARY_DIR}
-				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-				-DCXX_COMPILER=${CMAKE_CXX_COMPILER}
-				-DCXX_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
-				-DBUILD_TYPE=${CMAKE_BUILD_TYPE}
-				-DBOOST_DIR=${Boost_DIR}
-				-DCATCH2_DIR=${Catch2_DIR}
-				-DWITH_MPI=${GEM_BUILD_WITH_MPI_CONSUMER}
-				-DWITH_GPU=${GEM_INSTALLED_WITH_GPU}
-				-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
-				-DGIT=${GIT_EXECUTABLE}
-				-DJOBS=4
-				-DBINDIR=${CMAKE_INSTALL_BINDIR}
+			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
 		# The timeout guards against a hang only; how long the test may take is said by its size
@@ -806,9 +807,22 @@ IF (GEM_BUILD_TESTS)
 		# other compilations; 180 s leave room for such load without letting a hang wait long.
 		SET_TESTS_PROPERTIES(GenevaInstalledPackageProbes PROPERTIES LABELS "install" TIMEOUT 180)
 		GEM_TEST_SIZE(GenevaInstalledPackageProbes L)
+
+		# The installation with the four INSTALL_PREFIX_* locations set: the sources are configured
+		# once more with them, as a library-only build, which is built, installed and served to the
+		# same probes (CheckInstalledPackage.cmake, LAYOUT=absolute). It takes about 130 s on an idle
+		# host (clang Debug), most of it the second build; the timeout guards against a hang only.
+		ADD_TEST(
+			NAME GenevaInstalledAbsoluteLayout
+			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args} -DLAYOUT=absolute
+				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
+		)
+		SET_TESTS_PROPERTIES(GenevaInstalledAbsoluteLayout PROPERTIES LABELS "install" TIMEOUT 1200)
+		GEM_TEST_SIZE(GenevaInstalledAbsoluteLayout XL)
 	ELSE ()
-		MESSAGE(STATUS "GenevaInstalledPackageProbes not registered: a sanitizer build "
-			"(GEM_SANITIZER=${GEM_SANITIZER}) cannot serve uninstrumented programs")
+		MESSAGE(STATUS "GenevaInstalledPackageProbes and GenevaInstalledAbsoluteLayout not "
+			"registered: a sanitizer build (GEM_SANITIZER=${GEM_SANITIZER}) cannot serve "
+			"uninstrumented programs")
 	ENDIF ()
 ENDIF ()
 

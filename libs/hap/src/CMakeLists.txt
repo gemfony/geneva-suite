@@ -87,7 +87,7 @@ TARGET_INCLUDE_DIRECTORIES(
     ${HAP_LIBNAME}
     PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/hap/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
 )
 
 # Default-source selection for the Gem::Hap::GRandom alias (see HAP_RANDOM_SOURCE and

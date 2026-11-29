@@ -64,7 +64,7 @@ TARGET_INCLUDE_DIRECTORIES(
     ${WEFT_LIBNAME}
     PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/weft/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
 )
 
 # Weft is the dependency-free foundation layer: it links NOTHING from Geneva.

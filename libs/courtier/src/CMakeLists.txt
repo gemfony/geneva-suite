@@ -85,7 +85,7 @@ TARGET_INCLUDE_DIRECTORIES(
         ${COURTIER_LIBNAME}
         PUBLIC
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/courtier/include>
-        $<INSTALL_INTERFACE:include>
+        $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
 )
 
 # Inter-library dependency: courtier builds on common (and through it on weft) -- not on hap, dietrich
