@@ -263,7 +263,7 @@ public:
 	  * @param cp A pointer to the factory whose data (config path and initialized flag) should be loaded;
 	  *        an empty pointer is refused with gem_exception
 	  */
-    virtual void load(std::shared_ptr<GFactoryT<prod_type>> cp) {
+    virtual void load(std::shared_ptr<GFactoryT<prod_type>> const &cp) {
         Gem::Common::checkThat(
             cp != nullptr,
             "GFactoryT::load(): the factory to load from is empty"

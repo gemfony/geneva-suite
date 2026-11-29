@@ -47,7 +47,7 @@ namespace Gem::Common {
  * @param argv The argument vector as passed to main()
  * @return true if the configuration-emission switch is present, false otherwise
  */
-bool configEmissionRequested(int argc, char **argv) {
+bool configEmissionRequested(int argc, char *const *argv) {
     for(int i = 1; i < argc; ++i) {
         if(std::string_view(argv[i]) == CONFIG_EMISSION_FLAG) {
             return true;

@@ -204,8 +204,8 @@ void GLogger::deliver_(
  * @param accomp_info Accompanying information (e.g. a call-site location string)
  * @param lt The type of logging event this manipulator triggers
  */
-GManipulator::GManipulator(std::string const &accomp_info, logType lt)
-  : accomp_info_(accomp_info)
+GManipulator::GManipulator(std::string accomp_info, logType lt)
+  : accomp_info_(std::move(accomp_info))
   , log_type_(lt) { /* nothing */
 }
 
@@ -227,8 +227,8 @@ GManipulator::GManipulator(logType lt)
  * @param lt The type of logging event this manipulator triggers
  * @param return_code The process return code to be used by logType::EXIT
  */
-GManipulator::GManipulator(std::string const &accomp_info, logType lt, int return_code)
-  : accomp_info_(accomp_info)
+GManipulator::GManipulator(std::string accomp_info, logType lt, int return_code)
+  : accomp_info_(std::move(accomp_info))
   , log_type_(lt)
   , return_code_(return_code) { /* nothing */
 }
@@ -284,8 +284,8 @@ bool GManipulator::hasAccompInfo() const {
  *
  * @param extension A source-identifier string attached to the streamed output
  */
-GLogStreamer::GLogStreamer(std::string const &extension)
-  : extension_(extension) { /* nothing */
+GLogStreamer::GLogStreamer(std::string extension)
+  : extension_(std::move(extension)) { /* nothing */
 }
 
 /******************************************************************************/

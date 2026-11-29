@@ -44,6 +44,7 @@
 #include <ranges>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <typeinfo>
@@ -459,7 +460,7 @@ valuesMeet(T const &x, T const &y, Gem::Common::expectation e, [[maybe_unused]] 
  */
 template <typename printable_type>
 [[nodiscard]] std::string valueViolation(
-    std::string const &expectation_str,
+    std::string_view expectation_str,
     std::string const &x_name,
     printable_type const &x,
     std::string const &y_name,
@@ -486,7 +487,7 @@ template <typename printable_type>
  * @param e The expectation
  * @return "INEQUALITY" or "FP_SIMILARITY / EQUALITY"
  */
-[[nodiscard]] inline std::string byValueExpectationName(Gem::Common::expectation e) {
+[[nodiscard]] inline std::string_view byValueExpectationName(Gem::Common::expectation e) {
     return Gem::Common::expectation::INEQUALITY == e ? "INEQUALITY" : "FP_SIMILARITY / EQUALITY";
 }
 

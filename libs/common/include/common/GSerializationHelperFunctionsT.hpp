@@ -221,7 +221,7 @@ void archiveFromFile(
  */
 template <typename T>
 std::string
-sharedPtrToString(std::shared_ptr<T> gt_ptr, const Gem::Common::serializationMode &ser_mod) {
+sharedPtrToString(std::shared_ptr<T> const &gt_ptr, const Gem::Common::serializationMode &ser_mod) {
     return archiveToString(Detail::OBJECT_STRING_TAG, gt_ptr, ser_mod);
 }
 

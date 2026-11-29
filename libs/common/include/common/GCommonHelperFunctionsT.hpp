@@ -557,8 +557,8 @@ template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::shared_ptr<target_type> g_convert_and_compare(
-    std::shared_ptr<base_type> convert_ptr,
-    std::shared_ptr<target_type> compare_ptr
+    std::shared_ptr<base_type> const &convert_ptr,
+    std::shared_ptr<target_type> const &compare_ptr
 ) {
     auto p = g_ptr_conversion<base_type, target_type>(convert_ptr);
     ptrDifferenceCheck(p, compare_ptr);

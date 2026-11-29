@@ -1450,7 +1450,7 @@ public:
     GParsableI &registerFileParameter(
         std::string const &option_name,
         parameter_type &parameter,
-        parameter_type def_val,
+        parameter_type const &def_val,
         bool is_essential = Gem::Common::VAR_IS_ESSENTIAL,
         std::string const &comment = std::string()
     ) {
@@ -1458,7 +1458,7 @@ public:
         // reference must outlive this parser builder.
         return registerFileParameter<parameter_type>(
             option_name,
-            std::move(def_val),
+            def_val,
             [&parameter](parameter_type v) { parameter = std::move(v); },
             is_essential,
             comment

@@ -96,7 +96,7 @@ inline constexpr std::string_view CONFIG_REFERENCE_ENV = "GEM_CONFIG_REFERENCE";
  * binary's own program-options parser runs (so an emit-only invocation need not carry a full, valid
  * option set).
  */
-bool configEmissionRequested(int argc, char **argv);
+bool configEmissionRequested(int argc, char *const *argv);
 
 /******************************************************************************/
 /**

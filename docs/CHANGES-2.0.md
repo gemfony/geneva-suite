@@ -1274,6 +1274,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the MPI environment as `std::shared_ptr<GMPIEnvironment> const &` (it only reads it), and
   `GMqttPeer` takes its I/O executor by value and moves it. Both are source-compatible for
   callers.
+- **common: signatures that copied less than they said.** `GFactoryT::load()` (virtual; an
+  overrider takes the same type), `g_convert_and_compare()`, `sharedPtrToString()` and the
+  reference form of `GParserBuilder::registerFileParameter()` take their `std::shared_ptr` /
+  default value by `const &`; the constructors of `GManipulator` and `GLogStreamer` take their
+  string by value and move it; `GLogStreamer`'s move assignment is `noexcept`;
+  `configEmissionRequested()` takes `char *const *argv`. `byValueExpectationName()` returns
+  `std::string_view`, and `valueViolation()` takes the expectation's name as one. *Migration*
+  (source-breaking only for an overrider of `GFactoryT::load()` and where a `std::string` is
+  needed from `byValueExpectationName()`): change the overrider's parameter;
+  `std::string{byValueExpectationName(e)}`.
 - **common: the doubling pause of a repeated wait is one type, `GBackoff`**
   (`common/concurrency/GBackoff.hpp`, `Gem::Common::Concurrency`). `GBackoff{min, max}` gives with
   `next()` the pauses min, 2·min, ... up to max, and starts at min again after `reset()`; its
