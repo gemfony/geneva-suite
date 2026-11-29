@@ -113,24 +113,7 @@ std::vector<std::int32_t> fillWithData<std::int32_t>(
     std::int32_t lower,
     std::int32_t upper // inclusive
 ) {
-    std::vector<std::int32_t> result;
-
-    // We require at least 2 steps, unless we are in random mode
-    if(n_steps < 2) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Number of requested steps is too low: " << n_steps << '\n'
-        );
-    }
-
-    for(std::size_t i = 0; i < n_steps; i++) {
-        const double v = static_cast<double>(lower) +
-                         (static_cast<double>(upper - lower) * static_cast<double>(i) /
-                          static_cast<double>(n_steps - 1));
-        result.push_back(static_cast<std::int32_t>(std::llround(v)));
-    }
-
-    return result;
+    return Gem::Common::evenlySpaced(n_steps, lower, upper);
 }
 
 /******************************************************************************/
@@ -144,24 +127,7 @@ std::vector<std::int32_t> fillWithData<std::int32_t>(
  */
 template <>
 std::vector<float> fillWithData<float>(std::size_t n_steps, float lower, float upper) {
-    std::vector<float> result;
-
-    // We require at least 2 steps, unless we are in random mode
-    if(n_steps < 2) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Number of requested steps is too low: " << n_steps << '\n'
-        );
-    }
-
-    result.reserve(n_steps);
-    for(std::size_t i = 0; i < n_steps; i++) {
-        result.push_back(
-            lower + ((upper - lower) * static_cast<float>(i) / static_cast<float>(n_steps - 1))
-        );
-    }
-
-    return result;
+    return Gem::Common::evenlySpaced(n_steps, lower, upper);
 }
 
 /******************************************************************************/
