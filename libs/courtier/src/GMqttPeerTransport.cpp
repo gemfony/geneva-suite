@@ -196,8 +196,8 @@ std::vector<mqtt::subscribe_topic> subscription(std::string topic) {
     }};
 }
 
-/** @brief @param ec The outcome of a subscription @param codes Its reason codes
- *  @return Why it failed; empty if it did not */
+/** @brief @param ec The outcome of a subscription or an unsubscription @param codes Its reason
+ *  codes @return Why it failed; empty if it did not */
 std::string subscriptionError(const error_code &ec, const std::vector<mqtt::reason_code> &codes) {
     if(ec) {
         return ec.message();
@@ -476,7 +476,9 @@ void GMqttPeer::armLimit_() {
 }
 
 /******************************************************************************/
-/** The limit armed last has run out: what the end waited for has not happened. */
+/** The limit armed last has run out: what the end waited for has not happened. A close that has
+ *  not been confirmed within it ends FAILED: what was handed to send() before it may not have
+ *  arrived (GPeerI.hpp, rule 6). */
 void GMqttPeer::limitExpired_() {
     if(finished_) {
         return;
@@ -487,7 +489,7 @@ void GMqttPeer::limitExpired_() {
     }
     else if(closing_) {
         this->finish_(
-            GPeerEnd::CLOSED_HERE,
+            GPeerEnd::FAILED,
             GPeerClose::NORMAL,
             "closed by this end (what was queued could not be sent within " + limit + ")",
             GLetGo::CANCEL
@@ -544,7 +546,10 @@ void GMqttPeer::readDone_(const std::string &error, std::string &payload) {
     }
     heard_ = true;
     const char kind = payload.empty() ? CLOSE : payload.front();
-    if(kind == DATA) {
+    if(kind == DATA && close_sent_) {
+        this->read_(); // dropped: this end's close has gone out (GPeerI.hpp, rule 6)
+    }
+    else if(kind == DATA) {
         payload.erase(0, 1);
         received_.fetch_add(1);
         if(not started_flag_) {
@@ -760,23 +765,59 @@ void GMqttPeer::beginClose_(GPeerClose how) {
 }
 
 /******************************************************************************/
-/** Publishes the close; the end has ended (CLOSED_HERE) when it has been written, and disconnects
- *  in the regular way, which discards its will. */
+/**
+ * Publishes the close and then unsubscribes from what the end reads; the end has ended
+ * (CLOSED_HERE) when the broker has acknowledged the unsubscription, and disconnects in the regular
+ * way, which discards its will. The broker reads a connection in order, so its acknowledgement
+ * follows everything this end published before; and it forwards nothing to the end afterwards.
+ * Disconnecting earlier would lose what the broker has not read yet: Boost.MQTT5 shuts the socket
+ * down with the DISCONNECT, a message that the broker forwards to the end then makes the kernel
+ * reset the connection, and the broker drops what it has not read and publishes the will. A close
+ * that cannot be published or confirmed ends FAILED.
+ */
 void GMqttPeer::sendClose_() {
-    close_sent_ = true;
+    publishing_ = true;
+    auto self = this->shared_from_this();
     std::string payload{CLOSE, static_cast<char>(close_how_)};
     link_->client.async_publish<mqtt::qos_e::at_most_once>(
         out_topic_,
         std::move(payload),
         mqtt::retain_e::no,
         mqtt::publish_props{},
-        [self = this->shared_from_this()](error_code ec) {
-            self->finish_(
-                GPeerEnd::CLOSED_HERE,
-                GPeerClose::NORMAL,
-                ec ? "closed by this end (" + ec.message() + ")" : "closed by this end",
-                ec ? GLetGo::CANCEL : GLetGo::DISCONNECT
-            );
+        [self](error_code ec) {
+            self->publishing_ = false;
+            self->close_sent_ = not ec;
+            if(ec) {
+                self->finish_(
+                    GPeerEnd::FAILED,
+                    GPeerClose::NORMAL,
+                    "the close could not be sent: " + ec.message(),
+                    GLetGo::CANCEL
+                );
+            }
+        }
+    );
+    link_->client.async_unsubscribe(
+        in_topic_,
+        mqtt::unsubscribe_props{},
+        [self](error_code ec, std::vector<mqtt::reason_code> codes, mqtt::unsuback_props) {
+            const std::string error = subscriptionError(ec, codes);
+            if(error.empty()) {
+                self->finish_(
+                    GPeerEnd::CLOSED_HERE,
+                    GPeerClose::NORMAL,
+                    "closed by this end",
+                    GLetGo::DISCONNECT
+                );
+            }
+            else {
+                self->finish_(
+                    GPeerEnd::FAILED,
+                    GPeerClose::NORMAL,
+                    "the close could not be confirmed: " + error,
+                    GLetGo::CANCEL
+                );
+            }
         }
     );
 }
