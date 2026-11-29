@@ -55,20 +55,14 @@ namespace Gem::Weft {
 /******************************************************************************/
 /**
  * @brief A per-hierarchy "wire tag <-> concrete-type factory" registry, the
- * polymorphic-dispatch substrate for the forthcoming @c GArchive.
+ * polymorphic-dispatch substrate of the @c GArchive codecs.
  *
- * @par What it replaces
- * Boost.Serialization dispatches a polymorphic pointer by writing a GUID string
- * (from @c BOOST_CLASS_EXPORT) into the archive and, on read, walking a global
- * @c void_cast edge graph to reconstruct the object. That graph is
- * compiler-invisible: a missing @c BOOST_CLASS_EXPORT_IMPLEMENT is not a
- * compile error, it is a runtime "unregistered void cast" at deserialization.
- * This registry replaces that machinery with an explicit, enumerable map:
- * a stable @b tag string identifies a concrete type, and a factory reconstructs
+ * @par An explicit, enumerable map
+ * A stable @b tag string identifies a concrete type, and a factory reconstructs
  * it. Writing a polymorphic pointer emits @c tagOf(obj); reading looks the tag
- * up and calls the factory. There is no hidden global graph and no
- * @c void_cast -- a missing registration fails loudly at the read (unknown tag)
- * or, better, at a boot-time completeness self-check (a later step).
+ * up and calls the factory. There is no hidden global graph of casts: a missing
+ * registration fails loudly at the read (unknown tag) or, earlier, at the
+ * boot-time completeness self-check @ref verifyArchiveRegistrations.
  *
  * @par One registry per category root
  * The template parameter @p root_type is the category root of a hierarchy (the type a

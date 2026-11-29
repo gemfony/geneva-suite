@@ -41,11 +41,9 @@ namespace Gem::Weft {
 /**
  * @brief The exception type thrown by the Weft serialization engine.
  *
- * Weft is a self-contained, dependency-free foundation library (the whole point
- * of the split is that it can be reused in other projects), so it carries its
- * own tiny error facility rather than reaching for Gem::Common's
- * @c gem_exception / @c g_error_streamer / @c GLogger. A @c weft_exception is a
- * plain @c std::runtime_error: the caller catches it and decides whether/how to
+ * Weft is the bottom layer of the collection and can be used on its own, so it
+ * carries its own small error facility. A @c weft_exception is a plain
+ * @c std::runtime_error: the caller catches it and decides whether and how to
  * log — Weft never logs on its own.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
@@ -63,16 +61,14 @@ public:
 
 /******************************************************************************/
 /**
- * @brief A minimal ostream-style message builder — the Weft analogue of
- * Gem::Common's @c g_error_streamer.
+ * @brief A minimal ostream-style message builder.
  *
  * It accumulates a diagnostic through @c operator<< and converts to a
- * @c std::string, so a throw reads exactly like the Gem::Common idiom it replaces:
+ * @c std::string, so a weft_exception is built in one expression:
  * @code
  *   throw weft_exception(weft_error_streamer() << "In foo(): bad tag \"" << t << "\"\n");
  * @endcode
- * Unlike @c g_error_streamer it neither logs nor stamps a source location — Weft
- * has no logger and stays dependency-free; the message text carries the context.
+ * It neither logs nor stamps a source location; the message text carries the context.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class weft_error_streamer {

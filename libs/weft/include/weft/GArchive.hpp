@@ -84,22 +84,19 @@ namespace Gem::Weft {
  * codec makes the framing hooks no-ops and writes a flat byte stream; the JSON
  * codec makes them build a @c boost::json tree keyed by member name.
  *
- * @par Interface parity with Boost.Serialization
- * The reflection layer (@c GMemberReflectionT.hpp) reaches an archive through
- * exactly two spellings: @c "ar & make_nvp(name, ref)" and
- * @c "ar & make_nvp(name, base_object<Base>(derived))". This family mirrors
- * both -- @ref Gem::Weft::make_nvp and @ref Gem::Weft::base_object here have the same shape -- so
- * retargeting a class's generated @c serialize from a Boost archive to a
- * @c GArchive is a change of the archive @e type only, not of the call sites.
+ * @par The two spellings of a member
+ * A @c serialize body reaches an archive through two spellings:
+ * @c "ar & make_nvp(name, ref)" and @c "ar & make_nvp(name, base_object<Base>(derived))"
+ * (@ref Gem::Weft::make_nvp, @ref Gem::Weft::base_object), the shapes Boost.Serialization
+ * uses as well.
  *
  * @par Trees, not graphs
- * Weft serializes trees without shared-object tracking (see the
- * Boost-replacement design doc): a cloneable member is deep-cloned on load, not
- * reconstructed as a shared node. This family therefore carries @b no
- * object-identity / de-duplication machinery. Polymorphic-pointer dispatch
- * (through @c GPolymorphicRegistry, requiring a small set of virtual serialize
- * hooks on the interface) is intentionally @b not part of this value-codec
- * layer; it arrives with the mixin integration step.
+ * Weft serializes trees without shared-object tracking: a cloneable member is
+ * deep-cloned on load, not reconstructed as a shared node. This family therefore
+ * carries @b no object-identity / de-duplication machinery. Polymorphic-pointer
+ * dispatch is @b not part of this value-codec layer: a pointer into a hierarchy is
+ * handed to @c gem_serialize_pointer, found by ADL, which @c GArchivePolymorphic.hpp
+ * provides on top of @c GPolymorphicRegistry.
  */
 /******************************************************************************/
 
