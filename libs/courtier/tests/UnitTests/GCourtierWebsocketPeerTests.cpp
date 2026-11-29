@@ -288,10 +288,12 @@ TEST_CASE(
 /******************************************************************************/
 // A close whose queued messages cannot be written: the other end shakes hands and then reads
 // nothing, so the messages handed over before the close fill the socket's buffers and the close
-// frame never goes out. The end is this end's close, and Beast's idle limit brings it (200 ms after
-// the open, before the close's own timer of 200 ms after close(); the log names the idle limit).
+// frame never goes out. That is no regular close: what was queued did not arrive (GPeerI.hpp, rule
+// 6). Beast's idle limit ends it (200 ms after the open, before the close's own timer of 200 ms
+// after close(); the log names the idle limit), so the end is SILENT.
 TEST_CASE(
-    "GWebsocketPeer reports a close whose queued messages cannot be written as its own close",
+    "GWebsocketPeer reports a close whose queued messages cannot be written as SILENT at the idle "
+    "limit",
     "[courtier][websocket][peer]"
 ) {
     constexpr std::size_t N_LARGE = 8; // 24 MiB: far more than the buffers of a loopback socket
@@ -321,14 +323,15 @@ TEST_CASE(
     REQUIRE(runsDry(ctx));
 
     CHECK(client_seen.nClosed == 1);
-    CHECK(client_seen.end == GPeerEnd::CLOSED_HERE);
+    CHECK(client_seen.end == GPeerEnd::SILENT);
     CHECK(client_weak.expired());
 }
 
 /******************************************************************************/
 // The same close without the keep-alive (a ping interval of 0): Beast then has no idle limit, and
 // the close's own timer is all that ends the wait for the queue, at the handshake limit
-// GWEBSOCKETHANDSHAKETIMEOUT (30 s) -- neither at once nor never. This case takes that long.
+// GWEBSOCKETHANDSHAKETIMEOUT (30 s) -- neither at once nor never -- and the end is FAILED: what was
+// queued could not be written (GPeerI.hpp, rule 6). This case takes that long.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one linear scenario; the count comes from the assertion macros
 TEST_CASE(
     "GWebsocketPeer without keep-alive ends a close whose queue cannot be written at the handshake "
@@ -366,7 +369,7 @@ TEST_CASE(
     const auto took = std::chrono::steady_clock::now() - closed_at;
 
     CHECK(client_seen.nClosed == 1);
-    CHECK(client_seen.end == GPeerEnd::CLOSED_HERE);
+    CHECK(client_seen.end == GPeerEnd::FAILED);
     CHECK(took >= GWEBSOCKETHANDSHAKETIMEOUT - 1s);
     CHECK(took < GWEBSOCKETHANDSHAKETIMEOUT + 5s);
     CHECK(client_weak.expired());

@@ -404,7 +404,7 @@ void GWebsocketPeer::close(GPeerClose how) {
 /**
  * Begins the close: nothing is queued any more, and the close frame goes out once what was queued
  * before has been written (closeWhenSent_()). The wait is bounded by the handshake limit: a peer
- * whose other end no longer reads is ended then. Without a connection to close (the handshake
+ * whose other end no longer reads is ended then, FAILED (finish_()). Without a connection to close (the handshake
  * failed, or the connection is over) the peer is ended at once. During the handshake the server's
  * end waits for it, so that the client still hears what the close says (the end of the run); the
  * client's end ends at once and reports FAILED (it never opened): nothing has been said on the
@@ -444,8 +444,9 @@ void GWebsocketPeer::beginClose_(GPeerClose how) {
     close_timer_.expires_after(limitsFor(options_.pingInterval).handshake_timeout);
     close_timer_.async_wait([self = this->shared_from_this()](const error_code &ec) {
         if(not ec && not self->close_sent_) {
-            // Open: what was queued could not be written in time. Not open: the handshake has not
-            // completed within its limit -- a handshake that ran out of time, as Beast reports it.
+            // Open: what was queued could not be written in time (FAILED). Not open: the handshake
+            // has not completed within its limit -- a handshake that ran out of time, as Beast
+            // reports it.
             self->finish_(self->open_ ? error_code{} : error_code{boost::beast::error::timeout});
         }
     });
@@ -529,7 +530,9 @@ void GWebsocketPeer::setKeepAlive(std::chrono::milliseconds interval) {
  *
  * Why it ended: CLOSED_HERE if this end began the close (and the connection had opened, or nothing
  * failed), however the close handshake ended (GPeerI.hpp, rule 6; abort() among them, see
- * GPeerI::abort()); CLOSED_THERE if the other end's close frame arrived, whatever became of the
+ * GPeerI::abort()) -- unless its close frame had not gone out yet: then what was queued may not
+ * have been written, and the end is FAILED (the close limit ran out, or a write failed) or SILENT
+ * (the idle limit ran out); CLOSED_THERE if the other end's close frame arrived, whatever became of the
  * TCP connection after it; SILENT if a time limit expired on a connection that was open; FAILED
  * for any other error -- a handshake that failed or ran out of time among them, also when a close had been
  * asked for while it was under way (rule 1: a peer that cannot be opened reports FAILED).
@@ -578,9 +581,12 @@ void GWebsocketPeer::finish_(const error_code &cause, bool report_inline) {
     }
 
     // The other end's close is its close, also if the end of the TCP connection then failed or
-    // timed out: it did say that it closes.
+    // timed out: it did say that it closes. This end's close is a regular one only if its close
+    // frame went out: before, what was queued may not have been written (GPeerI.hpp, rule 6).
+    const bool unsent =
+        local_close_ && open_ && not close_sent_ && not close_received_ && not report_inline;
     GPeerEnd end = GPeerEnd::FAILED;
-    if(local_close_ && (open_ || not cause)) {
+    if(local_close_ && (open_ || not cause) && not unsent) {
         end = GPeerEnd::CLOSED_HERE;
     }
     else if(close_received_) {
@@ -599,9 +605,9 @@ void GWebsocketPeer::finish_(const error_code &cause, bool report_inline) {
         else if(close_error_) {
             detail += " (" + close_error_.message() + ")";
         }
-        else if(not close_sent_ && open_ && not close_received_) {
-            detail += " (what was queued could not be written in time)";
-        }
+    }
+    else if(unsent && not cause) {
+        detail = "closed by this end (what was queued could not be written in time)";
     }
     else if(end == GPeerEnd::CLOSED_THERE) {
         detail = "closed by the other end";
