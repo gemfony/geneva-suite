@@ -530,6 +530,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   naming how many were left out. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **A `GThreadPool` that Boost.Asio can post to** (`GThreadPoolAsio` in
+  `common/concurrency/GThreadPoolAsio.hpp`, the only header of common that includes asio): an
+  asio execution context that owns one budgeted `GThreadPool`. Its executor submits to the pool
+  and never runs a handler inline, so `boost::asio::post()`, `dispatch()` and `make_strand()`
+  work on it. A handler that throws ends the program, as on `boost::asio::thread_pool`. The
+  destructor runs the handlers still queued, then joins the workers. The networked client
+  decodes and evaluates on it (it used `boost::asio::thread_pool` and reserved the threads in the
+  budget by hand).
 - **`close()` of the preallocated queue keeps every item it accepted.** With
   `QueueBackend::Preallocated`, an item whose `push()` was under way when `close()` came was
   reported as accepted, but a consumer could see the end of the stream before the item was
