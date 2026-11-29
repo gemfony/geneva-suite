@@ -644,8 +644,7 @@ void setProducerStartWarningPeriodsForTests(
 /**
  * A single, global GRandomFactory exists as a singleton. Access it through
  * randomFactory(), which forwards to the GSingletonT<GRandomFactory> lifetime
- * manager. This type-safe, namespaced function replaces the former GRANDOMFACTORY
- * macro. The factory is thread-safe and handed out by shared_ptr, so it is created
+ * manager. The factory is thread-safe and handed out by shared_ptr, so it is created
  * once on first access and shared for the life of the process: it is created before
  * main() and finalized after it by the library's lifecycle guard (GRandomFactory.cpp),
  * which joins the producer threads; there is deliberately no reset facility.

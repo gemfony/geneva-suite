@@ -46,8 +46,7 @@ namespace Gem::Hap::Detail {
  * claimed chunk out (word-by-word, each an aligned 64-bit atomic load) into the
  * caller's private double buffer: after the copy the proxy serves from its own
  * memory and touches the pool no further, so a dormant STAGED proxy is fully
- * race-free (it pins no shared memory). This replaces the earlier mutex-guarded
- * single-buffer pool, removing the lock that serialised proxies under load.
+ * race-free (it pins no shared memory). No lock serialises the proxies under load.
  *
  * @param dst Start of the destination buffer (must hold at least n words)
  * @param n   Number of 64-bit words to copy out (must equal STAGED_CHUNK_WORDS)

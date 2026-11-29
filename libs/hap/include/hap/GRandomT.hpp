@@ -268,9 +268,6 @@ private:
 	 * GRandomFactory::getNewRandomContainer()).
 	 */
     void getNewRandomContainer() {
-        // Make sure we get rid of the old container
-        // p_.reset(); No longer needed with std::unique_ptr
-
         Gem::Common::checkThat(nullptr != grf_, "No connection to GRandomFactory object.");
 
         // Try until a valid container has been received. getNewRandomContainer() waits at most

@@ -116,10 +116,8 @@ constexpr std::uint16_t MAXAUTOPRODUCERTHREADS = 8;
 /**
  * The source strategy a Gem::Hap::GRandomT<source> proxy uses to obtain random numbers.
  *
- * Renamed from the former RANDFLAVOURS as the set of sources grows: QUEUE was RANDOMPROXY,
- * LOCAL was RANDOMLOCAL. The underlying integer values are preserved (QUEUE=0, LOCAL=1) so
- * any streamed/serialized values are unaffected. STAGED=2 and QUARANTINE=3 are new sources
- * (no legacy value).
+ * The integer values are fixed (QUEUE=0, LOCAL=1, STAGED=2, QUARANTINE=3), so a streamed or
+ * serialized value keeps its meaning.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class randomSource : Gem::Common::ENUMBASETYPE {
