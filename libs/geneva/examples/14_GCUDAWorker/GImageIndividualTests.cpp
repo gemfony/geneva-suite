@@ -30,8 +30,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <filesystem>
 #include <set>
+#include <string>
+#include <utility>
 #include <vector>
+
+#include <boost/json.hpp>
+
+#include "common/GExceptions.hpp"
+#include "common/GJsonIO.hpp"
 
 // The class to be tested
 #include "GImageIndividual.hpp"
@@ -82,4 +90,80 @@ TEST_CASE("GImageIndividual: a negative start_size draws the radii", "[examples]
         CHECK(r < c.max_size);
     }
     CHECK(std::set<double>(radii.begin(), radii.end()).size() > 1);
+}
+
+/******************************************************************************/
+/**
+ * @brief Writes the factory's configuration file with one value changed, the way a user edits it.
+ * @param name The file name, inside a directory of the working directory (the test's build
+ *        directory, so that two builds running the test at once do not share the file)
+ * @param key The option to change
+ * @param value The value the file is to hold for it
+ * @return The path of the written file
+ */
+static std::filesystem::path
+configWith(std::string const &name, std::string const &key, boost::json::value value) {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::current_path() / "image_individual_test_configs";
+    fs::create_directories(dir);
+    const fs::path cfg = dir / name;
+    GImageIndividualFactory(cfg).writeConfigFile("GImageIndividual test configuration");
+    boost::json::value doc = Gem::Common::parseJsonFile(cfg);
+    boost::json::object overrides;
+    overrides[key] = std::move(value);
+    Gem::Common::applyConfigOverrides(doc, overrides);
+    Gem::Common::writeJsonFile(cfg, doc);
+    return cfg;
+}
+
+TEST_CASE(
+    "GImageIndividual: a value out of range in the configuration file is refused",
+    "[examples][monalisa]"
+) {
+    std::vector<std::pair<std::string, boost::json::value>> const cases{
+        {"n_triangles", 0},
+        {"n_triangles", 1001},
+        {"min_size", -0.1},
+        {"start_size", 0.5},
+        {"min_opaqueness", -0.1},
+        {"max_opaqueness", 1.5},
+        {"min_ad_prob", 0.3},
+        {"ad_prob", 0.5},
+        {"loc_ad_prob", 0.01},
+        {"adapt_ad_prob", 2.},
+        {"sigma", 5.},
+        {"min_sigma", -0.1},
+        {"max_sigma", 0.01},
+        {"sigma_sigma", 2.},
+        {"loc_sigma", 1.5},
+        {"loc_min_sigma", -0.1},
+        {"loc_max_sigma", 0.05},
+        {"loc_sigma_sigma", 2.},
+        {"bg_red", 2.}
+    };
+    for(auto const &[key, value] : cases) {
+        INFO(key << " = " << boost::json::serialize(value));
+        auto const cfg = configWith("refused.json", key, value);
+        CHECK_THROWS_AS(GImageIndividualFactory(cfg).get(), Gem::Common::gem_exception);
+        std::filesystem::remove(cfg);
+    }
+}
+
+TEST_CASE(
+    "GImageIndividual: the documented boundary values of the configuration file are accepted",
+    "[examples][monalisa]"
+) {
+    std::vector<std::pair<std::string, boost::json::value>> const cases{
+        {"bg_red", -1.},
+        {"bg_green", 1.},
+        {"max_size", 1.},
+        {"max_opaqueness", 1.},
+        {"n_triangles", 1000}
+    };
+    for(auto const &[key, value] : cases) {
+        INFO(key << " = " << boost::json::serialize(value));
+        auto const cfg = configWith("accepted.json", key, value);
+        CHECK_NOTHROW(GImageIndividualFactory(cfg).get());
+        std::filesystem::remove(cfg);
+    }
 }
