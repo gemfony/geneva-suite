@@ -694,7 +694,7 @@ ratioWithError(fp_type s, fp_type s_error, fp_type p, fp_type p_error) {
 
     const fp_type s_term = s_error / p;
     const fp_type p_term = s * p_error / (p * p);
-    return {s / p, std::sqrt((s_term * s_term) + (p_term * p_term))};
+    return {s / p, std::hypot(s_term, p_term)};
 }
 
 /******************************************************************************/
@@ -803,7 +803,8 @@ fp_type grational_sigmoid(fp_type var, fp_type barrier, fp_type steepness) {
  * over an interval.
  *
  * The i-th value is lower + (upper - lower) * i / (n - 1), computed in num_type for a floating-point
- * type (the last value is @p upper up to rounding). For an integral type it is computed in double
+ * type by std::lerp (the first value is exactly @p lower, the last exactly @p upper, and the
+ * sequence is monotonic). For an integral type it is computed in double
  * and rounded to the nearest integer, so that neighbouring values of a short interval with many
  * steps can be equal.
  *
@@ -828,7 +829,7 @@ std::vector<num_type> evenlySpaced(std::size_t n, num_type lower, num_type upper
     for(std::size_t i = 0; i < n; ++i) {
         if constexpr(std::floating_point<num_type>) {
             result.push_back(
-                lower + ((upper - lower) * static_cast<num_type>(i) / static_cast<num_type>(n - 1))
+                std::lerp(lower, upper, static_cast<num_type>(i) / static_cast<num_type>(n - 1))
             );
         }
         else {

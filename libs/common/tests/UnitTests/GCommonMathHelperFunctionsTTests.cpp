@@ -868,6 +868,9 @@ TEST_CASE(
     CHECK(evenlySpaced<double>(2, -1., 1.) == std::vector<double>{-1., 1.});
     CHECK(evenlySpaced<float>(3, 1.F, 2.F) == std::vector<float>{1.F, 1.5F, 2.F});
     CHECK(evenlySpaced<double>(3, 1., -1.) == std::vector<double>{1., 0., -1.}); // downwards
+    // Both ends exactly, also where lower + (upper - lower) * 1 would round away from upper
+    CHECK(evenlySpaced<double>(7, -2., -1.3).front() == -2.);
+    CHECK(evenlySpaced<double>(7, -2., -1.3).back() == -1.3);
 
     // Integers: rounded to the nearest one; a short interval with many steps repeats values
     CHECK(evenlySpaced<std::int32_t>(5, 0, 8) == std::vector<std::int32_t>{0, 2, 4, 6, 8});
