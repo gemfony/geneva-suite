@@ -163,13 +163,31 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Configuration files are now strict, standard JSON** (previously Boost.PropertyTree /
   XML). Boost.PropertyTree has been removed from Geneva entirely; the individual→tree
   dump moved to JSON as well. Configs use native JSON scalars (numbers, booleans).
-- **A number in quotes is refused.** A number, a boolean or an enumeration that is written as
-  a number (`cp_ser_mode`, `sorting_method`, `maxmode`, ...) is written without quotes,
+- **A number in quotes is refused.** A number or a boolean is written without quotes,
   `"value": 5`; the reader no longer takes `"value": "5"`, the all-strings form of older files,
   as the number 5, but refuses it with a message that names the key and what is expected.
-  Enumerations were written in quotes until now: a configuration file written by an earlier
-  version is rewritten with `--update-configs` after the quotes around its numbers are removed,
-  or created anew.
+- **Enumerations are written and read by name**: `"sorting_method": "MUCOMMANU_SINGLEEVAL"`,
+  `"cp_ser_mode": "GEM_JSON"`, `"maxmode": "MINIMIZE"`, and so for every enumeration key
+  (`recombination_method`, `step_control`, `gradient_method`, `error_estimation`, `update_rule`,
+  `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
+  `meta_optimization_target`, the GPU consumer's `backend`). The number of a value, without quotes,
+  is still read, so files of earlier runs work and `--update-configs` rewrites them with names; a
+  number in quotes is no name and is refused. A wrong name is refused with the list of names and
+  the nearest one. The comments of these keys name the values. `step_control`, `gradient_method`
+  and `error_estimation` were read as plain integers and cast unchecked, so that a value outside
+  the enumeration ran with a mode that does not exist; it is refused now. An enumeration option on
+  the command line (`--sortingScheme`, `--serializationMode`, ...) takes a name or a number as
+  well, its help shows the default by name and lists the names. A program's own enumeration in a
+  configuration file or on the command line needs a name table (`Gem::Common::enum_names_v`,
+  `common/GCommonEnums.hpp`); without one it does not compile. Removed for it:
+  `Gem::Common::serializationModeChoices()` (the generic `enumNameList<E>()` gives the names) and
+  `Gem::Courtier::GPU::backendKindFromString()` (`GGPUConsumerConfig::backend` is a `BackendKind`).
+- **An unknown key ends the program.** A key of a configuration file that no parameter reads --
+  at the top level or inside a group such as `"population"` -- is an error that names the
+  nearest known key (`Did you mean "max_stall_iteration"?`), since a misspelled key left its
+  default in force with only a warning among the start-up notes. A program started with
+  `--ignore-unknown-keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
+  ignores the key; `--update-configs` drops stale keys as before.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
   evaluation live in a run directory of its own (next entry on the external evaluator) instead of
@@ -205,8 +223,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   So is a value that does not read as its parameter's type: a boolean other than `true`,
   `false`, `1` or `0` (it read as `false`), a number with text or a remainder (`2.5` for an
   integer read as 2), a negative number for an unsigned key (`-1` wrapped around to
-  4294967295), and for an enumeration text or a number that is none of its values
-  (`"MAXIMIZE"` for `maxmode` read as 0, i.e. minimize). The error names what the value must be.
+  4294967295), and for an enumeration a name or a number that is none of its values (a text for
+  `maxmode` read as 0, i.e. minimize). The error names what the value must be.
 - **The environment variable `GEM_CONFIG_BASENAME`** names a directory below which a
   program's configuration files are placed (a relative path is resolved against it, the
   directory is created). `GParserBuilder::writeConfigFile()` follows it too; it wrote to the path
