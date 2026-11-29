@@ -532,19 +532,6 @@ void multVecConst(std::vector<T> &a, const T &c) {
 
 /******************************************************************************/
 /**
- * @brief Assigns a constant value to each position of the vector.
- *
- * @tparam T The element type; must be assignable from c
- * @param a The vector to whose elements c will be assigned (modified in place)
- * @param c The constant which will be assigned to each position of a
- */
-template <typename T>
-void assignVecConst(std::vector<T> &a, const T &c) {
-    std::fill(a.begin(), a.end(), c);
-}
-
-/******************************************************************************/
-/**
  * @brief Sums up the x- and y-components individually of a vector of 2d-tuples.
  *
  * @tparam fp_type The floating point type of the tuple components

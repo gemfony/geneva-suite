@@ -655,7 +655,7 @@ TEST_CASE("addVec: size mismatch throws", "[common][math][addVec]") {
     REQUIRE_THROWS_AS(Gem::Common::addVec(a, b), Gem::Common::gem_exception);
 }
 
-// --- multVecConst / assignVecConst ---------------------------------------
+// --- multVecConst -------------------------------------------------------
 
 TEST_CASE(
     "multVecConst: each element is multiplied by the constant",
@@ -674,20 +674,6 @@ TEST_CASE("multVecConst: multiply by 0 gives zero vector", "[common][math][multV
     for(auto v : a) {
         REQUIRE(v == Approx(0.));
     }
-}
-
-TEST_CASE("assignVecConst: each element is set to the constant", "[common][math][assignVecConst]") {
-    std::vector<double> a{1., 2., 3., 4.};
-    Gem::Common::assignVecConst(a, 7.);
-    for(auto v : a) {
-        REQUIRE(v == Approx(7.));
-    }
-}
-
-TEST_CASE("assignVecConst: empty vector is a no-op", "[common][math][assignVecConst]") {
-    std::vector<double> a;
-    REQUIRE_NOTHROW(Gem::Common::assignVecConst(a, 1.));
-    REQUIRE(a.empty());
 }
 
 // --- sumTupleVec / squareSumTupleVec / productSumTupleVec ---------------

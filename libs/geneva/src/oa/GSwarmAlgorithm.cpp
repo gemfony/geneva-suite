@@ -967,7 +967,7 @@ void GSwarmAlgorithm::evaluatePopulation_() {
     });
 
     // Now update the number of items in each neighborhood: First reset the number of members of each neighborhood
-    Gem::Common::assignVecConst(n_neighborhood_members_cnt_, static_cast<std::size_t>(0));
+    std::ranges::fill(n_neighborhood_members_cnt_, 0UZ);
     // Then update the number of individuals in each neighborhood
     for(const auto &item_ptr : *this) {
         n_neighborhood_members_cnt_[item_ptr
