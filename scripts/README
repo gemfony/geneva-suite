@@ -1,6 +1,8 @@
 This directory holds the scripts that build and check Geneva, the configuration
 file they read, and helper scripts for running Geneva jobs (locally and across
-hosts). <sources> below stands for the top of the Geneva sources.
+hosts). <sources> below stands for the top of the Geneva sources. An
+installed Geneva carries only the job helpers and this README; build.sh,
+gate.sh, verify.sh and genevaConfig.gcfg live in scripts/ of the source tree.
 
 Building during development
 ---------------------------
