@@ -95,7 +95,7 @@ TARGET_INCLUDE_DIRECTORIES(
 )
 
 # Propagate the Boost dependencies that appear in the public headers
-# (json/program_options). The C++ standard is
+# (json/program_options; asio, header-only, in GThreadPoolAsio.hpp). The C++ standard is
 # selected centrally in CMakeModules/CommonGemBuild.cmake.
 TARGET_LINK_LIBRARIES(
     ${COMMON_LIBNAME}

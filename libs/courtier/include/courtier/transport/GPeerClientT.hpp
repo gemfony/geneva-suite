@@ -57,6 +57,7 @@
 #include "common/GLogger.hpp"
 #include "common/concurrency/GBackoff.hpp"
 #include "common/concurrency/GThreadBudget.hpp"
+#include "common/concurrency/GThreadPoolAsio.hpp"
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GCourtierEnums.hpp"
@@ -867,18 +868,14 @@ private:
     /// The PULL, encoded once and shared by every send
     GMessage pull_ = makeMessage(container_to_string(frame_type{GFrameKind::PULL}, options_.mode));
 
-    /// The compute pool's reservation in the process-wide thread budget, released after the pool's
-    /// threads are joined
-    Gem::Common::Concurrency::GThreadBudget::Reservation compute_budget_{
-        Gem::Common::Concurrency::threadBudget().reserve(
-            "client:compute",
-            static_cast<unsigned int>(this->poolThreads_()),
-            Gem::Common::Concurrency::ThreadElasticity::Fixed
-        )
+    /// Decodes and evaluates; its threads are counted in the thread budget
+    Gem::Common::Concurrency::GThreadPoolAsio compute_pool_{
+        "client:compute",
+        static_cast<unsigned int>(this->poolThreads_()),
+        Gem::Common::Concurrency::ThreadElasticity::Fixed
     };
-    boost::asio::thread_pool compute_pool_{this->poolThreads_()}; ///< Decodes and evaluates
     /// Decodes the server's messages one at a time, in order, on the compute pool
-    boost::asio::strand<boost::asio::thread_pool::executor_type> decode_strand_{
+    boost::asio::strand<Gem::Common::Concurrency::GThreadPoolAsio::executor_type> decode_strand_{
         boost::asio::make_strand(compute_pool_)
     };
 };
