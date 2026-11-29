@@ -32,7 +32,18 @@
 # are documented in ONE place: the "Running the test suite" section of INSTALL.
 # This file deliberately does not restate them.
 #
+# It also gives every such test the temporary directory of its build tree: TMPDIR is set to
+# <build tree>/Testing/tmp (GEM_TEST_TMPDIR), which std::filesystem::temp_directory_path() and
+# mktemp read and mpiexec passes on to the ranks it starts on this host. A test that writes a fixed
+# name below the temporary directory then shares it only with the tests of its own build tree, not
+# with a second test run of another build tree (another compiler, another worktree) at the same
+# time. It is set as an ENVIRONMENT_MODIFICATION, appended, so the ENVIRONMENT a test sets for
+# itself stays as it is. The test TestTmpdirInBuildTree (top-level CMakeLists.txt) checks it.
+#
 ################################################################################
+
+SET(GEM_TEST_TMPDIR ${CMAKE_BINARY_DIR}/Testing/tmp)
+FILE(MAKE_DIRECTORY ${GEM_TEST_TMPDIR})
 
 FUNCTION(GEM_TEST_SIZE _test _size)
 	IF(NOT "${_size}" MATCHES "^(S|M|L|XL)$")
@@ -47,4 +58,5 @@ FUNCTION(GEM_TEST_SIZE _test _size)
 			"directory. Call this AFTER the ADD_TEST that registers it.")
 	ENDIF()
 	SET_PROPERTY(TEST ${_test} APPEND PROPERTY LABELS ${_size})
+	SET_PROPERTY(TEST ${_test} APPEND PROPERTY ENVIRONMENT_MODIFICATION "TMPDIR=set:${GEM_TEST_TMPDIR}")
 ENDFUNCTION()
