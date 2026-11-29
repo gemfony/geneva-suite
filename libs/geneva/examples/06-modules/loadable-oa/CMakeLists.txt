@@ -67,7 +67,7 @@ TARGET_LINK_LIBRARIES(GLoadableOAOptimizer ${LIBRARIES_TO_LINK})
 # depend on it so it exists first).
 ADD_DEPENDENCIES(GLoadableOAOptimizer GRandomSearch)
 GEM_MATERIALIZE_CONFIGS(GLoadableOAOptimizer
-	${INSTALL_PREFIX_DATA}/examples/20_GLoadableOA/config
+	${INSTALL_PREFIX_DATA}/examples/GLoadableOA/config
 	--module $<TARGET_FILE:GRandomSearch>)
 
 # Module-ABI smoke test: the generic optimizer dlopen()s the just-built OA module through the real loader path
@@ -99,4 +99,4 @@ SET_TESTS_PROPERTIES(GLoadableOA_WrongRole PROPERTIES LABELS "geneva;example" TI
 GEM_TEST_SIZE(GLoadableOA_WrongRole M)
 
 INSTALL(TARGETS GLoadableOAOptimizer GRandomSearch
-	DESTINATION ${INSTALL_PREFIX_DATA}/examples/20_GLoadableOA)
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GLoadableOA)

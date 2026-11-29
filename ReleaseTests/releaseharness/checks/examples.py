@@ -17,17 +17,17 @@ from ..runner import GUEST_BUILD, JobContext
 # NOTE: the quickstart is deliberately NOT built in-tree -- it ships as the
 # canonical out-of-tree find_package(Geneva) project (see
 # libs/geneva/quickstart/README). The in-tree "run an example to completion"
-# smoke therefore uses 01_GSimpleOptimizer, the canonical minimal in-tree
+# smoke therefore uses simple-optimizer, the canonical minimal in-tree
 # optimizer (the quickstart's out-of-tree role belongs to the
 # outoftree/findgeneva check).
-_SIMPLE_DIR = "libs/geneva/examples/01_GSimpleOptimizer"
+_SIMPLE_DIR = "libs/geneva/examples/01-getting-started/simple-optimizer"
 _SIMPLE = "./GSimpleOptimizer"
-_GCUDA_DIR = "libs/geneva/examples/14_GCUDAWorker"
+_GCUDA_DIR = "libs/geneva/examples/05-gpu/cuda-worker"
 _GCUDA = "./GCUDAWorker"
 
 
 def simple_optimizer(ctx: JobContext) -> CheckResult:
-    """01_GSimpleOptimizer builds (via gemfony-build-all) and runs to completion."""
+    """simple-optimizer builds (via gemfony-build-all) and runs to completion."""
     tier = Tier.SHORT
     if not ctx.job.spec.build_examples:
         return ctx.skipped("example/simple-optimizer", tier, "examples not built")
@@ -52,7 +52,7 @@ def networked(ctx: JobContext) -> CheckResult:
 
 
 def cuda(ctx: JobContext) -> CheckResult:
-    """CUDA example 14 — runs only when a GPU is available and CUDA was built."""
+    """The CUDA example cuda-worker — runs only when a GPU is available and CUDA was built."""
     tier = Tier.LONG
     if not ctx.job.spec.with_cuda_rng:
         return ctx.skipped("example/cuda", tier, "CUDA not enabled / no GPU on host")

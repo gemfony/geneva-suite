@@ -71,7 +71,7 @@ ADD_CUSTOM_COMMAND(TARGET GGPUParaboloidOptimizer POST_BUILD
 # depend on it so it exists first).
 ADD_DEPENDENCIES(GGPUParaboloidOptimizer GGPUParaboloid)
 GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
-	${INSTALL_PREFIX_DATA}/examples/21_GLoadableGPU/config
+	${INSTALL_PREFIX_DATA}/examples/GLoadableGPU/config
 	--module $<TARGET_FILE:GGPUParaboloid>)
 
 # Device-free module-ABI smoke test: the generic optimizer dlopen()s the module through the real loader path
@@ -95,6 +95,6 @@ SET_TESTS_PROPERTIES(GLoadableGPU_CPU PROPERTIES LABELS "geneva;example" TIMEOUT
 GEM_TEST_SIZE(GLoadableGPU_CPU S)
 
 INSTALL(TARGETS GGPUParaboloidOptimizer GGPUParaboloid
-	DESTINATION ${INSTALL_PREFIX_DATA}/examples/21_GLoadableGPU)
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GLoadableGPU)
 INSTALL(DIRECTORY kernels
-	DESTINATION ${INSTALL_PREFIX_DATA}/examples/21_GLoadableGPU)
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GLoadableGPU)

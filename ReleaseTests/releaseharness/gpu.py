@@ -8,7 +8,7 @@ wording changes between driver releases (615 prints "KMD Version" where older
 drivers printed "Driver Version").
 
 On some hosts ``nvidia-smi`` reports a *driver/library version mismatch*
-while CUDA compute still works (e.g. the CUDA example 14 runs). That degraded
+while CUDA compute still works (e.g. the CUDA example cuda-worker runs). That degraded
 state is treated as *usable-with-warning*, not absent, so CUDA matrix entries
 are not skipped purely because NVML is stale. When there is no GPU at all,
 CUDA matrix entries are skipped gracefully rather than failed.

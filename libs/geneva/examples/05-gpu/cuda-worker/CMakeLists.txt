@@ -123,7 +123,7 @@ FILE ( COPY ${CMAKE_CURRENT_SOURCE_DIR}/pictures DESTINATION ${CMAKE_CURRENT_BIN
 # depend on it so it exists first). This build-time run also loads the module under RTLD_NOW, so it doubles
 # as the smoke check that both contributions (individual + marshaller) resolve.
 ADD_DEPENDENCIES ( ${EXECUTABLENAME} GImageIndividual )
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/14_GCUDAWorker/config
+GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker/config
 	--module $<TARGET_FILE:GImageIndividual> )
 
 # Device-free end-to-end test: the launcher loads the module and optimizes the loaded individual on the CPU
@@ -187,6 +187,6 @@ IF ( GEM_BUILD_WITH_MPI_CONSUMER )
 ENDIF ()
 
 INSTALL ( TARGETS ${EXECUTABLENAME} GImageIndividual
-	DESTINATION ${INSTALL_PREFIX_DATA}/examples/14_GCUDAWorker )
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker )
 INSTALL ( DIRECTORY kernels pictures
-	DESTINATION ${INSTALL_PREFIX_DATA}/examples/14_GCUDAWorker )
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker )

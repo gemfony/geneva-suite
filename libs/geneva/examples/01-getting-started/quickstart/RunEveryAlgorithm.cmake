@@ -18,7 +18,7 @@ foreach(_var PROGRAM ATTEMPTS CHAIN BEST_OF)
 	endif()
 endforeach()
 
-include(${CMAKE_CURRENT_LIST_DIR}/../../../../CMakeModules/GemAlgorithmMnemonics.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../../../CMakeModules/GemAlgorithmMnemonics.cmake)
 gem_algorithm_mnemonics(${PROGRAM} _mnemonics)
 list(LENGTH _mnemonics _n)
 message(STATUS "RunEveryAlgorithm: ${_n} algorithms: ${_mnemonics}")

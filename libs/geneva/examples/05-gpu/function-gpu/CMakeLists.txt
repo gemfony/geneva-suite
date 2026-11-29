@@ -69,7 +69,7 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 
 # Materialize the configuration from code defaults at build time and overlay this example's overrides
 # (config/config-overrides.json: consumer=gpu and the GPU-consumer kernel path), then install it.
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/19_GFunctionGPU/config )
+GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GFunctionGPU/config )
 
 # End-to-end test on the GPU: registered only where this host has a CUDA device at configure time
 # (nvidia-smi lists one), as the example evaluates on it. The result is checked: one of 3 runs ends
@@ -96,6 +96,6 @@ ELSE ()
 ENDIF ()
 
 INSTALL ( TARGETS ${EXECUTABLENAME}
-	DESTINATION ${INSTALL_PREFIX_DATA}/examples/19_GFunctionGPU )
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GFunctionGPU )
 INSTALL ( DIRECTORY kernels
-	DESTINATION ${INSTALL_PREFIX_DATA}/examples/19_GFunctionGPU )
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GFunctionGPU )
