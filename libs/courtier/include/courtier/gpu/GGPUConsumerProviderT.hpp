@@ -40,11 +40,11 @@
 #include <typeinfo>
 
 // Boost header files go here
-#include <boost/core/demangle.hpp>
 
 // Geneva header files go here
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GTypeToStringT.hpp"
 #include "courtier/GConsumerProviderT.hpp"
 #include "courtier/gpu/GGPUConsumer.hpp"
 #include "courtier/gpu/GGPUEvaluableI.hpp"
@@ -93,7 +93,7 @@ public:
 
     /** @brief A marshaller for the item type, or what is missing @return Empty if there is one */
     [[nodiscard]] std::string missingPrerequisite() const override {
-        const std::string item = boost::core::demangle(typeid(processable_type).name());
+        const std::string item = Gem::Common::typeName<processable_type>();
         const auto provider = marshaller_();
         if(not provider) {
             return "no GPU marshaller is registered for the device target \"" +
@@ -155,7 +155,7 @@ private:
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
                 << "The registered GPU marshaller is not one for the item type "
-                << boost::core::demangle(typeid(processable_type).name()) << '\n'
+                << Gem::Common::typeName<processable_type>() << '\n'
             );
         }
         return std::make_shared<GGPUConsumerT<processable_type, scalar_type>>(

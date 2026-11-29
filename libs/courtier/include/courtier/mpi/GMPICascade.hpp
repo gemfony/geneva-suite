@@ -58,6 +58,7 @@
 #include <mpi.h>
 
 // Geneva headers go here
+#include "common/GScopeExit.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/mpi/GMPICascadeConfig.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
@@ -333,35 +334,23 @@ private:
     std::atomic<const char *> inside_what_{nullptr};
 
     /**
-     * Marks the calling thread as running a function of the program for the cascade, for the time
-     * of that function, and restores the mark it found (a lifecycle function can run within a
-     * round). The one mark that refuseInside_() reads.
+     * @brief Marks the calling thread as running a function of the program for the cascade, until
+     * the returned guard ends, which restores the mark it found (a lifecycle function can run
+     * within a round). The one mark that refuseInside_() reads.
+     *
+     * @param what The function (a string literal)
+     * @return The guard that restores the mark found
      */
-    class InsideMark {
-    public:
-        /** @brief Marks the calling thread @param cascade Whose mark @param what The function */
-        InsideMark(GMPICascade &cascade, const char *what)
-          : cascade_(cascade)
-          , previous_thread_(cascade.inside_thread_.load())
-          , previous_what_(cascade.inside_what_.load()) {
-            cascade_.inside_what_ = what;
-            cascade_.inside_thread_ = std::this_thread::get_id();
-        }
-        /** @brief Restores the mark that was there before */
-        ~InsideMark() {
-            cascade_.inside_thread_ = previous_thread_;
-            cascade_.inside_what_ = previous_what_;
-        }
-        InsideMark(const InsideMark &) = delete;
-        InsideMark(InsideMark &&) = delete;
-        InsideMark &operator=(const InsideMark &) = delete;
-        InsideMark &operator=(InsideMark &&) = delete;
-
-    private:
-        GMPICascade &cascade_;            ///< Whose mark (not owned)
-        std::thread::id previous_thread_; ///< The mark found
-        const char *previous_what_;       ///< Its function
-    };
+    [[nodiscard]] auto markInside_(const char *what) {
+        const std::thread::id previous_thread = inside_thread_.load();
+        const char *previous_what = inside_what_.load();
+        inside_what_ = what;
+        inside_thread_ = std::this_thread::get_id();
+        return Gem::Common::GScopeExit([this, previous_thread, previous_what] {
+            inside_thread_ = previous_thread;
+            inside_what_ = previous_what;
+        });
+    }
     /// A lead: the lifecycle passed to lead(), torn down by release(); not owned (it outlives the
     /// cascade), null if lead() was not called
     GMPIGroupLifecycleI *lifecycle_ = nullptr;
@@ -382,7 +371,7 @@ template <typename F>
 decltype(auto) GMPICascade::round(F &&lead_half) {
     this->refuseInside_("round()");
     const std::scoped_lock lock(round_mutex_); // one round at a time
-    const InsideMark mark(*this, "the lead's half of a round");
+    const auto mark = this->markInside_("the lead's half of a round");
     this->announceRound_();
     try {
         return std::invoke(std::forward<F>(lead_half), group_);
@@ -403,7 +392,7 @@ decltype(auto) GMPICascade::round(F &&lead_half) {
  */
 template <typename F>
 void GMPICascade::guarded_(const char *where, F &&function) noexcept {
-    const InsideMark mark(*this, where);
+    const auto mark = this->markInside_(where);
     try {
         std::forward<F>(function)();
     }

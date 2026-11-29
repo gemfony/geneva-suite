@@ -794,7 +794,7 @@ void GMPICascade::waitStarted_(
 /******************************************************************************/
 /**
  * @brief Ends the MPI job if the calling thread runs a function of the program for the cascade (a
- * lead's half, setUp(), serveRound(), tearDown(); see InsideMark): on a lead, round(), lead() and
+ * lead's half, setUp(), serveRound(), tearDown(); see markInside_()): on a lead, round(), lead() and
  * release() take the round lock, which that thread holds, and would wait for ever; on a member,
  * serve() would take the group out of step.
  *
