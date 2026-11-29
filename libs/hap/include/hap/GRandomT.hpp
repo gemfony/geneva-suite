@@ -414,7 +414,7 @@ public:
 	 * @return A reference to this object
 	 */
     GRandomT<Gem::Hap::randomSource::LOCAL> &
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> &&cp) noexcept(false) {
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> &&cp) noexcept {
         return *this;
     }
 
@@ -540,7 +540,7 @@ public:
 	 * @return A reference to this object
 	 */
     GRandomT<Gem::Hap::randomSource::STAGED> &
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> &&cp) noexcept(false) {
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> &&cp) noexcept {
         return *this;
     }
 
@@ -678,7 +678,7 @@ public:
 	 * @return A reference to this object
 	 */
     GRandomT<Gem::Hap::randomSource::QUARANTINE> &
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> &&cp) noexcept(false) {
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> &&cp) noexcept {
         return *this;
     }
 
