@@ -31,10 +31,10 @@
  *
  ********************************************************************************/
 
-// What a process of example 16 computes on its part of the parameter values: it squares each of
-// them, sleeping a while for each to stand for an expensive calculation, and sums the squares.
-// Standard C++ only, so that both the individual, which is free of MPI, and the halves of a group,
-// which are free of Geneva, include it.
+// What a process of example mpi-subclients computes on its part of the parameter values: it squares
+// each of them, sleeping a while for each to stand for an expensive calculation, and sums the
+// squares. Standard C++ only, so that both the individual, which is free of MPI, and the halves of
+// a group, which are free of Geneva, include it.
 
 #pragma once
 

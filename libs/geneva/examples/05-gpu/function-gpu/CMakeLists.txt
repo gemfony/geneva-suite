@@ -27,14 +27,14 @@
 #
 ################################################################################
 
-# Example 19 -- a stock GFunctionIndividual (the standard benchmark-function individual) evaluated on the
-# GPU purely by selecting "--consumer gpu". It demonstrates the store-based GPU path for an ORDINARY
-# library individual: the problem contributes only a marshaller (deriving Gem::Geneva::GBaseGPUMarshallerT)
-# and GOptimizer builds the generic GPU consumer around it. Like example 14 it drives the courtier
-# GPU consumer, so it is built only when that consumer is (GEM_BUILD_WITH_GPU_CONSUMER -- see
-# geneva/examples/CMakeLists.txt). The kernel is runtime-compiled by NVRTC, so no CUDA language is enabled
-# at build time -- it builds with an ordinary C++ toolchain and selects CPU / CUDA at run time via
-# config/GGPUConsumer.json.
+# Example function-gpu -- a stock GFunctionIndividual (the standard benchmark-function individual)
+# evaluated on the GPU purely by selecting "--consumer gpu". It demonstrates the store-based GPU
+# path for an ORDINARY library individual: the problem contributes only a marshaller (deriving
+# Gem::Geneva::GBaseGPUMarshallerT) and GOptimizer builds the generic GPU consumer around it. Like
+# example cuda-worker it drives the courtier GPU consumer, so it is built only when that consumer is
+# (GEM_BUILD_WITH_GPU_CONSUMER -- see geneva/examples/CMakeLists.txt). The kernel is
+# runtime-compiled by NVRTC, so no CUDA language is enabled at build time -- it builds with an
+# ordinary C++ toolchain and selects CPU / CUDA at run time via config/GGPUConsumer.json.
 
 # Headers, listed for CLion indexing.
 SET ( GFUNCTIONGPUINCLUDES
@@ -91,7 +91,7 @@ IF ( _cuda_device_found )
 	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME} S )
 ELSE ()
-	MESSAGE ( STATUS "Example 19 (GFunctionGPU): no CUDA device found on this host (nvidia-smi -L) -- its "
+	MESSAGE ( STATUS "Example function-gpu (GFunctionGPU): no CUDA device found on this host (nvidia-smi -L) -- its "
 		"end-to-end test is not registered" )
 ENDIF ()
 

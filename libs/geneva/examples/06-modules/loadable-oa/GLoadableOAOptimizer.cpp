@@ -29,7 +29,7 @@
 
 /**
  * @file
- * Example 20 -- a generic optimizer that runs a RUNTIME-LOADED optimization algorithm.
+ * Example loadable-oa -- a generic optimizer that runs a RUNTIME-LOADED optimization algorithm.
  *
  * The algorithm is NOT compiled in: it is contributed by a shared object loaded with --module, then selected
  * by its mnemonic. The optimization individual (the parabola, a GFunctionIndividual) IS compiled in. Run:
@@ -38,8 +38,9 @@
  *
  * GOptimizer loads the module during construction (before the mnemonics are resolved), so "rsearch"
  * resolves to the loaded GRandomSearch exactly as a built-in algorithm would. This is the OA
- * analogue of example 18's loadable individual: an optimization algorithm authored, compiled and
- * shipped entirely outside the Geneva library, usable without recompiling anything.
+ * analogue of example loadable-individual's loadable individual: an optimization algorithm
+ * authored, compiled and shipped entirely outside the Geneva library, usable without recompiling
+ * anything.
  */
 
 // Standard header files go here

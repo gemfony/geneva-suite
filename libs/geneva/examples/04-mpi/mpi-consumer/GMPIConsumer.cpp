@@ -108,7 +108,7 @@ const bool DEFAULTLOGTOFILE = false;
 /**
  * Parses the command line
  */
-// NOLINTNEXTLINE(readability-function-size) -- one coherent CLI-option registration sweep for example 15; splitting would scatter the option list
+// NOLINTNEXTLINE(readability-function-size) -- one coherent CLI-option registration sweep for example mpi-consumer; splitting would scatter the option list
 bool parseCommandLine(
     int argc,
     char **argv,
@@ -202,7 +202,7 @@ bool parseCommandLine(
 /**
  * The main function.
  */
-// NOLINTNEXTLINE(readability-function-size) -- example 15's main(): a single linear setup script (config parsing, role query, client/submitter branch, MPI-consumer setup, population + adaption-config wiring, run); splitting would scatter tightly sequential one-shot setup steps
+// NOLINTNEXTLINE(readability-function-size) -- example mpi-consumer's main(): a single linear setup script (config parsing, role query, client/submitter branch, MPI-consumer setup, population + adaption-config wiring, run); splitting would scatter tightly sequential one-shot setup steps
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::uint16_t nProducerThreads = 0;

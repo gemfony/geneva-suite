@@ -46,7 +46,7 @@ using namespace Gem::Geneva;
 
 // The short form of a main(): Geneva's runOptimization() hands Geneva's description to courtier's
 // launcher, which owns the command line, the consumer and the role of this process; the lambda runs
-// on the submitter only. 02_GParaboloid2D shows the same program in the long form, with the
+// on the submitter only. paraboloid-2d shows the same program in the long form, with the
 // launcher built in main().
 int main(int argc, char **argv) {
     // What the process that submits the work does; a client never runs it

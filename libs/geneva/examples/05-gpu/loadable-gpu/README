@@ -1,5 +1,5 @@
-Example 21 -- a GPU problem as one loadable module
-===================================================
+loadable-gpu -- a GPU problem as one loadable module
+====================================================
 
 One runtime-loadable module, libGGPUParaboloid.so, carries both an optimization individual
 (a paraboloid, GGPUParaboloid.hpp) and its GPU marshaller (GGPUParaboloidMarshaller.hpp). The
@@ -23,5 +23,5 @@ Running
   ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer gpu   # on the device
   ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer stc   # on the CPU
 
-Example 14 has the same shape for a larger problem; example 20 does the same for an optimization
-algorithm, example 18 for an individual without a GPU.
+The example cuda-worker has the same shape for a larger problem; loadable-oa (../../06-modules)
+does the same for an optimization algorithm, loadable-individual for an individual without a GPU.

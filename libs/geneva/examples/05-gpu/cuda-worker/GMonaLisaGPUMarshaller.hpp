@@ -46,7 +46,7 @@ namespace Gem::Geneva::MonaLisa {
 
 /******************************************************************************/
 /**
- * GPU marshaller for the Mona-Lisa problem of example 14.
+ * GPU marshaller for the Mona-Lisa problem of the example cuda-worker.
  *
  * The generic prepare/reconcile plumbing (itemDimension / flatten / scatter) is inherited from
  * GBaseGPUMarshallerT; this class supplies only the problem-specific device pieces:

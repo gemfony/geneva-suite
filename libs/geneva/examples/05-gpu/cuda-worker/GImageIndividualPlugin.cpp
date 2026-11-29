@@ -29,18 +29,19 @@
 
 /**
  * @file
- * The plugin glue that turns the Mona-Lisa problem of example 14 into a RUNTIME-LOADABLE module carrying
- * TWO contributions in one shared object -- the optimization individual (GImageIndividual) AND its GPU
- * marshaller (GMonaLisaGPUMarshaller). This is the GPU-problem pattern of example 21 applied to a real,
- * image-fitting problem: with both in one .so, a generic optimizer program runs a runtime-loaded image problem on the device
- * (`--consumer gpu`) or cross-checks it on the CPU (`--consumer stc`, the individual's own evaluate()).
+ * The plugin glue that turns the Mona-Lisa problem of example cuda-worker into a RUNTIME-LOADABLE
+ * module carrying TWO contributions in one shared object -- the optimization individual
+ * (GImageIndividual) AND its GPU marshaller (GMonaLisaGPUMarshaller). This is the GPU-problem
+ * pattern of example loadable-gpu applied to a real, image-fitting problem: with both in one .so, a
+ * generic optimizer program runs a runtime-loaded image problem on the device (`--consumer gpu`) or
+ * cross-checks it on the CPU (`--consumer stc`, the individual's own evaluate()).
  *
  * The single-contribution author helpers (individualManifest / oaManifest / marshallerManifest) each emit a
  * one-entry manifest; a module carrying SEVERAL contributions hand-assembles the manifest from the same
  * building blocks, as shown here -- a plain array of GemContribution the loader walks by kind.
  *
- * Unlike example 18 / 21, the individual's archive tag is registered by its OWN translation unit
- * (GEM_REGISTER_ARCHIVABLE in GImageIndividual.cpp,
+ * Unlike the examples loadable-individual and loadable-gpu, the individual's archive tag is
+ * registered by its OWN translation unit (GEM_REGISTER_ARCHIVABLE in GImageIndividual.cpp,
  * compiled into this same module), so this glue TU only assembles the manifest -- it must NOT export the
  * class again.
  */

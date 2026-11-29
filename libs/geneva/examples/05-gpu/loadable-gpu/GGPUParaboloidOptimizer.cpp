@@ -29,17 +29,19 @@
 
 /**
  * @file
- * Example 21 -- a generic optimizer that runs a RUNTIME-LOADED GPU problem. The optimization individual AND
- * its device marshaller are contributed by ONE shared object loaded with --module; nothing problem-specific
- * is compiled into this program. Selecting the GPU consumer then evaluates the whole thing on the device:
+ * Example loadable-gpu -- a generic optimizer that runs a RUNTIME-LOADED GPU problem. The
+ * optimization individual AND its device marshaller are contributed by ONE shared object loaded
+ * with --module; nothing problem-specific is compiled into this program. Selecting the GPU consumer
+ * then evaluates the whole thing on the device:
  *
  *   ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer gpu
  *
  * courtier's launcher loads the module before it parses: the individual claims the single content-creator
  * slot and the marshaller registers under the "cuda" device target, so `--consumer gpu` builds the GPU consumer
  * around the loaded marshaller (whose kernel, kernels/paraboloid.cu, is NVRTC-compiled at run time). The
- * same binary also runs on the CPU with `--consumer stc`, using the individual's own evaluate(). This is the
- * GPU North Star of the loadable-module scheme (the OA analogue is example 20, the individual analogue 19).
+ * same binary also runs on the CPU with `--consumer stc`, using the individual's own evaluate().
+ * This is the GPU North Star of the loadable-module scheme (the OA analogue is the example
+ * loadable-oa, the individual analogue function-gpu).
  */
 
 // Standard headers

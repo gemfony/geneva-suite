@@ -155,8 +155,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The EA recombines σ per Gauss group.** With `recombine_sigma` (the default) and several
   parents, a child's σ in each Gauss group is the mean of the parents' σ in that group,
   clamped to the group's band. Before, the first group's mean was written into every group,
-  so a genome with groups of different bands (example 14) lost its per-group σ.
-- **Example 14's `start_size` works.** A value >= 0 is the radius every triangle starts
+  so a genome with groups of different bands (example cuda-worker) lost its per-group σ.
+- **Example cuda-worker's `start_size` works.** A value >= 0 is the radius every triangle starts
   with; the random initialization drew every radius anew, so the key had no effect. Its
   default is now -1, a random radius in `[min_size, max_size)`, which is what the example
   did before.
@@ -281,13 +281,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   description and the launcher are built in `main()`:
   `GOptimizationDescription geneva; GLauncherT<GGenome> launcher(argc, argv, "./config/GOptimizer.json");
   return launcher.run(geneva, {.produce = [&] { GOptimizer go(geneva); /* ... */ return 0; }});`
-  (examples 01 and 02 show the two forms, example 11 a choice made on the launcher). The
-  producing function runs on the submitter only; `prepare(role)` runs in every process (constant
-  problem data, an exit before anything runs). `run()` returns: `--help` gives 0, a malformed
-  command line prints the error and the help text and gives 1. With `--waitForClients N` the
-  submitter waits before producing until its consumer reports N connected clients, and ends with
-  an error after `--clientWaitLimit` seconds (600) with fewer. Removed from the driver: the
-  constructor `Go2(argc, argv, config_file, options)`, `clientMode()`, `clientRun()`, `setClientMode()`,
+  (the examples simple-optimizer and paraboloid-2d show the two forms, external-evaluator a choice
+  made on the launcher). The producing function runs on the submitter only; `prepare(role)` runs in
+  every process (constant problem data, an exit before anything runs). `run()` returns: `--help`
+  gives 0, a malformed command line prints the error and the help text and gives 1. With
+  `--waitForClients N` the submitter waits before producing until its consumer reports N connected
+  clients, and ends with an error after `--clientWaitLimit` seconds (600) with fewer. Removed from
+  the driver: the constructor `Go2(argc, argv, config_file, options)`, `clientMode()`,
+  `clientRun()`, `setClientMode()`,
   `registerConsumer()`, `consumer()`, `setConsumerName()`, `getConsumerName()`, `addModulePath()`,
   `setModulePaths()`, `getModulePaths()`, `setMaxClientTime()`, `getMaxClientTime()`,
   `updateConfigsMode()` (ask `Gem::Common::GParserBuilder::updateInPlace()`), `helpRequested()`
@@ -304,7 +305,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `setBroker` / `setLocalConsumer` and the `GBrokerT` / `GExecutorT` wrappers — has been
   **removed**. Serial execution is just the local thread consumer (`stc`) with one worker.
 - **Meta-optimization** (tuning an algorithm's own parameters) is now the single facility
-  `GMetaEvolutionaryAlgorithm` (example 10), which evaluates its umbrella individuals on
+  `GMetaEvolutionaryAlgorithm` (example meta-optimizer), which evaluates its umbrella individuals on
   its own orchestration pool while their sub-optimizations submit to the one process
   consumer — so the consumer is never re-entered.
 - **Every consumer is a module of its own**, built for `GGenome` like a module of a third party
@@ -334,7 +335,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   lead's item processor (`registerItemProcessor()` of the launcher, which hands it to the lead's
   client) evaluates it in a round,
   `cascade.round()`; `sub_client_group_size` is the same key in `config/GMPICascade.json`
-  (`GMPICascadeConfig::load()`). Example 16 shows it. `courtier/GMPIHelperFunctions.hpp`
+  (`GMPICascadeConfig::load()`). Example mpi-subclients shows it. `courtier/GMPIHelperFunctions.hpp`
   (`mpiScatterWhile()`, `mpiGatherWhile()`, `MPICompletionStatus`, ...) is removed with them; its
   replacement is `courtier/mpi/GMPIPolledCalls.hpp` (`mpiScatter()`, `mpiGather()`,
   `waitPolled()`, `probePolled()`).
@@ -636,8 +637,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `marshallerManifest<>`, and courtier's `consumerManifest<>` for a consumer -- Geneva's consumers
   are such modules),
   loaded with `--module <path>.so` (repeatable) — or, for the one
-  module that carries the optimization problem, with `--individual <path>.so`. Example 20's
-  `README.md` is the reference author path for an algorithm module, example 18's for a problem.
+  module that carries the optimization problem, with `--individual <path>.so`. Example loadable-oa's
+  `README.md` is the reference author path for an algorithm module, example loadable-individual's
+  for a problem.
 - **Geneva installs a generic optimizer, `geneva-optimize`, into `<prefix>/bin`**
   (`CMAKE_INSTALL_BINDIR`, also when the `INSTALL_PREFIX_*` locations are set). It has no problem
   compiled in and runs the one a module brings, with every algorithm, consumer and option of a
@@ -647,10 +649,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   individuals are installed there: `GExternalEvaluatorIndividual` (the problem is an external
   program, `docs/external-program.md`), `GFunctionIndividual`, `GLineFitIndividual` and
   `GNeuralNetworkIndividual`. So `geneva-optimize --individual GExternalEvaluatorIndividual`
-  optimizes an external program without a compiler. The generic optimizers of example 18
-  (`GGenericOptimizer`) and of the quickstart (`GStarterGenericOptimizer`) are removed; the module
-  examples and the quickstart's module are run with `geneva-optimize`, and the quickstart installs
-  its module into `lib/`.
+  optimizes an external program without a compiler. The generic optimizers of the example
+  loadable-individual (`GGenericOptimizer`) and of the quickstart (`GStarterGenericOptimizer`) are
+  removed; the module examples and the quickstart's module are run with `geneva-optimize`, and the
+  quickstart installs its module into `lib/`.
 - **A module load either succeeds or says exactly what is wrong with the module.** Two gates run
   before any of a module's C++ is touched: the toolchain-compatibility fingerprint
   (`GemCompat` — compiler, standard library, Boost, build-mode ABI switches and Geneva version,
@@ -677,8 +679,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   more checks: the provider's `getMnemonic()` must be the name of its manifest entry, and its
   `storeWitness()` must be the program's store (a program that loads modules is linked with
   exported symbols). For a module author this means: **`oaManifest<Factory, Name>()` states the
-  algorithm's mnemonic as `Name`** (example 20: `"rsearch"`), no longer a free display name. The
-  four author helpers share `Gem::Common::singleContributionManifest()`. A consumer provider's
+  algorithm's mnemonic as `Name`** (example loadable-oa: `"rsearch"`), no longer a free display
+  name. The four author helpers share `Gem::Common::singleContributionManifest()`. A consumer
+  provider's
   `catalogWitness()` is now `storeWitness()`, which `GProviderT` has as well;
   `GProviderStoreT<T, provider_type>` takes the provider's interface as an optional second
   parameter, and courtier's consumer catalogue is one. Module ABI version 7.
@@ -690,7 +693,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `MARSHALLER_CONTRIBUTION_KIND`, `Gem::Courtier::CONSUMER_CONTRIBUTION_KIND`). The numbers
   `GEM_CONTRIBUTION_*` are gone: common's manifest lists no kind of the libraries above it, and a
   program states at each load which kinds it accepts. A hand-written manifest names the constant
-  (example 21). Module ABI version 6.
+  (example loadable-gpu). Module ABI version 6.
 - **An optimization-algorithm factory is now itself the provider the algorithm store holds.**
   `GOAFactoryT` implements `Gem::Common::GProviderT` directly, so the wrapper `GOAFactoryProviderT`
   is gone, and a factory joins the store the same way, under its own mnemonic, whether the
@@ -719,8 +722,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   simulated annealing installs `GBaseParChildPersonalityTraits` (its own empty
   `GSimulatedAnnealing_PersonalityTraits` is gone); a
   checkpoint names its algorithm in its own first field, so algorithms sharing a traits type are
-  told apart there. For a module author (example 20): add `oa_mnemonic` to the algorithm and, if
-  its individuals need no state of their own, name `GPositionPersonalityTraits` as its
+  told apart there. For a module author (example loadable-oa): add `oa_mnemonic` to the algorithm
+  and, if its individuals need no state of their own, name `GPositionPersonalityTraits` as its
   `personality_traits_type`, drop the traits class and its `GEM_REGISTER_ARCHIVABLE`. Personality
   traits are part of a checkpoint, so checkpoints of those seven algorithms written before this
   change do not load. `GMetaEvolutionaryAlgorithm` now reports its own name.
@@ -1056,10 +1059,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   CMake support stamps an executable with the commit of the project's own sources or a text of
   one's own; the quick start's template stamps its programs. An option of the program that
   changes what it sends (float or double parameters, say) is not seen in the commit: such a
-  program names it in its `IDENTITY` (example 14 stamps its float or double build so). A client asks for one item with `PULL`, the
-  server answers with one `WORK`, and a client returns an item with `RESULT`, which asks for
-  nothing. The frame kinds `NO_WORK`, `RETURN` and `UNREADABLE` are gone, and so are the client's
-  files of results it could not deliver (`--beast_undeliveredDir`, `--mpi_undeliveredDir`,
+  program names it in its `IDENTITY` (example cuda-worker stamps its float or double build so). A
+  client asks for one item with `PULL`, the server answers with one `WORK`, and a client returns an
+  item with `RESULT`, which asks for nothing. The frame kinds `NO_WORK`, `RETURN` and `UNREADABLE`
+  are gone, and so are the client's files of results it could not deliver (`--beast_undeliveredDir`,
+  `--mpi_undeliveredDir`,
   `clientUndeliveredDir`) and the option `lookAhead` of `GPeerClientOptions`.
 - **courtier: the websocket consumer and client gained shared bases** — `GWebsocketConsumerT`
   derives from `GPeerConsumerT` (the server's shell over any transport) and `GWebsocketClientT`
@@ -1473,6 +1477,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   algorithm, undefined behaviour when it was attached to another one. *Migration*: calls compile
   unchanged, except an implicit conversion to one of the two now-explicit types (write the
   constructor call).
+- **Geneva's examples are ordered by topic.** `libs/geneva/examples/` holds `01-getting-started` to
+  `06-modules`, the example directories have names without numbers (`14_GCUDAWorker` is
+  `05-gpu/cuda-worker`), and `libs/geneva/examples/README` maps them; program names are unchanged.
 
 ## 8. Checkpointing
 
@@ -1559,7 +1566,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   fitness -- a second way to what the recorder does. A program records an individual as a stream
   with one typed column per parameter (`recorder().stream<double, double>("best", {"var0",
   "var1"}).append(...)`, values from `parameterValues<T>()`), as `GAllSolutionFileLogger` does for
-  every individual of a run; example 03 shows it. `toJSON()` stays.
+  every individual of a run; example parameter-usage shows it. `toJSON()` stays.
 - **The shipped monitors record streams instead of writing files of their own.** Each declares
   its stream at the first INFOINIT and appends at INFOPROCESSING; every row begins with
   `algorithm`, `iteration` (the algorithm's own) and `chain_iteration` (`GMonitorStream`). In a
@@ -1613,4 +1620,4 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
 *For the day-to-day authoring model with worked examples, see
 `docs/writing-optimization-problems.md`, `libs/geneva/quickstart/` (minimal) and
-`libs/geneva/examples/03_GParameterObjectUsagePatterns/`.*
+`libs/geneva/examples/01-getting-started/parameter-usage/`.*

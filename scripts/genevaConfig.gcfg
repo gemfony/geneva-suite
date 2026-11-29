@@ -112,7 +112,7 @@ BUILDMPICONSUMER="1"
 # expose the "gpu" consumer mnemonic. It is an opt-in add-on: when enabled, courtier
 # carries the CUDA backend (NVRTC linked; the CUDA driver loaded at run time, so a CUDA build
 # starts on machines without a driver); when disabled, no GPU code is
-# compiled and "gpu" is not a selectable consumer. Example 14 (GCUDAWorker) and the GPU
+# compiled and "gpu" is not a selectable consumer. Example cuda-worker (GCUDAWorker) and the GPU
 # optimisation benchmark are built only when this is enabled. Independent of USECUDARNG (a
 # separate Hap feature). SKIPALLCUDA still forces the whole consumer off.
 # Tri-state: "auto" (use a found CUDA toolkit, else off) | "on" (require CUDA, fail if absent)
@@ -200,9 +200,9 @@ CLANG_FORMAT=""
 # (require CUDA, fail if absent) | "off" (never use CUDA). Legacy "0"/"1" still accepted.
 USECUDARNG="auto"
 
-# Build example 14 (GCUDAWorker) with float parameters + a float GPU kernel instead of
-# double. Only affects example 14. Default 1 (float): FP32 is ~14x faster than FP64 at the
-# 1000-triangle workload on consumer GPUs (few FP64 units). Set to 0 for the double variant.
+# Build example cuda-worker (GCUDAWorker) with float parameters + a float GPU kernel instead of
+# double. Only affects the example cuda-worker. Default 1 (float): FP32 is ~14x faster than FP64 at
+# the 1000-triangle workload on consumer GPUs (few FP64 units). Set to 0 for the double variant.
 GIMAGE_USE_FLOAT="1"
 
 # Selects the source the default Gem::Hap::GRandom proxy draws from (compile-time -- exactly one

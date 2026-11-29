@@ -1,4 +1,4 @@
-Example 19 -- a stock library individual evaluated on the GPU
+function-gpu -- a stock library individual evaluated on the GPU
 ================================================================
 
 GFunctionIndividual, the library's benchmark-function individual, is evaluated on a CUDA device
@@ -21,4 +21,5 @@ Running
   ./GFunctionGPU --consumer stc    # evaluate on the CPU, through the individual's evaluate()
 
 The launcher checks, when the GPU consumer is chosen, that a marshaller for the item type is
-registered. See examples 14 and 21 for a GPU problem that comes as a loadable module.
+registered. See the examples cuda-worker and loadable-gpu for a GPU problem that comes as a loadable
+module.

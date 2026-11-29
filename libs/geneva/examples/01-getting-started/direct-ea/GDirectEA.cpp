@@ -37,7 +37,7 @@
  * directly (EA in this case), without going through the GOptimizer class. Usually, GOptimizer
  * is the recommended way and will relieve you from many burdensome tasks you
  * otherwise have to perform. Thus, if you are new to Geneva, we recommend that
- * you start with example 01 first rather than following what is shown in this file.
+ * you start with example simple-optimizer first rather than following what is shown in this file.
  * *****************************************************************************
  */
 

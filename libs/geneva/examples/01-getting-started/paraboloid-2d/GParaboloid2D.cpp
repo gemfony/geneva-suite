@@ -46,7 +46,7 @@ using namespace Gem::Geneva;
 // The long form of a main(): Geneva's description and courtier's launcher are built here, and the
 // producing function is handed to the launcher. A program takes this form when it sets something
 // on the launcher (a consumer chosen in code, a module path, an item processor); without that it
-// is the same as the short form of 01_GSimpleOptimizer (runOptimization()).
+// is the same as the short form of simple-optimizer (runOptimization()).
 //! [goptimizer-long-form]
 int main(int argc, char **argv) {
     // What Geneva says about itself: its configuration keys, its options, its modules

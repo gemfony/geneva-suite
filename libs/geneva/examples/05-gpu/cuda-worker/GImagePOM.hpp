@@ -63,13 +63,13 @@ namespace Gem::Geneva {
 /******************************************************************************/
 /**
  * A small off-thread task sink for image output. The candidate rasterise (renderToRGB) and the PNG
- * encode/write are CPU-bound and, in example 14, cost ~40% of an iteration -- yet they only need a
- * by-value copy of the best genome, so they need not block the optimization loop. submit() launches
- * each task on a background thread (std::async) and keeps the loop running; a small in-flight cap
- * applies back-pressure if writing ever falls behind, and waitAll()/the destructor drain outstanding
- * writes so nothing is lost at shutdown. The host has spare cores here (the GPU path leaves it ~60%
- * idle). The mechanism is task-generic and could be lifted into a reusable sink for other
- * file-writing pluggable monitors.
+ * encode/write are CPU-bound and, in example cuda-worker, cost ~40% of an iteration -- yet they
+ * only need a by-value copy of the best genome, so they need not block the optimization loop.
+ * submit() launches each task on a background thread (std::async) and keeps the loop running; a
+ * small in-flight cap applies back-pressure if writing ever falls behind, and waitAll()/the
+ * destructor drain outstanding writes so nothing is lost at shutdown. The host has spare cores here
+ * (the GPU path leaves it ~60% idle). The mechanism is task-generic and could be lifted into a
+ * reusable sink for other file-writing pluggable monitors.
  *
  * @par Invariant 2, recorded exception
  * This is a mutex plus a vector of futures, i.e. a small bounded work queue, and Invariant 2

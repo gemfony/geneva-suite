@@ -1,4 +1,4 @@
-# Example 18 — a runtime-loadable optimization problem (individual plugin)
+# loadable-individual — a runtime-loadable optimization problem (individual plugin)
 
 This example shows how to express an optimization problem as a **runtime-loadable plugin**, so Geneva can
 run a new problem **without being recompiled**. Its one artifact is **`libGLoadableParaboloid.so`** — the

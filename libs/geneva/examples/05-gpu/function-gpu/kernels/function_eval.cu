@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// CUDA evaluation kernel for the GFunctionIndividual GPU demo (example 19).
+// CUDA evaluation kernel for the GFunctionIndividual GPU demo (example function-gpu).
 //
 // This file is NOT compiled at build time: the courtier GPU consumer's CUDA backend reads it at run time
 // (its path comes from config/GGPUConsumer.json) and compiles it with NVRTC. It must follow the

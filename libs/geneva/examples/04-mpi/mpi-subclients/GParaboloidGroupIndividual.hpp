@@ -51,9 +51,9 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 /**
- * The individual of example 16: a paraboloid of NPARAMETERS double parameters in [-10, 10]. Its
- * fitness is the sum of the squares of the parameter values, and every square stands for an
- * expensive calculation of DELAYPERPARAMETER. evaluate() computes it in one process (with
+ * The individual of example mpi-subclients: a paraboloid of NPARAMETERS double parameters in [-10,
+ * 10]. Its fitness is the sum of the squares of the parameter values, and every square stands for
+ * an expensive calculation of DELAYPERPARAMETER. evaluate() computes it in one process (with
  * --consumer stc, say). A lead of an MPI cascade shares the calculation out over its group instead
  * (GParaboloidGroup.hpp, GMPISubClients.cpp). The individual itself knows nothing of MPI.
  */

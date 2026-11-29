@@ -57,12 +57,12 @@
  * @brief An n-dimensional paraboloid problem, written from scratch, shipped as a RUNTIME-LOADABLE plugin
  * that ALSO carries its own GPU marshaller (see GGPUParaboloidMarshaller.hpp / GGPUParaboloidPlugin.cpp).
  *
- * This is an ordinary Geneva flat individual -- identical in spirit to example 18's loadable paraboloid;
- * nothing about it is GPU- or plugin-specific. Its @c evaluate() (the CPU reference) is
- * @f$ f(x)=\sum_i x_i^2 @f$, minimised at the origin -- the SAME math the companion device kernel
- * (kernels/paraboloid.cu) runs, so a CPU run (@c --consumer @c stc) and a GPU run (@c --consumer @c gpu)
- * agree. The GPU path never calls @c evaluate(): the marshaller flattens the batch and the device kernel
- * evaluates it.
+ * This is an ordinary Geneva flat individual -- identical in spirit to example
+ * loadable-individual's loadable paraboloid; nothing about it is GPU- or plugin-specific. Its @c
+ * evaluate() (the CPU reference) is @f$ f(x)=\sum_i x_i^2 @f$, minimised at the origin -- the SAME
+ * math the companion device kernel (kernels/paraboloid.cu) runs, so a CPU run (@c --consumer @c
+ * stc) and a GPU run (@c --consumer @c gpu) agree. The GPU path never calls @c evaluate(): the
+ * marshaller flattens the batch and the device kernel evaluates it.
  *
  * It follows the config-driven flat-individual pattern GIndividualFactory<Derived> drives (a @c Config of
  * tunables, @c describeConfig / @c buildGenome / @c buildAdaptionConfig / @c evaluate; its serialize() is

@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// CUDA Mona-Lisa fitness kernel for example 14 -- PIXEL-PARALLEL, FP32 version.
+// CUDA Mona-Lisa fitness kernel for example cuda-worker -- PIXEL-PARALLEL, FP32 version.
 //
 // Runtime-compiled by the GGPUConsumer's CUDA backend (NVRTC). The batch is evaluated in ONE launch
 // of n_items * threads_per_item threads: each item is handled by `threads_per_item` cooperating

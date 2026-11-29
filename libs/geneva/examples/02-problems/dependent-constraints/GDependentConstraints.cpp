@@ -44,7 +44,7 @@
 
 using namespace Gem::Geneva;
 
-// NOLINTNEXTLINE(readability-function-size) -- example 13's main(): a single linear setup script (CLI options, GOptimizer construction, constraint-combiner wiring, adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
+// NOLINTNEXTLINE(readability-function-size) -- example dependent-constraints' main(): a single linear setup script (CLI options, GOptimizer construction, constraint-combiner wiring, adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
 int main(int argc, char **argv) {
     //---------------------------------------------------------------------------
     // We want to add additional command line options

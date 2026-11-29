@@ -33,12 +33,12 @@
 
 /**
  * @file
- * Example 19 -- a stock GFunctionIndividual (the standard benchmark-function individual, e.g. the
- * parabola) evaluated on the GPU through the unified courtier GPU consumer, selected purely by
- * "--consumer gpu".
+ * Example function-gpu -- a stock GFunctionIndividual (the standard benchmark-function individual,
+ * e.g. the parabola) evaluated on the GPU through the unified courtier GPU consumer, selected
+ * purely by "--consumer gpu".
  *
  * It demonstrates the store-based GPU path end-to-end for an ORDINARY library individual (not the
- * image-specific example 14): the problem contributes nothing but a marshaller
+ * image-specific example cuda-worker): the problem contributes nothing but a marshaller
  * (GFunctionGPUMarshaller, which derives Gem::Geneva::GBaseGPUMarshallerT<double> and adds only the
  * function-id problem constant) via registerGPUMarshaller("cuda", ...) before the launcher runs, and the launcher
  * builds + selects the generic GGPUConsumerT like any other consumer. The device kernel
@@ -148,7 +148,7 @@ int runParityCheck(int n, const std::string &consumerConfig) {
     constexpr double kPassFraction = 0.90;
     constexpr double kEps = 1.0e-12; // floor for the relative-error denominator (near-zero fitness)
 
-    GEM_LOGGER << "Example 19 (GFunctionGPU): PARITY CHECK -- CPU evaluate() vs GPU kernel over "
+    GEM_LOGGER << "function-gpu (GFunctionGPU): PARITY CHECK -- CPU evaluate() vs GPU kernel over "
                << n << " random individuals" << '\n'
                << GEM_LOGGING;
 

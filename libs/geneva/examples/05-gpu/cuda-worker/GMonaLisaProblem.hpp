@@ -46,9 +46,10 @@
 #include "GImageScalar.hpp"
 
 /**
- * Shared CPU math for the Mona-Lisa problem of example 14. The fitness of a candidate is the
- * deviation of the alpha-blended triangle superimposition from a TARGET image, summed per pixel and
- * channel through a rational saturation function -- exactly the metric example 14's GPU kernel uses.
+ * Shared CPU math for the Mona-Lisa problem of the example cuda-worker. The fitness of a candidate
+ * is the deviation of the alpha-blended triangle superimposition from a TARGET image, summed per
+ * pixel and channel through a rational saturation function -- exactly the metric example
+ * cuda-worker's GPU kernel uses.
  *
  * These pure host functions back the individual's evaluate() (CPU); the runtime CUDA kernel
  * (kernels/monalisa_eval_*.cu) replicates the SAME formulas, so a CPU run (via a CPU consumer such as
@@ -66,7 +67,7 @@
 namespace Gem::Geneva::MonaLisa {
 
 constexpr gimage_fp_t RSF_FACTOR =
-    gimage_fp_t(0.04); ///< rational-saturation-function factor (matches example 14)
+    gimage_fp_t(0.04); ///< rational-saturation-function factor (matches example cuda-worker)
 
 /** @brief The target image, loaded once from a PNG: width/height and W*H*3 RGB scalars in [0,1]. */
 struct Target {

@@ -1,0 +1,15 @@
+06-modules
+==========
+
+Runtime-loadable modules: an optimization problem or an optimization algorithm
+built as a shared object and loaded by a program that has none compiled in.
+
+Read them in this order:
+
+  1. loadable-individual  -- a problem as a module, run by Geneva's generic
+                             optimizer geneva-optimize with --individual
+  2. loadable-oa          -- an optimization algorithm as a module, loaded with
+                             --module and selected by its mnemonic
+
+A module that carries a problem together with its GPU marshaller is shown in
+../05-gpu/loadable-gpu.

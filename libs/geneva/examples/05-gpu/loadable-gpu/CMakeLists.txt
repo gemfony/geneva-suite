@@ -27,12 +27,13 @@
 #
 ################################################################################
 
-# Example 21 -- the GPU North Star of the loadable-module scheme. ONE loadable module carries BOTH the
-# optimization individual AND its GPU marshaller; a generic optimizer loads it via --module and runs it
-# entirely on the device with `--consumer gpu`. It is built only when the GPU consumer is (this directory is
-# added under GEM_GPU_CONSUMER_ENABLED in geneva/examples/CMakeLists.txt). The kernel is runtime-compiled
-# by NVRTC, so no CUDA language is enabled at build time -- an ordinary C++ toolchain builds it and the
-# backend/kernel are selected at run time via config/GGPUConsumer.json.
+# Example loadable-gpu -- the GPU North Star of the loadable-module scheme. ONE loadable module
+# carries BOTH the optimization individual AND its GPU marshaller; a generic optimizer loads it via
+# --module and runs it entirely on the device with `--consumer gpu`. It is built only when the GPU
+# consumer is (this directory is added under GEM_GPU_CONSUMER_ENABLED in
+# geneva/examples/CMakeLists.txt). The kernel is runtime-compiled by NVRTC, so no CUDA language is
+# enabled at build time -- an ordinary C++ toolchain builds it and the backend/kernel are selected
+# at run time via config/GGPUConsumer.json.
 
 # Headers, listed for CLion indexing.
 SET(GLOADABLEGPU_INCLUDES
@@ -80,14 +81,14 @@ GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 # serialization registry) without requiring a GPU; the on-device GPU run (--consumer gpu) needs a CUDA device
 # and is verified separately.
 #
-# Registered unconditionally for the reason given in example 18's CMakeLists.txt. The GPU conditionality is
-# handled entirely at CONFIGURE time and one level up: this whole directory is only added under
-# GEM_GPU_CONSUMER_ENABLED (geneva/examples/CMakeLists.txt), so where the GPU consumer is not built the
-# test simply does not exist. Where it IS built, the test needs no device -- deliberately, so that a machine
-# with the GPU consumer compiled in but no usable device (a sandbox, a CI container) still gates the module
-# ABI instead of reporting a device problem as an ABI failure.
-# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
-# minimum 0).
+# Registered unconditionally for the reason given in example loadable-individual's CMakeLists.txt.
+# The GPU conditionality is handled entirely at CONFIGURE time and one level up: this whole
+# directory is only added under GEM_GPU_CONSUMER_ENABLED (geneva/examples/CMakeLists.txt), so where
+# the GPU consumer is not built the test simply does not exist. Where it IS built, the test needs no
+# device -- deliberately, so that a machine with the GPU consumer compiled in but no usable device
+# (a sandbox, a CI container) still gates the module ABI instead of reporting a device problem as an
+# ABI failure. The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a
+# parabola with its minimum 0).
 GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer stc)

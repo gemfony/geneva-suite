@@ -68,7 +68,8 @@ IF ( Python3_Interpreter_FOUND )
 	GEM_TEST_SIZE(${EXECUTABLENAME} L)
 ELSE ()
 	MESSAGE ( STATUS
-		"Example 11 (GExternalEvaluator): no Python 3 interpreter found -- its end-to-end test is not registered" )
+		"Example external-evaluator (GExternalEvaluator): no Python 3 interpreter found -- its end-to-end
+		test is not registered" )
 ENDIF ()
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

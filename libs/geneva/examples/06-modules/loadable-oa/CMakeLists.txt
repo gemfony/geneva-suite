@@ -27,10 +27,10 @@
 #
 ################################################################################
 
-# Example 20 -- a runtime-loadable OPTIMIZATION ALGORITHM. It has TWO artifacts: a loadable algorithm (the
-# random-search OA, built as a shared object) and a GENERIC optimizer that loads it via --module and has no
-# algorithm compiled in (only the individual is compiled in). It is the OA analogue of example 18's loadable
-# individual.
+# Example loadable-oa -- a runtime-loadable OPTIMIZATION ALGORITHM. It has TWO artifacts: a loadable
+# algorithm (the random-search OA, built as a shared object) and a GENERIC optimizer that loads it
+# via --module and has no algorithm compiled in (only the individual is compiled in). It is the OA
+# analogue of example loadable-individual's loadable individual.
 
 # Headers, listed for CLion indexing.
 SET(GLOADABLEOA_INCLUDES
@@ -73,10 +73,10 @@ GEM_MATERIALIZE_CONFIGS(GLoadableOAOptimizer
 # Module-ABI smoke test: the generic optimizer dlopen()s the just-built OA module through the real loader path
 # and optimizes with its "rsearch" mnemonic. This is also the empirical check that the module and process share
 # ONE set of singletons / one serialization registry (the loaded algorithm submits through the process
-# consumer). Registered unconditionally for the reason given in example 18's CMakeLists.txt: this trio is the
-# only automated coverage of the loadable-module ABI, and the run costs well under a second.
-# The result is checked: one of 3 runs ends with a best result of at most 0.5 (a parabola with its
-# minimum 0, searched at random; a working run gets below 0.1).
+# consumer). Registered unconditionally for the reason given in example loadable-individual's
+# CMakeLists.txt: this trio is the only automated coverage of the loadable-module ABI, and the run
+# costs well under a second. The result is checked: one of 3 runs ends with a best result of at most
+# 0.5 (a parabola with its minimum 0, searched at random; a working run gets below 0.1).
 GEM_ADD_BEST_OF_TEST(NAME GLoadableOA ATTEMPTS 3 BEST_BELOW 0.5
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND GLoadableOAOptimizer --module $<TARGET_FILE:GRandomSearch> --optimizationAlgorithms rsearch)

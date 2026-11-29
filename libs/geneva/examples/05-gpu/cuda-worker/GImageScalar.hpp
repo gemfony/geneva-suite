@@ -32,9 +32,9 @@
 /**
  * @file GImageScalar.hpp
  *
- * Compile-time scalar selector for example 14 (the Mona-Lisa problem). By default the whole
- * example -- genome parameters, host rasteriser, GPU marshaller, device ABI and the runtime CUDA
- * kernel -- runs in FLOAT precision: the CMake option GIMAGE_USE_FLOAT (settable from
+ * Compile-time scalar selector for example cuda-worker (the Mona-Lisa problem). By default the
+ * whole example -- genome parameters, host rasteriser, GPU marshaller, device ABI and the runtime
+ * CUDA kernel -- runs in FLOAT precision: the CMake option GIMAGE_USE_FLOAT (settable from
  * genevaConfig.gcfg) is ON by default and defines the macro of the same name. Switch the option
  * OFF to build the example in DOUBLE precision instead, so FP32 vs FP64 can be compared.
  *

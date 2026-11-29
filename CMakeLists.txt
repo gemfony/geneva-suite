@@ -67,9 +67,9 @@ set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 # the "gpu" consumer mnemonic: auto|on|off (legacy 0/1 still accepted). Like the MPI consumer this
 # is an opt-in add-on: when enabled the courtier library dynamically links the CUDA (NVRTC + driver
 # API) device backend when present; when disabled no GPU code is compiled and "gpu" is not a
-# selectable consumer (example 14 and the GPU benchmark are skipped too). A CPU backend is always
-# available when the consumer is built. Independent of GEM_USE_CUDA_RNG (a separate Hap feature);
-# honours GEM_SKIP_CUDA, which forces the whole consumer off.
+# selectable consumer (example cuda-worker and the GPU benchmark are skipped too). A CPU backend is
+# always available when the consumer is built. Independent of GEM_USE_CUDA_RNG (a separate Hap
+# feature); honours GEM_SKIP_CUDA, which forces the whole consumer off.
 #   auto -> build the consumer when a CUDA toolkit is present (and GEM_SKIP_CUDA is OFF), else off
 #   on   -> require CUDA (FATAL_ERROR if no toolkit / SKIPALLCUDA)
 #   off  -> never build the GPU consumer
@@ -87,14 +87,14 @@ set_property(CACHE GEM_BUILD_WITH_GPU_CONSUMER PROPERTY STRINGS auto on off)
 set(GEM_BUILD_WITH_MQTT_CONSUMER "auto" CACHE STRING "Build the MQTT transport into courtier and expose the 'mqtt' mnemonic: auto|on|off")
 set_property(CACHE GEM_BUILD_WITH_MQTT_CONSUMER PROPERTY STRINGS auto on off)
 
-# Build example 14 (the Mona-Lisa problem) with FLOAT parameters + a float GPU kernel. This is the
-# DEFAULT (ON): FP32 is ~14x faster than FP64 at the 1000-triangle workload on consumer GPUs. Turn
-# OFF for the double variant (e.g. to compare FP32 vs FP64). Selects the scalar type at compile time
-# (gimage_fp_t) and the matching default GPU-consumer config / device kernel. Settable from
+# Build example cuda-worker (the Mona-Lisa problem) with FLOAT parameters + a float GPU kernel. This
+# is the DEFAULT (ON): FP32 is ~14x faster than FP64 at the 1000-triangle workload on consumer GPUs.
+# Turn OFF for the double variant (e.g. to compare FP32 vs FP64). Selects the scalar type at compile
+# time (gimage_fp_t) and the matching default GPU-consumer config / device kernel. Settable from
 # genevaConfig.gcfg via GIMAGE_USE_FLOAT. Declared here rather than in the example, which only a CUDA
 # build adds: a build without CUDA would otherwise warn that the variable build.sh passes is
 # unused.
-OPTION ( GIMAGE_USE_FLOAT "Build example 14 (Mona-Lisa) with float parameters + a float GPU kernel instead of double" ON )
+OPTION ( GIMAGE_USE_FLOAT "Build example cuda-worker (Mona-Lisa) with float parameters + a float GPU kernel instead of double" ON )
 
 # Selects the source the default Gem::Hap::GRandom proxy draws from (compile-time only -- exactly
 # one backend exists in a given build):

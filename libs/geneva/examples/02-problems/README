@@ -1,0 +1,19 @@
+02-problems
+===========
+
+Kinds of optimization problems and how Geneva expresses them.
+
+Read them in this order:
+
+  1. multi-criterion        -- several, possibly opposing criteria and a
+                               Pareto front; a loadable module
+  2. function-minimizer     -- a stripped-down GFunctionIndividual with
+                               configuration options of its own; a loadable module
+  3. dependent-constraints  -- constraints between parameters (x + y + z < C)
+  4. neural-network         -- a structured genome: the weights of a
+                               feed-forward neural network
+  5. external-evaluator     -- a problem whose setup and evaluation are done by
+                               an external program (docs/external-program.md)
+
+The module examples are run by Geneva's generic optimizer geneva-optimize;
+../06-modules says how such a module is built.

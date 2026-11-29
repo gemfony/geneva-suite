@@ -129,7 +129,7 @@ wiring implemented; the long-running invocations are tagged LONG and several
 are structured stubs with explicit TODOs:
 
 * `checks/consumers.py` — run an optimization to completion under each
-  consumer via example 01 (`-c <name>`): StdThread (`stc`; serial =
+  consumer via the example simple-optimizer (`-c <name>`): StdThread (`stc`; serial =
   `stc --nWorkerThreads 1`), websocket (`beast`), MPI (`mpi`, only when MPI
   present). Serial + threaded implemented (run from the example build dir so it
   finds its `config/`); websocket/MPI are STUBS with the intended command lines.
@@ -138,8 +138,8 @@ are structured stubs with explicit TODOs:
   round-trip; checkpoint
   save/restore identity. Wiring + example mapping present; checkpoint-identity
   comparison is a STUB (TODO: byte/objective compare of two runs).
-* `checks/examples.py` — `01_GSimpleOptimizer` build+run; one networked example
-  (client+server on localhost); CUDA example `14_GCUDAWorker` (GPU-gated). The
+* `checks/examples.py` — `simple-optimizer` build+run; one networked example
+  (client+server on localhost); CUDA example `cuda-worker` (GPU-gated). The
   quickstart's own build+run is `checks/outoftree.py` (it is not built in-tree).
 
 ## Phase 6 — Install / out-of-tree / linking (STUBBED)
@@ -209,7 +209,7 @@ Host: Ubuntu 26.04 LTS ("resolute"), Python 3.14.4, PyYAML 6.0.3.
   `sudo usermod -aG docker $USER && newgrp docker` (or simply use Podman).
 * `multipass`: present but not used; the container backends cover the matrix.
 * GPU: `nvidia-smi` reports a **driver/library version mismatch** (NVML stale),
-  but CUDA compute still works (example 14 runs). `doctor` reports this as
+  but CUDA compute still works (example cuda-worker runs). `doctor` reports this as
   VERSION_MISMATCH (usable-with-warning) and recommends a reboot / kernel-module
   reload, plus `video`/`render` group membership. CUDA matrix entries are NOT
   skipped solely on the NVML mismatch.

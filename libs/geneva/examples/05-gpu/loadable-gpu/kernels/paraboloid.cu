@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// CUDA evaluation kernel for the loadable-GPU paraboloid demo (example 21).
+// CUDA evaluation kernel for the loadable-GPU paraboloid demo (example loadable-gpu).
 //
 // This file is NOT compiled at build time: the courtier GPU consumer's CUDA backend reads it at RUN time
 // (its path comes from config/GGPUConsumer.json) and compiles it with NVRTC. It follows the framework's

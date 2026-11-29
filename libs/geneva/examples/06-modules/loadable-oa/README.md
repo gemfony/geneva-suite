@@ -1,8 +1,8 @@
-# Example 20 — a runtime-loadable optimization algorithm (OA module)
+# loadable-oa — a runtime-loadable optimization algorithm (OA module)
 
 This example is the reference for authoring an **optimization algorithm** that Geneva loads at runtime, so
 a new algorithm can be shipped and used **without recompiling Geneva or the optimizer**. It is the algorithm
-analogue of example 18 (a loadable problem) and has two artifacts:
+analogue of example loadable-individual (a loadable problem) and has two artifacts:
 
 - **`libGRandomSearch.so`** — the algorithm (a random search), built as a shared object.
 - **`GLoadableOAOptimizer`** — a generic optimizer with **no algorithm compiled in**; it loads one at

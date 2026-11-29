@@ -1,5 +1,5 @@
-00_GQuickStart
-==============
+quickstart
+==========
 
 A short but complete Geneva program, the one the manual's Quick Start chapter
 walks through. A single source file, GQuickStart.cpp, holds
@@ -38,6 +38,6 @@ parameters; draw it with ROOT:
 Where to go next
 ----------------
 
-01_GSimpleOptimizer runs the same kind of search on a choice of standard test
+simple-optimizer runs the same kind of search on a choice of standard test
 functions from the command line. For a project of your own, outside this tree,
-start from ../../quickstart, which builds against an installed Geneva.
+start from ../../../quickstart, which builds against an installed Geneva.

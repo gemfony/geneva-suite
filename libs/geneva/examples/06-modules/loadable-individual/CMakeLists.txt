@@ -40,12 +40,12 @@ GENEVA_ADD_INDIVIDUAL_MODULE(GLoadableParaboloid GLoadableParaboloidPlugin.cpp)
 # loader path and optimizes it. This is also the empirical check that the plugin and process share ONE set of
 # singletons / one serialization registry.
 #
-# This trio (examples 18, 20 and 21) is the ONLY automated coverage of the loadable-module ABI, and every
-# change to that ABI must be gated on it. The configuration files are written with their defaults on the
-# first run, and the stall criterion halts it after a few dozen iterations in well under a second, so it
-# costs the suite nothing (Inv 22).
-# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
-# minimum 0).
+# This trio (the examples loadable-individual, loadable-oa and loadable-gpu) is the ONLY automated
+# coverage of the loadable-module ABI, and every change to that ABI must be gated on it. The
+# configuration files are written with their defaults on the first run, and the stall criterion
+# halts it after a few dozen iterations in well under a second, so it costs the suite nothing (Inv
+# 22). The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with
+# its minimum 0).
 GEM_ADD_BEST_OF_TEST(NAME GLoadableIndividual ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GLoadableParaboloid>)

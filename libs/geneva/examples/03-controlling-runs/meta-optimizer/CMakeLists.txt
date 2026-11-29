@@ -56,11 +56,11 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # its cost is the product of three budgets. The code defaults multiply out to a run of well over ten
 # minutes, which is a convergence-scale run, not a development one (Inv 22). config-overrides.json
 # therefore ships the demo with one sub-run per evaluation, a small child population and a short
-# sub-EA -- the whole meta loop is still exercised, in seconds instead of minutes. Unlike example 14 the
-# budget belongs in the configuration rather than on the test's command line: none of these three
-# knobs is reachable from the command line (the meta level is driven by a directly constructed
-# GMetaEvolutionaryAlgorithm, and the sub-EA comes from its own factory), and a user who wants a
-# convergence-scale meta-optimization raises them in the config, which is what it is for.
+# sub-EA -- the whole meta loop is still exercised, in seconds instead of minutes. Unlike example
+# cuda-worker the budget belongs in the configuration rather than on the test's command line: none
+# of these three knobs is reachable from the command line (the meta level is driven by a directly
+# constructed GMetaEvolutionaryAlgorithm, and the sub-EA comes from its own factory), and a user who
+# wants a convergence-scale meta-optimization raises them in the config, which is what it is for.
 # The result is checked: one of 2 runs ends with a best result of at most 1e-3 (the best result of
 # the inner runs on a parabola with its minimum 0).
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 2 BEST_BELOW 1e-3

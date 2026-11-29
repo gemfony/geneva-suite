@@ -27,19 +27,20 @@
 #
 ################################################################################
 
-# Example 14 -- the Mona-Lisa problem, evaluated through the unified courtier GPU consumer (folded into
-# gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON, which gates this whole example -- see
-# geneva/examples/CMakeLists.txt). Unlike the old example 14 it does NOT enable the CUDA language: the kernel
-# is runtime-compiled by NVRTC at run time, so the example builds with an ordinary C++ toolchain and
-# selects CPU / CUDA at run time via config/GGPUConsumer.json. It only needs libpng to load
-# the target image and write result pictures; if libpng is missing the example is skipped.
+# Example cuda-worker -- the Mona-Lisa problem, evaluated through the unified courtier GPU consumer
+# (folded into gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON, which gates this whole
+# example -- see geneva/examples/CMakeLists.txt). Unlike its predecessor it does NOT enable the CUDA
+# language: the kernel is runtime-compiled by NVRTC at run time, so the example builds with an
+# ordinary C++ toolchain and selects CPU / CUDA at run time via config/GGPUConsumer.json. It only
+# needs libpng to load the target image and write result pictures; if libpng is missing the example
+# is skipped.
 
 # GIMAGE_USE_FLOAT (float or double parameters and GPU kernel) is an option of the top-level
 # CMakeLists.txt.
 
 FIND_PACKAGE ( PNG QUIET )
 IF ( NOT PNG_FOUND )
-	MESSAGE ( STATUS "Example 14 (GCUDAWorker): libpng not found -- skipping" )
+	MESSAGE ( STATUS "Example cuda-worker (GCUDAWorker): libpng not found -- skipping" )
 	RETURN ()
 ENDIF ()
 
@@ -59,17 +60,18 @@ ADD_CUSTOM_TARGET ( CLION_EXAMPLE15_HEADERS SOURCES ${MONALISAINCLUDES} )
 # GGPUConsumerT<..., gimage_fp_t> that must match the marshaller the module contributes. Applied to both
 # targets below.
 IF ( GIMAGE_USE_FLOAT )
-	MESSAGE ( STATUS "Example 14 (GCUDAWorker): building with FLOAT parameters + the float GPU kernel (default)" )
+	MESSAGE ( STATUS "Example cuda-worker (GCUDAWorker): building with FLOAT parameters + the float GPU kernel (default)" )
 ELSE ()
-	MESSAGE ( STATUS "Example 14 (GCUDAWorker): building with DOUBLE parameters + the double GPU kernel (GIMAGE_USE_FLOAT=OFF)" )
+	MESSAGE ( STATUS "Example cuda-worker (GCUDAWorker): building with DOUBLE parameters + the double GPU kernel (GIMAGE_USE_FLOAT=OFF)" )
 ENDIF ()
 
 # (1) The loadable GPU-problem module -> libGImageIndividual.so. It carries the Mona-Lisa individual, its GPU
 # marshaller, the individual's archive registration (GEM_REGISTER_ARCHIVABLE in the individual's
-# own cpp, a module's explicit line) and a TWO-contribution manifest entry point (GImageIndividualPlugin.cpp) -- the same
-# individual-plus-marshaller module shape as the GPU North Star (example 21). It links none of the Geneva
-# libraries (their symbols resolve from the host process at load via RTLD_GLOBAL) and needs no libpng: the
-# individual's evaluate() scores against the process-wide target and never touches PNG I/O.
+# own cpp, a module's explicit line) and a TWO-contribution manifest entry point
+# (GImageIndividualPlugin.cpp) -- the same individual-plus-marshaller module shape as the GPU North
+# Star (example loadable-gpu). It links none of the Geneva libraries (their symbols resolve from the
+# host process at load via RTLD_GLOBAL) and needs no libpng: the individual's evaluate() scores
+# against the process-wide target and never touches PNG I/O.
 GENEVA_ADD_INDIVIDUAL_MODULE ( GImageIndividual GImageIndividual.cpp GImageIndividualPlugin.cpp )
 IF ( GIMAGE_USE_FLOAT )
 	TARGET_COMPILE_DEFINITIONS ( GImageIndividual PRIVATE GIMAGE_USE_FLOAT )

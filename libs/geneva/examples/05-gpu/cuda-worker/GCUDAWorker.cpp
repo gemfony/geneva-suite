@@ -33,15 +33,15 @@
 
 /**
  * @file
- * Example 14 -- the Mona-Lisa problem: evolve a set of alpha-blended circle-triangles so that their
- * superimposition resembles a target image. The candidate fitness is the per-pixel/per-channel
- * deviation from the target through a rational saturation function.
+ * Example cuda-worker -- the Mona-Lisa problem: evolve a set of alpha-blended circle-triangles so
+ * that their superimposition resembles a target image. The candidate fitness is the
+ * per-pixel/per-channel deviation from the target through a rational saturation function.
  *
  * This is a THIN program: the optimization individual (GImageIndividual) AND its GPU marshaller
  * (GMonaLisaGPUMarshaller) are contributed by ONE runtime-loaded shared object (libGImageIndividual.so),
- * exactly as in the GPU North Star (example 21). Nothing problem-specific about the genome or the device
- * marshaller is compiled into this program; it names only the flat-genome base (Genome::GGenome) and the
- * loaded factory. Load and run with:
+ * exactly as in the GPU North Star (example loadable-gpu). Nothing problem-specific about the
+ * genome or the device marshaller is compiled into this program; it names only the flat-genome base
+ * (Genome::GGenome) and the loaded factory. Load and run with:
  *
  *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer gpu     (evaluate on the device)
  *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer stc     (CPU cross-check via evaluate())
@@ -107,7 +107,8 @@ namespace {
 
 /******************************************************************************/
 /**
- * GPU/CPU parity check for example 14 (entered when the config key "parity_check_n" is > 0).
+ * GPU/CPU parity check for example cuda-worker (entered when the config key "parity_check_n" is >
+ * 0).
  *
  * It cross-checks the CUDA kernel against the individual's own evaluate() on IDENTICAL genomes:
  *   1. Draw @p n random individuals from the loaded content-creator factory (base interface -- the concrete
@@ -187,7 +188,7 @@ int runParityCheck(
     // Floor for the relative-error denominator, so a near-zero CPU fitness cannot blow the ratio up.
     constexpr double kEps = 1.0e-12;
 
-    GEM_LOGGER << "Example 14 (Mona-Lisa): PARITY CHECK -- CPU evaluate() vs GPU kernel over " << n
+    GEM_LOGGER << "cuda-worker (Mona-Lisa): PARITY CHECK -- CPU evaluate() vs GPU kernel over " << n
                << " random individuals" << '\n'
                << GEM_LOGGING;
 
@@ -257,7 +258,7 @@ int runParityCheck(
 
 } // anonymous namespace
 
-// NOLINTNEXTLINE(readability-function-size) -- example 14's main(): the program's linear setup script (config parsing, --update-configs, target-image load, client mode, parity-check dispatch, monitor + adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
+// NOLINTNEXTLINE(readability-function-size) -- example cuda-worker's main(): the program's linear setup script (config parsing, --update-configs, target-image load, client mode, parity-check dispatch, monitor + adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
 int main(int argc, char **argv) {
     // ---- example-specific settings, read from a Geneva config file ----------------------------
     // Ordinary config-file parameters parsed through the standard GParserBuilder (which also writes the file
@@ -327,7 +328,7 @@ int main(int argc, char **argv) {
              if(not Gem::Common::GParserBuilder::updateInPlace()) {
                  Gem::Geneva::MonaLisa::loadTarget(targetFile);
                  const auto &tgt = Gem::Geneva::MonaLisa::target();
-                 GEM_LOGGER << "Example 14 (Mona-Lisa): target " << targetFile << " (" << tgt.width
+                 GEM_LOGGER << "cuda-worker (Mona-Lisa): target " << targetFile << " (" << tgt.width
                             << "x" << tgt.height << ")" << '\n'
                             << GEM_LOGGING;
              }
@@ -383,7 +384,7 @@ int main(int argc, char **argv) {
              // best individual is read back through the flat-genome base, so this program stays problem-agnostic.
              auto best = go.optimize().getBestGlobalIndividual<Genome::GGenome>();
 
-             GEM_LOGGER << "Example 14 finished. Best fitness: " << best->raw_fitness(0) << '\n'
+             GEM_LOGGER << "cuda-worker finished. Best fitness: " << best->raw_fitness(0) << '\n'
                         << GEM_LOGGING;
 
              return 0;

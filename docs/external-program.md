@@ -17,8 +17,9 @@ geneva-optimize --individual GExternalEvaluatorIndividual -a ea
 `geneva-optimize` is installed in `<prefix>/bin`. A plain name given to `--individual` names a module
 shipped with Geneva (it lies beside the libraries); a path names a module of your own. Every algorithm
 (`-a`), consumer (`-c`, `--client`) and option of a Geneva program applies; `--help` lists them. A program
-of your own can use the same individual compiled in, as example 11 (`libs/geneva/examples/11_GExternalEvaluator`)
-does; it also calls `--archive` at the end, which `geneva-optimize` does not.
+of your own can use the same individual compiled in, as example external-evaluator
+(`libs/geneva/examples/02-problems/external-evaluator`) does; it also calls `--archive` at the end,
+which `geneva-optimize` does not.
 
 The keys of `./config/GExternalEvaluatorIndividual.json` that concern the program:
 
@@ -131,5 +132,5 @@ The archive document (`--archive`) has the shape of the parameter document with 
 
 `libs/geneva/apps/geneva-optimize/minimal-evaluator.py` is a complete evaluator in a dozen lines of
 Python: a parabola in two variables. The test `GenevaOptimizeExternalProgram` runs it with
-`geneva-optimize`. `libs/geneva/examples/11_GExternalEvaluator/evaluator/evaluator.py` is a longer one
-that handles every call and its options.
+`geneva-optimize`. `libs/geneva/examples/02-problems/external-evaluator/evaluator/evaluator.py` is a
+longer one that handles every call and its options.
