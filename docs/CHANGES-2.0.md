@@ -1344,7 +1344,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   lies in. `splitFields()` (`common/GCommonHelperFunctions.hpp`): `splitString()` with the empty
   fields kept, by position. `evenlySpaced<T>(n, lower, upper)`
   (`common/GCommonMathHelperFunctionsT.hpp`): n values from lower to upper, both ends included.
-  All are additions; nothing changes for existing callers.
+  `GTypeToStringT<T>::value()` now returns `typeName<T>()` for a type without a
+  specialization (it returned `"unknown"`); its short names for the common types and a user's
+  specialization stay. Messages that named a type by its mangled name (`g_ptr_conversion()`,
+  `clone<T>()`, the standard tests) name it readably.
 - **common: one mutable process-global slot, `GMutableCellT<T>`**
   (`common/concurrency/GMutableCellT.hpp`, `Gem::Common::Concurrency`): `get()`, `set()`,
   `getOrSet(factory)` and `clear()` under one mutex, for a handle that is empty by default (a

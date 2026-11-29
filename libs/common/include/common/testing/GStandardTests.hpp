@@ -77,6 +77,7 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
+#include "common/GTypeToStringT.hpp"
 
 namespace Gem::Common::Testing {
 
@@ -486,7 +487,8 @@ void testCopyAssignment(GEqualityPrinter const &gep) {
  */
 template <typename T>
 void reportSkippedRoundTrip(std::string const &way, Gem::Common::serializationMode mode) {
-    std::cout << way << " (de-)serialization test for object with name " << typeid(T).name()
+    std::cout << way << " (de-)serialization test for object with name "
+              << Gem::Common::typeName<T>()
               << " not run because the object could not be changed / mode "
               << Gem::Common::enumName(mode) << '\n';
 }
@@ -553,7 +555,7 @@ void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::serialization
 template <typename T>
 void checkRoundTrips() {
     // The test cases are generated from type lists and named by index; name the type in every failure.
-    INFO("Tested type: " << typeid(T).name());
+    INFO("Tested type: " << Gem::Common::typeName<T>());
     GEqualityPrinter const gep("checkRoundTrips", std::pow(10, -7), Gem::Common::CE_WITH_MESSAGES);
 
     testCopyConstruction<T>(gep);
@@ -579,7 +581,7 @@ void checkRoundTrips() {
  */
 template <typename T>
 void checkMisuse() {
-    INFO("Tested type: " << typeid(T).name());
+    INFO("Tested type: " << Gem::Common::typeName<T>());
 
     std::shared_ptr<T> const t_ptr = makeTestObject<T>();
     REQUIRE(t_ptr);
@@ -597,7 +599,7 @@ void checkMisuse() {
  */
 template <typename enum_type>
 void checkEnumNames(std::initializer_list<std::pair<enum_type, std::string_view>> expected) {
-    INFO("Tested enum: " << typeid(enum_type).name());
+    INFO("Tested enum: " << Gem::Common::typeName<enum_type>());
     REQUIRE(Gem::Common::enum_names_v<enum_type>.size() == expected.size());
     for(auto const &[value, name] : expected) {
         CHECK(Gem::Common::enumName(value) == name);

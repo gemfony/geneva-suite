@@ -66,6 +66,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GTypeToStringT.hpp" // typeName()
 #include "common/GTypeTraitsT.hpp"
 
 namespace Gem::Common {
@@ -341,13 +342,7 @@ std::optional<T> parseWhole(std::string_view text) {
 template <typename T>
 T from_string(const std::string &s) {
     std::optional<T> value = parseWhole<T>(s);
-    checkThat(
-        value.has_value(),
-        "the text \"",
-        s,
-        "\" is not a value of type ",
-        boost::core::demangle(typeid(T).name())
-    );
+    checkThat(value.has_value(), "the text \"", s, "\" is not a value of type ", typeName<T>());
     return std::move(value).value();
 }
 
@@ -399,7 +394,7 @@ std::optional<target_type> environmentVariableAs(std::string const &var) {
         " has the value \"",
         result_str,
         "\", which is not a value of type ",
-        boost::core::demangle(typeid(target_type).name())
+        typeName<target_type>()
     );
     return value;
 }
@@ -454,9 +449,9 @@ const target_type *g_ptr_conversion(const base_type *convert_ptr) {
     GEM_DEBUG_CHECK(
         nullptr == convert_ptr || nullptr != dynamic_cast<const target_type *>(convert_ptr),
         "invalid conversion from ",
-        typeid(base_type).name(),
+        typeName<base_type>(),
         " to ",
-        typeid(target_type).name()
+        typeName<target_type>()
     );
     return static_cast<const target_type *>(convert_ptr);
 }
@@ -480,9 +475,9 @@ target_type *g_ptr_conversion(base_type *convert_ptr) {
     GEM_DEBUG_CHECK(
         nullptr == convert_ptr || nullptr != dynamic_cast<target_type *>(convert_ptr),
         "invalid conversion from ",
-        typeid(base_type).name(),
+        typeName<base_type>(),
         " to ",
-        typeid(target_type).name()
+        typeName<target_type>()
     );
     return static_cast<target_type *>(convert_ptr);
 }
@@ -507,9 +502,9 @@ std::unique_ptr<target_type> g_ptr_conversion(std::unique_ptr<base_type> &&conve
     GEM_DEBUG_CHECK(
         not convert_ptr || nullptr != dynamic_cast<target_type *>(convert_ptr.get()),
         "invalid conversion from ",
-        typeid(base_type).name(),
+        typeName<base_type>(),
         " to ",
-        typeid(target_type).name()
+        typeName<target_type>()
     );
     return std::unique_ptr<target_type>(static_cast<target_type *>(convert_ptr.release()));
 }
@@ -531,9 +526,9 @@ std::shared_ptr<target_type> g_ptr_conversion(const std::shared_ptr<base_type> &
     GEM_DEBUG_CHECK(
         not convert_ptr || nullptr != dynamic_cast<target_type *>(convert_ptr.get()),
         "invalid conversion from ",
-        typeid(base_type).name(),
+        typeName<base_type>(),
         " to ",
-        typeid(target_type).name()
+        typeName<target_type>()
     );
     return std::static_pointer_cast<target_type>(convert_ptr);
 }

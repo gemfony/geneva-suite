@@ -41,6 +41,7 @@
 #include "common/GLogger.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GScopeExit.hpp"
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -87,22 +88,6 @@ namespace {
 // logger call that arrives from inside a target then does not lock the logger's mutex again.
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) -- a per-thread state flag: it must change
 thread_local bool this_thread_delivers = false;
-
-// Marks this thread as handing a message to the targets, for the life of the object -- so the
-// mark is cleared on every way out, also when a target throws.
-class GDeliveryScope {
-public:
-    GDeliveryScope() {
-        this_thread_delivers = true;
-    }
-    ~GDeliveryScope() {
-        this_thread_delivers = false;
-    }
-    GDeliveryScope(GDeliveryScope const &) = delete;
-    GDeliveryScope(GDeliveryScope &&) = delete;
-    GDeliveryScope &operator=(GDeliveryScope const &) = delete;
-    GDeliveryScope &operator=(GDeliveryScope &&) = delete;
-};
 } // namespace
 
 /******************************************************************************/
@@ -174,7 +159,10 @@ void GLogger::deliver_(
         return;
     }
     std::scoped_lock const lk(logger_mutex_);
-    GDeliveryScope const delivering;
+    // This thread hands a message to the targets until the end of the call -- the mark is cleared
+    // on every way out, also when a target throws
+    this_thread_delivers = true;
+    const GScopeExit delivering([] { this_thread_delivers = false; });
 
     auto const call = [&](GBaseLogTarget const &target) {
         if(extension != nullptr) {

@@ -52,7 +52,6 @@
 #include <vector>
 
 // Boost headers go here
-#include <boost/core/demangle.hpp>
 
 // Gemfony headers go here
 #include "common/GCommonEnums.hpp"
@@ -61,6 +60,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GMemberReflectionT.hpp"
+#include "common/GTypeToStringT.hpp" // typeName()
 #include "common/GTypeTraitsT.hpp"
 
 namespace Gem::Common {
@@ -265,7 +265,7 @@ private:
         auto const &x_conv = dynamic_cast<base_type const &>(x);
         auto const &y_conv = dynamic_cast<base_type const &>(y);
 
-        std::string const base_name = boost::core::demangle(typeid(base_type).name());
+        std::string const base_name = typeName<base_type>();
         std::string const x_name_conv = "(" + base_name + ")" + x_name;
         std::string const y_name_conv = "(" + base_name + ")" + y_name;
 
