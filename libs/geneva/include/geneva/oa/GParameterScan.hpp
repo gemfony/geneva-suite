@@ -187,7 +187,7 @@ class GBaseScanParT
 
     /** @brief Disambiguating serialize(): both stateful bases in the multiple-inheritance set (the mixin
      *  and GContainerT) declare a serialize(), so this one-liner resolves the ambiguity and emits the
-     *  single member list (which now includes the container's data_cnt_). The stateless GCommonInterfaceT
+     *  single member list (which includes the container's data_cnt_). The stateless GCommonInterfaceT
      *  root and GScanParInterface contribute nothing.
      *  @tparam archive_type The archive type used for (de-)serialization
      *  @param ar The archive to serialize to / from
@@ -702,7 +702,7 @@ private:
      * load_() and compare_() -- including cycle_logic_halt_, which is persisted like the rest (it is reset
      * to false by init() at the start of each optimize() anyway, so persisting it is harmless and keeps
      * the handling uniform). The scan-parameter vectors b_cnt_ / int32_cnt_ / d_cnt_ / f_cnt_ (vectors of
-     * std::shared_ptr<...ScanPar>) now also live here: their element types carry the Gemfony common
+     * std::shared_ptr<...ScanPar>) live here as well: their element types carry the Gemfony common
      * interface (clone_()/load_()/compare_()), so make_cloneable_container_member() deep-clones them on
      * load and compares them element-by-element through each scan parameter's compare_() -- no hand-written
      * tail is needed. */

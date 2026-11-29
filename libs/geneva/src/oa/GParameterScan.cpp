@@ -196,10 +196,10 @@ std::vector<double> fillWithData<double>(std::size_t n_steps, double lower, doub
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
-// The concrete scan-parameter classes (GBScanPar, GInt32ScanPar, GDScanPar, GFScanPar) are now fully
+// The concrete scan-parameter classes (GBScanPar, GInt32ScanPar, GDScanPar, GFScanPar) are fully
 // defined header-side via the GScanParT CRTP helper (construction, cloning and the default constructor
-// are all inherited / generated). Only their Boost export-implement macros live in this translation
-// unit (see the top of the file).
+// are all inherited / generated). Only their GEM_REGISTER_ARCHIVABLE registrations live in this
+// translation unit (see the top of the file).
 
 /******************************************************************************/
 /**

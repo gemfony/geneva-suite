@@ -337,7 +337,7 @@ std::int32_t GOptimizationAlgorithmBase::getCheckpointInterval() const {
  * @brief The shared population precondition of the floating-point-only algorithms (CGD, Nelder-Mead):
  * requires a non-empty population whose first individual carries at least one active floating-point
  * parameter, and logs a note when integer/boolean parameters ride along (such an algorithm leaves
- * them unchanged). Formerly duplicated verbatim in both algorithms' adjustPopulation_().
+ * them unchanged).
  *
  * @param algorithm_name The calling algorithm's class name, used in the error/log texts
  * @return The number of active floating-point parameters of the first individual
@@ -415,8 +415,7 @@ void GOptimizationAlgorithmBase::setCheckpointBaseName(
 
     // Validate only -- a missing directory is created lazily by checkpoint() when the first
     // checkpoint is written, so that a default-constructed / merely-configured algorithm has no
-    // filesystem side effects (previously an eager create_directory here fired for every
-    // default-constructed algorithm, checkpointing enabled or not).
+    // filesystem side effects.
     if(std::filesystem::exists(cp_directory_path_) &&
        not std::filesystem::is_directory(cp_directory_path_)) {
         throw Gem::Common::gem_exception(
@@ -1833,9 +1832,8 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
     std::vector<std::unique_ptr<Genome::GGenome>> best_individuals_vec;
     best_individuals_vec.reserve(best_iteration_individuals_pq_.size());
 
-    // Clone, exactly like the global-best accessor above: this used to hand out the archive's own
-    // entries, which contradicted both the documented contract ("copies") and its own sibling. The
-    // archive owns its individuals outright now, so the copy is no longer optional.
+    // Clone, exactly like the global-best accessor above: the documented contract hands out copies,
+    // and the archive owns its individuals outright.
     for(const auto &ind_ptr : best_iteration_individuals_pq_) {
         best_individuals_vec.push_back(ind_ptr->clone<Genome::GGenome>());
     }

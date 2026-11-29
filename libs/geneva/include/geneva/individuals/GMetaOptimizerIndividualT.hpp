@@ -1001,8 +1001,7 @@ inline void registerTunableOptions(
  * ind_type::FACTORYTYPE, which is then injected into each produced meta-individual so it can spawn the
  * inner population it optimises). That is per-factory-instance state handed to each product -- a capability
  * the generic factory, whose hooks are static and whose only per-instance state is a plain Config, does
- * not (and is not meant to) provide. It is therefore the deliberate exception to the factory unification,
- * not an un-migrated leftover.
+ * not (and is not meant to) provide. It therefore has a factory class of its own.
  *
  * @tparam ind_type The type of sub-individual whose optimization is being tuned
  */

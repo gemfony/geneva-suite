@@ -48,9 +48,8 @@ namespace Gem::Geneva::Genome {
 constexpr std::size_t GPP_DEF_NSTEPS = 100; // The default number of steps for a given parameter
 
 /******************************************************************************/
-// Small hand-written parsing helpers. They replace the former Boost.Spirit grammar:
-// the parameter-property syntax is now strictly positional, so a tiny tokenizer is
-// both sufficient and far simpler.
+// Small hand-written parsing helpers: the parameter-property syntax is strictly
+// positional, so a tiny tokenizer is sufficient.
 //
 // Grammar (whitespace is ignored):
 //   spec-list := spec ( ',' spec )*

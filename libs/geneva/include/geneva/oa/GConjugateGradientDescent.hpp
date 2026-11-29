@@ -465,11 +465,11 @@ private:
     GHesseErrorResult last_error_estimate_;
 
     /// transient: the dimensionless difference-quotient step (finite_step_/1000, a fraction of the
-    /// normalized parameter range), recomputed in init(). Uniform across parameters now that the
+    /// normalized parameter range), recomputed in init(). Uniform across parameters, since the
     /// step is taken in the normalized internal coordinate, so no per-parameter boundary vectors.
     double adjusted_finite_step_ = 0.;
 
-    // The per-starting-point conjugate-gradient memory (g_{k-1} / d_{k-1} / history-valid flag) now
+    // The per-starting-point conjugate-gradient memory (g_{k-1} / d_{k-1} / history-valid flag)
     // lives on the OA scratch of each starting point's central individual slot, as POD blocks keyed
     // AUXKEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _HISTORY_VALID (see GConjugateGradientDescent.cpp).
     // It remains transient (recomputed during optimization, neither serialized nor restored).

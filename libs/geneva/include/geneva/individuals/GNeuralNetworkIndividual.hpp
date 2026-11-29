@@ -89,9 +89,7 @@ struct trainingSet {
     // A single, archive-generic serialize(): the Input / Output std::vectors are
     // serialized directly, so the container itself carries the element count and
     // load resizes automatically -- no make_array, no separate count field, no
-    // pre-sizing, no split. (This is a local training-data file, never a wire item,
-    // and archives may change under the clean-break policy, so the historical raw-
-    // array layout no longer needs preserving.)
+    // pre-sizing, no split. (This is a local training-data file, never a wire item.)
     //! [weft-archive-named]
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {

@@ -676,7 +676,7 @@ void GType::driveGlobalSigmaController() {
 
     // Clamp to the authored per-group sigma band so the controller can never explode or collapse. In the
     // normalized coordinate model sigma is a FRACTION of the parameter range, so the config's max_sigma is
-    // the meaningful ceiling (the former hard-coded 10.0 was 10x the whole range -- no bound at all).
+    // the meaningful ceiling.
     const double max_sigma = readRepresentativeMaxSigma(*cfg, 0.5);
     global_sigma_ = std::clamp(global_sigma_, 1e-12, max_sigma);
 
@@ -803,8 +803,7 @@ void GType::selectParetoParents(bool include_parents) {
     // Rank the eligible individuals (the whole population for mu+nu, only the children for mu,nu) by the
     // shared NSGA-II order: non-dominated front first, ties within a front broken by DECREASING crowding
     // distance. The leading n_parents_ become the survivors. Crowding makes an over-full front keep a
-    // well-SPREAD subset (the former implementation kept a RANDOM subset of the first front and ranked the
-    // remainder by a single-objective scalar, which lost coverage of the trade-off surface).
+    // well-SPREAD subset, which keeps the coverage of the trade-off surface.
     std::vector<const Genome::GGenome *> eligible;
     eligible.reserve(sz - start);
     for(std::size_t i = start; i < sz; ++i) {

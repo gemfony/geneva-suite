@@ -69,8 +69,7 @@ using Gem::Common::checkThat;
 /**
  * The auxiliary-store keys under which each starting point keeps its conjugate-gradient memory on the
  * OA scratch of its CENTRAL individual (the individual at population position == starting
- * point). This per-starting-point scratch (previously parallel vectors on the
- * algorithm) rides on the individual as plain POD blocks. The two double blocks hold g_{k-1} / d_{k-1}
+ * point). This per-starting-point scratch rides on the individual as plain POD blocks. The two double blocks hold g_{k-1} / d_{k-1}
  * (n_fp_parms entries each); the one-byte block flags whether a previous gradient/direction exists. The
  * values are distinct from the adaption AuxKeys 1-7 and the swarm velocity key 8.
  */
@@ -349,7 +348,7 @@ GHesseErrorResult GConjugateGradientDescent::getLastErrorEstimate() const {
  */
 void GConjugateGradientDescent::resetToOptimizationStart_() {
     adjusted_finite_step_ = 0.;
-    // The per-starting-point conjugate-gradient memory now lives on the central slots' OA scratch and is
+    // The per-starting-point conjugate-gradient memory lives on the central slots' OA scratch and is
     // dropped at the optimization-algorithm boundary (resetIndividualPersonalities -> clearScratch).
 
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
@@ -479,7 +478,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
 
     // A representative parameter-space scale for the initial trial step. The gradient below is
     // normalised (units of 1/parameter), so a bare step_ratio would be mis-scaled; multiplying by the
-    // (now uniform) difference-quotient step restores the old fixed step's magnitude as the first trial.
+    // (uniform) difference-quotient step gives the first trial the magnitude of one difference step.
     const double mean_h = adjusted_finite_step_;
 
     // A conjugate direction loses accuracy after about n steps, so restart to steepest descent every

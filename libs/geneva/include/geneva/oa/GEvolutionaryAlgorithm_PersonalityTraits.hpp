@@ -86,7 +86,7 @@ public:
 
     // The pareto-front tag (isOnParetoFront / resetParetoTag / setIsNotOnParetoFront)
     // is inherited from the GParetoTag mixin; the member is serialized below under
-    // its historical NVP name.
+    // the NVP name the checkpoints of these traits carry.
 
 protected:
     /***************************************************************************/

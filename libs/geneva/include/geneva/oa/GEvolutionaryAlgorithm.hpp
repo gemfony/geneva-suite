@@ -67,7 +67,7 @@ constexpr auto DEFAULTEASORTINGMODE = sortingMode::MUCOMMANU_SINGLEEVAL;
  * @details
  * This is the canonical Geneva EA. It evolves a population through the standard generational loop on the
  * GParChild spine and adds a @c stepControl strategy (read from the OA-owned GAdaptionConfig) selecting
- * @e how the mutation step size \f$\sigma\f$ is controlled. The legacy (pre-adaptive) EA is exactly the
+ * @e how the mutation step size \f$\sigma\f$ is controlled. The classic mutative self-adaption is the
  * \c SELF_ADAPT mode; the other controllers are opt-in improvements.
  *
  * @par Generational loop
@@ -126,24 +126,24 @@ constexpr auto DEFAULTEASORTINGMODE = sortingMode::MUCOMMANU_SINGLEEVAL;
  *
  * @par Step-control modes (selected on the GAdaptionConfig)
  * The default is @b SELF_ADAPT_SCALED: the textbook dimension-scaled per-parameter self-adaption, which
- * converges cleanly across sorting modes and dimensions. @b SELF_ADAPT is the bit-for-bit legacy
- * behaviour. @b ONE_FIFTH and @b CSA are the single-global-\f$\sigma\f$ controllers; they are sound when
+ * converges cleanly across sorting modes and dimensions. @b SELF_ADAPT is the classic, unscaled
+ * self-adaption. @b ONE_FIFTH and @b CSA are the single-global-\f$\sigma\f$ controllers; they are sound when
  * their success signal is the textbook Rechenberg quantity (below) and remain available for problems where
  * one robustly-controlled global step size is preferable to per-coordinate self-adaption.
  *
  * @par Tradeoff: per-parameter vs. global \f$\sigma\f$
- * @b SELF_ADAPT and @b SELF_ADAPT_SCALED keep the legacy structure of one self-adapting \f$\sigma\f$ @e per
+ * @b SELF_ADAPT and @b SELF_ADAPT_SCALED keep the structure of one self-adapting \f$\sigma\f$ @e per
  * adaption group (i.e. per parameter, for a genome built with one group per value), so each coordinate can
  * acquire its own step size. @b ONE_FIFTH and @b CSA instead control a @e single global \f$\sigma\f$ shared
  * by all parameters (the per-group self-adaption is switched off); the per-parameter @c range factor in the
- * step \f$ r\,\sigma\,\mathcal{N}(0,1) \f$ still scales by each parameter's bounds, but there is no longer an
+ * step \f$ r\,\sigma\,\mathcal{N}(0,1) \f$ still scales by each parameter's bounds, but there is no
  * independently-adapting \f$\sigma\f$ per coordinate. The global-\f$\sigma\f$ controllers can be preferable
  * where the per-coordinate @e mutative self-adaption is too noisy to learn useful per-axis scales (high
  * dimension), while @b SELF_ADAPT_SCALED — the default — is a robust all-round choice and is preferable on
  * low-dimensional or strongly heterogeneous-scale problems where per-coordinate \f$\sigma\f$ is both
  * reliable and useful. (Robust @e derandomized per-coordinate scaling is what GSepCmaEvolutionStrategy's
  * diagonal covariance provides, which is why it outperforms both.)
- * - @b SELF_ADAPT — the classic σSA above, unchanged; reproduces the legacy EA bit-for-bit.
+ * - @b SELF_ADAPT — the classic σSA above.
  * - @b SELF_ADAPT_SCALED — the same log-normal rule with the textbook dimension-scaled rate
  *   \f[
  *     \tau=\frac{c}{\sqrt{2n}}\ \text{(one shared }\sigma\text{)},
@@ -183,12 +183,12 @@ constexpr auto DEFAULTEASORTINGMODE = sortingMode::MUCOMMANU_SINGLEEVAL;
  * Groups with different sigma bands keep their own sigmas. It is a no-op for the
  * global-\f$\sigma\f$ modes (every slot already shares one \f$\sigma\f$).
  *
- * @par Reproducing the legacy (pre-adaptive) EA exactly
- * Set @c stepControl = @c SELF_ADAPT and @c recombine_sigma = @c false, leaving the remaining EA settings
- * (@c size, @c n_parents, @c sorting_method, @c max_iteration) and the adaption config (@c sigma,
- * @c min/max_sigma, @c sigma_sigma, @c ad_prob, …) at the legacy values. Verified by code cross-check:
- * every step then performs the identical operations and consumes the RNG in the identical order, so the
- * results match the old EA up to the (non-deterministic) seed.
+ * @par The classic EA
+ * With @c stepControl = @c SELF_ADAPT and @c recombine_sigma = @c false, every step performs the
+ * operations of the classic mutative-self-adaption EA (one log-normal \f$\sigma\f$ update per adaption
+ * group, no recombination of \f$\sigma\f$); the remaining EA settings (@c size, @c n_parents,
+ * @c sorting_method, @c max_iteration) and the adaption config (@c sigma, @c min/max_sigma,
+ * @c sigma_sigma, @c ad_prob, …) keep their meaning.
  *
  * @note Clean-room implementation from the published methods (the equations above); no third-party
  * optimizer source was consulted.

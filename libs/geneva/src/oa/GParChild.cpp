@@ -644,7 +644,7 @@ void GParChild::fixAfterJobSubmission() {
     // already been reconciled (only networked consumers produce these; local consumers return an empty
     // list). getOldWorkItems() has already applied the universal gate: only CLEAN SUCCESSES survive and
     // each lineage (submission UUID) appears at most once, de-duplicated against the live population. The
-    // OA personality (parent/child role, traits) now rides ON the individual, but a late return arrives
+    // OA personality (parent/child role, traits) rides ON the individual, but a late return arrives
     // with a wire-stripped scratch and a stale personality, so we re-stamp a fresh concrete personality
     // below and let the subsequent selection keep each return only if it is competitive -- which makes
     // this MO-safe without any bespoke "fitness >" comparison.

@@ -83,7 +83,7 @@ using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /******************************************************************************/
-// GBasePluggableOM -- the CRTP category root of all pluggable optimization monitors -- now lives in
+// GBasePluggableOM -- the CRTP category root of all pluggable optimization monitors -- lives in
 // its own header (geneva/oa/GBasePluggableOM.hpp, included at the top of this file) so that
 // monitor-only consumers do not drag in the large GOptimizationAlgorithmBase definition, and changes
 // to the algorithm base do not force the monitor hierarchy to recompile.
@@ -246,7 +246,7 @@ private:
 
     /** @brief Disambiguating serialize(): both stateful bases in the inheritance set (the GReflectiveInterfaceBaseT
      *  mixin and the GUniquePtrContainerT base) declare a serialize(), so this one-liner resolves the
-     *  ambiguity and emits the single member list -- which now ties in the container's population as
+     *  ambiguity and emits the single member list -- which ties in the container's population as
      *  data_cnt_ and skips the transient best_iteration_individuals_pq_. The stateless GCommonInterfaceT
      *  root and GOptimizerIT interface contribute nothing.
      *  @tparam archive_type The archive type used for (de-)serialization

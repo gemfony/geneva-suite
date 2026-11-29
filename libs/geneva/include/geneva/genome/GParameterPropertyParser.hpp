@@ -340,8 +340,7 @@ public:
 	  *
 	  * One implementation serves all supported parameter types (double / float / std::int32_t /
 	  * bool) -- the matching spec vector is selected at compile time; an unsupported type is
-	  * rejected at compile time (the former four per-type specializations were byte-identical
-	  * apart from the member vector they read).
+	  * rejected at compile time.
 	  *
 	  * @tparam par_type The parameter type whose specification iterators are requested
 	  * @return A tuple holding the begin and end const_iterators of the matching spec vector

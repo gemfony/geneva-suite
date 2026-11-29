@@ -44,7 +44,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * algorithm's parameters: each descriptor names a knob, says which value channel carries it, and gives a
  * default initial value and search range. The genome is then built one labelled group per descriptor
  * (the label IS @c name), so parameters are addressed by name rather than by hand-maintained index --
- * inserting or reordering a knob can no longer silently misread a value.
+ * inserting or reordering a knob cannot silently misread a value.
  */
 struct TunableParam {
     std::string name; ///< The knob's name; also the genome group label (name <-> position map)

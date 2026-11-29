@@ -170,8 +170,8 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     }
 
     /** @brief Post-load hook (invoked by the GReflectiveInterfaceBaseT-generated load_() after the members are
-     *  loaded): re-key the parameter-count cache to the just-shared layout, exactly as the former
-     *  hand-written load_()'s setLayout() call did. The cache also re-keys lazily on the next access, so
+     *  loaded): re-key the parameter-count cache to the just-shared layout, as setLayout() does. The
+     *  cache also re-keys lazily on the next access, so
      *  this is the eager, explicit form of that invalidation.
      *  @see setLayout(), cachedCount() */
     void postLoad_() {
@@ -194,7 +194,7 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         const auto *ctx = Gem::Courtier::GWireSerializationScope::current();
 
         // The layout is shared & immutable in memory; sharing does not survive serialisation. Two wire
-        // forms (see GGenome's historical note): SELF-CONTAINED (full layout by value, the only form
+        // forms: SELF-CONTAINED (full layout by value, the only form
         // with no active scope -- checkpoint / file) and SEND-ONCE (referenced by content id, shipped to a
         // peer only the first time the id is seen). A leading `layout_interned` tag is self-describing.
         bool interned = (ctx != nullptr) && ctx->enabled && ctx->may_intern_blobs &&
@@ -1038,7 +1038,7 @@ public:
     /***************************************************************************/
     // Iteration bookkeeping (per individual). The stall count and best-known fitness are OA state and
     // live on GOptimizationAlgorithmBase; the adaption-retry limits are OA adaption policy and live on
-    // the OA-owned GAdaptionConfig -- neither is carried on the individual any more.
+    // the OA-owned GAdaptionConfig -- neither is carried on the individual.
 
     /** @brief Sets the parent algorithm's iteration. @param parent_alg_iteration The iteration */
     void setAssignedIteration(std::uint32_t const &parent_alg_iteration) {
@@ -1595,7 +1595,7 @@ private:
 
     /** @brief Applies the configured invalidity policy (worst-case, or the sigmoid barrier value)
      *  to the whole quality surface of a constraint-violating candidate. Shared by
-     *  runEvaluation_() and setFitness_() (formerly two identical copies). */
+     *  runEvaluation_() and setFitness_(). */
     void applyInvalidityPolicy_();
 
     /** @brief Sets every raw and transformed fitness to the same value. @param val The value */

@@ -99,8 +99,8 @@ public:
         /* nothing */
     }
 
-    // NOTE: the adaptor-attaching methods (gaussAdaptor / biGaussAdaptor / intGaussAdaptor / flipAdaptor)
-    // have been removed: the genome layout carries only STRUCTURE now. Adaptors are authored on the
+    // NOTE: the builder attaches no adaptors: the genome layout carries only STRUCTURE. Adaptors are
+    // authored on the
     // OA-owned GAdaptionConfig via its fluent API (groupDouble(i).gauss(...) / groupInt32(i).intGauss(...) /
     // groupBool(i).flip(...) / forLabel(...)), built from the finished genome. Only the structural tuning
     // (init / perimeter / adaptionMode / label) remains on the builder handle.

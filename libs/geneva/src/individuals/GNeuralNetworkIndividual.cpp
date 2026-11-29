@@ -196,8 +196,8 @@ networkData::~networkData() = default;
 /**
  * @brief Copies the data of another networkData object into this object.
  *
- * The former hand-written assignment silently dropped init_range_ (which IS serialized and copied by
- * the copy constructor) -- a copy-path drift now healed by assigning every member.
+ * Every member is assigned, init_range_ included (it is serialized and copied by the copy constructor
+ * as well).
  *
  * @param cp A constant reference to another networkData object whose data is deep-copied
  * @return A reference to this object
