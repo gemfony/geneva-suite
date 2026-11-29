@@ -688,7 +688,7 @@ void GBasePlotter::registerSecondaryPlotter(const std::shared_ptr<GBasePlotter> 
  * @param other A shared pointer to the other plotter whose compatibility is checked
  * @return true if the other plotter is compatible (same plotter name by default), false otherwise
  */
-bool GBasePlotter::isCompatible(std::shared_ptr<GBasePlotter> other) const {
+bool GBasePlotter::isCompatible(std::shared_ptr<GBasePlotter> const &other) const {
     return (this->getPlotterName() == other->getPlotterName());
 }
 
@@ -782,13 +782,13 @@ void GBasePlotter::setId(const std::size_t &id) {
  * @param c_y_div The number of plots in y-direction
  */
 GPlotDesigner::GPlotDesigner(
-    const std::string &canvas_label,
+    std::string canvas_label,
     const std::size_t &c_x_div,
     const std::size_t &c_y_div
 )
   : c_x_div_(c_x_div)
   , c_y_div_(c_y_div)
-  , canvas_label_(canvas_label) { /* nothing */
+  , canvas_label_(std::move(canvas_label)) { /* nothing */
 }
 
 /******************************************************************************/
@@ -829,7 +829,7 @@ GPlotDesigner &GPlotDesigner::operator=(GPlotDesigner const &cp) {
  *
  * @param file_name The name of the file to which the data can be written
  */
-void GPlotDesigner::writeToFile(const std::filesystem::path &file_name) {
+void GPlotDesigner::writeToFile(const std::filesystem::path &file_name) const {
     // Some backends (the DATA backend's NPZ mode) emit a BINARY document that may contain
     // embedded NUL bytes; a text-mode `<<` would truncate / mangle it. Render once, then
     // write the full byte length binary-safe so every backend round-trips intact (the text

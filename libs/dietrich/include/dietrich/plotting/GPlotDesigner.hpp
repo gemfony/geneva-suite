@@ -99,11 +99,7 @@ public:
     /**
      * @brief The standard constructor
      */
-    GPlotDesigner(
-        const std::string &canvas_label,
-        const std::size_t &c_x_div,
-        const std::size_t &c_y_div
-    );
+    GPlotDesigner(std::string canvas_label, const std::size_t &c_x_div, const std::size_t &c_y_div);
 
     /**
      * @brief Copy constructor
@@ -137,7 +133,7 @@ public:
     /**
      * @brief Writes the plot to a file; throws if the file cannot be opened or written
      */
-    void writeToFile(const std::filesystem::path &file_name);
+    void writeToFile(const std::filesystem::path &file_name) const;
 
     /**
      * @brief Selects the backend the designer emits through

@@ -379,7 +379,7 @@ protected:
     /**
      * @brief Check that a given plotter is compatible with us
      */
-    [[nodiscard]] virtual bool isCompatible(std::shared_ptr<GBasePlotter> other) const;
+    [[nodiscard]] virtual bool isCompatible(std::shared_ptr<GBasePlotter> const &other) const;
 
     /***************************************************************************/
 

@@ -1263,6 +1263,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`dietrich/plotting/GPlotSpec.hpp`), a view of a literal, valid for the whole run of the
   program. *Migration* (source-breaking where a `std::string` is initialized from it):
   `std::string{defaultRole(kind)}`; an assignment to a `std::string` compiles unchanged.
+- **dietrich: `GBasePlotter::isCompatible()` takes `std::shared_ptr<GBasePlotter> const &`**
+  (`dietrich/plotting/GBasePlotter.hpp`) instead of a copy of the pointer. *Migration*
+  (source-breaking for plotter authors): an override of `isCompatible()` changes its parameter
+  to `std::shared_ptr<GBasePlotter> const &`; callers compile unchanged. Also:
+  `GPlotDesigner::writeToFile()` is `const`, and the constructors of `GFunctionPlotter1D`,
+  `GFunctionPlotter2D` and `GPlotDesigner` take their string by value and move it (both
+  source-compatible).
 - **common: the doubling pause of a repeated wait is one type, `GBackoff`**
   (`common/concurrency/GBackoff.hpp`, `Gem::Common::Concurrency`). `GBackoff{min, max}` gives with
   `next()` the pauses min, 2·min, ... up to max, and starts at min again after `reset()`; its
