@@ -296,6 +296,24 @@ template <named_enum enum_type>
     return std::nullopt;
 }
 
+/**
+ * @brief The names of an enum for a message, from its table (see enum_names_v): "A, B or C"
+ * @tparam enum_type The enum whose names are listed
+ * @return The names in the order of the table, separated by commas and a final "or"
+ */
+template <named_enum enum_type>
+[[nodiscard]] std::string enumNameList() {
+    auto const &names = enum_names_v<enum_type>;
+    std::string text;
+    for(std::size_t pos = 0; pos < names.size(); ++pos) {
+        if(pos > 0) {
+            text += (pos + 1 == names.size()) ? " or " : ", ";
+        }
+        text += names.at(pos).second;
+    }
+    return text;
+}
+
 /******************************************************************************/
 /**
  * The limit for similarity checks of floating point numbers
@@ -317,6 +335,13 @@ enum class sortOrder : Gem::Common::ENUMBASETYPE {
 template <>
 inline constexpr auto numeric_enum_values_v<sortOrder> =
     numeric_enum_range<sortOrder::LOWERISBETTER, sortOrder::HIGHERISBETTER>();
+
+/** @brief The names of the sort orders, as a configuration file holds them */
+template <>
+inline constexpr auto enum_names_v<sortOrder> =
+    std::to_array<std::pair<sortOrder, std::string_view>>(
+        {{sortOrder::LOWERISBETTER, "LOWERISBETTER"}, {sortOrder::HIGHERISBETTER, "HIGHERISBETTER"}}
+    );
 
 /******************************************************************************/
 /**
@@ -401,7 +426,7 @@ enum class serializationMode : Gem::Common::ENUMBASETYPE {
     GEM_JSON = 4    ///< GArchive self-describing JSON codec (the checkpoint default)
 };
 
-/** @brief Every serialization mode there is: the one list help texts and the parser read */
+/** @brief Every serialization mode there is: the one list the parser reads */
 inline constexpr std::array<serializationMode, 2> SERIALIZATIONMODES{
     serializationMode::GEM_BINARY,
     serializationMode::GEM_JSON
@@ -421,11 +446,6 @@ inline constexpr auto enum_names_v<serializationMode> =
     std::to_array<std::pair<serializationMode, std::string_view>>(
         {{serializationMode::GEM_BINARY, "GEM_BINARY"}, {serializationMode::GEM_JSON, "GEM_JSON"}}
     );
-
-/**
- * @brief The modes for a help text, from SERIALIZATIONMODES: "GEM_BINARY (3) or GEM_JSON (4)"
- */
-[[nodiscard]] std::string serializationModeChoices();
 
 /******************************************************************************/
 /**

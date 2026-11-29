@@ -32,9 +32,8 @@
  * @brief Module "glue" that makes GExternalEvaluatorIndividual a runtime-loadable Geneva individual.
  *
  * Compiled into the module .so ONLY (never the object library): it holds the fixed extern "C" entry point
- * gem_module_manifest(), whose symbol name must be unique per process. It does NOT re-emit the
- * individual's GEM_REGISTER_ARCHIVABLE -- that lives once in GExternalEvaluatorIndividual.cpp, compiled into both
- * the module and any compile-in consumer. The individual launches an external evaluator program named in its
+ * gem_module_manifest(), whose symbol name must be unique per process. The individual registers itself
+ * for archives (GGenomeT), in the module and in any compile-in consumer. The individual launches an external evaluator program named in its
  * config (buildGenome even discovers the genome geometry by querying it) -- a loaded module has full runtime
  * access to do so.
  */

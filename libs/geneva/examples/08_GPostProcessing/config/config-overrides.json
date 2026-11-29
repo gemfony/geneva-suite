@@ -4,6 +4,6 @@
         "max_stall_iteration": 0,
         "report_iteration": 0,
         "emit_termination_reason": false,
-        "sorting_method": 0
+        "sorting_method": "MUPLUSNU_SINGLEEVAL"
     }
 }

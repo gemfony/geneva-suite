@@ -76,8 +76,7 @@ int main(int argc, char **argv) {
     auto user_options = [&](GParserBuilder &gpb) {
         gpb.registerCLParameter<Individuals::trainingDataType>(
             "trainingDataType", tdt, Individuals::trainingDataType::TDTNONE,
-            "Specify training data to be produced: HYPERCUBE=1, HYPERSPHERE=2, "
-            "AXISCENTRIC=3, SINUS=4"
+            "Specify training data to be produced"
         );
         gpb.registerCLParameter<std::string>(
             "trainingDataFile", trainingDataFile, trainingDataFile,

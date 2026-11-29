@@ -187,8 +187,7 @@ bool parseCommandLine(
         "sortingScheme,o",
         smode,
         DEFAULTSORTINGSCHEME,
-        "Determines whether sorting is done in MUCOMMANU_SINGLEEVAL (0), MUPLUSNU_SINGLEEVAL (1) "
-        "or MUNU1PRETAIN (2) mode"
+        "The sorting mode of the super-population"
     );
 
     gpb.registerCLParameter<double>(

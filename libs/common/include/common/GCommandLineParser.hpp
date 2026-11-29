@@ -33,14 +33,19 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 // Boost headers go here
+#include <boost/any.hpp>
+#include <boost/program_options/errors.hpp>
 #include <boost/program_options/options_description.hpp>
 #include <boost/program_options/value_semantic.hpp>
 
@@ -150,11 +155,16 @@ public:
         bool implicit_allowed,
         parameter_type impl_val
     )
-      : GCLParsableI(option_name_var, comment_var)
+      : GCLParsableI(option_name_var, withNames(comment_var))
       , stored_reference_(stored_reference)
       , def_val_(std::move(def_val))
       , implicit_allowed_(implicit_allowed)
-      , impl_val_(std::move(impl_val)) { /* nothing */
+      , impl_val_(std::move(impl_val)) {
+        static_assert(
+            not std::is_enum_v<parameter_type> || named_enum<parameter_type>,
+            "An enumeration on the command line is read by name: give it a name table "
+            "(enum_names_v in common/GCommonEnums.hpp)"
+        );
     }
 
     /***************************************************************************/
@@ -170,28 +180,45 @@ public:
 private:
     /***************************************************************************/
     /**
+	  * The help text of the option: for an enumeration with the list of its names appended, so
+	  * that a comment need not repeat them
+	  *
+	  * @param comment The comment given at the registration
+	  * @return The comment, for an enumeration followed by "(one of A, B or C)"
+	  */
+    static std::string withNames(std::string const &comment) {
+        if constexpr(named_enum<parameter_type>) {
+            return comment + " (one of " + enumNameList<parameter_type>() + ")";
+        }
+        else {
+            return comment;
+        }
+    }
+
+    /***************************************************************************/
+    /**
 	  * Registers this option with a Boost.ProgramOptions options description
 	  *
 	  * @param desc The options description to which this option is added
 	  */
     void save_to(boost::program_options::options_description &desc) const override {
         namespace ProgramOptions = boost::program_options;
-        if(GCL_IMPLICIT_ALLOWED == implicit_allowed_) {
-            desc.add_options()(
-                this->optionName().c_str(),
-                ProgramOptions::value<parameter_type>(&stored_reference_)
-                    ->implicit_value(impl_val_)
-                    ->default_value(def_val_),
-                this->comment().c_str()
-            );
+        auto *value = ProgramOptions::value<parameter_type>(&stored_reference_);
+        if constexpr(named_enum<parameter_type>) {
+            // An enumeration is read by its name (or its number, see validate() below), and the
+            // help text shows the name of its default
+            value->default_value(def_val_, enumName(def_val_));
+            if(GCL_IMPLICIT_ALLOWED == implicit_allowed_) {
+                value->implicit_value(impl_val_, enumName(impl_val_));
+            }
         }
-        else { // GCL_IMPLICIT_NOT_ALLOWED
-            desc.add_options()(
-                this->optionName().c_str(),
-                ProgramOptions::value<parameter_type>(&stored_reference_)->default_value(def_val_),
-                this->comment().c_str()
-            );
+        else {
+            value->default_value(def_val_);
+            if(GCL_IMPLICIT_ALLOWED == implicit_allowed_) {
+                value->implicit_value(impl_val_);
+            }
         }
+        desc.add_options()(this->optionName().c_str(), value, this->comment().c_str());
     }
 
     /***************************************************************************/
@@ -202,9 +229,17 @@ private:
 	  */
     [[nodiscard]] std::string content() const override {
         std::ostringstream result;
-        result << this->optionName() << " :\t" << stored_reference_ << "\t"
-               << ((stored_reference_ != def_val_) ? "default: " + Gem::Common::to_string(def_val_)
-                                                   : std::string());
+        if constexpr(named_enum<parameter_type>) {
+            result << this->optionName() << " :\t" << enumName(stored_reference_) << "\t"
+                   << ((stored_reference_ != def_val_) ? "default: " + enumName(def_val_)
+                                                       : std::string());
+        }
+        else {
+            result << this->optionName() << " :\t" << stored_reference_ << "\t"
+                   << ((stored_reference_ != def_val_)
+                           ? "default: " + Gem::Common::to_string(def_val_)
+                           : std::string());
+        }
         return result.str();
     }
 
@@ -304,3 +339,56 @@ GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
 /******************************************************************************/
 
 } /* namespace Gem::Common */
+
+namespace boost {
+/******************************************************************************/
+/**
+ * Reads the value of a command-line option that is an enumeration with names (see
+ * Gem::Common::enum_names_v): its name, or the number of one of its values, as a configuration
+ * file holds them. Boost.ProgramOptions finds this overload through the argument boost::any (it
+ * looks for validate() by argument-dependent lookup), which is why it lives in namespace boost;
+ * it is preferred to the library's generic one, which reads a value through operator>>.
+ *
+ * @tparam enum_type The enumeration
+ * @param v Receives the value
+ * @param values The texts given for the option (one)
+ * @throws boost::program_options::error_with_option_name if the text is neither a name nor the
+ *         number of a value; the text lists the names and proposes the nearest one, if one is close
+ */
+template <Gem::Common::named_enum enum_type>
+// NOLINTNEXTLINE(readability-identifier-naming): the name Boost.ProgramOptions looks for
+void validate(
+    boost::any &v,
+    std::vector<std::string> const &values,
+    enum_type * /* type tag */,
+    int
+) {
+    namespace ProgramOptions = boost::program_options;
+    ProgramOptions::validators::check_first_occurrence(v);
+    std::string const &text = ProgramOptions::validators::get_single_string(values);
+    if(auto const value = Gem::Common::enumFromName<enum_type>(text)) {
+        v = boost::any(*value);
+        return;
+    }
+    if(auto const number = Gem::Common::parseWhole<std::int64_t>(text)) {
+        for(auto const &entry : Gem::Common::enum_names_v<enum_type>) {
+            if(std::cmp_equal(*number, std::to_underlying(entry.first))) {
+                v = boost::any(entry.first);
+                return;
+            }
+        }
+    }
+    std::vector<std::string> names;
+    for(auto const &entry : Gem::Common::enum_names_v<enum_type>) {
+        names.emplace_back(entry.second);
+    }
+    const std::optional<std::string> nearest = Gem::Common::nearestName(text, names);
+    ProgramOptions::error_with_option_name error(
+        "the argument ('%value%') for option '%canonical_option%' is not one of the names " +
+        Gem::Common::enumNameList<enum_type>() + " (or the number of one)" +
+        (nearest ? "; did you mean " + *nearest + "?" : std::string())
+    );
+    error.set_substitute("value", text);
+    throw error;
+}
+} /* namespace boost */

@@ -501,17 +501,13 @@ fact in exactly one place.
 
 ---
 
-## 26. Every commit compiles cleanly — on every compiler it was exercised with
+## 26. Every commit compiles cleanly; both compilers before a merge
 
-A commit that is **pushed** compiles cleanly on **every** supported compiler (today clang and gcc), each
-commit of the series on its own: every pushed commit is a bisect point (maintainer decision, 2026-11-22).
-The rest of this rule governs local intermediate states. A local commit is only allowed for code that
-**compiles cleanly on at least one of the supported compilers**
-— zero errors, and zero new warnings (Invariant 10) — verified against the *committed* state, not
-against a similar-looking earlier state of the tree. If **both** compilers were exercised for the change
-(a clean-build gate, a pre-push verification, a vtable/build-system change that mandates it), the commit
-must compile cleanly on **both**: a red second compiler is never stepped over by committing what the
-first one accepted.
+**Before** a commit, the working tree is built with one of the supported compilers in Debug mode (today
+clang) and the per-commit tests run (`ctest -LE XL`): zero errors, zero new warnings (Invariant 10), the
+tests green (Invariant 9). Only then is it committed; a commit with a known red is never made. **Before a
+merge**, the state to be merged is built and tested on **every** supported compiler (today clang and gcc);
+the single commits of the series are not rebuilt one by one. (Maintainer decision, 2026-11-29.)
 
 - **"Compiles" means the full affected build**, not a single target: for library/header changes the
   libraries plus everything the change instantiates (a header-only breakage that only surfaces in an
@@ -519,14 +515,13 @@ first one accepted.
 - **Intermediate states are not committable.** A multi-commit sequence is ordered so that every commit
   builds on its own; if two halves of a change cannot build separately, they are one commit (an
   unbuildable intermediate is never "fixed by the next commit").
-- This composes with Invariant 9 (green tests are likewise a per-commit precondition) and the false-green
-  discipline: compile evidence comes from real exit codes on a genuinely rebuilt tree.
+- If the second compiler was exercised for a change and reports an error or a new warning, that is
+  fixed before the commit; a known failure is never committed as if unknown.
+- Compile evidence comes from real exit codes on a genuinely rebuilt tree (the false-green discipline).
 
-*Why:* every commit is a potential bisect point, review point, and rollback target. A commit that does
-not compile poisons `git bisect`, blocks reverts, and turns the history from a sequence of working states
-into a sequence of diffs. The one-compiler minimum keeps fast iteration honest (the per-commit gate runs
-one compiler); the both-if-exercised rule stops a known cross-compiler failure from being committed as
-if unknown.
+*Why:* a commit is a review point and a rollback target, and it should be a working state. gcc and clang
+accept nearly the same code, so one compiler per commit keeps the iteration fast; the second compiler and
+the full verification are spent once, on the state that is merged.
 
 ---
 

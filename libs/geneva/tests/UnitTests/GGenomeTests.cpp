@@ -42,6 +42,7 @@
 #include <ranges>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <sstream>
@@ -82,7 +83,6 @@
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
-#include "weft/GArchivePolymorphic.hpp" // gem_serialize_pointer (owned-pointer members of the individual)
 #include "weft/GBinaryArchive.hpp" // GArchive binary codec (3d-A GGenome gem round-trip)
 #include "weft/GJsonArchive.hpp"   // GArchive JSON codec (3d-A GGenome gem round-trip)
 #include <atomic>
@@ -136,6 +136,8 @@ class Sphere : public GGenomeT<Sphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "Sphere";
+
 public:
     Sphere() {
         buildGenome(5);
@@ -184,6 +186,7 @@ private:
 class GemSphere : public GGenomeT<GemSphere> {
 public:
     using genome_only = void; // b2: genome-only flat leaf
+    static constexpr std::string_view class_name = "GemSphere";
     GemSphere() {
         buildGenome(5);
     }
@@ -220,6 +223,8 @@ class FactorySphere : public GGenomeT<FactorySphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "FactorySphere";
+
 public:
     FactorySphere() = default; // the factory installs the genome
     FactorySphere(const FactorySphere &) = default;
@@ -299,12 +304,8 @@ protected:
 
 } // namespace Gem::Tests
 
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::Sphere)        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::FactorySphere) // NOLINT
-
 // Register GemSphere for GArchive polymorphic dispatch: toString/fromString serialize the individual
 // through a GGenome root pointer, so the GArchive codec arm needs its tag <-> factory entry.
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::GemSphere) // NOLINT
 
 using Gem::Tests::FactorySphere;
 using Gem::Tests::GemSphere;
@@ -1333,6 +1334,8 @@ class Mixed : public GGenomeT<Mixed> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "Mixed";
+
 public:
     Mixed() {
         GGenomeBuilder b;
@@ -1369,6 +1372,8 @@ class IntGauss : public GGenomeT<IntGauss> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "IntGauss";
+
 public:
     IntGauss() {
         GGenomeBuilder b;
@@ -1405,6 +1410,8 @@ class ManyGroups : public GGenomeT<ManyGroups> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ManyGroups";
+
 public:
     ManyGroups() {
         build(64);
@@ -1438,6 +1445,7 @@ private:
  *  individual -- which is exactly what an `evaluation` return must not scale with. */
 class BulkyLeaf : public GGenomeT<BulkyLeaf> {
 public:
+    static constexpr std::string_view class_name = "BulkyLeaf";
     BulkyLeaf() = default;
     explicit BulkyLeaf(std::size_t n_params, std::size_t n_data_points)
       : data_points_(n_data_points, 1.25) {
@@ -1474,6 +1482,8 @@ class TwoCriteria : public GGenomeT<TwoCriteria> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "TwoCriteria";
+
 public:
     TwoCriteria() {
         GGenomeBuilder b;
@@ -1498,12 +1508,6 @@ protected:
 };
 
 } // namespace Gem::Tests
-
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::Mixed)       // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::IntGauss)    // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::ManyGroups)  // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::TwoCriteria) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::BulkyLeaf)   // NOLINT
 
 using Gem::Tests::ManyGroups;
 using Gem::Tests::Mixed;

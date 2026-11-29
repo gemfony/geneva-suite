@@ -162,7 +162,7 @@ TEST_CASE("enum names: common's enums", "[common][enums][names]") {
          {columnType::TEXT, "text"},
          {columnType::TIMESTAMP, "timestamp"}}
     );
-    CHECK(serializationModeChoices() == "GEM_BINARY (3) or GEM_JSON (4)");
+    CHECK(enumNameList<serializationMode>() == "GEM_BINARY or GEM_JSON");
 }
 
 TEST_CASE("enum names: a name is read at compile time", "[common][enums][names]") {

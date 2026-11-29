@@ -136,10 +136,10 @@
     "cp_ser_mode": {
         "comment": [
             "The format of checkpoint files:",
-            "binary (3) or JSON (4)"
+            "GEM_BINARY or GEM_JSON"
         ],
-        "default": 4,
-        "value": 4
+        "default": "GEM_JSON",
+        "value": "GEM_JSON"
     },
     "quality_termination": {
         "threshold": {
@@ -209,18 +209,19 @@
     },
     "gradient_method": {
         "comment": [
-            "The search-direction rule: 0 = Polak-Ribiere+ conjugate gradient (the default),",
-            "1 = plain steepest descent (the former \"gd\"), 2 = Fletcher-Reeves,",
-            "3 = Hestenes-Stiefel+, 4 = Dai-Yuan, 5 = L-BFGS (limited-memory quasi-Newton)"
+            "The search-direction rule: CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate gradient",
+            "(the default), STEEPEST_DESCENT = plain steepest descent (the former \"gd\"),",
+            "CONJUGATE_FR = Fletcher-Reeves, CONJUGATE_HS = Hestenes-Stiefel+,",
+            "CONJUGATE_DY = Dai-Yuan, LBFGS = L-BFGS (limited-memory quasi-Newton)"
         ],
-        "default": 0,
-        "value": 0
+        "default": "CONJUGATE_PR_PLUS",
+        "value": "CONJUGATE_PR_PLUS"
     },
     "lbfgs_memory": {
         "comment": [
             "The L-BFGS history size m (number of (s, y) curvature pairs kept per starting",
             "point)",
-            "only used when gradient_method = 5. Larger m approximates the inverse",
+            "only used when gradient_method = LBFGS. Larger m approximates the inverse",
             "Hessian better at the cost of m*n storage and O(m*n) work per iteration"
         ],
         "default": 10,
@@ -238,12 +239,12 @@
     "error_estimation": {
         "comment": [
             "MINUIT-style parameter-error estimate at convergence:",
-            "0 = none (default), 1 = diagonal (parabolic) errors,",
-            "2 = full Hessian -> covariance (small dimension only),",
-            "3 = MINOS asymmetric (profiled) errors (small dimension only)"
+            "NONE (default), DIAGONAL = diagonal (parabolic) errors,",
+            "FULL = full Hessian -> covariance (small dimension only),",
+            "MINOS = asymmetric (profiled) errors (small dimension only)"
         ],
-        "default": 0,
-        "value": 0
+        "default": "NONE",
+        "value": "NONE"
     },
     "error_definition": {
         "comment": [

@@ -37,14 +37,12 @@
 
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
 #include <any>
 #include <functional>
 #include <ranges>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::GStarterIndividual) // NOLINT
 namespace Gem::Geneva {
 
 /******************************************************************************/
@@ -303,8 +301,8 @@ void GStarterIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config
         GO_DEF_TARGETFUNCTION
     ) << "Specifies which target function should be used:"
       << '\n'
-      << "0: Parabola" << '\n'
-      << "1: Berlich";
+      << "PARABOLA: a parabola" << '\n'
+      << "NOISYPARABOLA: a parabola with superimposed noise";
 }
 
 /******************************************************************************/

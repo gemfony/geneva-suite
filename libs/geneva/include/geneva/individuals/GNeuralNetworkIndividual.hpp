@@ -340,6 +340,24 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::transferFu
     numeric_enum_range<
         Gem::Geneva::Individuals::transferFunction::SIGMOID,
         Gem::Geneva::Individuals::transferFunction::RBF>();
+/** @brief The names of the kinds of training data, as the command line takes them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::Individuals::trainingDataType> =
+    std::to_array<std::pair<Gem::Geneva::Individuals::trainingDataType, std::string_view>>(
+        {{Gem::Geneva::Individuals::trainingDataType::TDTNONE, "TDTNONE"},
+         {Gem::Geneva::Individuals::trainingDataType::HYPERCUBE, "HYPERCUBE"},
+         {Gem::Geneva::Individuals::trainingDataType::HYPERSPHERE, "HYPERSPHERE"},
+         {Gem::Geneva::Individuals::trainingDataType::AXISCENTRIC, "AXISCENTRIC"},
+         {Gem::Geneva::Individuals::trainingDataType::SINUS, "SINUS"}}
+    );
+
+/** @brief The names of the transfer functions, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::Individuals::transferFunction> =
+    std::to_array<std::pair<Gem::Geneva::Individuals::transferFunction, std::string_view>>(
+        {{Gem::Geneva::Individuals::transferFunction::SIGMOID, "SIGMOID"},
+         {Gem::Geneva::Individuals::transferFunction::RBF, "RBF"}}
+    );
 } /* namespace Gem::Common */
 namespace Gem::Geneva::Individuals {
 

@@ -31,9 +31,11 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <typeinfo>
 #include <vector>
 
+#include "common/GTemplateClassName.hpp"
 #include "common/GTypeToStringT.hpp"
 
 using namespace Gem::Common;
@@ -90,4 +92,30 @@ TEST_CASE("typeName(): the readable name of a type", "[common][type-to-string]")
     CHECK(typeName(typeid(Gem::Tests::GNamedType)) == "Gem::Tests::GNamedType");
     CHECK(typeName(typeid(Gem::Tests::GNamedType).name()) == "Gem::Tests::GNamedType");
     CHECK(typeName(static_cast<const char *>(nullptr)).empty());
+}
+
+/******************************************************************************/
+namespace Gem::Tests {
+/** @brief A class whose class_name a template argument names */
+struct GNamedArgument {
+    static constexpr std::string_view class_name = "GNamedArgument";
+};
+/** @brief An enumeration a template argument may be of */
+enum class GChoice : int {
+    FIRST = 1,
+    SECOND = 2
+};
+} /* namespace Gem::Tests */
+
+TEST_CASE("templateClassName(): one class_name per instantiation", "[common][type-to-string]") {
+    using Gem::Common::templateClassName;
+    STATIC_CHECK(templateClassName<"HighDimSphere", 10>() == "HighDimSphere<10>");
+    STATIC_CHECK(templateClassName<"Shifted", -305>() == "Shifted<-305>");
+    STATIC_CHECK(templateClassName<"Zero", 0U>() == "Zero<0>");
+    STATIC_CHECK(templateClassName<"Pair", 2, 30>() == "Pair<2, 30>");
+    STATIC_CHECK(templateClassName<"Chosen", 4, Gem::Tests::GChoice::SECOND>() == "Chosen<4, 2>");
+    STATIC_CHECK(
+        templateClassName<"GWrapperT", &Gem::Tests::GNamedArgument::class_name>() ==
+        "GWrapperT<GNamedArgument>"
+    );
 }

@@ -37,7 +37,7 @@
 #include <string>
 
 // Geneva header files go here
-#include "common/GCommonEnums.hpp" // serializationModeChoices()
+#include "common/GCommonEnums.hpp"
 #include "courtier/GConsumerProviderT.hpp"
 #include "courtier/consumers/GMqttConsumerConfig.hpp"
 #include "courtier/consumers/GMqttConsumerT.hpp"
@@ -113,7 +113,7 @@ protected:
                 "mqtt_serializationMode",
                 &config_type::serializationMode,
                 defaults.serializationMode,
-                "[mqtt] Serialization in " + Gem::Common::serializationModeChoices()
+                "[mqtt] The serialization of the items"
         )
             .setHidden();
         this->option(

@@ -156,30 +156,30 @@
     "parameter_type": {
         "comment": [
             "Selects the flat-genome structure, along two axes -- bounded-vs-unbounded and shared-vs-per-parameter adaptor group",
-            "(0) unbounded, one shared group",
-            "(1) bounded, one shared group",
-            "(2) unbounded, one group per parameter",
-            "(3) bounded, one group per parameter"
+            "UNBOUNDED_SHARED: unbounded, one shared group",
+            "BOUNDED_SHARED: bounded, one shared group",
+            "UNBOUNDED_PER_PARAMETER: unbounded, one group per parameter",
+            "BOUNDED_PER_PARAMETER: bounded, one group per parameter"
         ],
-        "default": 3,
-        "value": 3
+        "default": "BOUNDED_PER_PARAMETER",
+        "value": "BOUNDED_PER_PARAMETER"
     },
     "demo_function": {
         "comment": [
-            "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by integer ID"
+            "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by its name"
         ],
-        "default": 0,
-        "value": 0
+        "default": "PARABOLA",
+        "value": "PARABOLA"
     },
     "eval_policy": {
         "comment": [
             "Specifies which strategy should be used to calculate the evaluation:",
-            "0 (a.k.a. USESIMPLEEVALUATION): Always call the evaluation function, even for invalid solutions",
-            "1 (a.k.a. USEWORSTCASEFORINVALID) : Assign the worst possible value to our fitness and evaluate only valid solutions",
-            "2 (a.k.a. USESIGMOID): Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations"
+            "USESIMPLEEVALUATION: Always call the evaluation function, even for invalid solutions",
+            "USEWORSTCASEFORINVALID: Assign the worst possible value to our fitness and evaluate only valid solutions",
+            "USESIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations"
         ],
-        "default": 0,
-        "value": 0
+        "default": "USESIMPLEEVALUATION",
+        "value": "USESIMPLEEVALUATION"
     },
     "steepness": {
         "comment": [
@@ -201,10 +201,10 @@
     },
     "maxmode": {
         "comment": [
-            "Specifies whether the individual should be maximized (1) or minimized (0)",
+            "Specifies whether the individual should be maximized (MAXIMIZE) or minimized (MINIMIZE)",
             "Note that minimization is the by far most common option."
         ],
-        "default": 0,
-        "value": 0
+        "default": "MINIMIZE",
+        "value": "MINIMIZE"
     }
 }

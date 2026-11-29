@@ -37,8 +37,6 @@
 // Geneva headers
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
-#include "common/GErrorStreamer.hpp"
-#include "common/GExceptions.hpp"
 #include "courtier/GCourtierEnums.hpp" // GGPUCONSUMERBLOCKX
 
 namespace Gem::Courtier::GPU {
@@ -52,7 +50,7 @@ namespace Gem::Courtier::GPU {
  * -- a CPU run uses the work item's own process() through a CPU consumer (e.g. --consumer stc).
  *
  * This enum is the extension point for new device backends: add a kind here, then teach
- * backendKindFromString()/toString() about it and add a branch in the GGPUBackendFactory (guarded by
+ * its name table (enum_names_v below, which the configuration key "backend" reads) about it and add a branch in the GGPUBackendFactory (guarded by
  * a matching GPUGEN_HAVE_<X> compile definition).
  */
 enum class BackendKind {
@@ -71,24 +69,6 @@ inline constexpr auto enum_names_v<Gem::Courtier::GPU::BackendKind> =
 } /* namespace Gem::Common */
 
 namespace Gem::Courtier::GPU {
-
-/** @brief Parse a backend mnemonic. The GPU consumer is device-only, so only "cuda" is accepted;
- *  anything else ("cpu" among them) throws.
- *  @param s The backend mnemonic string to parse
- *  @return BackendKind::CUDA for "cuda"
- *  @throws gem_exception on any string other than "cuda" */
-inline BackendKind backendKindFromString(const std::string &s) {
-    if(const auto kind = Gem::Common::enumFromName<BackendKind>(s)) {
-        return *kind;
-    }
-    throw Gem::Common::gem_exception(
-        Gem::Common::g_error_streamer()
-        << "Unknown GPU backend '" << s << "'. The GPU consumer is device-only; the only backend is"
-        << " 'cuda'." << '\n'
-        << "To run on the CPU, use a CPU consumer instead (e.g. --consumer stc), which runs the"
-        << " work item's own process()." << '\n'
-    );
-}
 
 /******************************************************************************/
 /**

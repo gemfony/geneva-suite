@@ -38,7 +38,9 @@
 #include <filesystem>
 #include <ios>
 #include <iostream>
+#include <map>
 #include <mutex>
+#include <optional>
 #include <ostream>
 #include <ranges>
 #include <set>
@@ -52,6 +54,7 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
+#include "common/GConfigEmission.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
@@ -72,7 +75,7 @@ namespace Gem::Common {
  */
 namespace {
 // The defaults of the four process-wide switches, stated once (initialization and resetProcessSettings())
-constexpr bool DEFAULT_UNKNOWN_KEY_IS_ERROR = false;
+constexpr bool DEFAULT_UNKNOWN_KEY_IS_ERROR = true;
 constexpr bool DEFAULT_CHECK_UNKNOWN_KEYS = true;
 constexpr bool DEFAULT_UPDATE_IN_PLACE = false;
 constexpr bool DEFAULT_EMIT_TIMESTAMP = true;
@@ -445,31 +448,59 @@ void GParserBuilder::loadFromDocument(
     // cached document to every produced object, and the check must not re-run per
     // object.
     if(run_unknown_key_check && check_unknown_keys_) {
-        std::set<std::string> known_keys;
+        // Each parameter reports the top-level JSON key it occupies; combined parameters nest
+        // their sub-options under a single group label, which is then the top-level key, and
+        // name the keys of the group (groupConfigKeys()).
+        std::map<std::string, std::vector<std::string>> known_keys;
         for(auto const &proxy_ptr : file_parameter_proxies_) {
-            // Each parameter reports the top-level JSON key it occupies; combined
-            // parameters nest their sub-options under a single group label, so the
-            // label -- not the sub-option names -- is the valid top-level key.
-            known_keys.insert(proxy_ptr->topLevelConfigKey());
+            known_keys.emplace(proxy_ptr->topLevelConfigKey(), proxy_ptr->groupConfigKeys());
         }
+        std::vector<std::string> known_list;
+        for(auto const &entry : known_keys) {
+            known_list.push_back(entry.first);
+        }
+        // An unknown key, as the message shows it, and the names it is compared with
+        std::vector<std::pair<std::string, std::vector<std::string> const *>> unknown;
         for(auto const &key_value : obj) {
             const std::string key(key_value.key());
-            if(key == "header" || known_keys.contains(key)) {
+            auto const known = known_keys.find(key);
+            if(key == "header") {
                 continue;
             }
+            if(known == known_keys.end()) {
+                unknown.emplace_back(key, &known_list);
+                continue;
+            }
+            if(known->second.empty() || not key_value.value().is_object()) {
+                continue; // not a group, or a malformed one, which its parameter refuses
+            }
+            for(auto const &member : key_value.value().get_object()) {
+                const std::string sub_key(member.key());
+                if(std::ranges::find(known->second, sub_key) == known->second.end()) {
+                    unknown.emplace_back(key + "/" + sub_key, &known->second);
+                }
+            }
+        }
+        for(auto const &[key, names] : unknown) {
+            const std::string word = key.substr(key.find('/') + 1);
+            const std::optional<std::string> nearest = nearestName(word, *names);
+            const std::string proposal =
+                nearest ? "Did you mean \"" + *nearest + "\"?" : "No known key is similar.";
             if(unknown_key_is_error_) {
                 throw gem_exception(
                     g_error_streamer()
                     << "Configuration file " << config_path.string() << '\n'
                     << "contains the unknown key \"" << key
-                    << "\" that no registered parameter consumes." << '\n'
-                    << "This usually indicates config/code drift (a renamed or stale key)." << '\n'
+                    << "\" that no registered parameter consumes. " << proposal << '\n'
+                    << "A program started with " << IGNORE_UNKNOWN_KEYS_FLAG
+                    << " warns about such a key and ignores it." << '\n'
                 );
             }
             GEM_LOGGER << "In GParserBuilder::loadFromDocument(): Warning!" << '\n'
                        << "Configuration file " << config_path.string() << '\n'
                        << "contains the unknown key \"" << key
-                       << "\" that no registered parameter consumes; it will be ignored." << '\n'
+                       << "\" that no registered parameter consumes; it will be ignored. "
+                       << proposal << '\n'
                        << GEM_LOGGING;
         }
     }
@@ -989,8 +1020,9 @@ bool GParserBuilder::checkUnknownKeys() {
 /******************************************************************************/
 /**
  * Globally selects whether an unknown configuration-file key is treated as an
- * error (true) or merely a warning (false, the default). Only takes effect when
- * the check is enabled via setCheckUnknownKeys(true).
+ * error (true, the default: a misspelled key would otherwise leave its default in
+ * force unnoticed) or merely a warning (false; what a program's --ignore-unknown-keys
+ * selects). Only takes effect when the check is enabled via setCheckUnknownKeys(true).
  *
  * @param is_error Whether an unknown key should throw (true) instead of warning (false)
  */
@@ -1011,7 +1043,7 @@ bool GParserBuilder::unknownKeyIsError() {
 /******************************************************************************/
 /**
  * Restores the four process-wide switches to their defaults: update-in-place off, the creation
- * timestamp on, the unknown-key check on, an unknown key a warning rather than an error. Meant for
+ * timestamp on, the unknown-key check on, an unknown key an error rather than a warning. Meant for
  * tests, which share one process.
  */
 void GParserBuilder::resetProcessSettings() {

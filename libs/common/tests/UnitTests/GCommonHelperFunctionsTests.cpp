@@ -31,6 +31,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -38,6 +39,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -52,6 +54,7 @@
 
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GConfigEmission.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GStopRequest.hpp"
@@ -993,4 +996,41 @@ TEST_CASE(
     for(int t = 0; t < n_threads; ++t) {
         CHECK(failures[static_cast<std::size_t>(t)] == 0);
     }
+}
+
+TEST_CASE("Gem::Common::editDistance counts the four typing errors", "[common][helpers]") {
+    using Gem::Common::editDistance;
+    CHECK(editDistance("", "") == 0);
+    CHECK(editDistance("abc", "") == 3);
+    CHECK(editDistance("", "abc") == 3);
+    CHECK(editDistance("max_stall_iteration", "max_stal_iteration") == 1); // a deletion
+    CHECK(editDistance("size", "sizes") == 1);                             // an insertion
+    CHECK(editDistance("size", "sine") == 1);                              // a substitution
+    CHECK(editDistance("sorting", "sotring") == 1);                        // a swap of neighbours
+    CHECK(editDistance("Size", "size") == 1);                              // case counts
+    CHECK(editDistance("kitten", "sitting") == 3);
+    CHECK(editDistance("ca", "abc") == 3); // no character is edited twice
+}
+
+TEST_CASE("Gem::Common::nearestName proposes a close name only", "[common][helpers]") {
+    using Gem::Common::nearestName;
+    std::vector<std::string> const names{"max_iteration", "max_stall_iteration", "min_iteration"};
+    CHECK(nearestName("max_stal_iteration", names) == "max_stall_iteration");
+    CHECK(nearestName("min_iteraton", names) == "min_iteration");
+    CHECK_FALSE(nearestName("population", names).has_value());
+    CHECK_FALSE(nearestName("x", std::vector<std::string>{}).has_value());
+    // Of equally close names, the first in alphabetical order
+    CHECK(nearestName("ab", std::vector<std::string>{"ac", "aa"}) == "aa");
+}
+
+TEST_CASE(
+    "Gem::Common::commandLineHasFlag finds a switch as a whole argument",
+    "[common][helpers]"
+) {
+    std::array<std::string, 4> words{"prog", "--ignore-unknown-keys", "--update-configs=1", "x"};
+    std::array<char *, 5>
+        argv{words[0].data(), words[1].data(), words[2].data(), words[3].data(), nullptr};
+    CHECK(Gem::Common::commandLineHasFlag(4, argv.data(), Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG));
+    CHECK_FALSE(Gem::Common::commandLineHasFlag(4, argv.data(), Gem::Common::CONFIG_EMISSION_FLAG));
+    CHECK_FALSE(Gem::Common::commandLineHasFlag(1, argv.data(), "prog")); // not the program name
 }

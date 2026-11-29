@@ -57,7 +57,6 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
-#include "weft/GArchivePolymorphic.hpp"
 
 namespace geneva = Gem::Geneva;         // GOptimizer and the optimization monitors
 namespace Genome = Gem::Geneva::Genome; // the genome and its builder
@@ -93,7 +92,8 @@ protected:
 } /* namespace first */
 
 //! [quickstart-tour-class#2]
-GEM_REGISTER_ARCHIVABLE(first::GFirstProblem) // NOLINT
+// No registration line: GGenomeT registers the class for checkpoints and the network, under its
+// class_name.
 //! [quickstart-tour-class#2]
 
 /******************************************************************************/

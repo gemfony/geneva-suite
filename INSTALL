@@ -364,6 +364,26 @@ followed by "sudo ldconfig", or per session:
 export LD_LIBRARY_PATH="/opt/geneva/lib:$LD_LIBRARY_PATH"
 
 
+The installed generic optimizer
+===============================
+
+"make install" puts one program into <prefix>/bin (CMAKE_INSTALL_BINDIR, also
+when the INSTALL_PREFIX_* locations are set): geneva-optimize, Geneva's generic
+optimizer. It has no problem compiled in and runs the one a module brings:
+
+  geneva-optimize --individual ./libMyProblem.so -a ea
+
+A plain name instead of a path names a module installed with Geneva, beside its
+libraries: GExternalEvaluatorIndividual (the problem is an external program of
+your own, docs/external-program.md), GFunctionIndividual, GLineFitIndividual
+and GNeuralNetworkIndividual. So
+
+  geneva-optimize --individual GExternalEvaluatorIndividual
+
+optimizes an external program without a compiler. The program writes its
+configuration files to ./config of the directory it is started in.
+
+
 Distributed runs need a trusted network
 =======================================
 

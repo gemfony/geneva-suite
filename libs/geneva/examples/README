@@ -125,8 +125,8 @@ one handed the best individuals its predecessor found.
 -----------------------
 
 The reference example for a runtime-loadable optimization problem: the problem
-is built as a module and a generic optimizer with nothing compiled in loads it
-with --individual.
+is built as a module, and Geneva's generic optimizer geneva-optimize, which has
+nothing compiled in, loads it with --individual.
 
 19_GFunctionGPU:
 ----------------

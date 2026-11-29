@@ -44,7 +44,6 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -67,7 +66,6 @@
 // gemfony_common_root_t; they travel by value in the saveToDisk training-data path,
 // off the individual's wire serialize), so only the individual itself is registered
 // for GArchive polymorphic dispatch.
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GNeuralNetworkIndividual) // NOLINT
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
@@ -1136,7 +1134,7 @@ void GNeuralNetworkIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, 
         c.t_f,
         GNN_DEF_TRANSFER,
         Gem::Common::VAR_IS_ESSENTIAL,
-        "The transferFunction: SIGMOID (0) or RBF/Radial Basis (1);"
+        "The transfer function: SIGMOID or RBF (radial basis function);"
     );
 }
 

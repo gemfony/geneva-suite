@@ -281,7 +281,9 @@ public:
  * algorithms after the current iteration); a client or MPI worker goes on serving. Then it goes
  * through these steps, in every process:
  *  1. --update-configs: configuration emission is begun, the consumer is the default one, the
- *     process is the submitter (no role is asked for);
+ *     process is the submitter (no role is asked for); --ignore-unknown-keys: a key of a
+ *     configuration file that no parameter reads is warned about and ignored instead of ending
+ *     the program (Gem::Common::GParserBuilder::setUnknownKeyIsError());
  *  2. the configuration file (keys "consumer", "module_paths", the description's);
  *  3. an early parse of --consumer, --module and the description's early options; the modules
  *     are loaded (configuration, addModulePath(), --module, the description's), each with the
@@ -487,6 +489,7 @@ private:
     std::vector<std::string> cl_modules_;   ///< --module
     bool cl_client_ = false;                ///< --client
     bool cl_update_configs_ = false;      ///< --update-configs (read by configEmissionRequested())
+    bool cl_ignore_unknown_keys_ = false; ///< --ignore-unknown-keys (read by commandLineHasFlag())
     std::string cl_max_client_duration_;  ///< --max_client_duration
     std::size_t cl_wait_for_clients_ = 0; ///< --waitForClients
     std::size_t cl_client_wait_limit_ = GDEFAULTCLIENTWAITLIMIT; ///< --clientWaitLimit
@@ -513,6 +516,9 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
     refresh_ = Gem::Common::configEmissionRequested(argc_, argv_);
     if(refresh_) {
         Gem::Common::beginConfigEmission();
+    }
+    if(Gem::Common::commandLineHasFlag(argc_, argv_, Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG)) {
+        Gem::Common::GParserBuilder::setUnknownKeyIsError(false);
     }
 
     // Steps 2 and 3
@@ -682,6 +688,12 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
         cl_update_configs_,
         "Write the configuration files of this program with their defaults, keep the values of "
         "present ones, and end; runs on the default consumer"
+    );
+    gpb_.registerCLFlag(
+        std::string(Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG).substr(2),
+        cl_ignore_unknown_keys_,
+        "A key of a configuration file that no parameter reads is warned about and ignored; "
+        "without this switch it ends the program"
     );
     description.addEarlyOptions(gpb_);
     try {

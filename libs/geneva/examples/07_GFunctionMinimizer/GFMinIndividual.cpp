@@ -35,7 +35,6 @@
 
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
 #include <any>
@@ -43,7 +42,6 @@
 #include <ranges>
 #include <utility>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::GFMinIndividual) // NOLINT
 namespace Gem::Geneva {
 
 /******************************************************************************/
@@ -255,7 +253,8 @@ void GFMinIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c
     );
 
     comment = "";
-    comment += "Specifies which target function should be used:;0: Parabola;1: Berlich;";
+    comment += "Specifies which target function should be used:;GFM_PARABOLA: a parabola;"
+               "GFM_NOISYPARABOLA: a parabola with superimposed noise;";
     gpb.registerFileParameter<targetFunction>(
         "target_function",
         c.target_function,

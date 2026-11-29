@@ -72,9 +72,11 @@ namespace Gem::Weft {
  * factory can hand back a @c std::unique_ptr<root_type>. The @ref GEM_REGISTER_TYPE
  * macro auto-routes a concrete type @c T to @c GPolymorphicRegistry<T::gemfony_common_root_t>.
  *
- * @par The tag is decoupled from @c class_name
- * The tag is supplied by the registration site (the fully-qualified, stringized
- * type name -- see @ref GEM_REGISTER_TYPE), @b not read from the type's
+ * @par The tag is chosen by the registration site
+ * The tag is supplied by the registration site: the fully-qualified, stringized
+ * type name for @ref GEM_REGISTER_TYPE and, unless the type names a tag of its own
+ * (a static @c archiveTag(), as for a class that registers itself),
+ * @c GEM_REGISTER_ARCHIVABLE. The registry itself never reads a type's
  * @c class_name. @c class_name is overloaded as a config @e filename
  * (<tt>./config/\<class_name\>.json</tt>), so it is constrained to a filename-safe
  * alphabet; a wire tag by contrast wants a globally-unique, namespace- and
@@ -189,11 +191,11 @@ public:
                 return false; // identical (type, tag) -- idempotent
             }
             throw weft_exception(
-                weft_error_streamer() << "In GPolymorphicRegistry::reg(): tag \"" << key
-                                      << "\" is already bound to a different type "
-                                      << "(existing type_index differs from the one being "
-                                         "registered). Two types must not share a wire tag."
-                                      << '\n'
+                weft_error_streamer()
+                << "In GPolymorphicRegistry::reg(): the classes "
+                << boost::core::demangle(it->second.type.name()) << " and "
+                << boost::core::demangle(ti.name()) << " are both registered under the tag \""
+                << key << "\". Two classes of one hierarchy need two tags." << '\n'
             );
         }
         if(const auto rit = type_to_tag.find(ti); rit != type_to_tag.end()) {

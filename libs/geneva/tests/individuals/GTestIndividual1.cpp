@@ -40,15 +40,12 @@
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 #include "hap/GRandomLeasePool.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <memory>
 #include <ranges>
 #include <vector>
-
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GTestIndividual1) // NOLINT
 
 namespace Gem::Geneva::Individuals {
 

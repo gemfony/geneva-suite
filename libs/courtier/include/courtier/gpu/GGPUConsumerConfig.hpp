@@ -45,13 +45,13 @@ namespace Gem::Courtier::GPU {
  * kernel without recompiling.
  */
 struct GGPUConsumerConfig {
-    std::string backend = "cuda"; ///< "cuda" -- the GPU consumer is device-only; any other
-                                  ///< value ("cpu" among them) is rejected by
-                                  ///< backendKindFromString(). To run on the CPU, use a CPU
-                                  ///< consumer instead (e.g. --consumer stc)
-    std::string kernel_path;      ///< path to the kernel source / prebuilt module
-    std::string kernel_entry = "evaluate";                    ///< kernel entry-point name
-    int device_id = 0;                                        ///< which device
+    BackendKind backend = BackendKind::CUDA; ///< The GPU consumer is device-only: the file names
+                                             ///< "cuda", any other name ("cpu" among them) is
+                                             ///< refused when it is read. To run on the CPU, use
+                                             ///< a CPU consumer instead (e.g. --consumer stc)
+    std::string kernel_path;                 ///< path to the kernel source / prebuilt module
+    std::string kernel_entry = "evaluate";   ///< kernel entry-point name
+    int device_id = 0;                       ///< which device
     unsigned int block_x = Gem::Courtier::GGPUCONSUMERBLOCKX; ///< launch block size (x)
     unsigned int block_y = 1;
     unsigned int block_z = 1;
@@ -65,7 +65,7 @@ struct GGPUConsumerConfig {
      */
     void load(const std::string &config_file) {
         Gem::Common::GParserBuilder gpb;
-        gpb.registerFileParameter<std::string>(
+        gpb.registerFileParameter<BackendKind>(
             "backend",
             backend,
             backend,
@@ -161,10 +161,10 @@ struct GGPUConsumerConfig {
 
     /**
      * @brief The selected backend kind.
-     * @return The BackendKind parsed from the "backend" string ("cuda"); throws on any other value
+     * @return The backend the key "backend" names
      */
     [[nodiscard]] BackendKind backendKind() const {
-        return backendKindFromString(backend);
+        return backend;
     }
 };
 

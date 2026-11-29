@@ -75,6 +75,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   bool values once in the constructor with `GGenomeBuilder` (`addDoubleGroup`,
   `addDouble`, `addInt32Group`, `addBoolArray`, …) and install it with `setGenome()`.
   Read values by position via `parameterValues<T>()` / `fpParameterValues()`.
+- **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
+  registers the class under its `class_name`, which every class derived from it now declares (a
+  compile-time check names the line); the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes. A class
+  template builds one `class_name` per instantiation with `Gem::Common::templateClassName<"Name",
+  N>()`. Two problem classes with one `class_name` end the program at start-up, naming both; a run
+  whose first individual is not registered ends at its start with the missing line.
+  `GEM_REGISTER_ARCHIVABLE` stays for the classes of the other hierarchies (algorithms, monitors,
+  constraints) and, harmless, in a module's glue. *Migration:* delete the line, give the class a
+  `class_name` of its own. Checkpoints written before this change do not load: an individual's
+  archive tag was its fully qualified C++ name and is now its `class_name`.
 - **Parameter values are read under names that say what they do.** The `streamline` family
   is renamed, and the readers return their values. *Migration:* `streamline<T>(vec, am)`
   becomes `vec = parameterValues<T>(am)`; `streamlineInto(dst, am)` becomes
@@ -153,13 +163,31 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Configuration files are now strict, standard JSON** (previously Boost.PropertyTree /
   XML). Boost.PropertyTree has been removed from Geneva entirely; the individual→tree
   dump moved to JSON as well. Configs use native JSON scalars (numbers, booleans).
-- **A number in quotes is refused.** A number, a boolean or an enumeration that is written as
-  a number (`cp_ser_mode`, `sorting_method`, `maxmode`, ...) is written without quotes,
+- **A number in quotes is refused.** A number or a boolean is written without quotes,
   `"value": 5`; the reader no longer takes `"value": "5"`, the all-strings form of older files,
   as the number 5, but refuses it with a message that names the key and what is expected.
-  Enumerations were written in quotes until now: a configuration file written by an earlier
-  version is rewritten with `--update-configs` after the quotes around its numbers are removed,
-  or created anew.
+- **Enumerations are written and read by name**: `"sorting_method": "MUCOMMANU_SINGLEEVAL"`,
+  `"cp_ser_mode": "GEM_JSON"`, `"maxmode": "MINIMIZE"`, and so for every enumeration key
+  (`recombination_method`, `step_control`, `gradient_method`, `error_estimation`, `update_rule`,
+  `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
+  `meta_optimization_target`, the GPU consumer's `backend`). The number of a value, without quotes,
+  is still read, so files of earlier runs work and `--update-configs` rewrites them with names; a
+  number in quotes is no name and is refused. A wrong name is refused with the list of names and
+  the nearest one. The comments of these keys name the values. `step_control`, `gradient_method`
+  and `error_estimation` were read as plain integers and cast unchecked, so that a value outside
+  the enumeration ran with a mode that does not exist; it is refused now. An enumeration option on
+  the command line (`--sortingScheme`, `--serializationMode`, ...) takes a name or a number as
+  well, its help shows the default by name and lists the names. A program's own enumeration in a
+  configuration file or on the command line needs a name table (`Gem::Common::enum_names_v`,
+  `common/GCommonEnums.hpp`); without one it does not compile. Removed for it:
+  `Gem::Common::serializationModeChoices()` (the generic `enumNameList<E>()` gives the names) and
+  `Gem::Courtier::GPU::backendKindFromString()` (`GGPUConsumerConfig::backend` is a `BackendKind`).
+- **An unknown key ends the program.** A key of a configuration file that no parameter reads --
+  at the top level or inside a group such as `"population"` -- is an error that names the
+  nearest known key (`Did you mean "max_stall_iteration"?`), since a misspelled key left its
+  default in force with only a warning among the start-up notes. A program started with
+  `--ignore-unknown-keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
+  ignores the key; `--update-configs` drops stale keys as before.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
   evaluation live in a run directory of its own (next entry on the external evaluator) instead of
@@ -195,8 +223,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   So is a value that does not read as its parameter's type: a boolean other than `true`,
   `false`, `1` or `0` (it read as `false`), a number with text or a remainder (`2.5` for an
   integer read as 2), a negative number for an unsigned key (`-1` wrapped around to
-  4294967295), and for an enumeration text or a number that is none of its values
-  (`"MAXIMIZE"` for `maxmode` read as 0, i.e. minimize). The error names what the value must be.
+  4294967295), and for an enumeration a name or a number that is none of its values (a text for
+  `maxmode` read as 0, i.e. minimize). The error names what the value must be.
 - **The environment variable `GEM_CONFIG_BASENAME`** names a directory below which a
   program's configuration files are placed (a relative path is resolved against it, the
   directory is created). `GParserBuilder::writeConfigFile()` follows it too; it wrote to the path
@@ -607,6 +635,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   loaded with `--module <path>.so` (repeatable) — or, for the one
   module that carries the optimization problem, with `--individual <path>.so`. Example 20's
   `README.md` is the reference author path for an algorithm module, example 18's for a problem.
+- **Geneva installs a generic optimizer, `geneva-optimize`, into `<prefix>/bin`**
+  (`CMAKE_INSTALL_BINDIR`, also when the `INSTALL_PREFIX_*` locations are set). It has no problem
+  compiled in and runs the one a module brings, with every algorithm, consumer and option of a
+  Geneva program. A plain name given to `--individual` (or `individual_plugin_path`) -- no
+  directory, no extension -- names a module shipped with Geneva, `lib<name>.so` beside the
+  libraries; a path names a module of one's own, as before. The modules of the library's
+  individuals are installed there: `GExternalEvaluatorIndividual` (the problem is an external
+  program, `docs/external-program.md`), `GFunctionIndividual`, `GLineFitIndividual` and
+  `GNeuralNetworkIndividual`. So `geneva-optimize --individual GExternalEvaluatorIndividual`
+  optimizes an external program without a compiler. The generic optimizers of example 18
+  (`GGenericOptimizer`) and of the quickstart (`GStarterGenericOptimizer`) are removed; the module
+  examples and the quickstart's module are run with `geneva-optimize`, and the quickstart installs
+  its module into `lib/`.
 - **A module load either succeeds or says exactly what is wrong with the module.** Two gates run
   before any of a module's C++ is touched: the toolchain-compatibility fingerprint
   (`GemCompat` — compiler, standard library, Boost, build-mode ABI switches and Geneva version,

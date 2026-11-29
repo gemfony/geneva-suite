@@ -178,8 +178,7 @@ bool parseCommandLine(
         "smode",
         smode,
         DEFAULTEAAPPSORTINGMODE,
-        "Determines whether sorting is done in MUPLUSNU_SINGLEEVAL (0), MUCOMMANU_SINGLEEVAL (1) "
-        "or MUNU1PRETAIN (2) mode"
+        "The sorting mode of the evolutionary algorithm"
     );
 
     gpb.registerCLParameter<bool>(

@@ -28,7 +28,9 @@
  ********************************************************************************/
 
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+//! [weft-register-archivable#1]
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
+//! [weft-register-archivable#1]
 
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
@@ -67,7 +69,9 @@
 
 /******************************************************************************/
 
+//! [weft-register-archivable#2]
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm) // NOLINT
+//! [weft-register-archivable#2]
 
 /******************************************************************************/
 
@@ -336,24 +340,24 @@ void GType::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
         [this](sortingMode sm) { this->setSortingScheme(sm); }
     ) << "The sorting scheme. Options"
       << '\n'
-      << "0: MUPLUSNU mode with a single evaluation criterion" << '\n'
-      << "1: MUCOMMANU mode with a single evaluation criterion" << '\n'
-      << "2: MUCOMMANU mode with single evaluation criterion," << '\n'
+      << "MUPLUSNU_SINGLEEVAL: MUPLUSNU mode with a single evaluation criterion" << '\n'
+      << "MUCOMMANU_SINGLEEVAL: MUCOMMANU mode with a single evaluation criterion" << '\n'
+      << "MUNU1PRETAIN_SINGLEEVAL: MUCOMMANU mode with single evaluation criterion," << '\n'
       << "   the best parent of the last iteration is retained" << '\n'
       << "   unless a better individual has been found" << '\n'
-      << "3: MUPLUSNU mode for multiple evaluation criteria, pareto selection" << '\n'
-      << "4: MUCOMMANU mode for multiple evaluation criteria, pareto selection";
+      << "MUPLUSNU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto selection" << '\n'
+      << "MUCOMMANU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection";
 
-    gpb.registerFileParameter<std::uint8_t>(
+    gpb.registerFileParameter<stepControl>(
         "step_control",
-        std::to_underlying(stepControl::SELF_ADAPT_SCALED),
-        [this](std::uint8_t sc) { this->setStepControl(static_cast<stepControl>(sc)); }
+        stepControl::SELF_ADAPT_SCALED,
+        [this](stepControl sc) { this->setStepControl(sc); }
     ) << "The step-size control strategy. Options"
       << '\n'
-      << "0: SELF_ADAPT (classic mutative sigma self-adaption, the legacy \"ea\")" << '\n'
-      << "1: SELF_ADAPT_SCALED (dimension-scaled tau = c/sqrt(2n)) [default]" << '\n'
-      << "2: ONE_FIFTH (Rechenberg 1/5 success rule on a single global sigma)" << '\n'
-      << "3: CSA (cumulative step-size adaptation on a single global sigma)";
+      << "SELF_ADAPT: classic mutative sigma self-adaption, the legacy \"ea\"" << '\n'
+      << "SELF_ADAPT_SCALED: dimension-scaled tau = c/sqrt(2n) [default]" << '\n'
+      << "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma" << '\n'
+      << "CSA: cumulative step-size adaptation on a single global sigma";
 
     gpb.registerFileParameter<double>("learning_rate_c", 1., [this](double c) {
         this->setLearningRateConstant(c);

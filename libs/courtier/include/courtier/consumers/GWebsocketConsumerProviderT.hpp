@@ -37,7 +37,7 @@
 #include <string>
 
 // Geneva header files go here
-#include "common/GCommonEnums.hpp" // serializationModeChoices()
+#include "common/GCommonEnums.hpp"
 #include "courtier/GConsumerProviderT.hpp"
 #include "courtier/GCourtierEnums.hpp" // GCONSUMERDEFAULTPORT
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
@@ -118,7 +118,7 @@ protected:
                 "beast_serializationMode",
                 &config_type::serializationMode,
                 defaults.serializationMode,
-                "[beast] Serialization in " + Gem::Common::serializationModeChoices()
+                "[beast] The serialization of the items"
         )
             .setHidden();
         this->option(

@@ -1478,7 +1478,7 @@ void GOptimizationAlgorithmBase::addConfigurationOptions_(Gem::Common::GParserBu
         [this](Gem::Common::serializationMode s_m) { this->setCheckpointSerializationMode(s_m); }
     ) << "The format of checkpoint files:"
       << '\n'
-      << "binary (3) or JSON (4)";
+      << "GEM_BINARY or GEM_JSON";
 
     gpb.registerFileParameter<double, bool>(
         "threshold" // The name of the variable

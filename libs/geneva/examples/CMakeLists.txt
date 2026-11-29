@@ -44,7 +44,7 @@ SET(DEPENDENCIES
 		GPluggableOptimizationMonitors
 		GDependentConstraints
 		GAlgorithmChaining
-		GGenericOptimizer)
+		GLoadableParaboloid)
 
 IF(GEM_BUILD_WITH_MPI_CONSUMER)
 	SET(DEPENDENCIES
@@ -61,11 +61,6 @@ ENDIF()
 
 ADD_SUBDIRECTORY( 00_GQuickStart )
 ADD_SUBDIRECTORY( 01_GSimpleOptimizer )
-# The generic optimizer (example 18) is the shared runtime driver the collapsed, load-from-disk examples
-# (02/04/07, ...) run their problem modules on; it is configured first so those examples can depend on it
-# (e.g. to materialize their configs from its code defaults at build time).
-ADD_SUBDIRECTORY( 18_GLoadableIndividual )
-ADD_SUBDIRECTORY( 20_GLoadableOA )
 ADD_SUBDIRECTORY( 02_GParaboloid2D )
 ADD_SUBDIRECTORY( 03_GParameterObjectUsagePatterns )
 ADD_SUBDIRECTORY( 04_GMultiCriterionParabola )
@@ -79,6 +74,10 @@ ADD_SUBDIRECTORY( 10_GMetaOptimizer )
 ADD_SUBDIRECTORY( 11_GExternalEvaluator )
 ADD_SUBDIRECTORY( 12_GPluggableOptimizationMonitors )
 ADD_SUBDIRECTORY( 13_GDependentConstraints )
+# The module examples (02, 04, 07, 09 and 18) are run by geneva-optimize (libs/geneva/apps),
+# which is configured before the examples.
+ADD_SUBDIRECTORY( 18_GLoadableIndividual )
+ADD_SUBDIRECTORY( 20_GLoadableOA )
 
 # Example 14 (Mona-Lisa) drives the courtier GPU consumer, so it is built only when that consumer is
 # (GEM_BUILD_WITH_GPU_CONSUMER -- the opt-in add-on folded into gemfony-courtier). Its kernel is
@@ -124,7 +123,7 @@ ADD_SUBDIRECTORY( 17_GAlgorithmChaining )
 #   15_GMPIConsumer                  -- needs mpirun;
 #   16_GMPISubClients                -- refreshes its configs without mpirun (its MPI cascade makes no
 #                                       MPI call under --update-configs), but is not listed here yet;
-#   18_GLoadableIndividual           -- a plugin loader (needs --individual <plugin.so>).
+#   18_GLoadableIndividual           -- a module only, run by geneva-optimize (needs --individual).
 # Those are refreshed by hand (or via their own run) when needed.
 OPTION(GENEVA_UPDATE_CONFIGS
 	"Add a 'geneva_update_configs' target that refreshes eligible example configs in place (build tree only) via GOptimizer --update-configs"

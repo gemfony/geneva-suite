@@ -43,6 +43,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -1047,9 +1048,8 @@ TEST_CASE(
     CHECK(o.at("d").at("value").is_double()); // native number
     CHECK(o.at("b").at("value").is_bool());   // native bool, not "true"
     CHECK(o.at("b").at("value").as_bool());
-    CHECK(o.at("s").at("value").is_string()); // strings stay strings
-    CHECK(o.at("o").at("value").is_int64());  // a numeric enumeration is a number, not "1"
-    CHECK(o.at("o").at("value").to_number<int>() == 1);
+    CHECK(o.at("s").at("value").is_string());                      // strings stay strings
+    CHECK(o.at("o").at("value") == json::value("HIGHERISBETTER")); // an enumeration: its name
 
     // The native form reads back; a number or a boolean in quotes (the earlier all-strings form) is
     // refused, naming the key and what the value must be.
@@ -1236,22 +1236,22 @@ TEST_CASE(
     CHECK_FALSE(GParserBuilder::updateInPlace());
     CHECK(GParserBuilder::emitTimestamp());
     CHECK(GParserBuilder::checkUnknownKeys());
-    CHECK_FALSE(GParserBuilder::unknownKeyIsError());
+    CHECK(GParserBuilder::unknownKeyIsError());
 
     GParserBuilder::setUpdateInPlace(true);
     GParserBuilder::setEmitTimestamp(false);
     GParserBuilder::setCheckUnknownKeys(false);
-    GParserBuilder::setUnknownKeyIsError(true);
+    GParserBuilder::setUnknownKeyIsError(false);
     const bool all_set = GParserBuilder::updateInPlace() && not GParserBuilder::emitTimestamp() &&
                          not GParserBuilder::checkUnknownKeys() &&
-                         GParserBuilder::unknownKeyIsError();
+                         not GParserBuilder::unknownKeyIsError();
 
     GParserBuilder::resetProcessSettings();
     CHECK(all_set);
     CHECK_FALSE(GParserBuilder::updateInPlace());
     CHECK(GParserBuilder::emitTimestamp());
     CHECK(GParserBuilder::checkUnknownKeys());
-    CHECK_FALSE(GParserBuilder::unknownKeyIsError());
+    CHECK(GParserBuilder::unknownKeyIsError());
 }
 
 // ---------------------------------------------------------------------------
@@ -1568,6 +1568,14 @@ namespace Gem::Common {
 template <>
 inline constexpr auto numeric_enum_values_v<oneToFour> =
     numeric_enum_range<oneToFour::ONE, oneToFour::FOUR>();
+template <>
+inline constexpr auto enum_names_v<oneToFour> =
+    std::to_array<std::pair<oneToFour, std::string_view>>(
+        {{oneToFour::ONE, "ONE"},
+         {oneToFour::TWO, "TWO"},
+         {oneToFour::THREE, "THREE"},
+         {oneToFour::FOUR, "FOUR"}}
+    );
 } /* namespace Gem::Common */
 
 TEST_CASE(
@@ -1593,9 +1601,10 @@ TEST_CASE(
     auto load = [&gpb](std::string const &text) { gpb.loadFromDocument(boost::json::parse(text)); };
 
     CHECK_THROWS_WITH(
-        load(R"({ "order": { "value": "HIGHERISBETTER" } })"),
+        load(R"({ "order": { "value": "HIGHER" } })"),
         ContainsSubstring(
-            R"("order" has the string "HIGHERISBETTER", which is not one of the values 0 or 1)"
+            R"("order" has the name "HIGHER", which is not one of the names LOWERISBETTER or )"
+            R"(HIGHERISBETTER)"
         )
     );
     CHECK_THROWS_WITH(load(R"({ "order": { "value": 1.5 } })"), ContainsSubstring(R"("order")"));
@@ -1603,7 +1612,7 @@ TEST_CASE(
     CHECK_THROWS_WITH(load(R"({ "order": { "value": "1" } })"), ContainsSubstring(R"("order")"));
     CHECK_THROWS_WITH(
         load(R"({ "dims": { "value": 0 } })"),
-        ContainsSubstring(R"(which is not one of the values 1, 2, 3 or 4)")
+        ContainsSubstring(R"(which is not one of the names ONE, TWO, THREE or FOUR)")
     );
     CHECK_THROWS_WITH(
         load(R"({ "count": { "value": -1 } })"),
@@ -1938,9 +1947,12 @@ TEST_CASE(
     gpb.registerFileParameter<int>("answer", answer, 42);
 
     write();
+    GParserBuilder::setUnknownKeyIsError(false); // a plain parse would refuse the stale key
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(Gem::Common::parseJsonFile(cfg).as_object().contains("stale")); // off: left as it is
 
+    // Update in place drops a stale key also while unknown keys are errors
+    GParserBuilder::setUnknownKeyIsError(true);
     GParserBuilder::setUpdateInPlace(true);
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     boost::json::value const doc = Gem::Common::parseJsonFile(cfg);
@@ -2291,4 +2303,186 @@ TEST_CASE(
     }
 
     std::filesystem::remove_all(dir);
+}
+
+TEST_CASE(
+    "GParserBuilder: an enumeration with names is written by name and read by name or number",
+    "[common][parser-builder]"
+) {
+    using Gem::Common::serializationMode;
+    namespace json = boost::json;
+    auto cfg = scratch("enum_names");
+    std::filesystem::remove(cfg);
+    {
+        GParserBuilder gpb;
+        serializationMode mode = serializationMode::GEM_JSON;
+        gpb.registerFileParameter<serializationMode>("mode", mode, serializationMode::GEM_JSON);
+        REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
+    }
+    const json::value doc = Gem::Common::parseJsonFile(cfg);
+    CHECK(doc.at("mode").at("default") == json::value("GEM_JSON"));
+    CHECK(doc.at("mode").at("value") == json::value("GEM_JSON"));
+    std::filesystem::remove(cfg);
+
+    serializationMode mode = serializationMode::GEM_JSON;
+    GParserBuilder gpb;
+    gpb.registerFileParameter<serializationMode>("mode", mode, serializationMode::GEM_JSON);
+    auto load = [&gpb](std::string const &text) { gpb.loadFromDocument(json::parse(text)); };
+
+    load(R"({ "mode": { "value": "GEM_BINARY" } })");
+    CHECK(mode == serializationMode::GEM_BINARY);
+    load(R"({ "mode": { "value": 4 } })"); // a number without quotes, as earlier files hold it
+    CHECK(mode == serializationMode::GEM_JSON);
+
+    CHECK_THROWS_WITH(
+        load(R"({ "mode": { "value": "GEM_JSN" } })"),
+        ContainsSubstring(
+            R"("mode" has the name "GEM_JSN", which is not one of the names GEM_BINARY or )"
+            R"(GEM_JSON; did you mean "GEM_JSON"?)"
+        )
+    );
+    CHECK_THROWS_WITH(
+        load(R"({ "mode": { "value": "PICKLE" } })"),
+        ContainsSubstring("which is not one of the names GEM_BINARY or GEM_JSON") &&
+            !ContainsSubstring("did you mean")
+    );
+    CHECK_THROWS_WITH( // a number in quotes is no name (F7)
+        load(R"({ "mode": { "value": "3" } })"),
+        ContainsSubstring(R"(has the name "3")") &&
+            ContainsSubstring("a number is written without quotes")
+    );
+    CHECK_THROWS_WITH(
+        load(R"({ "mode": { "value": 2 } })"),
+        ContainsSubstring(
+            R"("mode" has the value 2, which is not one of the names GEM_BINARY or GEM_JSON )"
+            R"((or the number of one, without quotes))"
+        )
+    );
+    CHECK_THROWS_WITH(load(R"({ "mode": { "value": true } })"), ContainsSubstring(R"("mode")"));
+    CHECK(mode == serializationMode::GEM_JSON);
+}
+
+TEST_CASE(
+    "GParserBuilder: an unknown key is an error by default and names the nearest known key",
+    "[common][parser-builder]"
+) {
+    GProcessSettingsGuard const guard;
+    GParserBuilder::resetProcessSettings();
+    GParserBuilder gpb;
+    int stall = 0;
+    int iterations = 0;
+    gpb.registerFileParameter<int>("max_stall_iteration", stall, 20);
+    gpb.registerFileParameter<int>("max_iteration", iterations, 1000);
+
+    CHECK_THROWS_WITH(
+        gpb.loadFromDocument(
+            boost::json::parse(R"({ "max_stal_iteration": { "value": 5 } })"),
+            "typo.json"
+        ),
+        ContainsSubstring(
+            R"(contains the unknown key "max_stal_iteration" that no registered parameter )"
+            R"(consumes. Did you mean "max_stall_iteration"?)"
+        ) && ContainsSubstring("--ignore-unknown-keys")
+    );
+    CHECK_THROWS_WITH(
+        gpb.loadFromDocument(boost::json::parse(R"({ "population": { "value": 5 } })"), "far.json"),
+        ContainsSubstring("No known key is similar.")
+    );
+
+    GParserBuilder::setUnknownKeyIsError(false); // what --ignore-unknown-keys selects
+    CHECK_NOTHROW(gpb.loadFromDocument(
+        boost::json::parse(
+            R"({ "max_stal_iteration": { "value": 5 }, "max_iteration": { "value": 7 } })"
+        ),
+        "typo.json"
+    ));
+    CHECK(iterations == 7);
+    CHECK(stall == 20);
+}
+
+TEST_CASE(
+    "GParserBuilder: an unknown key inside a group is an error as well",
+    "[common][parser-builder]"
+) {
+    GProcessSettingsGuard const guard;
+    GParserBuilder::resetProcessSettings();
+    GParserBuilder gpb;
+    std::size_t size = 0;
+    std::size_t parents = 0;
+    gpb.registerFileParameter<std::size_t, std::size_t>(
+        "size",
+        "n_parents",
+        42,
+        2,
+        [&](std::size_t s, std::size_t p) {
+            size = s;
+            parents = p;
+        },
+        "population"
+    );
+    auto const typo = boost::json::parse(
+        R"({ "population": { "siz": { "value": 10 }, "n_parents": { "value": 3 } } })"
+    );
+    CHECK_THROWS_WITH(
+        gpb.loadFromDocument(typo, "group.json"),
+        ContainsSubstring(R"(contains the unknown key "population/siz")") &&
+            ContainsSubstring(R"(Did you mean "size"?)")
+    );
+    CHECK(size == 0);
+
+    GParserBuilder::setUnknownKeyIsError(false);
+    CHECK_NOTHROW(gpb.loadFromDocument(typo, "group.json"));
+    CHECK(size == 42); // the misspelled key is ignored: the default stays
+    CHECK(parents == 3);
+}
+
+TEST_CASE(
+    "GParserBuilder::parseCommandLine: an enumeration is read by name or number",
+    "[common][parser-builder]"
+) {
+    using Gem::Common::serializationMode;
+    GParserBuilder gpb;
+    serializationMode mode = serializationMode::GEM_JSON;
+    gpb.registerCLParameter<serializationMode>(
+        "mode",
+        mode,
+        serializationMode::GEM_JSON,
+        "the mode"
+    );
+
+    Argv by_name({"--mode=GEM_BINARY"});
+    gpb.parseCommandLine(by_name.argc(), by_name.argv());
+    CHECK(mode == serializationMode::GEM_BINARY);
+    Argv by_number({"--mode", "4"});
+    gpb.parseCommandLine(by_number.argc(), by_number.argv());
+    CHECK(mode == serializationMode::GEM_JSON);
+    Argv defaulted({});
+    gpb.parseCommandLine(defaulted.argc(), defaulted.argv());
+    CHECK(mode == serializationMode::GEM_JSON);
+
+    for(std::string const bad : {"GEM_JSN", "2", "PICKLE"}) {
+        CAPTURE(bad);
+        Argv wrong({"--mode=" + bad});
+        try {
+            gpb.parseCommandLine(wrong.argc(), wrong.argv());
+            FAIL("a value that is no name was accepted");
+        }
+        catch(GCommandLineError const &e) {
+            CHECK_THAT(
+                std::string(e.what()),
+                ContainsSubstring(
+                    "the argument ('" + bad +
+                    "') for option '--mode' is not one of the names "
+                    "GEM_BINARY or GEM_JSON (or the number of one)"
+                )
+            );
+            CHECK(
+                (std::string(e.what()).find("did you mean GEM_JSON?") != std::string::npos) ==
+                (bad == "GEM_JSN")
+            );
+            // The help names the default by its name and lists the names
+            CHECK_THAT(e.usage(), ContainsSubstring("(=GEM_JSON)"));
+            CHECK_THAT(e.usage(), ContainsSubstring("the mode (one of GEM_BINARY or GEM_JSON)"));
+        }
+    }
 }

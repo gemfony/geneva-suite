@@ -74,9 +74,9 @@ SET ( OPTIMIZATIONSOURCES
 # The reusable sample individuals are packaged, NOT compiled into the geneva library (DA1: libgemfony-geneva
 # ships zero concrete GGenome subclasses). Each MODE-both declaration builds an OBJECT library
 # <name>-obj (linked by the individual's compile-in consumers -- examples / tests / benchmarks) and a
-# runtime-loadable module lib<name>.so (loaded by the generic optimizer via --individual). One
-# GEM_REGISTER_ARCHIVABLE (in the individual's own .cpp) serves both; each module-only glue TU carries the
-# extern "C" manifest entry point.
+# runtime-loadable module lib<name>.so (loaded by the generic optimizer via --individual). The
+# individual's own registration for archives (GGenomeT, under its class_name) serves both; each
+# module-only glue TU carries the extern "C" manifest entry point.
 #! [modules-cmake-declare]
 GENEVA_DECLARE_INDIVIDUAL(GLineFitIndividual
 	MODE    both
@@ -111,6 +111,13 @@ GENEVA_DECLARE_INDIVIDUAL(GFunctionIndividual
 	SOURCES individuals/GFunctionIndividual.cpp
 	PLUGIN  individuals/GFunctionIndividualPlugin.cpp
 	CONFIG  ./config/GFunctionIndividual.json)
+
+# The modules of the loadable individuals are installed beside libgemfony-geneva, where
+# --individual finds them by their plain name (GOptimizationDescription.cpp), e.g.
+# "geneva-optimize --individual GExternalEvaluatorIndividual" (libs/geneva/apps): a problem whose
+# evaluation is an external program, without a compiler.
+INSTALL ( TARGETS GLineFitIndividual GNeuralNetworkIndividual GExternalEvaluatorIndividual
+	GFunctionIndividual DESTINATION ${INSTALL_PREFIX_LIBS} )
 
 # GMetaOptimizerIndividualT is the meta-optimization umbrella individual (example 10). It is a class template
 # whose default and only exported instantiation is GMetaOptimizerIndividualT<GFunctionIndividual>, so it needs

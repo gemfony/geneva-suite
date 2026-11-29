@@ -136,10 +136,10 @@
     "cp_ser_mode": {
         "comment": [
             "The format of checkpoint files:",
-            "binary (3) or JSON (4)"
+            "GEM_BINARY or GEM_JSON"
         ],
-        "default": 4,
-        "value": 4
+        "default": "GEM_JSON",
+        "value": "GEM_JSON"
     },
     "quality_termination": {
         "threshold": {
@@ -235,11 +235,12 @@
     },
     "update_rule": {
         "comment": [
-            "Specifies whether a linear (0) or classical (1)",
+            "Specifies whether a linear (SWARM_UPDATERULE_LINEAR) or classical",
+            "(SWARM_UPDATERULE_CLASSIC)",
             "update rule should be used"
         ],
-        "default": 1,
-        "value": 1
+        "default": "SWARM_UPDATERULE_CLASSIC",
+        "value": "SWARM_UPDATERULE_CLASSIC"
     },
     "random_fill_up": {
         "comment": [

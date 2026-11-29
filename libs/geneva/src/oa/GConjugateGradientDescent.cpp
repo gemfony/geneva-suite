@@ -964,14 +964,15 @@ void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBui
       << '\n'
       << "(in per mill of the value range); the line search then refines it";
 
-    gpb.registerFileParameter<int>(
+    gpb.registerFileParameter<gradientMethod>(
         "gradient_method",
-        static_cast<int>(gradientMethod::CONJUGATE_PR_PLUS),
-        [this](int gm) { this->setGradientMethod(static_cast<gradientMethod>(gm)); }
-    ) << "The search-direction rule: 0 = Polak-Ribiere+ conjugate gradient (the default),"
+        gradientMethod::CONJUGATE_PR_PLUS,
+        [this](gradientMethod gm) { this->setGradientMethod(gm); }
+    ) << "The search-direction rule: CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate gradient"
       << '\n'
-      << "1 = plain steepest descent (the former \"gd\"), 2 = Fletcher-Reeves," << '\n'
-      << "3 = Hestenes-Stiefel+, 4 = Dai-Yuan, 5 = L-BFGS (limited-memory quasi-Newton)";
+      << "(the default), STEEPEST_DESCENT = plain steepest descent (the former \"gd\")," << '\n'
+      << "CONJUGATE_FR = Fletcher-Reeves, CONJUGATE_HS = Hestenes-Stiefel+," << '\n'
+      << "CONJUGATE_DY = Dai-Yuan, LBFGS = L-BFGS (limited-memory quasi-Newton)";
 
     gpb.registerFileParameter<std::size_t>(
         "lbfgs_memory",
@@ -979,7 +980,7 @@ void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBui
         [this](std::size_t m) { this->setLBFGSMemory(m); }
     ) << "The L-BFGS history size m (number of (s, y) curvature pairs kept per starting"
       << '\n'
-      << "point); only used when gradient_method = 5. Larger m approximates the inverse" << '\n'
+      << "point); only used when gradient_method = LBFGS. Larger m approximates the inverse" << '\n'
       << "Hessian better at the cost of m*n storage and O(m*n) work per iteration";
 
     gpb.registerFileParameter<bool>(
@@ -991,15 +992,15 @@ void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBui
       << "instead of the default O(h) forward difference (one probe). More accurate," << '\n'
       << "but doubles the per-iteration evaluation cost";
 
-    gpb.registerFileParameter<int>(
+    gpb.registerFileParameter<errorEstimationMode>(
         "error_estimation",
-        static_cast<int>(errorEstimationMode::NONE),
-        [this](int em) { this->setErrorEstimation(static_cast<errorEstimationMode>(em)); }
+        errorEstimationMode::NONE,
+        [this](errorEstimationMode em) { this->setErrorEstimation(em); }
     ) << "MINUIT-style parameter-error estimate at convergence:"
       << '\n'
-      << "0 = none (default), 1 = diagonal (parabolic) errors," << '\n'
-      << "2 = full Hessian -> covariance (small dimension only)," << '\n'
-      << "3 = MINOS asymmetric (profiled) errors (small dimension only)";
+      << "NONE (default), DIAGONAL = diagonal (parabolic) errors," << '\n'
+      << "FULL = full Hessian -> covariance (small dimension only)," << '\n'
+      << "MINOS = asymmetric (profiled) errors (small dimension only)";
 
     gpb.registerFileParameter<double>(
         "error_definition",

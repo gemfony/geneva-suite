@@ -1,31 +1,31 @@
 # Example 18 — a runtime-loadable optimization problem (individual plugin)
 
 This example shows how to express an optimization problem as a **runtime-loadable plugin**, so Geneva can
-run a new problem **without being recompiled**. It has two artifacts:
-
-- **`libGLoadableParaboloid.so`** — the problem (an *n*-dimensional paraboloid), built as a shared object.
-- **`GGenericOptimizer`** — a generic optimizer with **no problem compiled in**; it loads a problem at
-  runtime via `--individual`.
+run a new problem **without being recompiled**. Its one artifact is **`libGLoadableParaboloid.so`** — the
+problem (an *n*-dimensional paraboloid), built as a shared object. It is run by **`geneva-optimize`**,
+Geneva's generic optimizer, installed into `<prefix>/bin` (in the build tree:
+`libs/geneva/apps/geneva-optimize/`), which has **no problem compiled in** and loads one at runtime via
+`--individual`.
 
 ## Run it
 
 ```bash
-# from this example's build directory (so ./config/GOptimizer.json is found):
-./GGenericOptimizer --individual ./libGLoadableParaboloid.so
+# from a working directory of your own (the configuration files are written to ./config there):
+geneva-optimize --individual /path/to/libGLoadableParaboloid.so
 ```
 
 You can also point at the plugin from the config file instead of the command line — set
 `individual_plugin_path` in `config/GOptimizer.json` (the `--individual` option overrides it).
 
-Because a Geneva server and client are the **same binary** launched with different options, a networked run
+Because a Geneva server and client are the **same program** launched with different options, a networked run
 just needs the same `.so` present on every node (already there on a shared HPC filesystem; staged next to
 the binary in the cloud):
 
 ```bash
 # server
-./GGenericOptimizer --individual ./libGLoadableParaboloid.so --consumer beast
+geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast
 # worker
-./GGenericOptimizer --individual ./libGLoadableParaboloid.so --consumer beast --client
+geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --client
 ```
 
 ## How to make your OWN loadable individual
@@ -57,8 +57,9 @@ the binary in the cloud):
    manifest: the **toolchain-compatibility fingerprint** (`GemCompat`) and the **module-ABI stamp**, both
    of which the loader validates before it touches anything else, plus one **individual contribution** whose
    factory is built with the given config file (auto-created with the individual's defaults if absent).
-   `GEM_REGISTER_ARCHIVABLE` registers the serialization tag so the individual can cross the wire and a
-   checkpoint — you write it yourself, exactly as for a compiled-in individual.
+   The individual registers itself for the wire and checkpoints under its `class_name` (it derives from
+   `GGenomeT`), as a compiled-in one does. The `GEM_REGISTER_ARCHIVABLE` line a module's glue may carry
+   registers the same tag; it is meant for modules only.
 
 3. **Package it** with `GENEVA_ADD_INDIVIDUAL_MODULE(<target> <glue.cpp>)` (see `CMakeLists.txt`; use
    `GENEVA_DECLARE_INDIVIDUAL(... MODE both ...)` instead when the same individual is also to be

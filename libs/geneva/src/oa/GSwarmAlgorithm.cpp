@@ -386,8 +386,9 @@ void GSwarmAlgorithm::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb)
         DEFAULTUPDATERULE // The default value
         ,
         [this](updateRule ur) { this->setUpdateRule(ur); }
-    ) << "Specifies whether a linear (0) or classical (1)"
+    ) << "Specifies whether a linear (SWARM_UPDATERULE_LINEAR) or classical"
       << '\n'
+      << "(SWARM_UPDATERULE_CLASSIC)" << '\n'
       << "update rule should be used";
 
     gpb.registerFileParameter<bool>(

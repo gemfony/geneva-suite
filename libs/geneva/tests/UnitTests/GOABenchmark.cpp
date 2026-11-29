@@ -52,9 +52,11 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "common/GCommonEnums.hpp"
+#include "common/GTemplateClassName.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
@@ -136,6 +138,9 @@ class BenchIndividual : public Genome::GGenomeT<BenchIndividual<N, FN>> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"BenchIndividual", N, FN>();
+
 public:
     BenchIndividual() {
         Genome::GGenomeBuilder b;

@@ -28,7 +28,7 @@
 ################################################################################
 
 # This example demonstrates the load-from-disk model: the optimization problem (GFMinIndividual) is a
-# runtime-loadable module, and it is optimized by the generic optimizer (example 18's GGenericOptimizer)
+# runtime-loadable module, and it is optimized by Geneva's generic optimizer geneva-optimize (libs/geneva/apps)
 # via --individual, rather than by a bespoke main. There is no example-specific executable -- "load a
 # problem, run an algorithm, print the best" is exactly what the generic optimizer already does. All
 # configuration (GOptimizer, the algorithm, the individual) is auto-created from code defaults on
@@ -43,10 +43,10 @@ GENEVA_DECLARE_INDIVIDUAL(GFMinIndividual
 	CONFIG  ./config/GFMinIndividual.json)
 
 # End-to-end test: the generic optimizer loads this problem module and optimizes it (configs auto-create in
-# the build directory). GGenericOptimizer is provided by example 18.
+# the build directory). geneva-optimize is built in libs/geneva/apps.
 ADD_TEST(
 	NAME GFunctionMinimizer
-	COMMAND $<TARGET_FILE:GGenericOptimizer> --individual $<TARGET_FILE:GFMinIndividual>
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GFMinIndividual>
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 )
 # Configs auto-create on the first run and the stall criterion halts it in well under a second.

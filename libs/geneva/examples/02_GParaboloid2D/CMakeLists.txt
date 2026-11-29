@@ -34,8 +34,8 @@
 #     model the Geneva manual introduces (subclass GGenome, override evaluate(), compile it in).
 #
 #   GParaboloid2D-module -- the individual built as a runtime-loadable module (libGParaboloid2D-module.so),
-#     optimized by the generic optimizer (example 18's GGenericOptimizer) via --individual, with no bespoke
-#     driver. Configuration is auto-created from code defaults on first run.
+#     optimized by Geneva's generic optimizer geneva-optimize (libs/geneva/apps) via --individual, with no
+#     bespoke driver. Configuration is auto-created from code defaults on first run.
 #
 # One source serves both: the individual supplies the Tier-2 factory hooks (Config / describeConfig /
 # buildGenome / buildAdaptionConfig) the module path needs while keeping its constructor and one-argument
@@ -75,7 +75,7 @@ GEM_TEST_SIZE(GParaboloid2D-fixed S)
 
 ADD_TEST(
 	NAME GParaboloid2D-module
-	COMMAND $<TARGET_FILE:GGenericOptimizer> --individual $<TARGET_FILE:GParaboloid2D-module>
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GParaboloid2D-module>
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 )
 SET_TESTS_PROPERTIES(GParaboloid2D-module PROPERTIES LABELS "geneva;example" TIMEOUT 120)

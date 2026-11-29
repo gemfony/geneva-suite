@@ -66,7 +66,6 @@
 // GFunctionIndividualFactory (= GIndividualFactory<...>) is a config object, not a
 // GCommonInterfaceT-hierarchy type (no gemfony_common_root_t) and is never serialized through a
 // hierarchy-root pointer, so it takes no GArchive polymorphic registration.
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GFunctionIndividual)     // NOLINT
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GDoubleSumConstraint)    // NOLINT
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GDoubleSumGapConstraint) // NOLINT
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GSphereConstraint)       // NOLINT
@@ -534,8 +533,9 @@ void GFunctionIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Confi
     comment +=
         "Selects the flat-genome structure, along two axes -- bounded-vs-unbounded and "
         "shared-vs-per-"
-        "parameter adaptor group;(0) unbounded, one shared group;(1) bounded, one shared group;(2) "
-        "unbounded, one group per parameter;(3) bounded, one group per parameter;";
+        "parameter adaptor group;UNBOUNDED_SHARED: unbounded, one shared group;BOUNDED_SHARED: "
+        "bounded, one shared group;UNBOUNDED_PER_PARAMETER: unbounded, one group per "
+        "parameter;BOUNDED_PER_PARAMETER: bounded, one group per parameter;";
     gpb.registerFileParameter<parameterType>(
         "parameter_type",
         c.p_t,
@@ -546,7 +546,7 @@ void GFunctionIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Confi
 
     comment = "";
     comment +=
-        "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by integer ID;";
+        "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by its name;";
     gpb.registerFileParameter<solverFunction>(
         "demo_function",
         c.demo_function,

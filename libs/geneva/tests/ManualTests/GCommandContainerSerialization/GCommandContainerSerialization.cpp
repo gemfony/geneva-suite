@@ -104,7 +104,7 @@ int main(int argc, char **argv) {
         "serializationMode,s",
         serMod,
         DEFEXAMPLESERMOD,
-        "The serialization mode: " + Gem::Common::serializationModeChoices()
+        "The serialization mode"
     );
 
     // Add an option to print the last (raw and de-de-serialized) work item as JSON

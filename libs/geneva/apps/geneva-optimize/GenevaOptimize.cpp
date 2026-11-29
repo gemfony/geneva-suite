@@ -29,16 +29,21 @@
 
 /**
  * @file
- * @brief A GENERIC optimizer that has NO optimization problem compiled in.
+ * @brief geneva-optimize: Geneva's generic optimizer, installed into bin/.
  *
- * The problem (individual) is supplied at RUNTIME by an individual plugin, selected with
- * @c --individual /path/to/lib<Problem>.so (or the @c individual_plugin_path config-file key). This one
- * binary can therefore optimise ANY loadable problem without recompiling Geneva. Server and client are the
- * same binary launched with different options, so both load the same plugin the same way.
+ * No optimization problem is compiled in. The problem comes from a module named with
+ * @c --individual (or the @c individual_plugin_path key of ./config/GOptimizer.json): the path of a
+ * user's module, or the plain name of one shipped with Geneva. The shipped
+ * @c GExternalEvaluatorIndividual hands every evaluation to an external program named in
+ * ./config/GExternalEvaluatorIndividual.json, so a problem can be optimized without a compiler.
+ * Algorithms (@c -a), consumers (@c -c), further modules (@c --module) and every option of the
+ * algorithms are those of any Geneva program (@c --help lists them). Server and client are the same
+ * program started with different options; both load the same module.
  *
  * Run it, e.g.:
  * @code
- *   ./GGenericOptimizer --individual ./libGLoadableParaboloid.so
+ *   geneva-optimize --individual ./libMyProblem.so -a ea
+ *   geneva-optimize --individual GExternalEvaluatorIndividual -a ea,nm
  * @endcode
  */
 
@@ -49,51 +54,43 @@
 // Geneva headers
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/genome/GGenomeFactory.hpp"
 
 using namespace Gem::Geneva;
 
 int main(int argc, char **argv) {
-    // courtier's launcher parses the config file + command line and, if --individual (or the config key)
-    // was given, loads the individual plugin in every process -- before any population is built or, on
-    // a client, any work item is deserialized. No problem-specific code is compiled into this program.
+    // courtier's launcher parses the configuration file and the command line and loads the module
+    // named by --individual in every process, before a population is built or, on a client, an
+    // item is deserialized.
     return runOptimization(
         argc,
         argv,
-        {.produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
-            //---------------------------------------------------------------------------
-            // The optimization problem came from the loaded plugin (or, if you compiled one in, from
-            // registerContentCreator()). The adapting algorithms (EA / SA) take its OA-owned adaption
-            // config from the factory by themselves -- the program never needs to know the concrete
-            // problem type.
+        {.produce = [](GOptimizer &go, const GOptimizationDescription &) -> int {
             if(not go.getContentCreator()) {
-                std::cerr
-                    << "No optimization problem is available. Load one with --individual <path>.so"
-                    << " (or the individual_plugin_path config-file key)." << '\n';
+                std::cerr << "No optimization problem is available. Name one with --individual "
+                             "<path to a module>.so or --individual <name of a shipped module> (or "
+                             "the individual_plugin_path key of ./config/GOptimizer.json)."
+                          << '\n';
                 return 1;
             }
 
-            // "ea" is the default algorithm anyway; state it explicitly for clarity.
+            // The algorithm when -a names none
             go.registerDefaultAlgorithm("ea");
 
-            //---------------------------------------------------------------------------
-            // Optimize and report. The best individual is read back through the flat-genome base, so this program
-            // stays problem-agnostic.
+            // The best individual is read through the genome's base class, so the program does not
+            // know the problem's type.
             auto best = go.optimize().getBestGlobalIndividual<Genome::GGenome>();
             const auto [raw, transformed] = best->getFitnessTuple();
 
-            auto const v = best->parameterValues<double>();
-
             std::cout << "Best result found (raw fitness = " << raw << "):" << '\n';
-            // A multi-criterion problem stores one raw result per evaluation criterion; the single "raw fitness"
-            // above is only the main one. Surface every criterion so the multi-objective result is visible (for a
-            // Pareto-sorted run the reported individual is one member of the non-dominated front).
+            // A problem with several criteria stores one raw result per criterion; the raw fitness
+            // above is the first. (For a Pareto-sorted run the individual is one member of the
+            // non-dominated front.)
             if(const std::size_t n_criteria = best->getNStoredResults(); n_criteria > 1) {
                 for(std::size_t c = 0; c < n_criteria; ++c) {
                     std::cout << "  raw fitness[" << c << "] = " << best->raw_fitness(c) << '\n';
                 }
             }
-            for(auto const &[i, x] : std::views::enumerate(v)) {
+            for(auto const &[i, x] : std::views::enumerate(best->parameterValues<double>())) {
                 std::cout << "  x[" << i << "] = " << x << '\n';
             }
             return 0;

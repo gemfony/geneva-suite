@@ -147,7 +147,7 @@ bool parseCommandLine(
         "serializationMode",
         serMode,
         DEFAULTSERMODE,
-        "Specifies the serialization: " + Gem::Common::serializationModeChoices()
+        "Specifies the serialization"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
@@ -210,8 +210,7 @@ bool parseCommandLine(
         "smode",
         smode,
         DEFAULTEAAPPSORTINGMODE,
-        "Determines whether sorting is done in MUPLUSNU_SINGLEEVAL (0), MUCOMMANU_SINGLEEVAL (1) "
-        "or MUNU1PRETAIN (2) mode"
+        "The sorting mode of the evolutionary algorithm"
     );
 
     // Parse the command line and leave if the help flag was given. The parser

@@ -314,6 +314,8 @@ private:
     void fillPopulationFromContentCreator();
     /** @brief fillPopulationFromContentCreator() loop: push default-population-size individuals from the creator. */
     void createIndividualsFromContentCreator();
+    /** @brief Throws if the class of the first individual is not registered for checkpoints and the network. */
+    void checkIndividualRegistered() const;
     /**
      * @brief Runs the registered algorithms in sequence, threading the individuals between them.
      */

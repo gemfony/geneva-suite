@@ -136,10 +136,10 @@
     "cp_ser_mode": {
         "comment": [
             "The format of checkpoint files:",
-            "binary (3) or JSON (4)"
+            "GEM_BINARY or GEM_JSON"
         ],
-        "default": 4,
-        "value": 4
+        "default": "GEM_JSON",
+        "value": "GEM_JSON"
     },
     "quality_termination": {
         "threshold": {
@@ -209,12 +209,12 @@
     "recombination_method": {
         "comment": [
             "The recombination method. Options",
-            "0: default",
-            "1: random selection from available parents",
-            "2: selection according to the parent's value"
+            "DEFAULTDUPLICATIONSCHEME: the default",
+            "RANDOMDUPLICATIONSCHEME: random selection from available parents",
+            "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
         ],
-        "default": 0,
-        "value": 0
+        "default": "DEFAULTDUPLICATIONSCHEME",
+        "value": "DEFAULTDUPLICATIONSCHEME"
     },
     "population_growth": {
         "growth_rate": {

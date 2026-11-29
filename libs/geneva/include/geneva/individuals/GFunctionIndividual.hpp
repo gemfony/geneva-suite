@@ -279,6 +279,16 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::solverFunc
     numeric_enum_range<
         Gem::Geneva::Individuals::solverFunction::PARABOLA,
         Gem::Geneva::Individuals::solverFunction::ZAKHAROV>();
+/** @brief The names of the genome structures, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::Individuals::parameterType> =
+    std::to_array<std::pair<Gem::Geneva::Individuals::parameterType, std::string_view>>(
+        {{Gem::Geneva::Individuals::parameterType::UNBOUNDED_SHARED, "UNBOUNDED_SHARED"},
+         {Gem::Geneva::Individuals::parameterType::BOUNDED_SHARED, "BOUNDED_SHARED"},
+         {Gem::Geneva::Individuals::parameterType::UNBOUNDED_PER_PARAMETER,
+          "UNBOUNDED_PER_PARAMETER"},
+         {Gem::Geneva::Individuals::parameterType::BOUNDED_PER_PARAMETER, "BOUNDED_PER_PARAMETER"}}
+    );
 /** @brief The names of the demo functions: their identifiers, as a benchmark configuration names
  *  them (see enum_names_v in GCommonEnums.hpp; the labels of a report come from
  *  GFunctionIndividual::getStringRepresentation()) */

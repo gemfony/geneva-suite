@@ -90,7 +90,8 @@ public:
     void addEarlyOptions(Gem::Common::GParserBuilder &gpb) override;
     /** @brief Individuals, optimization algorithms and GPU marshallers @return The handlers */
     std::vector<Gem::Common::GContributionHandler> moduleHandlers() override;
-    /** @brief The module of the individual, if one is named @return Its path, or nothing */
+    /** @brief The module of the individual, if one is named (a plain name: one shipped with Geneva)
+     *  @return Its path, or nothing */
     std::vector<std::filesystem::path> modulesToLoad() override;
     /** @brief Geneva's consumer modules @return consumerModules() */
     [[nodiscard]] std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override;

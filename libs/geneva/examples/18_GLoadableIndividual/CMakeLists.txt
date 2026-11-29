@@ -27,45 +27,26 @@
 #
 ################################################################################
 
-# This example has TWO artifacts: a runtime-loadable individual (the problem, built as a shared object)
-# and a GENERIC optimizer that loads it via --individual and has no problem compiled in.
+# This example builds a runtime-loadable individual (the problem, as a shared object), which Geneva's
+# installed generic optimizer, geneva-optimize (libs/geneva/apps), loads via --individual.
 
-SET(LIBRARIES_TO_LINK
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-# (1) The loadable individual plugin -> libGLoadableParaboloid.so. It carries the problem code + its
+# The loadable individual plugin -> libGLoadableParaboloid.so. It carries the problem code + its
 # archive-tag registration + the plugin entry points. GENEVA_ADD_INDIVIDUAL_MODULE builds it as a shared MODULE
 # that links none of the Geneva libraries (it resolves their symbols from the HOST PROCESS at load time via
 # RTLD_GLOBAL, needing only their headers) -- the reusable recipe every modularised individual now shares.
 GENEVA_ADD_INDIVIDUAL_MODULE(GLoadableParaboloid GLoadableParaboloidPlugin.cpp)
 
-# (2) The generic optimizer -> loads a problem at runtime. ENABLE_EXPORTS so a plugin loaded RTLD_GLOBAL
-# resolves against one symbol namespace (single archive registry + single Geneva singletons).
-ADD_EXECUTABLE(GGenericOptimizer GGenericOptimizer.cpp)
-SET_TARGET_PROPERTIES(GGenericOptimizer PROPERTIES ENABLE_EXPORTS TRUE)
-TARGET_LINK_LIBRARIES(GGenericOptimizer ${LIBRARIES_TO_LINK})
-
-# Materialize the configuration from code defaults at build time. This plugin loader only knows its full
-# configuration once an individual is loaded, so materialize with the just-built plugin (and depend on it so
-# it exists first).
-ADD_DEPENDENCIES(GGenericOptimizer GLoadableParaboloid)
-GEM_MATERIALIZE_CONFIGS(GGenericOptimizer
-	${INSTALL_PREFIX_DATA}/examples/GLoadableIndividual/config
-	--individual $<TARGET_FILE:GLoadableParaboloid>)
-
-# Module-ABI smoke test: the generic optimizer dlopen()s the just-built individual plugin through the real
+# Module-ABI smoke test: geneva-optimize dlopen()s the just-built individual plugin through the real
 # loader path and optimizes it. This is also the empirical check that the plugin and process share ONE set of
 # singletons / one serialization registry.
 #
 # This trio (examples 18, 20 and 21) is the ONLY automated coverage of the loadable-module ABI, and every
-# change to that ABI must be gated on it. The run uses the materialized default configuration and finishes
-# in well under a second (the stall criterion halts it after a few dozen iterations), so it costs the suite
-# nothing (Inv 22).
+# change to that ABI must be gated on it. The configuration files are written with their defaults on the
+# first run, and the stall criterion halts it after a few dozen iterations in well under a second, so it
+# costs the suite nothing (Inv 22).
 ADD_TEST(
 	NAME GLoadableIndividual
-	COMMAND GGenericOptimizer --individual $<TARGET_FILE:GLoadableParaboloid>
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GLoadableParaboloid>
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 )
 # A dlopen smoke test that hangs (rather than fails) would otherwise stall the gate for CTest's 25-minute
@@ -84,7 +65,7 @@ IF(GEM_USE_CUDA_RNG_ENABLED)
 	ADD_TEST(
 		NAME GCudaRngShutdownNoise
 		COMMAND ${CMAKE_COMMAND}
-			-DBIN=$<TARGET_FILE:GGenericOptimizer>
+			-DBIN=$<TARGET_FILE:geneva-optimize>
 			-DPLUGIN=$<TARGET_FILE:GLoadableParaboloid>
 			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
 			-DRUNS=20
@@ -94,5 +75,5 @@ IF(GEM_USE_CUDA_RNG_ENABLED)
 	GEM_TEST_SIZE(GCudaRngShutdownNoise M)
 ENDIF()
 
-INSTALL(TARGETS GGenericOptimizer GLoadableParaboloid
+INSTALL(TARGETS GLoadableParaboloid
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GLoadableIndividual)

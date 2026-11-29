@@ -107,12 +107,12 @@ IF(NOT GENEVA_INDIVIDUAL_MODULE_INCLUDED)
 	#
 	# The packaging declaration for a Geneva optimization individual. It encodes the maintainer's DA1b model:
 	# the SAME individual source can be packaged two ways at once, and the author states the intent at the
-	# definition site. It ONLY packages -- it never modifies or generates any C++ (serialization export stays
-	# the author's hand-written GEM_REGISTER_ARCHIVABLE, one per serialized type, in the individual's own cpp).
+	# definition site. It ONLY packages -- it never modifies or generates any C++ (an individual derived from
+	# GGenomeT registers itself for archives under its class_name).
 	#
 	#   MODE compile  -> an OBJECT library <name>-obj built from SOURCES. A binary that COMPILES the individual
-	#                    in links this target, so the individual's GEM_REGISTER_ARCHIVABLE static
-	#                    initializers (archive-tag registration) are pulled in and never stripped.
+	#                    in links this target, so the individual's static initializers (its archive-tag
+	#                    registration) are pulled in and never stripped.
 	#   MODE load     -> a shared MODULE lib<name>.so built from SOURCES + the PLUGIN glue TU. It links NONE of
 	#                    the Geneva libraries (their symbols resolve from the host process at load via
 	#                    RTLD_GLOBAL; only their headers are needed) and is loaded at runtime via --individual.

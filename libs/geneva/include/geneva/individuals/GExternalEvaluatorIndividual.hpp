@@ -120,9 +120,10 @@ constexpr std::uint32_t GEEI_DEF_EVALUATIONTIMELIMIT = 0;
  * are placed before them, split at whitespace into separate arguments; quotes in them are not
  * interpreted. A program that needs shell syntax is called through a script.
  *
- * The parameter / result / setup files exchanged with the external program are JSON documents
- * (see the shipped evaluator.py reference implementation for the schema). Hence the external
- * program needs to read and write this JSON format. Each --setup, --evaluate and --archive
+ * The parameter / result / setup files exchanged with the external program are JSON documents,
+ * described in docs/external-program.md. Installed as the module libGExternalEvaluatorIndividual.so,
+ * the individual is run without a program of one's own by
+ * "geneva-optimize --individual GExternalEvaluatorIndividual". Each --setup, --evaluate and --archive
  * exchanges its files in a run directory of its own, created in the working directory and removed
  * afterwards (Gem::Common::runWithFileExchange); the file names passed to the program are absolute.
  * The program itself runs in the caller's working directory. An evaluation that takes longer than

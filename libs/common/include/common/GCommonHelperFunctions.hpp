@@ -45,6 +45,7 @@
 #include <iomanip>
 #include <iostream>
 #include <mutex>
+#include <optional>
 #include <source_location>
 #include <sstream>
 #include <string>
@@ -195,6 +196,21 @@ constexpr std::string_view serializationModeToString(serializationMode s) noexce
  * @brief Trims leading and trailing whitespace (spaces, tabs, CR, LF) from a string.
  */
 std::string trimWhitespace(std::string_view s);
+
+/******************************************************************************/
+/**
+ * @brief The number of typing errors between two words: insertions, deletions, substitutions and
+ * swaps of two neighbouring characters (the optimal string alignment distance).
+ */
+[[nodiscard]] std::size_t editDistance(std::string_view first, std::string_view second);
+
+/******************************************************************************/
+/**
+ * @brief The name closest to a word that is none of them (see editDistance()), for a message such
+ * as "did you mean ...?"; nothing if no name is close.
+ */
+[[nodiscard]] std::optional<std::string>
+nearestName(std::string_view word, std::vector<std::string> const &names);
 
 /******************************************************************************/
 /**

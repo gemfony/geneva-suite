@@ -38,11 +38,8 @@
 
 // Geneva header files go here
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 #include "GParaboloidPart.hpp"
-
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::GParaboloidGroupIndividual) // NOLINT
 
 namespace Gem::Geneva {
 

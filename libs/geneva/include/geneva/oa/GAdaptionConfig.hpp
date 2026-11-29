@@ -111,6 +111,17 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::OptimizationAlgorithms:
     numeric_enum_range<
         Gem::Geneva::OptimizationAlgorithms::stepControl::SELF_ADAPT,
         Gem::Geneva::OptimizationAlgorithms::stepControl::CSA>();
+
+/** @brief The names of the step-size controls, as a configuration file holds them (see
+ *  enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::stepControl> =
+    std::to_array<std::pair<Gem::Geneva::OptimizationAlgorithms::stepControl, std::string_view>>(
+        {{Gem::Geneva::OptimizationAlgorithms::stepControl::SELF_ADAPT, "SELF_ADAPT"},
+         {Gem::Geneva::OptimizationAlgorithms::stepControl::SELF_ADAPT_SCALED, "SELF_ADAPT_SCALED"},
+         {Gem::Geneva::OptimizationAlgorithms::stepControl::ONE_FIFTH, "ONE_FIFTH"},
+         {Gem::Geneva::OptimizationAlgorithms::stepControl::CSA, "CSA"}}
+    );
 } /* namespace Gem::Common */
 namespace Gem::Geneva::OptimizationAlgorithms {
 

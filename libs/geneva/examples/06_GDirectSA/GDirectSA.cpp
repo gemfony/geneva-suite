@@ -145,7 +145,7 @@ bool parseCommandLine(
         "serializationMode",
         serMode,
         DEFAULTSERMODE,
-        "Specifies the serialization: " + Gem::Common::serializationModeChoices()
+        "Specifies the serialization"
     );
 
     gpb.registerCLParameter<std::uint16_t>(

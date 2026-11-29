@@ -41,11 +41,8 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 #include "GSumOfSquares.hpp"
-
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::SubClientOverhead::GSleepGroupIndividual) // NOLINT
 
 namespace Gem::Geneva::SubClientOverhead {
 

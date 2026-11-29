@@ -125,7 +125,7 @@ bool parseCommandLine(
         "consumerType",
         cType,
         DEFAULTCONSUMERTYPE,
-        "The type of consumer to use: 0 (serial), 1 (multithreaded) or 2 (networked)"
+        "The type of consumer to use"
     );
 
     gpb.registerCLParameter<bool>(
@@ -147,7 +147,7 @@ bool parseCommandLine(
         "serializationMode",
         serMode,
         DEFAULTSERMODE,
-        "Specifies the serialization: " + Gem::Common::serializationModeChoices()
+        "Specifies the serialization"
     );
 
     gpb.registerCLParameter<std::size_t>(
@@ -196,7 +196,7 @@ bool parseCommandLine(
         "updateRule",
         ur,
         DEFAULTUPDATERULE,
-        "Use linear (0) or classical (1) update rule"
+        "The update rule of the swarm"
     );
 
     gpb.registerCLParameter<bool>(

@@ -283,7 +283,10 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	ENDIF ()
 
 	################################################################################
-	# Set the installation locations
+	# Set the installation locations. Programs for users (libs/geneva/apps) go to
+	# CMAKE_INSTALL_BINDIR, <prefix>/bin by default, in either layout below.
+
+	INCLUDE(GNUInstallDirs)
 
 	IF (INSTALL_PREFIX_INCLUDES AND INSTALL_PREFIX_LIBS
 			AND INSTALL_PREFIX_DOCS AND INSTALL_PREFIX_DATA)

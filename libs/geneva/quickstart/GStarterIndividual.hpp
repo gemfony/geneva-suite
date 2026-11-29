@@ -82,6 +82,13 @@ template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::targetFunction> = numeric_enum_range<
     Gem::Geneva::targetFunction::PARABOLA,
     Gem::Geneva::targetFunction::NOISYPARABOLA>();
+/** @brief The names of the target functions, as the configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::targetFunction> =
+    std::to_array<std::pair<Gem::Geneva::targetFunction, std::string_view>>(
+        {{Gem::Geneva::targetFunction::PARABOLA, "PARABOLA"},
+         {Gem::Geneva::targetFunction::NOISYPARABOLA, "NOISYPARABOLA"}}
+    );
 } /* namespace Gem::Common */
 namespace Gem {
 namespace Geneva {

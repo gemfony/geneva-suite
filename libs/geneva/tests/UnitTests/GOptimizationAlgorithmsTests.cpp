@@ -66,10 +66,13 @@
 #include <utility>
 #include <vector>
 
+#include <boost/json/parse.hpp>
+
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/GTemplateClassName.hpp"
 #include "common/record/GRecorder.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -123,6 +126,9 @@ class SphereOA : public Genome::GGenomeT<SphereOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    /** @brief Its own name: GOptimizer runs it, so it is registered for checkpoints and the network */
+    static constexpr std::string_view class_name = "SphereOA";
+
 public:
     SphereOA() {
         Genome::GGenomeBuilder b;
@@ -152,6 +158,25 @@ protected:
 
 /******************************************************************************/
 /**
+ * SphereOA as a class of its own that is not registered for checkpoints and the network: it derives
+ * from SphereOA, not from GGenomeT, and has no registration line.
+ */
+class UnregisteredSphereOA final
+  : public Gem::Common::GReflectiveInterfaceT<UnregisteredSphereOA, SphereOA> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    /** @brief No members of its own @return An empty tuple */
+    template <typename self_type>
+    auto localMembers_(this self_type & /* self */) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "UnregisteredSphereOA";
+};
+
+/******************************************************************************/
+/**
  * A WIDE-bounds flat sphere individual: N_DIM constrained doubles in [-25, 25), started at 3.0. Used
  * for the gradient method: CONSTRAINED (not unbounded) because conjugate gradient descent scales its
  * finite-difference step by the parameter RANGE (finite_step * (upper-lower)) -- an unbounded
@@ -164,6 +189,8 @@ class SphereWideOA : public Genome::GGenomeT<SphereWideOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "SphereWideOA";
+
 public:
     SphereWideOA() {
         Genome::GGenomeBuilder b;
@@ -192,6 +219,8 @@ class BiGaussSphereOA : public Genome::GGenomeT<BiGaussSphereOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "BiGaussSphereOA";
+
 public:
     BiGaussSphereOA() {
         Genome::GGenomeBuilder b;
@@ -234,6 +263,8 @@ class IntSphereOA : public Genome::GGenomeT<IntSphereOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "IntSphereOA";
+
 public:
     IntSphereOA() {
         Genome::GGenomeBuilder b;
@@ -272,6 +303,8 @@ class OneMaxOA : public Genome::GGenomeT<OneMaxOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "OneMaxOA";
+
 public:
     OneMaxOA() {
         Genome::GGenomeBuilder b;
@@ -310,6 +343,8 @@ class FrozenOA : public Genome::GGenomeT<FrozenOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "FrozenOA";
+
 public:
     FrozenOA() {
         Genome::GGenomeBuilder b;
@@ -348,6 +383,8 @@ class ScanIntProbe : public Genome::GGenomeT<ScanIntProbe> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanIntProbe";
+
 public:
     ScanIntProbe() {
         Genome::GGenomeBuilder b;
@@ -371,6 +408,8 @@ protected:
 class ScanBoolProbe : public Genome::GGenomeT<ScanBoolProbe> {
 public:
     using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanBoolProbe";
+
 public:
     ScanBoolProbe() {
         Genome::GGenomeBuilder b;
@@ -394,6 +433,8 @@ protected:
 class ScanBoolDoubleProbe : public Genome::GGenomeT<ScanBoolDoubleProbe> {
 public:
     using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanBoolDoubleProbe";
+
 public:
     ScanBoolDoubleProbe() {
         Genome::GGenomeBuilder b;
@@ -420,6 +461,8 @@ class ScanPairProbe : public Genome::GGenomeT<ScanPairProbe> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanPairProbe";
+
 public:
     ScanPairProbe() {
         Genome::GGenomeBuilder b;
@@ -449,6 +492,8 @@ class Sphere1D : public Genome::GGenomeT<Sphere1D> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "Sphere1D";
+
 public:
     Sphere1D() {
         Genome::GGenomeBuilder b;
@@ -471,6 +516,8 @@ class InvertedBoundsOA : public Genome::GGenomeT<InvertedBoundsOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "InvertedBoundsOA";
+
 public:
     InvertedBoundsOA() {
         Genome::GGenomeBuilder b;
@@ -497,6 +544,8 @@ class MixedOA : public Genome::GGenomeT<MixedOA> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "MixedOA";
+
 public:
     MixedOA() {
         Genome::GGenomeBuilder b;
@@ -526,6 +575,7 @@ protected:
 class AllChannelsOA : public Genome::GGenomeT<AllChannelsOA> {
 public:
     using genome_only = void;
+    static constexpr std::string_view class_name = "AllChannelsOA";
 
     AllChannelsOA() {
         Genome::GGenomeBuilder b;
@@ -770,7 +820,7 @@ TEST_CASE(
 
 /******************************************************************************/
 
-// A problem class without GEM_REGISTER_ARCHIVABLE ran locally and failed at the first checkpoint, after
+// A problem class without a registration for archives ran locally and failed at the first checkpoint, after
 // its first iteration, with a message that named the identity-only macro and a mangled type (U166
 // D4). A run that writes checkpoints now refuses it at its start, before anything is evaluated or
 // written, and the message names the macro and the class.
@@ -783,7 +833,7 @@ TEST_CASE(
     fs::remove_all(cp_dir);
 
     OA::GEvolutionaryAlgorithm ea;
-    ea.push_back(SphereOA().clone()); // SphereOA is not registered for archives
+    ea.push_back(UnregisteredSphereOA().clone()); // not registered for archives
     ea.setPopulationSizes(6, 2);
     ea.setMaxIteration(2);
     ea.setReportIteration(0);
@@ -793,7 +843,7 @@ TEST_CASE(
     CHECK_THROWS_WITH(
         ea.optimize(),
         Catch::Matchers::ContainsSubstring("GEM_REGISTER_ARCHIVABLE") &&
-            Catch::Matchers::ContainsSubstring("SphereOA")
+            Catch::Matchers::ContainsSubstring("UnregisteredSphereOA")
     );
     CHECK(not fs::exists(cp_dir)); // refused before the first checkpoint
     CHECK(ea.getIteration() == 0);
@@ -3121,6 +3171,9 @@ class HighDimSphere : public Genome::GGenomeT<HighDimSphere<N>> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"HighDimSphereOA", N>();
+
 public:
     HighDimSphere() {
         Genome::GGenomeBuilder b;
@@ -3166,6 +3219,8 @@ class BiObjective : public Genome::GGenomeT<BiObjective> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "BiObjective";
+
 public:
     BiObjective() {
         Genome::GGenomeBuilder b;
@@ -4121,4 +4176,45 @@ TEST_CASE("the command line sets an algorithm's limit on evaluations", "[oa][fac
     CHECK(factory.maxEvaluationsCLSet());
     CHECK(factory.get()->getMaxEvaluations() == 777);
     std::filesystem::remove_all(dir);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "A configuration file refuses step_control and gradient_method and error_estimation "
+    "outside their enumerations",
+    "[oa][config]"
+) {
+    // These three were read as plain integers and cast to their enumerations unchecked, so that
+    // "gradient_method": 7 selected a search direction that does not exist
+    auto load = [](auto &algorithm, std::string const &text) {
+        Gem::Common::GParserBuilder gpb;
+        algorithm.addConfigurationOptions(gpb);
+        gpb.loadFromDocument(boost::json::parse(text));
+    };
+    OA::GConjugateGradientDescent cgd;
+    CHECK_THROWS_WITH(
+        load(cgd, R"({ "gradient_method": { "value": 7 } })"),
+        Catch::Matchers::ContainsSubstring(R"("gradient_method")")
+    );
+    CHECK_THROWS_WITH(
+        load(cgd, R"({ "error_estimation": { "value": 9 } })"),
+        Catch::Matchers::ContainsSubstring(R"("error_estimation")")
+    );
+    OA::GEvolutionaryAlgorithm ea;
+    CHECK_THROWS_WITH(
+        load(ea, R"({ "step_control": { "value": 9 } })"),
+        Catch::Matchers::ContainsSubstring(R"("step_control")")
+    );
+
+    load(
+        cgd,
+        R"({ "gradient_method": { "value": "LBFGS" }, "error_estimation": { "value": "FULL" } })"
+    );
+    CHECK(cgd.getGradientMethod() == OA::gradientMethod::LBFGS);
+    CHECK(cgd.getErrorEstimation() == OA::errorEstimationMode::FULL);
+    load(ea, R"({ "step_control": { "value": "CSA" } })");
+    CHECK(ea.getStepControl() == OA::stepControl::CSA);
+    load(ea, R"({ "step_control": { "value": 0 } })"); // a number, as earlier files hold it
+    CHECK(ea.getStepControl() == OA::stepControl::SELF_ADAPT);
 }
