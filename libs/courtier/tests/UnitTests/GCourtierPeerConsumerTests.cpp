@@ -374,8 +374,11 @@ TEST_CASE(
             CHECK(shell.connectedClients() == std::optional<std::size_t>{0});
 
             speaking->connect(connector, clients.executor());
-            REQUIRE(eventually([&] { return shell.connectedClients() == 1U; }));
-            CHECK(shell.getNActiveSessions() == 2);
+            // A session signs on after it has started its peer, so its client may have spoken
+            // before the session counts: both counts are waited for
+            REQUIRE(eventually([&] {
+                return shell.connectedClients() == 1U && shell.getNActiveSessions() == 2;
+            }));
 
             speaking->abort(); // its connection ends; the server's end hears its close
             REQUIRE(eventually([&] { return shell.connectedClients() == 0U; }));
