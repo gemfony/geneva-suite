@@ -43,6 +43,7 @@
 
 #define HAP_NEON_BACKEND 1
 
+#include <bit>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -116,7 +117,7 @@ int main() {
     e3.generate(big.data(), big.size());
     u64 ones = 0;
     for(u64 v : big)
-        ones += (u64)__builtin_popcountll((unsigned long long)v);
+        ones += (u64)std::popcount(v);
     double frac = (double)ones / ((double)big.size() * 64.0);
     if(frac < 0.49 || frac > 0.51) {
         std::printf("FAIL monobit: bit fraction %.5f\n", frac);
