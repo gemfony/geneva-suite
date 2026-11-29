@@ -165,7 +165,7 @@ public:
         return reg(
             tag,
             std::type_index(typeid(derived_type)),
-            +[]() -> std::unique_ptr<root_type> { return std::make_unique<derived_type>(); }
+            +[] -> std::unique_ptr<root_type> { return std::make_unique<derived_type>(); }
         );
     }
 
@@ -190,7 +190,7 @@ public:
         auto &tag_to_entry = instance().tag_to_entry_;
         auto &type_to_tag = instance().type_to_tag_;
 
-        if(auto it = tag_to_entry.find(key); it != tag_to_entry.end()) {
+        if(const auto it = tag_to_entry.find(key); it != tag_to_entry.end()) {
             if(it->second.type == ti) {
                 return false; // identical (type, tag) -- idempotent
             }
@@ -202,7 +202,7 @@ public:
                                       << '\n'
             );
         }
-        if(auto rit = type_to_tag.find(ti); rit != type_to_tag.end()) {
+        if(const auto rit = type_to_tag.find(ti); rit != type_to_tag.end()) {
             throw weft_exception(
                 weft_error_streamer()
                 << "In GPolymorphicRegistry::reg(): the type being registered under tag \"" << key
@@ -210,7 +210,7 @@ public:
                 << "\". A type must have exactly one stable wire tag." << '\n'
             );
         }
-        tag_to_entry.emplace(std::move(key), entry_t{factory, ti});
+        tag_to_entry.emplace(std::move(key), Entry{.factory = factory, .type = ti});
         type_to_tag.emplace(ti, std::string{tag});
         return true;
     }
@@ -223,10 +223,10 @@ public:
      * @throws weft_exception if no type is registered under @p tag.
      */
     static std::unique_ptr<root_type> create(std::string_view tag) {
-        std::string key{tag};
+        const std::string key{tag};
         const std::scoped_lock lock{instance().mutex_};
         auto &tag_to_entry = instance().tag_to_entry_;
-        auto it = tag_to_entry.find(key);
+        const auto it = tag_to_entry.find(key);
         if(it == tag_to_entry.end()) {
             throw weft_exception(
                 weft_error_streamer()
@@ -248,10 +248,10 @@ public:
      * @throws weft_exception if the dynamic type of @p obj was never registered.
      */
     static std::string tagOf(const root_type &obj) {
-        std::type_index ti{typeid(obj)};
+        const std::type_index ti{typeid(obj)};
         const std::scoped_lock lock{instance().mutex_};
         auto &type_to_tag = instance().type_to_tag_;
-        auto it = type_to_tag.find(ti);
+        const auto it = type_to_tag.find(ti);
         if(it == type_to_tag.end()) {
             throw weft_exception(
                 weft_error_streamer()
@@ -295,13 +295,15 @@ public:
         for(const auto &kv : instance().tag_to_entry_) {
             out.push_back(kv.first);
         }
-        std::sort(out.begin(), out.end());
+        std::ranges::sort(out);
         return out;
     }
 
 private:
     /** @brief The value stored per tag: the factory plus the concrete type it builds. */
-    struct entry_t {
+    // std::type_index has no default state: an Entry is only built with both fields given.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
+    struct Entry {
         factory_t factory;
         std::type_index type;
     };
@@ -318,7 +320,7 @@ private:
      */
     static GPolymorphicRegistry &instance() {
         // NOLINTNEXTLINE(readability-identifier-naming) -- changed behind a const pointer: a variable
-        static GPolymorphicRegistry *const inst = new GPolymorphicRegistry();
+        static auto *const inst = new GPolymorphicRegistry();
         return *inst;
     }
 
@@ -327,7 +329,7 @@ private:
      *  common/concurrency store would bring its own static lifetime and reintroduce exactly
      *  the initialization-order hazard this class is designed to defeat. */
     std::mutex mutex_;
-    std::unordered_map<std::string, entry_t> tag_to_entry_;
+    std::unordered_map<std::string, Entry> tag_to_entry_;
     std::unordered_map<std::type_index, std::string> type_to_tag_;
 };
 

@@ -109,6 +109,7 @@ namespace Gem::Weft {
  * @tparam T The (possibly const) referent type.
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct nvp {
     const char *name;
     T &value;
@@ -116,6 +117,7 @@ struct nvp {
 
 /** @brief Builds an @ref nvp. @param name The member name. @param value The member reference. */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 nvp<T> make_nvp(const char *name, T &value) {
     return nvp<T>{name, value};
 }
@@ -127,12 +129,14 @@ nvp<T> make_nvp(const char *name, T &value) {
  * @tparam derived_type The concrete object providing that slice.
  */
 template <typename base_type, typename derived_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct base_object_t {
     derived_type &ref;
 };
 
 /** @brief Builds a @ref base_object_t. @param derived The derived object whose base_type slice to serialize. */
 template <typename base_type, typename derived_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 base_object_t<base_type, derived_type> base_object(derived_type &derived) {
     static_assert(
         std::is_base_of_v<base_type, derived_type>,
@@ -151,6 +155,7 @@ base_object_t<base_type, derived_type> base_object(derived_type &derived) {
  * @tparam derived_type The concrete object providing that slice.
  */
 template <typename base_type, typename derived_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct named_base_object_t {
     const char *name;
     derived_type &ref;
@@ -158,6 +163,7 @@ struct named_base_object_t {
 
 /** @brief Builds a @ref named_base_object_t. @param name The member name for the nested base slice. @param derived The derived object. */
 template <typename base_type, typename derived_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 named_base_object_t<base_type, derived_type> named_base(const char *name, derived_type &derived) {
     static_assert(
         std::is_base_of_v<base_type, derived_type>,
@@ -171,6 +177,7 @@ named_base_object_t<base_type, derived_type> named_base(const char *name, derive
  * code can branch on "is this a GArchive?" (vs a Boost archive) at compile time
  * via @ref is_gem_archive_v.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct gem_archive_tag {};
 
 /** @brief Whether @p archive_type is a @c GArchive codec (derives from @ref gem_archive_tag). */
@@ -187,6 +194,7 @@ inline constexpr bool is_gem_archive_v =
  * @tparam T The element type (possibly const on save).
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct array_wrapper_t {
     T *data;
     std::size_t count;
@@ -194,6 +202,7 @@ struct array_wrapper_t {
 
 /** @brief Builds an @ref array_wrapper_t. @param data Pointer to the first element. @param count The element count. */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 array_wrapper_t<T> make_array(T *data, std::size_t count) {
     return array_wrapper_t<T>{data, count};
 }
@@ -204,14 +213,16 @@ array_wrapper_t<T> make_array(T *data, std::size_t count) {
  * the length is caller-managed; the block is stored verbatim (binary) or as a
  * hex string (JSON).
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct binary_wrapper_t {
     void *data;
     std::size_t bytes;
 };
 
 /** @brief Builds a @ref binary_wrapper_t. @param data The block address. @param bytes The block length. */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline binary_wrapper_t make_binary(void *data, std::size_t bytes) {
-    return binary_wrapper_t{data, bytes};
+    return binary_wrapper_t{.data = data, .bytes = bytes};
 }
 
 /******************************************************************************/
@@ -252,6 +263,7 @@ inline binary_wrapper_t make_binary(void *data, std::size_t bytes) {
  * A serializable class grants access with
  * @c "friend struct Gem::Weft::access;".
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct access {
     /** @brief Invokes @c obj.serialize(ar, 0). @param ar The archive. @param obj The object to (de)serialize. */
     template <typename archive_type, typename T>
@@ -313,7 +325,7 @@ std::unique_ptr<typename T::gemfony_common_root_t> gem_registry_construct_reflec
 /******************************************************************************/
 // Type traits identifying the finite set of value shapes the codecs handle.
 
-namespace detail {
+namespace Detail {
 
 template <typename T>
 struct is_pair : std::false_type {};
@@ -428,7 +440,7 @@ struct is_smart_ptr<std::shared_ptr<T>> : std::true_type {};
 // registry (GArchivePolymorphic.hpp); a pointer to a concrete non-hierarchy type is
 // instead serialized inline by value (present flag + pointee), needing no registry.
 template <typename pointee_type>
-concept has_common_root = requires { typename pointee_type::gemfony_common_root_t; };
+concept HasCommonRoot = requires { typename pointee_type::gemfony_common_root_t; };
 
 // A "value class" is anything not covered above that is (de)serializable in one
 // of two ways, mirroring Boost's intrusive/non-intrusive split:
@@ -441,14 +453,14 @@ concept has_common_root = requires { typename pointee_type::gemfony_common_root_
 // The class dispatch below prefers the member form and otherwise takes the free
 // form; a type offering neither trips the static_assert.
 template <typename archive_type, typename T>
-concept has_member_serialize = decltype(access::has_member_probe<archive_type, T>(0))::value;
+concept HasMemberSerialize = decltype(access::has_member_probe<archive_type, T>(0))::value;
 
 template <typename archive_type, typename T>
-concept has_free_serialize = requires(archive_type &ar, T &t) { gem_archive_serialize(ar, t); };
+concept HasFreeSerialize = requires(archive_type &ar, T &t) { gem_archive_serialize(ar, t); };
 
 template <typename archive_type, typename T>
-concept serializable_class =
-    has_member_serialize<archive_type, T> || has_free_serialize<archive_type, T>;
+concept SerializableClass =
+    HasMemberSerialize<archive_type, T> || HasFreeSerialize<archive_type, T>;
 
 // set-family containers grow via insert(), std::vector/deque/list via
 // push_back(); distinguish so the load base picks the right insertion.
@@ -463,7 +475,7 @@ inline constexpr bool is_set_like_v<std::unordered_set<T, R...>> = true;
 template <typename T, typename... R>
 inline constexpr bool is_set_like_v<std::unordered_multiset<T, R...>> = true;
 
-} // namespace detail
+} // namespace Detail
 
 /******************************************************************************/
 /**
@@ -532,6 +544,7 @@ public:
     template <typename T>
     derived_type &operator&(const T &v) {
         return process(
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): see the comment below
             const_cast<T &>(v)
         ); // save never mutates; const_cast lets one serialize() serve both directions
     }
@@ -554,22 +567,26 @@ private:
     // directions -- so const is cast away here on the save side only.
     template <typename base_type, typename der_type>
     static base_type &base_slice(der_type &derived) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the save side only, see above
         return const_cast<base_type &>(static_cast<const base_type &>(derived));
     }
 
     template <typename T>
+    // One if-constexpr arm per value shape; a type instantiates only its own arm.
+    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity)
     derived_type &process(T &v_in) {
         using U = std::remove_cv_t<T>;
         // A saving archive never mutates what it visits; normalize away any const
         // on the referent so every arm (and the free/member serializers it calls)
         // sees one non-const U&, whether the value arrived through a const
         // container/member (e.g. a by-value save of a const layout) or not.
+        // NOLINTNEXTLINE(misc-const-correctness): other arms pass v on to a non-const process()
         U &v = const_cast<U &>(v_in);
         if constexpr(std::is_same_v<U, bool>) {
             d().put_bool(v);
         }
         else if constexpr(std::is_enum_v<U>) {
-            auto raw = static_cast<std::underlying_type_t<U>>(v);
+            const auto raw = static_cast<std::underlying_type_t<U>>(v);
             d().put_scalar(raw);
         }
         else if constexpr(std::is_integral_v<U>) {
@@ -578,21 +595,21 @@ private:
         else if constexpr(std::is_floating_point_v<U>) {
             d().put_fp(v);
         }
-        else if constexpr(detail::is_string_v<U>) {
+        else if constexpr(Detail::is_string_v<U>) {
             d().put_string(std::string_view{v});
         }
-        else if constexpr(detail::is_path_v<U>) {
+        else if constexpr(Detail::is_path_v<U>) {
             d().put_string(v.string());
         }
-        else if constexpr(detail::is_atomic<U>::value) {
+        else if constexpr(Detail::is_atomic<U>::value) {
             typename U::value_type held = v.load();
             process(held);
         }
-        else if constexpr(detail::is_chrono_duration<U>::value) {
+        else if constexpr(Detail::is_chrono_duration<U>::value) {
             typename U::rep count = v.count();
             process(count);
         }
-        else if constexpr(detail::is_optional<U>::value) {
+        else if constexpr(Detail::is_optional<U>::value) {
             d().begin_object();
             bool present = v.has_value();
             d().member("present");
@@ -603,7 +620,7 @@ private:
             }
             d().end_object();
         }
-        else if constexpr(detail::is_complex<U>::value) {
+        else if constexpr(Detail::is_complex<U>::value) {
             typename U::value_type re = v.real();
             typename U::value_type im = v.imag();
             d().begin_object();
@@ -613,7 +630,7 @@ private:
             process(im);
             d().end_object();
         }
-        else if constexpr(detail::is_bitset<U>::value) {
+        else if constexpr(Detail::is_bitset<U>::value) {
             std::string bits = v.to_string();
             process(bits);
         }
@@ -624,7 +641,7 @@ private:
             d().begin_object();
             d().end_object();
         }
-        else if constexpr(detail::is_variant<U>::value) {
+        else if constexpr(Detail::is_variant<U>::value) {
             std::size_t idx = v.index();
             d().begin_object();
             d().member("index");
@@ -633,8 +650,8 @@ private:
             std::visit([this](auto &alt) { process(alt); }, v);
             d().end_object();
         }
-        else if constexpr(detail::is_forward_list<U>::value) {
-            std::size_t n = static_cast<std::size_t>(std::distance(v.begin(), v.end()));
+        else if constexpr(Detail::is_forward_list<U>::value) {
+            const auto n = static_cast<std::size_t>(std::distance(v.begin(), v.end()));
             d().begin_seq(n);
             for(auto &e : v) {
                 d().begin_elem();
@@ -643,7 +660,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(detail::is_pair<U>::value) {
+        else if constexpr(Detail::is_pair<U>::value) {
             d().begin_object();
             d().member("first");
             process(v.first);
@@ -651,7 +668,7 @@ private:
             process(v.second);
             d().end_object();
         }
-        else if constexpr(detail::is_tuple<U>::value) {
+        else if constexpr(Detail::is_tuple<U>::value) {
             d().begin_seq(std::tuple_size_v<U>);
             std::apply(
                 [&](auto &...elems) { ((d().begin_elem(), process(elems), d().end_elem()), ...); },
@@ -659,7 +676,7 @@ private:
             );
             d().end_seq();
         }
-        else if constexpr(detail::is_std_array<U>::value) {
+        else if constexpr(Detail::is_std_array<U>::value) {
             d().begin_seq(v.size());
             for(auto &e : v) {
                 d().begin_elem();
@@ -668,7 +685,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(detail::is_map<U>::value) {
+        else if constexpr(Detail::is_map<U>::value) {
             d().begin_seq(v.size());
             for(auto &kv : v) {
                 d().begin_elem();
@@ -682,7 +699,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(detail::is_vector_bool_v<U>) {
+        else if constexpr(Detail::is_vector_bool_v<U>) {
             d().begin_seq(v.size());
             for(bool bit : v) {
                 d().begin_elem();
@@ -691,7 +708,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(detail::is_sequence<U>::value) {
+        else if constexpr(Detail::is_sequence<U>::value) {
             d().begin_seq(v.size());
             for(auto &e : v) {
                 d().begin_elem();
@@ -700,8 +717,8 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(detail::is_smart_ptr<U>::value) {
-            if constexpr(detail::has_common_root<typename U::element_type>) {
+        else if constexpr(Detail::is_smart_ptr<U>::value) {
+            if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
                 // POLYMORPHIC owning pointer (element type is a GCommonInterfaceT
                 // hierarchy root): dispatched through the registry by
                 // gem_serialize_pointer, an ADL customization point defined in
@@ -731,7 +748,7 @@ private:
         }
         else {
             static_assert(
-                detail::serializable_class<derived_type, U>,
+                Detail::SerializableClass<derived_type, U>,
                 "GOArchiveT: type is neither a supported primitive/container/pointer nor a "
                 "serializable "
                 "class (needs a serialize member reachable via Weft::access, or a non-intrusive "
@@ -739,7 +756,7 @@ private:
                 "gem_archive_serialize(archive_type&, T&) in the type's namespace)"
             );
             d().begin_object();
-            if constexpr(detail::has_member_serialize<derived_type, U>) {
+            if constexpr(Detail::HasMemberSerialize<derived_type, U>) {
                 access::serialize(d(), v);
             }
             else {
@@ -853,6 +870,8 @@ private:
     }
 
     template <typename T>
+    // One if-constexpr arm per value shape; a type instantiates only its own arm.
+    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity)
     derived_type &process(T &v) {
         using U = std::remove_cv_t<T>;
         if constexpr(std::is_same_v<U, bool>) {
@@ -869,25 +888,25 @@ private:
         else if constexpr(std::is_floating_point_v<U>) {
             d().get_fp(v);
         }
-        else if constexpr(detail::is_string_v<U>) {
+        else if constexpr(Detail::is_string_v<U>) {
             d().get_string(v);
         }
-        else if constexpr(detail::is_path_v<U>) {
+        else if constexpr(Detail::is_path_v<U>) {
             std::string s;
             d().get_string(s);
             v = std::filesystem::path{s};
         }
-        else if constexpr(detail::is_atomic<U>::value) {
+        else if constexpr(Detail::is_atomic<U>::value) {
             typename U::value_type held{};
             process(held);
             v.store(held);
         }
-        else if constexpr(detail::is_chrono_duration<U>::value) {
+        else if constexpr(Detail::is_chrono_duration<U>::value) {
             typename U::rep count{};
             process(count);
             v = U(count);
         }
-        else if constexpr(detail::is_optional<U>::value) {
+        else if constexpr(Detail::is_optional<U>::value) {
             d().enter_object();
             bool present = false;
             d().member("present");
@@ -903,7 +922,7 @@ private:
             }
             d().leave_object();
         }
-        else if constexpr(detail::is_complex<U>::value) {
+        else if constexpr(Detail::is_complex<U>::value) {
             typename U::value_type re{};
             typename U::value_type im{};
             d().enter_object();
@@ -914,7 +933,7 @@ private:
             d().leave_object();
             v = U{re, im};
         }
-        else if constexpr(detail::is_bitset<U>::value) {
+        else if constexpr(Detail::is_bitset<U>::value) {
             std::string bits;
             process(bits);
             v = U{bits};
@@ -925,7 +944,7 @@ private:
             d().enter_object();
             d().leave_object();
         }
-        else if constexpr(detail::is_variant<U>::value) {
+        else if constexpr(Detail::is_variant<U>::value) {
             d().enter_object();
             std::size_t idx = 0;
             d().member("index");
@@ -944,18 +963,18 @@ private:
             // Runtime index -> compile-time alternative: read the alternative that
             // matches the stored index and assign it into the variant.
             [&]<std::size_t... INDICES>(std::index_sequence<INDICES...>) {
-                (((INDICES == idx) ? (void)([&] {
+                (((INDICES == idx) ? (void)[&] {
                      std::variant_alternative_t<INDICES, U> alt{};
                      process(alt);
                      v = std::move(alt);
-                 }())
+                 }()
                                    : (void)0),
                  ...);
             }(std::make_index_sequence<std::variant_size_v<U>>{});
             d().leave_object();
         }
-        else if constexpr(detail::is_forward_list<U>::value) {
-            std::size_t n = d().begin_seq();
+        else if constexpr(Detail::is_forward_list<U>::value) {
+            const std::size_t n = d().begin_seq();
             v.clear();
             auto it = v.before_begin();
             for(std::size_t i = 0; i < n; ++i) {
@@ -967,7 +986,7 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(detail::is_pair<U>::value) {
+        else if constexpr(Detail::is_pair<U>::value) {
             d().enter_object();
             d().member("first");
             process(const_cast<std::remove_const_t<typename U::first_type> &>(v.first));
@@ -975,7 +994,7 @@ private:
             process(v.second);
             d().leave_object();
         }
-        else if constexpr(detail::is_tuple<U>::value) {
+        else if constexpr(Detail::is_tuple<U>::value) {
             require_count(d().begin_seq(), std::tuple_size_v<U>);
             std::apply(
                 [&](auto &...elems) { ((d().begin_elem(), process(elems), d().end_elem()), ...); },
@@ -983,7 +1002,7 @@ private:
             );
             d().end_seq();
         }
-        else if constexpr(detail::is_std_array<U>::value) {
+        else if constexpr(Detail::is_std_array<U>::value) {
             require_count(d().begin_seq(), v.size());
             for(auto &e : v) {
                 d().begin_elem();
@@ -992,8 +1011,8 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(detail::is_map<U>::value) {
-            std::size_t n = d().begin_seq();
+        else if constexpr(Detail::is_map<U>::value) {
+            const std::size_t n = d().begin_seq();
             v.clear();
             for(std::size_t i = 0; i < n; ++i) {
                 d().begin_elem();
@@ -1010,19 +1029,19 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(detail::is_sequence<U>::value) {
+        else if constexpr(Detail::is_sequence<U>::value) {
             // Serves std::vector<bool> as well: each element is built as a value, never bound to a
             // proxy reference. No reserve(n): n is read from the stream, and a forged count would
             // become a huge allocation. The container grows only by elements actually read, so a
             // count larger than the input ends in the codec's underflow exception.
-            std::size_t n = d().begin_seq();
+            const std::size_t n = d().begin_seq();
             v.clear();
             for(std::size_t i = 0; i < n; ++i) {
                 d().begin_elem();
                 typename U::value_type elem{};
                 process(elem);
                 d().end_elem();
-                if constexpr(detail::is_set_like_v<U>) {
+                if constexpr(Detail::is_set_like_v<U>) {
                     v.insert(std::move(elem));
                 }
                 else {
@@ -1031,8 +1050,8 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(detail::is_smart_ptr<U>::value) {
-            if constexpr(detail::has_common_root<typename U::element_type>) {
+        else if constexpr(Detail::is_smart_ptr<U>::value) {
+            if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
                 // POLYMORPHIC owning pointer -- see the matching note in GOArchiveT.
                 gem_serialize_pointer(d(), v);
             }
@@ -1043,7 +1062,7 @@ private:
                 d().member("present");
                 process(present);
                 if(present) {
-                    using Pointee = typename U::element_type;
+                    using Pointee = U::element_type;
                     // reset(ptr) serves shared_ptr and a unique_ptr with any deleter alike
                     // (make_unique cannot build a unique_ptr<T, D>, hence the naked new below).
                     // A publicly default-constructible pointee is built inline; one whose default
@@ -1068,7 +1087,7 @@ private:
         }
         else {
             static_assert(
-                detail::serializable_class<derived_type, U>,
+                Detail::SerializableClass<derived_type, U>,
                 "GIArchiveT: type is neither a supported primitive/container/pointer nor a "
                 "serializable "
                 "class (needs a serialize member reachable via Weft::access, or a non-intrusive "
@@ -1076,7 +1095,7 @@ private:
                 "gem_archive_serialize(archive_type&, T&) in the type's namespace)"
             );
             d().enter_object();
-            if constexpr(detail::has_member_serialize<derived_type, U>) {
+            if constexpr(Detail::HasMemberSerialize<derived_type, U>) {
                 access::serialize(d(), v);
             }
             else {

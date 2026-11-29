@@ -48,6 +48,7 @@ namespace Gem::Weft {
  * plain @c std::runtime_error: the caller catches it and decides whether/how to
  * log — Weft never logs on its own.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class weft_exception : public std::runtime_error {
 public:
     /** @brief Constructs the exception from a ready-made diagnostic string. */
@@ -73,6 +74,7 @@ public:
  * Unlike @c g_error_streamer it neither logs nor stamps a source location — Weft
  * has no logger and stays dependency-free; the message text carries the context.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class weft_error_streamer {
 public:
     weft_error_streamer() = default;

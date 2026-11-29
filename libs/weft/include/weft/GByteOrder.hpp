@@ -64,12 +64,12 @@ template <typename T>
 concept LittleEndianValue = (std::integral<T> && not std::same_as<T, bool>) ||
                             std::same_as<T, float> || std::same_as<T, double>;
 
-namespace detail {
+namespace Detail {
 
 /** @brief Byte-swaps @p u to little-endian storage order on a big-endian host; identity on
  *  little-endian. Its own inverse. */
 template <typename uint_type>
-constexpr uint_type to_le(uint_type u) noexcept {
+constexpr uint_type toLe(uint_type u) noexcept {
     static_assert(std::is_unsigned_v<uint_type>);
     if constexpr(std::endian::native == std::endian::big) {
         return std::byteswap(u);
@@ -82,12 +82,12 @@ constexpr uint_type to_le(uint_type u) noexcept {
 /** @brief The unsigned integer of the same width as @p T, which carries its bits (binary32 and
  *  binary64 for @c float and @c double) */
 template <LittleEndianValue T>
-using le_bits_type = typename std::conditional_t<
+using le_bits_type = std::conditional_t<
     std::is_floating_point_v<T>,
     std::conditional<sizeof(T) == 4, std::uint32_t, std::uint64_t>,
     std::make_unsigned<T>>::type;
 
-} // namespace detail
+} // namespace Detail
 
 /******************************************************************************/
 /**
@@ -98,9 +98,9 @@ using le_bits_type = typename std::conditional_t<
  */
 template <LittleEndianValue value_type>
 void appendLittleEndian(std::string &buffer, value_type value) {
-    using bits_type = detail::le_bits_type<value_type>;
+    using bits_type = Detail::le_bits_type<value_type>;
     const auto bytes = std::bit_cast<std::array<char, sizeof(bits_type)>>(
-        detail::to_le(std::bit_cast<bits_type>(value))
+        Detail::toLe(std::bit_cast<bits_type>(value))
     );
     buffer.append(bytes.data(), bytes.size());
 }
@@ -115,7 +115,7 @@ void appendLittleEndian(std::string &buffer, value_type value) {
  */
 template <LittleEndianValue value_type>
 [[nodiscard]] value_type readLittleEndian(std::string_view bytes) {
-    using bits_type = detail::le_bits_type<value_type>;
+    using bits_type = Detail::le_bits_type<value_type>;
     std::array<char, sizeof(bits_type)> raw{};
     if(bytes.size() < raw.size()) {
         throw weft_exception(
@@ -124,7 +124,7 @@ template <LittleEndianValue value_type>
         );
     }
     std::copy_n(bytes.begin(), raw.size(), raw.begin());
-    return std::bit_cast<value_type>(detail::to_le(std::bit_cast<bits_type>(raw)));
+    return std::bit_cast<value_type>(Detail::toLe(std::bit_cast<bits_type>(raw)));
 }
 
 /******************************************************************************/
