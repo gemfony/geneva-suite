@@ -523,13 +523,8 @@ void processWorkFrame(
                    << "It is returned to the server flagged; the worker keeps running." << '\n'
                    << GEM_ERROR;
     }
-    catch(const std::exception &e) {
-        if(not return_flagged(e.what())) {
-            throw;
-        }
-    }
     catch(...) {
-        if(not return_flagged("an exception that is not derived from std::exception")) {
+        if(not return_flagged(Gem::Common::describeException(std::current_exception()))) {
             throw;
         }
     }

@@ -195,9 +195,9 @@ int runTest(int argc, char **argv) {
                 "MPI consumer, expected {}",
                 world_rank,
                 base_rank,
-                static_cast<int>(cascade.role()),
-                static_cast<int>(consumer_role),
-                static_cast<int>(expected)
+                Gem::Common::enumName(cascade.role()),
+                Gem::Common::enumName(consumer_role),
+                Gem::Common::enumName(expected)
             );
             result = 1;
         }

@@ -36,6 +36,7 @@
 #include <system_error>
 
 // Boost headers used directly in this translation unit
+#include <boost/json/kind.hpp>
 #include <boost/json/parse.hpp>
 #include <boost/json/parse_options.hpp>
 #include <boost/json/serialize.hpp>
@@ -226,14 +227,14 @@ void applyConfigOverrides(boost::json::value &base, boost::json::value const &ov
     if(not overrides.is_object()) {
         throw gem_exception(
             g_error_streamer() << "The override document must be a JSON object, but is of kind "
-                               << static_cast<int>(overrides.kind()) << '\n'
+                               << boost::json::to_string(overrides.kind()) << '\n'
         );
     }
     if(not base.is_object()) {
         throw gem_exception(
             g_error_streamer()
             << "The configuration to overlay onto must be a JSON object, but is of kind "
-            << static_cast<int>(base.kind()) << '\n'
+            << boost::json::to_string(base.kind()) << '\n'
         );
     }
 

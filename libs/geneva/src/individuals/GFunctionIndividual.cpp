@@ -684,7 +684,7 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
                                       c.demo_function == solverFunction::ACKLEY)) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "function " << static_cast<int>(c.demo_function)
+            << "function " << Gem::Common::enumName(c.demo_function)
             << " requires at least 2 dimensions, but the genome has only " << ind.getParameterSize()
             << '\n'
         );

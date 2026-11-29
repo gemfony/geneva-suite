@@ -755,7 +755,9 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
     }
     catch(...) {
         throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Caught unknown exception!" << '\n'
+            Gem::Common::g_error_streamer()
+            << "The setup of the external evaluator cannot be read: "
+            << Gem::Common::describeException(std::current_exception()) << '\n'
         );
     }
 

@@ -488,7 +488,7 @@ template <typename T>
 void reportSkippedRoundTrip(std::string const &way, Gem::Common::serializationMode mode) {
     std::cout << way << " (de-)serialization test for object with name " << typeid(T).name()
               << " not run because the object could not be changed / mode "
-              << static_cast<int>(mode) << '\n';
+              << Gem::Common::enumName(mode) << '\n';
 }
 
 /**

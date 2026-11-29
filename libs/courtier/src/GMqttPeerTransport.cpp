@@ -1272,12 +1272,9 @@ void GMqttListener::handOver_(const std::shared_ptr<GMqttPeer> &peer, const std:
     try {
         on_peer_(peer, next_peer_id_++);
     }
-    catch(const std::exception &e) {
-        GEM_LOGGER << "In " << name_ << ": a new client could not be taken on: " << e.what() << '\n'
-                   << GEM_WARNING;
-    }
     catch(...) {
-        GEM_LOGGER << "In " << name_ << ": a new client could not be taken on" << '\n'
+        GEM_LOGGER << "In " << name_ << ": a new client could not be taken on: "
+                   << Gem::Common::describeException(std::current_exception()) << '\n'
                    << GEM_WARNING;
     }
 }

@@ -269,12 +269,9 @@ void GWebsocketListener::whenAccepted_(const error_code &ec, GWebsocketPeer::soc
             peer_id
         );
     }
-    catch(const std::exception &e) {
-        GEM_LOGGER << "In " << name_ << ": a new client could not be taken on: " << e.what() << '\n'
-                   << GEM_WARNING;
-    }
     catch(...) {
-        GEM_LOGGER << "In " << name_ << ": a new client could not be taken on" << '\n'
+        GEM_LOGGER << "In " << name_ << ": a new client could not be taken on: "
+                   << Gem::Common::describeException(std::current_exception()) << '\n'
                    << GEM_WARNING;
     }
 

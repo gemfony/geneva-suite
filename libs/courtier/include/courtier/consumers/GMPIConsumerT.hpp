@@ -176,7 +176,7 @@ private:
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
                 << "The MPI consumer is built on the submitter only; this process has the role "
-                << static_cast<int>(environment->role())
+                << Gem::Common::enumName(environment->role())
                 << ". A client builds a GMPIConsumerWorkerNodeT instead." << '\n'
             );
         }

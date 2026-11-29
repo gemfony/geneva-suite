@@ -170,9 +170,7 @@ TEST_CASE(
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", &throwing));
         REQUIRE(frame.item() != nullptr);
         CHECK(frame.item()->getProcessingStatus() == processingStatus::ERROR_FLAGGED);
-        CHECK(
-            frame.item()->getStoredErrorDescriptions().contains("not derived from std::exception")
-        );
+        CHECK(frame.item()->getStoredErrorDescriptions().contains("not a std::exception"));
     }
 
     SECTION("an item that is not due does not reach the processor") {

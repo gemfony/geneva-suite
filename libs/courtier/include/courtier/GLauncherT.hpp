@@ -622,8 +622,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
     if(not role_at_runtime && (role_ == processRole::SUBMITTER) == client_requested &&
        not refresh_) {
         throw refusal_(
-            "The consumer \"" + mnemonic_ + "\" states the role " +
-            std::to_string(static_cast<int>(role_)) +
+            "The consumer \"" + mnemonic_ + "\" states the role " + Gem::Common::enumName(role_) +
             " for this process, which contradicts the client switch, although it does not "
             "determine the role at run time."
         );
