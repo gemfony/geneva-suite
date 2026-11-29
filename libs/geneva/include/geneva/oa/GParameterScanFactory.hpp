@@ -34,6 +34,7 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -103,6 +104,12 @@ public:
      * @brief Registers local command line options with the program's parser
      */
     void addCLOptions(Gem::Common::GParserBuilder &gpb) override;
+
+    /** @brief A deep copy of this factory, so another settings file keeps the scan's own options
+     *  @return A copy of this factory */
+    std::shared_ptr<Gem::Common::GFactoryT<GOptimizationAlgorithmBase>> clone() const override {
+        return std::make_shared<GParameterScanFactory>(*this);
+    }
 
     /**
      * @brief Allows to specify the command line parameter manually for variables to be scanned

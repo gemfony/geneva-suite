@@ -37,9 +37,11 @@
 #include <cmath>
 #include <cstdint>
 #include <istream>
+#include <iterator>
 #include <ostream>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -796,6 +798,64 @@ public:
         checkChannel(f_, layout.f.groups, "float");
         checkChannel(i_, layout.i.groups, "int32");
         checkChannel(b_, layout.b.groups, "bool");
+    }
+
+    /**
+     * @brief Throws unless every active group has an adaptor: a Gauss or bi-Gauss adaptor on a
+     * floating-point group, an integer Gauss or flip adaptor on an int32 group, a flip adaptor on a
+     * bool group. A group left without one would never change while the run reports success, so an
+     * adapting algorithm refuses such a configuration at the start of its run. The message names the
+     * first such group and both ways out: an adaptor, or adaptionMode::NEVER for a group that is
+     * meant to stay fixed.
+     *
+     * @param user Who refuses the configuration, for the message: an algorithm's mnemonic, or
+     *        "StandaloneAdapter"
+     */
+    void checkActiveGroupsHaveAdaptors(std::string_view user) const {
+        const auto first_bare = [](const auto &groups, const auto &has_adaptor) -> std::ptrdiff_t {
+            const auto it = std::ranges::find_if(groups, [&](const auto &g) {
+                return g.active and not has_adaptor(g);
+            });
+            return it == groups.end() ? -1 : std::distance(groups.begin(), it);
+        };
+        const auto fp_adaptor = [](const auto &g) { return g.has_gauss or g.has_bigauss; };
+        const auto int_adaptor = [](const auto &g) { return g.has_gauss or g.has_flip; };
+        const auto bool_adaptor = [](const auto &g) { return g.has_flip; };
+
+        const auto refuse = [&](const auto &groups,
+                                std::ptrdiff_t gi,
+                                const char *channel,
+                                const char *accessor,
+                                const char *adaptor) {
+            const auto &g = groups[static_cast<std::size_t>(gi)];
+            std::string label;
+            if(g.label_id >= 0 and static_cast<std::size_t>(g.label_id) < labels_.size()) {
+                label = " (label \"" + labels_[static_cast<std::size_t>(g.label_id)] + "\")";
+            }
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "The adaption configuration given to \"" << user << "\" leaves the " << channel
+                << " group " << gi << label << " without an adaptor, so it would never change."
+                << '\n'
+                << "Either give it one, e.g. cfg->" << accessor << "(" << gi << ")." << adaptor
+                << "(...), or mark it as fixed with .adaptionMode(adaptionMode::NEVER) (in the "
+                   "genome builder or on the configuration)."
+                << '\n'
+            );
+        };
+
+        if(const auto gi = first_bare(d_, fp_adaptor); gi >= 0) {
+            refuse(d_, gi, "double", "groupDouble", "gauss");
+        }
+        if(const auto gi = first_bare(f_, fp_adaptor); gi >= 0) {
+            refuse(f_, gi, "float", "groupFloat", "gauss");
+        }
+        if(const auto gi = first_bare(i_, int_adaptor); gi >= 0) {
+            refuse(i_, gi, "int32", "groupInt32", "intGauss");
+        }
+        if(const auto gi = first_bare(b_, bool_adaptor); gi >= 0) {
+            refuse(b_, gi, "bool", "groupBool", "flip");
+        }
     }
 
     /***************************************************************************/

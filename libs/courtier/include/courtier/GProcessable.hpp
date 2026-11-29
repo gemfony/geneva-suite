@@ -783,19 +783,13 @@ protected:
         try {
             std::forward<step_fn_type>(step)();
         }
-        catch(std::exception &e) {
-            // Let the audience know we had an error
-            processing_status_ = processingStatus::EXCEPTION_CAUGHT;
-            error_description_stream << "In " << context << ":" << '\n'
-                                     << "Processing has thrown an exception with message" << '\n'
-                                     << e.what() << '\n'
-                                     << "We will rethrow this exception" << '\n';
-        }
         catch(...) {
             // Let the audience know we had an error
             processing_status_ = processingStatus::EXCEPTION_CAUGHT;
             error_description_stream << "In " << context << ":" << '\n'
-                                     << "Processing has thrown an unknown exception." << '\n';
+                                     << "Processing has thrown an exception: "
+                                     << Gem::Common::describeException(std::current_exception())
+                                     << '\n';
         }
 
         if(this->has_errors()) { // Either an exception was caught or the user flagged an error

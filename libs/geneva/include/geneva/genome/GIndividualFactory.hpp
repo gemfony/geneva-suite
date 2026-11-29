@@ -214,7 +214,8 @@ public:
     /***************************************************************************/
     /**
      * Builds the OA-owned adaption configuration for a genome produced by this factory, for the
-     * adapting algorithms (typically passed to GOptimizer::registerAdaptionConfig). Optional: it
+     * adapting algorithms (GOptimizer hands it to an adapting algorithm that has no other one, see
+     * GOptimizer::registerAdaptionConfig()). Optional: it
      * delegates to the individual's @c static buildAdaptionConfig(const GGenome&, const Config&)
      * hook if it provides one, and otherwise returns a null pointer (the individual has no default
      * adaption config, e.g. a derivative-free or test individual). The configuration must have been

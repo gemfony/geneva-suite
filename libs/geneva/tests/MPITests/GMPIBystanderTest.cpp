@@ -121,7 +121,7 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
     }
 
     if((role == processRole::SUBMITTER) != (world_rank == 0)) {
-        std::println("FAIL: rank {} has the role {}", world_rank, static_cast<int>(role));
+        std::println("FAIL: rank {} has the role {}", world_rank, Gem::Common::enumName(role));
         return 1;
     }
     if(world_rank == 2 && took > BYSTANDERLIMIT) {
@@ -172,7 +172,7 @@ int runTest(int argc, char **argv) {
             Gem::Courtier::consumerProvider<Genome::GGenome>("mpi", consumerModules())
                 ->role(Gem::Courtier::ConsumerSpec{.mnemonic = "mpi"}, false);
         if(world_rank > 2 || role != EXPECTED.at(static_cast<std::size_t>(world_rank))) {
-            std::println("FAIL: rank {} has the role {}", world_rank, static_cast<int>(role));
+            std::println("FAIL: rank {} has the role {}", world_rank, Gem::Common::enumName(role));
             result = 1;
         }
         else {

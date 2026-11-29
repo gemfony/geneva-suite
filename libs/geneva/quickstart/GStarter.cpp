@@ -65,18 +65,10 @@ int main(int argc, char **argv) {
         auto gsif_ptr =
             std::make_shared<GStarterIndividualFactory>("./config/GStarterIndividual.json");
 
-        // Add a content creator so GOptimizer can generate its own individuals if necessary
+        // Add a content creator so GOptimizer can generate its own individuals if necessary. The
+        // adapting algorithms (EA / SA) take the Gauss adaptor the factory authors from the
+        // configuration by themselves.
         go.registerContentCreator(gsif_ptr);
-
-        // The genome carries only structure; its Gauss adaptor lives on an OA-owned
-        // config the factory authors from the configuration. Register it for the
-        // adapting algorithms (EA / SA).
-        {
-            auto sample = gsif_ptr->get_as<GStarterIndividual>();
-            auto cfg = gsif_ptr->getAdaptionConfig(*sample);
-            go.registerAdaptionConfig("ea", cfg);
-            go.registerAdaptionConfig("sa", cfg);
-        }
 
         // Perform the actual optimization
         //! [results-harvest]

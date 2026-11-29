@@ -442,6 +442,12 @@ private:
      */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
+    /** @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
+     *  @return The population size */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
+        return static_cast<std::uint64_t>(this->size());
+    }
+
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
 

@@ -39,6 +39,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string_view>
 #include <tuple>
@@ -176,9 +177,16 @@ public:
     }
 
     /** @brief Hands this mu/lambda algorithm an OA-owned adaption config to use. When set,
-     *  adjustPopulation_() adopts it (after validating it matches the population's genome) instead of
-     *  deriving a default from the genome layout. Transient run scratch -- NOT serialized. */
+     *  adjustPopulation_() adopts it (after validating it matches the population's genome and gives
+     *  every active group an adaptor) instead of deriving the default from the genome. Transient run
+     *  scratch -- NOT serialized. */
     void setAdaptionConfig(std::shared_ptr<GAdaptionConfigBase> config) override;
+
+    /** @brief Whether an adaption config was given with setAdaptionConfig()
+     *  @return true if one was given (it is then adopted in place of the derived default) */
+    [[nodiscard]] bool hasAdaptionConfig() const override {
+        return provided_adaption_config_ != nullptr;
+    }
 
     /** @brief The OA-owned adaption config adopted at the start of a run, for telemetry.
      *  @return A shared_ptr to the adaption configuration currently in effect */
@@ -263,6 +271,10 @@ protected:
 
     /** @brief Increases the population size if requested by the user */
     void performScheduledPopulationGrowth();
+    /** @brief Whether performScheduledPopulationGrowth() grows the population when it is called
+     *  next
+     *  @return true if the population grows */
+    [[nodiscard]] bool populationGrowthDue_() const;
 
     /** @brief This function implements the RANDOMDUPLICATIONSCHEME scheme */
     void randomRecombine(const std::unique_ptr<Genome::GGenome> &child);
@@ -326,6 +338,11 @@ private:
 
     /** @brief Gives individuals an opportunity to update their internal structures */
     void actOnStalls_() override;
+
+    /** @brief The evaluations of the next iteration: its evaluation range, grown by a scheduled
+     *  population growth
+     *  @return The exact number of evaluations the next iteration requests */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Adapts all children of this population in parallel, driven by the OA-owned adaption
      *  config. Uniform across all mu/lambda algorithms, so it is concrete here (was duplicated

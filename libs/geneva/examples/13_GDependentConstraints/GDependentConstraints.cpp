@@ -167,13 +167,11 @@ int main(int argc, char **argv) {
              //---------------------------------------------------------------------------
 
              // The genome carries only structure; the configured adaptor lives on an OA-owned config the factory
-             // authors. Register it for the adapting algorithms (EA / SA) so GOptimizer hands it
-             // over before they run.
+             // authors. Register it for the adapting algorithms (EA / SA): the individuals were added one
+             // by one, so there is no content creator they could take it from.
              {
-                 auto sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
-                 auto cfg = gfi_ptr->getAdaptionConfig(*sample);
-                 go.registerAdaptionConfig("ea", cfg);
-                 go.registerAdaptionConfig("sa", cfg);
+                 auto const sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
+                 go.registerAdaptionConfig(gfi_ptr->getAdaptionConfig(*sample));
              }
 
              // Perform the actual optimization

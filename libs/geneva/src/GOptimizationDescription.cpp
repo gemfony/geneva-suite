@@ -34,9 +34,6 @@
 #include <mutex>
 
 // Boost header files go here
-// Boost.DLL locates this library on disk, next to which the consumer modules are installed.
-#define BOOST_DLL_USE_STD_FS 1 // NOLINT(cppcoreguidelines-macro-usage): Boost.DLL reads a macro
-#include <boost/dll/runtime_symbol_info.hpp> // this_line_location()
 
 // Geneva header files go here
 #include "common/GCommonHelperFunctions.hpp"
@@ -44,6 +41,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
+#include "common/GModuleLoader.hpp" // directoryOf()
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "hap/GRandomFactory.hpp"
@@ -55,13 +53,18 @@ template class Gem::Courtier::GLauncherT<Gem::Geneva::Genome::GGenome>;
 namespace Gem::Geneva {
 
 /******************************************************************************/
+namespace {
+/// An object of this library: its address names the library to directoryOf()
+const char THIS_LIBRARY = 0;
+} // namespace
+
 /**
  * The consumer modules lie in the directory of this library; the build names their prefix
  * (GENEVA_CONSUMER_MODULE_PREFIX, "libgemfony-geneva-").
  */
 Gem::Courtier::GConsumerModules consumerModules() {
     static const Gem::Courtier::GConsumerModules LOCATION{
-        .directory = boost::dll::this_line_location().parent_path(),
+        .directory = Gem::Common::directoryOf(&THIS_LIBRARY),
         .prefix = GENEVA_CONSUMER_MODULE_PREFIX
     };
     return LOCATION;

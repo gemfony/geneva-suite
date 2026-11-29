@@ -191,28 +191,11 @@ public:
                 );
             }
         }
-        catch(Gem::Common::gem_exception &e) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "In the state run_state::" << Gem::Common::enumName(r) << ":" << '\n'
-                << "Caught gem_exception" << '\n'
-                << "with message" << '\n'
-                << e.what()
-            );
-        }
-        catch(std::exception &e) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "In the state run_state::" << Gem::Common::enumName(r)
-                << ": Caught std::exception with message" << '\n'
-                << e.what() << '\n'
-            );
-        }
         catch(...) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
-                << "In the state run_state::" << Gem::Common::enumName(r)
-                << ": Caught unknown exception." << '\n'
+                << "In the state run_state::" << Gem::Common::enumName(r) << ":" << '\n'
+                << Gem::Common::describeException(std::current_exception()) << '\n'
             );
         }
 

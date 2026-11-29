@@ -56,13 +56,11 @@
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "weft/GArchivePolymorphic.hpp"
 
-namespace geneva = Gem::Geneva;                     // GOptimizer and the optimization monitors
-namespace Genome = Gem::Geneva::Genome;             // the genome and its builder
-namespace OA = Gem::Geneva::OptimizationAlgorithms; // algorithms and their adaption
+namespace geneva = Gem::Geneva;         // GOptimizer and the optimization monitors
+namespace Genome = Gem::Geneva::Genome; // the genome and its builder
 
 namespace first {
 
@@ -80,13 +78,6 @@ public:
         this->setGenome(builder.build());
     }
     GFirstProblem(const GFirstProblem &) = default;
-
-    /** @brief How the parameters are mutated: Gaussian steps, adapted during the run */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase> adaptionConfig() const {
-        auto config = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
-        config->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
-        return config;
-    }
 
 protected:
     /** @brief The evaluation: one number per criterion, here a single one */
@@ -111,10 +102,8 @@ GEM_REGISTER_ARCHIVABLE(first::GFirstProblem) // NOLINT
 //! [quickstart-tour-main]
 /** The search, on the process that submits the work; returns the exit code */
 int solve(geneva::GOptimizer &go) {
-    // One prototype candidate, and how the evolutionary algorithm mutates it.
-    auto problem = std::make_shared<first::GFirstProblem>();
-    go.registerAdaptionConfig("ea", problem->adaptionConfig());
-    go.push_back(problem);
+    // One prototype candidate.
+    go.push_back(std::make_shared<first::GFirstProblem>());
 
     // Record every evaluated candidate over x and y, above a heat map of f.
     auto plotter = std::make_shared<geneva::GProgressPlotter>();

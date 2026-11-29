@@ -34,6 +34,7 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -48,6 +49,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GProviderT.hpp"
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -126,6 +128,22 @@ public:
      */
     void addAlgorithm(std::string const &mn);
     /**
+     * @brief Adds an algorithm through its mnemonic, with an adaption configuration of its own (it
+     * wins over every configuration registered with registerAdaptionConfig())
+     */
+    void
+    addAlgorithm(std::string const &mnemonic, std::shared_ptr<OA::GAdaptionConfigBase> adaption);
+    /**
+     * @brief Adds an algorithm through its mnemonic, with its settings from @p settings_file
+     * (written with the defaults if absent, read if present) and optionally an adaption
+     * configuration of its own
+     */
+    void addAlgorithm(
+        std::string const &mnemonic,
+        std::filesystem::path const &settings_file,
+        std::shared_ptr<OA::GAdaptionConfigBase> adaption = {}
+    );
+    /**
      * @brief Makes it easier to add algorithms by mnemonic (operator form of addAlgorithm).
      */
     GOptimizer &operator&(std::string const &mn);
@@ -150,8 +168,8 @@ public:
 
     /**
      * @brief @return The registered content-creator factory (compiled-in or loaded from a plugin), or an
-     *  empty pointer if none. A generic optimizer program uses this to pull e.g. the OA-owned adaption config from a
-     *  runtime-loaded individual it does not know the concrete type of.
+     *  empty pointer if none. A generic optimizer program uses it to learn whether a problem was loaded at
+     *  all; the adapting algorithms take the problem's adaption configuration from it by themselves.
      */
     std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> getContentCreator() const {
         return content_creator_ptr_;
@@ -199,17 +217,22 @@ public:
     std::vector<std::shared_ptr<GOABase>> getRegisteredAlgorithms();
 
     /**
-     * @brief Registers an OA-owned adaption configuration for an algorithm. When an
-     * algorithm with the given mnemonic (e.g. "ea") runs in the chain, GOptimizer
-     * hands it this config, which it adopts (after validating it matches the population's genome)
-     * instead of deriving a default from the genome layout. This separates adaption authoring
-     * (OA-owned, optionally from a config file) from genome authoring (the individual's factory).
-     * Passing a null config clears the entry.
+     * @brief Registers an OA-owned adaption configuration for every algorithm with the given
+     * mnemonic (e.g. "ea") that runs in the chain without one of its own. Passing a null config
+     * clears the entry. See registerAdaptionConfig(config) for the order in which configurations win.
      */
     void registerAdaptionConfig(
         const std::string &oa_mnemonic,
         std::shared_ptr<OA::GAdaptionConfigBase> config
     );
+    /**
+     * @brief Registers an OA-owned adaption configuration for every adapting algorithm of the chain.
+     * The most specific configuration wins: one given to the algorithm itself (addAlgorithm(mnemonic,
+     * ..., adaption), setAdaptionConfig()), then one registered for its mnemonic, then this one, then
+     * the problem's own (the content creator's getAdaptionConfig()); without any, the algorithm
+     * derives the default from the genome and logs that it does. Passing a null config clears it.
+     */
+    void registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfigBase> config);
 
 private:
     /***************************************************************************/
@@ -302,6 +325,18 @@ private:
     /** @brief The last algorithm of the chain; throws if the chain has not run */
     GOABase const &lastAlgorithm_() const;
 
+    /** @brief The provider of a mnemonic from oaFactoryStore(); an unknown mnemonic throws */
+    static std::shared_ptr<Gem::Common::GProviderT<GOABase>> provider_(std::string const &mnemonic);
+    /** @brief The adaption configuration GOptimizer hands to an algorithm without one of its own,
+     *  or null (the algorithm then derives the default) */
+    std::shared_ptr<OA::GAdaptionConfigBase> adaptionConfigFor_(
+        GOABase const &alg,
+        std::shared_ptr<OA::GAdaptionConfigBase> const &problem_config
+    ) const;
+    /** @brief The problem's own adaption configuration (the content creator's
+     *  getAdaptionConfig() for the population's genome), or null */
+    std::shared_ptr<OA::GAdaptionConfigBase> problemAdaptionConfig_() const;
+
     /**
      * @brief Resolves a list of algorithm mnemonics against oaFactoryStore() and appends the produced
      * algorithms to the chain. An unknown mnemonic throws.
@@ -326,10 +361,12 @@ private:
     //---------------------------------------------------------------------------
     // The list of "chained" optimization algorithms
     std::vector<std::shared_ptr<GOABase>> algorithms_cnt_;
-    // OA-owned adaption configs keyed by algorithm mnemonic ("ea", …). Installed on
-    // the matching algorithm before it runs in the chain; an adapting algorithm that runs without a
-    // registered config is a hard error (adaption intent is never inferred from the genome layout).
+    // OA-owned adaption configs keyed by algorithm mnemonic ("ea", …). Installed on the matching
+    // algorithm before it runs in the chain, unless it holds one of its own; an adapting algorithm
+    // that runs without any derives the default from the genome and logs that it does.
     std::map<std::string, std::shared_ptr<OA::GAdaptionConfigBase>> adaption_config_registry_;
+    // The OA-owned adaption config for every adapting algorithm (registerAdaptionConfig(config))
+    std::shared_ptr<OA::GAdaptionConfigBase> adaption_config_for_all_;
     // The default algorithm (if any)
     std::shared_ptr<GOABase> default_algorithm_;
     // A string representation of the default algorithm

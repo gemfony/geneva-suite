@@ -49,10 +49,6 @@
 
 namespace Gem::Geneva {
 
-namespace OptimizationAlgorithms {
-class GAdaptionConfigBase;
-} /* namespace OptimizationAlgorithms */
-
 /******************************************************************************/
 /**
  * The individual of example 16: a paraboloid of NPARAMETERS double parameters in [-10, 10]. Its
@@ -85,10 +81,6 @@ public:
     GParaboloidGroupIndividual(const GParaboloidGroupIndividual &) = default;
     /** @brief The destructor */
     ~GParaboloidGroupIndividual() override = default;
-
-    /** @brief The adaption configuration of the algorithms: one Gauss group per parameter */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
-    buildAdaptionConfig(const Genome::GGenome &);
 
 protected:
     /** @brief The sum of the squares of the parameter values, computed in this process alone */

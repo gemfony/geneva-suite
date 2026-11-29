@@ -823,6 +823,16 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(LibraryLayersRespected PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(LibraryLayersRespected S)
 
+	# Every test runs with the temporary directory of its build tree (GemTestSize.cmake), so that two
+	# test runs of different build trees at the same time do not share fixed names below /tmp.
+	ADD_TEST(
+		NAME TestTmpdirInBuildTree
+		COMMAND ${CMAKE_COMMAND} -DBUILD_TREE=${CMAKE_BINARY_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckTestTmpdir.cmake
+	)
+	SET_TESTS_PROPERTIES(TestTmpdirInBuildTree PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(TestTmpdirInBuildTree S)
+
 	# Every source under libs/ is laid out as .clang-format says. Formatters of different major
 	# versions lay out the same code differently, so the test needs the major version the tree is
 	# formatted with; GEM_CLANG_FORMAT (genevaConfig.gcfg: CLANG_FORMAT) names the binary.

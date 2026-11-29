@@ -778,7 +778,7 @@ TEST_CASE(
 // --- narrow ---------------------------------------------------------
 //
 // narrow<To>(From) is a checked numeric/enum cast: it returns the
-// converted value, or throws std::overflow_error if a narrowing conversion
+// converted value, or throws GNarrowingError if a narrowing conversion
 // would change the value. Range checks apply when the *target* is an integer
 // (or an enum whose underlying type is an integer), or when the source is a
 // wider floating-point type and the target is narrower floating-point. Integer
@@ -798,33 +798,61 @@ TEST_CASE("narrow: in-range integer narrowing succeeds", "[common][helper][narro
     REQUIRE(Gem::Common::narrow<std::int32_t>(std::int64_t{123456}) == 123456);
 }
 
-TEST_CASE("narrow: integer overflow throws std::overflow_error", "[common][helper][narrow]") {
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::int8_t>(128), std::overflow_error);
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::int8_t>(-129), std::overflow_error);
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::uint8_t>(256), std::overflow_error);
+TEST_CASE("narrow: integer overflow throws GNarrowingError", "[common][helper][narrow]") {
+    REQUIRE_THROWS_AS(Gem::Common::narrow<std::int8_t>(128), Gem::Common::GNarrowingError);
+    REQUIRE_THROWS_AS(Gem::Common::narrow<std::int8_t>(-129), Gem::Common::GNarrowingError);
+    REQUIRE_THROWS_AS(Gem::Common::narrow<std::uint8_t>(256), Gem::Common::GNarrowingError);
+}
+
+TEST_CASE(
+    "narrow: a refusal is caught as a gem_exception and names the value and both types",
+    "[common][helper][narrow]"
+) {
+    // A caller that tells the collection's errors from others catches gem_exception only
+    bool caught = false;
+    try {
+        static_cast<void>(Gem::Common::narrow<std::int8_t>(std::int32_t{300}));
+    }
+    catch(const Gem::Common::gem_exception &e) {
+        caught = true;
+        REQUIRE_THAT(
+            e.what(),
+            Catch::Matchers::ContainsSubstring("the value 300 of type int does not fit into")
+        );
+    }
+    REQUIRE(caught);
 }
 
 TEST_CASE(
     "narrow: signed->unsigned underflow throws for narrower targets",
     "[common][helper][narrow]"
 ) {
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::uint8_t>(std::int32_t{-1}), std::overflow_error);
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::uint16_t>(std::int32_t{-1}), std::overflow_error);
+    REQUIRE_THROWS_AS(
+        Gem::Common::narrow<std::uint8_t>(std::int32_t{-1}),
+        Gem::Common::GNarrowingError
+    );
+    REQUIRE_THROWS_AS(
+        Gem::Common::narrow<std::uint16_t>(std::int32_t{-1}),
+        Gem::Common::GNarrowingError
+    );
 }
 
 // A round trip between a signed and an unsigned type of the same width, or from a signed type to a
 // wider unsigned one, gives back the original value; the change of sign has to be checked by itself
 // (a defect: narrow<std::size_t>(-1) gave 18446744073709551615).
 TEST_CASE("narrow: a change of sign throws at equal or larger width", "[common][helper][narrow]") {
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::uint32_t>(std::int32_t{-1}), std::overflow_error);
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::size_t>(-1), std::overflow_error);
+    REQUIRE_THROWS_AS(
+        Gem::Common::narrow<std::uint32_t>(std::int32_t{-1}),
+        Gem::Common::GNarrowingError
+    );
+    REQUIRE_THROWS_AS(Gem::Common::narrow<std::size_t>(-1), Gem::Common::GNarrowingError);
     REQUIRE_THROWS_AS(
         Gem::Common::narrow<std::int32_t>(std::uint32_t{4294967295U}),
-        std::overflow_error
+        Gem::Common::GNarrowingError
     );
     REQUIRE_THROWS_AS(
         Gem::Common::narrow<std::int64_t>(std::numeric_limits<std::uint64_t>::max()),
-        std::overflow_error
+        Gem::Common::GNarrowingError
     );
     REQUIRE(Gem::Common::narrow<std::uint32_t>(std::int32_t{5}) == 5U);
     REQUIRE(Gem::Common::narrow<std::int32_t>(std::uint32_t{7}) == 7);
@@ -836,11 +864,11 @@ TEST_CASE("narrow: a change of sign throws at equal or larger width", "[common][
 TEST_CASE("narrow: NaN to an integer throws", "[common][helper][narrow]") {
     REQUIRE_THROWS_AS(
         Gem::Common::narrow<int>(std::numeric_limits<double>::quiet_NaN()),
-        std::overflow_error
+        Gem::Common::GNarrowingError
     );
     REQUIRE_THROWS_AS(
         Gem::Common::narrow<std::uint64_t>(std::numeric_limits<float>::quiet_NaN()),
-        std::overflow_error
+        Gem::Common::GNarrowingError
     );
 }
 
@@ -863,13 +891,10 @@ TEST_CASE("narrow: float->integer truncates toward zero", "[common][helper][narr
     REQUIRE(Gem::Common::narrow<int>(-3.9) == -3);
 }
 
-TEST_CASE(
-    "narrow: float->integer overflow throws std::overflow_error",
-    "[common][helper][narrow]"
-) {
+TEST_CASE("narrow: float->integer overflow throws GNarrowingError", "[common][helper][narrow]") {
     // The source range is validated before the (otherwise UB) float->int cast.
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::int32_t>(1.0e18), std::overflow_error);
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::int32_t>(-1.0e18), std::overflow_error);
+    REQUIRE_THROWS_AS(Gem::Common::narrow<std::int32_t>(1.0e18), Gem::Common::GNarrowingError);
+    REQUIRE_THROWS_AS(Gem::Common::narrow<std::int32_t>(-1.0e18), Gem::Common::GNarrowingError);
 }
 
 TEST_CASE(
@@ -887,7 +912,10 @@ TEST_CASE("narrow: int64/double boundary (2^63) is rejected", "[common][helper][
     // static_cast<double>(int64_max) rounds up to 2^63, which is out of range
     // for int64_t. narrow must reject it rather than convert.
     const double i64max_as_double = static_cast<double>(std::numeric_limits<std::int64_t>::max());
-    REQUIRE_THROWS_AS(Gem::Common::narrow<std::int64_t>(i64max_as_double), std::overflow_error);
+    REQUIRE_THROWS_AS(
+        Gem::Common::narrow<std::int64_t>(i64max_as_double),
+        Gem::Common::GNarrowingError
+    );
 
     // A value comfortably below 2^63 round-trips and matches the plain cast.
     REQUIRE_NOTHROW(Gem::Common::narrow<std::int64_t>(9.0e18));
@@ -911,8 +939,8 @@ TEST_CASE(
     // SmallEnum's underlying type is std::uint8_t (max 255); 300 and -1 cannot
     // be represented. This is exactly the case boost::numeric_cast cannot guard
     // (it does not accept enum target types at all).
-    REQUIRE_THROWS_AS(Gem::Common::narrow<SmallEnum>(300), std::overflow_error);
-    REQUIRE_THROWS_AS(Gem::Common::narrow<SmallEnum>(-1), std::overflow_error);
+    REQUIRE_THROWS_AS(Gem::Common::narrow<SmallEnum>(300), Gem::Common::GNarrowingError);
+    REQUIRE_THROWS_AS(Gem::Common::narrow<SmallEnum>(-1), Gem::Common::GNarrowingError);
 }
 
 TEST_CASE(
@@ -929,8 +957,8 @@ TEST_CASE(
 TEST_CASE("narrow: floating overflow to a narrower type throws", "[common][helper][narrow]") {
     // double -> float overflow: the magnitude exceeds FLT_MAX. Validated and
     // rejected before the cast (an out-of-range floating conversion is UB).
-    REQUIRE_THROWS_AS(Gem::Common::narrow<float>(1.0e300), std::overflow_error);
-    REQUIRE_THROWS_AS(Gem::Common::narrow<float>(-1.0e300), std::overflow_error);
+    REQUIRE_THROWS_AS(Gem::Common::narrow<float>(1.0e300), Gem::Common::GNarrowingError);
+    REQUIRE_THROWS_AS(Gem::Common::narrow<float>(-1.0e300), Gem::Common::GNarrowingError);
 
     // In-range narrowing is allowed even though precision is lost.
     REQUIRE_NOTHROW(Gem::Common::narrow<float>(3.14159265358979));

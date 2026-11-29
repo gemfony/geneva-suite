@@ -64,11 +64,6 @@ int main(int argc, char **argv) {
         auto const p = std::make_shared<GParaboloidIndividual2D>();
         go.push_back(p);
 
-        // The genome carries only structure; its Gauss adaptors live on an OA-owned
-        // config. Register it for the evolutionary algorithm so GOptimizer hands it over
-        // before the EA runs.
-        go.registerAdaptionConfig("ea", GParaboloidIndividual2D::buildAdaptionConfig(*p));
-
         // Add an evolutionary algorithm to the GOptimizer class.
         go & "ea";
 

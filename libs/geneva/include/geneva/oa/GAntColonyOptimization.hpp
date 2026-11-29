@@ -386,6 +386,11 @@ private:
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
+    /** @brief The evaluations of the next iteration: the seeded archive in the first iteration of a
+     *  run, the new ants afterwards (exact)
+     *  @return The number of evaluations of the next iteration */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
 

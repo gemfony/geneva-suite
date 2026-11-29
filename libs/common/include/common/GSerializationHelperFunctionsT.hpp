@@ -75,7 +75,7 @@ inline constexpr char const *OBJECT_STRING_TAG = "object";
  */
 [[noreturn]] inline void refuseSerializationMode(serializationMode mode) {
     throw gem_exception(
-        g_error_streamer() << "unknown serialization mode " << static_cast<int>(mode) << '\n'
+        g_error_streamer() << "unknown serialization mode " << enumName(mode) << '\n'
     );
 }
 

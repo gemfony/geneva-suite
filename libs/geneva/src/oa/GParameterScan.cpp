@@ -30,6 +30,7 @@
 #include "geneva/oa/GParameterScan.hpp"
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp" // evenlySpaced()
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -42,6 +43,7 @@
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -111,24 +113,7 @@ std::vector<std::int32_t> fillWithData<std::int32_t>(
     std::int32_t lower,
     std::int32_t upper // inclusive
 ) {
-    std::vector<std::int32_t> result;
-
-    // We require at least 2 steps, unless we are in random mode
-    if(n_steps < 2) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Number of requested steps is too low: " << n_steps << '\n'
-        );
-    }
-
-    for(std::size_t i = 0; i < n_steps; i++) {
-        const double v = static_cast<double>(lower) +
-                         (static_cast<double>(upper - lower) * static_cast<double>(i) /
-                          static_cast<double>(n_steps - 1));
-        result.push_back(static_cast<std::int32_t>(std::llround(v)));
-    }
-
-    return result;
+    return Gem::Common::evenlySpaced(n_steps, lower, upper);
 }
 
 /******************************************************************************/
@@ -142,55 +127,23 @@ std::vector<std::int32_t> fillWithData<std::int32_t>(
  */
 template <>
 std::vector<float> fillWithData<float>(std::size_t n_steps, float lower, float upper) {
-    std::vector<float> result;
-
-    // We require at least 2 steps, unless we are in random mode
-    if(n_steps < 2) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Number of requested steps is too low: " << n_steps << '\n'
-        );
-    }
-
-    result.reserve(n_steps);
-    for(std::size_t i = 0; i < n_steps; i++) {
-        result.push_back(
-            lower + ((upper - lower) * static_cast<float>(i) / static_cast<float>(n_steps - 1))
-        );
-    }
-
-    return result;
+    return Gem::Common::evenlySpaced(n_steps, lower, upper);
 }
 
 /******************************************************************************/
 /**
- * @brief Returns a set of double data items spread evenly over the scan interval.
+ * @brief Returns a set of double data items spread evenly over the scan interval (common's
+ * evenlySpaced()).
  *
  * @param n_steps The number of grid points to generate (must be at least 2)
  * @param lower The lower scan boundary (first generated value)
  * @param upper The upper scan boundary (last generated value)
  * @return A vector of n_steps double values evenly spaced over [lower, upper]
+ * @throws gem_exception if n_steps < 2
  */
 template <>
 std::vector<double> fillWithData<double>(std::size_t n_steps, double lower, double upper) {
-    std::vector<double> result;
-
-    // We require at least 2 steps, unless we are in random mode
-    if(n_steps < 2) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Number of requested steps is too low: " << n_steps << '\n'
-        );
-    }
-
-    result.reserve(n_steps);
-    for(std::size_t i = 0; i < n_steps; i++) {
-        result.push_back(
-            lower + ((upper - lower) * static_cast<double>(i) / static_cast<double>(n_steps - 1))
-        );
-    }
-
-    return result;
+    return Gem::Common::evenlySpaced(n_steps, lower, upper);
 }
 
 /******************************************************************************/
@@ -346,6 +299,37 @@ std::tuple<double, double> GParameterScan::cycleLogic_() {
 
     // Let the audience know
     return best_fitness;
+}
+
+/******************************************************************************/
+/**
+ * The evaluations the next iteration requests (the look-ahead of the limit on evaluations): the
+ * population, or what is left of the scan if that is less -- the random scans not yet made, or
+ * the parameter sets of the grid from the current one on (the positions of the parameters count
+ * as the digits of a mixed-radix number, the first parameter the fastest, as
+ * switchToNextParameterSet() advances them). After the last batch no iteration follows
+ * (customHalt_()). The count is exact.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
+    if(cycle_logic_halt_) {
+        return 0;
+    }
+    std::size_t left = 0;
+    if(0 == simple_scan_items_) {
+        std::size_t n_sets = 1;
+        std::size_t current = 0;
+        for(const auto &par : all_par_cnt_) {
+            current += par->getCurrentItemPos() * n_sets;
+            n_sets *= par->getNPositions();
+        }
+        left = n_sets > current ? n_sets - current : 0;
+    }
+    else {
+        left = simple_scan_items_ > scans_performed_ ? simple_scan_items_ - scans_performed_ : 0;
+    }
+    return static_cast<std::uint64_t>(std::min(this->getDefaultPopulationSize(), left));
 }
 
 /******************************************************************************/

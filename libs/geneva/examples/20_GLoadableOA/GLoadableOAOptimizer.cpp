@@ -67,15 +67,8 @@ int main(int argc, char **argv) {
             // Let GOptimizer generate its own individuals from this factory as needed.
             go.registerContentCreator(gfi_ptr);
 
-            // The adaptor lives on an OA-owned config the factory authors. Register it for the adapting algorithms
-            // (EA / SA) so this binary also works with a built-in --optimizationAlgorithms ea/sa. The loaded random
-            // search does not adapt, so it simply ignores this.
-            {
-                auto sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
-                auto cfg = gfi_ptr->getAdaptionConfig(*sample);
-                go.registerAdaptionConfig("ea", cfg);
-                go.registerAdaptionConfig("sa", cfg);
-            }
+            // The adapting algorithms (a built-in --optimizationAlgorithms ea/sa) take the adaption
+            // configuration the factory authors by themselves; the loaded random search does not adapt.
 
             //---------------------------------------------------------------------------
             // Run the optimization with the algorithm chosen on the command line (e.g. the loaded "rsearch").

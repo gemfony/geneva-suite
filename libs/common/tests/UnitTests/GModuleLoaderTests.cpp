@@ -543,3 +543,31 @@ TEST_CASE(
         CHECK(d.contains("Geneva version"));
     }
 }
+
+/******************************************************************************/
+TEST_CASE("programDirectory() is the directory of the running program", "[common][moduleloader]") {
+    // Linux names the running program's file in /proc
+    const std::filesystem::path program = std::filesystem::canonical("/proc/self/exe");
+    CHECK(std::filesystem::canonical(Gem::Common::programDirectory()) == program.parent_path());
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "directoryOf() is the directory of the library an address lies in",
+    "[common][moduleloader]"
+) {
+    // An object of the test program, and one of common's library (thisHostCompat() returns a
+    // static of libgemfony-common)
+    static const int in_program = 0;
+    const std::filesystem::path program = std::filesystem::canonical("/proc/self/exe");
+    CHECK(
+        std::filesystem::canonical(Gem::Common::directoryOf(&in_program)) == program.parent_path()
+    );
+
+    const std::filesystem::path common_library =
+        std::filesystem::canonical(std::filesystem::path(GEM_TEST_NOT_A_MODULE));
+    CHECK(
+        std::filesystem::canonical(Gem::Common::directoryOf(&Gem::Common::thisHostCompat())) ==
+        common_library.parent_path()
+    );
+}

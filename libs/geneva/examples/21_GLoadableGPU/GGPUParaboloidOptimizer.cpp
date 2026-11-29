@@ -75,22 +75,9 @@ int main(int argc, char **argv) {
                 go.optimize();
             }
 
-            // Pull the loaded problem's OA-owned adaption config from its factory through the base interface (the
-            // program never needs the concrete type) and hand it to the adapting algorithms (EA / SA). Skipping this
-            // is a hard error for an adapting algorithm.
-            if(auto factory = go.getContentCreator()) {
-                auto oef = std::dynamic_pointer_cast<Genome::GGenomeFactory>(factory);
-                auto sample =
-                    (*factory)(); // a sample individual (also parses the factory's config)
-                const auto *flat = dynamic_cast<const Genome::GGenome *>(sample.get());
-                if(oef && (flat != nullptr)) {
-                    if(auto cfg = oef->getAdaptionConfig(*flat)) {
-                        go.registerAdaptionConfig("ea", cfg);
-                        go.registerAdaptionConfig("sa", cfg);
-                    }
-                }
-            }
-            else {
+            // The adapting algorithms (EA / SA) take the loaded problem's adaption configuration from its
+            // factory by themselves; the program never needs the concrete type.
+            if(not go.getContentCreator()) {
                 std::cerr
                     << "No optimization problem is available. Load one with --module <path>.so"
                     << " (contributing an individual)." << '\n';

@@ -176,9 +176,9 @@ private:
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
                 << "In GMPIConsumerProviderT::" << caller << "(): Error!" << '\n'
-                << "This process has the role " << static_cast<int>(actual) << " in the MPI "
+                << "This process has the role " << Gem::Common::enumName(actual) << " in the MPI "
                 << "environment, but " << caller << "() is for the role "
-                << static_cast<int>(wanted) << " only" << '\n'
+                << Gem::Common::enumName(wanted) << " only" << '\n'
             );
         }
     }

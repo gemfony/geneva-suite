@@ -35,13 +35,13 @@
 
 // Geneva headers go here
 #include "common/GLogger.hpp"
+#include "common/concurrency/GOnce.hpp"
 #include "hap/GRandomDefines.hpp"
 #include "hap/GRandomFactory.hpp" // gpuRandomNumbersAllowed()
 
 // Standard headers go here
 #include <cstddef>
 #include <cstdint>
-#include <mutex>
 
 #if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
 #include "hap/GXoshiro256ppSIMD.hpp" // SIMD bulk-refill engine
@@ -99,7 +99,7 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
    @endverbatim
  *
  * @par Never a silent fall-back
- * The CUDA decision is logged exactly ONCE for the whole process (a @c std::call_once gate, not
+ * The CUDA decision is logged exactly ONCE for the whole process (a static GOnce, not
  * once per backend): when a device is present the GPU choice is noted; when the binary was built
  * with the CUDA backend but @e no device is available, a WARNING is emitted so the SIMD/CPU
  * fall-back never comes as a surprise. The runtime device probe means a CUDA-enabled binary still
@@ -170,10 +170,9 @@ public:
         // Log the CUDA decision exactly ONCE for the whole process (not once per
         // backend). When built with the CUDA backend but no device is present,
         // emit a clear warning so the SIMD/CPU fall-back never comes as a surprise.
-        static std::once_flag cuda_decision_logged;
-        const bool useCuda = cuda_.has_value();
-        std::call_once(cuda_decision_logged, [useCuda, allowed, device]() {
-            if(useCuda) {
+        static Gem::Common::Concurrency::GOnce cuda_decision_logged;
+        if(cuda_decision_logged.first()) {
+            if(cuda_.has_value()) {
                 GEM_LOGGER << "In GFillBackend: a CUDA device is present;"
                            << " random-number containers are refilled on the GPU via cuRAND."
                            << '\n'
@@ -194,7 +193,7 @@ public:
                     << " used for random-number generation." << '\n'
                     << GEM_WARNING;
             }
-        });
+        }
 #endif
     }
 
@@ -256,13 +255,13 @@ private:
 
     /** @brief Warns, once per process, that a GPU source failed and continues on the CPU. */
     static void logGpuFailure_() {
-        static std::once_flag gpu_failure_logged;
-        std::call_once(gpu_failure_logged, []() {
+        static Gem::Common::Concurrency::GOnce gpu_failure_logged;
+        if(gpu_failure_logged.first()) {
             GEM_LOGGER << "A CUDA call for random-number generation failed." << '\n'
                        << "The affected random-number sources continue on the SIMD/CPU engine."
                        << '\n'
                        << GEM_WARNING;
-        });
+        }
     }
 
     std::optional<GCudaRNG> cuda_; ///< the cuRAND GPU backend (engaged while the GPU is in use)

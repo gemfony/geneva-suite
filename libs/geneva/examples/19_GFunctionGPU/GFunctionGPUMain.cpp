@@ -284,17 +284,9 @@ int main(int argc, char **argv) {
             auto gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
                 "./config/GFunctionIndividual.json"
             );
+            // The adapting algorithms (EA / SA) take the adaption configuration the factory authors by
+            // themselves.
             go.registerContentCreator(gfi_ptr);
-
-            // The genome carries only structure; the configured adaptor lives on an OA-owned config the factory
-            // authors. Register it for the adapting algorithms (EA / SA) so GOptimizer hands it
-            // over before they run.
-            {
-                auto sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
-                auto cfg = gfi_ptr->getAdaptionConfig(*sample);
-                go.registerAdaptionConfig("ea", cfg);
-                go.registerAdaptionConfig("sa", cfg);
-            }
 
             // Default algorithm is "ea"; override on the command line (e.g. --optimizationAlgorithms "sa").
             go.registerDefaultAlgorithm("ea");

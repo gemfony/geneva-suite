@@ -29,8 +29,6 @@
 
 // Standard headers
 #include <algorithm>
-#include <fstream>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -42,6 +40,7 @@
 
 // Geneva headers
 #include "GCUDADriver.hpp"
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "courtier/gpu/GCUDABackend.hpp"
@@ -83,35 +82,6 @@ void nvrtcCheck(nvrtcResult r, const char *what, const std::string &log = {}) {
             << (log.empty() ? std::string{} : ("NVRTC build log:\n" + log + "\n"))
         );
     }
-}
-
-/**
- * @brief Reads the entire contents of a file into a string.
- * @param path Filesystem path of the file to read (binary mode)
- * @return The full contents of the file as a string
- */
-std::string readFile(const std::string &path) {
-    std::ifstream const in(path, std::ios::binary);
-    if(not in) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "GCUDABackend: could not open kernel file '" << path << "'" << '\n'
-        );
-    }
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
-}
-
-/**
- * @brief Tests whether a string ends with the given suffix.
- * @param s The string to test
- * @param suffix The null-terminated suffix to look for
- * @return true if @p s ends with @p suffix, otherwise false
- */
-bool endsWith(const std::string &s, const char *suffix) {
-    const std::string suf(suffix);
-    return s.size() >= suf.size() && s.ends_with(suf);
 }
 
 } // namespace
@@ -261,12 +231,12 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
     // Acquire the module: either load a prebuilt PTX/cubin, or NVRTC-compile a .cu source.
     std::string ptx;
     const std::string &path = spec.path;
-    if(endsWith(path, ".ptx") || endsWith(path, ".cubin")) {
-        ptx = readFile(path);
+    if(path.ends_with(".ptx") || path.ends_with(".cubin")) {
+        ptx = Gem::Common::loadTextDataFromFile(path);
         cuCheck(drv.moduleLoadData(&p_->module, ptx.c_str()), "cuModuleLoadData(prebuilt)");
     }
     else {
-        const std::string src = readFile(path);
+        const std::string src = Gem::Common::loadTextDataFromFile(path);
 
         int major = 0;
         int minor = 0;

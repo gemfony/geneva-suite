@@ -36,6 +36,7 @@
 // Standard headers go here
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -133,6 +134,12 @@ public:
     /** @brief Advances to the next grid position, rewinding to the start at the end
      *  @return true if a warp (rewind to the first position) has taken place, false otherwise */
     virtual bool goToNextItem() = 0;
+    /** @brief Retrieves the number of positions before the traversal wraps
+     *  @return The number of positions of this parameter */
+    [[nodiscard]] virtual std::size_t getNPositions() const = 0;
+    /** @brief Retrieves the current position in the traversal
+     *  @return The current step index */
+    [[nodiscard]] virtual std::size_t getCurrentItemPos() const = 0;
     /** @brief Checks whether the current position is past the last grid item
      *  @return true if the position is at (or beyond) the terminal position, false otherwise */
     [[nodiscard]] virtual bool isAtTerminalPosition() const = 0;
@@ -264,8 +271,17 @@ public:
      * @brief Retrieves the current item position in the grid
      * @return The current step index
      */
-    std::size_t getCurrentItemPos() const {
+    [[nodiscard]] std::size_t getCurrentItemPos() const override {
         return step_;
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief Retrieves the number of positions before the traversal wraps (see nPositions())
+     * @return The number of positions of this parameter
+     */
+    [[nodiscard]] std::size_t getNPositions() const override {
+        return nPositions();
     }
 
     /***************************************************************************/
@@ -812,6 +828,11 @@ private:
     void adjustPopulation_() override;
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
+
+    /** @brief The evaluations of the next iteration: the population, or what is left of the scan
+     *  (exact)
+     *  @return The number of evaluations of the next iteration */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /***************************************************************************/
     /**

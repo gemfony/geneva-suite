@@ -38,8 +38,6 @@
 
 // Geneva header files go here
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 #include "GParaboloidPart.hpp"
@@ -61,32 +59,6 @@ GParaboloidGroupIndividual::GParaboloidGroupIndividual() {
     }
     this->setGenome(builder.build());
     this->randomInit(activityMode::ALLPARAMETERS);
-}
-
-/******************************************************************************/
-/**
- * Builds the adaption configuration of the algorithms: every parameter is its own Gauss group,
- * with the default settings of GDoubleGaussAdaptor. Nothing of it lives on the individual.
- *
- * @param sample A genome whose group structure the configuration mirrors
- * @return The adaption configuration
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
-GParaboloidGroupIndividual::buildAdaptionConfig(const Genome::GGenome &sample) {
-    auto config =
-        OptimizationAlgorithms::makeAdaptionConfig<OptimizationAlgorithms::GAdaptionConfigBase>(
-            sample
-        );
-    for(std::size_t npar = 0; npar < config->doubleGroups().size(); npar++) {
-        config->groupDouble(npar).gauss(
-            DEFAULTSIGMA,
-            DEFAULTSIGMASIGMA,
-            DEFAULTMINSIGMA,
-            DEFAULTMAXSIGMA,
-            DEFAULTADPROB
-        );
-    }
-    return config;
 }
 
 /******************************************************************************/

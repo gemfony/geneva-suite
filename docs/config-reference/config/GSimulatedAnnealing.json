@@ -34,6 +34,15 @@
         "default": 20,
         "value": 20
     },
+    "max_evaluations": {
+        "comment": [
+            "The maximum number of evaluations of the run. It ends after the last",
+            "iteration that keeps within it. An iteration is never cut.",
+            "0 means: no limit."
+        ],
+        "default": 0,
+        "value": 0
+    },
     "touched_termination": {
         "termination_file": {
             "comment": [

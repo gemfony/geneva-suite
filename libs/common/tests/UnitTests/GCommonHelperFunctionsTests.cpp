@@ -301,6 +301,29 @@ TEST_CASE(
     CHECK_THROWS_AS(splitString("a,b", ""), gem_exception);
 }
 
+TEST_CASE(
+    "splitString: drops empty fragments and trims the others",
+    "[common][helper-nonT][split]"
+) {
+    CHECK(splitString(" a ,, b ,", ",") == std::vector<std::string>{"a", "b"});
+}
+
+TEST_CASE(
+    "splitFields: keeps empty fields by their position and trims each field",
+    "[common][helper-nonT][split]"
+) {
+    using fields = std::vector<std::string>;
+    // One row per text: a text of n separators has n + 1 fields
+    CHECK(splitFields("a,b,c", ",") == fields{"a", "b", "c"});
+    CHECK(splitFields(" 0 ,, 1 ", ",") == fields{"0", "", "1"});
+    CHECK(splitFields("a,", ",") == fields{"a", ""});
+    CHECK(splitFields(",a", ",") == fields{"", "a"});
+    CHECK(splitFields("", ",") == fields{""});
+    CHECK(splitFields(",", ",") == fields{"", ""});
+    CHECK(splitFields("a;b", ",") == fields{"a;b"});
+    CHECK_THROWS_AS(splitFields("a,b", ",;"), gem_exception);
+}
+
 TEST_CASE("stringToUIntVec: parses comma-separated unsigned ints", "[common][helper-nonT][split]") {
     auto v = stringToUIntVec("1,2,3,4", ',');
     REQUIRE(v.size() == 4);
@@ -642,12 +665,28 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "replaceFileAtomically: a missing directory is a gem_exception",
+    "replaceFileAtomically: a missing directory is created",
     "[common][helper-nonT][replace-file]"
 ) {
     auto const dir = freshDir("replace-no-dir");
-    CHECK_THROWS_AS(replaceWith(dir / "absent" / "data.txt", "x"), gem_exception);
-    CHECK(entriesIn(dir) == 0);
+    auto const target = dir / "absent" / "below" / "data.txt";
+    replaceWith(target, "x");
+    CHECK(wholeFile(target) == "x");
+    CHECK(entriesIn(target.parent_path()) == 1);
+
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE(
+    "replaceFileAtomically: a directory that cannot be created is a gem_exception",
+    "[common][helper-nonT][replace-file]"
+) {
+    auto const dir = freshDir("replace-dir-is-file");
+    replaceWith(dir / "plain", "a file where the directory would be");
+    CHECK_THROWS_AS(replaceWith(dir / "plain" / "data.txt", "x"), gem_exception);
+    CHECK(wholeFile(dir / "plain") == "a file where the directory would be");
+    CHECK_THROWS_AS(replaceWith(dir / "", "x"), gem_exception); // a path that names no file
+    CHECK(entriesIn(dir) == 1);
 
     std::filesystem::remove_all(dir);
 }
@@ -895,12 +934,14 @@ TEST_CASE(
         return held ? CHILD_PASSED : CHILD_FAILED;
     })));
 
-    // A program that ends by itself after the request counts as ended by it as well
+    // A program that ends by itself after the request counts as ended by it as well. It ignores
+    // the SIGTERM the request sends, which could otherwise end it before its own exit (seen under
+    // load: STOP_REQUEST with the code SIGTERM)
     CHECK(passed(inChild([] {
         installStopHandlers();
         auto const run = runExternalCommand(
             "sh",
-            {"-c", "kill -USR1 $PPID; exit 0"},
+            {"-c", "trap '' TERM; kill -USR1 $PPID; exit 0"},
             {},
             GProgramLimits{.end_on_stop_request = true}
         );

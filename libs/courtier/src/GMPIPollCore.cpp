@@ -44,6 +44,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GScopeExit.hpp"
 
 namespace Gem::Courtier::Consumers {
 
@@ -206,19 +207,11 @@ void GMPIPollCore::startSend(int rank, int tag, std::string message) {
     // sets its flag before it looks at the count (both sequentially consistent): either this call
     // sees the flag, or shutdown() sees the call and waits for it.
     sends_in_progress_.fetch_add(1);
-    struct GSendScope {
-        explicit GSendScope(std::atomic<int> &count)
-          : n(count) { /* nothing */
+    const Gem::Common::GScopeExit counted_out([this] {
+        if(sends_in_progress_.fetch_sub(1) == 1) {
+            sends_in_progress_.notify_all();
         }
-        std::atomic<int> &n;
-        GSendScope(const GSendScope &) = delete;
-        GSendScope &operator=(const GSendScope &) = delete;
-        ~GSendScope() {
-            if(n.fetch_sub(1) == 1) {
-                n.notify_all();
-            }
-        }
-    } const scope(sends_in_progress_);
+    });
 
     if(shut_down_.load()) {
         GEM_LOGGER << "GMPIPollCore: a send to rank " << rank

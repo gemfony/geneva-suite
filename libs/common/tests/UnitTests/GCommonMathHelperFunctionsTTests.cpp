@@ -31,6 +31,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <tuple>
 #include <vector>
@@ -853,4 +854,35 @@ TEST_CASE("isClose: value outside margin returns false", "[common][math][isClose
 TEST_CASE("isClose: exact zero target", "[common][math][isClose]") {
     REQUIRE(Gem::Common::isClose(0.));
     REQUIRE_FALSE(Gem::Common::isClose(1.0));
+}
+
+// --- evenlySpaced --------------------------------------------------------
+
+TEST_CASE(
+    "evenlySpaced: n values from lower to upper with both ends included",
+    "[common][math][evenlySpaced]"
+) {
+    using Gem::Common::evenlySpaced;
+
+    CHECK(evenlySpaced<double>(5, 0., 1.) == std::vector<double>{0., 0.25, 0.5, 0.75, 1.});
+    CHECK(evenlySpaced<double>(2, -1., 1.) == std::vector<double>{-1., 1.});
+    CHECK(evenlySpaced<float>(3, 1.F, 2.F) == std::vector<float>{1.F, 1.5F, 2.F});
+    CHECK(evenlySpaced<double>(3, 1., -1.) == std::vector<double>{1., 0., -1.}); // downwards
+
+    // Integers: rounded to the nearest one; a short interval with many steps repeats values
+    CHECK(evenlySpaced<std::int32_t>(5, 0, 8) == std::vector<std::int32_t>{0, 2, 4, 6, 8});
+    CHECK(evenlySpaced<std::int32_t>(4, 0, 1) == std::vector<std::int32_t>{0, 0, 1, 1});
+    // The width of the whole range of the type does not overflow
+    const auto full = evenlySpaced<std::int32_t>(
+        3,
+        std::numeric_limits<std::int32_t>::min(),
+        std::numeric_limits<std::int32_t>::max()
+    );
+    CHECK(full.front() == std::numeric_limits<std::int32_t>::min());
+    CHECK(full.back() == std::numeric_limits<std::int32_t>::max());
+}
+
+TEST_CASE("evenlySpaced: fewer than two values are refused", "[common][math][evenlySpaced]") {
+    CHECK_THROWS_AS(Gem::Common::evenlySpaced<double>(1, 0., 1.), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(Gem::Common::evenlySpaced<double>(0, 0., 1.), Gem::Common::gem_exception);
 }

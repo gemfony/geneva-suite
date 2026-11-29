@@ -31,6 +31,8 @@
 
 #include <cstdint>
 #include <string>
+#include <typeinfo>
+#include <vector>
 
 #include "common/GTypeToStringT.hpp"
 
@@ -44,15 +46,48 @@ TEST_CASE("GTypeToStringT: specialisations return the expected names", "[common]
     CHECK(GTypeToStringT<std::string>::value() == "string");
 }
 
+namespace Gem::Tests {
+/** @brief A type of the tests without a specialization of GTypeToStringT */
+struct GUnspecialised {};
+/** @brief A type of the tests with a specialization of its own */
+struct GSpecialised {};
+} // namespace Gem::Tests
+
+/** @brief A user's specialization: it wins over the primary template */
+template <>
+struct Gem::Common::GTypeToStringT<Gem::Tests::GSpecialised> {
+    /** @brief The name the user gave @return "specialised" */
+    static std::string value() {
+        return {"specialised"};
+    }
+};
+
 TEST_CASE(
-    "GTypeToStringT: primary template returns 'unknown' for unknown types",
+    "GTypeToStringT: the primary template gives the readable name of the type",
     "[common][type-to-string]"
 ) {
-    struct NotSpecialised {};
-    CHECK(GTypeToStringT<NotSpecialised>::value() == "unknown");
-    // Integer types other than int32_t fall through to the primary template.
-    CHECK(GTypeToStringT<long>::value() == "unknown");
-    CHECK(GTypeToStringT<std::uint8_t>::value() == "unknown");
-    // Pointer / smart-pointer types also fall through.
-    CHECK(GTypeToStringT<int *>::value() == "unknown");
+    CHECK(GTypeToStringT<Gem::Tests::GUnspecialised>::value() == "Gem::Tests::GUnspecialised");
+    // Integer types other than int32_t fall through to the primary template
+    CHECK(GTypeToStringT<long>::value() == typeName<long>());
+    CHECK(GTypeToStringT<long>::value() == "long");
+    CHECK(GTypeToStringT<int *>::value() == "int*");
+    // A user's specialization still wins
+    CHECK(GTypeToStringT<Gem::Tests::GSpecialised>::value() == "specialised");
+}
+
+namespace Gem::Tests {
+/** @brief A type of the tests, for its readable name */
+struct GNamedType {};
+} // namespace Gem::Tests
+
+TEST_CASE("typeName(): the readable name of a type", "[common][type-to-string]") {
+    CHECK(typeName<int>() == "int");
+    CHECK(typeName<const int &>() == "int"); // as typeid(): no reference, no const
+    CHECK(typeName<Gem::Tests::GNamedType>() == "Gem::Tests::GNamedType");
+    CHECK(typeName<std::vector<int>>().starts_with("std::vector<int"));
+
+    // The same name from the type's std::type_info and from the text type_info::name() gives
+    CHECK(typeName(typeid(Gem::Tests::GNamedType)) == "Gem::Tests::GNamedType");
+    CHECK(typeName(typeid(Gem::Tests::GNamedType).name()) == "Gem::Tests::GNamedType");
+    CHECK(typeName(static_cast<const char *>(nullptr)).empty());
 }

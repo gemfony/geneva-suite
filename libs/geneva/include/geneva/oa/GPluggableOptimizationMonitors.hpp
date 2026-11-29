@@ -1057,7 +1057,7 @@ private:
  * values -- NOTE that the stream may become very large. Its stream (default "all_solutions",
  * setStreamName()) has the columns algorithm, iteration, chain_iteration (GMonitorStream),
  * individual (the position in the population), one column per parameter ("var<k>", in the order
- * double, float, int32, bool, as GGenome::toCSV() numbers them; typed as they are), one per
+ * double, float, int32, bool; typed as they are), one per
  * fitness criterion ("fitness_<i>": the raw or the transformed fitness, setUseTrueFitness(); not a
  * number for an individual that was not evaluated) and, unless switched off, "valid". With
  * setFitnessOnly() it holds the individual and its fitness values only: no parameter columns and

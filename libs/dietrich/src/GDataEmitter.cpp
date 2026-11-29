@@ -27,6 +27,7 @@
  *
  ********************************************************************************/
 
+#include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
@@ -64,7 +65,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, EmitStream, ...); make them visible here without
+// exception types, make_member, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -172,9 +173,10 @@ std::string csvComment(const std::string &in) {
 /** @brief Render all captured series as the CSV document: one section per series separated
  *  by a blank line; each section a `# series ...` comment header (with the series' `draw_style`,
  *  its `line_width` if set and, if the pad's legend lists it, its `legend_sample`), a
- *  column-name header row, then the data rows. Values are full-precision and locale-independent (EmitStream). */
+ *  column-name header row, then the data rows. Values are full-precision and locale-independent
+ *  (GClassicStream). */
 std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &canvas) {
-    EmitStream out;
+    GClassicStream out;
 
     // A leading canvas comment so an external reader can reproduce the pad grid.
     out << "# canvas: \"" << csvComment(canvas.label) << "\" c_x_div=" << canvas.c_x_div

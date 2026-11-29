@@ -35,8 +35,10 @@
 // Standard headers go here
 #include <cstdint>
 #include <string>
+#include <typeinfo>
 
 // Boost headers go here
+#include <boost/core/demangle.hpp>
 
 // Geneva headers go here
 
@@ -44,11 +46,50 @@ namespace Gem::Common {
 
 /******************************************************************************/
 /**
+ * @brief The readable name of a type from the name typeid() gave it ("Gem::Geneva::GFoo" for the
+ * mangled "N3Gem6Geneva4GFooE"), for a message that names a type.
+ *
+ * For a name that was stored as typeid(...).name() returned it (a module's contribution carries the
+ * name of its item type so). The forms below take the type itself.
+ *
+ * @param mangled A name as std::type_info::name() returns it
+ * @return The readable name; the text unchanged if it cannot be demangled; empty for null
+ */
+[[nodiscard]] inline std::string typeName(const char *mangled) {
+    return mangled == nullptr ? std::string{} : boost::core::demangle(mangled);
+}
+
+/**
+ * @brief The readable name of a type, for a message that names it.
+ *
+ * @param type The type, as typeid() gives it
+ * @return The readable name, as the compiler writes the type (with its default template arguments)
+ */
+[[nodiscard]] inline std::string typeName(const std::type_info &type) {
+    return typeName(type.name());
+}
+
+/**
+ * @brief The readable name of the type T, for a message that names it.
+ *
+ * It gives the name as the compiler writes it: typeName<std::string>() is the full name of
+ * std::basic_string<char, ...>. GTypeToStringT<T>::value() falls back on it.
+ *
+ * @tparam T The type; as for typeid(), references and const are not part of the name
+ * @return The readable name of T
+ */
+template <typename T>
+[[nodiscard]] std::string typeName() {
+    return typeName(typeid(T));
+}
+
+/******************************************************************************/
+/**
  * @brief Maps a C++ type to a human-readable type name string.
  *
- * The primary template returns "unknown"; explicit specializations below
- * provide proper names for the common arithmetic and string types. Useful
- * e.g. for debugging output.
+ * The primary template returns typeName<T>(), the name as the compiler writes it; explicit
+ * specializations below give short names for the common arithmetic and string types ("int32_t",
+ * "string"), and a specialization of a user's wins as well. Useful e.g. for debugging output.
  *
  * @tparam T The type whose name string is requested
  */
@@ -56,11 +97,10 @@ template <typename T>
 struct GTypeToStringT {
     /**
      * @brief Returns the type name for the (unspecialized) type T.
-     * @return The literal string "unknown"
+     * @return typeName<T>()
      */
-    // NOLINTNEXTLINE(modernize-use-string-view): a user specialization may build its name
     static std::string value() {
-        return {"unknown"};
+        return typeName<T>();
     }
 };
 

@@ -43,7 +43,6 @@
 #include <vector>
 
 // Boost header files go here
-#include <boost/core/demangle.hpp>
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
@@ -52,6 +51,7 @@
 #include "common/GModuleManifest.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderStoreT.hpp"
+#include "common/GTypeToStringT.hpp"
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GConsumerPlugin.hpp"
@@ -302,9 +302,9 @@ Gem::Common::GContributionHandler consumerContributionHandler() {
             " contributes a consumer for ",
             contribution.subject == nullptr
                 ? std::string("no item type (its subject is null)")
-                : "the item type " + boost::core::demangle(contribution.subject),
+                : "the item type " + Gem::Common::typeName(contribution.subject),
             ", but this program distributes ",
-            boost::core::demangle(expected),
+            Gem::Common::typeName(expected),
             "."
         );
         store_check(contribution, context);

@@ -139,7 +139,7 @@ private:
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
                 << "The MPI client is built on a process whose role is CLIENT only; this process "
-                << "has the role " << static_cast<int>(environment->role()) << '\n'
+                << "has the role " << Gem::Common::enumName(environment->role()) << '\n'
             );
         }
         return environment;

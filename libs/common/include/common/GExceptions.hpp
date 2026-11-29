@@ -93,6 +93,18 @@ public:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
+ * The exception of Gem::Common::narrow<>(): a value does not fit into the type it is to be
+ * converted to. Its message names the value and both types.
+ */
+class GNarrowingError : public gem_exception {
+public:
+    using gem_exception::gem_exception;
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
  * @brief Says what an exception says, for a log or an error description: the what() of a
  * std::exception, or that it is not one. For every place that ends a task on any exception and has
  * to say why.

@@ -63,7 +63,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, EmitStream, ...); make them visible here without
+// exception types, make_member, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -133,7 +133,7 @@ std::string_view matplotlibLegendLocation(legendPosition position) {
 std::string
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
 mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const std::string &fig) {
-    EmitStream call;
+    GClassicStream call;
     const std::string label = backslashEscape(p.plotLabel());
     // Columns in storage order (see plotSpec().columns); histogram bin counts come
     // from the same spec. GGraph2ED's stored order is (x, ex, y, ey) -> errorbar wants
@@ -270,7 +270,7 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t rows = gpd.c_y_div_;
     const std::size_t max_plots = cols * rows;
 
-    EmitStream result;
+    GClassicStream result;
 
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot

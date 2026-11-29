@@ -34,6 +34,7 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/concurrency/GOnce.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -42,7 +43,6 @@
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <algorithm>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -449,8 +449,8 @@ void GSwarmAlgorithm::init() {
     // first is optimized and the others are silently ignored -- warn once so this is not mistaken for a
     // multi-objective run.
     if(this->at(0)->hasMultipleFitnessCriteria()) {
-        static std::atomic<bool> warned{false};
-        if(not warned.exchange(true)) {
+        static Gem::Common::Concurrency::GOnce warned;
+        if(warned.first()) {
             GEM_LOGGER
                 << "The individuals expose more than one fitness criterion, but the swarm" << '\n'
                 << "algorithm is single-objective: it optimizes only the first criterion" << '\n'

@@ -214,20 +214,9 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
                          (cp_interval_ != 0 && this->halted());
 
     if(do_save) {
-        // Create the checkpoint directory lazily, at the first actual write (configuring an
-        // algorithm must not touch the filesystem -- see setCheckpointBaseName()).
-        const auto &cp_dir = getCheckpointDirectoryPath();
-        if(not std::filesystem::exists(cp_dir)) {
-            std::error_code ec;
-            if(not std::filesystem::create_directories(cp_dir, ec) || ec) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
-                    << "Could not create checkpoint directory " << cp_dir.string()
-                    << (ec ? (": " + ec.message()) : std::string()) << '\n'
-                );
-            }
-        }
-
+        // The checkpoint directory is created at the first actual write, by the file's
+        // replacement (configuring an algorithm must not touch the filesystem -- see
+        // setCheckpointBaseName()).
         saveCheckpoint(output_file);
 
         // Remove the last checkoint file if requested by the user
@@ -535,6 +524,7 @@ void GOptimizationAlgorithmBase::resetToOptimizationStart_() {
     ); // Records the best fitness found in the current iteration
 
     stall_counter_ = 0; // Counts the number of iterations without improvement
+    n_evaluations_ = 0; // The evaluations of the run
 
     halted_ = true; // Also means: No optimization is currently running
     resumed_from_checkpoint_ =
@@ -615,6 +605,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
         best_current_primary_fitness_ = std::make_tuple(worst_case, worst_case);
 
         stall_counter_ = 0;
+        n_evaluations_ = 0;
     }
 
     // Give derived classes the opportunity to perform any other necessary preparatory work.
@@ -640,13 +631,34 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // aborting the process).
     file_start_time_ = std::chrono::file_clock::now();
 
+    // With a limit on evaluations the first iteration must fit into it (the others are checked by
+    // halt() before they start); throws if it does not, or if the algorithm cannot state its count
+    bool first_of_job = true;
+
     //! [geneva.oa.cycle]
     do {
+        // The evaluations this iteration may request, if a limit on evaluations is set
+        std::uint64_t const announced =
+            maxEvaluationsHaltSet() ? announcedEvaluations_(first_of_job) : 0;
+        std::uint64_t const evaluations_before = n_evaluations_;
+        first_of_job = false;
+
         // Let all individuals know the current iteration
         markIteration();
 
         // Update fitness values and the stall counter
         updateStallCounter((best_current_primary_fitness_ = cycleLogic_()));
+
+        // An iteration that requested more than it announced breaks the limit's guarantee
+        if(maxEvaluationsHaltSet() && n_evaluations_ - evaluations_before > announced) {
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "The algorithm " << this->getAlgorithmMnemonic() << " announced " << announced
+                << " evaluations for iteration " << iteration_ << '\n'
+                << "but requested " << (n_evaluations_ - evaluations_before)
+                << ", so the limit max_evaluations cannot be kept." << '\n'
+            );
+        }
 
         // Add the best individuals to the best_global_individuals_pq_
         // and best_iteration_individuals_pq_ vectors
@@ -714,11 +726,13 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
  * @param im The information mode (INFOINIT, INFOPROCESSING or INFOEND)
  */
 void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
-    // Act on the information mode provided
+    // Each line is flushed: in a file that holds stdout and stderr (a batch job's output), a line
+    // left in stdout's buffer would be torn by a message the logger writes after it
     switch(im) {
     case Gem::Geneva::infoMode::INFOINIT:
         std::cout << "Starting an optimization run with algorithm \"" << this->getAlgorithmName()
-                  << "\"" << '\n';
+                  << "\"" << '\n'
+                  << std::flush;
         break;
 
     case Gem::Geneva::infoMode::INFOPROCESSING: {
@@ -726,12 +740,14 @@ void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
         std::cout << std::setprecision(5) << this->getIteration() << ": "
                   << Gem::Common::g_to_string(this->getBestCurrentPrimaryFitness())
                   << " // best past: "
-                  << Gem::Common::g_to_string(this->getBestKnownPrimaryFitness()) << '\n';
+                  << Gem::Common::g_to_string(this->getBestKnownPrimaryFitness()) << '\n'
+                  << std::flush;
     } break;
 
     case Gem::Geneva::infoMode::INFOEND:
         std::cout << "End of optimization reached in algorithm \"" << this->getAlgorithmName()
-                  << "\"" << '\n';
+                  << "\"" << '\n'
+                  << std::flush;
         break;
     };
 
@@ -894,6 +910,52 @@ void GOptimizationAlgorithmBase::setMaxStallIteration(std::uint32_t max_stall_it
  */
 std::uint32_t GOptimizationAlgorithmBase::getMaxStallIteration() const {
     return max_stall_iteration_;
+}
+
+/******************************************************************************/
+/**
+ * Sets the maximum number of evaluations of the run. The run ends after the last iteration that
+ * keeps within it: before an iteration starts, the evaluations it will request
+ * (nextIterationEvaluations_()) are added to those of the run, and if the sum exceeded the limit
+ * the run ends instead. An iteration is never cut. 0 disables the limit.
+ *
+ * @param max_evaluations The maximum number of evaluations of the run (0: no limit)
+ */
+void GOptimizationAlgorithmBase::setMaxEvaluations(std::uint64_t max_evaluations) {
+    max_evaluations_ = max_evaluations;
+}
+
+/******************************************************************************/
+/**
+ * Retrieves the maximum number of evaluations of the run.
+ *
+ * @return The maximum number of evaluations of the run (0: no limit)
+ */
+std::uint64_t GOptimizationAlgorithmBase::getMaxEvaluations() const {
+    return max_evaluations_;
+}
+
+/******************************************************************************/
+/**
+ * Retrieves the number of evaluations this run has requested so far: every individual the
+ * algorithm handed over for evaluation, through courtier or evaluated by itself. A run resumed from
+ * a checkpoint goes on with the count of the checkpoint. A consumer's resubmission or retry of one
+ * requested evaluation is not counted again.
+ *
+ * @return The number of evaluations of the run so far
+ */
+std::uint64_t GOptimizationAlgorithmBase::getNEvaluations() const {
+    return n_evaluations_;
+}
+
+/******************************************************************************/
+/**
+ * Adds evaluations to the count of the run (see getNEvaluations()).
+ *
+ * @param n_evaluations The number of evaluations to add
+ */
+void GOptimizationAlgorithmBase::countEvaluations_(std::uint64_t n_evaluations) {
+    n_evaluations_ += n_evaluations;
 }
 
 /******************************************************************************/
@@ -1295,6 +1357,17 @@ void GOptimizationAlgorithmBase::addConfigurationOptions_(Gem::Common::GParserBu
       << '\n'
       << "0 means: no constraint.";
 
+    gpb.registerFileParameter<std::uint64_t>(
+        "max_evaluations" // The name of the variable
+        ,
+        DEFAULTMAXEVALUATIONS // The default value
+        ,
+        [this](std::uint64_t max_ev) { this->setMaxEvaluations(max_ev); }
+    ) << "The maximum number of evaluations of the run. It ends after the last"
+      << '\n'
+      << "iteration that keeps within it. An iteration is never cut." << '\n'
+      << "0 means: no limit.";
+
     gpb.registerFileParameter<std::string, bool>(
         "termination_file" // The name of the variable
         ,
@@ -1645,6 +1718,12 @@ Gem::Courtier::submission_status_t GOptimizationAlgorithmBase::workOnViaConsumer
     // reconciled span. The submission policy is the algorithm's choice (clone-on-partial-return vs
     // full-success-or-fatal).
     std::span<std::unique_ptr<Genome::GGenome>> const sp(work_items.data() + start, end - start);
+    // Every non-null slot of the span is evaluated (processBatch() marks each one for processing)
+    this->countEvaluations_(
+        static_cast<std::uint64_t>(std::ranges::count_if(sp, [](const auto &it) {
+            return it != nullptr;
+        }))
+    );
     const auto consumer = this->consumerForSubmission_();
     consumer->processBatch(sp, this->getSubmissionPolicy_());
 
@@ -2146,6 +2225,65 @@ bool GOptimizationAlgorithmBase::iterationHalt() const {
 
 /******************************************************************************/
 /**
+ * Returns true when the next iteration could take the run beyond its maximum number of
+ * evaluations: the look-ahead of that limit, so the run ends after the current iteration instead of
+ * in the middle of the next one.
+ *
+ * @return A boolean indicating whether the next iteration could exceed the maximum number of
+ * evaluations
+ */
+bool GOptimizationAlgorithmBase::evaluationHalt() const {
+    std::uint64_t const next = announcedEvaluations_(false);
+    if(next > max_evaluations_ - n_evaluations_) {
+        if(emit_termination_reason_) {
+            GEM_LOGGER << "Terminating optimization run because the next iteration's " << next
+                       << " evaluations" << '\n'
+                       << "would exceed the limit of " << max_evaluations_ << " evaluations ("
+                       << n_evaluations_ << " used)." << '\n'
+                       << GEM_LOGGING;
+        }
+
+        return true;
+    }
+    return false;
+}
+
+/******************************************************************************/
+/**
+ * The evaluations the next iteration announces (nextIterationEvaluations_()), checked against the
+ * limit on evaluations. Before the first iteration of a job, which always runs, a limit that leaves
+ * no room for it is an error; so is a limit on an algorithm that cannot state its count.
+ *
+ * @param first_of_job Whether the next iteration is the first of this job
+ * @return The evaluations the next iteration will request, or an upper bound of them
+ */
+std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_job) const {
+    std::optional<std::uint64_t> const next = this->nextIterationEvaluations_();
+    if(not next) {
+        throw Gem::Common::gem_exception(
+            Gem::Common::g_error_streamer()
+            << "The algorithm " << this->getAlgorithmMnemonic()
+            << " cannot state the evaluations of its iterations," << '\n'
+            << "so it does not support the limit max_evaluations (" << max_evaluations_
+            << "). Set it to 0 for this algorithm." << '\n'
+        );
+    }
+    // n_evaluations_ may exceed the limit only if the limit was lowered for a resumed run
+    if(first_of_job &&
+       (n_evaluations_ > max_evaluations_ || *next > max_evaluations_ - n_evaluations_)) {
+        throw Gem::Common::gem_exception(
+            Gem::Common::g_error_streamer()
+            << "The limit max_evaluations " << max_evaluations_ << " of the algorithm "
+            << this->getAlgorithmMnemonic() << " leaves no room" << '\n'
+            << "for the " << *next << " evaluations of its first iteration (" << n_evaluations_
+            << " used so far)." << '\n'
+        );
+    }
+    return *next;
+}
+
+/******************************************************************************/
+/**
  * @brief This function returns true when the minimum number of iterations has
  * been passed.
  *
@@ -2294,6 +2432,11 @@ bool GOptimizationAlgorithmBase::halt() const {
         return true;
     }
 
+    // Could the next iteration take the run beyond its maximum number of evaluations ?
+    if(maxEvaluationsHaltSet() && evaluationHalt()) {
+        return true;
+    }
+
     // Has the optimization stalled too often ?
     if(stallHaltSet() && stallHalt()) {
         return true;
@@ -2331,6 +2474,16 @@ bool GOptimizationAlgorithmBase::maxIterationHaltset() const {
  */
 bool GOptimizationAlgorithmBase::stallHaltSet() const {
     return 0 != max_stall_iteration_;
+}
+
+/******************************************************************************/
+/**
+ * Check whether a limit on the number of evaluations has been set
+ *
+ * @return A boolean indicating whether a maximum number of evaluations has been set
+ */
+bool GOptimizationAlgorithmBase::maxEvaluationsHaltSet() const {
+    return 0 != max_evaluations_;
 }
 
 /******************************************************************************/

@@ -40,11 +40,11 @@
 #include <typeinfo>
 
 // Boost header files go here
-#include <boost/core/demangle.hpp>
 
 // Geneva header files go here
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GTypeToStringT.hpp"
 
 namespace Gem::Courtier {
 
@@ -103,9 +103,9 @@ template <typename config_type>
     throw Gem::Common::gem_exception(
         Gem::Common::g_error_streamer()
         << "The consumer \"" << spec.mnemonic << "\" is configured with a "
-        << boost::core::demangle(typeid(config_type).name()) << "," << '\n'
-        << "but its specification carries a " << boost::core::demangle(spec.config.type().name())
-        << "." << '\n'
+        << Gem::Common::typeName<config_type>() << "," << '\n'
+        << "but its specification carries a " << Gem::Common::typeName(spec.config.type()) << "."
+        << '\n'
     );
 }
 

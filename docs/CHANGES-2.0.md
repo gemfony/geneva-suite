@@ -105,8 +105,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The genome is pure data; mutation lives on the algorithm.** Adaptors are no longer
   attached to parameters. Author them on an **OA-owned `GAdaptionConfig`** (via
   `OA::makeAdaptionConfig<...>(genome)` and the fluent API) and distribute it
-  (`setAdaptionConfig`, `GOptimizer::registerAdaptionConfig`, or `OA::StandaloneAdapter`). An
-  adapting algorithm with **no** config is a hard error — there is no auto-derivation.
+  (`setAdaptionConfig`, `GOptimizer::addAlgorithm(mnemonic, ..., cfg)`,
+  `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)`, or `OA::StandaloneAdapter`); the most specific
+  wins, then the problem's own (`GGenomeFactory::getAdaptionConfig()`). An adapting algorithm with
+  **no** config derives the default from the genome (`OA::defaultAdaptionConfig()`) and logs that it
+  does; a given config that leaves an active group without an adaptor is refused at the start.
 - **OA state removed from the individual.** The per-individual best-known-fitness and
   stall counters are gone (that bookkeeping lives only on the algorithm). The
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved
@@ -166,6 +169,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   materialize/refresh their config files with `--update-configs` (programs without Geneva's
   launcher honor it too: `Gem::Common::finishConfigEmission()` logs the end of the pass and the
   program's `main()` returns after it; a GOptimizer program ends inside `optimize()`).
+- **A run can end after a number of evaluations: `max_evaluations`** (every algorithm's
+  configuration file, `--<mnemonic>MaxEvaluations` on the command line,
+  `setMaxEvaluations()`; 0, the default, means no limit). An iteration is never cut: before it
+  starts, the algorithm states the evaluations it will request (exactly, or an upper bound for
+  gradient descent's line searches), and the run ends instead if they would exceed the limit --
+  with 2 parents, 20 children and a limit of 123 after 6 iterations and 122 evaluations. The
+  count (`getNEvaluations()`) holds every individual an algorithm hands over for evaluation,
+  whatever the consumer; a consumer's resubmission of one is not counted again. It is kept in
+  the checkpoint, and the limit is that of the resuming job. A limit that leaves no room for the
+  first iteration, a limit together with gradient descent's error estimation, and a limit on an
+  algorithm of one's own that does not state its count (`nextIterationEvaluations_()`) are
+  refused at the start. In a chain each algorithm has its own limit.
 - **A parameter entry of the wrong form is refused.** Each parameter is an object with a
   `"value"` -- a list for a vector or array parameter -- as in
   `"scan_randomly": { "value": false }`; a combined parameter is an object of such entries. A
@@ -1100,6 +1115,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   change accordingly.
   `touch_time()` appends its content to an existing file and sets its last-write time; it used to
   empty the file.
+- **common: `narrow<>()` throws `Gem::Common::GNarrowingError`**, a `gem_exception`, where it
+  threw `std::overflow_error`; a caller that catches `gem_exception` catches it. Code that caught
+  `std::overflow_error` catches `GNarrowingError` (or `gem_exception`) instead. The data
+  collectors of dietrich pass it on as it is; they wrapped it in a `gem_exception` of their own.
 - **common: the limit passed to `compare()` is applied.** `compare(cp, FP_SIMILARITY, limit)` and
   the free `compare()` used 1e-5 for every floating-point member, whatever `limit` said; the limit
   now reaches every member, the parent slices, the elements of container members and
@@ -1311,6 +1330,24 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   As before, the limit of an algorithm counts from the start of `optimize()`, also when a run
   resumes from a checkpoint. A negative `setMaxTime()` of an algorithm now means no limit (it
   ended the run at its first halt check).
+- **common: small types and functions that several libraries wrote for themselves.**
+  `GOnce` (`common/concurrency/GOnce.hpp`, `Gem::Common::Concurrency`): `first()` is true for
+  exactly one call, from any number of threads -- a condition reported the first time only (as a
+  static once per process, as a member once per object). `GScopeExit` (`common/GScopeExit.hpp`):
+  runs a callable when its scope is left, also by an exception, unless `release()` was called; an
+  exception of the callable is logged as a warning, not thrown; move-only. `GClassicStream`
+  (`common/GClassicStream.hpp`): a `std::ostringstream` in the classic locale with the full
+  precision of a double, for text another program reads back. `typeName<T>()`,
+  `typeName(std::type_info)` and `typeName(const char *mangled)` (`common/GTypeToStringT.hpp`): the
+  readable name of a type for a message. `programDirectory()` and `directoryOf(address)`
+  (`common/GModuleLoader.hpp`): the directory of the running program and of the library an address
+  lies in. `splitFields()` (`common/GCommonHelperFunctions.hpp`): `splitString()` with the empty
+  fields kept, by position. `evenlySpaced<T>(n, lower, upper)`
+  (`common/GCommonMathHelperFunctionsT.hpp`): n values from lower to upper, both ends included.
+  `GTypeToStringT<T>::value()` now returns `typeName<T>()` for a type without a
+  specialization (it returned `"unknown"`); its short names for the common types and a user's
+  specialization stay. Messages that named a type by its mangled name (`g_ptr_conversion()`,
+  `clone<T>()`, the standard tests) name it readably.
 - **common: one mutable process-global slot, `GMutableCellT<T>`**
   (`common/concurrency/GMutableCellT.hpp`, `Gem::Common::Concurrency`): `get()`, `set()`,
   `getOrSet(factory)` and `clear()` under one mutex, for a handle that is empty by default (a
@@ -1423,6 +1460,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Each row is flushed to its file. Courtier's launcher closes all streams when `run()` ends -- also after
   an exception or a stop request; a program without the launcher calls `recorder().closeAll()`
   itself.
+- **geneva: `GGenome::toCSV()` was removed.** It wrote an individual as a line of values joined
+  by a comma and a tab, without quoting, with the words "dirty" and "has_errors" in place of a
+  fitness -- a second way to what the recorder does. A program records an individual as a stream
+  with one typed column per parameter (`recorder().stream<double, double>("best", {"var0",
+  "var1"}).append(...)`, values from `parameterValues<T>()`), as `GAllSolutionFileLogger` does for
+  every individual of a run; example 03 shows it. `toJSON()` stays.
 - **The shipped monitors record streams instead of writing files of their own.** Each declares
   its stream at the first INFOINIT and appends at INFOPROCESSING; every row begins with
   `algorithm`, `iteration` (the algorithm's own) and `chain_iteration` (`GMonitorStream`). In a

@@ -321,6 +321,17 @@ std::size_t GAntColonyOptimization::getNProcessableItems_() const {
 
 /******************************************************************************/
 /**
+ * The evaluations the next iteration requests (the look-ahead of the limit on evaluations): the
+ * items cycleLogic_() submits, getNProcessableItems_(). The count is exact.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GAntColonyOptimization::nextIterationEvaluations_() const {
+    return static_cast<std::uint64_t>(this->getNProcessableItems_());
+}
+
+/******************************************************************************/
+/**
  * Retrieve a GPersonalityTraits object belonging to this algorithm.
  */
 std::shared_ptr<GPersonalityTraits> GAntColonyOptimization::getPersonalityTraits_() const {

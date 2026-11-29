@@ -310,5 +310,29 @@ const GemCompat &thisHostCompat();
 std::string moduleCompatMismatch(const GemCompat &module_compat);
 
 /******************************************************************************/
+/**
+ * @brief The directory of the running program, as the operating system reports it: where a program
+ * finds modules or files installed beside it.
+ *
+ * @return The directory that holds the program's executable
+ * @throws std::system_error if the operating system does not tell
+ */
+[[nodiscard]] std::filesystem::path programDirectory();
+
+/**
+ * @brief The directory of the shared library (or of the program) that holds @p address_in_library:
+ * where a library finds modules installed beside it.
+ *
+ * The address of any object or function of the library will do -- a constant defined in one of its
+ * source files, say. (A function of common cannot ask for the library that called it, so the
+ * caller names its library by such an address.)
+ *
+ * @param address_in_library An address inside the library asked about
+ * @return The directory that holds that library
+ * @throws std::system_error if the address lies in no loaded library or program
+ */
+[[nodiscard]] std::filesystem::path directoryOf(const void *address_in_library);
+
+/******************************************************************************/
 
 } /* namespace Gem::Common */

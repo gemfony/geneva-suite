@@ -63,7 +63,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, EmitStream, ...); make them visible here without
+// exception types, make_member, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -151,7 +151,7 @@ std::string_view octaveFormat(const GDrawStyle &style) {
  *  key a second time). */
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
 std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
-    EmitStream call;
+    GClassicStream call;
     // Columns in storage order (see plotSpec().columns). GGraph2ED's stored order is
     // (x, ex, y, ey).
     const auto cols = p.dataColumns();
@@ -299,7 +299,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t rows = gpd.c_y_div_;
     const std::size_t max_plots = cols * rows;
 
-    EmitStream result;
+    GClassicStream result;
 
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot

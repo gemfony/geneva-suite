@@ -34,11 +34,10 @@
 #include <system_error>
 
 // Boost header files go here
-// Boost.DLL with std::filesystem (as common's loader), for the location of the running program
-#define BOOST_DLL_USE_STD_FS 1 // NOLINT(cppcoreguidelines-macro-usage): Boost.DLL reads a macro
-#include <boost/dll/runtime_symbol_info.hpp>
 
 // Geneva header files go here
+#include "common/GModuleLoader.hpp"  // programDirectory()
+#include "common/GTypeToStringT.hpp" // typeName()
 #include "common/concurrency/GLoadOnceCellT.hpp"
 
 namespace Gem::Courtier {
@@ -56,9 +55,9 @@ void claimItemType(const std::type_info &item_type) {
     if(claimed != item_type.name()) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "A launcher for the item type " << boost::core::demangle(item_type.name())
+            << "A launcher for the item type " << Gem::Common::typeName(item_type)
             << " was built in a process whose items are of the type "
-            << boost::core::demangle(claimed.c_str()) << "." << '\n'
+            << Gem::Common::typeName(claimed.c_str()) << "." << '\n'
             << "A process distributes one kind of item, through one consumer." << '\n'
         );
     }
@@ -90,7 +89,7 @@ std::vector<std::string> GConsumerModules::available() const {
  */
 GConsumerModules GConsumerModules::besideProgram(std::string prefix) {
     return GConsumerModules{
-        .directory = boost::dll::program_location().parent_path(),
+        .directory = Gem::Common::programDirectory(),
         .prefix = std::move(prefix)
     };
 }

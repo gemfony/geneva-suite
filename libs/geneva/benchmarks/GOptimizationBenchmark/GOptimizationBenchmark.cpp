@@ -131,11 +131,6 @@ int main(int argc, char **argv) {
                     // same parameters (rebuilt here from g, whose dimension varies per measurement). Register it
                     // for the adapting algorithms (EA / SA).
                     go_loop.registerAdaptionConfig(
-                        "ea",
-                        Individuals::GFunctionIndividual::buildAdaptionConfig(*g, gfiCfg)
-                    );
-                    go_loop.registerAdaptionConfig(
-                        "sa",
                         Individuals::GFunctionIndividual::buildAdaptionConfig(*g, gfiCfg)
                     );
 

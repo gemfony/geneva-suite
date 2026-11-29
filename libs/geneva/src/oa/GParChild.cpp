@@ -872,9 +872,9 @@ void GParChild::initRunState_() {
 /******************************************************************************/
 /**
  * @brief Stores the externally-supplied OA-owned adaption configuration. adjustPopulation_() adopts it
- * -- after a checkConsistency() against the population's genome -- as the algorithm's run config; an
- * adapting algorithm with no config provided is a hard error (the genome carries no adaption intent).
- * Passing a null pointer clears it.
+ * -- after checking that it fits the population's genome and gives every active group an adaptor --
+ * as the algorithm's run config; without a config provided, adjustPopulation_() derives the default
+ * from the genome (defaultAdaptionConfig()) and logs that it does. Passing a null pointer clears it.
  *
  * @param config The OA-owned adaption configuration to store (shared ownership; a null pointer clears it)
  */
@@ -944,35 +944,70 @@ void GParChild::adjustPopulation_() {
         }
     }
 
-    // Build the OA-owned adaption configuration from a representative genome (all individuals share the
-    // same genome layout). It drives the data-oriented adaption free functions, replacing the
-    // individual's own adapt(). It is transient run scratch, adopted anew at every start of a run.
+    // Adopt the OA-owned adaption configuration for this run (all individuals share the same genome
+    // layout, so the first one stands for all). It drives the data-oriented adaption free functions
+    // and is transient run scratch, adopted anew at every start of a run. A configuration that was
+    // given (setAdaptionConfig(), e.g. by GOptimizer) must fit the population's genome and must give
+    // every active group an adaptor; without one, the default is derived from the genome, and the
+    // log says so.
     adaption_config_.reset();
     if(not this->empty()) {
-        if(const auto *flat = dynamic_cast<const Genome::GGenome *>(&(*this->at(0)))) {
-            // The genome carries only structure -- the adaptors live on an OA-owned GAdaptionConfig that
-            // MUST be provided explicitly (via setAdaptionConfig(), e.g.
-            // GOptimizer::registerAdaptionConfig() for this algorithm's personality type). Adaption
-            // intent is never inferred from the genome, so an adapting algorithm with no config is
-            // a hard error. The provided config is validated against the population's genome,
-            // rejecting a config authored for a different genome early.
-            if(not provided_adaption_config_) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
-                    << "This adapting algorithm has no adaption config. The genome carries only "
-                       "structure;"
-                    << '\n'
-                    << "author an OA-owned GAdaptionConfig and provide it via setAdaptionConfig() "
-                       "(or, with"
-                    << '\n'
-                    << "GOptimizer, register it via go.registerAdaptionConfig(\""
-                    << getAlgorithmMnemonic() << "\", cfg))." << '\n'
-                );
-            }
-            provided_adaption_config_->checkConsistency(*flat);
+        const Genome::GGenome &genome = *this->at(0);
+        if(provided_adaption_config_) {
+            provided_adaption_config_->checkConsistency(genome);
+            provided_adaption_config_->checkActiveGroupsHaveAdaptors(getAlgorithmMnemonic());
             adaption_config_ = provided_adaption_config_;
         }
+        else {
+            const AdaptionDefaults numbers{};
+            adaption_config_ = defaultAdaptionConfig(genome, numbers);
+            GEM_LOGGER
+                << "Algorithm \"" << getAlgorithmMnemonic()
+                << "\": no adaption configuration was given, so the default is derived from "
+                   "the genome: a Gauss adaptor (sigma "
+                << numbers.sigma << " of the range) on " << adaption_config_->doubleGroups().size()
+                << " double and " << adaption_config_->floatGroups().size()
+                << " float groups, an integer Gauss adaptor on "
+                << adaption_config_->int32Groups().size()
+                << " int32 groups, a flip adaptor (probability " << numbers.flip_ad_prob << ") on "
+                << adaption_config_->boolGroups().size() << " bool groups." << '\n'
+                << "To choose another, give one with GOptimizer::registerAdaptionConfig() or "
+                   "setAdaptionConfig()."
+                << '\n'
+                << GEM_LOGGING;
+        }
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether performScheduledPopulationGrowth() grows the population when it is called next: a
+ * growth rate is set and the grown population stays within the maximum population size.
+ *
+ * @return true if the population grows at the next call of performScheduledPopulationGrowth()
+ */
+bool GParChild::populationGrowthDue_() const {
+    return growth_rate_ != 0 &&
+           (this->getDefaultPopulationSize() + growth_rate_ <= max_population_size_) &&
+           (this->size() < max_population_size_);
+}
+
+/******************************************************************************/
+/**
+ * @brief The evaluations the next iteration requests (the look-ahead of the limit on evaluations):
+ * the size of its evaluation range -- the whole population in the first iteration of a run, the
+ * children and any parent not yet evaluated afterwards -- with the individuals a scheduled
+ * population growth adds at the start of the iteration (cycleLogic_()). The count is exact.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GParChild::nextIterationEvaluations_() const {
+    auto const [start, end] = this->getEvaluationRange_();
+    std::size_t const next_end =
+        (this->afterFirstIteration() && this->populationGrowthDue_())
+            ? this->getDefaultPopulationSize() + growth_rate_ // resize_clone() to the grown size
+            : end;
+    return static_cast<std::uint64_t>(next_end - start);
 }
 
 /******************************************************************************/
@@ -981,9 +1016,7 @@ void GParChild::adjustPopulation_() {
  * a predefined value, set with setPopulationGrowth() .
  */
 void GParChild::performScheduledPopulationGrowth() {
-    if(growth_rate_ != 0 &&
-       (this->getDefaultPopulationSize() + growth_rate_ <= max_population_size_) &&
-       (this->size() < max_population_size_)) {
+    if(this->populationGrowthDue_()) {
         // Set a new default population size
         this->setPopulationSizes(
             this->getDefaultPopulationSize() + growth_rate_,

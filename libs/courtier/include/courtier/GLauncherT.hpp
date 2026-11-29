@@ -62,6 +62,7 @@
 #include "common/GLogger.hpp"
 #include "common/GModuleLoader.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GScopeExit.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GStopwatch.hpp"       // GStopwatch, the wait for clients
 #include "common/record/GRecorder.hpp" // --recordDir, closeAll() at the end of run()
@@ -505,16 +506,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
     ran_ = true;
     // The streams of the recorder are closed when run() ends, however it ends: normally, by an
     // exception, or after a stop request
-    struct CloseRecords {
-        CloseRecords() = default;
-        CloseRecords(const CloseRecords &) = delete;
-        CloseRecords &operator=(const CloseRecords &) = delete;
-        CloseRecords(CloseRecords &&) = delete;
-        CloseRecords &operator=(CloseRecords &&) = delete;
-        ~CloseRecords() {
-            Gem::Common::Record::recorder().closeAll();
-        }
-    } const close_records;
+    const Gem::Common::GScopeExit close_records([] { Gem::Common::Record::recorder().closeAll(); });
     Gem::Common::installStopHandlers();
 
     // Step 1
@@ -622,8 +614,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
     if(not role_at_runtime && (role_ == processRole::SUBMITTER) == client_requested &&
        not refresh_) {
         throw refusal_(
-            "The consumer \"" + mnemonic_ + "\" states the role " +
-            std::to_string(static_cast<int>(role_)) +
+            "The consumer \"" + mnemonic_ + "\" states the role " + Gem::Common::enumName(role_) +
             " for this process, which contradicts the client switch, although it does not "
             "determine the role at run time."
         );

@@ -41,7 +41,6 @@
 #include <typeinfo>
 
 // Boost header files go here
-#include <boost/core/demangle.hpp>
 #include <boost/json/value.hpp>
 
 // Geneva header files go here
@@ -53,6 +52,7 @@
 #include "common/GMemberReflectionT.hpp" // make_member / serialize_members / g_load_members
 #include "common/GParserBuilder.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp" // serialization of std::atomic<T>
+#include "common/GTypeToStringT.hpp"                 // typeName()
 #include "common/concurrency/GLoadOnceCellT.hpp"     // the transient config-parse cache
 
 namespace Gem::Common {
@@ -281,8 +281,7 @@ public:
 	  */
     virtual std::shared_ptr<GFactoryT<prod_type>> clone() const {
         throw gem_exception(
-            g_error_streamer() << "GFactoryT::clone(): the factory "
-                               << boost::core::demangle(typeid(*this).name())
+            g_error_streamer() << "GFactoryT::clone(): the factory " << typeName(typeid(*this))
                                << " cannot be cloned; a factory that is to be cloned must "
                                << "override clone()" << '\n'
         );

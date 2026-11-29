@@ -247,6 +247,12 @@ constexpr std::uint32_t DEFAULTMINIT = 0;
  */
 constexpr std::uint32_t DEFAULTMAXSTALLIT = 20;
 
+/******************************************************************************/
+/**
+ * The default maximum number of evaluations of a run. 0 means: no limit
+ */
+constexpr std::uint64_t DEFAULTMAXEVALUATIONS = 0;
+
 /**
  * The default time-to-live (in dispatch rounds) of an entry in a networked consumer's late-return
  * buffer: a buffered late return that is not reaped within this many rounds is evicted (and the drop
@@ -389,6 +395,8 @@ constexpr double DEFAULTSIGMASIGMA = 0.2; ///< Default width of the gaussian use
 constexpr double DEFAULTMINSIGMA = 0.001; ///< Default minimum allowed value for sigma_
 constexpr double DEFAULTMAXSIGMA = 1;     ///< Default maximum allowed value for sigma_
 constexpr double DEFAULTADPROB = 1.0;     ///< 100 percent adaption probability for all other cases
+/// Default probability that a flip adaptor flips one value of its group (bool and int32 groups)
+constexpr double DEFAULTFLIPADPROB = 0.05;
 constexpr std::uint32_t DEFAULTADAPTIONTHRESHOLD =
     1; // Adaption parameters should be adapted whenever an adaption takes place
 

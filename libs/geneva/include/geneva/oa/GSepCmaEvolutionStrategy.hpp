@@ -294,6 +294,12 @@ private:
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
+    /** @brief The evaluations of the next iteration: the lambda offspring, each iteration (exact)
+     *  @return The population size */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
+        return static_cast<std::uint64_t>(this->size());
+    }
+
     /** @brief Sizes the population to lambda offspring (and derives n / constants) and does error checks */
     void adjustPopulation_() override;
 

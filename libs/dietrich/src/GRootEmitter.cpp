@@ -65,7 +65,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, EmitStream, ...); make them visible here without
+// exception types, make_member, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -333,7 +333,7 @@ std::vector<std::string> arraysOf(const RootSeries &s) {
  * @return The declarations of its arrays, the first carrying the data-structure marker
  */
 std::string graphHeader(const RootSeries &s, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     const std::string n = to_string(pointsOf(s));
     for(const auto &[c, name] : arraysOf(s) | std::views::enumerate) {
         out << indent << "double " << name << "[" << n << "];"
@@ -350,7 +350,7 @@ std::string graphHeader(const RootSeries &s, const std::string &indent) {
  *         line)
  */
 std::string graphBody(const RootSeries &s, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     markerLine(out, s);
     const auto names = arraysOf(s);
     const bool point_per_line = s.spec.kind != plotKind::graph_2d_err;
@@ -410,7 +410,7 @@ void graph2DLook(
  * @return The statements that draw it, with arrows between its points if it has them
  */
 std::string graph2DFooter(const RootSeries &s, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     const auto arrays = arraysOf(s);
     const std::string graph = legendObjectOf(s);
     const std::size_t n = pointsOf(s);
@@ -442,7 +442,7 @@ std::string graph2DFooter(const RootSeries &s, const std::string &indent) {
  * @return The statements that draw it
  */
 std::string graph2EDFooter(const RootSeries &s, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     const auto arrays = arraysOf(s); // x, ex, y, ey
     const std::string graph = legendObjectOf(s);
     markerLine(out, s);
@@ -465,7 +465,7 @@ std::string graph2EDFooter(const RootSeries &s, const std::string &indent) {
 std::string floorShadow(const RootSeries &s, const std::string &graph, const std::string &indent) {
     const auto arrays = arraysOf(s);
     const std::string shadow = "shadow_" + graph;
-    EmitStream out;
+    GClassicStream out;
     out << indent << "{" << '\n'
         << indent
         << "   const double z_floor = gPad->GetView() ? gPad->GetView()->GetRmin()[2] : 0.;" << '\n'
@@ -530,7 +530,7 @@ projectedSurface(const RootSeries &s, const std::string &graph, const std::strin
     const surfaceProjection projection = s.spec.projection.value_or(surfaceProjection::NONE);
     const bool surface = s.spec.surface.value_or(true);
 
-    EmitStream out;
+    GClassicStream out;
     out << indent << graph << "->SetMinimum(" << z_min << ");" << '\n'
         << indent << graph << "->SetMaximum(" << z_max << ");" << '\n';
 
@@ -607,7 +607,7 @@ projectedSurface(const RootSeries &s, const std::string &graph, const std::strin
  *         through the points
  */
 std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     const auto arrays = arraysOf(s);
     const std::string graph = "graph_" + suffixOf(s);
     const std::size_t n = pointsOf(s);
@@ -736,7 +736,7 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     const double w_min = *w_min_it;
     const double w_max = *w_max_it;
 
-    EmitStream out;
+    GClassicStream out;
 
     // The frame of a pad's primary holds the points of every 4-d graph laid over it: an overlay
     // draws no frame of its own, and its points outside the primary's would lie outside the box.
@@ -828,7 +828,7 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
  *         its data
  */
 std::string histogramHeader(const RootSeries &s, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     const std::string hist = legendObjectOf(s);
     const std::string comment = dsMarkerComment(s.plotter->dsMarker());
     const std::size_t n_x = s.spec.n_bins_x.value_or(DEFAULTNBINSGPD);
@@ -872,7 +872,7 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
  *         marker
  */
 std::string histogramBody(const RootSeries &s, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     const std::string hist = legendObjectOf(s);
     const std::string comment = dsMarkerComment(s.plotter->dsMarker());
     for(std::size_t i = 0; i < pointsOf(s); ++i) {
@@ -900,7 +900,7 @@ std::string histogramBody(const RootSeries &s, const std::string &indent) {
  * @return The statements that draw it
  */
 std::string histogramFooter(const RootSeries &s, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     const std::string hist = legendObjectOf(s);
     emitRootTitle(out, indent, hist, s.spec.name);
     markerLine(out, s);
@@ -937,7 +937,7 @@ std::string functionHeader(const RootSeries &s, const std::string &indent) {
                                << (two_d ? "(x)" : "") << ": " << lo_x << " / " << hi_x << '\n'
         );
     }
-    EmitStream out;
+    GClassicStream out;
     const std::string function = legendObjectOf(s);
     out << indent << (two_d ? "TF2 *" : "TF1 *") << function << " = new " << (two_d ? "TF2" : "TF1")
         << "(\"" << function << "\", \"" << rootEscape(s.spec.function) << "\"," << lo_x << ", "
@@ -962,7 +962,7 @@ std::string functionHeader(const RootSeries &s, const std::string &indent) {
  * @return The statements that draw it
  */
 std::string functionFooter(const RootSeries &s, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     const bool two_d = s.spec.kind == plotKind::function_2d;
     const std::string function = legendObjectOf(s);
     const std::string comment = dsMarkerComment(s.plotter->dsMarker());
@@ -1134,7 +1134,7 @@ std::string padSection(
     std::string (*of)(const RootSeries &, const std::vector<RootSeries> &, const std::string &),
     const std::string &indent
 ) {
-    EmitStream out;
+    GClassicStream out;
     out << indent << "// " << section << " data for primary plotter" << '\n'
         << of(pad[0], pad, indent);
     for(const auto &s : pad | std::views::drop(1)) {
@@ -1154,7 +1154,7 @@ std::string padSection(
  * @return The statements
  */
 std::string padFinish(const std::vector<RootSeries> &pad, const std::string &indent) {
-    EmitStream out;
+    GClassicStream out;
     const GBasePlotter &primary = *pad[0].plotter;
     const GPlotSpec &spec = pad[0].spec;
     const bool three_d = isThreeDimensional(spec);
@@ -1221,7 +1221,7 @@ std::string canvasOf(
     bool show_label,
     const std::string &indent
 ) {
-    EmitStream result;
+    GClassicStream result;
 
     result << indent << "gROOT->Reset();" << '\n'
            << indent << "gStyle->SetCanvasColor(0);" << '\n'
@@ -1306,7 +1306,7 @@ std::string GRootEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::filesystem::path &plot_name = gpd.pending_plot_name_;
     const std::string indent = gpd.indent();
 
-    EmitStream result;
+    GClassicStream result;
     std::size_t const max_plots = gpd.c_x_div_ * gpd.c_y_div_;
 
     warnPadOverflow(

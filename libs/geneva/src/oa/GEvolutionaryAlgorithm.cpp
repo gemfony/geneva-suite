@@ -36,6 +36,7 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/concurrency/GOnce.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
@@ -49,7 +50,6 @@
 #include "geneva/oa/GParChild.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -158,6 +158,9 @@ GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     if(inline_evaluation_) {
         // process() throws when an evaluation fails, so every item it returns from is evaluated
         end = std::min(end, this->size());
+        if(start < end) {
+            this->countEvaluations_(end - start);
+        }
         for(std::size_t i = start; i < end; ++i) {
             this->at(i)->process();
         }
@@ -842,8 +845,8 @@ void GType::selectParetoParents(bool include_parents) {
 
 void GType::sortMuPlusNuParetoMode() {
     if(not(*this->begin())->hasMultipleFitnessCriteria()) {
-        static std::atomic<bool> warned{false};
-        if(not warned.exchange(true)) {
+        static Gem::Common::Concurrency::GOnce warned;
+        if(warned.first()) {
             GEM_LOGGER
                 << "A PARETO sorting mode was selected, but the individuals expose only a single"
                 << '\n'
@@ -863,8 +866,8 @@ void GType::sortMuPlusNuParetoMode() {
 
 void GType::sortMuCommaNuParetoMode() {
     if(not(*this->begin())->hasMultipleFitnessCriteria()) {
-        static std::atomic<bool> warned{false};
-        if(not warned.exchange(true)) {
+        static Gem::Common::Concurrency::GOnce warned;
+        if(warned.first()) {
             GEM_LOGGER
                 << "A PARETO sorting mode was selected, but the individuals expose only a single"
                 << '\n'

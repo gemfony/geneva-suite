@@ -395,6 +395,30 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// Regression: a setup document that lacked an entry was refused as "Caught unknown exception!",
+// without the reason the JSON reader gave.
+TEST_CASE(
+    "GExternalEvaluatorIndividual names the reason when its setup cannot be read",
+    "[geneva][individuals][external]"
+) {
+    GScratchDirectory const scratch("gem-external-setup-reason");
+    GEvaluatorScript s;
+    s.setup = R"(echo '{"dataType":"setup_data","n_individuals":1}' > "$out")"; // no run_id
+    auto const config = writeConfig(scratch.path(), writeEvaluator(scratch.path(), s));
+
+    Individuals::GExternalEvaluatorIndividualFactory factory(config);
+    std::string error;
+    try {
+        (void)factory.get_as<Individuals::GExternalEvaluatorIndividual>();
+    }
+    catch(std::exception const &e) {
+        error = e.what();
+    }
+    CHECK_THAT(error, ContainsSubstring("The setup of the external evaluator cannot be read: "));
+    CHECK_THAT(error, ContainsSubstring("out of range")); // what boost::json says of a missing key
+}
+
+/******************************************************************************/
 // Regression (E7, E8): a missing result named neither the command nor the program's output; a
 // failed program copied its whole output into the error; a signal was reported as an error code.
 TEST_CASE(

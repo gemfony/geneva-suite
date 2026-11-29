@@ -135,6 +135,15 @@ public:
         return std::string(oa_type::oa_algorithm_name);
     }
 
+    /**
+     * @brief A deep copy of this factory, for GOAFactoryT::provideFrom() (another settings file).
+     *
+     * @return A copy of this factory
+     */
+    std::shared_ptr<Gem::Common::GFactoryT<GOptimizationAlgorithmBase>> clone() const override {
+        return std::make_shared<GOptimizationAlgorithmFactoryT<oa_type>>(*this);
+    }
+
 private:
     /**
      * @brief Creates the algorithm and registers its configuration options.

@@ -544,32 +544,48 @@ std::string trimWhitespace(std::string_view s) {
 /**
  * @brief Splits a string into a vector of strings, according to a separator character.
  *
+ * The fragments of splitFields() without the empty ones: "a,,b" and "a,b," both give {"a", "b"}.
+ *
  * @param str The string to be split
  * @param sep A single-character C-string holding the separator character
  * @return A std::vector holding the (whitespace-trimmed, non-empty) fragments
+ * @throws gem_exception if @p sep is not one character
  */
 std::vector<std::string> splitString(std::string const &str, const char *sep) {
-    std::vector<std::string> result;
+    std::vector<std::string> result = splitFields(str, sep);
+    std::erase_if(result, [](const std::string &fragment) { return fragment.empty(); });
+    return result;
+}
 
+/******************************************************************************/
+/**
+ * @brief Splits a string into its fields between separators, keeping empty fields, for a text whose
+ * fields count by their position ("0,,1" has three fields, the second empty).
+ *
+ * Each field is trimmed of white space (as trimWhitespace()). A text of n separators has n + 1
+ * fields: an empty text is one empty field, and a separator at the end gives an empty last field.
+ *
+ * @param str The string to be split
+ * @param sep A single-character C-string holding the separator character
+ * @return The whitespace-trimmed fields, in order, empty ones included
+ * @throws gem_exception if @p sep is not one character
+ */
+std::vector<std::string> splitFields(std::string const &str, const char *sep) {
     checkThat(1 == std::string(sep).size(), "separator \"", sep, "\" is not one character");
 
+    std::vector<std::string> result;
     const char sep_char = sep[0];
     const std::string_view sv{str};
     std::string_view::size_type start = 0;
     for(;;) {
         const auto pos = sv.find(sep_char, start);
-        // One shared tail for every fragment, including the remainder after the last separator
-        std::string frag = trimWhitespace(sv.substr(start, pos - start));
-        if(not frag.empty()) {
-            result.push_back(std::move(frag));
-        }
+        // One shared tail for every field, including the remainder after the last separator
+        result.push_back(trimWhitespace(sv.substr(start, pos - start)));
         if(pos == std::string_view::npos) {
-            break;
+            return result;
         }
         start = pos + 1;
     }
-
-    return result;
 }
 
 /******************************************************************************/
@@ -818,6 +834,26 @@ void replaceFileAtomically(
     std::function<void(std::ostream &)> const &write,
     std::string_view context
 ) {
+    checkThat(
+        not target.filename().empty(),
+        "In ",
+        context,
+        ": the path \"",
+        target.string(),
+        "\" names no file"
+    );
+    if(not target.parent_path().empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(target.parent_path(), ec);
+        if(ec) {
+            throw gem_exception(
+                g_error_streamer() << "In " << context << ": Error!" << '\n'
+                                   << "Could not create the directory "
+                                   << target.parent_path().string() << ": " << ec.message() << '\n'
+            );
+        }
+    }
+
     // The same directory, so the same filesystem: the rename below is atomic there. A name of
     // its own per call, so that writers of one target never share a temporary file; noreplace
     // refuses a name that exists already instead of filling another writer's file.
@@ -834,7 +870,12 @@ void replaceFileAtomically(
     };
 
     {
-        std::ofstream ofs(tmp_path, std::ofstream::out | std::ofstream::noreplace);
+        // binary: the bytes reach the file as the writer gives them (a binary archive, a plot with
+        // NUL bytes), on every platform
+        std::ofstream ofs(
+            tmp_path,
+            std::ofstream::out | std::ofstream::binary | std::ofstream::noreplace
+        );
         if(not ofs) {
             // Not fail(): removing the name could remove a file that is not ours
             throw gem_exception(

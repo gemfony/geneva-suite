@@ -49,6 +49,7 @@
 // Geneva headers go here
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GScopeExit.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
 
@@ -103,23 +104,6 @@ void refuseWhileBuilding(const char *where) {
     }
 }
 
-/** Marks this thread as building the environment, for its lifetime. */
-class Building {
-public:
-    /** @brief Marks this thread */
-    Building() {
-        building = true;
-    }
-    /** @brief Removes the mark */
-    ~Building() {
-        building = false;
-    }
-    Building(const Building &) = delete;
-    Building(Building &&) = delete;
-    Building &operator=(const Building &) = delete;
-    Building &operator=(Building &&) = delete;
-};
-
 /** @brief The living environment, or a new one on @p make_base (anchored). Call with
  *  environment_mutex held.
  *  @param make_base Returns the base communicator once MPI is initialized
@@ -127,7 +111,9 @@ public:
 std::shared_ptr<environment_type> obtainLocked(const std::function<MPI_Comm()> &make_base) {
     auto current = environment.lock();
     if(not current) {
-        const Building marked;
+        // This thread builds the environment until the end of the block, however it ends
+        building = true;
+        const Gem::Common::GScopeExit marked([] { building = false; });
         current = std::make_shared<environment_type>(nullptr, nullptr, make_base);
         environment = current;
         anchor = current;
