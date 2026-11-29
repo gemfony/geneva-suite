@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <latch>
 #include <memory>
 #include <optional>
 #include <string>
@@ -242,15 +243,13 @@ TEST_CASE(
     constexpr int kReadPasses = 64;
     constexpr int kMaxValue = kWriters * 1000 + kPerWriter;
 
-    std::atomic<bool> go{false};
+    std::latch go{1};
     std::atomic<int> out_of_range{0};
     std::vector<std::thread> ts;
 
     for(int w = 0; w < kWriters; ++w) {
         ts.emplace_back([w, &s, &go] {
-            while(not go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             for(int i = 0; i < kPerWriter; ++i) {
                 s.set("w" + std::to_string(w) + "_k" + std::to_string(i), w * 1000 + i);
             }
@@ -258,9 +257,7 @@ TEST_CASE(
     }
     for(int r = 0; r < kReaders; ++r) {
         ts.emplace_back([&s, &go, &out_of_range] {
-            while(not go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             for(int i = 0; i < kReadPasses; ++i) {
                 for(int const v : s.values()) {
                     if(v < 0 || v >= kMaxValue) {
@@ -271,7 +268,7 @@ TEST_CASE(
         });
     }
 
-    go.store(true, std::memory_order_release);
+    go.count_down();
     for(auto &t : ts) {
         t.join();
     }

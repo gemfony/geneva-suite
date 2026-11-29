@@ -34,6 +34,7 @@
 
 // Standard header files go here
 #include <array>
+#include <charconv>
 #include <concepts>
 #include <cstddef>
 #include <string_view>
@@ -47,6 +48,9 @@ namespace Gem::Common {
 
 namespace Detail {
 
+/** @brief Room for the digits and the sign of any integer argument */
+inline constexpr std::size_t MAX_INTEGER_CHARS = 48;
+
 /**
  * @brief The number of characters of one template argument in a class name.
  * @param arg An integer, an enumerator (written as its number), or a pointer to a std::string_view
@@ -58,12 +62,14 @@ consteval std::size_t templateArgumentLength(T arg) {
     if constexpr(std::is_enum_v<T>) {
         return templateArgumentLength(std::to_underlying(arg));
     }
+    else if constexpr(std::same_as<T, bool>) { // std::to_chars has no overload for bool
+        return templateArgumentLength(static_cast<int>(arg));
+    }
     else if constexpr(std::integral<T>) {
-        std::size_t length = arg < 0 ? 2 : 1;
-        for(auto rest = arg / 10; rest != 0; rest /= 10) {
-            ++length;
-        }
-        return length;
+        std::array<char, MAX_INTEGER_CHARS> chars{};
+        return static_cast<std::size_t>(
+            std::to_chars(chars.data(), chars.data() + chars.size(), arg).ptr - chars.data()
+        );
     }
     else {
         static_assert(
@@ -86,18 +92,11 @@ consteval char *writeTemplateArgument(T arg, char *out) {
     if constexpr(std::is_enum_v<T>) {
         return writeTemplateArgument(std::to_underlying(arg), out);
     }
+    else if constexpr(std::same_as<T, bool>) {
+        return writeTemplateArgument(static_cast<int>(arg), out);
+    }
     else if constexpr(std::integral<T>) {
-        std::size_t const length = templateArgumentLength(arg);
-        if(arg < 0) {
-            *out = '-';
-        }
-        auto rest = arg;
-        for(std::size_t i = length; i > (arg < 0 ? 1U : 0U); --i) {
-            auto const digit = rest % 10;
-            out[i - 1] = static_cast<char>('0' + (digit < 0 ? -digit : digit));
-            rest /= 10;
-        }
-        return out + length;
+        return std::to_chars(out, out + templateArgumentLength(arg), arg).ptr;
     }
     else {
         for(char const c : *arg) {

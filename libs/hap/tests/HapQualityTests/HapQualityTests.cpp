@@ -28,6 +28,7 @@
  ********************************************************************************/
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -112,9 +113,7 @@ TEST_CASE("Hap quality: monobit (global bit balance)", "[hap][quality]") {
     GRandom rng;
     std::uint64_t ones = 0;
     for(std::uint64_t i = 0; i < N; ++i)
-        ones += static_cast<std::uint64_t>(
-            __builtin_popcountll(static_cast<unsigned long long>(rng()))
-        );
+        ones += static_cast<std::uint64_t>(std::popcount(rng()));
     double const fraction = static_cast<double>(ones) / static_cast<double>(N * 64);
     // 6.4e7 bits, SE ~= 6.25e-5; 5e-4 is ~8 sigma
     REQUIRE(std::abs(fraction - 0.5) < 0.0005);
@@ -159,9 +158,7 @@ TEST_CASE("Hap quality: STAGED source statistics", "[hap][quality][staged]") {
         GRandomT<randomSource::STAGED> rng;
         std::uint64_t ones = 0;
         for(std::uint64_t i = 0; i < N; ++i)
-            ones += static_cast<std::uint64_t>(
-                __builtin_popcountll(static_cast<unsigned long long>(rng()))
-            );
+            ones += static_cast<std::uint64_t>(std::popcount(rng()));
         double const fraction = static_cast<double>(ones) / static_cast<double>(N * 64);
         REQUIRE(std::abs(fraction - 0.5) < 0.0005);
     }
@@ -205,9 +202,7 @@ TEST_CASE("Hap quality: QUARANTINE source statistics", "[hap][quality][quarantin
         GRandomT<randomSource::QUARANTINE> rng;
         std::uint64_t ones = 0;
         for(std::uint64_t i = 0; i < N; ++i)
-            ones += static_cast<std::uint64_t>(
-                __builtin_popcountll(static_cast<unsigned long long>(rng()))
-            );
+            ones += static_cast<std::uint64_t>(std::popcount(rng()));
         double const fraction = static_cast<double>(ones) / static_cast<double>(N * 64);
         REQUIRE(std::abs(fraction - 0.5) < 0.0005);
     }

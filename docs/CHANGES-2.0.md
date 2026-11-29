@@ -46,8 +46,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Processors:** 64-bit **x86-64** or **AArch64** (both first-class). SIMD (AVX2/NEON)
   and a CUDA GPU are used when present but never required.
 - **Build and test hygiene changed in ways a 1.11 build script will notice.** Builds are
-  **out-of-source only** — `scripts/prepareBuild.sh` refuses to run inside the checkout,
-  so a script that configured in place must be pointed at a separate build directory. The
+  **out-of-source only** — `scripts/build.sh` (was `prepareBuild.sh`) refuses to run inside the
+  checkout, so a script that configured in place must be pointed at a separate build directory. The
   **installed header set is self-contained**: a consumer includes from the install prefix
   only and never reaches back into the source tree, so an install directory is now a
   complete SDK. And the **test suite is registered with CTest in full and sized by
@@ -55,6 +55,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `ctest -LE` rather than by rebuilding with a different CMake flag; the flags that used to
   hide whole groups of tests behind an always-false option are gone, so those tests simply
   run. `INSTALL` names the sizes and the commands.
+- **`scripts/build.sh` reads `scripts/genevaConfig.gcfg` first, then your `.gcfg`**, which overrides
+  what it sets: a run without a `.gcfg` builds what `genevaConfig.gcfg` says (its built-in settings,
+  which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs.
 
 ## 2. Defining a problem (the individual model)
 
@@ -783,7 +786,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     `GEM_SKIP_CUDA`, `GEM_FORCE_CUDA`, `GEM_MIN_CUDA_VERSION`, `GEM_SANITIZER`,
     `GEM_BUILD_WITH_COVERAGE` (each was `GENEVA_...`). The keys of `genevaConfig.gcfg` are
     unchanged; a build directory configured with the old names is configured again
-    (`prepareBuild.sh <gcfg> --clean -y`). The six tuning switches `GENEVA_COMMON_DEFAULT_BUFFER_SIZE`,
+    (`build.sh <gcfg> --clean -y`). The six tuning switches `GENEVA_COMMON_DEFAULT_BUFFER_SIZE`,
     `GENEVA_HAP_RANDOM_FACTORY_DEFAULT_ARRAY_SIZE`, `..._DEFAULT_BUFFER_SIZE`, `..._DEFAULT_GET_WAIT`,
     `..._SEED_VECTOR_SIZE` and `GENEVA_HAP_FACTORY_QUEUE_PREALLOCATED` are gone: they changed the
     layout of installed classes inside Geneva's own build only. Their values are fixed constants
@@ -794,7 +797,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - the file `GEM_COMMIT` at the top of the sources and the container build argument
     `GEM_COMMIT` (`--build-arg GEM_COMMIT=$(git rev-parse HEAD)`);
   - the CMake presets `gem-default` (`CMakePresets.json`) and `gem-from-script` (written by
-    `prepareBuild.sh`);
+    `build.sh`);
   - the functions of the installed CMake package `GEM_STAMP_PROGRAM()` and
     `GEM_MATERIALIZE_CONFIGS()`;
   - in C++: `gem_exception`, the module manifest (`GemModuleManifest`, `GemContribution`,
@@ -1295,7 +1298,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `LOGEXIT(code)` | `GEM_LOGEXIT(code)` |
   | `IDENTITY(x, y)` | `GEM_IDENTITY(x, y)` |
   | `IDENTITY_CAST(t, x, y)` | `GEM_IDENTITY_CAST(t, x, y)` |
-  | `G_DEPRECATED(message)` | `GEM_DEPRECATED(message)` |
+  | `G_DEPRECATED(message)` | the standard attribute `[[deprecated("message")]]` |
   | `MIN_BOOST_VERSION` | `GEM_MIN_BOOST_VERSION_NUMBER` |
 
   The logger's call operator had two meanings by the type of its argument, and a string literal
@@ -1318,8 +1321,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   compiler reports an incomplete `GCLParsableI` (or the linker a missing
   `registerCLRepeatableParameter()`). `courtier/GLauncherT.hpp` includes it, so a program whose
   options are registered through the launcher needs nothing new. `GLogger.hpp` no longer includes
-  eight standard headers and `common/GTupleIO.hpp` that it did not use; a file that relied on
-  them includes them itself.
+  eight standard headers that it did not use; a file that relied on them includes them itself.
 - **common: the configuration facet is a class of its own, `GConfigurableI`**
   (`common/GConfigurableI.hpp`), a public base of `GCommonInterfaceT`. It holds
   `addConfigurationOptions()`, `writeConfigFile()`, `readConfigFile()` and the hook
@@ -1331,9 +1333,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   itself. A factory header (`GFactoryT.hpp`, `geneva/GOptimizer.hpp`) still brings it in.
 - **common: `condnotset()` was removed.** It raised an error when a function was called although a
   compile-time switch was not set; its callers left with the self-test mechanism.
-- **common: `GEM_DEPRECATED(message)` is the standard `[[deprecated]]`.** It stands in front of the
-  declaration it marks (`GEM_DEPRECATED("Use g() instead") void f();`); behind the declarator, where
-  the compiler-specific attribute it was before also fitted, it no longer compiles.
+- **common, geneva: what the collection had built for itself and the standard library offers is
+  gone** (source-breaking); the standard facility takes its place:
+
+  | Before | Now |
+  |---|---|
+  | `Gem::Common::assignVecConst(v, c)` | `std::ranges::fill(v, c)` |
+  | `common/GTupleIO.hpp`: `g_to_string()`, `operator<<` for a `std::tuple` | `std::format("{}", t)` |
+  | `Gem::Common::tribool`, `indeterminate()` | `std::optional<bool>` (no value: indeterminate) |
+  | `time_point_to_milliseconds(tp)` | `std::chrono::duration_cast<std::chrono::milliseconds>(tp.time_since_epoch()).count()` |
+  | `milliseconds_to_time_point(ms)` | `clock::time_point(std::chrono::milliseconds(ms))` |
+  | `double getQualityThreshold(bool &has_quality_threshold)` | `std::optional<double> getQualityThreshold()` (no value: not active) |
+  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `std::optional<std::string> getTerminationFile()` (no value: the touched halt is not active) |
+  | `bool GGenomeFixedSizePriorityQueue::allClean(std::size_t &pos)` | `std::optional<std::size_t> firstDirtyPosition()` (no value: all clean) |
 - **common: `getMinMax()` answers a vector of one element.** Its one element (for a vector of
   tuples, its one entry) is both the minimum and the maximum; before, a vector of fewer than two
   elements was refused with a `gem_exception`. An empty vector is still refused.
@@ -1415,11 +1427,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   resumes from a checkpoint. A negative `setMaxTime()` of an algorithm now means no limit (it
   ended the run at its first halt check).
 - **common: small types and functions that several libraries wrote for themselves.**
-  `GOnce` (`common/concurrency/GOnce.hpp`, `Gem::Common::Concurrency`): `first()` is true for
-  exactly one call, from any number of threads -- a condition reported the first time only (as a
-  static once per process, as a member once per object). `GScopeExit` (`common/GScopeExit.hpp`):
-  runs a callable when its scope is left, also by an exception, unless `release()` was called; an
-  exception of the callable is logged as a warning, not thrown; move-only. `GClassicStream`
+  `GScopeExit` (`common/GScopeExit.hpp`): runs a callable when its scope is left, also by an
+  exception, unless `release()` was called; an exception of the callable is logged as a warning,
+  not thrown; move-only. `GClassicStream`
   (`common/GClassicStream.hpp`): a `std::ostringstream` in the classic locale with the full
   precision of a double, for text another program reads back. `typeName<T>()`,
   `typeName(std::type_info)` and `typeName(const char *mangled)` (`common/GTypeToStringT.hpp`): the

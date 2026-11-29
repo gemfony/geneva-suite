@@ -530,18 +530,18 @@ public:
      */
     void setQualityThreshold(double quality_threshold, bool has_quality_threshold);
     /**
-     * @brief Retrieves the current value of the quality threshold and also indicates whether the threshold is active.
+     * @brief Retrieves the quality threshold if it is active.
      */
-    double getQualityThreshold(bool &has_quality_threshold) const;
+    [[nodiscard]] std::optional<double> getQualityThreshold() const;
 
     /**
      * @brief Sets the name of a "termination file".
      */
     void setTerminationFile(std::string termination_file, bool terminate_on_file_modification);
     /**
-     * @brief Retrieves the current name of the termination file and also indicates whether the "touched halt" is active.
+     * @brief Retrieves the name of the termination file if the "touched halt" is active.
      */
-    std::string getTerminationFile(bool &terminate_on_file_modification) const;
+    [[nodiscard]] std::optional<std::string> getTerminationFile() const;
 
     /** @brief Removes the quality threshold */
     void resetQualityThreshold();

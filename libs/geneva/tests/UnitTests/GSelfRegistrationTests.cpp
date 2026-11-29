@@ -80,7 +80,7 @@ public:
     using genome_only = void;
     static constexpr std::string_view class_name = "GSelfRegisteredProblem";
 
-    /** @brief Two doubles in [-5, 5], both starting at 4 */
+    /** @brief Two doubles in [-5, 5), both starting at 4 */
     GSelfRegisteredProblem() {
         GGenomeBuilder builder;
         builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);

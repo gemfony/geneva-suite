@@ -30,6 +30,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
+#include <latch>
 #include <memory>
 #include <set>
 #include <thread>
@@ -186,16 +187,14 @@ TEST_CASE(
     // A start gate increases the chance that several threads hit the DCLP
     // window simultaneously, exercising the lock path rather than the cheap
     // post-init load path.
-    std::atomic<bool> go{false};
+    std::latch go{1};
     for(int i = 0; i < kThreads; ++i) {
         ts.emplace_back([i, &results, &go] {
-            while(not go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             results[i] = GSingletonT<Payload_Concurrent>::instance();
         });
     }
-    go.store(true, std::memory_order_release);
+    go.count_down();
     for(auto &t : ts) {
         t.join();
     }

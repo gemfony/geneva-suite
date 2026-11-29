@@ -62,13 +62,13 @@ namespace Gem::Tests::UserMistakes {
 std::string g_mistake; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 /******************************************************************************/
-/** The bowl of the quick start, f(x, y) = (x - 1)^2 + (y + 2)^2 in [-5, 5]^2, with the mistake */
+/** The bowl of the quick start, f(x, y) = (x - 1)^2 + (y + 2)^2 in [-5, 5)^2, with the mistake */
 class GMistakenProblem final : public Genome::GGenomeT<GMistakenProblem> {
 public:
     using genome_only = void;
     static constexpr std::string_view class_name = "GMistakenProblem";
 
-    /** @brief Declares two doubles in [-5, 5], both starting at 4 -- or makes the mistake */
+    /** @brief Declares two doubles in [-5, 5), both starting at 4 -- or makes the mistake */
     GMistakenProblem() {
         Genome::GGenomeBuilder builder;
         if(g_mistake == "inverted_bounds") {

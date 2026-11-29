@@ -33,6 +33,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <latch>
 #include <memory>
 #include <string>
 #include <thread>
@@ -523,13 +524,11 @@ TEST_CASE(
 
     constexpr int N = 16;
     std::vector<std::thread> ts;
-    std::atomic<bool> go{false};
+    std::latch go{1};
 
     for(int i = 0; i < N; ++i) {
         ts.emplace_back([&] {
-            while(not go.load()) {
-                std::this_thread::yield();
-            }
+            go.wait();
             try {
                 f.get();
             }
@@ -537,7 +536,7 @@ TEST_CASE(
             }
         });
     }
-    go.store(true);
+    go.count_down();
     for(auto &t : ts)
         t.join();
 

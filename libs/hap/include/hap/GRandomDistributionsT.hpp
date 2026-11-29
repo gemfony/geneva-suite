@@ -109,16 +109,9 @@ public:
         [[nodiscard]] fp_type stddev() const {
             return stddev_;
         }
-        /** @param a The left-hand-side parameters. @param b The right-hand-side parameters.
-         *  @return true if mean and standard deviation are equal. */
-        friend bool operator==(const param_type &a, const param_type &b) {
-            return a.mean_ == b.mean_ && a.stddev_ == b.stddev_;
-        }
-        /** @param a The left-hand-side parameters. @param b The right-hand-side parameters.
-         *  @return true if the parameters differ. */
-        friend bool operator!=(const param_type &a, const param_type &b) {
-            return not(a == b);
-        }
+        /** @brief Compare for equality with another param_type object (mean and standard
+         *  deviation) */
+        friend bool operator==(const param_type &, const param_type &) = default;
 
     private:
         fp_type mean_{0};
@@ -219,16 +212,8 @@ public:
         [[nodiscard]] double p() const {
             return p_;
         }
-        /** @param a The left-hand-side parameters. @param b The right-hand-side parameters.
-         *  @return true if both probabilities are equal. */
-        friend bool operator==(const param_type &a, const param_type &b) {
-            return a.p_ == b.p_;
-        }
-        /** @param a The left-hand-side parameters. @param b The right-hand-side parameters.
-         *  @return true if the probabilities differ. */
-        friend bool operator!=(const param_type &a, const param_type &b) {
-            return not(a == b);
-        }
+        /** @brief Compare for equality with another param_type object (the probability) */
+        friend bool operator==(const param_type &, const param_type &) = default;
 
     private:
         double p_{0.5};

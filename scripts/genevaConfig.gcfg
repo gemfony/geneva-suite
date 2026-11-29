@@ -30,8 +30,16 @@
 # This file holds some configuration options used for the compilation
 # of the Geneva library. Copy to your compilation directory and adapt
 # as needed. Then configure Geneva with a command line similar to
-# "/where/geneva/resides/scripts/prepareBuild.sh ./myGenevaConfig.gcfg"
+# "/where/geneva/resides/scripts/build.sh ./myGenevaConfig.gcfg"
 # Follow the instructions given by the script.
+#
+# This file is the one place of Geneva's default build settings: build.sh
+# always reads it first and then your own .gcfg, which overrides what it sets
+# (a setting your file leaves out keeps the value given here), and the tracked
+# CMakePresets.json at the top of the sources is generated from it. After a
+# change of a default here, generate it again at the top of the sources with
+# "scripts/build.sh --print-default-preset > CMakePresets.json" (the test
+# PresetsFromDefaultConfig fails while the two differ).
 
 
 # Where the cmake executable is located
@@ -46,9 +54,12 @@ COMPILER="clang"
 #
 # NOTE: you need to either leave all three parameters empty, or set
 # the parameter BOOSTROOT, or set both of BOOSTLIBS and BOOSTINCL.
+# The three count as one setting: a .gcfg of your own that sets any of
+# them (even to "") replaces all three; one that sets none of them keeps
+# the BOOSTROOT given here.
 #
 # If you installed a binary Boost distribution you should first try
-# leaving all three parameters undefined (commented out).
+# leaving all three parameters empty (BOOSTROOT="").
 # If you installed Boost from source using a default installation tree,
 # then it should be enough to set BOOSTROOT to the Boost installation prefix.
 # If CMake is not able to find the Boost headers/libraries correctly,

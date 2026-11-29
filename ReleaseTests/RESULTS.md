@@ -2,7 +2,7 @@
 
 Captured live with Podman 5.7.0 (rootless) on the reference host, using the
 per-OS images that build **Boost 1.91.0 from source in C++20 mode**. The build
-inside each container uses `scripts/prepareBuild.sh` with a generated
+inside each container uses `scripts/build.sh` with a generated
 `release.gcfg` (`BOOSTROOT=/opt/boost`).
 
 Command:
@@ -12,7 +12,7 @@ python3 release_test.py --quick --filter buildtype=Debug run
 ```
 
 This expands to base mode: 2 guest OSes x 2 compilers x Debug, each running
-`prepareBuild.sh` -> `make core` -> `make gemfony-build-all` -> `make doc` ->
+`build.sh` -> `make core` -> `make gemfony-build-all` -> `make doc` ->
 `ctest` -> `GenevaStandardTests` -> serial/threaded consumers -> GStarter.
 
 ## Image build (provision)

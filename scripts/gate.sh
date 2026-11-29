@@ -1,0 +1,107 @@
+#!/bin/bash
+
+################################################################################
+#
+# This file is part of the Geneva library collection. The following license
+# applies to this file:
+#
+# ------------------------------------------------------------------------------
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ------------------------------------------------------------------------------
+#
+# Note that other files in the Geneva library collection may use a different
+# license. Please see the licensing information in each file.
+#
+################################################################################
+#
+# See the NOTICE file in the top-level directory of the Geneva library
+# collection for a list of contributors and copyright information.
+#
+################################################################################
+# gate.sh <build-dir> [<ctest-argument> ...]
+#
+# The check before a commit: builds an existing build directory (configured by build.sh) of the tree
+# this script belongs to incrementally, builds it a second time (which must find nothing to do) and
+# runs the tests (default: ctest -LE XL). One line per step, then "gate: GREEN" (exit 0) or
+# "gate: RED" (exit 1); 2 when the call is wrong. A warning is red. The logs are in <build-dir>/gate/.
+# GEM_JOBS sets the number of parallel jobs (default: all cores); GEM_GATE_TESTS_ONLY=1 skips the
+# two builds (for verify.sh's repeated runs, right after a whole gate). scripts/README says more.
+################################################################################
+
+# Each step passes the status of its condition on to step() on purpose
+# shellcheck disable=SC2319
+set -u
+
+if [ $# -lt 1 ] || [ ! -f "$1/CMakeCache.txt" ]; then
+	echo "Usage: gate.sh <build-dir> [<ctest-argument> ...]  (a directory configured by build.sh)"
+	exit 2
+fi
+B=$(cd "$1" && pwd -P)
+shift
+[ $# -eq 0 ] && set -- -LE XL
+SRC=$(cd "$(dirname "$0")/.." && pwd -P)
+JOBS=${GEM_JOBS:-$(nproc 2>/dev/null || echo 1)}
+LOG=$B/gate
+mkdir -p "$LOG" || exit 2
+RED=0
+
+cache() { sed -n "s/^$1:[A-Z]*=//p" "$B/CMakeCache.txt" | head -n 1; }
+# step <name> <status: 0 is ok> <text>
+step() {
+	if [ "$2" = 0 ]; then echo "$1: ok -- $3"; else echo "$1: RED -- $3"; RED=1; fi
+}
+
+CMAKE=$(cache CMAKE_COMMAND)
+CTEST=$(cache CMAKE_CTEST_COMMAND)
+HOME_DIR=$(cache CMAKE_HOME_DIRECTORY)
+[ "$(cd "$HOME_DIR" 2>/dev/null && pwd -P)" = "$SRC" ]
+step source $? "configured from $HOME_DIR, the tree of this script is $SRC"
+CUDA=$(cache CMAKE_CUDA_COMPILER)
+case "$CUDA" in ""|*NOTFOUND) CUDA="not found, no CUDA code is built" ;; *) CUDA="found ($CUDA)" ;; esac
+TYPE=$(cache GEM_BUILD_TYPE)
+SAN=$(cache GEM_SANITIZER)
+CXX=$(cache CMAKE_CXX_COMPILER)
+echo "config: ${CXX:-no C++ compiler}, build type ${TYPE:-$(cache CMAKE_BUILD_TYPE)}, sanitizer ${SAN:-none}, CUDA $CUDA"
+
+if [ "${GEM_GATE_TESTS_ONLY:-0}" = 1 ]; then
+	echo "build: skipped -- GEM_GATE_TESTS_ONLY=1, a gate of this tree has just built it"
+else
+	"$CMAKE" --build "$B" -j "$JOBS" > "$LOG/build.log" 2>&1
+	S=$?
+	W=$(grep -cE 'warning:|CMake Warning' "$LOG/build.log")
+	E=$(grep -cE 'error:|CMake Error' "$LOG/build.log")
+	[ "$S" = 0 ] && [ "$W" = 0 ] && [ "$E" = 0 ]
+	step build $? "exit $S, $W warnings, $E errors ($LOG/build.log)"
+
+	"$CMAKE" --build "$B" -j "$JOBS" > "$LOG/build2.log" 2>&1
+	S=$?
+	N=$(grep -cE '(Building|Linking) ' "$LOG/build2.log")
+	[ "$S" = 0 ] && [ "$N" = 0 ]
+	step rebuild $? "exit $S, $N steps that a second build must not need ($LOG/build2.log)"
+fi
+
+if [ "$RED" != 0 ]; then
+	step ctest 1 "not run: tests of a tree that is red or did not build prove nothing"
+else
+	(cd "$B" && "$CTEST" -j "$JOBS" "$@") > "$LOG/ctest.log" 2>&1
+	S=$?
+	R=$(grep -cE 'ERROR: (Address|Leak)Sanitizer|WARNING: ThreadSanitizer|runtime error:' \
+		"$B/Testing/Temporary/LastTest.log" 2>/dev/null)
+	SUMMARY=$(grep -E 'tests passed' "$LOG/ctest.log" | tail -n 1)
+	[ "$S" = 0 ] && [ "${R:-0}" = 0 ]
+	step ctest $? "ctest $*: exit $S, ${R:-0} sanitizer reports, $SUMMARY ($LOG/ctest.log)"
+	grep -E '\((Failed|Timeout|Not Run|SEGFAULT|Subprocess aborted)\)' "$LOG/ctest.log" | head -n 20
+fi
+
+if [ "$RED" = 0 ]; then echo "gate: GREEN"; else echo "gate: RED"; fi
+exit "$RED"

@@ -757,10 +757,9 @@ std::ostream &operator<<(std::ostream &s, const Gem::Geneva::Individuals::GFunct
     auto const par_vec = f.parameterValues<double>();
 
     s << '\n' << "Raw fitness: " << f.raw_fitness(0) << '\n' << '\n';
-    std::size_t pos = 0;
     s << "Parameter values of best individual:" << '\n';
-    for(const auto &val : par_vec) {
-        s << pos++ << ": " << val << '\n';
+    for(const auto &[pos, val] : par_vec | std::views::enumerate) {
+        s << pos << ": " << val << '\n';
     }
     s << '\n';
 

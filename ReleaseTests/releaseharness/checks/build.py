@@ -2,7 +2,7 @@
 
 Drives an out-of-source build inside the guest. Two strategies:
 
-1. ``prepareBuild.sh`` driven by a generated ``.gcfg`` (primary; matches how
+1. ``build.sh`` driven by a generated ``.gcfg`` (primary; matches how
    releases are actually built).
 2. a direct ``cmake`` invocation (fallback / used implicitly via the same flow).
 
@@ -17,7 +17,7 @@ import time
 from ..model import BuildType, CheckResult, Status, Tier
 from ..runner import GUEST_BUILD, GUEST_SRC, JobContext
 
-# The .gcfg is written into the writable build dir so prepareBuild.sh finds it.
+# The .gcfg is written into the writable build dir so build.sh finds it.
 _GCFG_GUEST_PATH = f"{GUEST_BUILD}/release.gcfg"
 
 # A build can exit 0 yet have actually failed (wrapper/notification exit, a
@@ -30,7 +30,7 @@ _GCFG_GUEST_PATH = f"{GUEST_BUILD}/release.gcfg"
 _BUILD_ERROR = re.compile(r":\d+:(?:\d+:)?\s*error:|undefined reference to|ld returned",
                           re.MULTILINE)
 
-# prepareBuild.sh can exit 0 even when its cmake step fails (e.g. a missing CUDA
+# build.sh can exit 0 even when its cmake step fails (e.g. a missing CUDA
 # toolkit makes ENABLE_LANGUAGE(CUDA) error out), leaving no Makefile. Catch that
 # false-green at configure time instead of as a confusing "No rule to make
 # target 'core'" later.
@@ -67,17 +67,17 @@ def _write_gcfg(ctx: JobContext) -> str:
 
 
 def configure_and_build(ctx: JobContext) -> list[CheckResult]:
-    """Configure with prepareBuild.sh, then build core and gemfony-build-all."""
+    """Configure with build.sh, then build core and gemfony-build-all."""
     tier = _tier_for(ctx)
     results: list[CheckResult] = []
     if not ctx.should_run(tier):
         return [ctx.skipped("build", tier, "LONG tier skipped in --quick")]
 
-    # Step 1: configure via prepareBuild.sh using the generated .gcfg.
+    # Step 1: configure via build.sh using the generated .gcfg.
     #
     # --clean is ALWAYS passed (including the SHORT/--quick tier): a release
     # qualification build must start from a pristine directory so no stale
-    # artifact from a previous run of this cell can mask a problem. prepareBuild
+    # artifact from a previous run of this cell can mask a problem. build.sh
     # --clean wipes the build dir but keeps *.gcfg files, so the release.gcfg we
     # just wrote survives. The per-cell dirs are already namespaced by job slug
     # (os-compiler-buildtype), so different build types / compilers never share
@@ -88,17 +88,17 @@ def configure_and_build(ctx: JobContext) -> list[CheckResult]:
     started = time.monotonic()
     configure_cmd = (
         _write_gcfg(ctx)
-        + f"{GUEST_SRC}/scripts/prepareBuild.sh -y --clean {_GCFG_GUEST_PATH}"
+        + f"{GUEST_SRC}/scripts/build.sh -y --clean {_GCFG_GUEST_PATH}"
     )
     res = ctx.exec_in_guest(["bash", "-lc", configure_cmd],
                             workdir=GUEST_BUILD, timeout=900)
     configure_res = ctx.record("build/configure", tier, res, started=started)
-    # Guard the prepareBuild-exited-0-but-cmake-failed false-green.
+    # Guard the build.sh-exited-0-but-cmake-failed false-green.
     if configure_res.status is Status.PASS and not ctx.dry_run:
         if _CONFIGURE_ERROR.search(res.stdout + res.stderr):
             configure_res.status = Status.FAIL
             configure_res.message = ("cmake configuration failed "
-                                     "(prepareBuild.sh exited 0 anyway)")
+                                     "(build.sh exited 0 anyway)")
     results.append(configure_res)
     if configure_res.status is Status.FAIL or (res.returncode != 0 and not ctx.dry_run):
         return results  # no point building if configure failed

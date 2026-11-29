@@ -71,7 +71,7 @@ missing and how to fix it.
   against the one image (see "Recorded results"). Only if a future Clang
   genuinely failed to link against the GCC-built Boost would a per-compiler
   Boost be warranted.
-* The build **inside the container always uses `scripts/prepareBuild.sh`** with
+* The build **inside the container always uses `scripts/build.sh`** with
   a generated `release.gcfg` (the same path real releases are built through),
   not a bare `cmake` call. `BOOSTROOT` in that `.gcfg` points at the in-image
   `/opt/boost`.
@@ -106,7 +106,7 @@ a full-feature build (benchmarks + MPI, CUDA when a GPU is present), plus the
 LONG-tier functional checks (consumers, all algorithms, networked example,
 install / out-of-tree, etc.).
 
-**Every build is a clean build.** `prepareBuild.sh --clean` is always invoked
+**Every build is a clean build.** `build.sh --clean` is always invoked
 (in both `--quick` and `--full`), so each matrix cell compiles from a pristine
 directory — no artifact from a previous run can mask a problem. The per-cell
 build directories are already namespaced by job slug

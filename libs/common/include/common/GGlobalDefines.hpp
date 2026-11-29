@@ -120,13 +120,3 @@ template <typename T>
     return x * x;
 }
 } // namespace Gem::Common
-
-//-----------------------------------------------------------
-/**
- * @brief Marks a declaration as deprecated: the standard attribute @c [[deprecated]], with
- * @p message turned into its text. It stands in front of the declaration, as the attribute does:
- * @code
- * GEM_DEPRECATED("Use newFunction() instead") void oldFunction();
- * @endcode
- */
-#define GEM_DEPRECATED(message) [[deprecated(#message)]]

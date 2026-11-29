@@ -64,13 +64,13 @@ namespace Genome = Gem::Geneva::Genome; // the genome and its builder
 namespace first {
 
 //! [quickstart-tour-class#1]
-/** A candidate: x and y in [-5, 5], judged by f(x, y) = (x - 1)^2 + (y + 2)^2 */
+/** A candidate: x and y in [-5, 5), judged by f(x, y) = (x - 1)^2 + (y + 2)^2 */
 class GFirstProblem final : public Genome::GGenomeT<GFirstProblem> {
 public:
     using genome_only = void; // the genome is all the state there is
     static constexpr std::string_view class_name = "GFirstProblem";
 
-    /** @brief Declares the parameters: two doubles in [-5, 5], both starting at 4 */
+    /** @brief Declares the parameters: two doubles in [-5, 5), both starting at 4 */
     GFirstProblem() {
         Genome::GGenomeBuilder builder;
         builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);

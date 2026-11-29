@@ -286,7 +286,11 @@ private:
             by_source.begin(),
             by_source.end()
         );
-        std::ranges::sort(sorted, [](const auto &a, const auto &b) { return a.second > b.second; });
+        std::ranges::sort(
+            sorted,
+            std::ranges::greater{},
+            &std::pair<std::string, unsigned int>::second
+        );
         if(sorted.size() > n) {
             sorted.resize(n);
         }

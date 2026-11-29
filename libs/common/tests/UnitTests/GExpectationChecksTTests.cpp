@@ -196,12 +196,12 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// compare(): tribool — an enum, compared as a value.
+// compare(): an enum, compared as a value.
 
-TEST_CASE("compare<tribool>: equal values + EQUALITY pass", "[common][expectations][compare]") {
-    CHECK_NOTHROW(compare(tribool::True, tribool::True, "a", "b", expectation::EQUALITY));
+TEST_CASE("compare<logType>: equal values + EQUALITY pass", "[common][expectations][compare]") {
+    CHECK_NOTHROW(compare(logType::WARNING, logType::WARNING, "a", "b", expectation::EQUALITY));
     CHECK_THROWS_AS(
-        compare(tribool::True, tribool::False, "a", "b", expectation::EQUALITY),
+        compare(logType::WARNING, logType::FILE, "a", "b", expectation::EQUALITY),
         g_expectation_violation
     );
 }
@@ -940,9 +940,9 @@ TEST_CASE(
     CHECK(sizes.contains("b.size() = 1"));
 }
 
-TEST_CASE("compare<tribool>: compared as a value", "[common][expectations][compare]") {
-    checkEqual(tribool::Indeterminate, tribool::Indeterminate);
-    checkDifferent(tribool::True, tribool::Indeterminate);
+TEST_CASE("compare<logType>: an enum is compared as a value", "[common][expectations][compare]") {
+    checkEqual(logType::LOGGING, logType::LOGGING);
+    checkDifferent(logType::WARNING, logType::LOGGING);
 }
 
 // ---------------------------------------------------------------------------

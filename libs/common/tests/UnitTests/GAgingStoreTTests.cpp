@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <latch>
 #include <memory>
 #include <thread>
 #include <type_traits>
@@ -262,16 +263,14 @@ TEST_CASE(
     std::atomic<long> evicted{0};
     std::atomic<long> drained{0};
     std::atomic<bool> producing{true};
-    std::atomic<bool> go{false};
+    std::latch go{1};
 
     std::vector<std::thread> threads;
 
     // Producers park unique-ish payloads; each park() reports how many it evicted.
     for(int p = 0; p < kProducers; ++p) {
         threads.emplace_back([&s, &evicted, &go] {
-            while(not go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             for(int i = 0; i < kPerProducer; ++i) {
                 evicted.fetch_add(static_cast<long>(s.park(i)), std::memory_order_relaxed);
             }
@@ -279,9 +278,7 @@ TEST_CASE(
     }
     // A roundadvancer ages the store (only cap evicts here, since ttl is huge).
     threads.emplace_back([&s, &evicted, &producing, &go] {
-        while(not go.load(std::memory_order_acquire)) {
-            std::this_thread::yield();
-        }
+        go.wait();
         while(producing.load(std::memory_order_acquire)) {
             evicted.fetch_add(
                 static_cast<long>(s.advanceEpochAndEvict()),
@@ -292,16 +289,14 @@ TEST_CASE(
     });
     // A drainer repeatedly empties the FIFO.
     threads.emplace_back([&s, &drained, &producing, &go] {
-        while(not go.load(std::memory_order_acquire)) {
-            std::this_thread::yield();
-        }
+        go.wait();
         while(producing.load(std::memory_order_acquire)) {
             drained.fetch_add(static_cast<long>(s.drainParked().size()), std::memory_order_relaxed);
             std::this_thread::yield();
         }
     });
 
-    go.store(true, std::memory_order_release);
+    go.count_down();
     // Join the producers first.
     for(int p = 0; p < kProducers; ++p) {
         threads[static_cast<std::size_t>(p)].join();

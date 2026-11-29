@@ -50,12 +50,13 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
+#include <print>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "common/GCommonHelperFunctionsT.hpp" // from_string()
 #include "common/concurrency/GBlockingMPMCQueueT.hpp"
 
 using Gem::Common::Concurrency::GBlockingMPMCQueueT;
@@ -131,8 +132,8 @@ void report(const char *label, int prod, int cons, long long per_prod) {
     double const mips =
         (r.seconds > 0.0) ? (static_cast<double>(r.consumed) / r.seconds / 1e6) : 0.0;
     bool const ok = (r.consumed == r.produced) && (r.checksum == r.expected);
-    std::printf(
-        "%-10s P=%-2d C=%-2d items=%-12lld | %8.2f Mitems/s | %6.3f s | conserve=%s\n",
+    std::println(
+        "{:<10} P={:<2} C={:<2} items={:<12} | {:8.2f} Mitems/s | {:6.3f} s | conserve={}",
         label,
         prod,
         cons,
@@ -142,8 +143,8 @@ void report(const char *label, int prod, int cons, long long per_prod) {
         ok ? "OK" : "*** FAIL ***"
     );
     if(not ok) {
-        std::printf(
-            "    consumed=%lld produced=%lld checksum=%lld expected=%lld\n",
+        std::println(
+            "    consumed={} produced={} checksum={} expected={}",
             r.consumed,
             r.produced,
             r.checksum,
@@ -184,9 +185,9 @@ void latency_sketch(long long n) {
         auto idx = static_cast<std::size_t>(p * static_cast<double>(lat_ns.size() - 1));
         return lat_ns[idx];
     };
-    std::printf(
-        "latency (pop, %lld samples): p50=%lld ns  p99=%lld ns  p999=%lld ns\n",
-        static_cast<long long>(lat_ns.size()),
+    std::println(
+        "latency (pop, {} samples): p50={} ns  p99={} ns  p999={} ns",
+        lat_ns.size(),
         pct(0.50),
         pct(0.99),
         pct(0.999)
@@ -212,7 +213,7 @@ void teardown_stress(int rounds) {
             t.join();
         (void)hangs;
     }
-    std::printf("teardown stress: %d rounds completed (no hang)\n", rounds);
+    std::println("teardown stress: {} rounds completed (no hang)", rounds);
 }
 
 } // namespace
@@ -228,17 +229,17 @@ int main(int argc, char **argv) {
         if(a == "--quick")
             quick = true;
         else if(a == "--producers" && i + 1 < argc)
-            producers = std::atoi(argv[++i]);
+            producers = Gem::Common::from_string<int>(argv[++i]);
         else if(a == "--consumers" && i + 1 < argc)
-            consumers = std::atoi(argv[++i]);
+            consumers = Gem::Common::from_string<int>(argv[++i]);
         else if(a == "--items" && i + 1 < argc)
-            items = std::atoll(argv[++i]);
+            items = Gem::Common::from_string<long long>(argv[++i]);
     }
 
     const long long per_prod = (items > 0) ? items : (quick ? 200000 : 5000000);
 
-    std::printf("GBlockingMPMCQueueT benchmark (bounded cap=%zu, unbounded)\n", BOUNDED_CAP);
-    std::printf("items/producer = %lld%s\n", per_prod, quick ? " (quick)" : "");
+    std::println("GBlockingMPMCQueueT benchmark (bounded cap={}, unbounded)", BOUNDED_CAP);
+    std::println("items/producer = {}{}", per_prod, quick ? " (quick)" : "");
 
     if(producers > 0 && consumers > 0) {
         report<BOUNDED_CAP>("bounded", producers, consumers, per_prod);
@@ -247,15 +248,15 @@ int main(int argc, char **argv) {
     else {
         const int configs[][2] = {{1, 1}, {1, 4}, {4, 1}, {4, 4}, {8, 8}};
         const int n = quick ? 3 : 5;
-        std::printf("\n-- bounded (capacity=%zu) --\n", BOUNDED_CAP);
+        std::println("\n-- bounded (capacity={}) --", BOUNDED_CAP);
         for(int i = 0; i < n; ++i)
             report<BOUNDED_CAP>("bounded", configs[i][0], configs[i][1], per_prod);
-        std::printf("\n-- unbounded --\n");
+        std::println("\n-- unbounded --");
         for(int i = 0; i < n; ++i)
             report<0>("unbounded", configs[i][0], configs[i][1], per_prod);
     }
 
-    std::printf("\n");
+    std::println();
     latency_sketch(quick ? 100000 : 2000000);
     teardown_stress(quick ? 200 : 2000);
 

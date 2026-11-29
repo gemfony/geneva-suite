@@ -39,6 +39,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -110,24 +111,18 @@ unsigned int askNHardwareThreads() {
 /******************************************************************************/
 /**
  * Parses a non-empty, separator-delimited list of numbers, tolerating arbitrary
- * surrounding whitespace. Returns true on a
- * full parse; on failure it returns false and reports the unconsumed remainder in
- * @p rest (so the caller can say where the text stops being a list).
+ * surrounding whitespace.
  *
  * @tparam num_type The arithmetic type each element is parsed into (via std::from_chars)
  * @param s The input text to parse
  * @param sep The separator character expected between elements
- * @param out Output parameter: receives the successfully parsed values (appended)
- * @param rest Output parameter: on failure, receives the unconsumed remainder of the input
- * @return true on a full parse, false otherwise
+ * @return The numbers on a full parse; otherwise the unconsumed remainder of the input (so the
+ * caller can say where the text stops being a list)
  */
 template <typename num_type>
-bool parseSeparatedNumbers(
-    std::string_view s,
-    char sep,
-    std::vector<num_type> &out,
-    std::string &rest
-) {
+std::expected<std::vector<num_type>, std::string>
+parseSeparatedNumbers(std::string_view s, char sep) {
+    std::vector<num_type> out;
     std::size_t i = 0;
     const std::size_t n = s.size();
     auto const skipws = [&] {
@@ -138,8 +133,7 @@ bool parseSeparatedNumbers(
 
     skipws();
     if(i >= n) { // the grammar `num % sep` requires at least one element
-        rest.assign(s.substr(i));
-        return false;
+        return std::unexpected(std::string(s.substr(i)));
     }
 
     while(true) {
@@ -149,8 +143,7 @@ bool parseSeparatedNumbers(
         const char *last = s.data() + n;
         auto [ptr, ec] = std::from_chars(first, last, value);
         if(ec != std::errc() || ptr == first) {
-            rest.assign(s.substr(i));
-            return false;
+            return std::unexpected(std::string(s.substr(i)));
         }
         i = static_cast<std::size_t>(ptr - s.data());
         out.push_back(value);
@@ -160,13 +153,12 @@ bool parseSeparatedNumbers(
             break; // list fully consumed
         }
         if(s[i] != sep) { // trailing garbage -> the original would leave `from != to`
-            rest.assign(s.substr(i));
-            return false;
+            return std::unexpected(std::string(s.substr(i)));
         }
         ++i; // consume the separator and parse the next element
     }
 
-    return true;
+    return out;
 }
 
 /******************************************************************************/
@@ -663,20 +655,18 @@ std::vector<std::string> splitFields(std::string const &str, const char *sep) {
  * @throws gem_exception naming the text and where it stops being such a list
  */
 std::vector<unsigned int> stringToUIntVec(std::string const &raw, char sep) {
-    std::vector<unsigned int> result;
-    std::string rest;
-    const bool parsed = parseSeparatedNumbers(std::string_view(raw), sep, result, rest);
+    auto parsed = parseSeparatedNumbers<unsigned int>(raw, sep);
     checkThat(
-        parsed,
+        parsed.has_value(),
         "the text \"",
         raw,
         "\" is not a list of integers >= 0 separated by '",
         sep,
         "'; it stops being one at \"",
-        rest,
+        parsed.error_or(""),
         "\""
     );
-    return result;
+    return std::move(*parsed);
 }
 
 /******************************************************************************/
@@ -690,18 +680,16 @@ std::vector<unsigned int> stringToUIntVec(std::string const &raw, char sep) {
  * @throws gem_exception naming the text and where it stops being such a list
  */
 std::vector<double> stringToDoubleVec(std::string const &raw) {
-    std::vector<double> result;
-    std::string rest;
-    const bool parsed = parseSeparatedNumbers(std::string_view(raw), ',', result, rest);
+    auto parsed = parseSeparatedNumbers<double>(raw, ',');
     checkThat(
-        parsed,
+        parsed.has_value(),
         "the text \"",
         raw,
         "\" is not a list of numbers separated by ','; it stops being one at \"",
-        rest,
+        parsed.error_or(""),
         "\""
     );
-    return result;
+    return std::move(*parsed);
 }
 
 /******************************************************************************/
@@ -970,30 +958,6 @@ void replaceFileAtomically(
             ec.message()
         );
     }
-}
-
-/******************************************************************************/
-/**
- * Converts a std::chrono::high_resolution_clock::time_point into an arithmetic number
- *
- * @param val The time point to convert
- * @return The number of milliseconds since the clock's epoch
- */
-std::chrono::milliseconds::rep
-time_point_to_milliseconds(std::chrono::high_resolution_clock::time_point const &val) {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(val.time_since_epoch()).count();
-}
-
-/******************************************************************************/
-/**
- * Converts an arithmetic number into a std::chrono::high_resolution_clock::time_point
- *
- * @param val A number of milliseconds since the clock's epoch
- * @return The corresponding std::chrono::high_resolution_clock::time_point
- */
-std::chrono::high_resolution_clock::time_point
-milliseconds_to_time_point(std::chrono::milliseconds::rep const &val) {
-    return std::chrono::high_resolution_clock::time_point(std::chrono::milliseconds(val));
 }
 
 /******************************************************************************/

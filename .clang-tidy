@@ -349,7 +349,7 @@ CheckOptions:
   # be avoided at all costs" and "defines may not be used for specific
   # values". cppcoreguidelines-macro-usage flags both.
   # Allowed: the G_CALLABLE device annotation, the GEM_* macros of the collection
-  # (build guards, config macros, GEM_DEPRECATED, GEM_DEBUG_CHECK -- only a macro
+  # (build guards, config macros, GEM_DEBUG_CHECK -- only a macro
   # can leave its condition unevaluated -- and GEM_LOGEXIT, which captures the
   # source location at the exit site) and the geneva library's GENEVA_* macros.
   cppcoreguidelines-macro-usage.AllowedRegexp: '^(G_.*|GEM_.*|GENEVA_.*)$'

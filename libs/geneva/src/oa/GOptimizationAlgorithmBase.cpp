@@ -41,7 +41,6 @@
 #include "common/GParserBuilder.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GStopRequest.hpp" // stopRequested()
-#include "common/GTupleIO.hpp"     // g_to_string()
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GSubmissionStatusT.hpp"
 #include "geneva/GOptimizationDescription.hpp" // consumerModules() -- where the default consumer lies
@@ -57,7 +56,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
-#include <iomanip>
+#include <format>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -736,11 +735,18 @@ void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
         break;
 
     case Gem::Geneva::infoMode::INFOPROCESSING: {
-        // We output raw values here, as this is likely what the user is interested in
-        std::cout << std::setprecision(5) << this->getIteration() << ": "
-                  << Gem::Common::g_to_string(this->getBestCurrentPrimaryFitness())
-                  << " // best past: "
-                  << Gem::Common::g_to_string(this->getBestKnownPrimaryFitness()) << '\n'
+        // We output raw values here, as this is likely what the user is interested in. Each value
+        // has six significant digits ({:g}, the default of a stream).
+        auto const [current_raw, current_transformed] = this->getBestCurrentPrimaryFitness();
+        auto const [known_raw, known_transformed] = this->getBestKnownPrimaryFitness();
+        std::cout << std::format(
+                         "{}: ({:g}, {:g}) // best past: ({:g}, {:g})\n",
+                         this->getIteration(),
+                         current_raw,
+                         current_transformed,
+                         known_raw,
+                         known_transformed
+                     )
                   << std::flush;
     } break;
 
@@ -1033,14 +1039,14 @@ void GOptimizationAlgorithmBase::setQualityThreshold(
 
 /******************************************************************************/
 /**
- * Retrieves the current value of the quality threshold and also indicates whether
- * the threshold is active
+ * Retrieves the quality threshold if it is active
  *
- * @param has_quality_threshold Output parameter set to true if the threshold is active, false otherwise
- * @return The current value of the quality threshold
+ * @return The current value of the quality threshold, or no value if the threshold is not active
  */
-double GOptimizationAlgorithmBase::getQualityThreshold(bool &has_quality_threshold) const {
-    has_quality_threshold = has_quality_threshold_;
+std::optional<double> GOptimizationAlgorithmBase::getQualityThreshold() const {
+    if(not has_quality_threshold_) {
+        return std::nullopt;
+    }
     return quality_threshold_;
 }
 
@@ -1063,15 +1069,14 @@ void GOptimizationAlgorithmBase::setTerminationFile(
 
 /******************************************************************************/
 /**
- * Retrieves the current name of the termination file and also indicates whether
- * the "touched halt" is active
+ * Retrieves the name of the termination file if the "touched halt" is active
  *
- * @param terminate_on_file_modification Output parameter set to true if the touched-halt feature is active
- * @return The current value of the termination_file_ variable
+ * @return The name of the termination file, or no value if the touched halt is not active
  */
-std::string
-GOptimizationAlgorithmBase::getTerminationFile(bool &terminate_on_file_modification) const {
-    terminate_on_file_modification = terminate_on_file_modification_;
+std::optional<std::string> GOptimizationAlgorithmBase::getTerminationFile() const {
+    if(not terminate_on_file_modification_) {
+        return std::nullopt;
+    }
     return termination_file_;
 }
 

@@ -32,6 +32,7 @@
 // Global checks, defines and includes needed for all of Geneva
 
 // Standard headers go here
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -82,15 +83,6 @@ namespace Detail {
 #ifdef __SIZEOF_FLOAT128__
 static_assert(sizeof(__float128) == 16, "binary128 must be 16 bytes");
 
-/** @brief Reverses a 16-byte block in place (used to canonicalise binary128 to LE on a BE host). */
-inline void reverse16(std::array<std::byte, 16> &b) noexcept {
-    for(std::size_t i = 0; i < 8; ++i) {
-        const std::byte t = b[i];
-        b[i] = b[15 - i];
-        b[15 - i] = t;
-    }
-}
-
 /**
  * @brief Encodes a @c long @c double as a little-endian IEEE-754 binary128 (16 bytes).
  *
@@ -104,7 +96,7 @@ inline void reverse16(std::array<std::byte, 16> &b) noexcept {
 inline std::array<std::byte, 16> longDoubleToLe128(long double v) noexcept {
     auto raw = std::bit_cast<std::array<std::byte, 16>>(static_cast<__float128>(v));
     if constexpr(std::endian::native == std::endian::big) {
-        reverse16(raw);
+        std::ranges::reverse(raw);
     }
     return raw;
 }
@@ -112,7 +104,7 @@ inline std::array<std::byte, 16> longDoubleToLe128(long double v) noexcept {
 /** @brief The inverse of @ref longDoubleToLe128: decodes a LE binary128 to @c long @c double. */
 inline long double le128ToLongDouble(std::array<std::byte, 16> raw) noexcept {
     if constexpr(std::endian::native == std::endian::big) {
-        reverse16(raw);
+        std::ranges::reverse(raw);
     }
     return static_cast<long double>(std::bit_cast<__float128>(raw));
 }

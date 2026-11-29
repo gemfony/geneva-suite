@@ -97,7 +97,7 @@ Deliverables:
 
 * `releaseharness/checks/build.py` — drives an out-of-source build inside the
   container. Two strategies, selectable:
-  1. reuse the repo's `scripts/prepareBuild.sh` by generating a `.gcfg`
+  1. reuse the repo's `scripts/build.sh` by generating a `.gcfg`
      from the `BuildSpec` (primary; matches how releases are actually built);
   2. a direct `cmake` invocation (fallback / minimal-build case).
   Runs `make core`, `make gemfony-build-all`, `make doc` per the test plan.

@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <latch>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -114,13 +115,11 @@ TEST_CASE(
     std::atomic<long> erased{0};
     std::atomic<long> drained{0};
     std::atomic<bool> inserting{true};
-    std::atomic<bool> go{false};
+    std::latch go{1};
 
     // Inserter: hand out ids 0..kIds-1.
     std::thread inserter([&s, &inserting, &go] {
-        while(not go.load(std::memory_order_acquire)) {
-            std::this_thread::yield();
-        }
+        go.wait();
         for(std::uint64_t id = 0; id < kIds; ++id) {
             s.insert(id);
         }
@@ -128,9 +127,7 @@ TEST_CASE(
     });
     // Eraser: returns some of them normally (only erases ids it actually removed).
     std::thread eraser([&s, &erased, &go] {
-        while(not go.load(std::memory_order_acquire)) {
-            std::this_thread::yield();
-        }
+        go.wait();
         for(std::uint64_t id = 0; id < kIds; id += 2) { // try to erase the evens
             if(s.erase(id)) {
                 erased.fetch_add(1, std::memory_order_relaxed);
@@ -139,16 +136,14 @@ TEST_CASE(
     });
     // Drainer: periodically reclaims whatever is currently in flight.
     std::thread drainer([&s, &drained, &inserting, &go] {
-        while(not go.load(std::memory_order_acquire)) {
-            std::this_thread::yield();
-        }
+        go.wait();
         while(inserting.load(std::memory_order_acquire)) {
             drained.fetch_add(static_cast<long>(s.drain().size()), std::memory_order_relaxed);
             std::this_thread::yield();
         }
     });
 
-    go.store(true, std::memory_order_release);
+    go.count_down();
     inserter.join();
     eraser.join();
     drainer.join();

@@ -314,8 +314,7 @@ inline void writeResults(
         const double sleep_time = std::get<0>(row);
         std::get<1>(row) = 0.;
         std::get<2>(row) = std::get<0>(ab) + (std::get<2>(ab) * sleep_time);
-        std::get<3>(row) =
-            std::sqrt(std::pow(std::get<1>(ab), 2.) + std::pow(sleep_time * std::get<3>(ab), 2.));
+        std::get<3>(row) = std::hypot(std::get<1>(ab), sleep_time * std::get<3>(ab));
     }
     const Timings ratio = Gem::Common::getRatioErrors(reference_times, parallel_times);
 

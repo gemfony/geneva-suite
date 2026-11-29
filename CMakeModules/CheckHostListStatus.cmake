@@ -27,44 +27,37 @@
 #
 ################################################################################
 #
+# Driver for the test HostListScriptsReportErrors.
 #
-# Driver for the test PrepareBuildFailsWhenCMakeFails.
-#
-# scripts/prepareBuild.sh configures a build directory with the cmake named in its .gcfg file. A
-# gate that runs the script decides by its exit status, so a configuration that fails must end the
-# script with a status other than 0. This driver runs the script in a directory of its own with a
-# .gcfg whose "cmake" always fails (/bin/false) and fails if the script reports success.
+# scripts/sshList.sh and scripts/rsyncList.sh stop at an error; a caller that decides by their exit
+# status must see it. This driver calls each of them wrongly (too few arguments, no host file, a
+# host file that does not exist) and fails if one of them reports success. No ssh or rsync is run.
 #
 # Input (passed via -D):
-#   SCRIPT     the path of scripts/prepareBuild.sh
-#   WORK_DIR   a directory in the build tree this driver may remove and create
+#   SCRIPT_DIR   the scripts/ directory of the sources
+#   WORK_DIR     a directory in the build tree this driver may remove and create
 #
 ################################################################################
 
-IF(NOT SCRIPT OR NOT WORK_DIR)
-	MESSAGE(FATAL_ERROR "CheckPrepareBuildStatus.cmake needs -DSCRIPT=<prepareBuild.sh> and -DWORK_DIR=<directory>")
+IF(NOT SCRIPT_DIR OR NOT WORK_DIR)
+	MESSAGE(FATAL_ERROR "CheckHostListStatus.cmake needs -DSCRIPT_DIR=<scripts/> and -DWORK_DIR=<directory>")
 ENDIF()
-IF(NOT EXISTS "/bin/false")
-	MESSAGE(FATAL_ERROR "No /bin/false on this system: the check cannot be made.")
-ENDIF()
-
 FILE(REMOVE_RECURSE "${WORK_DIR}")
 FILE(MAKE_DIRECTORY "${WORK_DIR}")
-FILE(WRITE "${WORK_DIR}/failing.gcfg" "CMAKE=\"/bin/false\"\n")
 
-EXECUTE_PROCESS(
-	COMMAND "${SCRIPT}" failing.gcfg
-	WORKING_DIRECTORY "${WORK_DIR}"
-	RESULT_VARIABLE _status
-	OUTPUT_VARIABLE _output
-	ERROR_VARIABLE _output
-)
+# _wrong <name> <script> <argument> ...
+FUNCTION(_wrong _name _script)
+	EXECUTE_PROCESS(COMMAND ${SCRIPT_DIR}/${_script} ${ARGN} WORKING_DIRECTORY ${WORK_DIR}
+		RESULT_VARIABLE _status OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+	IF(_status EQUAL 0)
+		MESSAGE(FATAL_ERROR "${_script}, ${_name}: reported success (status 0):\n${_out}")
+	ENDIF()
+	MESSAGE(STATUS "${_script}, ${_name}: status ${_status}")
+ENDFUNCTION()
 
-# The script must have come as far as the configuration, or the check proves nothing
-IF(NOT _output MATCHES "Configuring with command")
-	MESSAGE(FATAL_ERROR "prepareBuild.sh ended before it configured:\n${_output}")
-ENDIF()
-IF(_status EQUAL 0)
-	MESSAGE(FATAL_ERROR "prepareBuild.sh reported success (status 0) although its cmake failed:\n${_output}")
-ENDIF()
-MESSAGE(STATUS "prepareBuild.sh ended with status ${_status} after a failed configuration")
+_wrong("too few arguments" sshList.sh only-one)
+_wrong("no host file" sshList.sh -p 22 uptime)
+_wrong("a missing host file" sshList.sh missing.hcfg uptime)
+_wrong("too few arguments" rsyncList.sh only-one)
+_wrong("no host file" rsyncList.sh -a ./ host:/tmp)
+_wrong("a missing host file" rsyncList.sh -a ./ missing.hcfg:/tmp)

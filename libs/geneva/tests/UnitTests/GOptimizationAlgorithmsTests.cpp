@@ -52,6 +52,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iostream>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -629,6 +630,25 @@ TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
     auto best = pop->getBestGlobalIndividual<SphereOA>();
     REQUIRE(best);
     CHECK(bestSphere(*best) < 20.0); // far below the f=45 start
+}
+
+/******************************************************************************/
+
+TEST_CASE("the progress line of a run leaves the precision of std::cout as it was", "[flat][oa]") {
+    // The progress line printed every report_iteration iterations once put std::setprecision(5)
+    // on std::cout: the values on the line did not take it, and everything the program printed
+    // afterwards did.
+    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    pop->setPopulationSizes(6, 2);
+    pop->setMaxIteration(3);
+    pop->setReportIteration(1);
+    SphereOA const src;
+    pop->push_back(src.clone());
+    pop->setAdaptionConfig(src.buildAdaptionConfig());
+
+    auto const precision_before = std::cout.precision();
+    pop->optimize();
+    CHECK(std::cout.precision() == precision_before);
 }
 
 /******************************************************************************/

@@ -3539,6 +3539,17 @@ TEST_CASE(
         }
     }
 
+    SECTION("the first dirty position names an item that was changed after it was admitted") {
+        GGenomeFixedSizePriorityQueue q(5);
+        q.add(make_processed());
+        q.add(make_processed());
+        REQUIRE(q.size() == 2);
+        CHECK_FALSE(q.firstDirtyPosition().has_value());
+        q.at(1)->randomInit(activityMode::ALLPARAMETERS);
+        REQUIRE_FALSE(q.at(1)->is_processed());
+        CHECK(q.firstDirtyPosition() == std::optional<std::size_t>(1));
+    }
+
     SECTION("an unprocessed individual is never admitted") {
         GGenomeFixedSizePriorityQueue q(5);
         std::unique_ptr<GGenome> dirty = std::make_unique<Gem::Tests::Sphere>(3);

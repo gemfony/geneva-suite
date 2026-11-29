@@ -34,7 +34,6 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
-#include "common/concurrency/GOnce.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -47,6 +46,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 #include <random>
 #include <ranges>
 #include <span>
@@ -450,8 +450,8 @@ void GSwarmAlgorithm::init() {
     // first is optimized and the others are silently ignored -- warn once so this is not mistaken for a
     // multi-objective run.
     if(this->at(0)->hasMultipleFitnessCriteria()) {
-        static Gem::Common::Concurrency::GOnce warned;
-        if(warned.first()) {
+        static std::once_flag warned;
+        std::call_once(warned, [] {
             GEM_LOGGER
                 << "The individuals expose more than one fitness criterion, but the swarm" << '\n'
                 << "algorithm is single-objective: it optimizes only the first criterion" << '\n'
@@ -461,7 +461,7 @@ void GSwarmAlgorithm::init() {
                 << '\n'
                 << "multi-objective optimization." << '\n'
                 << GEM_WARNING;
-        }
+        });
     }
 }
 
@@ -961,15 +961,13 @@ void GSwarmAlgorithm::evaluatePopulation_() {
 
     //--------------------------------------------------------------------------------
     // Sort according to the individuals' neighborhoods
-    std::ranges::sort(data_cnt_, [](const auto &x, const auto &y) -> bool {
-        return x->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
-                   ->getNeighborhood() <
-               y->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
-                   ->getNeighborhood();
+    std::ranges::sort(data_cnt_, std::ranges::less{}, [](const auto &item_ptr) {
+        return item_ptr->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+            ->getNeighborhood();
     });
 
     // Now update the number of items in each neighborhood: First reset the number of members of each neighborhood
-    Gem::Common::assignVecConst(n_neighborhood_members_cnt_, static_cast<std::size_t>(0));
+    std::ranges::fill(n_neighborhood_members_cnt_, 0UZ);
     // Then update the number of individuals in each neighborhood
     for(const auto &item_ptr : *this) {
         n_neighborhood_members_cnt_[item_ptr

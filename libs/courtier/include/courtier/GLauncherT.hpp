@@ -44,6 +44,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -919,10 +920,8 @@ std::string consumerListing(const std::optional<GConsumerModules> &location) {
     std::ranges::sort(names);
     const auto [first, last] = std::ranges::unique(names);
     names.erase(first, last);
-    std::string result;
-    for(const auto &name : names) {
-        result += (result.empty() ? "" : ", ") + name;
-    }
+    const auto result =
+        names | std::views::join_with(std::string_view(", ")) | std::ranges::to<std::string>();
     return result.empty() ? "none" : result;
 }
 

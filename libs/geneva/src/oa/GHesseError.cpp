@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <numeric>
 #include <optional>
 #include <utility>
 
@@ -176,7 +177,7 @@ std::optional<double> minosBound(const G &g, double x0, double sigma_step) {
         return std::nullopt;
     }
     for(std::size_t it = 0; it < 50; ++it) {
-        const double mid = 0.5 * (a + b);
+        const double mid = std::midpoint(a, b);
         if(g(mid) > 0.) {
             b = mid;
         }
@@ -187,7 +188,7 @@ std::optional<double> minosBound(const G &g, double x0, double sigma_step) {
             break;
         }
     }
-    return std::abs((0.5 * (a + b)) - x0);
+    return std::abs(std::midpoint(a, b) - x0);
 }
 
 /**

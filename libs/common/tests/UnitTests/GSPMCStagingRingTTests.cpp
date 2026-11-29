@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <latch>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -154,7 +155,7 @@ TEST_CASE(
     constexpr int kReaders = 8;
     constexpr int kClaimsPerReader = 50000;
     std::atomic<long> bad{0};
-    std::atomic<bool> go{false};
+    std::latch go{1};
 
     std::vector<std::thread> readers;
     readers.reserve(kReaders);
@@ -162,9 +163,7 @@ TEST_CASE(
         // Half the readers use the in-place span, half copy out -- exercise both read modes.
         const bool copy_out = (r % 2 == 0);
         readers.emplace_back([&ring, &bad, &go, copy_out] {
-            while(not go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             std::uint64_t buf[kChunkWords];
             for(int c = 0; c < kClaimsPerReader; ++c) {
                 if(copy_out) {
@@ -187,7 +186,7 @@ TEST_CASE(
         });
     }
 
-    go.store(true, std::memory_order_release);
+    go.count_down();
     for(auto &t : readers) {
         t.join();
     }

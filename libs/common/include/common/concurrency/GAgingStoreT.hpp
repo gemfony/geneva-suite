@@ -225,11 +225,10 @@ private:
             }
         }
         while(retained_.size() > cap_) {
-            auto const oldest = std::min_element(
-                retained_.begin(),
-                retained_.end(),
-                [](const auto &a, const auto &b) { return a.second.first < b.second.first; }
-            );
+            auto const oldest =
+                std::ranges::min_element(retained_, std::ranges::less{}, [](const auto &entry) {
+                    return entry.second.first; // the epoch the entry was stored in
+                });
             retained_.erase(oldest);
         }
     }

@@ -96,47 +96,12 @@ TEST_CASE("expectation: numeric round-trip preserves value", "[common][enums]") 
 }
 
 // ---------------------------------------------------------------------------
-// tribool prints names (not numeric form).
-
-TEST_CASE("tribool::operator<<: prints the textual name", "[common][enums]") {
-    std::ostringstream oss_true;
-    std::ostringstream oss_false;
-    std::ostringstream oss_indet;
-    oss_true << tribool::True;
-    oss_false << tribool::False;
-    oss_indet << tribool::Indeterminate;
-    CHECK(oss_true.str() == "True");
-    CHECK(oss_false.str() == "False");
-    CHECK(oss_indet.str() == "Indeterminate");
-}
-
-TEST_CASE("tribool::operator<<: out-of-range value is diagnosed (not silent)", "[common][enums]") {
-    // Force an unknown enumerator (e.g. via a corrupted-stream load). The stream-out must not
-    // produce an empty/silent output, and must not throw (it may be part of an error report).
-    auto bad = static_cast<tribool>(99);
-    std::ostringstream oss;
-    CHECK_NOTHROW(oss << bad);
-    CHECK(oss.str() == "<invalid value 99>");
-}
-
-TEST_CASE("indeterminate() helper", "[common][enums]") {
-    CHECK_FALSE(indeterminate(tribool::True));
-    CHECK_FALSE(indeterminate(tribool::False));
-    CHECK(indeterminate(tribool::Indeterminate));
-}
-
-// ---------------------------------------------------------------------------
 // The names of the enums (enum_names_v): every name is pinned, since files, scripts and the
 // manual quote them, and each name leads back to its value.
 
 TEST_CASE("enum names: common's enums", "[common][enums][names]") {
     checkEnumNames<serializationMode>(
         {{serializationMode::GEM_BINARY, "GEM_BINARY"}, {serializationMode::GEM_JSON, "GEM_JSON"}}
-    );
-    checkEnumNames<tribool>(
-        {{tribool::False, "False"},
-         {tribool::Indeterminate, "Indeterminate"},
-         {tribool::True, "True"}}
     );
     checkEnumNames<logType>(
         {{logType::ERROR_REPORT, "ERROR_REPORT"},
@@ -167,7 +132,7 @@ TEST_CASE("enum names: common's enums", "[common][enums][names]") {
 
 TEST_CASE("enum names: a name is read at compile time", "[common][enums][names]") {
     static_assert(enumName(serializationMode::GEM_JSON) == "GEM_JSON");
-    static_assert(enumFromName<tribool>("Indeterminate") == tribool::Indeterminate);
+    static_assert(enumFromName<logType>("WARNING") == logType::WARNING);
     SUCCEED();
 }
 

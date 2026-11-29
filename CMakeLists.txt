@@ -92,7 +92,7 @@ set_property(CACHE GEM_BUILD_WITH_MQTT_CONSUMER PROPERTY STRINGS auto on off)
 # OFF for the double variant (e.g. to compare FP32 vs FP64). Selects the scalar type at compile time
 # (gimage_fp_t) and the matching default GPU-consumer config / device kernel. Settable from
 # genevaConfig.gcfg via GIMAGE_USE_FLOAT. Declared here rather than in the example, which only a CUDA
-# build adds: a build without CUDA would otherwise warn that the variable prepareBuild.sh passes is
+# build adds: a build without CUDA would otherwise warn that the variable build.sh passes is
 # unused.
 OPTION ( GIMAGE_USE_FLOAT "Build example 14 (Mona-Lisa) with float parameters + a float GPU kernel instead of double" ON )
 
@@ -236,7 +236,7 @@ function(_gem_detect_driver_cuda_version out_var)
 endfunction()
 
 if(NOT GEM_SKIP_CUDA)
-    # If only CMAKE_CUDA_COMPILER was supplied (e.g. by prepareBuild.sh), derive
+    # If only CMAKE_CUDA_COMPILER was supplied (e.g. by build.sh), derive
     # CUDAToolkit_ROOT from it so find_package(CUDAToolkit) locates the matching
     # headers and libraries.  Assumes the standard NVIDIA layout: <root>/bin/nvcc.
     if(DEFINED CMAKE_CUDA_COMPILER AND NOT DEFINED CUDAToolkit_ROOT)
@@ -527,7 +527,7 @@ ENDIF()
 # that the installation can be moved (see the 'CommonGemBuild' module). The
 # default value for this last variable is set here.
 # Generally, this can be provided through a custom genevaConfig.gcfg, in
-# conjunction with the prepareBuild.sh script.
+# conjunction with the build.sh script.
 
 IF( NOT CMAKE_INSTALL_PREFIX )
 	SET( INSTALL_PREFIX_ROOT "/opt/geneva-${GEM_VERSION_FULL}" )
@@ -563,7 +563,7 @@ INCLUDE(CommonGemBuild)
 # OFF by default (GEM_SANITIZER=none). When enabled it instruments the whole
 # C++ build (compile + every link kind, including the shared libraries). CUDA
 # and MPI are deliberately EXCLUDED: nvcc cannot compile device code with
-# -fsanitize, and MPI internals flood ThreadSanitizer. The caller (prepareBuild.sh)
+# -fsanitize, and MPI internals flood ThreadSanitizer. The caller (build.sh)
 # forces GEM_SKIP_CUDA=ON and GEM_BUILD_WITH_MPI_CONSUMER=OFF when a
 # sanitizer is selected; we hard-fail here if that contract is violated.
 SET(GEM_SANITIZER "none" CACHE STRING
@@ -862,13 +862,58 @@ IF (GEM_BUILD_TESTS)
 
 	# The build driver reports a failed configuration by its exit status.
 	ADD_TEST(
-		NAME PrepareBuildFailsWhenCMakeFails
-		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/prepareBuild.sh
-			-DWORK_DIR=${PROJECT_BINARY_DIR}/prepareBuildStatus
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckPrepareBuildStatus.cmake
+		NAME BuildScriptFailsWhenCMakeFails
+		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh
+			-DWORK_DIR=${PROJECT_BINARY_DIR}/buildScriptStatus
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckBuildScriptStatus.cmake
 	)
-	SET_TESTS_PROPERTIES(PrepareBuildFailsWhenCMakeFails PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(PrepareBuildFailsWhenCMakeFails S)
+	SET_TESTS_PROPERTIES(BuildScriptFailsWhenCMakeFails PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(BuildScriptFailsWhenCMakeFails S)
+
+	# The build driver reads scripts/genevaConfig.gcfg first; the user's .gcfg overrides it.
+	ADD_TEST(
+		NAME BuildScriptReadsDefaultConfig
+		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh
+			-DWORK_DIR=${PROJECT_BINARY_DIR}/buildScriptDefaults
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckBuildScriptDefaults.cmake
+	)
+	SET_TESTS_PROPERTIES(BuildScriptReadsDefaultConfig PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(BuildScriptReadsDefaultConfig S)
+
+	# The tracked CMakePresets.json is what build.sh generates from scripts/genevaConfig.gcfg, the one
+	# home of the default settings.
+	ADD_TEST(
+		NAME PresetsFromDefaultConfig
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckPresetsGenerated.cmake
+	)
+	SET_TESTS_PROPERTIES(PresetsFromDefaultConfig PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(PresetsFromDefaultConfig S)
+
+	# The host-list helpers end with a status other than 0 when they stop at an error.
+	ADD_TEST(
+		NAME HostListScriptsReportErrors
+		COMMAND ${CMAKE_COMMAND} -DSCRIPT_DIR=${PROJECT_SOURCE_DIR}/scripts
+			-DWORK_DIR=${PROJECT_BINARY_DIR}/hostListStatus
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckHostListStatus.cmake
+	)
+	SET_TESTS_PROPERTIES(HostListScriptsReportErrors PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(HostListScriptsReportErrors S)
+
+	# scripts/gate.sh and scripts/verify.sh are green exactly when a build directory is clean.
+	SET(_test_gate GateScriptVerdicts)
+	SET(_test_verify VerifyScriptVerdicts)
+	FOREACH(_part gate verify)
+		ADD_TEST(
+			NAME ${_test_${_part}}
+			COMMAND ${CMAKE_COMMAND} -DPART=${_part} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/gate.sh
+				-DVERIFY_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/verify.sh
+				-DWORK_DIR=${PROJECT_BINARY_DIR}/${_part}ScriptVerdicts
+				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGateScript.cmake
+		)
+		SET_TESTS_PROPERTIES(${_test_${_part}} PROPERTIES LABELS "conventions")
+		GEM_TEST_SIZE(${_test_${_part}} S)
+	ENDFOREACH()
 
 	# Every Catch2 test case can be selected by its full name (no , [ ] " or \ in a name).
 	ADD_TEST(

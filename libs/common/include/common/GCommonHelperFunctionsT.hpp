@@ -73,20 +73,12 @@ namespace Gem::Common {
 
 /******************************************************************************/
 // Helper for narrow: maps an enum to its underlying integer; otherwise
-// passes the type through unchanged. std::conditional_t cannot be used
-// directly because it eagerly evaluates both branches and
-// std::underlying_type<int> is ill-formed.
+// passes the type through unchanged. Only the chosen branch's ::type is
+// formed, so std::underlying_type<T> is never completed for a non-enum.
 namespace Detail {
-template <typename T, bool = std::is_enum_v<T>>
-struct EnumOrSelf {
-    using type = T;
-};
 template <typename T>
-struct EnumOrSelf<T, true> {
-    using type = std::underlying_type_t<T>;
-};
-template <typename T>
-using enum_or_self_t = EnumOrSelf<T>::type;
+using enum_or_self_t =
+    std::conditional_t<std::is_enum_v<T>, std::underlying_type<T>, std::type_identity<T>>::type;
 } /* namespace Detail */
 
 /******************************************************************************/
@@ -860,7 +852,8 @@ decltype(auto) getMapItem(map_type &&m, const std::string &key) {
 
 /******************************************************************************/
 /**
- * @brief Adds an operator== to every object with a Gemfony-common interface.
+ * @brief Adds an operator== to every object with a Gemfony-common interface; the language
+ * rewrites x != y to not(x == y).
  *
  * @tparam gemfony_common_type The compared type (must satisfy gemfony_common_interface)
  * @param x The left-hand operand
@@ -877,22 +870,6 @@ bool operator==(const gemfony_common_type &x, const gemfony_common_type &y) {
     catch(g_expectation_violation &) {
         return false;
     }
-}
-
-/******************************************************************************/
-/**
- * @brief Adds an operator!= to every object with a Gemfony-common interface: the negation of
- * operator==.
- *
- * @tparam gemfony_common_type The compared type (must satisfy gemfony_common_interface)
- * @param x The left-hand operand
- * @param y The right-hand operand
- * @return true if the two objects compare unequal, false otherwise
- */
-template <class gemfony_common_type>
-    requires Gem::Common::gemfony_common_interface<gemfony_common_type>
-bool operator!=(const gemfony_common_type &x, const gemfony_common_type &y) {
-    return not(x == y);
 }
 
 /******************************************************************************/

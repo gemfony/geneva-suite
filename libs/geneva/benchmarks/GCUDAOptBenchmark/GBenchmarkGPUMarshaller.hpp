@@ -35,7 +35,6 @@
 
 // Standard headers
 #include <cstddef>
-#include <cstring>
 #include <span>
 #include <vector>
 
@@ -83,9 +82,8 @@ public:
     /** @brief The opaque problem constant is a single int: the benchmark function id. It is read from
      *  the batch in flatten(), which the consumer always calls first, so funcId_ is current here. */
     [[nodiscard]] std::vector<std::byte> problemConstants() const override {
-        std::vector<std::byte> b(sizeof(int));
-        std::memcpy(b.data(), &funcId_, sizeof(int));
-        return b;
+        const auto bytes = std::as_bytes(std::span(&funcId_, 1));
+        return {bytes.begin(), bytes.end()};
     }
 
 private:

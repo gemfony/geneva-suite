@@ -27,17 +27,17 @@
 #
 ################################################################################
 
+# Only the run-time helpers and the README are installed. build.sh, gate.sh, verify.sh and
+# genevaConfig.gcfg build and check Geneva from its sources and cannot work in an installed tree.
 SET ( GEMCONFFILES
 	README
-	genevaConfig.gcfg
 	sampleHostFile.hcfg
 )
 
 SET ( GEMSCRIPTS
-	prepareBuild.sh
 	rsyncList.sh
 	sshList.sh
-    startClients.sh
+	startClients.sh
 	startLocalJobs.sh
 )
 
