@@ -40,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <stop_token>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -221,15 +222,11 @@ public:
             fillPool(k);
         }
         filled_seq_.store(static_cast<std::uint64_t>(N_POOLS - 1), std::memory_order_relaxed);
-        producer_ = std::thread([this] { this->produce(); });
+        producer_ = std::jthread([this](const std::stop_token &stop) { this->produce(stop); });
     }
 
-    ~GSPMCStagingRingT() {
-        stop_.store(true, std::memory_order_relaxed);
-        if(producer_.joinable()) {
-            producer_.join();
-        }
-    }
+    /** @brief Stops the producer thread and waits for it (std::jthread does both) */
+    ~GSPMCStagingRingT() = default;
 
     GSPMCStagingRingT(const GSPMCStagingRingT &) = delete;
     GSPMCStagingRingT(GSPMCStagingRingT &&) = delete;
@@ -272,9 +269,10 @@ private:
         fill_(pools_[static_cast<std::size_t>(k)].data(), POOL_WORDS);
     }
 
-    /** @brief Producer loop: keep pools filled up to (lead + NPools-1) generations ahead. */
-    void produce() {
-        while(not stop_.load(std::memory_order_relaxed)) {
+    /** @brief Producer loop: keep pools filled up to (lead + NPools-1) generations ahead.
+     *  @param stop Asked for a stop when the ring is destroyed */
+    void produce(const std::stop_token &stop) {
+        while(not stop.stop_requested()) {
             const std::uint64_t lead = chunk_seq_.load(std::memory_order_relaxed) / CHUNKS_PER_POOL;
             const std::uint64_t target = lead + static_cast<std::uint64_t>(N_POOLS - 1);
             const std::uint64_t fs = filled_seq_.load(std::memory_order_relaxed);
@@ -293,13 +291,14 @@ private:
     std::vector<std::vector<word_type>> pools_; ///< N_POOLS rotating pools
     std::atomic<std::uint64_t> chunk_seq_{0};   ///< monotonic claim cursor (chunk index)
     std::atomic<std::uint64_t> filled_seq_{0};  ///< highest pool generation filled
-    std::atomic<bool> stop_{false};             ///< shutdown flag for the producer thread
     /// This ring's one background refill producer, accounted in the process-wide thread
     /// budget for the ring's lifetime (Fixed: the design needs exactly one producer).
     GThreadBudget::Reservation producer_budget_{
         threadBudget().reserve("staging-ring", 1, ThreadElasticity::Fixed)
     };
-    std::thread producer_; ///< the single refill thread (never waits on readers)
+    /// The single refill thread (never waits on readers). The last member, so that it is stopped
+    /// and joined before the pools it fills are destroyed.
+    std::jthread producer_;
 };
 
 /******************************************************************************/
