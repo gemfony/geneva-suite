@@ -104,6 +104,32 @@ inline constexpr auto
         numeric_enum_range<
             Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::NONE,
             Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::MINOS>();
+
+/** @brief The names of the search-direction rules, as a configuration file holds them (see
+ *  enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::gradientMethod> =
+    std::to_array<std::pair<Gem::Geneva::OptimizationAlgorithms::gradientMethod, std::string_view>>(
+        {{Gem::Geneva::OptimizationAlgorithms::gradientMethod::CONJUGATE_PR_PLUS,
+          "CONJUGATE_PR_PLUS"},
+         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::STEEPEST_DESCENT,
+          "STEEPEST_DESCENT"},
+         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::CONJUGATE_FR, "CONJUGATE_FR"},
+         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::CONJUGATE_HS, "CONJUGATE_HS"},
+         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::CONJUGATE_DY, "CONJUGATE_DY"},
+         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::LBFGS, "LBFGS"}}
+    );
+
+/** @brief The names of the error-estimation modes, as a configuration file holds them */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::errorEstimationMode> =
+    std::to_array<
+        std::pair<Gem::Geneva::OptimizationAlgorithms::errorEstimationMode, std::string_view>>(
+        {{Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::NONE, "NONE"},
+         {Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::DIAGONAL, "DIAGONAL"},
+         {Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::FULL, "FULL"},
+         {Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::MINOS, "MINOS"}}
+    );
 } /* namespace Gem::Common */
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -118,7 +144,7 @@ constexpr std::size_t DEFAULTCGDSTARTINGPOINTS = 1;
 constexpr double DEFAULTCGDFINITESTEP = 0.001;
 constexpr double DEFAULTCGDSTEPSIZE = 0.1;
 constexpr std::size_t DEFAULTCGDLBFGSMEMORY =
-    10; ///< Default L-BFGS history size m (gradient_method = 5 only)
+    10; ///< Default L-BFGS history size m (gradient_method LBFGS only)
 
 /******************************************************************************/
 /**

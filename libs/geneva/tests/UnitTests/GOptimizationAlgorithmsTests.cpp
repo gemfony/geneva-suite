@@ -66,6 +66,8 @@
 #include <utility>
 #include <vector>
 
+#include <boost/json/parse.hpp>
+
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
@@ -4174,4 +4176,45 @@ TEST_CASE("the command line sets an algorithm's limit on evaluations", "[oa][fac
     CHECK(factory.maxEvaluationsCLSet());
     CHECK(factory.get()->getMaxEvaluations() == 777);
     std::filesystem::remove_all(dir);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "A configuration file refuses step_control and gradient_method and error_estimation "
+    "outside their enumerations",
+    "[oa][config]"
+) {
+    // These three were read as plain integers and cast to their enumerations unchecked, so that
+    // "gradient_method": 7 selected a search direction that does not exist
+    auto load = [](auto &algorithm, std::string const &text) {
+        Gem::Common::GParserBuilder gpb;
+        algorithm.addConfigurationOptions(gpb);
+        gpb.loadFromDocument(boost::json::parse(text));
+    };
+    OA::GConjugateGradientDescent cgd;
+    CHECK_THROWS_WITH(
+        load(cgd, R"({ "gradient_method": { "value": 7 } })"),
+        Catch::Matchers::ContainsSubstring(R"("gradient_method")")
+    );
+    CHECK_THROWS_WITH(
+        load(cgd, R"({ "error_estimation": { "value": 9 } })"),
+        Catch::Matchers::ContainsSubstring(R"("error_estimation")")
+    );
+    OA::GEvolutionaryAlgorithm ea;
+    CHECK_THROWS_WITH(
+        load(ea, R"({ "step_control": { "value": 9 } })"),
+        Catch::Matchers::ContainsSubstring(R"("step_control")")
+    );
+
+    load(
+        cgd,
+        R"({ "gradient_method": { "value": "LBFGS" }, "error_estimation": { "value": "FULL" } })"
+    );
+    CHECK(cgd.getGradientMethod() == OA::gradientMethod::LBFGS);
+    CHECK(cgd.getErrorEstimation() == OA::errorEstimationMode::FULL);
+    load(ea, R"({ "step_control": { "value": "CSA" } })");
+    CHECK(ea.getStepControl() == OA::stepControl::CSA);
+    load(ea, R"({ "step_control": { "value": 0 } })"); // a number, as earlier files hold it
+    CHECK(ea.getStepControl() == OA::stepControl::SELF_ADAPT);
 }

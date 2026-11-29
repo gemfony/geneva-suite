@@ -250,13 +250,13 @@
     "step_control": {
         "comment": [
             "The step-size control strategy. Options",
-            "0: SELF_ADAPT (classic mutative sigma self-adaption, the legacy \"ea\")",
-            "1: SELF_ADAPT_SCALED (dimension-scaled tau = c/sqrt(2n)) [default]",
-            "2: ONE_FIFTH (Rechenberg 1/5 success rule on a single global sigma)",
-            "3: CSA (cumulative step-size adaptation on a single global sigma)"
+            "SELF_ADAPT: classic mutative sigma self-adaption, the legacy \"ea\"",
+            "SELF_ADAPT_SCALED: dimension-scaled tau = c/sqrt(2n) [default]",
+            "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma",
+            "CSA: cumulative step-size adaptation on a single global sigma"
         ],
-        "default": 1,
-        "value": 1
+        "default": "SELF_ADAPT_SCALED",
+        "value": "SELF_ADAPT_SCALED"
     },
     "learning_rate_c": {
         "comment": [

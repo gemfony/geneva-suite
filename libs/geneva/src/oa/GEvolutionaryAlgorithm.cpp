@@ -348,16 +348,16 @@ void GType::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
       << "MUPLUSNU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto selection" << '\n'
       << "MUCOMMANU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection";
 
-    gpb.registerFileParameter<std::uint8_t>(
+    gpb.registerFileParameter<stepControl>(
         "step_control",
-        std::to_underlying(stepControl::SELF_ADAPT_SCALED),
-        [this](std::uint8_t sc) { this->setStepControl(static_cast<stepControl>(sc)); }
+        stepControl::SELF_ADAPT_SCALED,
+        [this](stepControl sc) { this->setStepControl(sc); }
     ) << "The step-size control strategy. Options"
       << '\n'
-      << "0: SELF_ADAPT (classic mutative sigma self-adaption, the legacy \"ea\")" << '\n'
-      << "1: SELF_ADAPT_SCALED (dimension-scaled tau = c/sqrt(2n)) [default]" << '\n'
-      << "2: ONE_FIFTH (Rechenberg 1/5 success rule on a single global sigma)" << '\n'
-      << "3: CSA (cumulative step-size adaptation on a single global sigma)";
+      << "SELF_ADAPT: classic mutative sigma self-adaption, the legacy \"ea\"" << '\n'
+      << "SELF_ADAPT_SCALED: dimension-scaled tau = c/sqrt(2n) [default]" << '\n'
+      << "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma" << '\n'
+      << "CSA: cumulative step-size adaptation on a single global sigma";
 
     gpb.registerFileParameter<double>("learning_rate_c", 1., [this](double c) {
         this->setLearningRateConstant(c);
