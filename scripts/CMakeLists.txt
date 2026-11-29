@@ -34,7 +34,7 @@ SET ( GEMCONFFILES
 )
 
 SET ( GEMSCRIPTS
-	prepareBuild.sh
+	build.sh
 	rsyncList.sh
 	sshList.sh
     startClients.sh

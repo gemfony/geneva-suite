@@ -29,7 +29,7 @@
 ################################################################################
 
 # A container image with a complete, installed Geneva: the compilers and tools, Boost built from
-# source in C++23 mode, and Geneva configured with scripts/prepareBuild.sh, built, tested and
+# source in C++23 mode, and Geneva configured with scripts/build.sh, built, tested and
 # installed. Works with Podman and Docker alike; containers/geneva/build.sh picks whichever is
 # present. The build context is the root of the Geneva checkout, so the image holds exactly the
 # sources the user has, including their own changes:
@@ -119,7 +119,7 @@ RUN set -eu; \
     ldconfig
 
 ################################################################################
-# Stage 3: Geneva, configured and built by scripts/prepareBuild.sh, tested, installed.
+# Stage 3: Geneva, configured and built by scripts/build.sh, tested, installed.
 FROM boost AS build
 
 ARG WITH_CUDA=0
@@ -160,7 +160,7 @@ RUN set -eu; \
         -e "s|^CUDA_NVCC=.*|CUDA_NVCC=\"${nvcc}\"|" \
         /src/geneva/scripts/genevaConfig.gcfg > /src/container.gcfg; \
     mkdir -p /build; cd /build; \
-    /src/geneva/scripts/prepareBuild.sh -y /src/container.gcfg; \
+    /src/geneva/scripts/build.sh -y /src/container.gcfg; \
     make -j"${JOBS:-$(nproc)}"; \
     if [ "${RUN_TESTS}" = "1" ]; then \
         ctest -j"${JOBS:-$(nproc)}" -LE XL --output-on-failure; \

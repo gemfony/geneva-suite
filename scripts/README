@@ -4,15 +4,15 @@ helper scripts for running and testing Geneva jobs (locally and across hosts).
 Build
 -----
 
-prepareBuild.sh
+build.sh
    A wrapper around CMake that eases compilation. Reads its settings from a
    .gcfg file (defaulting to genevaConfig.gcfg).
-   Usage: ./prepareBuild.sh [<config.gcfg>] [--clean] [--build] [-y|--yes] [--help]
+   Usage: ./build.sh [<config.gcfg>] [--clean] [--build] [-y|--yes] [--help]
    Typical: cp genevaConfig.gcfg myConfig.gcfg && edit it, then
-            (cd ~/build && /path/to/scripts/prepareBuild.sh myConfig.gcfg --clean -y && make -j)
+            (cd ~/build && /path/to/scripts/build.sh myConfig.gcfg --clean -y && make -j)
 
 genevaConfig.gcfg
-   The configuration file for prepareBuild.sh (Boost location, build type,
+   The configuration file for build.sh (Boost location, build type,
    examples/tests/benchmarks, CUDA/MPI, etc.).
 
 Preparing a host

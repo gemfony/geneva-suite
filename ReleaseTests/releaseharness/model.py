@@ -62,7 +62,7 @@ class BuildSpec:
     """Everything needed to configure one out-of-source Geneva build.
 
     Mirrors the variables understood by ``scripts/genevaConfig.gcfg`` so the
-    harness can either emit a ``.gcfg`` for ``prepareBuild.sh`` or translate
+    harness can either emit a ``.gcfg`` for ``build.sh`` or translate
     directly into ``cmake -D`` flags.
     """
 
@@ -78,7 +78,7 @@ class BuildSpec:
     install_dir: str = "/opt/geneva"
 
     def gcfg_text(self) -> str:
-        """Render a ``.gcfg`` file body consumable by ``prepareBuild.sh``."""
+        """Render a ``.gcfg`` file body consumable by ``build.sh``."""
         return (
             'CMAKE="/usr/bin/cmake"\n'
             f'COMPILER="{self.compiler.value}"\n'

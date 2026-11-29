@@ -28,21 +28,21 @@
 ################################################################################
 #
 #
-# Driver for the test PrepareBuildFailsWhenCMakeFails.
+# Driver for the test BuildScriptFailsWhenCMakeFails.
 #
-# scripts/prepareBuild.sh configures a build directory with the cmake named in its .gcfg file. A
+# scripts/build.sh configures a build directory with the cmake named in its .gcfg file. A
 # gate that runs the script decides by its exit status, so a configuration that fails must end the
 # script with a status other than 0. This driver runs the script in a directory of its own with a
 # .gcfg whose "cmake" always fails (/bin/false) and fails if the script reports success.
 #
 # Input (passed via -D):
-#   SCRIPT     the path of scripts/prepareBuild.sh
+#   SCRIPT     the path of scripts/build.sh
 #   WORK_DIR   a directory in the build tree this driver may remove and create
 #
 ################################################################################
 
 IF(NOT SCRIPT OR NOT WORK_DIR)
-	MESSAGE(FATAL_ERROR "CheckPrepareBuildStatus.cmake needs -DSCRIPT=<prepareBuild.sh> and -DWORK_DIR=<directory>")
+	MESSAGE(FATAL_ERROR "CheckBuildScriptStatus.cmake needs -DSCRIPT=<build.sh> and -DWORK_DIR=<directory>")
 ENDIF()
 IF(NOT EXISTS "/bin/false")
 	MESSAGE(FATAL_ERROR "No /bin/false on this system: the check cannot be made.")
@@ -62,9 +62,9 @@ EXECUTE_PROCESS(
 
 # The script must have come as far as the configuration, or the check proves nothing
 IF(NOT _output MATCHES "Configuring with command")
-	MESSAGE(FATAL_ERROR "prepareBuild.sh ended before it configured:\n${_output}")
+	MESSAGE(FATAL_ERROR "build.sh ended before it configured:\n${_output}")
 ENDIF()
 IF(_status EQUAL 0)
-	MESSAGE(FATAL_ERROR "prepareBuild.sh reported success (status 0) although its cmake failed:\n${_output}")
+	MESSAGE(FATAL_ERROR "build.sh reported success (status 0) although its cmake failed:\n${_output}")
 ENDIF()
-MESSAGE(STATUS "prepareBuild.sh ended with status ${_status} after a failed configuration")
+MESSAGE(STATUS "build.sh ended with status ${_status} after a failed configuration")

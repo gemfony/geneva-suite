@@ -30,7 +30,7 @@
 # This file holds some configuration options used for the compilation
 # of the Geneva library. Copy to your compilation directory and adapt
 # as needed. Then configure Geneva with a command line similar to
-# "/where/geneva/resides/scripts/prepareBuild.sh ./myGenevaConfig.gcfg"
+# "/where/geneva/resides/scripts/build.sh ./myGenevaConfig.gcfg"
 # Follow the instructions given by the script.
 
 

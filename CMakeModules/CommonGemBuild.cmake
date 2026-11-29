@@ -42,7 +42,7 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 
 	################################################################################
 	# Set some default values for user-settings. Generally, these should be provided
-	# through a custom genevaConfig.gcfg, in conjunction with the prepareBuild.sh script.
+	# through a custom genevaConfig.gcfg, in conjunction with the build.sh script.
 
 	IF( NOT DEFINED GEM_BUILD_TYPE )
 		SET( GEM_BUILD_TYPE "Release" )

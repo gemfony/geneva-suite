@@ -196,8 +196,8 @@ that is separate from the source checkout. The convenience script enforces this
 and refuses to run inside the source tree. Use one of the two procedures below.
 
 
-a) Using prepareBuild.sh and a configuration file
--------------------------------------------------
+a) Using build.sh and a configuration file
+------------------------------------------
 
 Geneva comes with a script that wraps the somewhat involved cmake call behind a
 configuration file, so the chosen options can be recorded once and reused.
@@ -211,7 +211,7 @@ cp $GENEVAHOME/scripts/genevaConfig.gcfg .
 
 Then configure (and optionally build) by handing the file to the script:
 
-$GENEVAHOME/scripts/prepareBuild.sh ./genevaConfig.gcfg --clean --build
+$GENEVAHOME/scripts/build.sh ./genevaConfig.gcfg --clean --build
 sudo make install   # if installing into a system directory
 
 Useful script options:
@@ -248,7 +248,7 @@ CMAKE_INSTALL_PREFIX, BUILDMODE becomes GEM_BUILD_TYPE (Release, Debug,
 RelWithDebInfo, MinSizeRel or Sanitize), BUILDTESTCODE becomes
 GEM_BUILD_TESTS, and so on; the compiler is selected with CMAKE_C_COMPILER /
 CMAKE_CXX_COMPILER. The simplest way to see the full command for a given
-configuration is to run "prepareBuild.sh ./my.gcfg --dryrun".
+configuration is to run "build.sh ./my.gcfg --dryrun".
 
 If Boost was installed in a non-standard location (for instance /opt/boost),
 make it known to cmake either by its prefix:

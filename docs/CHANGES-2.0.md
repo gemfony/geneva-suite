@@ -46,8 +46,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Processors:** 64-bit **x86-64** or **AArch64** (both first-class). SIMD (AVX2/NEON)
   and a CUDA GPU are used when present but never required.
 - **Build and test hygiene changed in ways a 1.11 build script will notice.** Builds are
-  **out-of-source only** — `scripts/prepareBuild.sh` refuses to run inside the checkout,
-  so a script that configured in place must be pointed at a separate build directory. The
+  **out-of-source only** — `scripts/build.sh` (was `prepareBuild.sh`) refuses to run inside the
+  checkout, so a script that configured in place must be pointed at a separate build directory. The
   **installed header set is self-contained**: a consumer includes from the install prefix
   only and never reaches back into the source tree, so an install directory is now a
   complete SDK. And the **test suite is registered with CTest in full and sized by
@@ -783,7 +783,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     `GEM_SKIP_CUDA`, `GEM_FORCE_CUDA`, `GEM_MIN_CUDA_VERSION`, `GEM_SANITIZER`,
     `GEM_BUILD_WITH_COVERAGE` (each was `GENEVA_...`). The keys of `genevaConfig.gcfg` are
     unchanged; a build directory configured with the old names is configured again
-    (`prepareBuild.sh <gcfg> --clean -y`). The six tuning switches `GENEVA_COMMON_DEFAULT_BUFFER_SIZE`,
+    (`build.sh <gcfg> --clean -y`). The six tuning switches `GENEVA_COMMON_DEFAULT_BUFFER_SIZE`,
     `GENEVA_HAP_RANDOM_FACTORY_DEFAULT_ARRAY_SIZE`, `..._DEFAULT_BUFFER_SIZE`, `..._DEFAULT_GET_WAIT`,
     `..._SEED_VECTOR_SIZE` and `GENEVA_HAP_FACTORY_QUEUE_PREALLOCATED` are gone: they changed the
     layout of installed classes inside Geneva's own build only. Their values are fixed constants
@@ -794,7 +794,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - the file `GEM_COMMIT` at the top of the sources and the container build argument
     `GEM_COMMIT` (`--build-arg GEM_COMMIT=$(git rev-parse HEAD)`);
   - the CMake presets `gem-default` (`CMakePresets.json`) and `gem-from-script` (written by
-    `prepareBuild.sh`);
+    `build.sh`);
   - the functions of the installed CMake package `GEM_STAMP_PROGRAM()` and
     `GEM_MATERIALIZE_CONFIGS()`;
   - in C++: `gem_exception`, the module manifest (`GemModuleManifest`, `GemContribution`,

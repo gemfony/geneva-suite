@@ -10,7 +10,7 @@ What the image build does, in this order (all of it in [`Containerfile`](Contain
 1. installs the compilers, CMake, Catch2 and OpenMPI from Ubuntu 26.10, and optionally the CUDA
    toolkit;
 2. compiles Boost from source in C++23 mode, as `INSTALL` describes;
-3. configures Geneva with `scripts/prepareBuild.sh` from a copy of `scripts/genevaConfig.gcfg`,
+3. configures Geneva with `scripts/build.sh` from a copy of `scripts/genevaConfig.gcfg`,
    builds it, runs the test suite (without the long benchmarks), and installs it to `/opt/geneva`;
 4. builds `libs/geneva/quickstart` against the installed Geneva, to check that a project
    outside the source tree can use it;

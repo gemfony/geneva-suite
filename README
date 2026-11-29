@@ -36,7 +36,7 @@ Boost >= 1.91. The recommended system is Ubuntu 26.10, whose package archive
 carries a CUDA toolkit and NVIDIA driver recent enough for the optional GPU
 features. See the INSTALL file for the prerequisites (compilers, Boost,
 CMake, optional CUDA / MPI / ROOT), the supported processors, and step-by-step
-build instructions using either the prepareBuild.sh convenience script or a
+build instructions using either the build.sh convenience script or a
 direct cmake call.
 
 Note: version 2.0 is a ground-up redesign relative to the 1.x series. If you are

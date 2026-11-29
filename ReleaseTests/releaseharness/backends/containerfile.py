@@ -77,7 +77,7 @@ def containerfile(guest: GuestOS, *, with_mpi: bool = False,
 
     The image installs both toolchains and builds Boost 1.91 from source with
     GCC in C++23 mode (``cxxflags=-std=c++23``). Build jobs later mount the read-only
-    Geneva source and a writable build dir and run ``prepareBuild.sh``.
+    Geneva source and a writable build dir and run ``build.sh``.
 
     ``boost_root`` is where Boost is installed inside the image (and exported as
     ``BOOST_ROOT``); it MUST match the build-time ``BOOSTROOT`` derived from the
