@@ -40,9 +40,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iostream>
 #include <limits>
 #include <memory>
 #include <set>
+#include <sstream>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -50,6 +53,7 @@
 #include "GTestIndividual1.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/GScopeExit.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -737,3 +741,44 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+
+/******************************************************************************/
+namespace {
+/** @brief A stream buffer that keeps what is written to it, and the text at each flush */
+class GFlushRecorder : public std::stringbuf {
+public:
+    std::vector<std::string> at_flush; ///< What had been written at each flush
+
+protected:
+    /** @brief Notes the text written so far @return 0, success */
+    int sync() override {
+        at_flush.push_back(this->str());
+        return 0;
+    }
+};
+} // namespace
+
+TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
+    // A batch job's output holds stdout and stderr in one file: a progress line left in stdout's
+    // buffer was torn by the stop message the logger wrote after it ("126Terminating ... : (...)")
+    GFlushRecorder recorder;
+    std::streambuf *const previous = std::cout.rdbuf(&recorder);
+    {
+        const Gem::Common::GScopeExit restore([previous] { std::cout.rdbuf(previous); });
+        auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        p->setPopulationSizes(6, 2);
+        p->setMaxIteration(3);
+        p->setMaxStallIteration(0);
+        p->setReportIteration(1);
+        HighDimSphere<2> const src;
+        p->push_back(src.clone());
+        p->setAdaptionConfig(src.buildAdaptionConfig());
+        p->optimize();
+    }
+
+    REQUIRE(not recorder.at_flush.empty());
+    CHECK(recorder.at_flush.back() == recorder.str()); // nothing is left unflushed
+    for(const std::string &text : recorder.at_flush) {
+        CHECK(text.ends_with('\n')); // flushed at the end of a line, never inside one
+    }
+}

@@ -726,11 +726,13 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
  * @param im The information mode (INFOINIT, INFOPROCESSING or INFOEND)
  */
 void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
-    // Act on the information mode provided
+    // Each line is flushed: in a file that holds stdout and stderr (a batch job's output), a line
+    // left in stdout's buffer would be torn by a message the logger writes after it
     switch(im) {
     case Gem::Geneva::infoMode::INFOINIT:
         std::cout << "Starting an optimization run with algorithm \"" << this->getAlgorithmName()
-                  << "\"" << '\n';
+                  << "\"" << '\n'
+                  << std::flush;
         break;
 
     case Gem::Geneva::infoMode::INFOPROCESSING: {
@@ -738,12 +740,14 @@ void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
         std::cout << std::setprecision(5) << this->getIteration() << ": "
                   << Gem::Common::g_to_string(this->getBestCurrentPrimaryFitness())
                   << " // best past: "
-                  << Gem::Common::g_to_string(this->getBestKnownPrimaryFitness()) << '\n';
+                  << Gem::Common::g_to_string(this->getBestKnownPrimaryFitness()) << '\n'
+                  << std::flush;
     } break;
 
     case Gem::Geneva::infoMode::INFOEND:
         std::cout << "End of optimization reached in algorithm \"" << this->getAlgorithmName()
-                  << "\"" << '\n';
+                  << "\"" << '\n'
+                  << std::flush;
         break;
     };
 
