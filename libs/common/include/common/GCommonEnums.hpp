@@ -426,7 +426,7 @@ enum class serializationMode : Gem::Common::ENUMBASETYPE {
     GEM_JSON = 4    ///< GArchive self-describing JSON codec (the checkpoint default)
 };
 
-/** @brief Every serialization mode there is: the one list help texts and the parser read */
+/** @brief Every serialization mode there is: the one list the parser reads */
 inline constexpr std::array<serializationMode, 2> SERIALIZATIONMODES{
     serializationMode::GEM_BINARY,
     serializationMode::GEM_JSON
@@ -446,11 +446,6 @@ inline constexpr auto enum_names_v<serializationMode> =
     std::to_array<std::pair<serializationMode, std::string_view>>(
         {{serializationMode::GEM_BINARY, "GEM_BINARY"}, {serializationMode::GEM_JSON, "GEM_JSON"}}
     );
-
-/**
- * @brief The modes for a help text, from SERIALIZATIONMODES: "GEM_BINARY (3) or GEM_JSON (4)"
- */
-[[nodiscard]] std::string serializationModeChoices();
 
 /******************************************************************************/
 /**

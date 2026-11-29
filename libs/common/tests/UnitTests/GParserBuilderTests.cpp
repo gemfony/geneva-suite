@@ -2435,3 +2435,54 @@ TEST_CASE(
     CHECK(size == 42); // the misspelled key is ignored: the default stays
     CHECK(parents == 3);
 }
+
+TEST_CASE(
+    "GParserBuilder::parseCommandLine: an enumeration is read by name or number",
+    "[common][parser-builder]"
+) {
+    using Gem::Common::serializationMode;
+    GParserBuilder gpb;
+    serializationMode mode = serializationMode::GEM_JSON;
+    gpb.registerCLParameter<serializationMode>(
+        "mode",
+        mode,
+        serializationMode::GEM_JSON,
+        "the mode"
+    );
+
+    Argv by_name({"--mode=GEM_BINARY"});
+    gpb.parseCommandLine(by_name.argc(), by_name.argv());
+    CHECK(mode == serializationMode::GEM_BINARY);
+    Argv by_number({"--mode", "4"});
+    gpb.parseCommandLine(by_number.argc(), by_number.argv());
+    CHECK(mode == serializationMode::GEM_JSON);
+    Argv defaulted({});
+    gpb.parseCommandLine(defaulted.argc(), defaulted.argv());
+    CHECK(mode == serializationMode::GEM_JSON);
+
+    for(std::string const bad : {"GEM_JSN", "2", "PICKLE"}) {
+        CAPTURE(bad);
+        Argv wrong({"--mode=" + bad});
+        try {
+            gpb.parseCommandLine(wrong.argc(), wrong.argv());
+            FAIL("a value that is no name was accepted");
+        }
+        catch(GCommandLineError const &e) {
+            CHECK_THAT(
+                std::string(e.what()),
+                ContainsSubstring(
+                    "the argument ('" + bad +
+                    "') for option '--mode' is not one of the names "
+                    "GEM_BINARY or GEM_JSON (or the number of one)"
+                )
+            );
+            CHECK(
+                (std::string(e.what()).find("did you mean GEM_JSON?") != std::string::npos) ==
+                (bad == "GEM_JSN")
+            );
+            // The help names the default by its name and lists the names
+            CHECK_THAT(e.usage(), ContainsSubstring("(=GEM_JSON)"));
+            CHECK_THAT(e.usage(), ContainsSubstring("the mode (one of GEM_BINARY or GEM_JSON)"));
+        }
+    }
+}

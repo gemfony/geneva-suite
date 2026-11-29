@@ -55,23 +55,5 @@ std::ostream &operator<<(std::ostream &o, Gem::Common::tribool const &x) {
 }
 
 /******************************************************************************/
-/**
- * The modes for a help text, built from SERIALIZATIONMODES.
- *
- * @return "GEM_BINARY (3) or GEM_JSON (4)", for the modes there are
- */
-std::string serializationModeChoices() {
-    std::string text;
-    for(std::size_t m = 0; m < SERIALIZATIONMODES.size(); ++m) {
-        if(m > 0) {
-            text += (m + 1 == SERIALIZATIONMODES.size()) ? " or " : ", ";
-        }
-        text += enumName(SERIALIZATIONMODES.at(m)) + " (" +
-                std::to_string(std::to_underlying(SERIALIZATIONMODES.at(m))) + ")";
-    }
-    return text;
-}
-
-/******************************************************************************/
 
 } /* namespace Gem::Common */

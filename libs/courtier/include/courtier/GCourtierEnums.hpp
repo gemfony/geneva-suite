@@ -370,6 +370,14 @@ inline constexpr auto numeric_enum_values_v<Gem::Courtier::processRole> = numeri
     Gem::Courtier::processRole::BYSTANDER>();
 
 // The names of the values (see enum_names_v in GCommonEnums.hpp)
+/** @brief The names of the consumer types, as a command line takes them (see enum_names_v) */
+template <>
+inline constexpr auto enum_names_v<Gem::Courtier::consumerType> =
+    std::to_array<std::pair<Gem::Courtier::consumerType, std::string_view>>(
+        {{Gem::Courtier::consumerType::SERIAL, "SERIAL"},
+         {Gem::Courtier::consumerType::MULTITHREADED, "MULTITHREADED"},
+         {Gem::Courtier::consumerType::NETWORKED, "NETWORKED"}}
+    );
 template <>
 inline constexpr auto enum_names_v<Gem::Courtier::run_state> =
     std::to_array<std::pair<Gem::Courtier::run_state, std::string_view>>(

@@ -37,7 +37,7 @@
 #include <string>
 
 // Geneva header files go here
-#include "common/GCommonEnums.hpp" // serializationModeChoices()
+#include "common/GCommonEnums.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "courtier/GConsumerProviderT.hpp"
@@ -133,7 +133,7 @@ protected:
                 "mpi_serializationMode",
                 &config_type::serializationMode,
                 defaults.serializationMode,
-                "[mpi] Serialization in " + Gem::Common::serializationModeChoices()
+                "[mpi] The serialization of the items"
         )
             .setHidden();
         this->option(

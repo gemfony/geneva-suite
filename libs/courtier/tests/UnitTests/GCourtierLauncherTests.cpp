@@ -744,7 +744,7 @@ TEST_CASE(
     };
     help = squeeze(help);
     CHECK(mentions(help, "--beast_serializationMode"));
-    CHECK(mentions(help, squeeze(Gem::Common::serializationModeChoices())));
+    CHECK(mentions(help, "(one of GEM_BINARY or GEM_JSON)")); // the names, from the enum's table
     for(const std::string_view stale : {"TEXTMODE", "XMLMODE", "BINARYMODE (", "GEM_JSONMODE"}) {
         INFO(stale);
         CHECK_FALSE(mentions(help, std::string(stale)));
