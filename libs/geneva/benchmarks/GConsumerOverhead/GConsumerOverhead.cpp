@@ -374,10 +374,9 @@ int main(int argc, char **argv) {
         // Gauss adaptor (the flat-genome equivalent of a GDoubleCollection). This replaces the
         // factory-produced genome with the benchmark's command-line geometry.
         Genome::GGenomeBuilder b;
-        b.addDoublePlainGroup(
+        b.addDoubles(
             parDim,
-            minVar,
-            maxVar
+            Genome::Unbounded{.init_range = {minVar, maxVar}}
         ); // structure only; the adaptor lives on the OA config
         dynamic_cast<Genome::GGenome &>(*functionIndividual_ptr).setGenome(b.build());
 

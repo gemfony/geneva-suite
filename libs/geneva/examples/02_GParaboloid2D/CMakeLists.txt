@@ -68,16 +68,19 @@ GENEVA_DECLARE_INDIVIDUAL(GParaboloid2D-module
 
 # Both packagings of the same problem are tested, which is the point of this example: they must reach
 # the same answer by two different routes. Each halts on the stall criterion in well under a second.
-ADD_TEST(NAME GParaboloid2D-fixed COMMAND GParaboloid2D-fixed
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
+# minimum 0).
+GEM_ADD_BEST_OF_TEST(NAME GParaboloid2D-fixed ATTEMPTS 3 BEST_BELOW 1e-2
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	COMMAND GParaboloid2D-fixed)
 SET_TESTS_PROPERTIES(GParaboloid2D-fixed PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GParaboloid2D-fixed S)
 
-ADD_TEST(
-	NAME GParaboloid2D-module
-	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GParaboloid2D-module>
+# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
+# minimum 0).
+GEM_ADD_BEST_OF_TEST(NAME GParaboloid2D-module ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-)
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GParaboloid2D-module>)
 SET_TESTS_PROPERTIES(GParaboloid2D-module PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GParaboloid2D-module S)
 

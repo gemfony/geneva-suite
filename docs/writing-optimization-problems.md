@@ -34,7 +34,7 @@ protected:
 private:
     void buildGenome() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(5, -10., 10.).init(1.0);                  // STRUCTURE only -- no adaptor here
+        b.addDoubles(5, Genome::Bounds{-10., 10.}).init(1.0);      // STRUCTURE only -- no adaptor here
         this->setGenome(b.build());
     }
 };
@@ -54,19 +54,32 @@ optional label). It does **not** attach adaptors.
 
 ```cpp
 Genome::GGenomeBuilder b;
-b.addDouble(0., -1., 1.);              // one constrained double in [-1, 1)
-b.addDoubleGroup(4, -2., 2.);          // ONE group of 4 constrained doubles (shared adaptor later)
-b.addDoubleArray(3, -3., 3.);          // 3 independent groups of 1
-b.addDoublePlainGroup(8, -1., 1.);     // UNBOUNDED doubles; the range is just the init perimeter
-b.addInt32Group(3, 0, 9);              // constrained int32s
-b.addBoolArray(2);                     // booleans
-b.addDoubleGroup(2, -1., 1.).label("position"); // a label groups params for config-by-label
+b.addDouble(Genome::Bounds{-1., 1.}).init(0.);               // one double in [-1, 1), starting at 0
+b.addDoubles(4, Genome::Bounds{-2., 2.});                    // ONE group of 4 doubles (shared adaptor later)
+b.addDoubles(3, Genome::Bounds{-3., 3.}).separateGroups();   // 3 independent groups of 1
+b.addDoubles(8, Genome::Unbounded{.init_range = {-1., 1.}}); // doubles WITHOUT bounds; the range is where a random start is drawn
+b.addInt32s(3, Genome::Bounds{0, 9});                        // int32s in [0, 9], both ends included
+b.addBools(2).separateGroups();                              // booleans
+b.addDoubles(2, Genome::Bounds{-1., 1.}).label("position");  // a label groups params for config-by-label
 this->setGenome(b.build());
 ```
 
-`ParamHandle` modifiers (chainable): `.init(v)`, `.perimeter(lo, hi)`, `.label(name)`,
-`.adaptionMode(mode)`. A handle from an `add*Array`/`add*Group` call applies to **every** group it
-created.
+Every type has the same calls. `addDoubles`, `addFloats`, `addInt32s` and `addBools` add n parameters
+that share one adaption group; `addDouble`, `addFloat`, `addInt32` and `addBool` add one. The range is
+`Genome::Bounds{lower, upper}` or `Genome::Unbounded{.init_range = {lo, hi}}`, and its numbers have
+the type of the parameter (`-5.f` for a float, `0` for an int32). A call that could be misread does
+not compile: a floating-point number as the count, numbers without the name that says what they are,
+a range for a bool. A count of 0 and a range with `lower > upper` are refused when the call runs.
+
+`ParamHandle` modifiers (chainable, in any order):
+
+- `.init(v)` or `.init(std::vector)` — start values, one for all or one per parameter. Without a
+  start value a parameter starts at the lower end of its range; `randomInit()` draws it inside the
+  range, as the algorithms do for every individual they add to their population.
+- `.separateGroups()` — one adaption group per parameter. It is called before further parameters of
+  the same type are added.
+- `.perimeter(lo, hi)` — bounded parameters only, see below.
+- `.label(name)`, `.adaptionMode(mode)`.
 
 ### Bounded vs unbounded, and the normalized coordinate model
 
@@ -75,13 +88,14 @@ centered unit interval `[-0.5, 0.5)` for a bounded parameter) and presents the u
 value — the one your `evaluate()` sees via `parameterValues<T>()` — as its affine image. You never
 deal with the internal coordinate directly; the model only changes how you think about two things:
 
-- **Bounded vs unbounded is a single choice at build time.** A bounded parameter (`addDouble(init, lo,
-  hi)`, `addDoubleGroup`, …) has a hard `[lo, hi)` wall: a mutation that overshoots is folded back into
+- **Bounded vs unbounded is a single choice at build time.** A bounded parameter
+  (`Genome::Bounds{lo, hi}`) has a hard `[lo, hi)` wall: a mutation that overshoots is folded back into
   range, and assigning an out-of-range external value (including exactly `upper`) **throws**. An
-  unbounded parameter (`addDoublePlainGroup`, `addDouble(init)`, …) has no wall — it may roam ℝ; its
-  `[min, max]` is only the init perimeter / mutation scale (e.g. a neural-net weight seeded in `[-10,10]`
-  may reach 200). `.perimeter(lo, hi)` narrows the random-init region (it may be tighter than a bounded
-  parameter's wall).
+  unbounded parameter (`Genome::Unbounded{.init_range = {lo, hi}}`) has no wall — it may roam ℝ; its
+  init range is only where a random start is drawn and the mutation scale (e.g. a neural-net weight
+  seeded in `[-10,10]` may reach 200). `.perimeter(lo, hi)` narrows the random-init region of a bounded
+  parameter to a part of its range (a start near a known region, inside a wide wall); on an unbounded
+  parameter it is refused, because the init range already says it.
 - **Mutation magnitudes are fractions of the parameter's range.** The Gauss σ (and σ-bounds), the
   GD/CGD finite step and the PSO velocity fraction are dimensionless fractions of the range: `σ = 0.1`
   means "10% of this parameter's range" for *every* parameter and *every* problem, so re-ranging a

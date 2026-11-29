@@ -76,7 +76,7 @@ public:
 public:
     LRSphere() {
         GGenomeBuilder b;
-        b.addDoubleGroup(2, -10., 10.).init(1.0);
+        b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
     LRSphere(const LRSphere &) = default;
@@ -103,7 +103,7 @@ public:
 public:
     LRThrower() {
         GGenomeBuilder b;
-        b.addDoubleGroup(2, -10., 10.).init(1.0);
+        b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
     LRThrower(const LRThrower &) = default;

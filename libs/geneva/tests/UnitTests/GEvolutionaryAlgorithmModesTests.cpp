@@ -73,6 +73,7 @@
 #include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
+#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (the recording monitor)
 
 namespace Genome = Gem::Geneva::Genome;
@@ -100,7 +101,7 @@ public:
 public:
     HighDimSphere() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N, -5., 5.).init(2.0);
+        b.addDoubles(N, Genome::Bounds{-5., 5.}).init(2.0);
         this->setGenome(b.build());
     }
     HighDimSphere(const HighDimSphere &) = default;
@@ -244,8 +245,8 @@ public:
 
     TwoBandGenome() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(3, -1., 1.).label("loc");
-        b.addDoubleGroup(4, -1., 1.).label("main");
+        b.addDoubles(3, Genome::Bounds{-1., 1.}).label("loc");
+        b.addDoubles(4, Genome::Bounds{-1., 1.}).label("main");
         this->setGenome(b.build());
     }
     TwoBandGenome(const TwoBandGenome &) = default;
@@ -330,6 +331,37 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
         CHECK(sigmas[0] <= 0.1);
         CHECK(sigmas[1] >= 0.05);
         CHECK(sigmas[1] <= 0.5);
+    }
+}
+
+/******************************************************************************/
+
+// Regression: a child that no adaption changed -- its adaption probability had drifted to its lower
+// bound 0, as a meta-optimization's inner EA allows -- kept its parent's PROCESSED state, so the EA's
+// check that every child is due for processing ended the run in a Debug build. Every child an
+// adaption leaves behind is now due, changed or not.
+TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
+    for(auto const *mnemonic : {"ea", "sa"}) {
+        INFO("algorithm " << mnemonic);
+        HighDimSphere<2> const src;
+        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+        cfg->groupDouble(0).gauss(0.1, 0.8, 1e-3, 2., 0.); // an adaption probability of 0
+        cfg->setMaxUnsuccessfulAdaptions(3);
+        std::shared_ptr<OA::GParChild> p;
+        if(std::string_view(mnemonic) == "ea") {
+            p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        }
+        else {
+            p = std::make_shared<OA::GSimulatedAnnealing>();
+        }
+        p->setPopulationSizes(8, 2);
+        p->setMaxIteration(3);
+        p->setMaxStallIteration(0);
+        p->setReportIteration(100000);
+        p->push_back(src.clone());
+        p->setAdaptionConfig(cfg);
+        CHECK_NOTHROW(p->optimize());
+        CHECK(p->getIteration() == 3); // the run went through its three iterations
     }
 }
 

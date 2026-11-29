@@ -85,12 +85,54 @@ SET ( STOP_REQUEST_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/stop-request )
 FILE ( MAKE_DIRECTORY ${STOP_REQUEST_WORKDIR} )
 FOREACH ( _signal IN ITEMS USR1 HUP )
 	ADD_TEST ( NAME ${EXECUTABLENAME}StopOn${_signal}
-		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh ${_signal} 3
+		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh ${_signal} 3 ea json
 			config/GEvolutionaryAlgorithm.json checkpoints -- $<TARGET_FILE:${EXECUTABLENAME}>
 		WORKING_DIRECTORY ${STOP_REQUEST_WORKDIR} )
 	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}StopOn${_signal} PROPERTIES LABELS "geneva;example"
 		TIMEOUT 120 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME}StopOn${_signal} S )
 ENDFOREACH ()
+
+# A run of every algorithm is resumed from its checkpoint, as a batch job is started again: job 1
+# ends by its iteration limit, job 2 starts with --cp_file from job 1's final checkpoint and goes on
+# (checkpointRestart.sh says what it requires), once with checkpoints in the format json and once in
+# binary; about 1.5 to 3.5 s per algorithm on an idle host, so size M. Each entry of the list is
+# <mnemonic>:<class_name> -- the algorithm's configuration file is config/<class_name>.json;
+# GSimpleOptimizerCheckpointResumeCoversAll fails if the program offers an algorithm the list
+# leaves out.
+SET ( CHECKPOINT_RESUME_ALGORITHMS
+	acor:GAntColonyOptimization
+	cgd:GConjugateGradientDescent
+	ea:GEvolutionaryAlgorithm
+	gsa:GGeneralizedSimulatedAnnealing
+	nm:GNelderMead
+	ps:GParameterScan
+	sa:GSimulatedAnnealing
+	sepcma:GSepCmaEvolutionStrategy
+	spso2011:GStandardPSO2011
+	swarm:GSwarmAlgorithm )
+SET ( CHECKPOINT_RESUME_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/checkpoint-resume )
+FILE ( MAKE_DIRECTORY ${CHECKPOINT_RESUME_WORKDIR} )
+SET ( _resumed_mnemonics "" )
+FOREACH ( _entry IN LISTS CHECKPOINT_RESUME_ALGORITHMS )
+	STRING ( REPLACE ":" ";" _pair ${_entry} )
+	LIST ( GET _pair 0 _mnemonic )
+	LIST ( GET _pair 1 _class_name )
+	LIST ( APPEND _resumed_mnemonics ${_mnemonic} )
+	ADD_TEST ( NAME ${EXECUTABLENAME}CheckpointResume-${_mnemonic}
+		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh limit 3 ${_mnemonic}
+			json,binary config/${_class_name}.json checkpoints -- $<TARGET_FILE:${EXECUTABLENAME}>
+		WORKING_DIRECTORY ${CHECKPOINT_RESUME_WORKDIR} )
+	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}CheckpointResume-${_mnemonic} PROPERTIES
+		LABELS "geneva;example" TIMEOUT 120 )
+	GEM_TEST_SIZE ( ${EXECUTABLENAME}CheckpointResume-${_mnemonic} M )
+ENDFOREACH ()
+ADD_TEST ( NAME ${EXECUTABLENAME}CheckpointResumeCoversAll
+	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}>
+		"-DLISTED=${_resumed_mnemonics}" "-DTESTS=checkpoint-resume tests"
+		-P ${PROJECT_SOURCE_DIR}/libs/geneva/tests/CheckEveryAlgorithmListed.cmake
+	WORKING_DIRECTORY ${CHECKPOINT_RESUME_WORKDIR} )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}CheckpointResumeCoversAll PROPERTIES LABELS "geneva;example" )
+GEM_TEST_SIZE ( ${EXECUTABLENAME}CheckpointResumeCoversAll S )
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

@@ -44,6 +44,8 @@
 
 // The class to be tested
 #include "GImageIndividual.hpp"
+#include "GMonaLisaProblem.hpp" // loadTarget()
+#include "geneva/testing/GIndividualTests.hpp"
 
 using namespace Gem::Geneva;
 
@@ -207,4 +209,22 @@ TEST_CASE(
     }
     std::filesystem::remove(five);
     std::filesystem::remove(seven);
+}
+
+/******************************************************************************/
+// What only a problem class can get wrong (geneva/testing/GIndividualTests.hpp): evaluation against
+// the target image of the example, copies through the archives, random start inside the bounds,
+// registration.
+TEST_CASE("checkIndividual -- GImageIndividual", "[examples][monalisa]") {
+    Gem::Geneva::MonaLisa::loadTarget(GIMAGE_TEST_TARGET);
+    GImageIndividual::Config c;
+    c.n_triangles = 20;
+    Gem::Geneva::Testing::checkIndividual<GImageIndividual>(
+        {.n_random_inits = 10, .make_individual = [&] {
+             auto ind = std::make_shared<GImageIndividual>();
+             ind->setGenome(GImageIndividual::buildGenome(c));
+             GImageIndividual::applyConfig(*ind, c);
+             return ind;
+         }}
+    );
 }

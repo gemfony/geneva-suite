@@ -116,13 +116,13 @@ protected:
 private:
     void buildGenome(std::size_t nd, std::size_t ni, std::size_t nb) {
         GGenomeBuilder b;
-        b.addDoubleGroup(nd, -10., 10.)
+        b.addDoubles(nd, Genome::Bounds{-10., 10.})
             .init(1.0); // structure only; the adaptor lives on the OA config
         if(ni > 0) {
-            b.addInt32Group(ni, -5, 5);
+            b.addInt32s(ni, Genome::Bounds{-5, 5});
         }
         if(nb > 0) {
-            b.addBoolArray(nb);
+            b.addBools(nb).separateGroups();
         }
         this->setGenome(b.build());
     }
@@ -149,7 +149,7 @@ public:
 public:
     SeamSphere() {
         GGenomeBuilder b;
-        b.addDoubleGroup(3, -10., 10.).init(1.0); // structure only
+        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
     }
     SeamSphere(const SeamSphere &) = default;
@@ -182,7 +182,7 @@ public:
 public:
     SeamMulti() {
         GGenomeBuilder b;
-        b.addDoubleGroup(3, -10., 10.).init(1.0); // structure only
+        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
         this->setNStoredResults(3); // three evaluation criteria
     }
@@ -231,7 +231,7 @@ TEST_CASE(
 ) {
     Individuals::GFunctionIndividual ind; // the default demo function, the parabola
     GGenomeBuilder b;
-    b.addDoubleGroup(2, -10., 10.).init(1.0);
+    b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
     ind.setGenome(b.build());
     ind.process();
     REQUIRE(ind.is_processed());
@@ -498,7 +498,7 @@ public:
 public:
     ErrorFlaggingSphere() {
         GGenomeBuilder b;
-        b.addDoubleGroup(2, -10., 10.).init(1.0);
+        b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
     ErrorFlaggingSphere(const ErrorFlaggingSphere &) = default;
@@ -548,7 +548,7 @@ public:
 public:
     NaNSphere() {
         GGenomeBuilder b;
-        b.addDoubleGroup(2, -10., 10.).init(1.0);
+        b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
     NaNSphere(const NaNSphere &) = default;
@@ -600,8 +600,8 @@ public:
 public:
     OneBoolSphere() {
         GGenomeBuilder b;
-        b.addDoubleGroup(3, -10., 10.).init(1.0);
-        b.addBool(true);
+        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0);
+        b.addBool().init(true);
         this->setGenome(b.build());
     }
     OneBoolSphere(const OneBoolSphere &) = default;
@@ -664,7 +664,7 @@ public:
 
     CountingSphere() {
         GGenomeBuilder b;
-        b.addDoubleGroup(3, -10., 10.).init(1.0); // structure only
+        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
     }
 
@@ -908,7 +908,7 @@ public:
 protected:
     bool process_(GGenome &p) override {
         GGenomeBuilder b;
-        b.addDoubleGroup(p.countParameters<double>() + 1, -10., 10.).init(1.0);
+        b.addDoubles(p.countParameters<double>() + 1, Genome::Bounds{-10., 10.}).init(1.0);
         p.setGenome(b.build());
         return true;
     }

@@ -74,7 +74,7 @@ namespace Gem::Geneva::Genome {
  *       using genome_only = void; // opt into the generated empty member list
  *       MyIndividual() {
  *           GGenomeBuilder b;
- *           b.addDouble(0., -10., 10.); // structure only; the adaptor lives on the OA-owned config
+ *           b.addDouble(Bounds{-10., 10.}).init(0.); // structure only; adaptors on the OA config
  *           this->setGenome(b.build());
  *       }
  *       static constexpr std::string_view class_name = "MyIndividual";

@@ -1,0 +1,487 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+#include "common/GExceptions.hpp"
+#include "geneva/GOptimizationEnums.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeLayout.hpp"
+#include "geneva/genome/GGenomeT.hpp"
+
+using namespace Gem::Geneva;
+using namespace Gem::Geneva::Genome;
+
+namespace Gem::Tests {
+
+/******************************************************************************/
+/** An individual that takes the genome a test has built, to see what the builder's start values and
+ *  ranges become once they are set. */
+class GBuilderFormsIndividual : public GGenomeT<GBuilderFormsIndividual> {
+public:
+    using genome_only = void; // the genome is all the state there is
+    static constexpr std::string_view class_name = "GBuilderFormsIndividual";
+
+    GBuilderFormsIndividual() = default;
+    explicit GBuilderFormsIndividual(const GenomeData &g) {
+        this->setGenome(g);
+    }
+    GBuilderFormsIndividual(const GBuilderFormsIndividual &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
+} /* namespace Gem::Tests */
+
+using Gem::Tests::GBuilderFormsIndividual;
+
+namespace {
+
+/******************************************************************************/
+/** Whether two builders describe the same genome: start values, every per-value array, the groups
+ *  and the content id of the layout */
+void checkSameGenome(const GGenomeBuilder &one, const GGenomeBuilder &other) {
+    const GenomeData was = one.build();
+    const GenomeData is = other.build();
+    CHECK(is.dv == was.dv);
+    CHECK(is.fv == was.fv);
+    CHECK(is.iv == was.iv);
+    CHECK(is.bv == was.bv);
+    CHECK(is.layout->d.groups == was.layout->d.groups);
+    CHECK(is.layout->f.groups == was.layout->f.groups);
+    CHECK(is.layout->i.groups == was.layout->i.groups);
+    CHECK(is.layout->b.groups == was.layout->b.groups);
+    CHECK(is.layout->sameStructure(*was.layout));
+    CHECK(is.layout->layoutId() == was.layout->layoutId());
+}
+
+/******************************************************************************/
+// What does not compile, asked through concepts: an expression that is refused makes the concept false
+
+template <typename lower_type, typename upper_type>
+concept MakesBounds =
+    requires(lower_type lower, upper_type upper) { Genome::Bounds{lower, upper}; };
+
+template <typename T>
+concept MakesUnbounded = requires(T lo, T hi) { Genome::Unbounded{.init_range = {lo, hi}}; };
+
+template <typename... args_type>
+concept CallsAddDoubles = requires(GGenomeBuilder b, args_type... args) { b.addDoubles(args...); };
+
+template <typename... args_type>
+concept CallsAddFloats = requires(GGenomeBuilder b, args_type... args) { b.addFloats(args...); };
+
+template <typename... args_type>
+concept CallsAddInt32s = requires(GGenomeBuilder b, args_type... args) { b.addInt32s(args...); };
+
+template <typename... args_type>
+concept CallsAddBools = requires(GGenomeBuilder b, args_type... args) { b.addBools(args...); };
+
+template <typename... args_type>
+concept CallsAddDouble = requires(GGenomeBuilder b, args_type... args) { b.addDouble(args...); };
+
+template <typename... args_type>
+concept CallsAddInt32 = requires(GGenomeBuilder b, args_type... args) { b.addInt32(args...); };
+
+template <typename... args_type>
+concept CallsAddBool = requires(GGenomeBuilder b, args_type... args) { b.addBool(args...); };
+
+template <typename builder_type>
+concept TakesNumbersWithoutName = requires(builder_type b) { b.addDoubles(2, {-5., 5.}); };
+
+} /* namespace */
+
+/******************************************************************************/
+TEST_CASE("GGenomeBuilder: every type has every form", "[flat][builder]") {
+    GGenomeBuilder b;
+    // The forms the old interface had for double only: unbounded groups, and a start value each
+    b.addFloats(2, Genome::Unbounded{.init_range = {-1.f, 1.f}}).separateGroups();
+    b.addInt32s(3, Genome::Unbounded{.init_range = {-4, 4}})
+        .init(std::vector<std::int32_t>{1, 2, 3});
+    b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{8, 9});
+    b.addBools(3).init(std::vector<bool>{true, false, true});
+    b.addDouble(Genome::Bounds{4., 4.}); // equal bounds: a parameter fixed at 4
+    const GenomeData g = b.build();
+
+    const ChannelLayout<float> &f = g.layout->f;
+    REQUIRE(f.size() == 2);
+    CHECK(f.groups.size() == 2);
+    CHECK(f.fold == std::vector<std::uint8_t>{0, 0});
+    CHECK(f.init_lower == std::vector<float>{-1.f, -1.f});
+    CHECK(f.init_upper == std::vector<float>{1.f, 1.f});
+    CHECK(g.fv == std::vector<float>{-1.f, -1.f}); // without init(): the lower end
+
+    const ChannelLayout<std::int32_t> &i = g.layout->i;
+    REQUIRE(i.size() == 5);
+    REQUIRE(i.groups.size() == 2);
+    CHECK(i.groups[0].len == 3);
+    CHECK(i.groups[1].len == 2);
+    CHECK(i.fold == std::vector<std::uint8_t>{0, 0, 0, 1, 1});
+    CHECK(i.lower == std::vector<std::int32_t>{-4, -4, -4, 0, 0});
+    CHECK(i.upper == std::vector<std::int32_t>{4, 4, 4, 9, 9});
+    CHECK(
+        g.iv == std::vector<std::int32_t>{1, 2, 3, 8, 9}
+    ); // 9: the upper bound of an int is a value
+
+    CHECK(g.layout->b.groups.size() == 1);
+    CHECK(g.bv == std::vector<std::uint8_t>{1, 0, 1});
+
+    // What the genome makes of it
+    GBuilderFormsIndividual ind(g);
+    CHECK(ind.parameterValues<std::int32_t>() == std::vector<std::int32_t>{1, 2, 3, 8, 9});
+    CHECK(ind.parameterValues<double>() == std::vector<double>{4.});
+    ind.randomInit(activityMode::ALLPARAMETERS);
+    for(const float x : ind.parameterValues<float>()) {
+        CHECK(x >= -1.f);
+        CHECK(x < 1.f);
+    }
+    const std::vector<std::int32_t> ints = ind.parameterValues<std::int32_t>();
+    for(std::size_t k = 0; k < ints.size(); ++k) {
+        CHECK(ints[k] >= (k < 3 ? -4 : 0));
+        CHECK(ints[k] <= (k < 3 ? 4 : 9));
+    }
+    CHECK(ind.parameterValues<double>() == std::vector<double>{4.});
+}
+
+/******************************************************************************/
+TEST_CASE("GGenomeBuilder: the forms for one parameter add one parameter", "[flat][builder]") {
+    GGenomeBuilder b;
+    b.addDouble(Genome::Bounds{-1., 1.});
+    b.addDouble(Genome::Unbounded{.init_range = {-2., 2.}});
+    b.addFloat(Genome::Bounds{-1.f, 1.f});
+    b.addFloat(Genome::Unbounded{.init_range = {-2.f, 2.f}});
+    b.addInt32(Genome::Bounds{0, 9});
+    b.addInt32(Genome::Unbounded{.init_range = {0, 9}});
+    b.addBool();
+    const GenomeData g = b.build();
+
+    CHECK(g.dv == std::vector<double>{-1., -2.});
+    CHECK(g.fv == std::vector<float>{-1.f, -2.f});
+    CHECK(g.iv == std::vector<std::int32_t>{0, 0});
+    CHECK(g.bv == std::vector<std::uint8_t>{0});
+    CHECK(g.layout->d.groups.size() == 2);
+    CHECK(g.layout->f.groups.size() == 2);
+    CHECK(g.layout->i.groups.size() == 2);
+    CHECK(g.layout->b.groups.size() == 1);
+    CHECK(g.layout->d.fold == std::vector<std::uint8_t>{1, 0});
+    CHECK(g.layout->f.fold == std::vector<std::uint8_t>{1, 0});
+    CHECK(g.layout->i.fold == std::vector<std::uint8_t>{1, 0});
+    CHECK(g.layout->b.fold == std::vector<std::uint8_t>{0});
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "GGenomeBuilder: a parameter without a start value starts at the lower end",
+    "[flat][builder]"
+) {
+    GGenomeBuilder b;
+    b.addDoubles(2, Genome::Bounds{-5., 5.});
+    b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 1.}});
+    b.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
+    b.addDoubles(2, Genome::Bounds{-5., 5.}).init(std::vector<double>{-2., 3.});
+    b.addInt32s(2, Genome::Bounds{-3, 7});
+    b.addBools(2); // a bool starts as false
+    GBuilderFormsIndividual ind(b.build());
+    CHECK(ind.parameterValues<std::int32_t>() == std::vector<std::int32_t>{-3, -3});
+    CHECK(ind.parameterValues<bool>() == std::vector<bool>{false, false});
+    const std::vector<double> expected{-5., -5., -1., -1., 4., 4., -2., 3.};
+    const std::vector<double> values = ind.parameterValues<double>();
+    REQUIRE(values.size() == expected.size());
+    for(std::size_t k = 0; k < expected.size(); ++k) {
+        CHECK(std::abs(values[k] - expected[k]) < 1e-12);
+    }
+
+    // randomInit() draws every parameter inside its bounds or its init range
+    ind.randomInit(activityMode::ALLPARAMETERS);
+    const std::vector<double> drawn = ind.parameterValues<double>();
+    for(std::size_t k = 0; k < drawn.size(); ++k) {
+        const double lower = (k == 2 || k == 3) ? -1. : -5.;
+        CHECK(drawn[k] >= lower);
+        CHECK(drawn[k] < -lower);
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("GGenomeBuilder: the calls of a handle may come in any order", "[flat][builder]") {
+    const std::vector<double> starts{0.1, 0.2, 0.3};
+
+    GGenomeBuilder one;
+    one.addDoubles(3, Genome::Bounds{-1., 1.})
+        .label("x")
+        .adaptionMode(adaptionMode::NEVER)
+        .init(starts)
+        .separateGroups();
+
+    GGenomeBuilder other;
+    other.addDoubles(3, Genome::Bounds{-1., 1.})
+        .separateGroups()
+        .separateGroups() // a second call changes nothing
+        .init(starts)
+        .adaptionMode(adaptionMode::NEVER)
+        .label("x");
+
+    checkSameGenome(one, other);
+
+    const GenomeData g = one.build();
+    CHECK(g.dv == starts);
+    REQUIRE(g.layout->d.groups.size() == 3);
+    for(std::uint32_t k = 0; k < 3; ++k) {
+        const GroupStructure<double> &group = g.layout->d.groups[k];
+        CHECK(group.start == k);
+        CHECK(group.len == 1);
+        CHECK(g.layout->labelName(group.label_id) == "x");
+        CHECK_FALSE(group.active);
+    }
+    CHECK(g.layout->d.active == std::vector<std::uint8_t>{0, 0, 0});
+}
+
+/******************************************************************************/
+TEST_CASE("GGenomeBuilder: a handle stays usable after further add calls", "[flat][builder]") {
+    GGenomeBuilder b;
+    auto first = b.addDoubles(2, Genome::Bounds{-1., 1.});
+    auto ints = b.addInt32s(2, Genome::Bounds{0, 9});
+    b.addDoubles(3, Genome::Bounds{-2., 2.});
+
+    first.init(0.5).label("first").adaptionMode(adaptionMode::NEVER);
+    ints.separateGroups(); // no further int32 parameters were added: allowed
+
+    const GenomeData g = b.build();
+    CHECK(g.dv == std::vector<double>{0.5, 0.5, -2., -2., -2.});
+    REQUIRE(g.layout->d.groups.size() == 2);
+    CHECK(g.layout->labelName(g.layout->d.groups[0].label_id) == "first");
+    CHECK(g.layout->d.groups[1].label_id == -1);
+    CHECK(g.layout->d.active == std::vector<std::uint8_t>{0, 0, 1, 1, 1});
+    CHECK(g.layout->i.groups.size() == 2);
+
+    // separateGroups() would change the indices of the groups added after it
+    CHECK_THROWS_WITH(
+        first.separateGroups(),
+        Catch::Matchers::ContainsSubstring("before the next one")
+    );
+    CHECK(b.build().layout->sameStructure(*g.layout)); // the refused call changed nothing
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "GGenomeBuilder: perimeter narrows the random start of bounded parameters",
+    "[flat][builder]"
+) {
+    GGenomeBuilder b;
+    b.addDoubles(20, Genome::Bounds{-10., 10.}).perimeter(-1., 1.);
+    b.addFloats(20, Genome::Bounds{0.f, 100.f}).perimeter(40.f, 50.f).separateGroups();
+    const GenomeData g = b.build();
+
+    // The bounds stay; the region of the random start is the perimeter
+    CHECK(g.layout->d.lower == std::vector<double>(20, -10.));
+    CHECK(g.layout->d.upper == std::vector<double>(20, 10.));
+    CHECK(g.layout->d.init_lower == std::vector<double>(20, -1.));
+    CHECK(g.layout->d.init_upper == std::vector<double>(20, 1.));
+    CHECK(g.layout->f.init_lower == std::vector<float>(20, 40.f));
+    CHECK(g.layout->f.init_upper == std::vector<float>(20, 50.f));
+    CHECK(g.dv == std::vector<double>(20, -10.)); // the start value is not the perimeter's business
+
+    GBuilderFormsIndividual ind(g);
+    ind.randomInit(activityMode::ALLPARAMETERS);
+    for(const double x : ind.parameterValues<double>()) {
+        CHECK(x >= -1.);
+        CHECK(x < 1.);
+    }
+    for(const float x : ind.parameterValues<float>()) {
+        CHECK(x >= 40.f);
+        CHECK(x < 50.f);
+    }
+}
+
+/******************************************************************************/
+/**
+ * Regression: the random start of a bounded int32 parameter was drawn from its bounds, whatever its
+ * perimeter said, while double and float parameters were drawn from the perimeter.
+ */
+TEST_CASE(
+    "GGenomeBuilder: perimeter narrows the random start of bounded int32 parameters",
+    "[flat][builder]"
+) {
+    constexpr std::size_t N = 50;
+    GGenomeBuilder b;
+    b.addInt32s(N, Genome::Bounds{0, 1000}).perimeter(400, 410);
+    b.addInt32s(N, Genome::Bounds{0, 1000}); // no perimeter: the whole range
+    b.addInt32s(N, Genome::Unbounded{.init_range = {-5, 5}});
+    GBuilderFormsIndividual ind(b.build());
+    ind.randomInit(activityMode::ALLPARAMETERS);
+    const std::vector<std::int32_t> drawn = ind.parameterValues<std::int32_t>();
+    REQUIRE(drawn.size() == 3 * N);
+
+    std::size_t outside_perimeter = 0;
+    for(std::size_t k = 0; k < N; ++k) {
+        CHECK(drawn[k] >= 400);
+        CHECK(drawn[k] <= 410); // an int32 range includes both ends
+        CHECK(drawn[N + k] >= 0);
+        CHECK(drawn[N + k] <= 1000);
+        if(drawn[N + k] < 400 || drawn[N + k] > 410) {
+            ++outside_perimeter;
+        }
+        CHECK(drawn[2 * N + k] >= -5);
+        CHECK(drawn[2 * N + k] <= 5);
+    }
+    // Without a perimeter the start is drawn from all of [0, 1000]: 50 draws that all fall into the
+    // 11 values of [400, 410] do not happen
+    CHECK(outside_perimeter > 0);
+}
+
+/******************************************************************************/
+TEST_CASE("GGenomeBuilder: perimeter refuses what it cannot mean", "[flat][builder]") {
+    using Catch::Matchers::ContainsSubstring;
+    GGenomeBuilder b;
+    auto bounded = b.addDoubles(2, Genome::Bounds{-10., 10.});
+    auto unbounded = b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 1.}});
+    auto switches = b.addBools(2);
+    const GenomeData before = b.build();
+
+    // A parameter without bounds says the range of its random start in one place, its init_range
+    CHECK_THROWS_WITH(unbounded.perimeter(-0.5, 0.5), ContainsSubstring("Unbounded{.init_range"));
+    CHECK_THROWS_AS(switches.perimeter(false, true), Gem::Common::gem_exception);
+    // The region lies inside the bounds, lower end first
+    CHECK_THROWS_WITH(bounded.perimeter(1., -1.), ContainsSubstring("inverted"));
+    CHECK_THROWS_WITH(bounded.perimeter(-11., 1.), ContainsSubstring("not inside the bounds"));
+    CHECK_THROWS_WITH(bounded.perimeter(-1., 10.5), ContainsSubstring("not inside the bounds"));
+    CHECK(b.build().layout->sameStructure(*before.layout)); // the refused calls changed nothing
+
+    CHECK_NOTHROW(bounded.perimeter(-10., 10.)); // the whole range is inside the bounds
+    CHECK_NOTHROW(bounded.perimeter(2., 2.));    // a single point: every random start is 2
+    CHECK(b.build().layout->d.init_lower == std::vector<double>{2., 2., -1., -1.});
+}
+
+/******************************************************************************/
+TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "[flat][builder]") {
+    using Catch::Matchers::ContainsSubstring;
+    GGenomeBuilder b;
+
+    SECTION("a count of zero or below") {
+        CHECK_THROWS_WITH(
+            b.addDoubles(0, Genome::Bounds{-5., 5.}),
+            ContainsSubstring("asked for 0 parameter(s)")
+        );
+        CHECK_THROWS_WITH(b.addInt32s(-2, Genome::Bounds{0, 9}), ContainsSubstring("asked for -2"));
+        CHECK_THROWS_AS(b.addBools(std::size_t{0}), Gem::Common::gem_exception);
+        CHECK(b.build().layout->d.groups.empty()); // nothing was added
+    }
+
+    SECTION("an inverted range") {
+        CHECK_THROWS_WITH(b.addDoubles(2, Genome::Bounds{5., -5.}), ContainsSubstring("inverted"));
+        CHECK_THROWS_WITH(b.addInt32(Genome::Bounds{9, 0}), ContainsSubstring("inverted"));
+        CHECK_THROWS_WITH(
+            b.addFloats(2, Genome::Unbounded{.init_range = {1.f, -1.f}}),
+            ContainsSubstring("inverted")
+        );
+        CHECK_NOTHROW(b.addDouble(Genome::Bounds{4., 4.})); // equal: a fixed parameter
+    }
+
+    SECTION("a start vector of another size") {
+        auto handle = b.addDoubles(3, Genome::Bounds{-5., 5.});
+        CHECK_THROWS_WITH(
+            handle.init(std::vector<double>{1., 2.}),
+            ContainsSubstring("2 start value(s) were given for 3 parameter(s)")
+        );
+        CHECK_THROWS_AS(
+            handle.separateGroups().init(std::vector<double>{1., 2., 3., 4.}),
+            Gem::Common::gem_exception
+        );
+        CHECK(b.build().dv == std::vector<double>{-5., -5., -5.}); // the refused calls set nothing
+    }
+
+    SECTION("a start value outside the bounds, when the genome is set") {
+        b.addDoubles(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0., 1.5});
+        CHECK_THROWS_AS(GBuilderFormsIndividual(b.build()), Gem::Common::gem_exception);
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("GGenomeBuilder: misuse of the named forms does not compile", "[flat][builder]") {
+    // The numbers of a range have one type, and it is double, float or int32 -- never bool
+    STATIC_REQUIRE(MakesBounds<double, double>);
+    STATIC_REQUIRE(MakesBounds<float, float>);
+    STATIC_REQUIRE(MakesBounds<std::int32_t, std::int32_t>);
+    STATIC_REQUIRE_FALSE(MakesBounds<int, double>);
+    STATIC_REQUIRE_FALSE(MakesBounds<bool, bool>);
+    STATIC_REQUIRE_FALSE(MakesBounds<unsigned int, unsigned int>);
+    STATIC_REQUIRE_FALSE(MakesBounds<std::int64_t, std::int64_t>);
+    STATIC_REQUIRE(MakesUnbounded<double>);
+    STATIC_REQUIRE(MakesUnbounded<float>);
+    STATIC_REQUIRE(MakesUnbounded<std::int32_t>);
+    STATIC_REQUIRE_FALSE(MakesUnbounded<bool>);
+
+    // An add call takes the range with numbers of its own type
+    STATIC_REQUIRE(CallsAddDoubles<int, Genome::Bounds<double>>);
+    STATIC_REQUIRE(CallsAddDoubles<std::size_t, Genome::Unbounded<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<int, Genome::Bounds<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<int, Genome::Bounds<float>>);
+    STATIC_REQUIRE(CallsAddFloats<int, Genome::Bounds<float>>);
+    STATIC_REQUIRE_FALSE(CallsAddFloats<int, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddFloats<int, Genome::Unbounded<double>>);
+    STATIC_REQUIRE(CallsAddInt32s<int, Genome::Unbounded<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddInt32s<int, Genome::Bounds<double>>);
+
+    // A bool parameter has no range
+    STATIC_REQUIRE(CallsAddBools<int>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<int, Genome::Bounds<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<int, Genome::Unbounded<double>>);
+
+    // A count is an integer: a start value written in its place is not taken for one
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<double, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddInt32s<float, Genome::Bounds<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<double>);
+
+    // Numbers without the name that says what they are: the shape that could be misread
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<int, double, double>);
+    STATIC_REQUIRE_FALSE(CallsAddInt32s<int, int, int>);
+    STATIC_REQUIRE_FALSE(TakesNumbersWithoutName<GGenomeBuilder>);
+
+    // The same for a single parameter: a count, a start value and two bounds were told apart by their
+    // position only -- addDouble(2, -5., 5.) was one parameter with the value 2
+    STATIC_REQUIRE(CallsAddDouble<Genome::Bounds<double>>);
+    STATIC_REQUIRE(CallsAddInt32<Genome::Unbounded<std::int32_t>>);
+    STATIC_REQUIRE(CallsAddBool<>);
+    STATIC_REQUIRE_FALSE(CallsAddDouble<int, double, double>);
+    STATIC_REQUIRE_FALSE(CallsAddDouble<double, double, double>);
+    STATIC_REQUIRE_FALSE(CallsAddDouble<double>);
+    STATIC_REQUIRE_FALSE(CallsAddDouble<Genome::Bounds<float>>);
+    STATIC_REQUIRE_FALSE(CallsAddInt32<int, int, int>);
+    STATIC_REQUIRE_FALSE(CallsAddInt32<int>);
+    STATIC_REQUIRE_FALSE(CallsAddBool<bool>);
+}

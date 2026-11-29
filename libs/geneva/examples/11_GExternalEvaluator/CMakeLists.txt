@@ -59,8 +59,11 @@ ADD_SUBDIRECTORY (evaluator)
 # and halts on the stall criterion after about 80 iterations, about 30 s on an idle host (size L).
 FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
 IF ( Python3_Interpreter_FOUND )
-	ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+	# The result is checked: one of 2 runs ends with a best result of at most 1e-1 (a parabola with
+	# its minimum 0, evaluated by the external program).
+	GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 2 BEST_BELOW 1e-1
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+		COMMAND ${EXECUTABLENAME})
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300)
 	GEM_TEST_SIZE(${EXECUTABLENAME} L)
 ELSE ()

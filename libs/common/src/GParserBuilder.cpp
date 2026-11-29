@@ -579,6 +579,8 @@ void GParserBuilder::doParseConfigFile_(
             g_error_streamer() << "The configuration file " << config_path.string()
                                << " could not be read or applied:" << '\n'
                                << e.what() << '\n'
+                               << "Correct the file, or remove it to have it written anew with "
+                               << "the default values." << '\n'
         );
     }
 }

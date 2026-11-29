@@ -56,7 +56,7 @@ GParaboloidIndividual2D::GParaboloidIndividual2D()
     // The genome holds structure only; the adaptor lives on the OA config.
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < 2; npar++) {
-        b.addDouble(M_PAR_MIN, M_PAR_MIN, M_PAR_MAX);
+        b.addDouble(Genome::Bounds{M_PAR_MIN, M_PAR_MAX});
     }
     this->setGenome(b.build());
 
@@ -128,9 +128,7 @@ Genome::GenomeData GParaboloidIndividual2D::buildGenome(const Config &c) {
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < 2; npar++) {
         b.addDouble(
-            c.par_min,
-            c.par_min,
-            c.par_max
+            Genome::Bounds{c.par_min, c.par_max}
         ); // structure only; the adaptor lives on the OA config
     }
     return b.build();

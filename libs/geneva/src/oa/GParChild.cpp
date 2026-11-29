@@ -609,9 +609,13 @@ void GParChild::adaptChildren_() {
             // vanish or have been altered once the thread has started and adaption is requested.
             // Drive the data-oriented adaption from the OA-owned config instead of the
             // individual's own adapt(). The config is read-only here, so the schedule stays lock-free.
+            // A child is evaluated also when no adaption changed it (its adaption probability may
+            // have reached 0): it is a new candidate, and the algorithms evaluate every child.
             [it, cfg = adaption_config_.get()] {
                 auto &flat = dynamic_cast<Genome::GGenome &>((*(*it)));
-                return adaptIndividual(flat, (*it)->scratch(), *cfg);
+                std::size_t const n_adaptions = adaptIndividual(flat, (*it)->scratch(), *cfg);
+                flat.mark_as_due_for_processing();
+                return n_adaptions;
             } // Returns the number of adaptions
         ));
     }

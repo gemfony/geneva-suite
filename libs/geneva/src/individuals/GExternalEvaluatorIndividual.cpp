@@ -729,14 +729,15 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
                 if(min_var == max_var) {
                     // Take this as a sign that the parameter should not be modified.
                     gb.addDouble(
-                          init_value,
-                          init_value,
-                          std::max(1.0001 * init_value, init_value + 0.0001)
+                          Genome::Bounds{
+                              init_value,
+                              std::max(1.0001 * init_value, init_value + 0.0001)
+                          }
                     )
                         .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
                 }
                 else {
-                    gb.addDouble(init_value, min_var, max_var);
+                    gb.addDouble(Genome::Bounds{min_var, max_var}).init(init_value);
                 }
             }
             else {

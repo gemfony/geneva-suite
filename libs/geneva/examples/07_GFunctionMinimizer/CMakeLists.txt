@@ -44,11 +44,11 @@ GENEVA_DECLARE_INDIVIDUAL(GFMinIndividual
 
 # End-to-end test: the generic optimizer loads this problem module and optimizes it (configs auto-create in
 # the build directory). geneva-optimize is built in libs/geneva/apps.
-ADD_TEST(
-	NAME GFunctionMinimizer
-	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GFMinIndividual>
+# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
+# minimum 0).
+GEM_ADD_BEST_OF_TEST(NAME GFunctionMinimizer ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-)
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GFMinIndividual>)
 # Configs auto-create on the first run and the stall criterion halts it in well under a second.
 SET_TESTS_PROPERTIES(GFunctionMinimizer PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GFunctionMinimizer S)

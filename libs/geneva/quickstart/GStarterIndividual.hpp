@@ -253,7 +253,8 @@ public:
         // solely on the OA-owned config (buildAdaptionConfig()); none of its parameters reside here.
         Genome::GGenomeBuilder b;
         for(std::size_t i = 0; i < startValues.size(); i++) {
-            b.addDouble(startValues.at(i), lowerBoundaries.at(i), upperBoundaries.at(i));
+            b.addDouble(Genome::Bounds{lowerBoundaries.at(i), upperBoundaries.at(i)})
+                .init(startValues.at(i));
         }
         p.setGenome(b.build());
 

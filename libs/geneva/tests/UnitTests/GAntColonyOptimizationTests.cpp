@@ -68,7 +68,8 @@ public:
 public:
     SphereACOR() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N_DIM, -5., 5.).init(3.0); // structure only; ACOR needs no adaptor
+        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.})
+            .init(3.0); // structure only; ACOR needs no adaptor
         this->setGenome(b.build());
     }
     SphereACOR(const SphereACOR &) = default;

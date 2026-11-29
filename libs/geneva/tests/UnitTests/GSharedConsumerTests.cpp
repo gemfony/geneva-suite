@@ -72,7 +72,7 @@ public:
 public:
     InnerSphere() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(3, -5., 5.).init(3.0);
+        b.addDoubles(3, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
     InnerSphere(const InnerSphere &) = default;
@@ -108,7 +108,7 @@ public:
 public:
     MetaSphere() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(1, -5., 5.).init(3.0);
+        b.addDoubles(1, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
     MetaSphere(const MetaSphere &) = default;

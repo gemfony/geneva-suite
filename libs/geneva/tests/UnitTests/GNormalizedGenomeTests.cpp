@@ -109,7 +109,7 @@ protected:
 private:
     void build(std::size_t n, double lo, double hi) {
         GGenomeBuilder b;
-        b.addDoubleGroup(n, lo, hi);
+        b.addDoubles(n, Genome::Bounds{lo, hi});
         this->setGenome(b.build());
     }
 };
@@ -150,8 +150,11 @@ protected:
 private:
     void build() {
         GGenomeBuilder b;
-        b.addDoubleGroup(2, -1., 1.);        // bounded
-        b.addDoublePlainGroup(2, -10., 10.); // unbounded (the [min,max] is only the init perimeter)
+        b.addDoubles(2, Genome::Bounds{-1., 1.}); // bounded
+        b.addDoubles(
+            2,
+            Genome::Unbounded{.init_range = {-10., 10.}}
+        ); // unbounded (the [min,max] is only the init perimeter)
         this->setGenome(b.build());
     }
 };
@@ -456,24 +459,21 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// --- Builder ergonomics (§2.6): vector-of-starts groups + random-init helpers ----------------------
+// --- Start values: a vector of starts, and parameters without a start that are drawn at random ------
 
 TEST_CASE(
     "normalized-genome: vector-of-starts group seeds each element and round-trips",
     "[normalized-genome]"
 ) {
     GGenomeBuilder b;
-    b.addDoubleGroup(std::vector<double>{0.1, 0.4, -0.2}, -1., 1.); // bounded, n inferred = 3
-    b.addDoublePlainGroup(
-        std::vector<double>{5.0, -7.0},
-        -2.,
-        2.
-    ); // plain: starts beyond the perimeter
+    b.addDoubles(3, Genome::Bounds{-1., 1.}).init(std::vector<double>{0.1, 0.4, -0.2}); // bounded
+    b.addDoubles(2, Genome::Unbounded{.init_range = {-2., 2.}})
+        .init(std::vector<double>{5.0, -7.0}); // unbounded: starts beyond the init range
     NgErgoIndividual const ind(b.build());
     auto const out = ind.parameterValues<double>();
     REQUIRE(out.size() == 5);
     const std::vector<double>
-        expect{0.1, 0.4, -0.2, 5.0, -7.0}; // plain starts (5, -7) legally exceed [-2,2)
+        expect{0.1, 0.4, -0.2, 5.0, -7.0}; // unbounded starts (5, -7) legally exceed [-2,2)
     for(std::size_t i = 0; i < expect.size(); ++i) {
         CHECK(faithful(out[i], expect[i]));
     }
@@ -485,18 +485,18 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     GGenomeBuilder b;
-    b.addDoubleGroup(std::vector<double>{0.0, 1.5}, -1., 1.); // 1.5 is outside [-1, 1) -> throws
+    b.addDoubles(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0.0, 1.5}); // 1.5 is outside
     CHECK_THROWS(NgErgoIndividual(b.build()));
 }
 
 /******************************************************************************/
 TEST_CASE(
-    "normalized-genome: addDoubleRandom / addDoublePlainRandom init within range",
+    "normalized-genome: parameters without a start value are drawn within their range",
     "[normalized-genome]"
 ) {
     GGenomeBuilder b;
-    b.addDoubleRandom(-3., 7.);      // bounded single (no throwaway start needed)
-    b.addDoublePlainRandom(-2., 2.); // plain single with init perimeter [-2, 2)
+    b.addDouble(Genome::Bounds{-3., 7.});                    // bounded single, no start value
+    b.addDouble(Genome::Unbounded{.init_range = {-2., 2.}}); // unbounded single, init range [-2, 2)
     NgErgoIndividual ind(b.build());
     ind.randomInit(activityMode::ALLPARAMETERS);
     auto const out = ind.parameterValues<double>();
@@ -539,7 +539,7 @@ TEST_CASE(
     CHECK(foldConstrainedInt<std::int32_t>(MIN32, -2'000'000'000, 2'000'000'000) == -1'852'516'353);
 
     GGenomeBuilder b;
-    b.addInt32Group(1, -2'000'000'000, 2'000'000'000);
+    b.addInt32s(1, Genome::Bounds{-2'000'000'000, 2'000'000'000});
     auto g = b.build();
     REQUIRE(g.layout);
     CHECK(ngScale(g.layout->i, 0) == 4'000'000'000LL);
@@ -552,8 +552,11 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     GGenomeBuilder b;
-    b.addDoubleGroup(2, -1., 3.);        // constrained: scale = 4, anchor = 1
-    b.addDoublePlainGroup(2, -10., 10.); // plain: scale = 20, anchor = 0 (from the init perimeter)
+    b.addDoubles(2, Genome::Bounds{-1., 3.}); // constrained: scale = 4, anchor = 1
+    b.addDoubles(
+        2,
+        Genome::Unbounded{.init_range = {-10., 10.}}
+    ); // plain: scale = 20, anchor = 0 (from the init perimeter)
     auto g = b.build();
     REQUIRE(g.layout);
     const ChannelLayout<double> &ch = g.layout->d;

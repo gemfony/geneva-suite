@@ -122,10 +122,9 @@ public:
     /** @brief Builds the (structure-only) genome + its shared, immutable layout from the parsed config. */
     static Gem::Geneva::Genome::GenomeData buildGenome(const Config &c) {
         Gem::Geneva::Genome::GGenomeBuilder b;
-        b.addDoubleGroup(
+        b.addDoubles(
             c.par_dim,
-            c.min,
-            c.max
+            Genome::Bounds{c.min, c.max}
         ); // structure only; the adaptor lives on the OA config
         return b.build();
     }

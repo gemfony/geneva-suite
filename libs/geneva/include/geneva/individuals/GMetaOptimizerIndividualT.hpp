@@ -392,16 +392,18 @@ public:
         for(const auto &tp : manifest) {
             if(tp.is_integer) {
                 b.addInt32(
-                     static_cast<std::int32_t>(tp.init),
-                     static_cast<std::int32_t>(tp.lower),
-                     static_cast<std::int32_t>(tp.upper)
+                     Genome::Bounds{
+                         static_cast<std::int32_t>(tp.lower),
+                         static_cast<std::int32_t>(tp.upper)
+                     }
                 )
+                    .init(static_cast<std::int32_t>(tp.init))
                     .label(tp.name);
             }
         }
         for(const auto &tp : manifest) {
             if(not tp.is_integer) {
-                b.addDouble(tp.init, tp.lower, tp.upper).label(tp.name);
+                b.addDouble(Genome::Bounds{tp.lower, tp.upper}).init(tp.init).label(tp.name);
             }
         }
 
@@ -575,10 +577,11 @@ protected:
             GMETAOPT_DEF_MOTARGET // The default value
             ,
             [this](metaOptimizationTarget mot) { this->setMetaOptimizationTarget(mot); }
-        ) << "The target for the meta-optimization: best fitness (0),"
+        ) << "The target for the meta-optimization, one of these names:"
           << '\n'
-          << "minimum number of solver calls (1), multi-criterion with best fitness" << '\n'
-          << "and smallest number of solver calls as target (2);";
+          << "best fitness" << '\n'
+          << "minimum number of solver calls" << '\n'
+          << "multi-criterion target with best fitness, minimum number of solver calls";
 
         gpb.registerFileParameter<std::string>(
             "sub_ea_config" // The name of the variable

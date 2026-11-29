@@ -330,11 +330,8 @@ Genome::GenomeData GStarterIndividual::buildGenome(const Config &c) {
     //! [quickstart-buildgenome#2]
     Genome::GGenomeBuilder b;
     for(std::size_t i = 0; i < c.start_values.size(); i++) {
-        b.addDouble(
-            c.start_values.at(i),
-            c.lower_boundaries.at(i),
-            c.upper_boundaries.at(i)
-        );
+        b.addDouble(Genome::Bounds{c.lower_boundaries.at(i), c.upper_boundaries.at(i)})
+            .init(c.start_values.at(i));
     }
     return b.build();
 }

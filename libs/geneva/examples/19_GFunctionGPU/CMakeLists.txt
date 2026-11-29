@@ -71,6 +71,30 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 # (config/config-overrides.json: consumer=gpu and the GPU-consumer kernel path), then install it.
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/19_GFunctionGPU/config )
 
+# End-to-end test on the GPU: registered only where this host has a CUDA device at configure time
+# (nvidia-smi lists one), as the example evaluates on it. The result is checked: one of 3 runs ends
+# with a best result of at most 1e-2 on a parabola with its minimum 0, on the cuda backend.
+FIND_PROGRAM ( GEM_NVIDIA_SMI nvidia-smi )
+SET ( _cuda_device_found OFF )
+IF ( GEM_NVIDIA_SMI )
+	EXECUTE_PROCESS ( COMMAND ${GEM_NVIDIA_SMI} -L OUTPUT_VARIABLE _devices RESULT_VARIABLE _rc
+		ERROR_QUIET )
+	IF ( _rc EQUAL 0 AND _devices MATCHES "GPU [0-9]+:" )
+		SET ( _cuda_device_found ON )
+	ENDIF ()
+ENDIF ()
+IF ( _cuda_device_found )
+	GEM_ADD_BEST_OF_TEST ( NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+		EXPECT "using the 'cuda' backend"
+		COMMAND ${EXECUTABLENAME} )
+	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120 )
+	GEM_TEST_SIZE ( ${EXECUTABLENAME} S )
+ELSE ()
+	MESSAGE ( STATUS "Example 19 (GFunctionGPU): no CUDA device found on this host (nvidia-smi -L) -- its "
+		"end-to-end test is not registered" )
+ENDIF ()
+
 INSTALL ( TARGETS ${EXECUTABLENAME}
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/19_GFunctionGPU )
 INSTALL ( DIRECTORY kernels

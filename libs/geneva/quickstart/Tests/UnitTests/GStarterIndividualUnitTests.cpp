@@ -41,8 +41,9 @@
 // The class to be tested
 #include "GStarterIndividual.hpp"
 
-// The standard tests of the installed collection
+// The standard tests of the installed collection, and the tests of a problem class
 #include "common/testing/GStandardTests.hpp"
+#include "geneva/testing/GIndividualTests.hpp"
 
 using namespace Gem::Geneva;
 
@@ -66,6 +67,20 @@ TEMPLATE_TEST_CASE(
 }
 
 /************************************************************************************************/
+
+// What only a problem class can get wrong: evaluation, copies through the archives, random start
+// inside the bounds, registration; on individuals made with start values and bounds.
+TEST_CASE("checkIndividual -- GStarterIndividual", "[examples][starter][standard]") {
+    Gem::Geneva::Testing::checkIndividual<GStarterIndividual>({.make_individual = [] {
+        constexpr std::size_t n_entries = 10;
+        return std::make_shared<GStarterIndividual>(
+            0, // the first individual
+            std::vector<double>(n_entries, 1.),
+            std::vector<double>(n_entries, -5.),
+            std::vector<double>(n_entries, 5.)
+        );
+    }});
+}
 
 TEST_CASE(
     "GStarterIndividual: the genome has one parameter per start value",

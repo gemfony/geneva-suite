@@ -119,7 +119,7 @@ concept HasApplyConfigHook =
  *       }
  *       static GenomeData buildGenome(const Config& c) {
  *           GGenomeBuilder b;
- *           b.addDoubleGroup(c.par_dim, c.min, c.max); // structure only; adaptors on the OA config
+ *           b.addDoubles(c.par_dim, Bounds{c.min, c.max}); // structure only; adaptors on the OA config
  *           return b.build();
  *       }
  *   };

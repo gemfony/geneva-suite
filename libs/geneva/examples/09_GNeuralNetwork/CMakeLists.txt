@@ -89,8 +89,11 @@ INSTALL ( DIRECTORY ${_nn_data_dir}/ DESTINATION ${INSTALL_PREFIX_DATA}/examples
 
 # The default run trains against ./DataSets/hyper_sphere.dat (materialized above) and halts on the
 # stall criterion after a couple of seconds.
-ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
+# The result is checked: one of 3 runs ends with a best result of at most 300 (the training error; a
+# working run gets from about 500-600 to below 200).
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 300
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	COMMAND ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
 	RESOURCE_LOCK GNeuralNetwork-workdir )
 GEM_TEST_SIZE(${EXECUTABLENAME} M)
@@ -99,9 +102,11 @@ GEM_TEST_SIZE(${EXECUTABLENAME} M)
 # "trainingDataFile" option there, so it reads its default data file, ./DataSets/hyper_cube.dat,
 # materialized above; the test fails if the default names a file this example does not write. It
 # shares the working directory with the run above, hence the lock.
-ADD_TEST ( NAME ${EXECUTABLENAME}-module
-	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GNeuralNetworkIndividual>
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
+# The result is checked: one of 3 runs ends with a best result of at most 300 (the training error; a
+# working run gets from about 500-600 to below 200).
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-module ATTEMPTS 3 BEST_BELOW 300
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GNeuralNetworkIndividual>)
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}-module PROPERTIES LABELS "geneva;example" TIMEOUT 300
 	RESOURCE_LOCK GNeuralNetwork-workdir )
 GEM_TEST_SIZE(${EXECUTABLENAME}-module M)

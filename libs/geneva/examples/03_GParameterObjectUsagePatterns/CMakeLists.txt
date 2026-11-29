@@ -52,8 +52,15 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
 # A parameter-object walkthrough rather than an optimization: it runs a fixed script of usage patterns
-# and returns in well under a second, so it needs no budget of its own.
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
+# and returns in well under a second, so it needs no budget of its own. Its result is what it prints:
+# the start values and bounds the builder calls of the script declare.
+ADD_TEST(NAME ${EXECUTABLENAME}
+	COMMAND ${CMAKE_COMMAND}
+		-DCOMMAND=$<TARGET_FILE:${EXECUTABLENAME}>
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=double values (6): 1 -5 -5 -5 -1 -1 ;double values (5): 0.5 -10 -10 -10 -10 ;int32  values (4): 0 0 0 0 ;bool   values (5): 1 0 0 0 0 ;double values (6): 3 3 -10 -10 -10 -10 ;Double boundaries: [-10, 10] [-10, 10]"
+		-DLIMIT=60
+		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)

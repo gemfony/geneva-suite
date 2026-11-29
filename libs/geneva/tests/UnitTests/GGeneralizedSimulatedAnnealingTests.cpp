@@ -74,7 +74,8 @@ public:
 public:
     SphereGSA() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N_DIM, -5., 5.).init(3.0); // structure only; GSA needs no adaptor
+        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.})
+            .init(3.0); // structure only; GSA needs no adaptor
         this->setGenome(b.build());
     }
     SphereGSA(const SphereGSA &) = default;
@@ -108,7 +109,8 @@ public:
 public:
     RastriginGSA() {
         Genome::GGenomeBuilder b;
-        b.addDoubleGroup(N_DIM, -5.12, 5.12).init(3.0); // structure only; GSA needs no adaptor
+        b.addDoubles(N_DIM, Genome::Bounds{-5.12, 5.12})
+            .init(3.0); // structure only; GSA needs no adaptor
         this->setGenome(b.build());
     }
     RastriginGSA(const RastriginGSA &) = default;
