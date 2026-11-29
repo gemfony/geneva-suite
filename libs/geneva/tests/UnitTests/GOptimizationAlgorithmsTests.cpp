@@ -513,6 +513,29 @@ protected:
     }
 };
 
+/** @brief An individual with a group on every channel and one group marked as fixed (NEVER), for
+ *  the derived default adaption configuration. */
+class AllChannelsOA : public Genome::GGenomeT<AllChannelsOA> {
+public:
+    using genome_only = void;
+
+    AllChannelsOA() {
+        Genome::GGenomeBuilder b;
+        b.addDoubleGroup(2, -1., 1.);
+        b.addFloatGroup(2, -1.f, 1.f);
+        b.addInt32Group(2, 0, 9);
+        b.addBoolArray(2);
+        b.addDouble(0., -1., 1.).adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+        this->setGenome(b.build());
+    }
+    AllChannelsOA(const AllChannelsOA &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
 /** @brief Sphere value of the best individual, also asserting the constraints held. */
 double bestSphere(const SphereOA &best) {
     auto const v = best.parameterValues<double>();
@@ -2028,15 +2051,67 @@ TEST_CASE("EA rejects an adaption config built for a different genome", "[flat][
 
 /******************************************************************************/
 
-TEST_CASE("EA with no adaption config is a hard error", "[flat][oa]") {
-    // The genome carries only structure; adaption intent is never inferred from it. An adapting algorithm
-    // that is given no OA-owned config must fail loudly at setup rather than silently not adapting.
+TEST_CASE("An adapting algorithm without an adaption config derives the default", "[flat][oa]") {
+    // Given no OA-owned config, an adapting algorithm derives one from the genome
+    // (defaultAdaptionConfig(): a Gauss adaptor on every floating-point group) and runs with it.
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->setPopulationSizes(6, 2);
     pop->setMaxIteration(2);
     pop->setReportIteration(100000);
     pop->push_back(SphereOA().clone());
-    CHECK_THROWS(pop->optimize()); // no setAdaptionConfig() -> init() hard-errors
+    REQUIRE_NOTHROW(pop->optimize());
+
+    auto const cfg = pop->getAdaptionConfig();
+    REQUIRE(cfg);
+    REQUIRE(cfg->doubleGroups().size() == 1);
+    CHECK(cfg->doubleGroups()[0].has_gauss);
+    CHECK(cfg->doubleGroups()[0].start_sigma == Gem::Geneva::DEFAULTSIGMA);
+}
+
+/******************************************************************************/
+
+TEST_CASE("defaultAdaptionConfig() gives every group of every channel an adaptor", "[flat][oa]") {
+    auto const cfg = OA::defaultAdaptionConfig(AllChannelsOA());
+    CHECK(std::ranges::all_of(cfg->doubleGroups(), [](auto const &x) { return x.has_gauss; }));
+    CHECK(std::ranges::all_of(cfg->floatGroups(), [](auto const &x) { return x.has_gauss; }));
+    CHECK(std::ranges::all_of(cfg->int32Groups(), [](auto const &x) { return x.has_gauss; }));
+    CHECK(std::ranges::all_of(cfg->boolGroups(), [](auto const &x) { return x.has_flip; }));
+    // The group the genome marks NEVER keeps its mark
+    CHECK_FALSE(cfg->doubleGroups().back().active);
+    CHECK_NOTHROW(cfg->checkActiveGroupsHaveAdaptors("ea"));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "A given adaption config that leaves an active group without an adaptor is refused",
+    "[flat][oa]"
+) {
+    // Before: the group was skipped silently, the run ended with exit code 0 and nothing changed.
+    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    pop->setPopulationSizes(6, 2);
+    pop->setMaxIteration(2);
+    pop->setReportIteration(100000);
+    SphereOA const src;
+    pop->push_back(src.clone());
+    pop->setAdaptionConfig(OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src)); // no adaptor
+
+    try {
+        pop->optimize();
+        FAIL("a configuration without an adaptor on an active group was accepted");
+    }
+    catch(Gem::Common::gem_exception const &e) {
+        std::string const what = e.what();
+        CHECK(what.find("\"ea\"") != std::string::npos);
+        CHECK(what.find("double group 0") != std::string::npos);
+        CHECK(what.find("groupDouble(0).gauss") != std::string::npos);
+        CHECK(what.find("adaptionMode::NEVER") != std::string::npos);
+    }
+
+    // The second way out: the group is marked as fixed on the configuration
+    auto fixed = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+    fixed->groupDouble(0).adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+    CHECK_NOTHROW(fixed->checkActiveGroupsHaveAdaptors("ea"));
 }
 
 /******************************************************************************/

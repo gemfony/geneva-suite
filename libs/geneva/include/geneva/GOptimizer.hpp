@@ -327,8 +327,8 @@ private:
     // The list of "chained" optimization algorithms
     std::vector<std::shared_ptr<GOABase>> algorithms_cnt_;
     // OA-owned adaption configs keyed by algorithm mnemonic ("ea", …). Installed on
-    // the matching algorithm before it runs in the chain; an adapting algorithm that runs without a
-    // registered config is a hard error (adaption intent is never inferred from the genome layout).
+    // the matching algorithm before it runs in the chain; an adapting algorithm that runs without
+    // one derives the default from the genome and logs that it does.
     std::map<std::string, std::shared_ptr<OA::GAdaptionConfigBase>> adaption_config_registry_;
     // The default algorithm (if any)
     std::shared_ptr<GOABase> default_algorithm_;

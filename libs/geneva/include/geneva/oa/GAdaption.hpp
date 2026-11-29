@@ -477,6 +477,54 @@ std::shared_ptr<config_type> makeAdaptionConfig(const Detail::GGenome &genome) {
 
 /******************************************************************************/
 /**
+ * @brief The adaption configuration an adapting algorithm derives from a genome when it was given
+ * none: a Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group
+ * and a flip adaptor on every bool group, each with the library defaults of GOptimizationEnums.hpp
+ * (DEFAULTSIGMA and its neighbours, DEFAULTFLIPADPROB). A sigma is a fraction of its parameter's
+ * range (the normalized coordinate of a floating-point parameter, the integer range of an int32
+ * one), so one number suits every group whatever its bounds. A group the genome marks
+ * adaptionMode::NEVER keeps its mark and is not adapted.
+ *
+ * @param genome The genome whose groups the configuration describes
+ * @return A configuration with an adaptor on every group
+ */
+inline std::shared_ptr<GAdaptionConfigBase> defaultAdaptionConfig(const Detail::GGenome &genome) {
+    auto cfg = makeAdaptionConfig<GAdaptionConfigBase>(genome);
+    for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
+        cfg->groupDouble(i).gauss(
+            DEFAULTSIGMA,
+            DEFAULTSIGMASIGMA,
+            DEFAULTMINSIGMA,
+            DEFAULTMAXSIGMA,
+            DEFAULTADPROB
+        );
+    }
+    for(std::size_t i = 0; i < cfg->floatGroups().size(); ++i) {
+        cfg->groupFloat(i).gauss(
+            static_cast<float>(DEFAULTSIGMA),
+            static_cast<float>(DEFAULTSIGMASIGMA),
+            static_cast<float>(DEFAULTMINSIGMA),
+            static_cast<float>(DEFAULTMAXSIGMA),
+            static_cast<float>(DEFAULTADPROB)
+        );
+    }
+    for(std::size_t i = 0; i < cfg->int32Groups().size(); ++i) {
+        cfg->groupInt32(i).intGauss(
+            DEFAULTSIGMA,
+            DEFAULTSIGMASIGMA,
+            DEFAULTMINSIGMA,
+            DEFAULTMAXSIGMA,
+            DEFAULTADPROB
+        );
+    }
+    for(std::size_t i = 0; i < cfg->boolGroups().size(); ++i) {
+        cfg->groupBool(i).flip(DEFAULTFLIPADPROB);
+    }
+    return cfg;
+}
+
+/******************************************************************************/
+/**
  * @brief Overwrites the current per-group sigma of EVERY Gauss group (double + float channels) in one
  * scratch store with a single global value. Used by the global-σ step controllers (ONE_FIFTH / CSA),
  * which own a single search-distribution sigma and push it into every group's state each generation so
