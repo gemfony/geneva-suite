@@ -880,6 +880,16 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(PresetsFromDefaultConfig PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(PresetsFromDefaultConfig S)
 
+	# The host-list helpers end with a status other than 0 when they stop at an error.
+	ADD_TEST(
+		NAME HostListScriptsReportErrors
+		COMMAND ${CMAKE_COMMAND} -DSCRIPT_DIR=${PROJECT_SOURCE_DIR}/scripts
+			-DWORK_DIR=${PROJECT_BINARY_DIR}/hostListStatus
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckHostListStatus.cmake
+	)
+	SET_TESTS_PROPERTIES(HostListScriptsReportErrors PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(HostListScriptsReportErrors S)
+
 	# Every Catch2 test case can be selected by its full name (no , [ ] " or \ in a name).
 	ADD_TEST(
 		NAME TestCaseNamesSelectable
