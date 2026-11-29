@@ -79,7 +79,7 @@ inline SUBMISSION_UUID_TYPE mintSubmissionUuid() {
 }
 
 /**
- * @brief A self-minting lineage id whose value-semantics encode the D11 identity contract in ONE place, so
+ * @brief A self-minting lineage id whose value-semantics encode the identity contract in ONE place, so
  * the enclosing GProcessable can keep its special members defaulted:
  *  - default construction / move  -> a fresh (or transferred) id, as usual;
  *  - COPY construction            -> a FRESH id (a copy of a work item is a NEW item, e.g. a refill);
@@ -390,7 +390,7 @@ public:
     }
 
     /**
-     * @brief The stable, per-item lineage id (D11). Minted once at construction, preserved across
+     * @brief The stable, per-item lineage id. Minted once at construction, preserved across
      * every (re-)dispatch and serialized round-trip, fresh only on clone(). Unlike the per-dispatch
      * correlation id (which routes a single return to its slot), this identifies the ITEM, so a late
      * return can be reunited with -- and de-duplicated against -- the live item it belongs to even
@@ -904,7 +904,7 @@ protected:
     /***************************************************************************/
     // Data -- protected so the result-bearing derived class's process()/etc. can read/write it.
 
-    /// Stable, per-item lineage id (D11). A self-minting value type whose copy/assign/serialize
+    /// Stable, per-item lineage id. A self-minting value type whose copy/assign/serialize
     /// semantics implement "fresh on clone, kept on load, preserved on the wire" -- see Detail::LineageId.
     Detail::LineageId submission_uuid_;
 

@@ -51,9 +51,9 @@ namespace Gem::Courtier {
 /******************************************************************************/
 /**
  * Transport-agnostic codec for the networked consumer/worker session protocol. The networked
- * transports (websocket, MPI) all (de)serialize a GCommandContainerT. Only the raw byte I/O differs
- * between them; the (de)serialization itself -- and in particular the wire-scope discipline around
- * it -- is identical, so it lives here once instead of being copy-pasted into each transport.
+ * transports (websocket, MQTT, MPI) all (de)serialize a GCommandContainerT. Only the raw byte I/O
+ * differs between them; the (de)serialization itself -- and in particular the wire-scope
+ * discipline around it -- is identical, so it lives here once, for every transport.
  *
  * The rule this codec encapsulates so no transport has to remember it: a WORK ITEM is
  * (de)serialized inside a GWireSerializationScope bound to the transport's

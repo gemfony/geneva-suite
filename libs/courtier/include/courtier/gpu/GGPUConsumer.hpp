@@ -67,7 +67,7 @@ namespace Gem::Courtier::GPU {
  * courtier hands dispatch_() the WHOLE round's batch at once, which this consumer evaluates in a single
  * bulk kernel launch.
  *
- * The two things that used to be hard-wired per CUDA consumer are now decoupled and configurable:
+ * Two things are configurable:
  *   - the device-programming model (CUDA) -- chosen at run time from the config file, served by a
  *     swappable GGPUDeviceBackendI; the GPU consumer is DEVICE-ONLY (a CPU run uses a CPU consumer
  *     such as --consumer stc, which runs the work item's own process());
@@ -216,8 +216,7 @@ private:
 
         // Enforce a UNIFORM item geometry across the batch. The GPU evaluates the batch as a single
         // [n_items * dim] grid in one launch, so every item must contribute the same number of
-        // parameters. This keeps the bulk-batch capability while making the (previously implicit)
-        // uniform-geometry assumption an explicit, checked contract: a batch mixing items of
+        // parameters. The uniform geometry is a checked contract: a batch mixing items of
         // different geometries (e.g. different problems sharing one GPU consumer) is rejected loudly
         // instead of silently corrupting the flattened buffer.
         const std::size_t dim_sz = marshaller_->itemDimension(items.front());

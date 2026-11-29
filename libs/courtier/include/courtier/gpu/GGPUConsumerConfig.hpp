@@ -46,7 +46,7 @@ namespace Gem::Courtier::GPU {
  */
 struct GGPUConsumerConfig {
     std::string backend = "cuda"; ///< "cuda" -- the GPU consumer is device-only; any other
-                                  ///< value (including the retired "cpu") is rejected by
+                                  ///< value ("cpu" among them) is rejected by
                                   ///< backendKindFromString(). To run on the CPU, use a CPU
                                   ///< consumer instead (e.g. --consumer stc)
     std::string kernel_path;      ///< path to the kernel source / prebuilt module

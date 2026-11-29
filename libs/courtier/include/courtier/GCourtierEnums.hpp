@@ -320,7 +320,7 @@ using CORRELATION_ID_TYPE = std::uint64_t;
 constexpr CORRELATION_ID_TYPE GCORRELATIONIDSLOTBITS = 24;
 constexpr CORRELATION_ID_TYPE GCORRELATIONIDBATCHBITS = 40;
 
-// The stable, per-item LINEAGE identity of a work item (D11). Minted ONCE, at construction, and
+// The stable, per-item LINEAGE identity of a work item. Minted ONCE, at construction, and
 // carried IMMUTABLY across every (re-)dispatch and serialized round-trip (fresh only on clone() = a new
 // item). Distinct from the per-dispatch CORRELATION_ID_TYPE above: the correlation id routes a single
 // return to its slot, while the uuid lets a LATE return be reunited with -- and de-duplicated against -- the

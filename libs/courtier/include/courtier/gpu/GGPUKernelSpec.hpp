@@ -73,7 +73,7 @@ inline constexpr auto enum_names_v<Gem::Courtier::GPU::BackendKind> =
 namespace Gem::Courtier::GPU {
 
 /** @brief Parse a backend mnemonic. The GPU consumer is device-only, so only "cuda" is accepted;
- *  anything else (including the retired "cpu") throws.
+ *  anything else ("cpu" among them) throws.
  *  @param s The backend mnemonic string to parse
  *  @return BackendKind::CUDA for "cuda"
  *  @throws gem_exception on any string other than "cuda" */

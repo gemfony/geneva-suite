@@ -89,8 +89,8 @@ namespace Gem::Courtier {
  * result belongs to (so two concurrent batches' slot 0s never collide), slot the index within that
  * batch. A result whose batch_id is no
  * longer active (a late arrival from a batch that already timed out / finished) never reaches a
- * live slot -- this is what makes resubmission and lease-reclaim safe, and replaces the former
- * per-round generation. A batch holds at most maxBatchSize() items (the range of the slot index).
+ * live slot -- this is what makes resubmission and lease-reclaim safe. A batch holds at most
+ * maxBatchSize() items (the range of the slot index).
  *
  * Borrow contract: the
  * batch's vector is BORROWED for the duration of dispatch_; the consumer reads/serializes/schedules
