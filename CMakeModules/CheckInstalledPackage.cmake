@@ -75,6 +75,15 @@
 # Configuring a project against the installation (steps 3, 5, 6) prints no CMake
 # warning.
 #
+# With -DLAYOUT=absolute (the test GenevaInstalledAbsoluteLayout) the four INSTALL_PREFIX_*
+# locations are tested instead: the install rules are fixed when a build is configured, so the
+# sources are configured once more, as a library-only build (no tests, examples, benchmarks, MPI or
+# CUDA), with headers, libraries, documentation and data in four directories of their own beside
+# CMAKE_INSTALL_PREFIX (which then holds bin/ only). That build is built and installed, not moved
+# (such an installation names its absolute directories, INSTALL says so), and the lanes ldd,
+# quickstart, programs, handlinked and findgeneva run against it; the config package is found
+# through Geneva_DIR, FindGeneva.cmake through GENEVA_INCLUDEDIR and GENEVA_LIBRARYDIR.
+#
 # The ldd check and steps 3 to 6 do not depend on each other. Each runs as a "lane": this script
 # started once more with -DLANE=<name>, all lanes at the same time, each writing
 # its own logs. The test then takes as long as its longest lane (the quickstart),
@@ -100,6 +109,7 @@
 #   GIT              the git executable (may be empty: the quickstart is then not stamped)
 #   JOBS             parallel build jobs for each probe
 #   BINDIR           CMAKE_INSTALL_BINDIR of the build: where the programs are installed
+#   LAYOUT           "relative" (the default) or "absolute", see above
 # and, set by this script for a lane only: LANE, ROOT, GENERATOR.
 #
 ################################################################################
@@ -109,6 +119,33 @@ FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER BUILD_TYPE BOOST_DIR JOBS BINDIR)
 		MESSAGE(FATAL_ERROR "CheckInstalledPackage.cmake needs -D${_var}=...")
 	ENDIF()
 ENDFOREACH()
+IF("${LAYOUT}" STREQUAL "")
+	SET(LAYOUT relative)
+ELSEIF(NOT LAYOUT MATCHES "^(relative|absolute)$")
+	MESSAGE(FATAL_ERROR "LAYOUT must be relative or absolute, not \"${LAYOUT}\"")
+ENDIF()
+
+# Where the lanes find the installation under ROOT: the prefix (bin/), the headers, the libraries
+# (with the config package) and the data (with CMakeModules/FindGeneva.cmake).
+MACRO(gip_layout_dirs)
+	IF(LAYOUT STREQUAL "absolute")
+		SET(GIP_PREFIX "${ROOT}/prefix")
+		SET(GIP_INCDIR "${ROOT}/headers")
+		SET(GIP_LIBDIR "${ROOT}/libraries")
+		SET(GIP_DOCDIR "${ROOT}/documentation")
+		SET(GIP_DATADIR "${ROOT}/data")
+		# How a project that uses FindGeneva.cmake names the installation: no single root here.
+		STRING(CONCAT _fg_hints "set(GENEVA_INCLUDEDIR \"${GIP_INCDIR}\")\n"
+			"set(GENEVA_LIBRARYDIR \"${GIP_LIBDIR}\")\n")
+	ELSE()
+		SET(GIP_PREFIX "${ROOT}/moved")
+		SET(GIP_INCDIR "${GIP_PREFIX}/include")
+		SET(GIP_LIBDIR "${GIP_PREFIX}/lib")
+		SET(GIP_DOCDIR "${GIP_PREFIX}")
+		SET(GIP_DATADIR "${GIP_PREFIX}")
+		SET(_fg_hints "set(GENEVA_ROOT \"${GIP_PREFIX}\")\n")
+	ENDIF()
+ENDMACRO()
 
 # Runs a command, writes its output to <log>, and fails with the log if it fails.
 FUNCTION(gip_run _what _log)
@@ -143,7 +180,7 @@ ENDFUNCTION()
 # What every probe project is configured with.
 FUNCTION(gip_common_args _out)
 	SET(_args
-		"-DCMAKE_PREFIX_PATH=${ROOT}/moved"
+		"-DCMAKE_PREFIX_PATH=${GIP_PREFIX}"
 		"-DBoost_DIR=${BOOST_DIR}"
 		"-DCMAKE_CXX_COMPILER=${CXX_COMPILER}"
 		"-DCMAKE_BUILD_TYPE=${BUILD_TYPE}")
@@ -163,7 +200,12 @@ FUNCTION(gip_lane_ldd)
 		MESSAGE(STATUS "ldd: not found, the run paths are checked by the probes' runs only")
 		RETURN()
 	ENDIF()
-	FILE(GLOB_RECURSE _files LIST_DIRECTORIES FALSE "${ROOT}/moved/*")
+	SET(_files "")
+	FOREACH(_dir IN ITEMS "${GIP_PREFIX}" "${GIP_LIBDIR}" "${GIP_DATADIR}")
+		FILE(GLOB_RECURSE _dir_files LIST_DIRECTORIES FALSE "${_dir}/*")
+		LIST(APPEND _files ${_dir_files})
+	ENDFOREACH()
+	LIST(REMOVE_DUPLICATES _files)
 	SET(_n_elf 0)
 	SET(_n_libs 0)
 	SET(_unresolved "")
@@ -176,7 +218,9 @@ FUNCTION(gip_lane_ldd)
 			CONTINUE()
 		ENDIF()
 		MATH(EXPR _n_elf "${_n_elf} + 1")
-		IF(_file MATCHES "/lib/libgemfony-[^/]*\\.so[^/]*$")
+		GET_FILENAME_COMPONENT(_file_dir "${_file}" DIRECTORY)
+		GET_FILENAME_COMPONENT(_file_name "${_file}" NAME)
+		IF(_file_dir STREQUAL GIP_LIBDIR AND _file_name MATCHES "^libgemfony-.*\\.so")
 			MATH(EXPR _n_libs "${_n_libs} + 1")
 		ENDIF()
 		EXECUTE_PROCESS(
@@ -186,12 +230,12 @@ FUNCTION(gip_lane_ldd)
 		)
 		IF(_ldd_out MATCHES "not found")
 			STRING(REGEX MATCHALL "[^\n]*not found" _missing "${_ldd_out}")
-			STRING(REPLACE "${ROOT}/moved/" "" _rel "${_file}")
+			STRING(REPLACE "${ROOT}/" "" _rel "${_file}")
 			STRING(APPEND _unresolved "${_rel}: ${_missing}\n")
 		ENDIF()
 	ENDFOREACH()
 	IF(_n_libs EQUAL 0)
-		MESSAGE(FATAL_ERROR "No libgemfony-* library in ${ROOT}/moved/lib")
+		MESSAGE(FATAL_ERROR "No libgemfony-* library in ${GIP_LIBDIR}")
 	ENDIF()
 	IF(NOT _unresolved STREQUAL "")
 		MESSAGE(FATAL_ERROR
@@ -207,6 +251,10 @@ ENDFUNCTION()
 #    the commit of that tree (GEM_STAMP_PROGRAM); without git, CMake says they are not stamped.
 FUNCTION(gip_lane_quickstart)
 	gip_common_args(_args)
+	IF(LAYOUT STREQUAL "absolute")
+		# The config package lies in no directory a prefix search reaches.
+		LIST(APPEND _args "-DGeneva_DIR=${GIP_LIBDIR}/cmake/Geneva")
+	ENDIF()
 	SET(_qs_src "${ROOT}/quickstart-src")
 	FILE(COPY "${SOURCE_DIR}/libs/geneva/quickstart/" DESTINATION "${_qs_src}")
 	SET(_qs_commit "")
@@ -236,9 +284,11 @@ FUNCTION(gip_lane_quickstart)
 		ENDIF()
 	ENDIF()
 	FILE(STRINGS "${ROOT}/quickstart/CMakeCache.txt" _geneva_dir REGEX "^Geneva_DIR:")
-	IF(NOT _geneva_dir STREQUAL "Geneva_DIR:PATH=${ROOT}/moved/lib/cmake/Geneva")
+	# (Of type UNINITIALIZED when given on the command line, as in the absolute layout.)
+	STRING(REGEX REPLACE "^Geneva_DIR:[A-Z]+=" "" _geneva_dir "${_geneva_dir}")
+	IF(NOT _geneva_dir STREQUAL "${GIP_LIBDIR}/cmake/Geneva")
 		MESSAGE(FATAL_ERROR
-			"The quickstart did not find the moved installation's config package (${_geneva_dir})")
+			"The quickstart did not find the installation's config package (${_geneva_dir})")
 	ENDIF()
 	# What "make install" installs is built; running GStarter in the build tree is part of it.
 	gip_run("build the quickstart and run GStarter in its build tree" "${ROOT}/quickstart-build.log"
@@ -280,7 +330,7 @@ FUNCTION(gip_lane_quickstart)
 	gip_run("run the quickstart's module with the installed geneva-optimize" "${ROOT}/quickstart-module.log"
 		"${CMAKE_COMMAND}" -E chdir "${_qs_run}"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
-		"${ROOT}/moved/${BINDIR}/geneva-optimize"
+		"${GIP_PREFIX}/${BINDIR}/geneva-optimize"
 		--individual "${ROOT}/quickstart-installed/lib/libGStarterIndividual.so"
 		-a ea --eaMaxIterations 2)
 ENDFUNCTION()
@@ -289,13 +339,13 @@ ENDFUNCTION()
 #     <prefix>/<CMAKE_INSTALL_BINDIR>, the individual modules beside the libraries, where
 #     --individual finds them by their plain name; the program runs one of them.
 FUNCTION(gip_lane_programs)
-	SET(_program "${ROOT}/moved/${BINDIR}/geneva-optimize")
+	SET(_program "${GIP_PREFIX}/${BINDIR}/geneva-optimize")
 	IF(NOT EXISTS "${_program}")
 		MESSAGE(FATAL_ERROR "The installation has no ${BINDIR}/geneva-optimize")
 	ENDIF()
 	FOREACH(_module GExternalEvaluatorIndividual GFunctionIndividual GLineFitIndividual
 			GNeuralNetworkIndividual)
-		IF(NOT EXISTS "${ROOT}/moved/lib/lib${_module}.so")
+		IF(NOT EXISTS "${GIP_LIBDIR}/lib${_module}.so")
 			MESSAGE(FATAL_ERROR "The installation has no lib/lib${_module}.so")
 		ENDIF()
 	ENDFOREACH()
@@ -320,7 +370,7 @@ FUNCTION(gip_lane_handlinked)
 		"int main() { return Gem::Common::getNHardwareThreads() > 0 ? 0 : 1; }\n")
 	gip_run("link a program by hand with a run path" "${ROOT}/handlinked-build.log"
 		"${CXX_COMPILER}" "${ROOT}/handlinked/main.cpp" -o "${ROOT}/handlinked/main"
-		"-L${ROOT}/moved/lib" -lgemfony-common "-Wl,-rpath,${ROOT}/moved/lib")
+		"-L${GIP_LIBDIR}" -lgemfony-common "-Wl,-rpath,${GIP_LIBDIR}")
 	gip_run("run it without LD_LIBRARY_PATH" "${ROOT}/handlinked-run.log"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/handlinked/main")
 ENDFUNCTION()
@@ -356,8 +406,8 @@ ENDFUNCTION()
 # 5. FindGeneva.cmake against the same installation.
 FUNCTION(gip_lane_findgeneva)
 	gip_common_args(_args)
-	gip_boost_request("${ROOT}/moved/CMakeModules/FindGeneva.cmake" _module_boost)
-	gip_boost_request("${ROOT}/moved/lib/cmake/Geneva/GenevaConfig.cmake" _package_boost)
+	gip_boost_request("${GIP_DATADIR}/CMakeModules/FindGeneva.cmake" _module_boost)
+	gip_boost_request("${GIP_LIBDIR}/cmake/Geneva/GenevaConfig.cmake" _package_boost)
 	IF(NOT _module_boost STREQUAL _package_boost)
 		MESSAGE(FATAL_ERROR "FindGeneva.cmake asks for Boost ${_module_boost}, the config "
 			"package for Boost ${_package_boost}")
@@ -368,8 +418,8 @@ FUNCTION(gip_lane_findgeneva)
 	STRING(CONCAT _fg_lists
 		"cmake_minimum_required(VERSION 4.0)\n"
 		"project(FindGenevaProbe CXX)\n"
-		"list(APPEND CMAKE_MODULE_PATH \"${ROOT}/moved/CMakeModules\")\n"
-		"set(GENEVA_ROOT \"${ROOT}/moved\")\n"
+		"list(APPEND CMAKE_MODULE_PATH \"${GIP_DATADIR}/CMakeModules\")\n"
+		"${_fg_hints}"
 		"find_package(Geneva MODULE REQUIRED)\n"
 		"foreach(_t weft common dietrich hap courtier geneva)\n"
 		"  if(NOT TARGET Geneva::\${_t})\n"
@@ -426,8 +476,8 @@ FUNCTION(gip_lane_flags _mode)
 	STRING(CONCAT _flags_lists
 		"cmake_minimum_required(VERSION 4.0)\n"
 		"project(GenevaFlagsProbe CXX)\n"
-		"list(APPEND CMAKE_MODULE_PATH \"${ROOT}/moved/CMakeModules\")\n"
-		"set(GENEVA_ROOT \"${ROOT}/moved\")\n"
+		"list(APPEND CMAKE_MODULE_PATH \"${GIP_DATADIR}/CMakeModules\")\n"
+		"${_fg_hints}"
 		"find_package(Geneva ${_mode} REQUIRED)\n"
 		"foreach(_f MPI GPU)\n"
 		"  if(GENEVA_\${_f})\n"
@@ -466,6 +516,7 @@ FUNCTION(gip_lane_flags _mode)
 ENDFUNCTION()
 
 IF(DEFINED LANE)
+	gip_layout_dirs()
 	IF(LANE STREQUAL "ldd")
 		gip_lane_ldd()
 	ELSEIF(LANE STREQUAL "quickstart")
@@ -499,50 +550,73 @@ IF(NOT _rc EQUAL 0 OR NOT IS_DIRECTORY "${ROOT}")
 	MESSAGE(FATAL_ERROR "mktemp -d failed in ${BUILD_DIR}")
 ENDIF()
 
+gip_layout_dirs()
+
 # Fails, keeping the directory, with the given text.
 FUNCTION(gip_fail _text)
 	MESSAGE(FATAL_ERROR "${_text}\nThe directory ${ROOT} is kept.")
 ENDFUNCTION()
 
-# 1. Install.
-EXECUTE_PROCESS(
-	COMMAND "${CMAKE_COMMAND}" --install "${BUILD_DIR}" --prefix "${ROOT}/installed"
-	OUTPUT_FILE "${ROOT}/install.log"
-	ERROR_FILE "${ROOT}/install.log.err"
-	RESULT_VARIABLE _rc
-)
-IF(NOT _rc EQUAL 0)
-	FILE(READ "${ROOT}/install.log.err" _err)
-	gip_fail("The install into ${ROOT}/installed failed (rc=${_rc}):\n${_err}")
-ENDIF()
-
-# 2. Move.
-FILE(RENAME "${ROOT}/installed" "${ROOT}/moved")
-
-# Of the collection's CMake modules the installation carries FindGeneva.cmake only. The modules that
-# build the collection itself (CommonGemBuild.cmake and what it includes) are not installed: a
-# project outside the tree finds Geneva with find_package(Geneva), as the lanes below do.
-FILE(GLOB_RECURSE _build_modules "${ROOT}/moved/*CommonGemBuild.cmake")
-FILE(GLOB _modules RELATIVE "${ROOT}/moved/CMakeModules" "${ROOT}/moved/CMakeModules/*")
-IF(_build_modules OR NOT _modules STREQUAL "FindGeneva.cmake")
-	gip_fail("The installation carries CMake modules beyond FindGeneva.cmake: ${_build_modules} "
-		"CMakeModules/{${_modules}}")
-ENDIF()
-
-# The ldd check of step 2 and steps 3 to 6: the lanes, all at the same time.
-SET(_lanes ldd quickstart programs handlinked findgeneva flags-CONFIG flags-MODULE)
-IF(WITH_MPI)
-	LIST(APPEND _lanes mpi-probe)
-ENDIF()
 FIND_PROGRAM(_ninja ninja)
 IF(_ninja)
 	SET(_generator "Ninja")
 ELSE()
 	SET(_generator "")
 ENDIF()
+SET(GENERATOR "${_generator}")
+
+IF(LAYOUT STREQUAL "absolute")
+	# 1. A library-only build of the same sources with the four locations, built and installed.
+	gip_common_args(_args)
+	LIST(FILTER _args EXCLUDE REGEX "^-D(CMAKE_PREFIX_PATH|CMAKE_BUILD_TYPE)=")
+	gip_run("configure a build with absolute INSTALL_PREFIX_* locations" "${ROOT}/build-cmake.log"
+		"${CMAKE_COMMAND}" -S "${SOURCE_DIR}" -B "${ROOT}/build" ${_args}
+		"-DGEM_BUILD_TYPE=${BUILD_TYPE}" -DGEM_BUILD_TESTS=OFF -DGEM_BUILD_EXAMPLES=OFF
+		-DGEM_BUILD_BENCHMARKS=OFF -DGEM_BUILD_WITH_MPI_CONSUMER=OFF -DGEM_SKIP_CUDA=ON
+		"-DCMAKE_INSTALL_PREFIX=${GIP_PREFIX}" "-DINSTALL_PREFIX_INCLUDES=${GIP_INCDIR}"
+		"-DINSTALL_PREFIX_LIBS=${GIP_LIBDIR}" "-DINSTALL_PREFIX_DOCS=${GIP_DOCDIR}"
+		"-DINSTALL_PREFIX_DATA=${GIP_DATADIR}")
+	gip_run("build it" "${ROOT}/build-build.log" "${CMAKE_COMMAND}" --build "${ROOT}/build" -j ${JOBS})
+	gip_run("install it" "${ROOT}/build-install.log" "${CMAKE_COMMAND}" --install "${ROOT}/build")
+	# What the lanes check is this build's, without MPI or the GPU consumer.
+	SET(WITH_MPI OFF)
+	SET(WITH_GPU FALSE)
+	SET(_lanes ldd quickstart programs handlinked findgeneva)
+ELSE()
+	# 1. Install.
+	EXECUTE_PROCESS(
+		COMMAND "${CMAKE_COMMAND}" --install "${BUILD_DIR}" --prefix "${ROOT}/installed"
+		OUTPUT_FILE "${ROOT}/install.log"
+		ERROR_FILE "${ROOT}/install.log.err"
+		RESULT_VARIABLE _rc
+	)
+	IF(NOT _rc EQUAL 0)
+		FILE(READ "${ROOT}/install.log.err" _err)
+		gip_fail("The install into ${ROOT}/installed failed (rc=${_rc}):\n${_err}")
+	ENDIF()
+
+	# 2. Move.
+	FILE(RENAME "${ROOT}/installed" "${GIP_PREFIX}")
+	SET(_lanes ldd quickstart programs handlinked findgeneva flags-CONFIG flags-MODULE)
+	IF(WITH_MPI)
+		LIST(APPEND _lanes mpi-probe)
+	ENDIF()
+ENDIF()
+
+# Of the collection's CMake modules the installation carries FindGeneva.cmake only. The modules that
+# build the collection itself (CommonGemBuild.cmake and what it includes) are not installed: a
+# project outside the tree finds Geneva with find_package(Geneva), as the lanes below do.
+FILE(GLOB_RECURSE _build_modules "${GIP_DATADIR}/*CommonGemBuild.cmake")
+FILE(GLOB _modules RELATIVE "${GIP_DATADIR}/CMakeModules" "${GIP_DATADIR}/CMakeModules/*")
+IF(_build_modules OR NOT _modules STREQUAL "FindGeneva.cmake")
+	gip_fail("The installation carries CMake modules beyond FindGeneva.cmake: ${_build_modules} "
+		"CMakeModules/{${_modules}}")
+ENDIF()
+
+# The ldd check of step 2 and steps 3 to 6: the lanes, all at the same time.
 SET(_lane_args "")
 FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER CXX_LAUNCHER BUILD_TYPE BOOST_DIR CATCH2_DIR
-		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT)
+		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT)
 	STRING(APPEND _lane_args " '-D${_var}=${${_var}}'")
 ENDFOREACH()
 STRING(APPEND _lane_args " '-DGENERATOR=${_generator}' -P '${CMAKE_CURRENT_LIST_FILE}'")
@@ -573,8 +647,8 @@ FOREACH(_lane IN LISTS _lanes)
 	ENDIF()
 ENDFOREACH()
 IF(NOT _failed STREQUAL "")
-	gip_fail("A probe against the moved installation failed:${_failed}")
+	gip_fail("A probe against the ${LAYOUT} installation failed:${_failed}")
 ENDIF()
 
 FILE(REMOVE_RECURSE "${ROOT}")
-MESSAGE(STATUS "The moved installation serves programs outside the tree")
+MESSAGE(STATUS "The ${LAYOUT} installation serves programs outside the tree")

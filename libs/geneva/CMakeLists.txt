@@ -48,7 +48,7 @@
 #   geneva/src/*.cpp                   implementation (flat, mirrors the
 #                                        top-level header set); 73 sources
 #   geneva/tests/                      UnitTests + ManualTests
-#   geneva/examples/{01_..21_}/        all numbered examples
+#   geneva/examples/<topic>/<example>/ the examples, by topic
 #   geneva/docprograms/                compiled listings and figure producers for
 #                                        the manual, each registered as an S-size test
 #   geneva/quickstart/                 the self-contained downstream template
@@ -89,8 +89,8 @@ ENDIF ()
 # The unified GPU consumer framework (CPU/CUDA backends, runtime kernel loading) lives in the
 # Courtier library (courtier/include/courtier/gpu + courtier/src/gpu). It is an opt-in add-on folded
 # INTO gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON (like the MPI consumer); there is no
-# separate GPU library. It is exercised by example 14 (the Mona-Lisa problem) and the GPU optimisation
-# benchmark, both built only when the GPU consumer is.
+# separate GPU library. It is exercised by example cuda-worker (the Mona-Lisa problem) and the GPU
+# optimisation benchmark, both built only when the GPU consumer is.
 
 # Per-library Doxygen target (doc-geneva).
 ADD_SUBDIRECTORY ( doc )

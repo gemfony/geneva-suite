@@ -1,8 +1,11 @@
 Geneva library - Examples
 =========================
 
-This directory contains some examples of how to use the Geneva library for
-performing parametric optimization.
+This directory contains examples of how to use the Geneva library for
+parametric optimization, grouped by topic. Each topic directory has a README
+of its own that says what the topic is about and in which order to read its
+examples; each example directory has a README and a main source file named
+after the program.
 
 If you are looking for a starting point for your own work, use the quickstart
 in ../quickstart instead: it is a self-contained project that consumes an
@@ -10,145 +13,58 @@ in ../quickstart instead: it is a self-contained project that consumes an
 as-is. The examples below are built as part of the Geneva tree and illustrate
 individual aspects of the library.
 
+The examples, in reading order
+------------------------------
+
+| Topic                  | Example               | What it shows |
+|------------------------|-----------------------|---------------|
+| 01-getting-started     | quickstart            | A short, complete program: one problem, searched, plotted and read out; the manual's Quick Start walks through it |
+|                        | simple-optimizer      | Standard test functions and algorithms from the command line; main() in the short form |
+|                        | paraboloid-2d         | How a problem is specified (GParaboloidIndividual2D); main() in the long form |
+|                        | parameter-usage       | Geneva's parameter objects and the flat genome |
+|                        | direct-ea             | An evolutionary algorithm driven directly, without GOptimizer |
+|                        | direct-sa             | Simulated annealing driven directly |
+|                        | direct-swarm          | A swarm algorithm driven directly |
+| 02-problems            | multi-criterion       | Several criteria and a Pareto front, as a module |
+|                        | function-minimizer    | A stripped-down GFunctionIndividual with options of its own, as a module |
+|                        | dependent-constraints | Constraints between parameters (x + y + z < C) |
+|                        | neural-network        | A structured genome: training a feed-forward neural network |
+|                        | external-evaluator    | A problem evaluated by an external program |
+| 03-controlling-runs    | post-processing       | Serializable post-processing: a sub-optimization of each work item |
+|                        | monitors              | Pluggable optimization monitors |
+|                        | algorithm-chaining    | Several algorithms in one run, each handed its predecessor's best |
+|                        | meta-optimizer        | Optimizing an algorithm's own settings |
+| 04-mpi                 | mpi-consumer          | The MPI consumer used directly, without GOptimizer |
+|                        | mpi-subclients        | One evaluation shared among several MPI processes |
+| 05-gpu                 | cuda-worker           | The Mona-Lisa problem on the GPU, as a loadable module |
+|                        | function-gpu          | A library individual evaluated on the GPU by choosing the GPU consumer |
+|                        | loadable-gpu          | One loadable module with an individual and its GPU marshaller |
+| 06-modules             | loadable-individual   | A runtime-loadable optimization problem, run by geneva-optimize |
+|                        | loadable-oa           | A runtime-loadable optimization algorithm |
+
+04-mpi is built only when the MPI consumer is (GEM_BUILD_WITH_MPI_CONSUMER),
+05-gpu only when the GPU consumer is; the GPU examples need a CUDA device to run
+on the GPU.
+
+The two forms of main()
+-----------------------
+
 Every example program's main() has one of two forms (the manual's chapter on GOptimizer
 explains them):
 o The short form: Gem::Geneva::runOptimization(argc, argv, {.produce = ...}). Geneva's
   description is handed to courtier's launcher, which owns the command line, the consumer and
   the role of the process; the producing function runs on the submitter only, with a
   GOptimizer built for it. This is the form to use unless the program sets something on the launcher.
-  01_GSimpleOptimizer shows it.
+  simple-optimizer shows it.
 o The long form: the program builds Geneva's description (GOptimizationDescription) and
   courtier's launcher (Gem::Courtier::GLauncherT<GGenome>) in main() and hands the producing
   function to launcher.run(description, {...}). It is needed when something is set on the
-  launcher before it runs -- a consumer chosen in code (11_GExternalEvaluator), a module path,
-  the item processor of a client (16_GMPISubClients). 02_GParaboloid2D shows it next to 01.
+  launcher before it runs -- a consumer chosen in code (external-evaluator), a module path,
+  the item processor of a client (mpi-subclients). paraboloid-2d shows it next to
+  simple-optimizer.
 A program needs neither form if it builds its consumer itself, without a launcher
-(06_GDirect*, 15_GMPIConsumer): courtier's buildConsumer() and buildConsumerClient() find the
-consumer in its module like the launcher does.
-
-The following examples are provided:
-
-00_GQuickStart:
----------------
-
-A short but complete program: one problem class with two parameters and a known
-minimum, handed to GOptimizer, searched, plotted and read out. The manual's Quick Start
-chapter walks through it line by line; start here.
-
-01_GSimpleOptimizer:
---------------------
-
-This example is meant as the first starting point for exploring Geneva. It provides
-easy command line access to the minimization of various mathematical functions, through
-different algorithms. Its main() has the short form (runOptimization()); 02_GParaboloid2D
-shows the long form.
-
-02_GParaboloid2D:
------------------
-
-The main purpose of this example is to provide users with a first insight into
-how an optimization problem may be specified in Geneva. You should thus particularly
-look at the GParaboloidIndividual2D class. The main function illustrates additional
-ways of specifying the optimization algorithms to be used, and how individuals can
-be added to the optimization driver GOptimizer. Its main() has the long form: Geneva's
-description and courtier's launcher are built in main(); 01_GSimpleOptimizer shows the short form.
-
-03_GParameterObjectUsagePatterns:
----------------------------------
-
-This sample program illustrates the usage of Geneva's parameter objects.
-GParameterObject-derivatives are the main vehicle through which optimization
-parameters are specified. There is a whole family of parameter objects.
-
-04_GMultiCriterionParabola:
----------------------------
-
-06_GDirectEA:
--------------
-
-06_GDirectSA:
--------------
-
-06_GDirectSwarm:
--------------
-
-07_GFunctionMinimizer:
-----------------------
-
-08_GPostProcessing:
--------------------
-
-Demonstrates serializable post-processing workers: each work item undergoes a
-sub-optimization by a nested evolutionary algorithm.
-
-09_GNeuralNetwork:
-------------------
-
-10_GMetaOptimizer:
-------------------
-
-11_GExternalEvaluator:
-----------------------
-
-12_GPluggableOptimizationMonitors:
-----------------------------------
-
-13_GDependentConstraints:
--------------------------
-
-14_GCUDAWorker:
----------------
-
-15_GMPIConsumer:
-----------------
-
-This example shows how the MPI consumer can be used directly without using GOptimizer.
-Usually using GOptimizer is recommended, but this example serves as a demonstration of direct interaction with the consumer framework and
-is similar to the example 06_GDirectEA. If you would like to explore the MPI-Consumer with GOptimizer, you can use the
-quickstart in ../quickstart and call the executable with --help --showAll to explore all options.
-
-16_GMPISubClients:
-------------------
-
-This example shares the evaluation of one individual among several MPI processes. It uses
-courtier's MPI cascade (GMPICascade): rank 0 runs the optimization through GOptimizer, the other
-processes form groups of a lead (a client of the MPI consumer) and its members (sub-clients),
-and each lead evaluates an individual in a round of its group.
-
-17_GAlgorithmChaining:
-----------------------
-
-Shows how several optimization algorithms are chained in a single run, each
-one handed the best individuals its predecessor found.
-
-18_GLoadableIndividual:
------------------------
-
-The reference example for a runtime-loadable optimization problem: the problem
-is built as a module, and Geneva's generic optimizer geneva-optimize, which has
-nothing compiled in, loads it with --individual.
-
-19_GFunctionGPU:
-----------------
-
-A stock library individual evaluated on the GPU purely by selecting the GPU
-consumer (--consumer gpu). Requires a CUDA device.
-
-20_GLoadableOA:
----------------
-
-The same story one level up: a runtime-loadable optimization ALGORITHM, loaded
-with --module by an optimizer that has no algorithm compiled in.
-
-21_GLoadableGPU:
-----------------
-
-One loadable module carrying both an individual and its GPU marshaller, run on
-the device by a generic optimizer. Requires a CUDA device.
-
-
-Please check each directory's README for further information. The main source
-code file (named similar to the directory it is in) might also prove useful.
+(direct-ea, direct-sa, direct-swarm, mpi-consumer): courtier's buildConsumer() and
+buildConsumerClient() find the consumer in its module like the launcher does.
 
 Many of the examples are also described in detail in the Geneva manual, see
 http://www.gemfony.eu/fileadmin/documentation/geneva-manual.pdf

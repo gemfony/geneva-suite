@@ -72,10 +72,10 @@ IF(NOT GENEVA_INDIVIDUAL_MODULE_INCLUDED)
 	# GENEVA_ADD_INDIVIDUAL_MODULE(<target> <source> [<source> ...])
 	#
 	# Builds a runtime-loadable individual (optimization-problem) plugin as a shared MODULE, following the
-	# reference pattern of example 18. The .so carries the problem code + its archive registration + the
-	# gem_module_manifest() entry point, and links NONE of the Geneva libraries -- it needs only their
-	# HEADERS at compile time and resolves their symbols from the host process at load (the loader uses
-	# RTLD_GLOBAL).
+	# reference pattern of the example loadable-individual. The .so carries the problem code + its
+	# archive registration + the gem_module_manifest() entry point, and links NONE of the Geneva
+	# libraries -- it needs only their HEADERS at compile time and resolves their symbols from the host
+	# process at load (the loader uses RTLD_GLOBAL).
 	#
 	# The module keeps the "lib" prefix (CMake MODULE libraries drop it by default) so the artifact is named
 	# lib<target>.so, matching the individual-plugin convention. The caller's own source directory is on the

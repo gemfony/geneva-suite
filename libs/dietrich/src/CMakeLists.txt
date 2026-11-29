@@ -62,7 +62,7 @@ TARGET_INCLUDE_DIRECTORIES(
     ${DIETRICH_LIBNAME}
     PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/dietrich/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
 )
 
 # Dietrich depends ONLY on common (and the Boost components that appear in the

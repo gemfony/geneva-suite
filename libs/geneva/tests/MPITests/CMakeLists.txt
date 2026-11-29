@@ -147,9 +147,9 @@ IF ( GEM_BUILD_EXAMPLES )
 	SET_TESTS_PROPERTIES ( GMPICheckpointRestartKilled PROPERTIES LABELS "geneva" PROCESSORS 3 )
 	GEM_TEST_SIZE ( GMPICheckpointRestartKilled M )
 
-	# As the first, under the MPI cascade of example 16: nine ranks, the submitter and two groups of
-	# four, each of which evaluates one item on all its ranks. The ranks share the run directory, so
-	# the example's materialized configuration is copied there first.
+	# As the first, under the MPI cascade of example mpi-subclients: nine ranks, the submitter and two
+	# groups of four, each of which evaluates one item on all its ranks. The ranks share the run
+	# directory, so the example's materialized configuration is copied there first.
 	GEM_ADD_MPI_TEST ( NAME GMPICheckpointRestartCascade TIMEOUT 120
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh limit 2 ea json
 			config/GEvolutionaryAlgorithm.json checkpoints

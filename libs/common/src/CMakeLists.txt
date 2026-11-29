@@ -90,7 +90,7 @@ TARGET_INCLUDE_DIRECTORIES(
     ${COMMON_LIBNAME}
     PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/common/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
 )
 
 # Propagate the Boost dependencies that appear in the public headers

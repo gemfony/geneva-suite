@@ -67,9 +67,9 @@ set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 # the "gpu" consumer mnemonic: auto|on|off (legacy 0/1 still accepted). Like the MPI consumer this
 # is an opt-in add-on: when enabled the courtier library dynamically links the CUDA (NVRTC + driver
 # API) device backend when present; when disabled no GPU code is compiled and "gpu" is not a
-# selectable consumer (example 14 and the GPU benchmark are skipped too). A CPU backend is always
-# available when the consumer is built. Independent of GEM_USE_CUDA_RNG (a separate Hap feature);
-# honours GEM_SKIP_CUDA, which forces the whole consumer off.
+# selectable consumer (example cuda-worker and the GPU benchmark are skipped too). A CPU backend is
+# always available when the consumer is built. Independent of GEM_USE_CUDA_RNG (a separate Hap
+# feature); honours GEM_SKIP_CUDA, which forces the whole consumer off.
 #   auto -> build the consumer when a CUDA toolkit is present (and GEM_SKIP_CUDA is OFF), else off
 #   on   -> require CUDA (FATAL_ERROR if no toolkit / SKIPALLCUDA)
 #   off  -> never build the GPU consumer
@@ -87,14 +87,14 @@ set_property(CACHE GEM_BUILD_WITH_GPU_CONSUMER PROPERTY STRINGS auto on off)
 set(GEM_BUILD_WITH_MQTT_CONSUMER "auto" CACHE STRING "Build the MQTT transport into courtier and expose the 'mqtt' mnemonic: auto|on|off")
 set_property(CACHE GEM_BUILD_WITH_MQTT_CONSUMER PROPERTY STRINGS auto on off)
 
-# Build example 14 (the Mona-Lisa problem) with FLOAT parameters + a float GPU kernel. This is the
-# DEFAULT (ON): FP32 is ~14x faster than FP64 at the 1000-triangle workload on consumer GPUs. Turn
-# OFF for the double variant (e.g. to compare FP32 vs FP64). Selects the scalar type at compile time
-# (gimage_fp_t) and the matching default GPU-consumer config / device kernel. Settable from
+# Build example cuda-worker (the Mona-Lisa problem) with FLOAT parameters + a float GPU kernel. This
+# is the DEFAULT (ON): FP32 is ~14x faster than FP64 at the 1000-triangle workload on consumer GPUs.
+# Turn OFF for the double variant (e.g. to compare FP32 vs FP64). Selects the scalar type at compile
+# time (gimage_fp_t) and the matching default GPU-consumer config / device kernel. Settable from
 # genevaConfig.gcfg via GIMAGE_USE_FLOAT. Declared here rather than in the example, which only a CUDA
 # build adds: a build without CUDA would otherwise warn that the variable build.sh passes is
 # unused.
-OPTION ( GIMAGE_USE_FLOAT "Build example 14 (Mona-Lisa) with float parameters + a float GPU kernel instead of double" ON )
+OPTION ( GIMAGE_USE_FLOAT "Build example cuda-worker (Mona-Lisa) with float parameters + a float GPU kernel instead of double" ON )
 
 # Selects the source the default Gem::Hap::GRandom proxy draws from (compile-time only -- exactly
 # one backend exists in a given build):
@@ -782,22 +782,23 @@ IF (GEM_BUILD_TESTS)
 	IF (GEM_SANITIZER STREQUAL "none")
 		# git makes the quickstart's copy a work tree of its own, whose commit its programs carry
 		FIND_PACKAGE(Git QUIET)
+		SET(_gem_installed_probe_args
+			-DBUILD_DIR=${CMAKE_BINARY_DIR}
+			-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-DCXX_COMPILER=${CMAKE_CXX_COMPILER}
+			-DCXX_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
+			-DBUILD_TYPE=${CMAKE_BUILD_TYPE}
+			-DBOOST_DIR=${Boost_DIR}
+			-DCATCH2_DIR=${Catch2_DIR}
+			-DWITH_MPI=${GEM_BUILD_WITH_MPI_CONSUMER}
+			-DWITH_GPU=${GEM_INSTALLED_WITH_GPU}
+			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
+			-DGIT=${GIT_EXECUTABLE}
+			-DJOBS=4
+			-DBINDIR=${CMAKE_INSTALL_BINDIR})
 		ADD_TEST(
 			NAME GenevaInstalledPackageProbes
-			COMMAND ${CMAKE_COMMAND}
-				-DBUILD_DIR=${CMAKE_BINARY_DIR}
-				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-				-DCXX_COMPILER=${CMAKE_CXX_COMPILER}
-				-DCXX_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
-				-DBUILD_TYPE=${CMAKE_BUILD_TYPE}
-				-DBOOST_DIR=${Boost_DIR}
-				-DCATCH2_DIR=${Catch2_DIR}
-				-DWITH_MPI=${GEM_BUILD_WITH_MPI_CONSUMER}
-				-DWITH_GPU=${GEM_INSTALLED_WITH_GPU}
-				-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
-				-DGIT=${GIT_EXECUTABLE}
-				-DJOBS=4
-				-DBINDIR=${CMAKE_INSTALL_BINDIR}
+			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
 		# The timeout guards against a hang only; how long the test may take is said by its size
@@ -806,9 +807,22 @@ IF (GEM_BUILD_TESTS)
 		# other compilations; 180 s leave room for such load without letting a hang wait long.
 		SET_TESTS_PROPERTIES(GenevaInstalledPackageProbes PROPERTIES LABELS "install" TIMEOUT 180)
 		GEM_TEST_SIZE(GenevaInstalledPackageProbes L)
+
+		# The installation with the four INSTALL_PREFIX_* locations set: the sources are configured
+		# once more with them, as a library-only build, which is built, installed and served to the
+		# same probes (CheckInstalledPackage.cmake, LAYOUT=absolute). It takes about 130 s on an idle
+		# host (clang Debug), most of it the second build; the timeout guards against a hang only.
+		ADD_TEST(
+			NAME GenevaInstalledAbsoluteLayout
+			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args} -DLAYOUT=absolute
+				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
+		)
+		SET_TESTS_PROPERTIES(GenevaInstalledAbsoluteLayout PROPERTIES LABELS "install" TIMEOUT 1200)
+		GEM_TEST_SIZE(GenevaInstalledAbsoluteLayout XL)
 	ELSE ()
-		MESSAGE(STATUS "GenevaInstalledPackageProbes not registered: a sanitizer build "
-			"(GEM_SANITIZER=${GEM_SANITIZER}) cannot serve uninstrumented programs")
+		MESSAGE(STATUS "GenevaInstalledPackageProbes and GenevaInstalledAbsoluteLayout not "
+			"registered: a sanitizer build (GEM_SANITIZER=${GEM_SANITIZER}) cannot serve "
+			"uninstrumented programs")
 	ENDIF ()
 ENDIF ()
 

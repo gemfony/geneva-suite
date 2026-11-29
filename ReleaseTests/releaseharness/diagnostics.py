@@ -14,7 +14,7 @@ Backend states:
 GPU states (decided by ``gpu.probe()``):
   * WORKING            — nvidia-smi names the driver of at least one GPU.
   * VERSION_MISMATCH   — nvidia-smi reports a driver/library version mismatch.
-                         CUDA may still work (e.g. example 14 runs); recommend a
+                         CUDA may still work (e.g. the example cuda-worker runs); recommend a
                          reboot or kernel-module reload to clear NVML.
   * UNREACHABLE        — nvidia-smi present but cannot talk to the driver.
   * ABSENT             — no nvidia-smi at all.

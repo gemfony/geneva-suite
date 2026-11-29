@@ -5,8 +5,8 @@ fixed structure) from **how** it is mutated (the adaptors — owned by the optim
 the genome). This guide covers the current API after the "config-strip": the genome builder is
 **structure-only**, and adaptors live on an **OA-owned `GAdaptionConfig`**.
 
-Canonical examples: `quickstart/` (minimal), `examples/03_GParameterObjectUsagePatterns`
-(parameter patterns), `examples/09_GNeuralNetwork` (an architecture-decoded flat genome).
+Canonical examples: `quickstart/` (minimal), `examples/01-getting-started/parameter-usage`
+(parameter patterns), `examples/02-problems/neural-network` (an architecture-decoded flat genome).
 
 ## 1. Subclass `GGenomeT` and override `evaluate()`
 
@@ -45,7 +45,8 @@ checkpoints and the network under its `class_name`: no registration line is writ
 required and unique among the problem classes of a program (a class template builds one per instantiation
 with `Gem::Common::templateClassName<"MyProblem", N>()`). Your genome is a
 flat set of value channels (double / float / int32 / bool); read it with `parameters<T, N>()` (a
-fixed number of values), `parameterValues<T>()`, `fpParameterValues()`, or — for a structured genome — a `GGenomeArchitecture` decoder (see ex09).
+fixed number of values), `parameterValues<T>()`, `fpParameterValues()`, or — for a structured genome
+— a `GGenomeArchitecture` decoder (see the example neural-network).
 
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`
 
@@ -157,7 +158,7 @@ int main(int argc, char **argv) {
 ```
 A program that sets something on the launcher first (a consumer chosen in code, a module path, the
 item processor of a client) builds Geneva's description and the launcher itself, the long form of
-`libs/geneva/examples/02_GParaboloid2D`.
+`libs/geneva/examples/01-getting-started/paraboloid-2d`.
 
 An error the program does not handle -- a configuration file that cannot be applied, say -- ends
 the program with its message and the exit code 1, also under MPI, where `mpirun` then ends the
@@ -273,11 +274,11 @@ GENEVA_DECLARE_INDIVIDUAL(MyProblem
 allows exactly one optimization problem per process and refuses the second claim, naming both sources. (The
 same `.cpp` compiled into several *separate* binaries is fine; each is its own process.)
 
-See `examples/18_GLoadableIndividual/` for the end-to-end reference: a loadable problem `.so`, run by
-the installed generic optimizer `geneva-optimize --individual ./libMyProblem.so`, and the CTest that
-doubles as the single-process-singleton proof. To ship
-an *optimization algorithm* rather than a problem, `examples/20_GLoadableOA/README.md` is the same story one
-layer up.
+See `examples/06-modules/loadable-individual/` for the end-to-end reference: a loadable problem
+`.so`, run by the installed generic optimizer `geneva-optimize --individual ./libMyProblem.so`, and
+the CTest that doubles as the single-process-singleton proof. To ship
+an *optimization algorithm* rather than a problem, `examples/06-modules/loadable-oa/README.md` is
+the same story one layer up.
 
 ### Stamping a program with its build
 
@@ -307,4 +308,4 @@ that is to be checked):
 GEM_STAMP_PROGRAM(MyOptimizer IDENTITY "release-7-float")
 ```
 
-Example 14 (`GCUDAWorker`) stamps its float or double build in this way.
+Example cuda-worker (`GCUDAWorker`) stamps its float or double build in this way.

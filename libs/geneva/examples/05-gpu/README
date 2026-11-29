@@ -1,0 +1,19 @@
+05-gpu
+======
+
+Evaluation on the GPU through courtier's GPU consumer (--consumer gpu). The
+topic is built only when that consumer is (GEM_BUILD_WITH_GPU_CONSUMER); the
+kernels are compiled at run time (NVRTC), so no CUDA compiler is needed at build
+time, but a CUDA device is needed to run on the GPU.
+
+Read them in this order:
+
+  1. cuda-worker   -- the Mona-Lisa problem: an image approximated by
+                      triangles, its individual and GPU marshaller in a
+                      loadable module (needs libpng)
+  2. function-gpu  -- a library individual evaluated on the GPU purely by
+                      choosing the GPU consumer
+  3. loadable-gpu  -- the smallest form of a GPU problem: one loadable module
+                      that carries an individual and its GPU marshaller
+
+How a loadable module is built without a GPU is shown in ../06-modules.

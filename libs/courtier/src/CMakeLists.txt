@@ -85,7 +85,7 @@ TARGET_INCLUDE_DIRECTORIES(
         ${COURTIER_LIBNAME}
         PUBLIC
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/courtier/include>
-        $<INSTALL_INTERFACE:include>
+        $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
 )
 
 # Inter-library dependency: courtier builds on common (and through it on weft) -- not on hap, dietrich
@@ -96,7 +96,7 @@ TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PUBLIC ${COMMON_LIBNAME})
 # backend .cpp files -> link them PRIVATE so they do not leak into courtier's exported interface. The
 # GPUGEN_HAVE_* feature macros are likewise PRIVATE: only GGPUBackendFactory.cpp (a courtier translation
 # unit) switches on them to register the available backends; no public GPU header references them, so a
-# program that builds a GPU marshaller (e.g. example 14) does not need them.
+# program that builds a GPU marshaller (e.g. example cuda-worker) does not need them.
 IF (GEM_GPU_CONSUMER_ENABLED)
     IF (COURTIER_GPU_HAVE_CUDA)
         TARGET_COMPILE_DEFINITIONS(${COURTIER_LIBNAME} PRIVATE GPUGEN_HAVE_CUDA)

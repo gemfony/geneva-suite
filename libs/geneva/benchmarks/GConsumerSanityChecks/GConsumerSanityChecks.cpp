@@ -87,7 +87,7 @@ int main(int argc, char **argv) {
 
              //---------------------------------------------------------------------------
              // Register pluggable optimization monitors, if requested by the user
-             // See example 12 for more monitors
+             // See example monitors for more monitors
 
              if(monitorTimings != "empty") {
                  // The times go into the stream named by the option (a CSV file and a plot in the record

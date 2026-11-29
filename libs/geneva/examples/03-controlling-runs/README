@@ -1,0 +1,14 @@
+03-controlling-runs
+===================
+
+What happens around an optimization run: work after an evaluation, watching a
+run, several algorithms in one run, and tuning the settings of an algorithm.
+
+Read them in this order:
+
+  1. post-processing     -- serializable post-processing: each work item
+                            undergoes a sub-optimization
+  2. monitors            -- pluggable optimization monitors
+  3. algorithm-chaining  -- several algorithms in one run, each handed the best
+                            individuals of its predecessor
+  4. meta-optimizer      -- an optimization of an algorithm's own settings

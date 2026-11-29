@@ -236,7 +236,7 @@ protected:
 /******************************************************************************/
 /**
  * A genome with two labelled double groups ("loc" and "main", like the coordinates and the radii of
- * example 14) whose Gauss adaptors get different sigma bands on the OA-owned config.
+ * example cuda-worker) whose Gauss adaptors get different sigma bands on the OA-owned config.
  */
 class TwoBandGenome : public Genome::GGenomeT<TwoBandGenome> {
 public:
@@ -468,10 +468,11 @@ TEST_CASE("ea converges under EVERY step_control x sorting mode", "[ea][oa][step
          stepControl::CSA}) {
         for(sortingMode const sm :
             {sortingMode::MUPLUSNU_SINGLEEVAL, sortingMode::MUCOMMANU_SINGLEEVAL}) {
-            // 2-D sphere, pop 42 / 2 parents (the ex07 shape). A healthy controller anneals sigma and
-            // reaches ~1e-8 or better within this budget; a broken global-sigma controller lets sigma run
-            // away, after which no sample beats the early best again -- its best-ever FREEZES well above
-            // the 1e-4 bar (measured: the pre-fix stalls sit around 0.05).
+            // 2-D sphere, pop 42 / 2 parents (the shape of the example function-minimizer). A
+            // healthy controller anneals sigma and reaches ~1e-8 or better within this budget; a
+            // broken global-sigma controller lets sigma run away, after which no sample beats the
+            // early best again -- its best-ever FREEZES well above the 1e-4 bar (measured: the
+            // pre-fix stalls sit around 0.05).
             //
             // Best-of-5 seed guard (early-out): most combinations converge to ~1e-19 on EVERY run, but the
             // two PLUS-selection per-parameter self-adaptive modes have a convergence tail above 1e-4 on

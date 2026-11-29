@@ -1,6 +1,6 @@
 """Parallelization-consumer checks (ReleaseTestplan.md: "Parallelization consumers").
 
-Runs a simple optimization under each consumer via example 01
+Runs a simple optimization under each consumer via the example simple-optimizer
 (GSimpleOptimizer). The consumer is selected with ``-c``:
   stc   -> GStdThreadConsumerT (multithreaded; the local default)
   beast -> GWebsocketConsumerT
@@ -9,7 +9,7 @@ local one), so there is no serial check either. The StdThread consumer's thread
 count is taken from the JSON config, not a CLI flag, so the threaded check
 simply runs the stc consumer to completion.
 
-The MPI consumer is exercised via example 15 (GMPIConsumer), launched with
+The MPI consumer is exercised via the example mpi-consumer (GMPIConsumer), launched with
 ``mpirun`` (rank 0 = server/broker, ranks 1..n = clients) to completion. The
 websocket split remains a structured stub (needs server+client orchestration on
 a localhost port).
@@ -22,16 +22,16 @@ import time
 from ..model import CheckResult, Tier
 from ..runner import GUEST_BUILD, JobContext
 
-# Example 01 is the canonical simple optimizer; built under libs/geneva/examples
+# The example simple-optimizer is the canonical simple optimizer; built under libs/geneva/examples
 # (post-Lager-A per-library layout). It writes/reads ./config/GOptimizer.json relative
 # to the CWD, so run it from its own build directory where config/ is installed.
-_EX01_DIR = "libs/geneva/examples/01_GSimpleOptimizer"
-_EX01 = "./GSimpleOptimizer"
+_SIMPLE_DIR = "libs/geneva/examples/01-getting-started/simple-optimizer"
+_SIMPLE = "./GSimpleOptimizer"
 
-# Example 15 drives the GMPIConsumerT directly via mpirun (rank 0 = server,
+# The example mpi-consumer drives the GMPIConsumerT directly via mpirun (rank 0 = server,
 # ranks 1..n = clients); it reads ./config/*.json relative to its build dir.
-_EX16_DIR = "libs/geneva/examples/15_GMPIConsumer"
-_EX16 = "./GMPIConsumer"
+_MPI_DIR = "libs/geneva/examples/04-mpi/mpi-consumer"
+_MPI = "./GMPIConsumer"
 
 
 def threaded(ctx: JobContext) -> list[CheckResult]:
@@ -43,7 +43,7 @@ def threaded(ctx: JobContext) -> list[CheckResult]:
         return [ctx.skipped("consumer/threaded", tier, "skipped")]
     started = time.monotonic()
     res = ctx.exec_in_guest(
-        ["bash", "-lc", f"cd {GUEST_BUILD}/{_EX01_DIR} && {_EX01} -c stc"],
+        ["bash", "-lc", f"cd {GUEST_BUILD}/{_SIMPLE_DIR} && {_SIMPLE} -c stc"],
         workdir=GUEST_BUILD, timeout=900,
     )
     return [ctx.record("consumer/threaded", tier, res, started=started)]
@@ -66,7 +66,7 @@ def websocket(ctx: JobContext) -> CheckResult:
 
 
 def mpi(ctx: JobContext) -> CheckResult:
-    """GMPIConsumerT via example 15, launched with mpirun (only when MPI built).
+    """GMPIConsumerT via the example mpi-consumer, launched with mpirun (only when MPI built).
 
     Runs one MPI process group to completion: rank 0 is the server/broker, the
     other ranks are clients. ``-np 3`` => 1 server + 2 clients. Flags needed in
@@ -79,7 +79,7 @@ def mpi(ctx: JobContext) -> CheckResult:
     if not ctx.should_run(tier):
         return ctx.skipped("consumer/mpi", tier, "LONG tier skipped in --quick")
     started = time.monotonic()
-    cmd = (f"cd {GUEST_BUILD}/{_EX16_DIR} && "
-           f"mpirun --allow-run-as-root --oversubscribe -np 3 {_EX16}")
+    cmd = (f"cd {GUEST_BUILD}/{_MPI_DIR} && "
+           f"mpirun --allow-run-as-root --oversubscribe -np 3 {_MPI}")
     res = ctx.exec_in_guest(["bash", "-lc", cmd], workdir=GUEST_BUILD, timeout=900)
     return ctx.record("consumer/mpi", tier, res, started=started)
