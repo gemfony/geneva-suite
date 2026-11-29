@@ -111,7 +111,7 @@ std::string readFile(const std::string &path) {
  */
 bool endsWith(const std::string &s, const char *suffix) {
     const std::string suf(suffix);
-    return s.size() >= suf.size() && s.compare(s.size() - suf.size(), suf.size(), suf) == 0;
+    return s.size() >= suf.size() && s.ends_with(suf);
 }
 
 } // namespace
@@ -144,18 +144,29 @@ struct GCUDABackend<scalar_type>::Impl {
     const void *last_pconst = nullptr;
     std::size_t last_pconst_sz = 0;
 
+    Impl() = default;
+    // The device resources are released once, by the one owner
+    Impl(const Impl &) = delete;
+    Impl(Impl &&) = delete;
+    Impl &operator=(const Impl &) = delete;
+    Impl &operator=(Impl &&) = delete;
+
     ~Impl() {
         if(context) {
             const GCUDADriver &drv = cudaDriver(); // loaded already, or there would be no context
             drv.ctxPushCurrent(context);
-            if(d_params)
+            if(d_params) {
                 drv.memFree(d_params);
-            if(d_pconst)
+            }
+            if(d_pconst) {
                 drv.memFree(d_pconst);
-            if(d_results)
+            }
+            if(d_results) {
                 drv.memFree(d_results);
-            if(module)
+            }
+            if(module) {
                 drv.moduleUnload(module);
+            }
             CUcontext popped = nullptr;
             drv.ctxPopCurrent(&popped);
             drv.devicePrimaryCtxRelease(device);
@@ -207,6 +218,7 @@ GCUDABackend<scalar_type>::~GCUDABackend() = default;
  * @return The string "cuda"
  */
 template <typename scalar_type>
+// NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another backend may build its name, which a view would leave dangling
 std::string GCUDABackend<scalar_type>::name() const {
     return "cuda";
 }
@@ -284,19 +296,19 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
         );
         const char *const opts[] = {arch.c_str(), "--std=c++17"};
         const nvrtcResult cr = nvrtcCompileProgram(prog, 2, opts);
-        std::size_t logSize = 0;
-        nvrtcGetProgramLogSize(prog, &logSize);
-        std::string log(logSize, '\0');
-        if(logSize > 1) {
+        std::size_t log_size = 0;
+        nvrtcGetProgramLogSize(prog, &log_size);
+        std::string log(log_size, '\0');
+        if(log_size > 1) {
             nvrtcGetProgramLog(prog, log.data());
         }
         if(cr != NVRTC_SUCCESS) {
             nvrtcDestroyProgram(&prog);
             nvrtcCheck(cr, "nvrtcCompileProgram", log);
         }
-        std::size_t ptxSize = 0;
-        nvrtcCheck(nvrtcGetPTXSize(prog, &ptxSize), "nvrtcGetPTXSize");
-        ptx.resize(ptxSize);
+        std::size_t ptx_size = 0;
+        nvrtcCheck(nvrtcGetPTXSize(prog, &ptx_size), "nvrtcGetPTXSize");
+        ptx.resize(ptx_size);
         nvrtcCheck(nvrtcGetPTX(prog, ptx.data()), "nvrtcGetPTX");
         nvrtcDestroyProgram(&prog);
         cuCheck(drv.moduleLoadData(&p_->module, ptx.c_str()), "cuModuleLoadData(nvrtc)");
@@ -373,22 +385,22 @@ void GCUDABackend<scalar_type>::evaluate(
     // Kernel ABI: evaluate(const scalar_type* params, int n_items, int dim,
     //                      const unsigned char* pconst, int pconst_size, scalar_type* results,
     //                      int threads_per_item)
-    int pconstSizeArg = static_cast<int>(pconst_size);
+    int pconst_size_arg = static_cast<int>(pconst_size);
     void *args[] = {
         &p_->d_params,
         &n_items,
         &dim,
         &p_->d_pconst,
-        &pconstSizeArg,
+        &pconst_size_arg,
         &p_->d_results,
         &threads_per_item
     };
 
     // Total threads = n_items * threads_per_item (one per (item, work-unit)).
     const unsigned int bx = p_->spec.launch.block_x > 0 ? p_->spec.launch.block_x : 256;
-    const unsigned long long totalThreads = static_cast<unsigned long long>(n_items) *
-                                            static_cast<unsigned long long>(threads_per_item);
-    const auto gx = static_cast<unsigned int>((totalThreads + bx - 1) / bx);
+    const unsigned long long total_threads = static_cast<unsigned long long>(n_items) *
+                                             static_cast<unsigned long long>(threads_per_item);
+    const auto gx = static_cast<unsigned int>((total_threads + bx - 1) / bx);
 
     cuCheck(
         drv.launchKernel(p_->kernel, gx, 1, 1, bx, 1, 1, 0, nullptr, args, nullptr),

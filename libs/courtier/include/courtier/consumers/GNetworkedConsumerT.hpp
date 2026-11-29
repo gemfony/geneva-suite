@@ -59,7 +59,7 @@
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GCommandContainerT.hpp"  // the RESULT frame checkin() consumes
 #include "courtier/GCourtierEnums.hpp"      // CORRELATION_ID_TYPE, dispatchState
-#include "courtier/GProcessable.hpp"        // detail::lineageSalt (the foreign-return check)
+#include "courtier/GProcessable.hpp"        // Detail::lineageSalt (the foreign-return check)
 #include "courtier/GServerSessionLogic.hpp" // GWakeFn, GCheckoutResult
 #include "courtier/GWireProtocolT.hpp"      // the library seam that interprets a return
 #include "courtier/consumers/GNetworkedTimeoutConfig.hpp" // the user's two time limits
@@ -120,7 +120,7 @@ namespace Gem::Courtier {
 template <typename processable_type>
 class GNetworkedConsumerT : public GBaseConsumerT<processable_type> {
 public:
-    using item_ptr = typename GBaseConsumerT<processable_type>::item_ptr;
+    using item_ptr = GBaseConsumerT<processable_type>::item_ptr;
     using clock = std::chrono::steady_clock;
 
     GNetworkedConsumerT() = default;
@@ -275,8 +275,7 @@ public:
      *  the consumer can tell (connectedClients()), and the counters above -- requeued items,
      *  dropped, foreign and dropped late returns, empty checkouts
      *  @return The figures, by name */
-    [[nodiscard]] typename GBaseConsumerT<processable_type>::figures_type
-    endOfRunFigures() const override {
+    [[nodiscard]] GBaseConsumerT<processable_type>::figures_type endOfRunFigures() const override {
         typename GBaseConsumerT<processable_type>::figures_type figures;
         if(const std::optional<std::size_t> clients = this->connectedClients()) {
             figures.emplace_back("clients_connected", *clients);
@@ -432,7 +431,7 @@ protected:
             return;
         }
         const Gem::Courtier::CORRELATION_ID_TYPE id = frame.outcome().correlation_id;
-        auto it = batches_.find(decodeBatch(id));
+        const auto it = batches_.find(decodeBatch(id));
         if(it == batches_.end()) {
             // Batch no longer active: a late arrival from a timed-out/finished batch. Instead of
             // dropping it silently, park it in the bounded late-return buffer for a later
@@ -500,7 +499,7 @@ protected:
      *  @param frame A returned frame
      *  @return true if this process handed its item out */
     [[nodiscard]] static bool handedOutHere(const GCommandContainerT<processable_type> &frame) {
-        return frame.outcome().submission_uuid[0] == Gem::Courtier::detail::lineageSalt();
+        return frame.outcome().submission_uuid[0] == Gem::Courtier::Detail::lineageSalt();
     }
 
     /***************************************************************************/
@@ -534,7 +533,7 @@ protected:
         bool requeued = false;
         {
             std::scoped_lock const lk(mtx_);
-            auto it = batches_.find(decodeBatch(id));
+            const auto it = batches_.find(decodeBatch(id));
             requeued =
                 it != batches_.end() && requeueSlot_locked(it->second, decodeSlot(id), checkout);
         }
@@ -558,7 +557,7 @@ protected:
         const std::string &what
     ) {
         std::scoped_lock const lk(mtx_);
-        auto it = batches_.find(decodeBatch(id));
+        const auto it = batches_.find(decodeBatch(id));
         if(it == batches_.end()) {
             return;
         }
@@ -601,7 +600,7 @@ protected:
      *
      * @param items The round's work items, BORROWED (not owned) for the duration of the call; results are written back into their slots in place
      */
-    // NOLINTNEXTLINE(readability-function-size) -- one coherent batch dispatch lifecycle (register under lock, wait with the user's limits, then deregister + retain late-return originals) sharing the same locked BatchState across phases; splitting would fragment the locking discipline the comments document
+    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent batch dispatch lifecycle (register under lock, wait with the user's limits, then deregister + retain late-return originals) sharing the same locked BatchState across phases; splitting would fragment the locking discipline the comments document
     void dispatch_(std::span<item_ptr> items) override {
         const std::size_t n = items.size();
         if(n == 0) {
@@ -1100,15 +1099,15 @@ private:
      *  @throws gem_exception if @p ms is negative or too large */
     static std::chrono::milliseconds checkedLimit_(const char *key, std::int64_t ms) {
         // Half the clock's range: a deadline (a time point plus the limit) must not overflow.
-        constexpr auto max_ms =
+        constexpr auto MAX_MS =
             std::chrono::duration_cast<std::chrono::milliseconds>(clock::duration::max()).count() /
             2;
-        if(ms < 0 || ms > max_ms) {
+        if(ms < 0 || ms > MAX_MS) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
                 << "The value " << ms << " of \"" << key << "\" is not a time limit: it must be"
                 << '\n'
-                << "0 (no limit) or a positive number of milliseconds up to " << max_ms << "."
+                << "0 (no limit) or a positive number of milliseconds up to " << MAX_MS << "."
                 << '\n'
             );
         }

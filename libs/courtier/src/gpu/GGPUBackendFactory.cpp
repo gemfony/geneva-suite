@@ -56,6 +56,7 @@ namespace Gem::Courtier::GPU {
  * @return true if the backend was compiled into this build, otherwise false
  */
 bool backendAvailable(BackendKind kind) {
+    // NOLINTNEXTLINE(readability-trivial-switch): a backend added to BackendKind is reported here by -Wswitch
     switch(kind) {
     case BackendKind::CUDA:
 #ifdef GPUGEN_HAVE_CUDA
@@ -81,6 +82,7 @@ bool backendAvailable(BackendKind kind) {
  */
 template <typename scalar_type>
 std::unique_ptr<GGPUDeviceBackendI<scalar_type>> makeBackend(BackendKind kind) {
+    // NOLINTNEXTLINE(readability-trivial-switch): a backend added to BackendKind is reported here by -Wswitch
     switch(kind) {
     case BackendKind::CUDA:
 #ifdef GPUGEN_HAVE_CUDA

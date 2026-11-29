@@ -60,8 +60,8 @@ namespace Gem::Courtier::Consumers {
 
 namespace {
 
-using error_code = boost::system::error_code;
-namespace mqtt = boost::mqtt5;
+using boost::system::error_code;
+namespace Mqtt = boost::mqtt5;
 
 /// The first byte of every payload on a connection's topics
 constexpr char DATA = 0;  ///< A message of the role follows
@@ -141,7 +141,7 @@ public:
     }
 
     /** @brief The broker has answered the CONNECT */
-    void at_connack(mqtt::reason_code code, bool, const mqtt::connack_props &) {
+    void at_connack(Mqtt::reason_code code, bool, const Mqtt::connack_props &) {
         if(code) {
             broken_("the broker refused the connection: " + code.message(), false);
         }
@@ -149,7 +149,7 @@ public:
     }
 
     /** @brief The broker has ended the connection */
-    void at_disconnect(mqtt::reason_code code, const mqtt::disconnect_props &) {
+    void at_disconnect(Mqtt::reason_code code, const Mqtt::disconnect_props &) {
         broken_("the broker ended the connection: " + code.message(), false);
     }
 
@@ -173,7 +173,7 @@ private:
 /// it: an encrypted connection would put a TLS stream here (and a TLS context in place of
 /// std::monostate below, with its settings in GMqttOptions).
 using stream_type = boost::asio::ip::tcp::socket;
-using client_type = mqtt::mqtt_client<stream_type, std::monostate, GLinkWatch>;
+using client_type = Mqtt::mqtt_client<stream_type, std::monostate, GLinkWatch>;
 
 /** @brief An MQTT client with its broker, keep-alive and largest packet set (before it runs)
  *  @param client The client @param options Broker and keep-alive */
@@ -185,20 +185,20 @@ void configure(client_type &client, const GMqttOptions &options) {
                 std::numeric_limits<std::uint16_t>::max()
             ))
         )
-        .connect_property(mqtt::prop::maximum_packet_size, MQTT_MAX_PACKET);
+        .connect_property(Mqtt::prop::maximum_packet_size, MQTT_MAX_PACKET);
 }
 
 /** @brief @param topic A topic @return One subscription to it, QoS 0 */
-std::vector<mqtt::subscribe_topic> subscription(std::string topic) {
-    return {mqtt::subscribe_topic{
-        std::move(topic),
-        mqtt::subscribe_options{.max_qos = mqtt::qos_e::at_most_once}
+std::vector<Mqtt::subscribe_topic> subscription(std::string topic) {
+    return {Mqtt::subscribe_topic{
+        .topic_filter = std::move(topic),
+        .sub_opts = Mqtt::subscribe_options{.max_qos = Mqtt::qos_e::at_most_once}
     }};
 }
 
 /** @brief @param ec The outcome of a subscription or an unsubscription @param codes Its reason
  *  codes @return Why it failed; empty if it did not */
-std::string subscriptionError(const error_code &ec, const std::vector<mqtt::reason_code> &codes) {
+std::string subscriptionError(const error_code &ec, const std::vector<Mqtt::reason_code> &codes) {
     if(ec) {
         return ec.message();
     }
@@ -313,14 +313,14 @@ GMqttPeer::~GMqttPeer() = default;
  * @param ready Who is told that the end is ready, or why it is not
  */
 void GMqttPeer::begin_(ready_type ready) {
-    boost::asio::post(io_, [self = this->shared_from_this(), ready = std::move(ready)]() mutable {
+    boost::asio::post(io_, [self = this->shared_from_this(), ready = std::move(ready)] mutable {
         self->on_ready_ = std::move(ready);
         const std::weak_ptr<GMqttPeer> weak = self;
         self->link_ = std::make_unique<GLink>(
             self->io_,
             GLinkWatch{[weak, io = self->io_](std::string what, bool silent) {
                 boost::asio::post(io, [weak, what = std::move(what), silent] {
-                    if(auto peer = weak.lock()) {
+                    if(const auto peer = weak.lock()) {
                         peer->linkBroken_(what, silent);
                     }
                 });
@@ -328,16 +328,20 @@ void GMqttPeer::begin_(ready_type ready) {
         );
         auto &client = self->link_->client;
         configure(client, self->options_);
-        client.will(mqtt::will(self->out_topic_, std::string(1, GONE)));
+        client.will(Mqtt::will(self->out_topic_, std::string(1, GONE)));
         client.async_run([self](error_code ec) {
             self->linkBroken_("the MQTT client stopped: " + ec.message(), false);
         });
         self->armLimit_();
         client.async_subscribe(
             subscription(self->in_topic_),
-            mqtt::subscribe_props{},
-            [weak](error_code ec, std::vector<mqtt::reason_code> codes, mqtt::suback_props) {
-                if(auto peer = weak.lock()) {
+            Mqtt::subscribe_props{},
+            [weak](
+                error_code ec,
+                const std::vector<Mqtt::reason_code> &codes,
+                const Mqtt::suback_props &
+            ) {
+                if(const auto peer = weak.lock()) {
                     peer->subscribed_(subscriptionError(ec, codes));
                 }
             }
@@ -379,7 +383,7 @@ void GMqttPeer::subscribed_(const std::string &error) {
     // The other end accepts MQTT_MAX_PACKET, the broker what its CONNACK named
     const std::size_t packet_max = std::min<std::size_t>(
         MQTT_MAX_PACKET,
-        link_->client.connack_property(mqtt::prop::maximum_packet_size).value_or(MQTT_MAX_PACKET)
+        link_->client.connack_property(Mqtt::prop::maximum_packet_size).value_or(MQTT_MAX_PACKET)
     );
     const std::size_t overhead = PUBLISH_OVERHEAD + out_topic_.size();
     max_message_bytes_ = packet_max > overhead ? packet_max - overhead : 0;
@@ -388,11 +392,11 @@ void GMqttPeer::subscribed_(const std::string &error) {
         this->becomeReady_();
         return;
     }
-    link_->client.async_publish<mqtt::qos_e::at_most_once>(
+    link_->client.async_publish<Mqtt::qos_e::at_most_once>(
         options_.topic + "/join",
         id_,
-        mqtt::retain_e::no,
-        mqtt::publish_props{},
+        Mqtt::retain_e::no,
+        Mqtt::publish_props{},
         [self = this->shared_from_this()](error_code ec) {
             if(self->is_ready_ || self->finished_) {
                 return;
@@ -510,11 +514,11 @@ void GMqttPeer::limitExpired_() {
 void GMqttPeer::read_() {
     link_->client.async_receive([weak = this->weak_from_this()](
                                     error_code ec,
-                                    std::string,
+                                    const std::string &,
                                     std::string payload,
-                                    mqtt::publish_props
+                                    const Mqtt::publish_props &
                                 ) {
-        if(auto self = weak.lock()) {
+        if(const auto self = weak.lock()) {
             self->readDone_(ec ? ec.message() : std::string{}, payload);
         }
     });
@@ -558,7 +562,7 @@ void GMqttPeer::readDone_(const std::string &error, std::string &payload) {
         else if(opened_) {
             boost::asio::post(
                 handler_strand_,
-                [self = this->shared_from_this(), message = std::move(payload)]() mutable {
+                [self = this->shared_from_this(), message = std::move(payload)] mutable {
                     self->deliver_(message);
                 }
             );
@@ -626,14 +630,14 @@ void GMqttPeer::started_() {
         return;
     }
     opened_ = true;
-    auto self = this->shared_from_this();
+    const auto self = this->shared_from_this();
     boost::asio::post(handler_strand_, [self] {
         if(self->handlers_.onOpen) {
             self->handlers_.onOpen();
         }
     });
     for(auto &message : waiting_) {
-        boost::asio::post(handler_strand_, [self, message = std::move(message)]() mutable {
+        boost::asio::post(handler_strand_, [self, message = std::move(message)] mutable {
             self->deliver_(message);
         });
     }
@@ -660,30 +664,27 @@ void GMqttPeer::send(GMessage message) {
     if(close_requested_.load()) {
         return;
     }
-    boost::asio::post(
-        io_,
-        [self = this->shared_from_this(), message = std::move(message)]() mutable {
-            if(self->closing_ || self->finished_ || not self->opened_ || not message) {
-                return;
-            }
-            if(message->size() > self->max_message_bytes_) {
-                self->finish_(
-                    GPeerEnd::FAILED,
-                    GPeerClose::NORMAL,
-                    std::format(
-                        "a message of {} bytes was not sent: a packet the broker and the other "
-                        "end accept carries at most {} bytes",
-                        message->size(),
-                        self->max_message_bytes_
-                    ),
-                    GLetGo::CANCEL
-                );
-                return;
-            }
-            self->send_queue_.push_back(std::move(message));
-            self->pump_();
+    boost::asio::post(io_, [self = this->shared_from_this(), message = std::move(message)] mutable {
+        if(self->closing_ || self->finished_ || not self->opened_ || not message) {
+            return;
         }
-    );
+        if(message->size() > self->max_message_bytes_) {
+            self->finish_(
+                GPeerEnd::FAILED,
+                GPeerClose::NORMAL,
+                std::format(
+                    "a message of {} bytes was not sent: a packet the broker and the other "
+                    "end accept carries at most {} bytes",
+                    message->size(),
+                    self->max_message_bytes_
+                ),
+                GLetGo::CANCEL
+            );
+            return;
+        }
+        self->send_queue_.push_back(std::move(message));
+        self->pump_();
+    });
 }
 
 /******************************************************************************/
@@ -706,11 +707,11 @@ void GMqttPeer::pump_() {
     payload.reserve(message->size() + 1);
     payload.push_back(DATA);
     payload.append(*message);
-    link_->client.async_publish<mqtt::qos_e::at_most_once>(
+    link_->client.async_publish<Mqtt::qos_e::at_most_once>(
         out_topic_,
         std::move(payload),
-        mqtt::retain_e::no,
-        mqtt::publish_props{},
+        Mqtt::retain_e::no,
+        Mqtt::publish_props{},
         [self = this->shared_from_this()](error_code ec) {
             self->published_(ec ? ec.message() : std::string{});
         }
@@ -777,13 +778,13 @@ void GMqttPeer::beginClose_(GPeerClose how) {
  */
 void GMqttPeer::sendClose_() {
     publishing_ = true;
-    auto self = this->shared_from_this();
+    const auto self = this->shared_from_this();
     std::string payload{CLOSE, static_cast<char>(close_how_)};
-    link_->client.async_publish<mqtt::qos_e::at_most_once>(
+    link_->client.async_publish<Mqtt::qos_e::at_most_once>(
         out_topic_,
         std::move(payload),
-        mqtt::retain_e::no,
-        mqtt::publish_props{},
+        Mqtt::retain_e::no,
+        Mqtt::publish_props{},
         [self](error_code ec) {
             self->publishing_ = false;
             self->close_sent_ = not ec;
@@ -799,8 +800,12 @@ void GMqttPeer::sendClose_() {
     );
     link_->client.async_unsubscribe(
         in_topic_,
-        mqtt::unsubscribe_props{},
-        [self](error_code ec, std::vector<mqtt::reason_code> codes, mqtt::unsuback_props) {
+        Mqtt::unsubscribe_props{},
+        [self](
+            error_code ec,
+            const std::vector<Mqtt::reason_code> &codes,
+            const Mqtt::unsuback_props &
+        ) {
             const std::string error = subscriptionError(ec, codes);
             if(error.empty()) {
                 self->finish_(
@@ -938,21 +943,21 @@ void GMqttPeer::letGo_(GLetGo let_go) {
     switch(let_go) {
     case GLetGo::DISCONNECT:
         client.async_disconnect(
-            mqtt::disconnect_rc_e::normal_disconnection,
-            mqtt::disconnect_props{},
+            Mqtt::disconnect_rc_e::normal_disconnection,
+            Mqtt::disconnect_props{},
             [](error_code) { /* nothing */ }
         );
         break;
     case GLetGo::CLOSE_FIRST:
-        client.async_publish<mqtt::qos_e::at_most_once>(
+        client.async_publish<Mqtt::qos_e::at_most_once>(
             out_topic_,
             std::string{CLOSE, static_cast<char>(GPeerClose::NORMAL)},
-            mqtt::retain_e::no,
-            mqtt::publish_props{},
+            Mqtt::retain_e::no,
+            Mqtt::publish_props{},
             [self = this->shared_from_this()](error_code) {
                 self->link_->client.async_disconnect(
-                    mqtt::disconnect_rc_e::normal_disconnection,
-                    mqtt::disconnect_props{},
+                    Mqtt::disconnect_rc_e::normal_disconnection,
+                    Mqtt::disconnect_props{},
                     [](error_code) { /* nothing */ }
                 );
             }
@@ -1114,9 +1119,12 @@ void GMqttListener::connect_() {
     client.async_run([](error_code) { /* the watch tells what ended it */ });
     client.async_subscribe(
         subscription(options_.topic + "/join"),
-        mqtt::subscribe_props{},
-        [this,
-         generation](error_code ec, std::vector<mqtt::reason_code> codes, mqtt::suback_props) {
+        Mqtt::subscribe_props{},
+        [this, generation](
+            error_code ec,
+            const std::vector<Mqtt::reason_code> &codes,
+            const Mqtt::suback_props &
+        ) {
             if(generation != joins_->generation) {
                 return;
             }
@@ -1189,9 +1197,9 @@ void GMqttListener::joinsBroken_(std::uint64_t generation, const std::string &wh
 void GMqttListener::receiveJoin_() {
     joins_->client->async_receive([this, generation = joins_->generation](
                                       error_code ec,
-                                      std::string,
+                                      const std::string &,
                                       std::string payload,
-                                      mqtt::publish_props
+                                      const Mqtt::publish_props &
                                   ) {
         if(ec || generation != joins_->generation) {
             return; // the client has stopped, or a newer one reads
@@ -1223,7 +1231,7 @@ void GMqttListener::joined_(std::string id) {
     if(not inserted) {
         return; // this connection has joined before
     }
-    auto peer = std::make_shared<GMqttPeer>(
+    const auto peer = std::make_shared<GMqttPeer>(
         options_,
         std::move(id),
         GMqttPeer::GSide::SERVER,
@@ -1284,7 +1292,7 @@ void GMqttListener::stop() {
     if(not running_.load() || stopped_.exchange(true)) {
         return;
     }
-    auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
+    const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     boost::asio::post(strand_, [this, done] {
         joins_->client->cancel(); // it has no will: the broker forgets it
         joins_->retry.cancel();
@@ -1334,7 +1342,7 @@ void GMqttListener::letClientsGo_() {
         joins_->retry.cancel();
     }
     for(const auto &known : ends_) {
-        if(auto end = known.second.lock()) {
+        if(const auto end = known.second.lock()) {
             end->drop_();
         }
     }
@@ -1389,6 +1397,7 @@ GMqttConnector::GMqttConnector(GMqttOptions options)
 
 /******************************************************************************/
 /** Gives up an attempt in progress. */
+// NOLINTNEXTLINE(bugprone-exception-escape): only an allocation in asio's dispatch can throw; the program then ends
 GMqttConnector::~GMqttConnector() {
     this->cancel();
 }
@@ -1403,8 +1412,9 @@ GMqttConnector::~GMqttConnector() {
  */
 void GMqttConnector::connect(boost::asio::any_io_executor executor, done_type done) {
     this->cancel(); // an attempt that is still in progress is given up
-    auto end = std::make_shared<GMqttPeer>(options_, newId(), GMqttPeer::GSide::CLIENT, executor);
-    auto attempt = std::make_shared<GAttempt>(GAttempt{.done = std::move(done), .end = end});
+    const auto end =
+        std::make_shared<GMqttPeer>(options_, newId(), GMqttPeer::GSide::CLIENT, executor);
+    const auto attempt = std::make_shared<GAttempt>(GAttempt{.done = std::move(done), .end = end});
     attempt_ = attempt;
     end->begin_([attempt,
                  where =
@@ -1435,10 +1445,10 @@ void GMqttConnector::connect(boost::asio::any_io_executor executor, done_type do
 /** Gives up the attempt in progress, if there is one: its end is dropped, its callback is not
  *  called. */
 void GMqttConnector::cancel() {
-    if(auto attempt = attempt_.lock()) {
+    if(const auto attempt = attempt_.lock()) {
         attempt->cancelled = true;
         attempt->done = nullptr;
-        if(auto end = attempt->end.lock()) {
+        if(const auto end = attempt->end.lock()) {
             end->drop_();
         }
     }

@@ -34,6 +34,7 @@
 
 // Standard headers go here
 #include <chrono>
+#include <format>
 #include <string>
 #include <string_view>
 
@@ -69,17 +70,17 @@ namespace Gem::Courtier {
  * @tparam processable_type The payload type of the command container
  * @param container The frame to serialize
  * @param ctx The wire context to engage for the duration (may be nullptr for "no context")
- * @param serMode The serialization format to use
+ * @param ser_mode The serialization format to use
  * @return The serialized representation of the frame
  */
 template <typename processable_type>
 std::string wireEncode(
     const GCommandContainerT<processable_type> &container,
     const GWireSerializationContext *ctx,
-    Gem::Common::serializationMode serMode
+    Gem::Common::serializationMode ser_mode
 ) {
     GWireSerializationScope const scope(ctx);
-    return container_to_string(container, serMode);
+    return container_to_string(container, ser_mode);
 }
 
 /******************************************************************************/
@@ -90,17 +91,17 @@ std::string wireEncode(
  * @param descr The serialized representation to load from
  * @param container The frame to fill (reset before loading)
  * @param ctx The wire context to engage for the duration (may be nullptr for "no context")
- * @param serMode The serialization format the string was produced with
+ * @param ser_mode The serialization format the string was produced with
  */
 template <typename processable_type>
 void wireDecode(
     std::string_view descr,
     GCommandContainerT<processable_type> &container,
     const GWireSerializationContext *ctx,
-    Gem::Common::serializationMode serMode
+    Gem::Common::serializationMode ser_mode
 ) {
     GWireSerializationScope const scope(ctx);
-    container_from_string(descr, container, serMode);
+    container_from_string(descr, container, ser_mode);
 }
 
 /******************************************************************************/
@@ -111,17 +112,17 @@ void wireDecode(
  * @param payload The payload part of the message
  * @param container The frame whose head has been read
  * @param ctx The wire context to engage for the duration (may be nullptr for "no context")
- * @param serMode The serialization format the message was produced with
+ * @param ser_mode The serialization format the message was produced with
  */
 template <typename processable_type>
 void wireDecodePayload(
     std::string_view payload,
     GCommandContainerT<processable_type> &container,
     const GWireSerializationContext *ctx,
-    Gem::Common::serializationMode serMode
+    Gem::Common::serializationMode ser_mode
 ) {
     GWireSerializationScope const scope(ctx);
-    framePayloadFromString(payload, container, serMode);
+    framePayloadFromString(payload, container, ser_mode);
 }
 
 /******************************************************************************/
@@ -168,24 +169,33 @@ std::string helloMismatch(
     std::string_view other = "server",
     std::string_view own = "client"
 ) {
-    const std::string them{other};
-    const std::string us{own};
     const std::string_view own_commit = Gem::Common::gemCommit();
     if(hello.build() != own_commit) {
         const std::string other_release =
             hello.release().empty() ? std::string("(release not named)") : hello.release();
-        return "The " + them + " was built from another commit: the " + them + " is Geneva " +
-               other_release + " of commit " + hello.build() + ", this " + us + " is Geneva " +
-               GEM_VERSION_STRING + " of commit " + std::string(own_commit) +
-               ". Server and client must be built from the same commit.";
+        return std::format(
+            "The {0} was built from another commit: the {0} is Geneva {1} of commit {2}, this {3} "
+            "is Geneva {4} of commit {5}. Server and client must be built from the same commit.",
+            other,
+            other_release,
+            hello.build(),
+            own,
+            GEM_VERSION_STRING,
+            own_commit
+        );
     }
     const std::string_view own_program = Gem::Common::programIdentity();
     if(own_program.empty() || hello.program().empty() || hello.program() == own_program) {
         return {};
     }
-    return "The " + them + " runs another program: the " + them + "'s program is " +
-           hello.program() + ", this " + us + "'s is " + std::string(own_program) +
-           ". Server and client must run the same build of the same program.";
+    return std::format(
+        "The {0} runs another program: the {0}'s program is {1}, this {2}'s is {3}. Server and "
+        "client must run the same build of the same program.",
+        other,
+        hello.program(),
+        own,
+        own_program
+    );
 }
 
 /******************************************************************************/

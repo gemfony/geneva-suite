@@ -58,7 +58,7 @@
 namespace Gem::Courtier {
 
 /******************************************************************************/
-namespace detail {
+namespace Detail {
 
 /** @brief The random salt of this process: the first half of every lineage id minted in it.
  *  One instance per process (defined in the courtier library, not in the header, so that a
@@ -73,7 +73,7 @@ namespace detail {
  * work-item construction.
  * @return A fresh, process-unique 128-bit lineage id
  */
-inline SUBMISSION_UUID_TYPE mint_submission_uuid() {
+inline SUBMISSION_UUID_TYPE mintSubmissionUuid() {
     static std::atomic<std::uint64_t> counter{0};
     return SUBMISSION_UUID_TYPE{lineageSalt(), counter.fetch_add(1, std::memory_order_relaxed)};
 }
@@ -90,11 +90,11 @@ inline SUBMISSION_UUID_TYPE mint_submission_uuid() {
  * The asymmetry is intentional and is pinned by the [proc][id] unit tests.
  */
 struct LineageId {
-    SUBMISSION_UUID_TYPE value = mint_submission_uuid();
+    SUBMISSION_UUID_TYPE value = mintSubmissionUuid();
 
     LineageId() = default;
     LineageId(const LineageId & /* cp */)
-      : value(mint_submission_uuid()) { /* a copy is a new item */
+      : value(mintSubmissionUuid()) { /* a copy is a new item */
     }
     LineageId(LineageId &&) noexcept = default;
     // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- deliberate: assignment keeps our own lineage (see block comment above)
@@ -162,7 +162,7 @@ struct SubmissionMarks {
     ~SubmissionMarks() = default;
 };
 
-} // namespace detail
+} // namespace Detail
 
 template <typename processable_type>
 class GBaseConsumerT;
@@ -172,6 +172,7 @@ class GBaseConsumerT;
 // non-generic lifecycle base so both the courtier transports (which catch it around a process() call) and
 // any processable (a GProcessingContainerT or another class that derives GTypedProcessableT)
 // throw and catch the SAME type.
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class g_processing_exception : public Gem::Common::gem_exception {
     using Gem::Common::gem_exception::gem_exception;
 };
@@ -219,7 +220,7 @@ class GProcessable {
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
         using Gem::Common::archive_named;
         // The stable lineage id travels by value (its two 64-bit halves) so a wire / checkpoint round-trip
-        // PRESERVES it -- see detail::LineageId for why this preserves while clone() mints fresh.
+        // PRESERVES it -- see Detail::LineageId for why this preserves while clone() mints fresh.
         archive_named(ar, "submission_uuid_hi", submission_uuid_.value[0]);
         archive_named(ar, "submission_uuid_lo", submission_uuid_.value[1]);
         archive_named(ar, "correlation_id_", correlation_id_);
@@ -518,13 +519,13 @@ public:
      */
     [[nodiscard]] GProcessingOutcome processingOutcome() const {
         return GProcessingOutcome{
-            processing_status_,
-            stored_error_descriptions_,
-            pre_processing_time_,
-            processing_time_,
-            post_processing_time_,
-            correlation_id_,
-            submission_uuid_.value
+            .status = processing_status_,
+            .error_descriptions = stored_error_descriptions_,
+            .pre_processing_time = pre_processing_time_,
+            .processing_time = processing_time_,
+            .post_processing_time = post_processing_time_,
+            .correlation_id = correlation_id_,
+            .submission_uuid = submission_uuid_.value
         };
     }
 
@@ -729,7 +730,7 @@ protected:
 
         this->funnelProcessingStep_(context, [this, &core, &post, evaluation_time] {
             Gem::Common::GStopwatch stopwatch;
-            core();
+            std::forward<core_fn_type>(core)();
 
             // The results have now been computed, so the work item is processed. Mark it PROCESSED
             // BEFORE post-processing: a post-processor refines an ALREADY-EVALUATED item and rejects
@@ -739,7 +740,7 @@ protected:
             stopwatch.restart();
             if(not this->has_errors()) {
                 processing_status_ = processingStatus::PROCESSED;
-                post();
+                std::forward<post_fn_type>(post)();
             }
 
             // Make a note of the time needed for each step
@@ -780,7 +781,7 @@ protected:
         std::ostringstream error_description_stream;
 
         try {
-            step();
+            std::forward<step_fn_type>(step)();
         }
         catch(std::exception &e) {
             // Let the audience know we had an error
@@ -904,8 +905,8 @@ protected:
     // Data -- protected so the result-bearing derived class's process()/etc. can read/write it.
 
     /// Stable, per-item lineage id (D11). A self-minting value type whose copy/assign/serialize
-    /// semantics implement "fresh on clone, kept on load, preserved on the wire" -- see detail::LineageId.
-    detail::LineageId submission_uuid_;
+    /// semantics implement "fresh on clone, kept on load, preserved on the wire" -- see Detail::LineageId.
+    Detail::LineageId submission_uuid_;
 
     CORRELATION_ID_TYPE correlation_id_ = CORRELATION_ID_TYPE();
 
@@ -919,8 +920,8 @@ protected:
 
     /// transient: belongs to one processing in this process -- set when the first half of the
     /// processing lifecycle has run, until the second half starts or the status is set from outside
-    /// the lifecycle (assignStatus_()); never copied (see detail::ProcessingBegunMark).
-    detail::ProcessingBegunMark processing_begun_;
+    /// the lifecycle (assignStatus_()); never copied (see Detail::ProcessingBegunMark).
+    Detail::ProcessingBegunMark processing_begun_;
 
     std::string
         stored_error_descriptions_; ///< Stores exceptions that may have occurred during processing
@@ -936,8 +937,8 @@ private:
     }
 
     /// transient: the marks of a failed evaluation belong to the slot of one submission; never
-    /// copied to a clone (see detail::SubmissionMarks).
-    detail::SubmissionMarks submission_marks_;
+    /// copied to a clone (see Detail::SubmissionMarks).
+    Detail::SubmissionMarks submission_marks_;
 };
 
 /******************************************************************************/

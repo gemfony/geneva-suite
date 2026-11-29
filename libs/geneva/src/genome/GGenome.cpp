@@ -1136,7 +1136,7 @@ void GGenome::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
  */
 void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
     // The non-generic processing lifecycle (status / errors / timing / routing / correlation), keeping our
-    // own stable lineage id (detail::LineageId's copy-assignment keeps the target's value), and the result
+    // own stable lineage id (Detail::LineageId's copy-assignment keeps the target's value), and the result
     // store: the typed base absorbs both.
     typed_base::absorbResultsFrom_(src);
 

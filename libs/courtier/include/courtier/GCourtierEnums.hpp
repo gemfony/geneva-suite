@@ -50,6 +50,7 @@ namespace Gem::Courtier {
 
 /******************************************************************************/
 /** @brief Indicates whether the client executes the init-, run- or finally()-function */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class run_state : Gem::Common::ENUMBASETYPE {
     INIT = 0,
     RUN = 1,
@@ -116,6 +117,7 @@ enum class GFrameKind : Gem::Common::ENUMBASETYPE {
 /**
  * Specification of the different consumer types held in the GConsumerRegistry
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class consumerType : Gem::Common::ENUMBASETYPE {
     SERIAL = 0,
     MULTITHREADED = 1,
@@ -125,6 +127,7 @@ enum class consumerType : Gem::Common::ENUMBASETYPE {
 
 /******************************************************************************/
 /** What a process does in a consumer's protocol. */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class processRole : Gem::Common::ENUMBASETYPE {
     SUBMITTER = 0, ///< Builds the consumer and submits work through it
     CLIENT = 1,    ///< Serves work
@@ -267,6 +270,7 @@ constexpr std::uint16_t DEFAULTNSTDTHREADS = 2;
  * items that have not returned (for unknown reasons, e.g. network failure)
  * and items for which an exception was thrown during processing.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class processingStatus : Gem::Common::ENUMBASETYPE {
     UNPROCESSED =
         0 // The default/initial (and post-reset) state: the item has not been selected for processing
@@ -292,6 +296,7 @@ enum class processingStatus : Gem::Common::ENUMBASETYPE {
  * which slots are awaiting a client, in flight, or done -- directly on the item, so no side queues
  * are needed.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class dispatchState : Gem::Common::ENUMBASETYPE {
     NONE = 0,      ///< Default / not part of an active networked dispatch
     PENDING = 1,   ///< Awaiting a client

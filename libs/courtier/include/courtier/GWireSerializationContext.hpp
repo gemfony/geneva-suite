@@ -172,8 +172,7 @@ class GWireSerializationScope {
 public:
     /** @brief Installs @p ctx as the active context for this thread, saving the previous one.
      *  @param ctx The context to make current (may be nullptr to install "no context"). */
-    explicit GWireSerializationScope(const GWireSerializationContext *ctx) noexcept
-      : prev_(t_current_) {
+    explicit GWireSerializationScope(const GWireSerializationContext *ctx) noexcept {
         t_current_ = ctx;
     }
     /** @brief Restores the previously-active context. */
@@ -193,7 +192,7 @@ public:
     }
 
 private:
-    const GWireSerializationContext *prev_;
+    const GWireSerializationContext *prev_ = t_current_;
     inline static thread_local const GWireSerializationContext *t_current_ = nullptr;
 };
 
@@ -216,6 +215,7 @@ private:
  * non-null; a genuine value from a checkpoint replaces the target, a wire-omitted null leaves it
  * as-is. Compose it into a localMembers_() entry via make_wire_omitted_ptr_member.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct ser_wire_omitted_ptr {
     /**
      * @brief (De)serialises the pointer, omitting it (saving null) under an active, enabled wire scope; on
@@ -264,6 +264,7 @@ struct ser_wire_omitted_ptr {
  */
 template <typename T>
 Gem::Common::member_desc<T, ser_wire_omitted_ptr, Gem::Common::load_copy_ptr, Gem::Common::cmp_skip>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 make_wire_omitted_ptr_member(const char *name, T &ref) {
     return Gem::Common::
         member_desc<T, ser_wire_omitted_ptr, Gem::Common::load_copy_ptr, Gem::Common::cmp_skip>{

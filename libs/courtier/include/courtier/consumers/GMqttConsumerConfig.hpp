@@ -66,6 +66,7 @@ struct GMqttConsumerConfig {
     /// Both: the prefix of the topics; a server and its clients use the same one, and servers on
     /// one broker use different ones
     std::string topic = GMQTTDEFAULTTOPIC;
+    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Both: the serialization of work items on the wire
     Gem::Common::serializationMode serializationMode = GCONSUMERSERIALIZATIONMODE;
     /// Server: the number of threads the sessions run on (they encode and decode the messages); 0:
@@ -90,6 +91,7 @@ struct GMqttConsumerConfig {
     /// Client: seconds it tries to reach a server again after it has lost its connection (0: for
     /// as long as it runs)
     std::size_t clientReconnectLimit = static_cast<std::size_t>(GCLIENTRECONNECTLIMIT.count());
+    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/

@@ -140,7 +140,7 @@ const boost::json::object *findObjectUnder(const boost::json::value &v, std::str
  * B0 pin for the D11 stable lineage id (GProcessable::submission_uuid_). The id is a stable, per-individual
  * identity used by the networked consumer to reunite / de-duplicate late returns; the per-dispatch
  * correlation id keeps routing. The contract is the deliberate asymmetry across the three copy paths
- * (encoded once in detail::LineageId): a copy is a NEW individual (fresh id), an assignment / load KEEPS the
+ * (encoded once in Detail::LineageId): a copy is a NEW individual (fresh id), an assignment / load KEEPS the
  * target's own id, and a serialized round-trip PRESERVES the id. A demo container (a GProcessingContainerT,
  * hence a GProcessable) exercises the base contract without pulling in geneva.
  */
@@ -190,7 +190,7 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * The marks of a failed evaluation (detail::SubmissionMarks) belong to the object they were set on --
+ * The marks of a failed evaluation (Detail::SubmissionMarks) belong to the object they were set on --
  * the slot of a batch -- like the lineage id: a copy is a new item and carries none, an assignment
  * (a load) and an absorbed return keep the target's own, and they are not serialized. A networked
  * consumer absorbs a deserialized return into the slot, so the submitter's mark must survive that.

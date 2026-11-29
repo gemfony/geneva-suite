@@ -138,6 +138,7 @@ struct GMqttOptions {
     /// The MQTT keep-alive of every broker connection of these ends (0: none). The server names
     /// it to its clients; a client's end keeps its own (see the file comment). Twice the interval
     /// (GMQTTHANDSHAKETIMEOUT without one) bounds the handshake and the close.
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::chrono::seconds keepAlive{GBEASTCONSUMERPINGINTERVAL};
 };
 

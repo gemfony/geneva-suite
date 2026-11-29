@@ -92,20 +92,20 @@ namespace Gem::Courtier::GPU {
 template <typename processable_type, typename scalar_type = double>
 class GGPUConsumerT final : public Gem::Courtier::GBaseConsumerT<processable_type> {
 public:
-    using item_ptr = typename Gem::Courtier::GBaseConsumerT<processable_type>::item_ptr;
+    using item_ptr = Gem::Courtier::GBaseConsumerT<processable_type>::item_ptr;
 
-    /** @brief Builds the consumer from @p configFile (backend + kernel selection) and the
+    /** @brief Builds the consumer from @p config_file (backend + kernel selection) and the
      *  problem-specific @p marshaller. The backend is created and the kernel acquired lazily, on the
      *  first dispatch_, so construction is cheap and device errors surface at run time.
      *
-     *  @param configFile Path to the config file selecting the backend and the kernel
+     *  @param config_file Path to the config file selecting the backend and the kernel
      *  @param marshaller The problem-specific flatten/scatter helper (shared ownership) */
     GGPUConsumerT(
-        const std::string &configFile,
+        const std::string &config_file,
         std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>> marshaller
     )
       : marshaller_(std::move(marshaller)) {
-        cfg_.load(configFile);
+        cfg_.load(config_file);
     }
 
     /** @brief Builds the consumer around a device backend the caller supplies, instead of one

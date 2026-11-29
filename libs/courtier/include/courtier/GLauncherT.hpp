@@ -115,7 +115,7 @@ struct GConsumerModules {
 };
 
 /******************************************************************************/
-namespace detail {
+namespace Detail {
 
 /** @brief A networked consumer reads its time limits from ./config/GNetworkedConsumer.json
  *  (written with the defaults if absent); any other consumer is left alone
@@ -131,10 +131,11 @@ void applyNetworkedTimeouts(GBaseConsumerT<processable_type> &consumer) {
 
 /** @brief An error of the free functions @param what Why @return The exception to throw */
 inline Gem::Common::gem_exception consumerError(const std::string &what) {
+    // NOLINTNEXTLINE(modernize-return-braced-init-list): gem_exception's constructor is explicit
     return Gem::Common::gem_exception(Gem::Common::g_error_streamer() << what << '\n');
 }
 
-} // namespace detail
+} // namespace Detail
 
 /******************************************************************************/
 /**
@@ -325,6 +326,7 @@ public:
     /** @brief What the program does, by role */
     struct Program {
         /** Step 4: registers the program's own options into the launcher's parser */
+        // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
         std::move_only_function<void(Gem::Common::GParserBuilder &)> userOptions;
         /** Step 7, every process: may end the program by returning an exit code */
         std::move_only_function<std::optional<int>(processRole)> prepare;
@@ -452,7 +454,7 @@ private:
     /** @brief The client gate (see the class comment) @param consumer The process consumer
      *  @return false if a stop was requested while it waited
      *  @throws gem_exception if fewer than --waitForClients clients connect within the limit */
-    bool waitForClients_(const GBaseConsumerT<processable_type> &consumer) const;
+    [[nodiscard]] bool waitForClients_(const GBaseConsumerT<processable_type> &consumer) const;
     /** @brief The available consumers, for the help text and the refusals @param description The
      *  producer @return "a, b, c" */
     [[nodiscard]] std::string listing_(const GProducerDescriptionI &description) const;
@@ -495,6 +497,7 @@ private:
 /******************************************************************************/
 
 template <ProcessableItem processable_type>
+// NOLINTNEXTLINE(readability-function-size) -- the steps of the class comment, in their order; each is a few lines
 int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Program program) {
     if(ran_) {
         throw refusal_("run() was called a second time; a launcher runs once.");
@@ -544,7 +547,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
     gpb_.registerCLParameter<std::size_t>(
         "waitForClients",
         cl_wait_for_clients_,
-        std::size_t(0),
+        static_cast<std::size_t>(0),
         "The submitter waits, before it produces anything, until its consumer reports this many "
         "connected clients (0: it does not wait). A client counts once it has asked for work on "
         "an open connection; one that has died without its connection ending counts until the "
@@ -693,7 +696,7 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
     try {
         gpb_.parseKnownOptions(argc_, argv_);
     }
-    catch(const Gem::Common::GCommandLineError &) {
+    catch(const Gem::Common::GCommandLineError &) { // NOLINT(bugprone-empty-catch): reported below
         // The full parse reports it, with the help text of every option
     }
 
@@ -746,7 +749,7 @@ int GLauncherT<processable_type>::runClient_(
     const GConsumerProviderT<processable_type> &provider,
     const ConsumerSpec &spec
 ) {
-    std::shared_ptr<GBaseClientT<processable_type>> client = provider.buildClient(spec);
+    const std::shared_ptr<GBaseClientT<processable_type>> client = provider.buildClient(spec);
     if(not client) {
         throw refusal_("The consumer \"" + mnemonic_ + "\" does not provide a client.");
     }
@@ -778,12 +781,12 @@ int GLauncherT<processable_type>::runSubmitter_(
         }
     }
 
-    consumer_ptr consumer =
+    const consumer_ptr consumer =
         make_consumer_ && not refresh_ ? make_consumer_() : provider.setup(spec);
     if(not consumer) {
         throw refusal_("No consumer was built for \"" + mnemonic_ + "\".");
     }
-    detail::applyNetworkedTimeouts(*consumer);
+    Detail::applyNetworkedTimeouts(*consumer);
 
     auto &registry = GConsumerRegistryT<processable_type>::instance();
     registry.setConsumer(consumer);
@@ -855,15 +858,18 @@ bool GLauncherT<processable_type>::waitForClients_(
         std::cout << "Waiting for clients: the consumer \"" << mnemonic_
                   << "\" cannot tell how many clients are connected; the program starts without "
                      "waiting for "
-                  << wanted << " clients" << std::endl;
+                  << wanted << " clients\n"
+                  << std::flush;
         return true;
     }
-    std::cout << "Waiting for " << wanted << " clients (at most " << cl_client_wait_limit_ << " s)"
-              << std::endl;
+    std::cout << "Waiting for " << wanted << " clients (at most " << cl_client_wait_limit_
+              << " s)\n"
+              << std::flush;
     while(*connected < wanted) {
         if(Gem::Common::stopRequested()) {
             std::cout << "Waiting for clients: a stop was requested with " << *connected << " of "
-                      << wanted << " clients connected; nothing is produced" << std::endl;
+                      << wanted << " clients connected; nothing is produced\n"
+                      << std::flush;
             return false;
         }
         if(waiting.elapsed() >= std::chrono::seconds(cl_client_wait_limit_)) {
@@ -879,7 +885,8 @@ bool GLauncherT<processable_type>::waitForClients_(
     // Formatted apart, so that std::cout keeps its precision for what the program prints
     std::cout << "Waiting for clients: " << *connected << " of " << wanted
               << " clients connected after " << std::format("{:.1f}", waiting.elapsedSeconds())
-              << " s" << std::endl;
+              << " s\n"
+              << std::flush;
     return true;
 }
 
@@ -919,17 +926,17 @@ std::string consumerListing(const std::optional<GConsumerModules> &location) {
 template <ProcessableItem processable_type>
 GConsumerProviderPtrT<processable_type>
 consumerProvider(const std::string &mnemonic, const std::optional<GConsumerModules> &location) {
-    auto catalog = consumerCatalog<processable_type>();
+    const auto catalog = consumerCatalog<processable_type>();
     if(not catalog->contains(mnemonic)) {
         if(not location) {
-            throw detail::consumerError(
+            throw Detail::consumerError(
                 "No module provides the consumer \"" + mnemonic + "\" (available: " +
                 consumerListing<processable_type>(location) + "). Name its module with --module."
             );
         }
         const std::filesystem::path module = location->moduleOf(mnemonic);
         if(not std::filesystem::exists(module)) {
-            throw detail::consumerError(
+            throw Detail::consumerError(
                 "The consumer \"" + mnemonic + "\" is not available: its module " +
                 module.string() +
                 " does not exist (available: " + consumerListing<processable_type>(location) + ")."
@@ -942,13 +949,13 @@ consumerProvider(const std::string &mnemonic, const std::optional<GConsumerModul
             );
         }
         catch(const std::exception &e) {
-            throw detail::consumerError(
+            throw Detail::consumerError(
                 "The module " + module.string() + " of the consumer \"" + mnemonic +
                 "\" could not be loaded:\n" + e.what()
             );
         }
         if(not catalog->contains(mnemonic)) {
-            throw detail::consumerError(
+            throw Detail::consumerError(
                 "The module " + module.string() + " does not provide the consumer \"" + mnemonic +
                 "\"."
             );
@@ -965,9 +972,9 @@ buildConsumer(const ConsumerSpec &spec, const std::optional<GConsumerModules> &l
     std::shared_ptr<GBaseConsumerT<processable_type>> consumer =
         consumerProvider<processable_type>(spec.mnemonic, location)->setup(spec);
     if(not consumer) {
-        throw detail::consumerError("No consumer was built for \"" + spec.mnemonic + "\".");
+        throw Detail::consumerError("No consumer was built for \"" + spec.mnemonic + "\".");
     }
-    detail::applyNetworkedTimeouts(*consumer);
+    Detail::applyNetworkedTimeouts(*consumer);
     GConsumerRegistryT<processable_type>::instance().setConsumer(consumer);
     return consumer;
 }
@@ -978,7 +985,7 @@ buildConsumerClient(const ConsumerSpec &spec, const std::optional<GConsumerModul
     std::shared_ptr<GBaseClientT<processable_type>> client =
         consumerProvider<processable_type>(spec.mnemonic, location)->buildClient(spec);
     if(not client) {
-        throw detail::consumerError(
+        throw Detail::consumerError(
             "The consumer \"" + spec.mnemonic + "\" does not provide a client."
         );
     }
@@ -994,7 +1001,7 @@ ensureProcessConsumer(const std::optional<GConsumerModules> &location) {
             consumerProvider<processable_type>(mnemonic, location)
                 ->setup(ConsumerSpec{.mnemonic = mnemonic});
         if(not consumer) {
-            throw detail::consumerError("No consumer was built for \"" + mnemonic + "\".");
+            throw Detail::consumerError("No consumer was built for \"" + mnemonic + "\".");
         }
         return consumer;
     });

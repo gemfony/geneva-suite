@@ -90,6 +90,7 @@ namespace Gem::Courtier {
  * rank and checks them there (check()), so that every rank refuses a bad configuration alike.
  */
 struct GMPICascadeConfig {
+    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// The processes of one group, the lead included; the key sub_client_group_size of the file
     std::uint16_t groupSize = GMPICASCADEDEFAULTGROUPSIZE;
     /// How the base communicator is laid out; set by the program, no key
@@ -99,6 +100,7 @@ struct GMPICascadeConfig {
     std::chrono::microseconds pauseMin = GMPIPEERPOLLPAUSEMIN;
     /// The longest pause of a polled wait of the cascade; the key sub_client_poll_pause_max_us
     std::chrono::microseconds pauseMax = GMPIPEERPOLLPAUSEMAX;
+    // NOLINTEND(readability-identifier-naming)
 
     /**
      * @brief Reads the group size and the poll pauses from @p config_file (keys

@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-#include "courtier/GProcessable.hpp" // detail::lineageSalt
+#include "courtier/GProcessable.hpp" // Detail::lineageSalt
 #include <cstdint>
 
 #include "common/GCommonHelperFunctions.hpp" // randomBits64
@@ -41,7 +41,7 @@ namespace Gem::Courtier {
  * that a module loaded at run time and its host share one instance.
  * @return The salt of this process
  */
-std::uint64_t detail::lineageSalt() noexcept {
+std::uint64_t Detail::lineageSalt() noexcept {
     static const std::uint64_t SALT = Gem::Common::randomBits64();
     return SALT;
 }

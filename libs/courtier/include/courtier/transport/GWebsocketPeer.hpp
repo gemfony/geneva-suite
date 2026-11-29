@@ -130,10 +130,12 @@ public:
         std::string name; ///< Who this end is, for the lines logged about control frames
         Gem::Common::serializationMode mode =
             Gem::Common::serializationMode::GEM_BINARY; ///< Binary or text frames
+        // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
         bool verboseControlFrames = false; ///< Whether every close/ping/pong frame is logged
         /// The silence after which a ping is sent; the connection is closed after twice that time
         /// without inbound data. Zero switches the idle limit off. On a client the value holds
         /// until its server has named its own in the HELLO (setKeepAlive()).
+        // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
         std::chrono::milliseconds pingInterval{std::chrono::seconds(GBEASTCONSUMERPINGINTERVAL)};
     };
 

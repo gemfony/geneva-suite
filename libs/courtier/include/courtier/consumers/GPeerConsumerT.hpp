@@ -254,7 +254,7 @@ public:
         lifecycle_ = GLifecycle::START_FAILED; // until the listener's start() has returned
         listener_->start(
             io_context_.get_executor(),
-            [this](std::shared_ptr<Consumers::GPeerI> peer, GWirePeerId peer_id) {
+            [this](const std::shared_ptr<Consumers::GPeerI> &peer, GWirePeerId peer_id) {
                 this->startSession_(peer, peer_id);
             }
         );
@@ -355,7 +355,7 @@ private:
         // Every peer that has not ended hears that the run is over. A session made after this
         // snapshot sees the stop when it starts (startSession_()).
         for(const auto &weak_peer : peers_.values()) {
-            if(auto peer = weak_peer.lock()) {
+            if(const auto peer = weak_peer.lock()) {
                 peer->close(Consumers::GPeerClose::RUN_ENDED);
             }
         }
@@ -387,7 +387,7 @@ private:
      *  @param peer_id The client's id in the blob registry */
     void startSession_(const std::shared_ptr<Consumers::GPeerI> &peer, GWirePeerId peer_id) {
         using lease_type = GNetworkedConsumerT<processable_type>::CheckoutLease;
-        auto lease = std::make_shared<lease_type>();
+        const auto lease = std::make_shared<lease_type>();
         // The lease and the hooks refer to this consumer through `this` (see the class comment).
         lease->on_abandon = [this](Gem::Courtier::CORRELATION_ID_TYPE id, std::uint64_t checkout) {
             this->requeue(id, checkout);
@@ -396,8 +396,8 @@ private:
         const std::weak_ptr<Consumers::GPeerI> weak_peer = peer;
         // Whether the session's client has spoken: set by clientSpoke on the session's executor,
         // read by the sign-off in the session's destructor, which follows its last handler
-        auto spoke = std::make_shared<bool>(false);
-        auto session = std::make_shared<session_type>(
+        const auto spoke = std::make_shared<bool>(false);
+        const auto session = std::make_shared<session_type>(
             typename session_type::SessionHooks{
                 .getPayloadItem =
                     [this, lease](Gem::Courtier::GWakeFn wake) {
@@ -427,7 +427,7 @@ private:
                             this->failInFlight(id, *checkout, what);
                         }
                     },
-                .checkServerStopped = [this]() -> bool { return this->stopped(); },
+                .checkServerStopped = [this] -> bool { return this->stopped(); },
                 // A session that signs off no longer counts as a connected client
                 // (connectedClients()), if its client had spoken.
                 .serverSignOn =

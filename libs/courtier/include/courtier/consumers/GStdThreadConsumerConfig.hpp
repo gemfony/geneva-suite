@@ -55,6 +55,7 @@ struct GStdThreadConsumerConfig {
     static constexpr std::string_view MNEMONIC = "stc";
 
     /// The number of worker threads; 0: as many as the hardware threads assigned to the process
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     unsigned int nThreads = 0;
 };
 

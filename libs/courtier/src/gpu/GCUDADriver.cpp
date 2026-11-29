@@ -34,7 +34,7 @@
 
 // Boost headers go here
 // Boost.DLL on std::filesystem, as in GModuleLoader, so no libboost_filesystem is needed.
-#define BOOST_DLL_USE_STD_FS 1
+#define BOOST_DLL_USE_STD_FS 1 // NOLINT(cppcoreguidelines-macro-usage): Boost.DLL reads a macro
 #include <boost/dll/shared_library.hpp>
 
 // Geneva headers
@@ -59,7 +59,7 @@ constexpr const char *CUDA_GET_PROC_ADDRESS = "cuGetProcAddress_v2";
  * @brief Loads the driver library and fills the function table.
  * @return The function table
  */
-GCUDADriver loadDriver_() {
+GCUDADriver loadDriver() {
     // The library is never unloaded once the function table is complete: CUDA contexts and device
     // buffers may still be released while the process shuts down, after any static object holding the
     // handle would have been destroyed. Hence a deliberately leaked handle rather than a static one; until
@@ -79,14 +79,14 @@ GCUDADriver loadDriver_() {
     }
 
     using get_proc_address_t = std::remove_pointer_t<decltype(&::cuGetProcAddress)>;
-    auto &getProcAddress = library->get<get_proc_address_t>(CUDA_GET_PROC_ADDRESS);
+    auto &get_proc_address = library->get<get_proc_address_t>(CUDA_GET_PROC_ADDRESS);
 
     GCUDADriver driver;
-    auto resolve = [&getProcAddress](const char *name, auto &function) {
+    const auto resolve = [&get_proc_address](const char *name, auto &function) {
         void *address = nullptr;
         CUdriverProcAddressQueryResult status = CU_GET_PROC_ADDRESS_SYMBOL_NOT_FOUND;
         const CUresult result =
-            getProcAddress(name, &address, CUDA_VERSION, CU_GET_PROC_ADDRESS_DEFAULT, &status);
+            get_proc_address(name, &address, CUDA_VERSION, CU_GET_PROC_ADDRESS_DEFAULT, &status);
         if(result != CUDA_SUCCESS || status != CU_GET_PROC_ADDRESS_SUCCESS || address == nullptr) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
@@ -121,6 +121,7 @@ GCUDADriver loadDriver_() {
     resolve("cuLaunchKernel", driver.launchKernel);
 
     // The deliberate process-lifetime leak (see above)
+    // NOLINTNEXTLINE(bugprone-unused-return-value) -- the handle is leaked on purpose, see above
     (void)library.release();
     return driver;
 }
@@ -137,8 +138,8 @@ GCUDADriver loadDriver_() {
  * @return The driver's function table
  */
 const GCUDADriver &cudaDriver() {
-    static const GCUDADriver driver = loadDriver_();
-    return driver;
+    static const GCUDADriver DRIVER = loadDriver();
+    return DRIVER;
 }
 
 /******************************************************************************/

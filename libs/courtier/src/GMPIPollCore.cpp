@@ -342,7 +342,7 @@ std::size_t GMPIPollCore::shutdown() {
     requests_.clear();
     buffers_.clear();
 
-    for(auto &receiver : receivers_) {
+    for(auto const &receiver : receivers_) {
         if(receiver) {
             receiver->discard();
         }
@@ -420,7 +420,7 @@ void GMPIPollCore::link_() {
         }
     }
 
-    auto self = this->shared_from_this();
+    const auto self = this->shared_from_this();
     if(more) {
         // The bound was reached and there may be more: let other handlers have their turn.
         pause_.reset();
@@ -463,7 +463,7 @@ bool GMPIPollCore::receiveOne_() {
     if(this->validRank_(probed->source)) {
         GLife &life = life_[static_cast<std::size_t>(probed->source)];
         life.heard = received_at;
-        life.everHeard = true;
+        life.ever_heard = true;
     }
     if(probed->tag == TAG_PEER_PING) {
         return true;
@@ -474,9 +474,7 @@ bool GMPIPollCore::receiveOne_() {
             receiver_executors_[index],
             [receiver = receivers_[index],
              tag = probed->tag,
-             message = std::move(message)]() mutable {
-                receiver->received(tag, std::move(message));
-            }
+             message = std::move(message)] mutable { receiver->received(tag, std::move(message)); }
         );
     }
     else {
@@ -497,6 +495,7 @@ bool GMPIPollCore::receiveOne_() {
  *
  * @param cause What was thrown
  */
+// NOLINTNEXTLINE(bugprone-exception-escape): only an allocation can throw; noexcept then ends the program (above)
 void GMPIPollCore::fail_(const std::exception_ptr &cause) noexcept {
     chain_ended_.store(true);
     const std::string reason = Gem::Common::describeException(cause);
@@ -646,7 +645,7 @@ void GMPIPollCore::tick_() {
             if(late) {
                 life.heard = now; // this process did not run: nobody can be judged
             }
-            else if(life.everHeard && now - life.heard > 2 * keep_alive_) {
+            else if(life.ever_heard && now - life.heard > 2 * keep_alive_) {
                 life.silent = true;
                 GEM_LOGGER << "GMPIPollCore (rank " << calls_->rank() << "): rank " << rank
                            << " has not been heard from for "

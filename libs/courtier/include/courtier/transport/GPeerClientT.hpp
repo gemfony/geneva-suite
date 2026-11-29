@@ -73,6 +73,7 @@ struct GPeerClientOptions {
     std::string name = "GPeerClientT<processable_type>"; ///< Who this client is, for its log lines
     Gem::Common::serializationMode mode =
         Gem::Common::serializationMode::GEM_BINARY; ///< The wire format
+    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// n: how many work items the client holds at once -- the one(s) being evaluated and those
     /// fetched ahead, so that the transfer of the next item overlaps the evaluation of the current
     /// one (0 is treated as 1)
@@ -86,6 +87,7 @@ struct GPeerClientOptions {
     /// How long the client tries to reach a server again, counted from the end of the last
     /// connection on which it had contact; 0: for as long as it runs
     std::chrono::milliseconds reconnectLimit = GCLIENTRECONNECTLIMIT;
+    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/
@@ -243,7 +245,7 @@ private:
         this->attempt_();
         io_context_.run();
         // Nothing can be waited for any more: a peer that is still there is ended at once
-        if(auto peer = peer_.lock()) {
+        if(const auto peer = peer_.lock()) {
             peer->abort();
         }
         // The last lines are read by the speed-up benchmarks (testSpeedupTools.py)
@@ -261,7 +263,7 @@ private:
         state_ = LinkState::CONNECTING;
         attempting_ = true;
         peer_opened_ = false;
-        auto self = this->shared_from_this();
+        const auto self = this->shared_from_this();
         connector_->connect(
             io_context_.get_executor(),
             [self](const std::shared_ptr<GPeerI> &peer, std::string_view error) {
@@ -286,14 +288,14 @@ private:
         const std::uint64_t connection = ++connection_;
         peer_ = peer;
         peer_live_ = true;
-        auto self = this->shared_from_this();
+        const auto self = this->shared_from_this();
         peer->start(
             GPeerHandlers{
                 .onOpen =
                     [self] {
                         self->peer_opened_ = true;
                         ++self->n_connections_;
-                        if(auto opened = self->peer_.lock()) {
+                        if(const auto opened = self->peer_.lock()) {
                             self->max_message_bytes_ = opened->maxMessageBytes();
                         }
                     },
@@ -374,7 +376,7 @@ private:
         const auto longest = pauses_.next().count();
         std::uniform_int_distribution<duration::rep> wait(longest / 2, longest);
         retry_timer_.expires_after(duration(wait(rng_engine_)));
-        auto self = this->shared_from_this();
+        const auto self = this->shared_from_this();
         retry_timer_.async_wait([self](boost::system::error_code ec) {
             if(ec || self->state_ != LinkState::PAUSE) {
                 return;
@@ -391,7 +393,7 @@ private:
     /** @brief Arms the poll of the halt conditions and of the limits without a server. */
     void armHaltTimer_() {
         halt_timer_.expires_after(GCLIENTHALTPOLLINTERVAL);
-        auto self = this->shared_from_this();
+        const auto self = this->shared_from_this();
         halt_timer_.async_wait([self](boost::system::error_code ec) {
             if(ec || self->state_ == LinkState::ENDING) {
                 return; // cancelled, or the client ends: the timer is not armed again
@@ -447,7 +449,7 @@ private:
         auto guard = boost::asio::make_work_guard(io_context_);
         boost::asio::post(
             decode_strand_,
-            [self, message = std::move(message), connection, guard = std::move(guard)]() mutable {
+            [self, message = std::move(message), connection, guard = std::move(guard)] mutable {
                 Decoded decoded;
                 try {
                     const std::string_view payload = Gem::Courtier::frameHeadFromString(
@@ -483,7 +485,7 @@ private:
                     [self = std::move(self),
                      decoded = std::move(decoded),
                      connection,
-                     guard = std::move(guard)]() mutable {
+                     guard = std::move(guard)] mutable {
                         self->decoded_(std::move(decoded), connection);
                     }
                 );
@@ -546,7 +548,7 @@ private:
                        << "This will terminate the client." << '\n'
                        << GEM_LOGGING;
             // The server learns why: this client's HELLO goes before the close (GPeerI.hpp, rule 6)
-            if(auto peer = peer_.lock()) {
+            if(const auto peer = peer_.lock()) {
                 peer->send(makeMessage(
                     buildHello<processable_type>(options_.mode, std::chrono::milliseconds::zero())
                 ));
@@ -564,7 +566,7 @@ private:
             }
         }
         // The server sets the keep-alive interval; this client's end takes it (on the executor)
-        if(auto peer = peer_.lock()) {
+        if(const auto peer = peer_.lock()) {
             peer->setKeepAlive(hello.keepAlive());
         }
         state_ = LinkState::OPEN;
@@ -626,7 +628,7 @@ private:
             [self,
              frame = std::move(frame),
              limit = max_message_bytes_,
-             guard = std::move(guard)]() mutable {
+             guard = std::move(guard)] mutable {
                 std::string bytes;
                 try {
                     // A failing evaluation leaves the item flagged; it is returned like any result
@@ -648,7 +650,7 @@ private:
                 auto &io = self->io_context_;
                 boost::asio::post(
                     io,
-                    [self = std::move(self), bytes = std::move(bytes), guard = std::move(guard)]() {
+                    [self = std::move(self), bytes = std::move(bytes), guard = std::move(guard)] {
                         self->evaluated_(makeMessage(bytes));
                     }
                 );
@@ -721,6 +723,7 @@ private:
 
     //-------------------------------------------------------------------------
     /** @brief Puts a RESULT on the list and sends it if the link is open @param result It */
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): false positive, the message is moved into the list
     void postResult_(GMessage result) {
         unanswered_.push_back(Entry{.bytes = std::move(result), .pull = false});
         if(contact_on_connection_) {
@@ -749,7 +752,7 @@ private:
     /** @brief Hands a message of the list to the peer @param entry The message */
     void send_(Entry &entry) {
         entry.sent = true;
-        if(auto peer = peer_.lock()) {
+        if(const auto peer = peer_.lock()) {
             peer->send(entry.bytes);
         }
     }
@@ -791,7 +794,7 @@ private:
         if(state_ != LinkState::ENDING || computing_ > 0 || not peer_live_) {
             return;
         }
-        if(auto peer = peer_.lock()) {
+        if(const auto peer = peer_.lock()) {
             peer->close(close_how_); // idempotent
         }
     }

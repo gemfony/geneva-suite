@@ -209,7 +209,7 @@ void deliver_late_payloadonly(consumer_type &consumer, c2::CORRELATION_ID_TYPE c
     outcome.status = c2::processingStatus::PROCESSED;
     outcome.correlation_id = corr;
     // No item exists here; the id names this process, as a checkout clone's would
-    outcome.submission_uuid = {c2::detail::lineageSalt(), 0};
+    outcome.submission_uuid = {c2::Detail::lineageSalt(), 0};
     frame.setOutcome(outcome);
     frame.setLibraryPayload({}); // the library's own return payload (empty for the demo containers)
     consumer.checkin(std::move(frame));
@@ -1094,7 +1094,7 @@ TEST_CASE(
     "[courtier][routing]"
 ) {
     constexpr double FOREIGN_TIME = 4242.0; // the processing time the foreign result reports
-    const c2::SUBMISSION_UUID_TYPE foreign_uuid{c2::detail::lineageSalt() ^ 1U, 42};
+    const c2::SUBMISSION_UUID_TYPE foreign_uuid{c2::Detail::lineageSalt() ^ 1U, 42};
 
     auto batch = make_batch(1);
     StoppableRawDispatchConsumer consumer; // no give-up window ends the batch behind our back

@@ -517,6 +517,7 @@ void GMPICascade::abortJob(int code, std::string_view reason) {
  *         its callable threw, the other ranks throw with its text), or if
  *         GMPICascadeConfig::check() refuses it
  */
+// NOLINTNEXTLINE(readability-function-size) -- one sequence of collectives that every rank runs in the same order
 MPI_Comm GMPICascade::split_(const std::function<GMPICascadeConfig()> &config_on_rank0) {
     this->mpiChecked_(MPI_Comm_rank(base_, &base_rank_), "MPI_Comm_rank");
 

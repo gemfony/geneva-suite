@@ -60,6 +60,7 @@ class GWebsocketConsumerProviderT final
 
 public:
     /** @brief The consumer's class @return Its name */
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
     [[nodiscard]] std::string getName() const override {
         return "GWebsocketConsumerT";
     }
@@ -69,15 +70,14 @@ public:
     }
 
     /** @brief Builds the server and starts it @param spec Mnemonic and configuration @return It */
-    typename base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
+    base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
         auto consumer =
             std::make_shared<GWebsocketConsumerT<processable_type>>(configOf<config_type>(spec));
         consumer->startServer();
         return consumer;
     }
     /** @brief Builds a client of the server @param spec Mnemonic and configuration @return It */
-    [[nodiscard]] typename base_type::client_ptr
-    buildClient(const ConsumerSpec &spec) const override {
+    [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &spec) const override {
         return std::make_shared<Consumers::GWebsocketClientT<processable_type>>(
             configOf<config_type>(spec)
         );
@@ -85,6 +85,7 @@ public:
 
 protected:
     /** @brief The --beast_* options @param gpb The launcher's parser */
+    // NOLINTNEXTLINE(readability-function-size) -- one call per option, in the order of the help text
     void addOptions_(Gem::Common::GParserBuilder &gpb) override {
         // The defaults are the configuration's, the port excepted: on the command line server and
         // client are two processes, which meet on GCONSUMERDEFAULTPORT.
