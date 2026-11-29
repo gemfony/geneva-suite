@@ -1340,6 +1340,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   |---|---|
   | `Gem::Common::assignVecConst(v, c)` | `std::ranges::fill(v, c)` |
   | `common/GTupleIO.hpp`: `g_to_string()`, `operator<<` for a `std::tuple` | `std::format("{}", t)` |
+  | `Gem::Common::tribool`, `indeterminate()` | `std::optional<bool>` (no value: indeterminate) |
 - **common: `getMinMax()` answers a vector of one element.** Its one element (for a vector of
   tuples, its one entry) is both the minimum and the maximum; before, a vector of fewer than two
   elements was refused with a `gem_exception`. An empty vector is still refused.

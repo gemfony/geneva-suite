@@ -92,9 +92,8 @@ using ENUMBASETYPE = std::uint16_t;
  * than Gem::Common additionally re-exports the operators once via
  * using-declarations so that ADL finds them for its own enums.
  *
- * Enums with textual (non-numeric) streaming -- Gem::Common::tribool, and
- * such enums of the libraries above common -- simply do not opt in and keep
- * their hand-written operators.
+ * Enums with textual (non-numeric) streaming -- such enums of the libraries
+ * above common -- simply do not opt in and keep their hand-written operators.
  *
  * @code
  * template <> inline constexpr auto numeric_enum_values_v<sortOrder>
@@ -383,37 +382,6 @@ inline constexpr auto enum_names_v<logType> = std::to_array<std::pair<logType, s
  */
 constexpr bool VAR_IS_ESSENTIAL = true;
 constexpr bool VAR_IS_SECONDARY = false;
-
-/******************************************************************************/
-/** @brief Three-valued logic type */
-// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
-enum class tribool : Gem::Common::ENUMBASETYPE {
-    False = 0,
-    Indeterminate = 1,
-    True = 2
-};
-// NOLINTEND(readability-identifier-naming)
-
-/**
- * @brief Tests whether a tribool is in the Indeterminate state.
- *
- * @param t The tribool value to be tested
- * @return true if @p t equals tribool::Indeterminate, false otherwise
- */
-inline bool indeterminate(tribool t) noexcept {
-    return t == tribool::Indeterminate;
-}
-
-/** @brief The names of the tribool values, as operator<< prints them */
-template <>
-inline constexpr auto enum_names_v<tribool> = std::to_array<std::pair<tribool, std::string_view>>(
-    {{tribool::False, "False"}, {tribool::Indeterminate, "Indeterminate"}, {tribool::True, "True"}}
-);
-
-/**
- * @brief Puts a Gem::Common::tribool into a stream, as its name (see enum_names_v).
- */
-std::ostream &operator<<(std::ostream &o, Gem::Common::tribool const &x);
 
 /******************************************************************************/
 /**
