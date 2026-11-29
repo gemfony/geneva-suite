@@ -33,8 +33,10 @@ build.sh
    Usage: <sources>/scripts/build.sh [<config.gcfg>] [--clean] [--build] [-y|--yes]
                                      [--dryrun] [--generate-preset]
                                      [--print-default-preset] [--help|-h]
-   Shows its options with --help. Without a .gcfg it takes the only .gcfg in
-   the build directory, or else built-in settings of its own. --clean removes everything in the build directory except
+   Shows its options with --help. It always reads genevaConfig.gcfg beside it
+   first and then the given .gcfg, which overrides what it sets (so a .gcfg may
+   hold only what differs). Without a .gcfg it takes the only .gcfg in the
+   build directory, or else builds what genevaConfig.gcfg says. --clean removes everything in the build directory except
    the .gcfg files (it asks first unless -y is given); a directory that is
    already configured is cleaned (after asking) before it is configured again.
    --build alone in a configured directory only builds. --dryrun prints the
@@ -55,8 +57,9 @@ build.sh
 genevaConfig.gcfg
    The one documented place of the default build settings (compiler, build
    type, Boost location, tests/examples/benchmarks, MPI/GPU/MQTT/CUDA,
-   sanitizer, coverage). Copy it into a build directory and adapt it there;
-   build.sh reads it. The tracked CMakePresets.json at the top of the sources
+   sanitizer, coverage). build.sh reads it before the .gcfg of a build
+   directory; copy it there and adapt it, or write a .gcfg with only the
+   settings that differ. The tracked CMakePresets.json at the top of the sources
    is generated from this file (see build.sh above).
 
 gate.sh

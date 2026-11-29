@@ -55,6 +55,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `ctest -LE` rather than by rebuilding with a different CMake flag; the flags that used to
   hide whole groups of tests behind an always-false option are gone, so those tests simply
   run. `INSTALL` names the sizes and the commands.
+- **`scripts/build.sh` reads `scripts/genevaConfig.gcfg` first, then your `.gcfg`**, which overrides
+  what it sets: a run without a `.gcfg` builds what `genevaConfig.gcfg` says (its built-in settings,
+  which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs.
 
 ## 2. Defining a problem (the individual model)
 

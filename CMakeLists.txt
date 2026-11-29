@@ -870,6 +870,16 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(BuildScriptFailsWhenCMakeFails PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(BuildScriptFailsWhenCMakeFails S)
 
+	# The build driver reads scripts/genevaConfig.gcfg first; the user's .gcfg overrides it.
+	ADD_TEST(
+		NAME BuildScriptReadsDefaultConfig
+		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh
+			-DWORK_DIR=${PROJECT_BINARY_DIR}/buildScriptDefaults
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckBuildScriptDefaults.cmake
+	)
+	SET_TESTS_PROPERTIES(BuildScriptReadsDefaultConfig PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(BuildScriptReadsDefaultConfig S)
+
 	# The tracked CMakePresets.json is what build.sh generates from scripts/genevaConfig.gcfg, the one
 	# home of the default settings.
 	ADD_TEST(

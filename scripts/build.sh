@@ -56,8 +56,9 @@ for arg in "$@"; do
 			echo -e "\nUsage: $(basename "$0") [<config.gcfg>] [--clean] [--build] [--dryrun] [--generate-preset] [--print-default-preset] [--help|-h]"
 			echo -e "\nOptions:"
 			echo -e "  <config.gcfg>       Optional Geneva configuration file (must end in .gcfg)."
-			echo -e "                      If omitted, built-in defaults are used or a single .gcfg"
-			echo -e "                      file in the current directory is used automatically."
+			echo -e "                      It overrides the settings of genevaConfig.gcfg beside this"
+			echo -e "                      script, which are read first. If omitted, a single .gcfg"
+			echo -e "                      file in the current directory is used, or none."
 			echo -e "  --clean             Remove all files from the build directory except .gcfg"
 			echo -e "                      files. When used alone it exits after cleaning with a"
 			echo -e "                      hint on how to reconfigure. May be combined with --build"
@@ -205,16 +206,15 @@ fi
 
 ####################################################################
 # --print-default-preset prints the preset on file descriptor 3 (standard output) and every message
-# on standard error; without a .gcfg it reads the one beside this script, never one of the call
-# directory.
+# on standard error; without a .gcfg it prints the settings of genevaConfig.gcfg alone, never those of
+# a .gcfg in the call directory.
 if [ "${PRINT_PRESET}" = "1" ]; then
 	exec 3>&1 1>&2
-	[ -z "${CONFIGFILE}" ] && CONFIGFILE="$(dirname "$0")/genevaConfig.gcfg"
 fi
 
 ####################################################################
 # Auto-detect a .gcfg file in the call directory if none was given
-if [ -z "${CONFIGFILE}" ]; then
+if [ -z "${CONFIGFILE}" ] && [ "${PRINT_PRESET}" = "0" ]; then
 	gcfg_files=( "${GEM_BUILDROOT}"/*.gcfg )
 	if [ -e "${gcfg_files[0]}" ]; then
 		if [ "${#gcfg_files[@]}" -eq 1 ]; then
@@ -229,29 +229,18 @@ if [ -z "${CONFIGFILE}" ]; then
 fi
 
 ####################################################################
-# Set built-in defaults, then override with the config file if provided.
-CMAKE="/usr/bin/cmake"
-BUILDMODE="Debug"
-BUILDTESTCODE="1"
-BUILDEXAMPLES="1"
-BUILDBENCHMARKS="1"
-VERBOSEMAKEFILE="0"
-INSTALLDIR="/opt/geneva"
-MPIROOT=""
-BUILDMPICONSUMER="0"
-BUILDGPUCONSUMER="auto"
-BUILDMQTTCONSUMER="auto"
-USECUDARNG="auto"
-SKIPALLCUDA="0"
-FORCECUDA="0"
-GIMAGE_USE_FLOAT="1"
-RANDOMSOURCE="queue"
-WITHCOVERAGE="0"
-SANITIZER="none"
-CUDA_NVCC=""
-CUDA_ROOT=""
-CLANG_FORMAT=""
-COMPILER="clang"
+# The settings: genevaConfig.gcfg beside this script first -- the one documented place of the
+# defaults -- then the user's .gcfg, which overrides what it sets. The three Boost location
+# variables count as one setting: a .gcfg that sets any of them (even empty) replaces all three.
+DEFAULTFILE="$(dirname "$0")/genevaConfig.gcfg"
+if [ ! -e "${DEFAULTFILE}" ]; then
+	echo -e "\nError: the default settings '${DEFAULTFILE}' are missing. Leaving...\n"
+	exit 1
+fi
+# shellcheck source=/dev/null
+. "${DEFAULTFILE}"
+_DEFAULT_BOOST=("${BOOSTROOT:-}" "${BOOSTLIBS:-}" "${BOOSTINCL:-}")
+unset BOOSTROOT BOOSTLIBS BOOSTINCL
 
 if [ -n "${CONFIGFILE}" ]; then
 	case "${CONFIGFILE}" in
@@ -274,8 +263,10 @@ if [ -n "${CONFIGFILE}" ]; then
 	# shellcheck source=/dev/null
 	. "${CONFIGFILE}"
 else
-	echo -e "\nNo Geneva config file provided — using built-in defaults."
-	echo -e "See the Geneva 'scripts' directory for an example (genevaConfig.gcfg).\n"
+	echo -e "\nNo Geneva config file provided -- using the settings of '${DEFAULTFILE}'.\n"
+fi
+if [ -z "${BOOSTROOT+set}${BOOSTLIBS+set}${BOOSTINCL+set}" ]; then
+	BOOSTROOT="${_DEFAULT_BOOST[0]}"; BOOSTLIBS="${_DEFAULT_BOOST[1]}"; BOOSTINCL="${_DEFAULT_BOOST[2]}"
 fi
 
 ####################################################################
@@ -298,7 +289,7 @@ _check_cuda_tristate() {
 	esac
 }
 
-if [ "${PRINT_PRESET}" = "0" ] && [ ! -x "${CMAKE}" ]; then
+if [ "${PRINT_PRESET}${DRYRUN}" = "00" ] && [ ! -x "${CMAKE}" ]; then
 	echo -e "\nError: Could not find cmake executable '${CMAKE}'"
 	echo -e "Please provide the correct path in the configuration file."
 	echo -e "Leaving...\n"
@@ -396,7 +387,9 @@ _CXX_COMPILER=""
 if [ -n "${_C_NAME}" ] && [ "${PRINT_PRESET}${GENERATE_PRESET}" = "00" ]; then
 	_C_COMPILER="$(command -v "${_C_NAME}" 2>/dev/null)"
 	_CXX_COMPILER="$(command -v "${_CXX_NAME}" 2>/dev/null)"
-	if [ -z "${_C_COMPILER}" ] || [ -z "${_CXX_COMPILER}" ]; then
+	if [ "${DRYRUN}" = "1" ]; then
+		_C_COMPILER="${_C_COMPILER:-${_C_NAME}}"; _CXX_COMPILER="${_CXX_COMPILER:-${_CXX_NAME}}"
+	elif [ -z "${_C_COMPILER}" ] || [ -z "${_CXX_COMPILER}" ]; then
 		echo -e "\nError: COMPILER=${COMPILER} but ${_C_NAME}/${_CXX_NAME} not found in PATH. Leaving...\n"
 		exit 1
 	fi
@@ -483,7 +476,7 @@ ENDOFPRESET
 if [ "${PRINT_PRESET}" = "1" ]; then
 	# shellcheck disable=SC2016 # ${sourceDir} is a macro of CMake's presets, not of the shell
 	_print_preset "gem-default" "Geneva (default config)" \
-		"Generated by scripts/build.sh --print-default-preset from $(basename "${CONFIGFILE}") -- do not edit" \
+		"Generated by scripts/build.sh --print-default-preset from $(basename "${CONFIGFILE:-${DEFAULTFILE}}") -- do not edit" \
 		'${sourceDir}/../build' >&3
 	exit 0
 fi
@@ -491,7 +484,7 @@ fi
 if [ "${GENERATE_PRESET}" = "1" ]; then
 	PRESET_FILE="${GEM_BUILDROOT}/CMakeUserPresets.json"
 	_print_preset "gem-from-script" "Geneva (build.sh config)" \
-		"Generated by build.sh --generate-preset from $(basename "${CONFIGFILE:-its built-in settings}")" \
+		"Generated by build.sh --generate-preset from $(basename "${CONFIGFILE:-${DEFAULTFILE}}")" \
 		"${GEM_BUILDROOT}" > "${PRESET_FILE}"
 	echo -e "Written '${PRESET_FILE}'."
 	echo -e "\nTo use this preset in CLion or VS Code, copy it to the project root:"
