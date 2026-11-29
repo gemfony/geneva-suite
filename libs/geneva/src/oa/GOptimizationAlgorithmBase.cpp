@@ -57,7 +57,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
-#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -737,7 +736,7 @@ void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
 
     case Gem::Geneva::infoMode::INFOPROCESSING: {
         // We output raw values here, as this is likely what the user is interested in
-        std::cout << std::setprecision(5) << this->getIteration() << ": "
+        std::cout << this->getIteration() << ": "
                   << Gem::Common::g_to_string(this->getBestCurrentPrimaryFitness())
                   << " // best past: "
                   << Gem::Common::g_to_string(this->getBestKnownPrimaryFitness()) << '\n'

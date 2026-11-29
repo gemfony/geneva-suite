@@ -45,7 +45,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <iomanip>
 #include <ios>
 #include <limits>
 #include <memory>
@@ -96,7 +95,7 @@ void GStandardMonitor::informationFunction_(
     } break;
 
     case Gem::Geneva::infoMode::INFOPROCESSING: {
-        GEM_LOGGER << std::setprecision(5) << goa->getIteration() << ": "
+        GEM_LOGGER << goa->getIteration() << ": "
                 << Gem::Common::g_to_string(goa->getBestCurrentPrimaryFitness())
                 << " // best past: "
                 << Gem::Common::g_to_string(goa->getBestKnownPrimaryFitness()) << '\n'
