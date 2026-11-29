@@ -60,7 +60,9 @@ using AuxKey = std::uint32_t;
 
 /** @brief Whether an auxiliary POD block holds one record per genome group or one per individual */
 enum class AuxScope : std::uint8_t {
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     PerIndividual,
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     PerGroup
 };
 
@@ -223,6 +225,7 @@ public:
      * @return A reference to the personality-traits shared pointer slot (const iff *this is const)
      */
     template <typename self_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto &personalityRef(this self_type &&self) {
         return self.personality_;
     }
@@ -273,6 +276,7 @@ public:
      * @return A span over the block's records (const iff *this is const)
      */
     template <typename pod_type, typename self_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto metaRecords(this self_type &&self, AuxKey key) {
         auto &b = self.fetch(key, sizeof(pod_type), auxTypeTag<pod_type>());
         using QPOD = std::conditional_t<
@@ -294,6 +298,7 @@ public:
      * @return A reference to the block's single record (const iff *this is const)
      */
     template <typename pod_type, typename self_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto &metaScalar(this self_type &&self, AuxKey key) {
         return self.template metaRecords<pod_type>(key)[0];
     }
@@ -363,8 +368,9 @@ private:
      * @return A reference to the matching auxiliary block (const iff *this is const)
      */
     template <typename self_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto &fetch(this self_type &&self, AuxKey key, std::size_t pod_size, std::uint32_t pod_tag) {
-        auto it = self.pods_.find(key);
+        const auto it = self.pods_.find(key);
         Gem::Common::checkThat(it != self.pods_.end(), "no aux block under key ", key);
         // The stride (== sizeof(POD)) is always checked; the type tag is only checked when present (a
         // deserialised block has tag 0, see AuxBlock::serialize -- the per-process typeid hash cannot be

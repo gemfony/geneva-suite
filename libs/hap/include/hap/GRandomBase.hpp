@@ -101,6 +101,7 @@ public:
 	  * @return The minimum value the underlying base generator can produce
 	  */
     static constexpr result_type(min)() {
+        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
         return (G_CPU_BASE_GENERATOR::min)();
     }
 
@@ -114,6 +115,7 @@ public:
 	  * @return The maximum value the underlying base generator can produce
 	  */
     static constexpr result_type(max)() {
+        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
         return (G_CPU_BASE_GENERATOR::max)();
     }
 

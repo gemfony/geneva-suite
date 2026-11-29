@@ -699,16 +699,16 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
  * dimension-sweeping GOptimizationBenchmark / CUDA benchmark, which need a different genome dimension
  * per measurement row).
  *
- * @param configFile The path to the configuration file to read
+ * @param config_file The path to the configuration file to read
  * @return A Config struct populated from the configuration file
  */
 GFunctionIndividual::Config
-GFunctionIndividual::readConfig(std::filesystem::path const &configFile) {
+GFunctionIndividual::readConfig(std::filesystem::path const &config_file) {
     Config c;
     Gem::Common::GParserBuilder gpb;
     describeConfig(gpb, c);
 
-    gpb.parseConfigFile(configFile);
+    gpb.parseConfigFile(config_file);
 
     return c;
 }
@@ -720,23 +720,23 @@ GFunctionIndividual::readConfig(std::filesystem::path const &configFile) {
  * The genome dimension is taken from @p c (which the caller may have overridden) rather than from the
  * config file. Mirrors the factory's getObject_ + describeLocalOptions_ + parse + postProcess_
  * sequence: the base GGenome options (eval_policy, maxmode, validity thresholds, ...) are
- * registered and applied from @p configFile, the genome structure comes from buildGenome(c), and the
+ * registered and applied from @p config_file, the genome structure comes from buildGenome(c), and the
  * demo function from applyConfig(). The Config-shaping keys are bound to a throwaway Config so they
  * don't trip the unknown-key diagnostic -- the caller's @p c drives the genome instead.
  *
  * @param c The Config driving the genome structure (e.g. an overridden par_dim) and the demo function
- * @param configFile The path to the configuration file from which the base GGenome options are parsed
+ * @param config_file The path to the configuration file from which the base GGenome options are parsed
  * @return A shared pointer to the newly created, fully configured GFunctionIndividual
  */
 std::shared_ptr<GFunctionIndividual>
-GFunctionIndividual::buildConfigured(const Config &c, std::filesystem::path const &configFile) {
+GFunctionIndividual::buildConfigured(const Config &c, std::filesystem::path const &config_file) {
     auto ind = std::make_shared<GFunctionIndividual>();
 
     Gem::Common::GParserBuilder gpb;
     Config sink;
     describeConfig(gpb, sink); // bind the genome-shaping keys (suppresses unknown-key noise)
     ind->addConfigurationOptions(gpb); // bind the base GGenome options to this individual
-    gpb.parseConfigFile(configFile);
+    gpb.parseConfigFile(config_file);
 
     ind->setGenome(buildGenome(c));
     applyConfig(*ind, c);

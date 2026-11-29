@@ -98,7 +98,7 @@ class GBaseGPUMarshallerT
     );
 
 public:
-    using item_ptr = typename base_type::item_ptr;
+    using item_ptr = base_type::item_ptr;
 
     /***************************************************************************/
     /**

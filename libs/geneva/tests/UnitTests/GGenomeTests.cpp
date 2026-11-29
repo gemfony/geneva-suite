@@ -410,6 +410,21 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
 
 /******************************************************************************/
 /**
+ * The content id of a fixed layout is pinned: the hasher moved from geneva into common
+ * (GContentHasher128), and the id it gives a layout must be the one it gave before the move.
+ */
+TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]") {
+    GGenomeBuilder b;
+    b.addDoubleGroup(5, -10., 10.).label("x");
+    b.addInt32Group(2, -5, 5);
+    b.addBoolArray(3);
+    const LayoutId id = b.build().layout->layoutId();
+    CHECK(id.hi == 0x3ab2f5c7d557a43bULL);
+    CHECK(id.lo == 0x36f5220c4a8d4ea3ULL);
+}
+
+/******************************************************************************/
+/**
  * Regression: a layout that has already answered layoutId() and is then REPLACED wholesale -- by
  * assignment or by a deserialize-into -- used to keep reporting the id of the structure it no longer
  * has. The id cache was left untouched by the assignment operators and by the non-intrusive
@@ -1751,8 +1766,7 @@ using Gem::Courtier::GWireSerializationContext;
 using Gem::Courtier::GWireSerializationScope;
 
 GWireBlobId widOf(const ManyGroups &ind) {
-    const auto lid = ind.getLayout()->layoutId();
-    return GWireBlobId{lid.hi, lid.lo};
+    return ind.getLayout()->layoutId();
 }
 std::vector<double> valuesOf(ManyGroups &ind) {
     auto const v = ind.parameterValues<double>();

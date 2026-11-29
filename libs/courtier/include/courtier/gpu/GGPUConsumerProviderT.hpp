@@ -74,6 +74,7 @@ public:
     [[nodiscard]] std::string getMnemonic() const override {
         return std::string(MNEMONIC);
     }
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
     [[nodiscard]] std::string getName() const override {
         return "GGPUConsumerT";
     }
@@ -112,7 +113,7 @@ public:
     }
 
     /** @brief Builds the GPU consumer around the registered marshaller @return It */
-    typename base_type::consumer_ptr setup(const ConsumerSpec &) override {
+    base_type::consumer_ptr setup(const ConsumerSpec &) override {
         const auto provider = marshaller_();
         if(not provider) {
             throw Gem::Common::gem_exception(
@@ -126,7 +127,7 @@ public:
         return build_<float>(handle, provider->gpuConfigFile());
     }
     /** @brief There is no client @return nullptr */
-    [[nodiscard]] typename base_type::client_ptr buildClient(const ConsumerSpec &) const override {
+    [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &) const override {
         return nullptr;
     }
 
@@ -147,9 +148,9 @@ private:
     }
     /** @brief The consumer around a marshaller of the item type @return It */
     template <typename scalar_type>
-    static typename base_type::consumer_ptr
+    static base_type::consumer_ptr
     build_(const std::shared_ptr<GGPUMarshallerHandle> &handle, const std::string &config_file) {
-        auto marshaller = typed_<scalar_type>(handle);
+        const auto marshaller = typed_<scalar_type>(handle);
         if(not marshaller) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()

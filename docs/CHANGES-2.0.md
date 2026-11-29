@@ -530,6 +530,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   naming how many were left out. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **A `GThreadPool` that Boost.Asio can post to** (`GThreadPoolAsio` in
+  `common/concurrency/GThreadPoolAsio.hpp`, the only header of common that includes asio): an
+  asio execution context that owns one budgeted `GThreadPool`. Its executor submits to the pool
+  and never runs a handler inline, so `boost::asio::post()`, `dispatch()` and `make_strand()`
+  work on it. A handler that throws ends the program, as on `boost::asio::thread_pool`. The
+  destructor runs the handlers still queued, then joins the workers. The networked client
+  decodes and evaluates on it (it used `boost::asio::thread_pool` and reserved the threads in the
+  budget by hand).
 - **`close()` of the preallocated queue keeps every item it accepted.** With
   `QueueBackend::Preallocated`, an item whose `push()` was under way when `close()` came was
   reported as accepted, but a consumer could see the end of the stream before the item was
@@ -1251,6 +1259,31 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **weft: `Gem::Weft::version()` returns `std::string_view`** (`weft/GWeft.hpp`), a view of the
   version literal stamped in at build time, valid for the whole run of the program. *Migration*
   (source-breaking where a `std::string` is needed): `std::string{Gem::Weft::version()}`.
+- **dietrich: `Gem::Dietrich::defaultRole(plotKind)` returns `std::string_view`**
+  (`dietrich/plotting/GPlotSpec.hpp`), a view of a literal, valid for the whole run of the
+  program. *Migration* (source-breaking where a `std::string` is initialized from it):
+  `std::string{defaultRole(kind)}`; an assignment to a `std::string` compiles unchanged.
+- **dietrich: `GBasePlotter::isCompatible()` takes `std::shared_ptr<GBasePlotter> const &`**
+  (`dietrich/plotting/GBasePlotter.hpp`) instead of a copy of the pointer. *Migration*
+  (source-breaking for plotter authors): an override of `isCompatible()` changes its parameter
+  to `std::shared_ptr<GBasePlotter> const &`; callers compile unchanged. Also:
+  `GPlotDesigner::writeToFile()` is `const`, and the constructors of `GFunctionPlotter1D`,
+  `GFunctionPlotter2D` and `GPlotDesigner` take their string by value and move it (both
+  source-compatible).
+- **courtier: two constructors take their arguments as they use them.** `GMPIConsumerT` takes
+  the MPI environment as `std::shared_ptr<GMPIEnvironment> const &` (it only reads it), and
+  `GMqttPeer` takes its I/O executor by value and moves it. Both are source-compatible for
+  callers.
+- **common: signatures that copied less than they said.** `GFactoryT::load()` (virtual; an
+  overrider takes the same type), `g_convert_and_compare()`, `sharedPtrToString()` and the
+  reference form of `GParserBuilder::registerFileParameter()` take their `std::shared_ptr` /
+  default value by `const &`; the constructors of `GManipulator` and `GLogStreamer` take their
+  string by value and move it; `GLogStreamer`'s move assignment is `noexcept`;
+  `configEmissionRequested()` takes `char *const *argv`. `byValueExpectationName()` returns
+  `std::string_view`, and `valueViolation()` takes the expectation's name as one. *Migration*
+  (source-breaking only for an overrider of `GFactoryT::load()` and where a `std::string` is
+  needed from `byValueExpectationName()`): change the overrider's parameter;
+  `std::string{byValueExpectationName(e)}`.
 - **common: the doubling pause of a repeated wait is one type, `GBackoff`**
   (`common/concurrency/GBackoff.hpp`, `Gem::Common::Concurrency`). `GBackoff{min, max}` gives with
   `next()` the pauses min, 2·min, ... up to max, and starts at min again after `reset()`; its
@@ -1259,6 +1292,25 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   pause and the MQTT listener's pause use it. *Migration* (source-breaking):
   `Gem::Courtier::checkPollPauses(min, max)` is removed; call
   `Gem::Common::Concurrency::GBackoff::check(min, max)`.
+- **common: a 128-bit content id and its hasher, `GContentId128` and `GContentHasher128`**
+  (`common/concurrency/GContentId.hpp`, `Gem::Common::Concurrency`), the key a
+  `GContentAddressedStoreT` needs. `GContentId128` is two words `hi` and `lo`, ordered by `hi`
+  then `lo`, with `std::hash`; `GContentHasher128` builds one with `absorb(byte)`, `value<T>(v)`
+  (a trivially copyable value's bytes), `string(s)` (length first) and `id()`. courtier's
+  `GWireBlobId` and geneva's `Genome::LayoutId` are now aliases of `GContentId128`; a layout's id
+  is the one it was before, and the wire still names the words `blob_id_hi` and `blob_id_lo`.
+  *Migration* (source-breaking): `GWireBlobId` was a `std::array<std::uint64_t, 2>` -- `id[0]`
+  is `id.hi`, `id[1]` is `id.lo`; `GWireBlobIdHash` is removed (`std::hash<GWireBlobId>` serves).
+- **common: time is measured on one steady stopwatch, `GStopwatch` and `GTimeLimit`**
+  (`common/GStopwatch.hpp`, `Gem::Common`). `GStopwatch` reads `std::chrono::steady_clock`:
+  `elapsed()`, `elapsedSeconds()`, `restart()`. `GTimeLimit{limit}` is a stopwatch and a limit
+  (zero or less means none): `expired()`, `remaining()`, `elapsed()`, `limit()`, `setLimit()`
+  (keeps the start) and `restart()`. An algorithm's `max_duration` and `min_duration`, a client's
+  `--max_client_duration` and the time limit of `runExternalCommand()` use it; the first two were
+  measured on the system clock, so a step of the system time ended a run early or let it run on.
+  As before, the limit of an algorithm counts from the start of `optimize()`, also when a run
+  resumes from a checkpoint. A negative `setMaxTime()` of an algorithm now means no limit (it
+  ended the run at its first halt check).
 - **common: one mutable process-global slot, `GMutableCellT<T>`**
   (`common/concurrency/GMutableCellT.hpp`, `Gem::Common::Concurrency`): `get()`, `set()`,
   `getOrSet(factory)` and `clear()` under one mutex, for a handle that is empty by default (a
@@ -1280,6 +1332,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the common interface's pointers. geneva's `networkData::compare()` therefore checks the
   contents of its training sets (it checked their number), and `trainingSet::compare()` finds sets
   of different sizes unequal (it read past the end of the shorter one).
+- **geneva: parameters follow clang-tidy's value/reference rules.** `GGenome::registerConstraint()`
+  takes a `const std::shared_ptr<...> &`; `GBaseScanParT`'s constructor takes `const
+  parPropSpec<T> &` and its type description by value; `GParameterPropertyParser` and
+  `GEvolutionaryAlgorithmPostOptimizer` take their string by value (and move it);
+  `GSwarmAlgorithm::pruneVelocity()` is `const`. The constructors `GLineFitIndividual(data_points)`
+  and `GMetaOptimizerIndividualFactoryT(config_file)` are `explicit`. `GOptOptMonitorT` reads the
+  best individual through the algorithm's base class; it cast the algorithm to an evolutionary
+  algorithm, undefined behaviour when it was attached to another one. *Migration*: calls compile
+  unchanged, except an implicit conversion to one of the two now-explicit types (write the
+  constructor call).
 
 ## 8. Checkpointing
 
@@ -1403,6 +1465,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`GBaseConsumerT::recordEndOfRun()`, `endOfRunFigures()`): a networked consumer its connected
   clients, if it can tell, and its requeued items, dropped, foreign and dropped late returns and
   empty checkouts. A local consumer counts nothing and writes no report.
+- **A recorded CSV file reads back as values.** `GCsvSink::readValues(file, columns)` returns the
+  rows of a file the sink wrote as `GRow`s of the values that were written (the inverse of the
+  writer, so the words of a bool and the format of a time stamp are stated once); a row with a
+  field that is no value of its column's type is left out. `asNumber(GValue)` gives a value as a
+  number: a bool as 1 or 0, a text as 0, a time stamp as the seconds since the epoch. The plot
+  sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
 
 ---
 

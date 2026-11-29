@@ -53,10 +53,12 @@ namespace Gem::Common::Concurrency {
  * correct at any worker count; Fixed pools (e.g. a client compute pool sized to
  * its prefetch depth) need exactly what they requested to make progress.
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class ThreadElasticity : std::uint8_t {
     Fixed,
     Elastic
 };
+// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 /**
@@ -69,7 +71,7 @@ enum class ThreadElasticity : std::uint8_t {
  * and never refuses a request (it allocates its bookkeeping, so it may throw std::bad_alloc). Every reservation is granted in
  * full and the budget's only behavioural surface is a rate-limited warning,
  * naming the largest reservations, when the reserved total crosses a multiple
- * of the hardware ceiling (previously oversubscription was silent). The
+ * of the hardware ceiling. The
  * recorded ThreadElasticity is advisory metadata: it documents whether a pool
  * could correctly run smaller than requested, without affecting the grant.
  *
@@ -178,7 +180,10 @@ public:
         {
             std::scoped_lock const lk(mutex_);
             key = next_key_++;
-            entries_.emplace(key, entry{std::string(source), granted, elasticity});
+            entries_.emplace(
+                key,
+                Entry{.source = std::string(source), .count = granted, .elasticity = elasticity}
+            );
             reserved_ += granted;
             total = reserved_;
 
@@ -240,7 +245,7 @@ public:
 private:
     /***************************************************************************/
     /** @brief One live reservation's bookkeeping record */
-    struct entry {
+    struct Entry {
         std::string source;     ///< The reserving component's name
         unsigned int count = 0; ///< The granted thread count
         ThreadElasticity
@@ -295,7 +300,7 @@ private:
     static constexpr unsigned int MAX_WARNINGS = 3;
 
     mutable std::mutex mutex_;             ///< Guards all bookkeeping below
-    std::map<std::size_t, entry> entries_; ///< Live reservations by key
+    std::map<std::size_t, Entry> entries_; ///< Live reservations by key
     std::size_t next_key_ = 1;             ///< The next registry key to hand out
     unsigned int reserved_ = 0;            ///< Current sum of granted thread counts
     bool warned_ = false;         ///< Whether the warning has fired for the current excursion
@@ -316,7 +321,7 @@ private:
  * @return A reference to the one process-wide budget
  */
 inline GThreadBudget &threadBudget() {
-    static GThreadBudget *budget = new GThreadBudget(); // deliberately never destroyed
+    static auto *budget = new GThreadBudget(); // deliberately never destroyed
     return *budget;
 }
 

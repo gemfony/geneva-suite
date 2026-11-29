@@ -56,6 +56,7 @@ class GStdThreadConsumerProviderT final
 
 public:
     /** @brief The consumer's class @return Its name */
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
     [[nodiscard]] std::string getName() const override {
         return "GStdThreadConsumerT";
     }
@@ -65,13 +66,13 @@ public:
     }
 
     /** @brief Builds the thread pool @param spec Mnemonic and configuration @return It */
-    typename base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
+    base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
         return std::make_shared<GStdThreadConsumerT<processable_type>>(
             configOf<GStdThreadConsumerConfig>(spec)
         );
     }
     /** @brief There is no client @return nullptr */
-    [[nodiscard]] typename base_type::client_ptr buildClient(const ConsumerSpec &) const override {
+    [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &) const override {
         return nullptr;
     }
 

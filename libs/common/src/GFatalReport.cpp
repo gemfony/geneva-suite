@@ -31,6 +31,7 @@
 
 // Standard headers go here
 #include <cstdlib>
+#include <format>
 #include <iostream>
 
 // Geneva headers go here
@@ -77,8 +78,8 @@ namespace {
  * sets afterwards stays.
  */
 void installFatalReport() noexcept {
-    static const bool installed = (std::set_terminate(&reportAndExit), true);
-    (void)installed;
+    static const bool INSTALLED = (std::set_terminate(&reportAndExit), true);
+    (void)INSTALLED;
 }
 
 /******************************************************************************/
@@ -111,7 +112,7 @@ std::string fatalMessage(const std::exception_ptr &error) {
     }
     const std::string end =
         error ? "ends with the exit code " + std::to_string(EXIT_FAILURE) : std::string("aborts");
-    return "\nError: " + text + "\nThe program " + end + ".\n";
+    return std::format("\nError: {}\nThe program {}.\n", text, end);
 }
 
 /******************************************************************************/

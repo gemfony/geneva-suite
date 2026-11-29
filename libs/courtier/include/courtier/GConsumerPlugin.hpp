@@ -79,7 +79,7 @@ inline constexpr const char *CONSUMER_CONTRIBUTION_KIND = "courtier.consumer";
  */
 template <typename provider_type>
 const GemModuleManifest *consumerManifest() {
-    using item_type = typename provider_type::item_type;
+    using item_type = provider_type::item_type;
     return Gem::Common::singleContributionManifest<std::shared_ptr<GConsumerProviderT<item_type>>>(
         CONSUMER_CONTRIBUTION_KIND,
         provider_type::MNEMONIC,

@@ -67,6 +67,7 @@ namespace Gem::Geneva::Individuals {
 /**
  * An exception to be thrown by the fitness function in order to simulate crashes
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class fitnessException : public std::exception {
 public:
     using std::exception::exception;
@@ -178,7 +179,7 @@ public:
     /**
      * @brief Reads a delay configuration file (creating it with defaults if it does not exist)
      */
-    static Config readConfig(std::filesystem::path const &configFile);
+    static Config readConfig(std::filesystem::path const &config_file);
     /**
      * @brief Parses the textual "delays" list of a Config into (seconds, milliseconds) tuples
      */
@@ -192,7 +193,7 @@ public:
      * @brief Builds a configured delay individual (genome = n_variables doubles) for one fixed sleep time
      */
     static std::shared_ptr<GDelayIndividual>
-    create(const Config &c, const std::chrono::duration<double> &sleepTime);
+    create(const Config &c, const std::chrono::duration<double> &sleep_time);
 
 protected:
     /***************************************************************************/
@@ -204,8 +205,8 @@ protected:
     std::vector<double> evaluate() final;
 
 private:
-    double
-        fixed_sleep_time_; ///< The amount of time the evaluation function should sleep before continuing (seconds)
+    double fixed_sleep_time_ =
+        1.; ///< The amount of time the evaluation function should sleep before continuing (seconds)
 
     bool may_crash_ =
         false; ///< Indicates whether the fitness function may throw at the end of the sleep time

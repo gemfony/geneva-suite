@@ -84,7 +84,7 @@ namespace {
  * DATA backend reads everything through the public column<I>() accessor, so the series
  * is decoupled from the concrete plotter type once captured.
  */
-struct dataSeries {
+struct DataSeries {
     std::string name;                      ///< the plotter's plot label
     std::string kind;                      ///< the plotter's getPlotterName()
     std::vector<std::string> column_names; ///< per-axis names (x, ex, y, ...)
@@ -115,18 +115,18 @@ std::string styleTokens(const GDrawStyle &style) {
 
 /** @brief The canvas-level layout the data export records so an external renderer can
  *  reproduce the multi-pad figure: the canvas title and the pad grid (columns x rows). */
-struct canvasInfo {
+struct CanvasInfo {
     std::string label;       ///< the canvas title
     std::size_t c_x_div = 1; ///< number of pad columns
     std::size_t c_y_div = 1; ///< number of pad rows
 };
 
-/** @brief Capture a plotter's columns as a dataSeries, or std::nullopt for a plotter that
+/** @brief Capture a plotter's columns as a DataSeries, or std::nullopt for a plotter that
  *  carries no exportable sampled data (the function plotters). The column data (float64
  *  or int32) and names are read generically through dataColumns() / plotSpec(), so the
  *  capture is decoupled from the concrete plotter type. */
-std::optional<dataSeries> captureSeries(const GBasePlotter &p) {
-    dataSeries s;
+std::optional<DataSeries> captureSeries(const GBasePlotter &p) {
+    DataSeries s;
     s.name = p.plotLabel();
     s.kind = p.getPlotterName();
     s.spec = p.plotSpec();
@@ -146,7 +146,7 @@ std::optional<dataSeries> captureSeries(const GBasePlotter &p) {
 }
 
 /** @brief The number of data rows in a captured series (the common column length). */
-std::size_t seriesRows(const dataSeries &s) {
+std::size_t seriesRows(const DataSeries &s) {
     return s.columns.empty() ? 0 : columnSize(s.columns.front());
 }
 
@@ -173,7 +173,7 @@ std::string csvComment(const std::string &in) {
  *  by a blank line; each section a `# series ...` comment header (with the series' `draw_style`,
  *  its `line_width` if set and, if the pad's legend lists it, its `legend_sample`), a
  *  column-name header row, then the data rows. Values are full-precision and locale-independent (EmitStream). */
-std::string emitCsv(const std::vector<dataSeries> &series, const canvasInfo &canvas) {
+std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &canvas) {
     EmitStream out;
 
     // A leading canvas comment so an external reader can reproduce the pad grid.
@@ -181,7 +181,7 @@ std::string emitCsv(const std::vector<dataSeries> &series, const canvasInfo &can
         << " c_y_div=" << canvas.c_y_div << '\n';
 
     for(std::size_t si = 0; si < series.size(); ++si) {
-        const dataSeries &s = series[si];
+        const DataSeries &s = series[si];
         if(si != 0) {
             out << '\n'; // blank line between sections
         }
@@ -242,7 +242,7 @@ void putU32(std::string &buf, std::uint32_t v) {
 
 /** @brief A table-based CRC-32 (the ISO-HDLC / ZIP polynomial 0xEDB88320), built once. */
 const std::array<std::uint32_t, 256> &crc32Table() {
-    static const std::array<std::uint32_t, 256> table = [] {
+    static const std::array<std::uint32_t, 256> TABLE = [] {
         std::array<std::uint32_t, 256> t{};
         for(std::uint32_t n = 0; n < 256; ++n) {
             std::uint32_t c = n;
@@ -253,7 +253,7 @@ const std::array<std::uint32_t, 256> &crc32Table() {
         }
         return t;
     }();
-    return table;
+    return TABLE;
 }
 
 /** @brief CRC-32 of a byte range (ZIP local/central-directory checksum). */
@@ -317,7 +317,7 @@ std::string buildNpy(const std::vector<GPlotColumn> &columns, std::size_t rows) 
 }
 
 /** @brief One member to be stored in the .npz ZIP: its archive name and raw bytes. */
-struct zipMember {
+struct ZipMember {
     std::string name;
     std::string data;
 };
@@ -327,20 +327,20 @@ struct zipMember {
  *  end-of-central-directory record close the archive. DOS date/time are left zero (numpy
  *  ignores them) so the bytes are deterministic. */
 // NOLINTNEXTLINE(readability-function-size) -- one coherent ZIP binary-format kernel (local file headers, central directory, end-of-central-directory record); splitting would scatter the tightly-coupled offset/size bookkeeping across functions
-std::string buildZip(const std::vector<zipMember> &members) {
+std::string buildZip(const std::vector<ZipMember> &members) {
     std::string out;
-    struct cdEntry {
+    struct CdEntry {
         std::string name;
         std::uint32_t crc;
         std::uint32_t size;
         std::uint32_t offset;
     };
-    std::vector<cdEntry> directory;
+    std::vector<CdEntry> directory;
 
     for(const auto &m : members) {
-        const std::uint32_t offset = static_cast<std::uint32_t>(out.size());
+        const auto offset = static_cast<std::uint32_t>(out.size());
         const std::uint32_t crc = crc32(m.data);
-        const std::uint32_t size = static_cast<std::uint32_t>(m.data.size());
+        const auto size = static_cast<std::uint32_t>(m.data.size());
 
         // Local file header.
         putU32(out, 0x04034b50u);                               // local file header signature
@@ -357,11 +357,11 @@ std::string buildZip(const std::vector<zipMember> &members) {
         out += m.name;                                          // file name
         out += m.data;                                          // the member bytes
 
-        directory.push_back({m.name, crc, size, offset});
+        directory.push_back({.name = m.name, .crc = crc, .size = size, .offset = offset});
     }
 
     // Central directory.
-    const std::uint32_t cd_offset = static_cast<std::uint32_t>(out.size());
+    const auto cd_offset = static_cast<std::uint32_t>(out.size());
     for(const auto &e : directory) {
         putU32(out, 0x02014b50u);                               // central file header signature
         putU16(out, 20);                                        // version made by
@@ -405,8 +405,8 @@ std::string buildZip(const std::vector<zipMember> &members) {
  *  (scriptStyle()) and, if the pad's legend lists the series (scriptLegendEntries()), its
  *  `legend_sample`; an external renderer draws each series and the legend of the series that
  *  carry a sample, in their order, with their names, from these. */
-std::string emitNpz(const std::vector<dataSeries> &series, const canvasInfo &canvas) {
-    std::vector<zipMember> members;
+std::string emitNpz(const std::vector<DataSeries> &series, const CanvasInfo &canvas) {
+    std::vector<ZipMember> members;
 
     boost::json::object manifest;
     manifest["canvas"] = boost::json::object{
@@ -419,7 +419,7 @@ std::string emitNpz(const std::vector<dataSeries> &series, const canvasInfo &can
         const std::size_t rows = seriesRows(s);
 
         // The .npy member.
-        zipMember member;
+        ZipMember member;
         member.name = "series_" + std::to_string(si) + ".npy";
         member.data = buildNpy(s.columns, rows);
         members.push_back(std::move(member));
@@ -438,7 +438,9 @@ std::string emitNpz(const std::vector<dataSeries> &series, const canvasInfo &can
     }
     manifest["series"] = std::move(entries);
 
-    members.push_back({"manifest.json", Gem::Common::prettyPrintJson(manifest) + '\n'});
+    members.push_back(
+        {.name = "manifest.json", .data = Gem::Common::prettyPrintJson(manifest) + '\n'}
+    );
 
     return buildZip(members);
 }
@@ -447,8 +449,8 @@ std::string emitNpz(const std::vector<dataSeries> &series, const canvasInfo &can
  *  dataless function plotters), including each plotter's secondary plotters. Shared by
  *  both the CSV and NPZ paths; the plotter list is supplied by the friend emitter member
  *  (free functions cannot reach GPlotDesigner's private plotter container). */
-std::vector<dataSeries> collectSeries(const std::vector<std::shared_ptr<GBasePlotter>> &plotters) {
-    std::vector<dataSeries> series;
+std::vector<DataSeries> collectSeries(const std::vector<std::shared_ptr<GBasePlotter>> &plotters) {
+    std::vector<DataSeries> series;
     // The pad index is the primary's registration index (matching the render emitters,
     // which place plotter i into pad i); its secondary plotters overlay the same pad. A
     // dataless plotter (function plotter) still consumes its pad index, so the exported
@@ -529,8 +531,12 @@ dataFormat GDataEmitter::getDataFormat() const {
  * @return The CSV text or the raw .npz bytes (a std::string holds embedded NULs intact)
  */
 std::string GDataEmitter::emitDocument(const GPlotDesigner &gpd) const {
-    const std::vector<dataSeries> series = collectSeries(gpd.plotters_cnt_);
-    const canvasInfo canvas{gpd.getCanvasLabel(), gpd.c_x_div_, gpd.c_y_div_};
+    const std::vector<DataSeries> series = collectSeries(gpd.plotters_cnt_);
+    const CanvasInfo canvas{
+        .label = gpd.getCanvasLabel(),
+        .c_x_div = gpd.c_x_div_,
+        .c_y_div = gpd.c_y_div_
+    };
     return format_ == dataFormat::NPZ ? emitNpz(series, canvas) : emitCsv(series, canvas);
 }
 

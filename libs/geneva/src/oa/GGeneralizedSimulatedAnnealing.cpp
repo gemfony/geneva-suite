@@ -400,9 +400,9 @@ std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv)
     const double tau = std::max(tqv, 0.);
 
     // A single heavy-tail scalar shared across all coordinates of this jump.
-    constexpr double eps = 1.e-12;
+    constexpr double EPS = 1.e-12;
     double z = std::fabs(gauss(gr_));
-    z = std::max(z, eps);
+    z = std::max(z, EPS);
     const double tail = std::pow(z, (qv_ - 1.) / 2.); // |z|^{(qv-1)/2}
 
     std::vector<double> dx(n_fp_parms_);
@@ -589,7 +589,7 @@ std::tuple<double, double> GGeneralizedSimulatedAnnealing::cycleLogic_() {
     );
 
     for(const auto & pos : *this) {
-        auto &ind = (*pos);
+        const auto &ind = (*pos);
         if(isBetter(
                ind.transformed_fitness(0),
                std::get<G_TRANSFORMED_FITNESS>(best_fitness),

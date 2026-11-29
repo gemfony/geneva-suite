@@ -30,7 +30,6 @@
 #pragma once
 
 // Standard headers
-#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -42,6 +41,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GStopwatch.hpp"              // GStopwatch, the time of a batch
 #include "common/concurrency/GThreadPool.hpp" // the one device thread
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GCourtierEnums.hpp" // processingStatus
@@ -67,7 +67,7 @@ namespace Gem::Courtier::GPU {
  * courtier hands dispatch_() the WHOLE round's batch at once, which this consumer evaluates in a single
  * bulk kernel launch.
  *
- * The two things that used to be hard-wired per CUDA consumer are now decoupled and configurable:
+ * Two things are configurable:
  *   - the device-programming model (CUDA) -- chosen at run time from the config file, served by a
  *     swappable GGPUDeviceBackendI; the GPU consumer is DEVICE-ONLY (a CPU run uses a CPU consumer
  *     such as --consumer stc, which runs the work item's own process());
@@ -92,20 +92,20 @@ namespace Gem::Courtier::GPU {
 template <typename processable_type, typename scalar_type = double>
 class GGPUConsumerT final : public Gem::Courtier::GBaseConsumerT<processable_type> {
 public:
-    using item_ptr = typename Gem::Courtier::GBaseConsumerT<processable_type>::item_ptr;
+    using item_ptr = Gem::Courtier::GBaseConsumerT<processable_type>::item_ptr;
 
-    /** @brief Builds the consumer from @p configFile (backend + kernel selection) and the
+    /** @brief Builds the consumer from @p config_file (backend + kernel selection) and the
      *  problem-specific @p marshaller. The backend is created and the kernel acquired lazily, on the
      *  first dispatch_, so construction is cheap and device errors surface at run time.
      *
-     *  @param configFile Path to the config file selecting the backend and the kernel
+     *  @param config_file Path to the config file selecting the backend and the kernel
      *  @param marshaller The problem-specific flatten/scatter helper (shared ownership) */
     GGPUConsumerT(
-        const std::string &configFile,
+        const std::string &config_file,
         std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>> marshaller
     )
       : marshaller_(std::move(marshaller)) {
-        cfg_.load(configFile);
+        cfg_.load(config_file);
     }
 
     /** @brief Builds the consumer around a device backend the caller supplies, instead of one
@@ -216,8 +216,7 @@ private:
 
         // Enforce a UNIFORM item geometry across the batch. The GPU evaluates the batch as a single
         // [n_items * dim] grid in one launch, so every item must contribute the same number of
-        // parameters. This keeps the bulk-batch capability while making the (previously implicit)
-        // uniform-geometry assumption an explicit, checked contract: a batch mixing items of
+        // parameters. The uniform geometry is a checked contract: a batch mixing items of
         // different geometries (e.g. different problems sharing one GPU consumer) is rejected loudly
         // instead of silently corrupting the flattened buffer.
         const std::size_t dim_sz = marshaller_->itemDimension(items.front());
@@ -249,7 +248,7 @@ private:
 
         // The batch is evaluated in one launch, so its time is one window that every item of the
         // batch reports as its processing time.
-        const auto evaluation_start = std::chrono::steady_clock::now();
+        const Gem::Common::GStopwatch evaluation;
         backend_->evaluate(
             params_.data(),
             n,
@@ -259,9 +258,7 @@ private:
             results_.data(),
             marshaller_->parallelWorkPerItem()
         );
-        const double evaluation_time =
-            std::chrono::duration<double>(std::chrono::steady_clock::now() - evaluation_start)
-                .count();
+        const double evaluation_time = evaluation.elapsedSeconds();
 
         marshaller_->scatter(items, results_, evaluation_time);
     }

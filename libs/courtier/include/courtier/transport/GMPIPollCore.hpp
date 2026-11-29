@@ -62,6 +62,7 @@ namespace Gem::Courtier::Consumers {
  * shorten or lengthen them.
  */
 struct GMPIPollTiming {
+    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// The pause after a look that found traffic; a started send resets the pause to it as well
     std::chrono::microseconds pauseMin = GMPIPEERPOLLPAUSEMIN;
     /// The longest pause: without traffic the pause doubles up to it
@@ -72,6 +73,7 @@ struct GMPIPollTiming {
     std::chrono::milliseconds drainGrace = GMPIPEERDRAINGRACE;
     /// The keep-alive interval the ticks start with (0: none; see setKeepAlive())
     std::chrono::milliseconds keepAlive{0};
+    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/
@@ -235,8 +237,8 @@ private:
 
     /** @brief What the keep-alive knows of one rank; on the strand */
     struct GLife {
-        std::chrono::steady_clock::time_point heard{}; ///< When it was last heard from
-        bool everHeard = false;                        ///< Whether it has been heard from at all
+        std::chrono::steady_clock::time_point heard; ///< When it was last heard from
+        bool ever_heard = false;                     ///< Whether it has been heard from at all
         bool silent = false; ///< It was judged silent (and is not judged again)
     };
 

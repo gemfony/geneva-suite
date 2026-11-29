@@ -48,6 +48,7 @@ class GPlotDesigner; // forward declaration
  * both covering graph plotters and histograms; DATA exports the raw series data (CSV text
  * or a numpy .npz archive) rather than a rendered plot. See the per-enumerator notes below.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class plotBackend {
     ROOT,       ///< Emit a ROOT macro (the default; every plot kind)
     GNUPLOT,    ///< Emit a gnuplot script (graph plotters only)
@@ -79,6 +80,7 @@ namespace Gem::Dietrich {
  * single, human-inspectable text file; NPZ is a single binary numpy `.npz` archive
  * that numpy.load() reads back as a dict of named float64 arrays (the "binary CSV").
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class dataFormat {
     CSV, ///< One human-inspectable text file, one section per plotter (file extension ".csv")
     NPZ  ///< One binary numpy .npz archive of named float64 arrays (file extension ".npz")

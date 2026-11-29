@@ -120,8 +120,9 @@ struct GFrameHead {
     GProcessingOutcome outcome;        ///< The item it names, and how it ended (WORK, RESULT)
     std::string build;                 ///< HELLO: the server's build (its Geneva commit)
     std::string program;               ///< HELLO: the identity of the server's program ("": none)
-    std::uint64_t keepAlive{0};        ///< HELLO: the keep-alive interval in ms (0: none)
-    std::string release;               ///< HELLO: the server's Geneva release ("": not named)
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
+    std::uint64_t keepAlive{0}; ///< HELLO: the keep-alive interval in ms (0: none)
+    std::string release;        ///< HELLO: the server's Geneva release ("": not named)
 };
 
 /******************************************************************************************/
@@ -547,7 +548,7 @@ void processWorkFrame(
  * @tparam processable_type The payload type of the command container
  * @param descr The message
  * @param container The frame to fill (reset first)
- * @param serMode The serialization format the message was produced with
+ * @param ser_mode The serialization format the message was produced with
  * @return The part of @p descr that holds the payload (a view into it)
  * @throws gem_exception if the head cannot be read
  */
@@ -555,7 +556,7 @@ template <typename processable_type>
 std::string_view frameHeadFromString(
     std::string_view descr,
     GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode serMode
+    Gem::Common::serializationMode ser_mode
 ) {
     container.reset();
     try {
@@ -571,7 +572,7 @@ std::string_view frameHeadFromString(
                 Gem::Common::g_error_streamer() << "the head is longer than the message" << '\n'
             );
         }
-        container.headFromString(descr.substr(4, head_length), serMode);
+        container.headFromString(descr.substr(4, head_length), ser_mode);
         return descr.substr(4 + head_length);
     }
     catch(...) {
@@ -591,17 +592,17 @@ std::string_view frameHeadFromString(
  * @tparam processable_type The payload type of the command container
  * @param payload The payload part of the message
  * @param container The frame whose head has been read
- * @param serMode The serialization format the message was produced with
+ * @param ser_mode The serialization format the message was produced with
  * @throws gem_exception if the payload cannot be read
  */
 template <typename processable_type>
 void framePayloadFromString(
     std::string_view payload,
     GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode serMode
+    Gem::Common::serializationMode ser_mode
 ) {
     try {
-        container.payloadFromString(payload, serMode);
+        container.payloadFromString(payload, ser_mode);
     }
     catch(...) {
         throw Gem::Common::gem_exception(
@@ -619,18 +620,19 @@ void framePayloadFromString(
  *
  * @tparam processable_type The payload type of the command container
  * @param container The command container to be serialized
- * @param serMode The serialization format to use (GArchive binary or JSON)
+ * @param ser_mode The serialization format to use (GArchive binary or JSON)
  * @return The message
  * @throws gem_exception if serialization fails
  */
 template <typename processable_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::string container_to_string(
     const GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode serMode
+    Gem::Common::serializationMode ser_mode
 ) {
     try {
-        const std::string head = container.headToString(serMode);
-        std::string payload = container.payloadToString(serMode);
+        const std::string head = container.headToString(ser_mode);
+        const std::string payload = container.payloadToString(ser_mode);
         std::string message;
         message.reserve(4 + head.size() + payload.size());
         Gem::Weft::appendLittleEndian(message, Gem::Common::narrow<std::uint32_t>(head.size()));
@@ -642,7 +644,7 @@ std::string container_to_string(
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << Gem::Common::describeException(std::current_exception()) << '\n'
-            << "with serializationMode == " << Gem::Common::enumName(serMode) << '\n'
+            << "with serializationMode == " << Gem::Common::enumName(ser_mode) << '\n'
         );
     }
 }
@@ -654,16 +656,17 @@ std::string container_to_string(
  * @tparam processable_type The payload type of the command container
  * @param descr The message to load from
  * @param container The command container to be filled (reset before loading)
- * @param serMode The serialization format the message was produced with
+ * @param ser_mode The serialization format the message was produced with
  * @throws gem_exception if the head or the payload cannot be read
  */
 template <typename processable_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void container_from_string(
     std::string_view descr,
     GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode serMode
+    Gem::Common::serializationMode ser_mode
 ) {
-    framePayloadFromString(frameHeadFromString(descr, container, serMode), container, serMode);
+    framePayloadFromString(frameHeadFromString(descr, container, ser_mode), container, ser_mode);
 }
 
 /******************************************************************************/

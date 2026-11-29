@@ -118,6 +118,7 @@ public:
     /** @brief The session's server-side hooks: how it pulls work, returns results, fails an item,
      *  checks for a stopped server, and signs itself on/off. */
     struct SessionHooks {
+        // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
         /// Checks an item out or parks the session; the argument is how a parked session is woken
         std::move_only_function<GCheckoutResult<processable_type>(GWakeFn)> getPayloadItem;
         /// Checks a returned frame in
@@ -135,6 +136,7 @@ public:
         /// shell counts the clients that are connected, until the session signs off (on the
         /// session's executor)
         std::move_only_function<void()> clientSpoke;
+        // NOLINTEND(readability-identifier-naming)
     };
 
     //-------------------------------------------------------------------------
@@ -188,7 +190,7 @@ public:
      * @param peer The connection to the client; not started yet
      */
     void start(const std::shared_ptr<GPeerI> &peer) {
-        auto self = this->shared_from_this();
+        const auto self = this->shared_from_this();
         peer_ = peer;
         max_message_bytes_ = peer->maxMessageBytes();
         peer->start(
@@ -219,7 +221,7 @@ private:
     //-------------------------------------------------------------------------
     /** @brief The connection is open: the client is greeted with HELLO first. */
     void when_open_() {
-        if(auto peer = peer_.lock()) {
+        if(const auto peer = peer_.lock()) {
             peer->send(makeMessage(
                 Gem::Courtier::buildHello<processable_type>(serialization_mode_, keep_alive_)
             ));
@@ -236,7 +238,7 @@ private:
      * @param message One complete message from the client
      */
     void when_message_(const std::string &message) {
-        auto peer = peer_.lock();
+        const auto peer = peer_.lock();
         if(not peer) {
             return;
         }
@@ -392,7 +394,7 @@ private:
             // take its item in any case: the wake-up stands for an item that another parked
             // session did not get. If the connection has ended meanwhile, the answer is dropped,
             // the item is among those the lease gives back, and that wakes the next one.
-            auto executor = peer->executor();
+            const auto executor = peer->executor();
             boost::asio::post(executor, [self = std::move(self), peer = std::move(peer)] {
                 self->parked_ = false;
                 self->serve_(*peer);

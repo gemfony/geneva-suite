@@ -65,21 +65,18 @@ namespace Gem::Geneva::Genome {
 
 /** @brief Satisfied if derived_type supplies a static finalize(const Config&) teardown hook. */
 template <typename derived_type>
-concept HasFinalizeHook =
-    requires(const typename derived_type::Config &c) { derived_type::finalize(c); };
+concept HasFinalizeHook = requires(const derived_type::Config &c) { derived_type::finalize(c); };
 
 /** @brief Satisfied if derived_type supplies a static buildAdaptionConfig(const GGenome&, const Config&) hook. */
 template <typename derived_type>
-concept HasBuildAdaptionConfigHook =
-    requires(const GGenome &g, const typename derived_type::Config &c) {
-        derived_type::buildAdaptionConfig(g, c);
-    };
+concept HasBuildAdaptionConfigHook = requires(const GGenome &g, const derived_type::Config &c) {
+    derived_type::buildAdaptionConfig(g, c);
+};
 
 /** @brief Satisfied if derived_type supplies a static applyConfig(derived_type&, const Config&) per-object hook. */
 template <typename derived_type>
-concept HasApplyConfigHook = requires(derived_type &d, const typename derived_type::Config &c) {
-    derived_type::applyConfig(d, c);
-};
+concept HasApplyConfigHook =
+    requires(derived_type &d, const derived_type::Config &c) { derived_type::applyConfig(d, c); };
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -166,10 +163,10 @@ public:
     /**
      * The standard constructor
      *
-     * @param configFile The path of the configuration file holding the genome parameters
+     * @param config_file The path of the configuration file holding the genome parameters
      */
-    explicit GIndividualFactory(std::filesystem::path const &configFile)
-      : GGenomeFactory(configFile) { /* nothing */
+    explicit GIndividualFactory(std::filesystem::path const &config_file)
+      : GGenomeFactory(config_file) { /* nothing */
     }
 
     /***************************************************************************/
@@ -274,7 +271,7 @@ protected:
         // Build the shared genome exactly once (the cell serialises the first build; later produces read it
         // lock-free) and reuse it for every produced individual.
         const GenomeData &genome =
-            genome_cell_.getOrCompute([this]() { return derived_type::buildGenome(config_); });
+            genome_cell_.getOrCompute([this] { return derived_type::buildGenome(config_); });
 
         auto *fg = dynamic_cast<GGenome *>(p.get());
         if(fg == nullptr) {
@@ -328,7 +325,7 @@ private:
     // Data
 
     /** @brief Holds the configurable values, populated from the config file on each get_() */
-    typename derived_type::Config config_{};
+    derived_type::Config config_{};
 
     /** @brief The genome (value arrays + shared layout) built once and reused by every individual. The
      *  load-once cell serialises the single build and lets every later produce read it lock-free; a copied

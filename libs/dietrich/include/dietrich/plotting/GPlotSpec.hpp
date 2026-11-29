@@ -52,12 +52,12 @@ namespace Gem::Dietrich {
 
 /******************************************************************************/
 /**
- * The kind of plot a plotter represents. This used to be encoded only implicitly,
- * by which concrete GBasePlotter subclass was instantiated (GGraph2D vs.
- * GHistogram2D ...). Making it a first-class value lets each plotter REPORT what it
- * is, so that the data-only backend's manifest (CSV/.npz) can fully describe each
- * plot for an external renderer without re-deriving the type.
+ * The kind of plot a plotter represents. Each plotter REPORTS its kind as a value,
+ * so that the data-only backend's manifest (CSV/.npz) can fully describe each plot
+ * for an external renderer without deriving it from the plotter's class (GGraph2D
+ * vs. GHistogram2D ...).
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class plotKind {
     graph_2d,     ///< a 2-d (x, y) graph (GGraph2D)
     graph_2d_err, ///< a 2-d graph with x/y error bars (GGraph2ED)
@@ -69,6 +69,7 @@ enum class plotKind {
     function_1d,  ///< a sampled 1-d function plot (GFunctionPlotter1D)
     function_2d   ///< a sampled 2-d function plot (GFunctionPlotter2D)
 };
+// NOLINTEND(readability-identifier-naming)
 
 } /* namespace Gem::Dietrich */
 
@@ -95,13 +96,13 @@ namespace Gem::Dietrich {
 /******************************************************************************/
 /**
  * Derives the DEFAULT semantic role for a plot kind. The role is a free-form string
- * (deliberately not a second enum) so that a future monitor can set a richer intent;
- * for now it is derived from the kind.
+ * (deliberately not a second enum) so that a user can set a richer intent; by default
+ * it is derived from the kind.
  *
  * @param k The plot kind whose default role is requested
  * @return The default role string (e.g. "xy", "distribution", "function")
  */
-[[nodiscard]] inline std::string defaultRole(plotKind k) {
+[[nodiscard]] inline std::string_view defaultRole(plotKind k) {
     switch(k) {
     case plotKind::graph_2d:
         return "xy";
@@ -112,13 +113,11 @@ namespace Gem::Dietrich {
     case plotKind::graph_4d:
         return "xyzw";
     case plotKind::hist_1d:
-        return "distribution";
     case plotKind::hist_1i:
         return "distribution";
     case plotKind::hist_2d:
         return "distribution_2d";
     case plotKind::function_1d:
-        return "function";
     case plotKind::function_2d:
         return "function";
     }
@@ -221,11 +220,12 @@ struct GPlotSpec {
      * The member order is stable (kind, role, name, labels, axis scales, drawing_args, columns,
      * bins, ranges, then the settings of a function, a 4-d graph, a 3-d graph, a pad and a line),
      * so the output is deterministic. A setting that is absent, or at its rule (a linear axis, no
-     * arrows, no legend room), is left out, so the object of a plot that does not use a setting is
-     * what it was before the setting existed.
+     * arrows, no legend room), is left out, so the object of a plot that does not use a setting does
+     * not mention it.
      *
      * @return A JSON object describing this plot spec
      */
+    // NOLINTNEXTLINE(readability-function-size) -- one member per setting, in the fixed order the comment above states
     [[nodiscard]] boost::json::object toJsonObject() const {
         boost::json::object out;
         out["kind"] = Gem::Common::enumName(kind);
@@ -319,6 +319,7 @@ struct GPlotSpec {
  * both, a box filled (or outlined) as the series' bars are, or a box in the middle colour of the
  * colour map a surface, a map or a 2-d histogram is drawn with.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class legendSample {
     LINE,            ///< a line (a curve, a function)
     MARKER,          ///< markers alone (points, a scatter plot)
@@ -403,6 +404,7 @@ struct GDrawStyle {
  * @param spec The series' plot spec (GBasePlotter::plotSpec())
  * @return How the series is drawn
  */
+// NOLINTNEXTLINE(readability-function-size) -- one decision per kind of plot, read top to bottom; each case is a few lines
 [[nodiscard]] inline GDrawStyle drawStyleOf(const GPlotSpec &spec) {
     std::string args;
     for(char const c : spec.drawing_args) {
@@ -411,9 +413,7 @@ struct GDrawStyle {
     for(auto at = args.find("SAME"); at != std::string::npos; at = args.find("SAME")) {
         args.erase(at, 4); // "same" places a series in a pad; it does not say how it is drawn
     }
-    const auto has = [&args](std::string_view token) {
-        return args.find(token) != std::string::npos;
-    };
+    const auto has = [&args](std::string_view token) { return args.contains(token); };
     const bool colour_map = has("SURF") or has("COL") or has("CONT") or has("LEGO") or has("TRI");
     const bool own_args = args.find_first_not_of(", ") != std::string::npos;
     const bool curve = spec.plot_mode.value_or(graphPlotMode::CURVE) == graphPlotMode::CURVE;
@@ -603,6 +603,7 @@ constexpr double LEGENDCROWDEDTEXTSIZE = 0.025;
  * @param width The width the box will take at least (0: legendBox()'s own)
  * @return The freest of the five places
  */
+// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one computation: the lambdas share the pad's mapping and the samples of the series
 [[nodiscard]] inline legendPosition freestLegendCorner(
     const std::vector<std::vector<std::pair<double, double>>> &curves,
     const std::vector<std::vector<std::pair<double, double>>> &points,
@@ -641,8 +642,9 @@ constexpr double LEGENDCROWDEDTEXTSIZE = 0.025;
     std::vector<std::pair<double, double>> vertices;
     std::vector<std::vector<std::pair<double, double>>>
         segments; // a segment's samples between its vertices
+    // not(x <= 0.) rather than x > 0.: a NaN coordinate counts as shown, as on a linear axis.
     const auto shown = [&](double x, double y) {
-        return not((x_log and x <= 0.) or (y_log and y <= 0.));
+        return (not x_log or not(x <= 0.)) and (not y_log or not(y <= 0.));
     };
     const auto in_pad = [&](double x, double y) {
         return std::pair{
@@ -704,7 +706,7 @@ constexpr double LEGENDCROWDEDTEXTSIZE = 0.025;
         const auto inside = [&](const std::pair<double, double> &p) {
             return p.first >= x1 and p.first <= x2 and p.second >= y1 and p.second <= y2;
         };
-        double covered = static_cast<double>(std::ranges::count_if(vertices, inside));
+        auto covered = static_cast<double>(std::ranges::count_if(vertices, inside));
         for(const auto &segment : segments) {
             const bool ends_inside = segment.size() >= 2 and (inside(segment[segment.size() - 1]) or
                                                               inside(segment[segment.size() - 2]));
@@ -748,8 +750,7 @@ constexpr std::size_t LEGEND3DMAXROWS = 7;
         for(char const c : spec.drawing_args) {
             args += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         }
-        return args.find("SURF") != std::string::npos or args.find("LEGO") != std::string::npos or
-               args.find("TRI") != std::string::npos;
+        return args.contains("SURF") or args.contains("LEGO") or args.contains("TRI");
     }
     return false;
 }

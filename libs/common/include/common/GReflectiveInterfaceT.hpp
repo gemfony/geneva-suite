@@ -118,6 +118,7 @@ struct GReflectiveInterfaceAccess {
      * @tparam T The (possibly const-qualified) managed class type
      */
     template <typename T>
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     static constexpr bool has_members = requires(T &t) { t.localMembers_(); };
 
     /**
@@ -171,10 +172,10 @@ concept ReflectiveInterfaceManaged =
  * *concrete* classes. It derives from the class's real parent_type and inserts no
  * data of its own, so it is transparent to serialization: the folded
  * serialize() writes the parent_type base slice (skipping this stateless layer) plus
- * the class's own members, exactly as the hand-written code did.
+ * the class's own members, exactly as a hand-written serialize() would.
  *
  * The three overriders and the folded serialize() are single-sourced here from
- * the managed class's localMembers_() declaration, so a class can no longer
+ * the managed class's localMembers_() declaration, so a class cannot
  * silently drop a member from one of the four (the failure mode Inv 4 exists to
  * prevent). Everything that varies is a template parameter or is recovered from
  * the hierarchy:
@@ -200,7 +201,7 @@ template <typename derived_type, typename parent_type>
 class GReflectiveInterfaceBaseT : public parent_type {
 protected:
     /** @brief The most-derived public root of the hierarchy (load_() parameter / clone_() base). */
-    using Root = typename parent_type::gemfony_common_root_t;
+    using Root = parent_type::gemfony_common_root_t;
 
     /** @brief Inherit the parent's constructors so a managed class keeps its initialization surface. */
     using parent_type::parent_type;
@@ -316,6 +317,7 @@ private:
 
     /** @brief Grant this class's compare_ to a subclass comparing this slice (friendship is not inherited). */
     friend void
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     Gem::Common::compare_base_t<derived_type>(derived_type const &, derived_type const &, GToken &);
 
     /**
@@ -392,7 +394,7 @@ private:
      * @brief Creates a deep clone of this object via the derived_type copy constructor.
      * @return A heap-allocated deep copy of this object (caller takes ownership)
      */
-    [[nodiscard]] typename parent_type::gemfony_common_root_t *clone_() const override {
+    [[nodiscard]] parent_type::gemfony_common_root_t *clone_() const override {
         return new derived_type(*static_cast<derived_type const *>(this));
     }
 };

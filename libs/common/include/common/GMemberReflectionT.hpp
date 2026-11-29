@@ -92,6 +92,7 @@ namespace Gem::Common {
 // --- serialize axis -------------------------------------------------------
 
 /** @brief Serialize policy: emit the member through the archive under its NVP name. */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct ser_emit {
     /**
      * @brief Serializes the member by NVP.
@@ -108,6 +109,7 @@ struct ser_emit {
 };
 
 /** @brief Serialize policy: skip the member (not part of the on-wire / on-disk form). */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct ser_skip {
     /**
      * @brief Emits nothing: the member is excluded from the folded serialize().
@@ -129,6 +131,7 @@ struct ser_skip {
  * @tparam base_type The base class whose slice is serialised
  */
 template <typename base_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct ser_base_object {
     /**
      * @brief Serialises the base_type slice of @p derived under @p name.
@@ -148,6 +151,7 @@ struct ser_base_object {
 // --- load axis ------------------------------------------------------------
 
 /** @brief Load policy: plain assignment (copies a scalar; SHARES a std::shared_ptr, not deep-cloned). */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct load_assign {
     /**
      * @brief Assigns @p src to @p dst.
@@ -163,6 +167,7 @@ struct load_assign {
 };
 
 /** @brief Load policy: deep clone of a single std::shared_ptr<Cloneable> (no pointer aliasing). */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct load_clone_ptr {
     /**
      * @brief Deep-clones the pointee of @p src into @p dst.
@@ -178,6 +183,7 @@ struct load_clone_ptr {
 };
 
 /** @brief Load policy: deep clone of every element of a container of std::shared_ptr<Cloneable>. */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct load_clone_container {
     /**
      * @brief Deep-clones each element of @p src into @p dst.
@@ -193,6 +199,7 @@ struct load_clone_container {
 };
 
 /** @brief Load policy: atomic load/store (a std::atomic is not copy-assignable). */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct load_atomic {
     /**
      * @brief Loads the source atomic's value and stores it into the destination atomic.
@@ -208,6 +215,7 @@ struct load_atomic {
 };
 
 /** @brief Load policy: deep copy of a smart-pointer pointee via its COPY CONSTRUCTOR (not clone()). */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct load_copy_ptr {
     /**
      * @brief Copy-constructs a fresh pointee from @p src into @p dst (empty source -> empty destination).
@@ -222,7 +230,7 @@ struct load_copy_ptr {
      */
     template <typename dst_type, typename src_type>
     static void load(dst_type &dst, const src_type &src) {
-        using element_t = typename dst_type::element_type;
+        using element_t = dst_type::element_type;
         if(src) {
             dst = std::make_unique<element_t>(*src);
         }
@@ -234,6 +242,7 @@ struct load_copy_ptr {
 
 /** @brief Load policy for a *base subobject*: copy-assign the base_type slice (its own operator=). */
 template <typename base_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct load_base_slice {
     /**
      * @brief Copy-assigns the base_type slice of @p src onto @p dst (base_type::operator=).
@@ -260,10 +269,13 @@ struct load_base_slice {
 // only; g_compare_one() there dispatches on the tag via if constexpr.
 
 /** @brief Compare policy tag: compare the member's value via compare_t / getIdentity. */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct cmp_value {};
 /** @brief Compare policy tag: compare the LOADED value of a std::atomic member. */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct cmp_atomic {};
 /** @brief Compare policy tag: skip the member (not part of comparable identity). */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct cmp_skip {};
 
 /******************************************************************************/
@@ -281,6 +293,7 @@ struct cmp_skip {};
  * @tparam cmp_type  The compare policy tag (cmp_value / cmp_atomic / cmp_skip)
  */
 template <typename T, typename ser_type, typename load_type, typename cmp_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct member_desc {
     const char *name;
     T &ref; // T& in a non-const context, T const& in a const context
@@ -323,6 +336,7 @@ using transient_member_t = member_desc<T, ser_skip, load_assign, cmp_value>;
  * @return A member_t pairing @p name with @p ref
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 member_t<T> make_member(const char *name, T &ref) {
     return member_t<T>{name, ref};
 }
@@ -339,6 +353,7 @@ member_t<T> make_member(const char *name, T &ref) {
  * @return A cloneable_member_t pairing @p name with @p ref
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 cloneable_member_t<T> make_cloneable_member(const char *name, T &ref) {
     return cloneable_member_t<T>{name, ref};
 }
@@ -354,6 +369,7 @@ cloneable_member_t<T> make_cloneable_member(const char *name, T &ref) {
  * @return A cloneable_container_member_t pairing @p name with @p ref
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 cloneable_container_member_t<T> make_cloneable_container_member(const char *name, T &ref) {
     return cloneable_container_member_t<T>{name, ref};
 }
@@ -371,6 +387,7 @@ cloneable_container_member_t<T> make_cloneable_container_member(const char *name
  * @return An atomic_member_t pairing @p name with @p ref
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 atomic_member_t<T> make_atomic_member(const char *name, T &ref) {
     return atomic_member_t<T>{name, ref};
 }
@@ -396,6 +413,7 @@ atomic_member_t<T> make_atomic_member(const char *name, T &ref) {
  * @return A load_only_member_t pairing @p name with @p ref
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 load_only_member_t<T> make_load_only_member(const char *name, T &ref) {
     return load_only_member_t<T>{name, ref};
 }
@@ -419,6 +437,7 @@ load_only_member_t<T> make_load_only_member(const char *name, T &ref) {
  * @return A transient_member_t pairing @p name with @p ref
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 transient_member_t<T> make_transient_member(const char *name, T &ref) {
     return transient_member_t<T>{name, ref};
 }
@@ -437,6 +456,7 @@ transient_member_t<T> make_transient_member(const char *name, T &ref) {
  * @return A member_desc composing ser_emit / load_assign / cmp_skip
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 member_desc<T, ser_emit, load_assign, cmp_skip> make_uncompared_member(const char *name, T &ref) {
     return member_desc<T, ser_emit, load_assign, cmp_skip>{name, ref};
 }
@@ -453,8 +473,10 @@ member_desc<T, ser_emit, load_assign, cmp_skip> make_uncompared_member(const cha
  * @return A member_desc composing ser_emit / load_clone_ptr / cmp_skip
  */
 template <typename T>
+// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 member_desc<T, ser_emit, load_clone_ptr, cmp_skip>
 make_uncompared_cloneable_member(const char *name, T &ref) {
+    // NOLINTEND(readability-identifier-naming)
     return member_desc<T, ser_emit, load_clone_ptr, cmp_skip>{name, ref};
 }
 
@@ -475,8 +497,10 @@ make_uncompared_cloneable_member(const char *name, T &ref) {
  * @return A member_desc composing ser_base_object<base_type> / load_base_slice<base_type> / cmp_skip
  */
 template <typename base_type, typename self_type>
+// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 member_desc<self_type, ser_base_object<base_type>, load_base_slice<base_type>, cmp_skip>
 make_base_object_member(const char *name, self_type &self) {
+    // NOLINTEND(readability-identifier-naming)
     return member_desc<self_type, ser_base_object<base_type>, load_base_slice<base_type>, cmp_skip>{
         name,
         self
@@ -506,6 +530,7 @@ template <
     typename ser_type,
     typename load_type,
     typename cmp_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void g_load_one(
     member_desc<dst_type, ser_type, load_type, cmp_type> &dst,
     const member_desc<src_type, ser_type, load_type, cmp_type> &src
@@ -523,6 +548,7 @@ void g_load_one(
  * @param seq Index sequence used to expand the pack; its value is unused
  */
 template <typename dst_tuple_type, typename src_tuple_type, std::size_t... I>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void g_load_members_impl(
     dst_tuple_type &dst,
     const src_tuple_type &src,
@@ -539,6 +565,7 @@ void g_load_members_impl(
  * @param src The source member tuple (taken by value; its references read through)
  */
 template <typename dst_tuple_type, typename src_tuple_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void g_load_members(dst_tuple_type dst, src_tuple_type src) {
     static_assert(
         std::tuple_size_v<dst_tuple_type> == std::tuple_size_v<src_tuple_type>,
@@ -569,6 +596,7 @@ template <
     typename ser_type,
     typename load_type,
     typename cmp_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void g_serialize_one(archive_type &ar, member_desc<T, ser_type, load_type, cmp_type> &m) {
     ser_type::serialize(ar, m.name, m.ref);
 }
@@ -583,6 +611,7 @@ void g_serialize_one(archive_type &ar, member_desc<T, ser_type, load_type, cmp_t
  * @param seq Index sequence used to expand the pack; its value is unused
  */
 template <typename archive_type, typename tuple_type, std::size_t... I>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void serialize_members_impl(
     archive_type &ar,
     tuple_type &members,
@@ -599,6 +628,7 @@ void serialize_members_impl(
  * @param members The localMembers() tuple whose entries are serialized (taken by value)
  */
 template <typename archive_type, typename tuple_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 void serialize_members(archive_type &ar, tuple_type members) {
     serialize_members_impl(ar, members, std::make_index_sequence<std::tuple_size_v<tuple_type>>{});
 }

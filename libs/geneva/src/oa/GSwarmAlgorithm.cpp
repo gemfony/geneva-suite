@@ -296,7 +296,7 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
         "ind_ptr is unprocessed or has errors"
     );
 
-    auto m =
+    const auto m =
         this->at(0)->getMaxMode(); // We assume that the maxMode is the same for all individuals
     // Update personal best only when the current position is better than the stored best. By design
     // this swarm is single-objective: it compares on transformed_fitness(0) (the master criterion).
@@ -600,7 +600,7 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
                 // Fill up with random items.
                 for(std::size_t n_m = 0; n_m < n_missing; n_m++) {
                     // Insert a clone of the first individual of the collection
-                    data_cnt_.insert(data_cnt_.begin() + first_ni_pos, (this->front())->clone());
+                    data_cnt_.insert(data_cnt_.begin() + first_ni_pos, this->front()->clone());
 
                     // Randomly initialize the item and prevent position updates
                     (*(data_cnt_.begin() + first_ni_pos))->randomInit(activityMode::ACTIVEONLY);
@@ -659,7 +659,7 @@ bool GSwarmAlgorithm::neighborhoodsHaveNominalValues() const {
 // NOLINTNEXTLINE(readability-function-size) -- single coherent per-iteration position-update driver (lazily seed missing per-slot velocity blocks, snapshot the previous iteration, then dispatch updateIndividualPositions() per neighborhood member), interleaved with the invariant checks that guard each state read before use
 void GSwarmAlgorithm::updatePositions() {
     std::size_t neighborhood_offset = 0;
-    auto start = this->begin();
+    const auto start = this->begin();
 
     // Make sure every slot carries a velocity block before any position update reads it. init() seeds
     // the original population, but adjustNeighborhoods() may have spliced in fresh slots (cloned
@@ -722,7 +722,7 @@ void GSwarmAlgorithm::updatePositions() {
         );
 
         for(std::size_t member = 0; member < n_neighborhood_members_cnt_[n]; member++) {
-            auto current = start + neighborhood_offset;
+            const auto current = start + neighborhood_offset;
 
             // Update the neighborhood ids
             this->at(neighborhood_offset)
@@ -890,7 +890,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     }
 
     // Write the updated velocity back into the slot's POD block
-    std::copy(vel_vec.begin(), vel_vec.end(), velocity.begin());
+    std::ranges::copy(vel_vec, velocity.begin());
 
     // Update the candidate solution
     ind->assignFPValueVectorInternal(ind_vec, activityMode::ACTIVEONLY);
@@ -903,12 +903,12 @@ void GSwarmAlgorithm::updateIndividualPositions(
  * @param vel_vec the velocity vector to be adjusted
  */
 //! [swarm-prune-velocity]
-void GSwarmAlgorithm::pruneVelocity(std::vector<double> &vel_vec) {
+void GSwarmAlgorithm::pruneVelocity(std::vector<double> &vel_vec) const {
     // The velocity cap vel_max_ is a single dimensionless fraction of the normalized
     // unit interval, the same for every parameter. A zero cap (velocity range
     // percentage of 0) freezes all velocities.
     if(vel_max_ <= 0.) {
-        std::fill(vel_vec.begin(), vel_vec.end(), 0.);
+        std::ranges::fill(vel_vec, 0.);
         return;
     }
 
@@ -960,7 +960,7 @@ void GSwarmAlgorithm::evaluatePopulation_() {
 
     //--------------------------------------------------------------------------------
     // Sort according to the individuals' neighborhoods
-    sort(data_cnt_.begin(), data_cnt_.end(), [](const auto &x, const auto &y) -> bool {
+    std::ranges::sort(data_cnt_, [](const auto &x, const auto &y) -> bool {
         return x->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                    ->getNeighborhood() <
                y->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
@@ -1032,9 +1032,9 @@ void GSwarmAlgorithm::updateAllPersonalBests() {
  * findBests() phase 2: sorts every neighborhood by (min-only transformed) fitness and refreshes each
  * neighborhood's stored best -- cloning it in the first iteration, else loading over it when improved.
  *
- * @param m The optimization mode (shared by all individuals)
+ * @param mode The optimization mode (shared by all individuals)
  */
-void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode m) {
+void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
     for(std::size_t n = 0; n < n_neighborhoods_; n++) {
         // identify the first and last id of the individuals in the current neighborhood
         std::size_t const first_counter = getFirstNIPos(n);
@@ -1073,9 +1073,9 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode m) {
             if(isBetter(
                    (*(this->begin() + first_counter))->transformed_fitness(0),
                    neighborhood_bests_cnt_.at(n)->transformed_fitness(0),
-                   m
+                   mode
                )) {
-                (neighborhood_bests_cnt_.at(n))->load((*(this->begin() + first_counter)));
+                neighborhood_bests_cnt_.at(n)->load((*(this->begin() + first_counter)));
             }
         }
         // Clone and load copy the particle's OA scratch; the stored best keeps none (nor, through it, the
@@ -1089,9 +1089,9 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode m) {
  * findBests() phase 3: identifies the best individual among all neighborhood bests and updates the
  * globally best individual -- initializing it in the first iteration, else loading over it when improved.
  *
- * @param m The optimization mode (shared by all individuals)
+ * @param mode The optimization mode (shared by all individuals)
  */
-void GSwarmAlgorithm::updateGlobalBest(maxMode m) {
+void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
     std::size_t best_local_id = 0;
     std::tuple<double, double> best_local_fitness =
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
@@ -1099,25 +1099,25 @@ void GSwarmAlgorithm::updateGlobalBest(maxMode m) {
     // Identify the best individuals among all neighborhood bests
     for(std::size_t n = 0; n < n_neighborhoods_; n++) {
         if(isBetter(
-               (neighborhood_bests_cnt_.at(n))->transformed_fitness(0),
+               neighborhood_bests_cnt_.at(n)->transformed_fitness(0),
                std::get<G_TRANSFORMED_FITNESS>(best_local_fitness),
-               m
+               mode
            )) {
             best_local_id = n;
-            best_local_fitness = (neighborhood_bests_cnt_.at(n))->getFitnessTuple();
+            best_local_fitness = neighborhood_bests_cnt_.at(n)->getFitnessTuple();
         }
     }
 
     // Compare the best neighborhood individual with the globally best individual and
     // update it, if necessary. Initialize it in the first generation.
     if(inFirstIteration()) {
-        global_best_ptr_ = (neighborhood_bests_cnt_.at(best_local_id))->clone<Genome::GGenome>();
+        global_best_ptr_ = neighborhood_bests_cnt_.at(best_local_id)->clone<Genome::GGenome>();
     }
     else {
         if(isBetter(
                std::get<G_TRANSFORMED_FITNESS>(best_local_fitness),
                global_best_ptr_->transformed_fitness(0),
-               m
+               mode
            )) {
             global_best_ptr_->load(neighborhood_bests_cnt_.at(best_local_id));
         }
@@ -1128,10 +1128,10 @@ void GSwarmAlgorithm::updateGlobalBest(maxMode m) {
 /**
  * findBests() phase 4: identifies the best fitness among all individuals of the current iteration.
  *
- * @param m The optimization mode (shared by all individuals)
+ * @param mode The optimization mode (shared by all individuals)
  * @return The best raw/transformed fitness tuple found in the current iteration
  */
-std::tuple<double, double> GSwarmAlgorithm::bestIterationFitness(maxMode m) const {
+std::tuple<double, double> GSwarmAlgorithm::bestIterationFitness(maxMode mode) const {
     std::tuple<double, double> best_iteration_fitness =
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
@@ -1139,7 +1139,7 @@ std::tuple<double, double> GSwarmAlgorithm::bestIterationFitness(maxMode m) cons
         if(isBetter(
                std::get<G_TRANSFORMED_FITNESS>(i->getFitnessTuple()),
                std::get<G_TRANSFORMED_FITNESS>(best_iteration_fitness),
-               m
+               mode
            )) {
             best_iteration_fitness = i->getFitnessTuple();
         }

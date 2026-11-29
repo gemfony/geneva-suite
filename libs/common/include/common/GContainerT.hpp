@@ -82,7 +82,7 @@ concept HasContiguousStorage = requires(C c) { c.data(); };
  * @tparam C The container type to check.
  */
 template <typename C>
-concept HasCapacity = requires(C c, typename C::size_type n) {
+concept HasCapacity = requires(C c, C::size_type n) {
     c.reserve(n);
     c.capacity();
     c.shrink_to_fit();
@@ -109,7 +109,7 @@ concept HasRandomAccess = std::random_access_iterator<typename C::iterator>;
  * @tparam C The container type to check.
  */
 template <typename C>
-concept HasFrontInsertion = requires(C c, typename C::value_type v) {
+concept HasFrontInsertion = requires(C c, C::value_type v) {
     c.push_front(v);
     c.pop_front();
 };
@@ -128,9 +128,8 @@ concept HasFrontInsertion = requires(C c, typename C::value_type v) {
  * @par What @p T has to be
  * Only that a value copy IS a deep copy, i.e. @c std::copyable. The policy's
  * every operation is an assignment; nothing here inspects an object
- * representation, so triviality and standard layout are not required (they
- * were originally demanded, which kept out perfectly well-behaved value types
- * such as a record holding a @c std::vector).
+ * representation, so triviality and standard layout are not required (a
+ * record holding a @c std::vector is a valid T).
  *
  * @tparam T         The element type. Must be @c std::copyable.
  * @tparam container_type The underlying sequence container. Defaults to
@@ -1170,8 +1169,9 @@ public:
         requires (!std::same_as<StoredType, ValueType>)
     {
         checkThat(item_ptr != nullptr, "Tried to clone an empty smart pointer.");
-        if(count == 0)
+        if(count == 0) {
             return;
+        }
 
         // Pre-build the clones into a local buffer, then perform a single range
         // insert. This avoids re-inserting at a stale iterPos across iterations
@@ -1218,8 +1218,9 @@ public:
     {
         checkThat(item_ptr != nullptr, "Tried to insert an empty smart pointer.");
         // Guard against unsigned underflow of `count - 1` below when count == 0.
-        if(count == 0)
+        if(count == 0) {
             return;
+        }
 
         // Pre-build the inserted range: the original item_ptr first, followed by
         // (count-1) independent clones. The single range insert that follows
@@ -1261,8 +1262,7 @@ public:
             // Clone the prototype into an independent local FIRST: item_ptr frequently aliases an element
             // of this very container (e.g. resize_clone(n, data_cnt_[0])), and the reserve()/push_back()
             // below may reallocate the container, which would leave that reference dangling. The local
-            // owning copy is immune to the reallocation. (The by-value parameter used to provide this
-            // safety implicitly; a unique_ptr cannot be passed by value, hence the explicit local.)
+            // owning copy is immune to the reallocation.
             StoredType const prototype = clone_into_stored(item_ptr);
             data_cnt_.reserve(amount);
             for(std::size_t i = data_size; i < amount; ++i) {
@@ -1381,7 +1381,7 @@ public:
     void attachViewTo(std::vector<std::shared_ptr<derived_type>> &target)
         requires (!std::same_as<StoredType, ValueType>)
     {
-        for(auto &item_ptr : data_cnt_) {
+        for(auto const &item_ptr : data_cnt_) {
             if(std::shared_ptr<derived_type> cast = viewCast_<derived_type>(item_ptr)) {
                 target.push_back(std::move(cast));
             }

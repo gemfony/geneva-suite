@@ -216,6 +216,7 @@ private:
 
     /** @brief Where the single optimization problem (individual) came from, so the one-individual-per-
      *  process rule can name the incumbent when a second registration is refused. */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     enum class individualSource {
         NONE,        ///< no individual provided yet
         COMPILED_IN, ///< registered by user code via registerContentCreator()

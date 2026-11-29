@@ -49,7 +49,7 @@ namespace Gem::Geneva {
 // Forward declaration
 namespace Genome {
 class GGenome;
-}
+} /* namespace Genome */
 
 /******************************************************************************/
 /**

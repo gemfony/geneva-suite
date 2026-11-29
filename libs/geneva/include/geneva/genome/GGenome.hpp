@@ -170,8 +170,8 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     }
 
     /** @brief Post-load hook (invoked by the GReflectiveInterfaceBaseT-generated load_() after the members are
-     *  loaded): re-key the parameter-count cache to the just-shared layout, exactly as the former
-     *  hand-written load_()'s setLayout() call did. The cache also re-keys lazily on the next access, so
+     *  loaded): re-key the parameter-count cache to the just-shared layout, as setLayout() does. The
+     *  cache also re-keys lazily on the next access, so
      *  this is the eager, explicit form of that invalidation.
      *  @see setLayout(), cachedCount() */
     void postLoad_() {
@@ -194,7 +194,7 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         const auto *ctx = Gem::Courtier::GWireSerializationScope::current();
 
         // The layout is shared & immutable in memory; sharing does not survive serialisation. Two wire
-        // forms (see GGenome's historical note): SELF-CONTAINED (full layout by value, the only form
+        // forms: SELF-CONTAINED (full layout by value, the only form
         // with no active scope -- checkpoint / file) and SEND-ONCE (referenced by content id, shipped to a
         // peer only the first time the id is seen). A leading `layout_interned` tag is self-describing.
         bool interned = (ctx != nullptr) && ctx->enabled && ctx->may_intern_blobs &&
@@ -206,14 +206,12 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
             return;
         }
 
-        const LayoutId lid = layout_->layoutId();
-        Gem::Courtier::GWireBlobId wid{lid.hi, lid.lo};
-        archive_named(ar, "blob_id_hi", wid[0]);
-        archive_named(ar, "blob_id_lo", wid[1]);
+        Gem::Courtier::GWireBlobId wid = layout_->layoutId();
+        archive_named(ar, "blob_id_hi", wid.hi);
+        archive_named(ar, "blob_id_lo", wid.lo);
         // Cached if new, the peer marked as holding it, and whether it is sent: one step
-        bool layout_present = ctx->registry->internFor(ctx->peer, wid, [this]() {
-            return layoutToWireBlob(*layout_);
-        });
+        bool layout_present =
+            ctx->registry->internFor(ctx->peer, wid, [this] { return layoutToWireBlob(*layout_); });
         archive_named(ar, "layout_present", layout_present);
         if(layout_present) {
             GGenomeLayout layout_copy = *layout_;
@@ -238,21 +236,21 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         bool interned = false;
         archive_named(ar, "layout_interned", interned);
         if(not interned) {
-            auto fresh = std::make_shared<GGenomeLayout>();
+            const auto fresh = std::make_shared<GGenomeLayout>();
             archive_named(ar, "layout_", *fresh);
             this->setLayout(fresh);
             return;
         }
 
         Gem::Courtier::GWireBlobId wid{};
-        archive_named(ar, "blob_id_hi", wid[0]);
-        archive_named(ar, "blob_id_lo", wid[1]);
+        archive_named(ar, "blob_id_hi", wid.hi);
+        archive_named(ar, "blob_id_lo", wid.lo);
         bool layout_present = false;
         archive_named(ar, "layout_present", layout_present);
 
         const auto *ctx = Gem::Courtier::GWireSerializationScope::current();
         if(layout_present) {
-            auto fresh = std::make_shared<GGenomeLayout>();
+            const auto fresh = std::make_shared<GGenomeLayout>();
             archive_named(ar, "layout_", *fresh);
             this->setLayout(fresh);
             if(ctx != nullptr && ctx->registry != nullptr && not ctx->registry->contains(wid)) {
@@ -327,21 +325,25 @@ public:
 
     /** @brief @return A span over the raw internal double channel (const iff *this is const) */
     template <typename self_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto internalDoubleValues(this self_type &&self) noexcept {
         return std::span{self.dv_};
     }
     /** @brief @return A span over the raw internal float channel (const iff *this is const) */
     template <typename self_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto internalFloatValues(this self_type &&self) noexcept {
         return std::span{self.fv_};
     }
     /** @brief @return A span over the raw internal int32 channel (const iff *this is const) */
     template <typename self_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto internalInt32Values(this self_type &&self) noexcept {
         return std::span{self.iv_};
     }
     /** @brief @return A span over the raw internal bool channel, bytes 1/0 (const iff *this is const) */
     template <typename self_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto internalBoolValues(this self_type &&self) noexcept {
         return std::span{self.bv_};
     }
@@ -465,12 +467,16 @@ private:
      *  @param type_idx The channel index (0 double, 1 float, 2 int32, 3 bool)
      *  @param am The activity mode. @return The number of matching parameters */
     std::size_t cachedCount(std::size_t type_idx, activityMode const &am) const {
+        // The activity mode of each cache column, the inverse of amIndex()
+        static constexpr std::array<activityMode, 3> COUNT_MODES{
+            activityMode::ALLPARAMETERS,
+            activityMode::ACTIVEONLY,
+            activityMode::INACTIVEONLY
+        };
         if(counts_layout_sp_.get() != layout_.get()) {
             // Recompute all 4 channels x 3 activity modes for the current layout.
             for(std::size_t a = 0; a < 3; ++a) {
-                const activityMode m = (a == 1) ? activityMode::ACTIVEONLY
-                                     : (a == 2) ? activityMode::INACTIVEONLY
-                                                : activityMode::ALLPARAMETERS;
+                const activityMode m = COUNT_MODES[a];
                 counts_cache_[0][a] = countImpl<double>(layout_->d, m);
                 counts_cache_[1][a] = countImpl<float>(layout_->f, m);
                 counts_cache_[2][a] = countImpl<std::int32_t>(layout_->i, m);
@@ -689,7 +695,7 @@ private:
         for(std::size_t k = 0; k < store.size(); ++k) {
             if(amMatch(ch.active[k], am)) {
                 const T u = in.at(pos++);
-                store[k] = (ch.fold[k]) ? ngFoldInternal<T>(u) : u;
+                store[k] = ch.fold[k] ? ngFoldInternal<T>(u) : u;
             }
         }
     }
@@ -730,7 +736,7 @@ private:
             }
             else {
                 l.push_back(std::numeric_limits<T>::lowest());
-                u.push_back((std::numeric_limits<T>::max)());
+                u.push_back(std::numeric_limits<T>::max());
             }
         }
     }
@@ -806,6 +812,7 @@ private:
         }
     }
 
+    // NOLINTBEGIN(readability-avoid-nested-conditional-operator): two type-selection tables, read top down
     /** @brief The name of a channel's value type, for messages. */
     template <typename T>
     static constexpr std::string_view CHANNEL_NAME =
@@ -821,6 +828,7 @@ private:
                                                : std::is_same_v<T, std::int32_t> ? 2
                                                : std::is_same_v<T, bool>         ? 3
                                                                                  : 4;
+    // NOLINTEND(readability-avoid-nested-conditional-operator)
 
     /** @brief @tparam T double, float or std::int32_t. @return The layout of the channel of type T */
     template <typename T>
@@ -843,6 +851,7 @@ private:
     /** @brief @tparam T double, float or std::int32_t. @return The internal storage of the channel of
      *  type T (const iff *this is const) */
     template <typename T, typename self_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto &channelStore(this self_type &&self) {
         static_assert(
             CHANNEL_INDEX<T> < 3,
@@ -1029,7 +1038,7 @@ public:
     /***************************************************************************/
     // Iteration bookkeeping (per individual). The stall count and best-known fitness are OA state and
     // live on GOptimizationAlgorithmBase; the adaption-retry limits are OA adaption policy and live on
-    // the OA-owned GAdaptionConfig -- neither is carried on the individual any more.
+    // the OA-owned GAdaptionConfig -- neither is carried on the individual.
 
     /** @brief Sets the parent algorithm's iteration. @param parent_alg_iteration The iteration */
     void setAssignedIteration(std::uint32_t const &parent_alg_iteration) {
@@ -1063,8 +1072,8 @@ public:
      * Forwarded to GProblemPolicy::registerConstraint, which clones the constraint.
      * @param c_ptr The validity-check constraint to register (must not be empty)
      */
-    void registerConstraint(std::shared_ptr<GPreEvaluationValidityCheckT<GGenome>> c_ptr) {
-        policy_->registerConstraint(std::move(c_ptr));
+    void registerConstraint(const std::shared_ptr<GPreEvaluationValidityCheckT<GGenome>> &c_ptr) {
+        policy_->registerConstraint(c_ptr);
     }
 
     /***************************************************************************/
@@ -1134,7 +1143,7 @@ public:
         if(scratch_->personalityRef()) {
             return scratch_->personalityRef()->name();
         }
-        return std::string("PERSONALITY_NONE");
+        return {"PERSONALITY_NONE"};
     }
 
     /***************************************************************************/
@@ -1586,7 +1595,7 @@ private:
 
     /** @brief Applies the configured invalidity policy (worst-case, or the sigmoid barrier value)
      *  to the whole quality surface of a constraint-violating candidate. Shared by
-     *  runEvaluation_() and setFitness_() (formerly two identical copies). */
+     *  runEvaluation_() and setFitness_(). */
     void applyInvalidityPolicy_();
 
     /** @brief Sets every raw and transformed fitness to the same value. @param val The value */

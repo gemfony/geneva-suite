@@ -52,8 +52,8 @@ namespace Gem::Courtier::Consumers {
 
 namespace {
 
-using error_code = boost::system::error_code;
 using boost::asio::ip::tcp;
+using boost::system::error_code;
 
 /// How long stop() waits for the accept loop to close the acceptor, after the call of on_peer under
 /// way, if any. Short and independent of the stop grace, so that a stop takes one grace (the
@@ -303,7 +303,7 @@ void GWebsocketListener::stop() {
         return;
     }
     // The latch is shared with the handler: this call may give up waiting before it has run.
-    auto closed = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
+    const auto closed = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     boost::asio::post(accept_strand_, [this, closed] {
         this->closeAcceptor_();
         closed->count_down();
@@ -473,7 +473,7 @@ void GWebsocketConnector::connect(boost::asio::any_io_executor executor, done_ty
 /******************************************************************************/
 /** Gives up the attempt in progress, if there is one; its callback is dropped, not called. */
 void GWebsocketConnector::cancel() {
-    if(auto attempt = attempt_.lock()) {
+    if(const auto attempt = attempt_.lock()) {
         attempt->cancelled = true;
         attempt->done = nullptr;
         attempt->resolver.cancel();

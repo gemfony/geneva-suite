@@ -86,7 +86,7 @@ constexpr double GRAPH3DYTITLEOFFSET = 2.5;
  * columns, its draw style and its data-structure marker -- and where it stands in the pad. The
  * macro is written from this alone, as the other backends write their scripts.
  */
-struct rootSeries {
+struct RootSeries {
     const GBasePlotter *plotter = nullptr; ///< the series' plotter (its draw style and marker)
     GPlotSpec spec;                        ///< what the plotter reports (GBasePlotter::plotSpec())
     std::vector<GPlotColumn> columns;      ///< its data (GBasePlotter::dataColumns())
@@ -101,7 +101,7 @@ struct rootSeries {
  * @return The suffix that makes the names of its objects in the macro unique: "_<id>" for a primary
  *         plotter, "_<parent id>_<place>" for an overlay
  */
-std::string suffixOf(const rootSeries &s) {
+std::string suffixOf(const RootSeries &s) {
     if(not s.secondary) {
         return "_" + to_string(s.own_id);
     }
@@ -112,7 +112,7 @@ std::string suffixOf(const rootSeries &s) {
  * @param s A series
  * @return The number of its data points (0 for a function)
  */
-std::size_t pointsOf(const rootSeries &s) {
+std::size_t pointsOf(const RootSeries &s) {
     return s.columns.empty() ? 0 : columnSize(s.columns[0]);
 }
 
@@ -121,7 +121,7 @@ std::size_t pointsOf(const rootSeries &s) {
  * @param i The index of one of its columns
  * @return The column, which must hold doubles
  */
-const std::vector<double> &doublesOf(const rootSeries &s, std::size_t i) {
+const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
     if(i >= s.columns.size() or
        not std::holds_alternative<const std::vector<double> *>(s.columns[i])) {
         throw gem_exception(
@@ -140,7 +140,7 @@ const std::vector<double> &doublesOf(const rootSeries &s, std::size_t i) {
  * @param out The macro text
  * @param s The series
  */
-void markerLine(std::ostream &out, const rootSeries &s) {
+void markerLine(std::ostream &out, const RootSeries &s) {
     if(not s.plotter->dsMarker().empty()) {
         out << "// " + rootEscape(s.plotter->dsMarker()) << '\n';
     }
@@ -150,7 +150,7 @@ void markerLine(std::ostream &out, const rootSeries &s) {
  * @param s A 3-d graph
  * @return true if a line joins its points
  */
-bool curveOf(const rootSeries &s) {
+bool curveOf(const RootSeries &s) {
     return s.spec.plot_mode == graphPlotMode::CURVE and pointsOf(s) >= 2;
 }
 
@@ -203,7 +203,7 @@ std::tuple<double, double> rangeHolding(const GPlotColumn &column, std::size_t n
  *
  * @param s A histogram
  */
-void requireData(const rootSeries &s) {
+void requireData(const RootSeries &s) {
     if(pointsOf(s) == 0) {
         throw gem_exception(
             g_error_streamer() << "Cannot determine the data range of the empty histogram \""
@@ -221,7 +221,7 @@ void requireData(const rootSeries &s) {
  * @param s The series
  * @return The name of the object
  */
-std::string legendObjectOf(const rootSeries &s) {
+std::string legendObjectOf(const RootSeries &s) {
     const std::string suffix = suffixOf(s);
     switch(s.spec.kind) {
     case plotKind::graph_2d:
@@ -256,7 +256,7 @@ std::string legendObjectOf(const rootSeries &s) {
  * @param s The series
  * @return The draw option
  */
-std::string drawOptionOf(const rootSeries &s) {
+std::string drawOptionOf(const RootSeries &s) {
     const std::string &own = s.spec.drawing_args;
     switch(s.spec.kind) {
     case plotKind::graph_2d:
@@ -306,7 +306,7 @@ std::string drawOptionOf(const rootSeries &s) {
  * @param s A graph
  * @return The names of the arrays of its columns, in the order of the columns
  */
-std::vector<std::string> arraysOf(const rootSeries &s) {
+std::vector<std::string> arraysOf(const RootSeries &s) {
     std::vector<std::string> names;
     switch(s.spec.kind) {
     case plotKind::graph_2d:
@@ -332,7 +332,7 @@ std::vector<std::string> arraysOf(const rootSeries &s) {
  * @param indent The indentation of every line
  * @return The declarations of its arrays, the first carrying the data-structure marker
  */
-std::string graphHeader(const rootSeries &s, const std::string &indent) {
+std::string graphHeader(const RootSeries &s, const std::string &indent) {
     EmitStream out;
     const std::string n = to_string(pointsOf(s));
     for(const auto &[c, name] : arraysOf(s) | std::views::enumerate) {
@@ -349,7 +349,7 @@ std::string graphHeader(const rootSeries &s, const std::string &indent) {
  * @return The statements that fill its arrays: a point per line (a graph with errors: a value per
  *         line)
  */
-std::string graphBody(const rootSeries &s, const std::string &indent) {
+std::string graphBody(const RootSeries &s, const std::string &indent) {
     EmitStream out;
     markerLine(out, s);
     const auto names = arraysOf(s);
@@ -378,7 +378,7 @@ std::string graphBody(const rootSeries &s, const std::string &indent) {
  */
 void graph2DLook(
     std::ostream &out,
-    const rootSeries &s,
+    const RootSeries &s,
     const std::string &graph,
     const std::string &indent
 ) {
@@ -409,7 +409,7 @@ void graph2DLook(
  * @param indent The indentation of every line
  * @return The statements that draw it, with arrows between its points if it has them
  */
-std::string graph2DFooter(const rootSeries &s, const std::string &indent) {
+std::string graph2DFooter(const RootSeries &s, const std::string &indent) {
     EmitStream out;
     const auto arrays = arraysOf(s);
     const std::string graph = legendObjectOf(s);
@@ -441,7 +441,7 @@ std::string graph2DFooter(const rootSeries &s, const std::string &indent) {
  * @param indent The indentation of every line
  * @return The statements that draw it
  */
-std::string graph2EDFooter(const rootSeries &s, const std::string &indent) {
+std::string graph2EDFooter(const RootSeries &s, const std::string &indent) {
     EmitStream out;
     const auto arrays = arraysOf(s); // x, ex, y, ey
     const std::string graph = legendObjectOf(s);
@@ -462,7 +462,7 @@ std::string graph2EDFooter(const rootSeries &s, const std::string &indent) {
  * @param indent The indentation of every line
  * @return The statements that draw the shadows
  */
-std::string floorShadow(const rootSeries &s, const std::string &graph, const std::string &indent) {
+std::string floorShadow(const RootSeries &s, const std::string &graph, const std::string &indent) {
     const auto arrays = arraysOf(s);
     const std::string shadow = "shadow_" + graph;
     EmitStream out;
@@ -501,7 +501,7 @@ std::string floorShadow(const rootSeries &s, const std::string &graph, const std
  * @return The statements that draw the projected surface
  */
 std::string
-projectedSurface(const rootSeries &s, const std::string &graph, const std::string &indent) {
+projectedSurface(const RootSeries &s, const std::string &graph, const std::string &indent) {
     if(s.secondary) {
         throw gem_exception(
             g_error_streamer()
@@ -606,7 +606,7 @@ projectedSurface(const rootSeries &s, const std::string &graph, const std::strin
  * @return The statements that draw it: its points, their shadows, a projected surface, a line
  *         through the points
  */
-std::string graph3DFooter(const rootSeries &s, const std::string &indent) {
+std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
     EmitStream out;
     const auto arrays = arraysOf(s);
     const std::string graph = "graph_" + suffixOf(s);
@@ -623,8 +623,8 @@ std::string graph3DFooter(const rootSeries &s, const std::string &indent) {
     // The draw, then a pad update, then the axis titles -- and that order is load-bearing. A
     // TGraph2D owns no axes of its own: GetXaxis() reaches into an internal histogram that ROOT
     // REBUILDS when the graph is painted with a surface or colour-map option (SURF*, COLZ, TRI*).
-    // Titles set before the painting are discarded with the old histogram, which left every
-    // scanned landscape with unlabelled axes. Update() forces the painting to happen here, so the
+    // Titles set before the painting would be discarded with the replaced histogram, and the axes
+    // would stay unlabelled. Update() forces the painting to happen here, so the
     // titles below land on the histogram that is finally drawn -- for every drawing option, plain
     // point clouds included.
     // A shadow is drawn under the points: an overlay's shadow before its points (the primary has
@@ -700,7 +700,8 @@ std::string graph3DFooter(const rootSeries &s, const std::string &indent) {
  * @return The statements that draw it
  */
 std::string
-graph4DFooter(const rootSeries &s, const std::vector<rootSeries> &pad, const std::string &indent) {
+// NOLINTNEXTLINE(readability-function-size) -- one ROOT block, emitted line by line in the order ROOT reads it
+graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std::string &indent) {
     const auto &x_col = doublesOf(s, 0);
     const auto &y_col = doublesOf(s, 1);
     const auto &z_col = doublesOf(s, 2);
@@ -826,7 +827,7 @@ graph4DFooter(const rootSeries &s, const std::vector<rootSeries> &pad, const std
  * @return The declaration of the histogram: its bins over its fixed range, or over the range of
  *         its data
  */
-std::string histogramHeader(const rootSeries &s, const std::string &indent) {
+std::string histogramHeader(const RootSeries &s, const std::string &indent) {
     EmitStream out;
     const std::string hist = legendObjectOf(s);
     const std::string comment = dsMarkerComment(s.plotter->dsMarker());
@@ -870,7 +871,7 @@ std::string histogramHeader(const rootSeries &s, const std::string &indent) {
  * @return The statements that fill it, an entry per line, the first carrying the data-structure
  *         marker
  */
-std::string histogramBody(const rootSeries &s, const std::string &indent) {
+std::string histogramBody(const RootSeries &s, const std::string &indent) {
     EmitStream out;
     const std::string hist = legendObjectOf(s);
     const std::string comment = dsMarkerComment(s.plotter->dsMarker());
@@ -898,7 +899,7 @@ std::string histogramBody(const rootSeries &s, const std::string &indent) {
  * @param indent The indentation of every line
  * @return The statements that draw it
  */
-std::string histogramFooter(const rootSeries &s, const std::string &indent) {
+std::string histogramFooter(const RootSeries &s, const std::string &indent) {
     EmitStream out;
     const std::string hist = legendObjectOf(s);
     emitRootTitle(out, indent, hist, s.spec.name);
@@ -920,7 +921,7 @@ std::string histogramFooter(const rootSeries &s, const std::string &indent) {
  * @param indent The indentation of every line
  * @return The declaration of the function over its range
  */
-std::string functionHeader(const rootSeries &s, const std::string &indent) {
+std::string functionHeader(const RootSeries &s, const std::string &indent) {
     const bool two_d = s.spec.kind == plotKind::function_2d;
     if(s.spec.function.empty() or not s.spec.range_x.has_value() or
        (two_d and not s.spec.range_y.has_value())) {
@@ -960,7 +961,7 @@ std::string functionHeader(const rootSeries &s, const std::string &indent) {
  * @param indent The indentation of every line
  * @return The statements that draw it
  */
-std::string functionFooter(const rootSeries &s, const std::string &indent) {
+std::string functionFooter(const RootSeries &s, const std::string &indent) {
     EmitStream out;
     const bool two_d = s.spec.kind == plotKind::function_2d;
     const std::string function = legendObjectOf(s);
@@ -996,8 +997,8 @@ std::string functionFooter(const rootSeries &s, const std::string &indent) {
  * @return The declarations of the series' data
  */
 std::string headerOf(
-    const rootSeries &s,
-    [[maybe_unused]] const std::vector<rootSeries> &pad,
+    const RootSeries &s,
+    [[maybe_unused]] const std::vector<RootSeries> &pad,
     const std::string &indent
 ) {
     switch(s.spec.kind) {
@@ -1025,8 +1026,8 @@ std::string headerOf(
  * @return The statements that fill the series' data
  */
 std::string bodyOf(
-    const rootSeries &s,
-    [[maybe_unused]] const std::vector<rootSeries> &pad,
+    const RootSeries &s,
+    [[maybe_unused]] const std::vector<RootSeries> &pad,
     const std::string &indent
 ) {
     switch(s.spec.kind) {
@@ -1053,7 +1054,7 @@ std::string bodyOf(
  * @return The statements that draw the series
  */
 std::string
-footerOf(const rootSeries &s, const std::vector<rootSeries> &pad, const std::string &indent) {
+footerOf(const RootSeries &s, const std::vector<RootSeries> &pad, const std::string &indent) {
     switch(s.spec.kind) {
     case plotKind::graph_2d:
         return graph2DFooter(s, indent);
@@ -1081,9 +1082,9 @@ footerOf(const rootSeries &s, const std::vector<rootSeries> &pad, const std::str
  * @param primary The pad's primary plotter
  * @return The pad's series
  */
-std::vector<rootSeries> padOf(const GBasePlotter &primary) {
+std::vector<RootSeries> padOf(const GBasePlotter &primary) {
     const auto &overlays = primary.secondaryPlotters();
-    std::vector<rootSeries> pad;
+    std::vector<RootSeries> pad;
     pad.push_back(
         {.plotter = &primary,
          .spec = primary.plotSpec(),
@@ -1128,9 +1129,9 @@ std::vector<rootSeries> padOf(const GBasePlotter &primary) {
  * @return The section
  */
 std::string padSection(
-    const std::vector<rootSeries> &pad,
+    const std::vector<RootSeries> &pad,
     const std::string &section,
-    std::string (*of)(const rootSeries &, const std::vector<rootSeries> &, const std::string &),
+    std::string (*of)(const RootSeries &, const std::vector<RootSeries> &, const std::string &),
     const std::string &indent
 ) {
     EmitStream out;
@@ -1152,7 +1153,7 @@ std::string padSection(
  * @param indent The indentation of every line
  * @return The statements
  */
-std::string padFinish(const std::vector<rootSeries> &pad, const std::string &indent) {
+std::string padFinish(const std::vector<RootSeries> &pad, const std::string &indent) {
     EmitStream out;
     const GBasePlotter &primary = *pad[0].plotter;
     const GPlotSpec &spec = pad[0].spec;
@@ -1162,10 +1163,15 @@ std::string padFinish(const std::vector<rootSeries> &pad, const std::string &ind
     // each sample drawn from its series' object.
     const auto entries = primary.legendEntries();
     if(pad.size() > 1) {
-        std::vector<rootLegendEntry> root_entries;
+        std::vector<RootLegendEntry> root_entries;
+        root_entries.reserve(entries.size());
         for(const auto &e : entries) {
             root_entries.push_back(
-                {legendObjectOf(pad.at(e.series)), e.label, e.sample, e.series, e.line_width}
+                {.object = legendObjectOf(pad.at(e.series)),
+                 .label = e.label,
+                 .sample = e.sample,
+                 .series = e.series,
+                 .line_width = e.line_width}
             );
         }
         emitRootOverlayFrameAndLegend(
@@ -1284,7 +1290,7 @@ std::string canvasOf(
  * @return The string ".C"
  */
 std::string GRootEmitter::fileExtension() const {
-    return std::string(".C");
+    return {".C"};
 }
 
 /******************************************************************************/
@@ -1310,7 +1316,7 @@ std::string GRootEmitter::emitDocument(const GPlotDesigner &gpd) const {
         max_plots
     );
 
-    std::vector<std::vector<rootSeries>> pads;
+    std::vector<std::vector<RootSeries>> pads;
     for(const auto &p : gpd.plotters_cnt_ | std::views::take(max_plots)) {
         pads.push_back(padOf(*p));
     }

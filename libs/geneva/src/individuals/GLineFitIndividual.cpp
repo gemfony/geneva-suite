@@ -57,8 +57,7 @@ namespace Gem::Geneva::Individuals {
  * path) installs the genome via buildGenome() afterwards, and (de-)serialization restores it. Public so the
  * factory can default-construct the individual before installing its genome.
  */
-GLineFitIndividual::GLineFitIndividual() { /* nothing */
-}
+GLineFitIndividual::GLineFitIndividual() = default;
 
 /******************************************************************************/
 /**
@@ -188,7 +187,7 @@ void GLineFitIndividual::applyConfig(GLineFitIndividual &ind, const Config &c) {
         if(not(iss >> x >> y)) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
-                << "Malformed data-point line (expected \"x y\"): \"" << line << "\"" << '\n'
+                << R"(Malformed data-point line (expected "x y"): ")" << line << "\"" << '\n'
             );
         }
         ind.data_points_.emplace_back(x, y);
@@ -203,7 +202,7 @@ void GLineFitIndividual::applyConfig(GLineFitIndividual &ind, const Config &c) {
  */
 std::tuple<double, double> GLineFitIndividual::getLine() const {
     auto const par_vec = this->parameterValues<double>();
-    return std::tuple<double, double>(par_vec.at(0), par_vec.at(1));
+    return {par_vec.at(0), par_vec.at(1)};
 }
 
 /******************************************************************************/

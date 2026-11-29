@@ -440,11 +440,11 @@ public:
     /**
      * @brief A constructor that stores both accompanying information and the logging type
      */
-    GManipulator(std::string const &accomp_info, logType lt);
+    GManipulator(std::string accomp_info, logType lt);
     /**
      * @brief A constructor that additionally stores a process return code (for logType::EXIT)
      */
-    GManipulator(std::string const &accomp_info, logType lt, int return_code);
+    GManipulator(std::string accomp_info, logType lt, int return_code);
 
     /*************************************************************************/
     // Deleted and defaulted constructors, destructor and assignment operators.
@@ -498,7 +498,7 @@ public:
     /**
      * @brief A constructor that adds an extension string to the output
      */
-    explicit GLogStreamer(std::string const &extension);
+    explicit GLogStreamer(std::string extension);
 
     /**
      * @brief A constructor that logs data to a file specified by a std::filesystem::path object
@@ -517,7 +517,7 @@ public:
     virtual ~GLogStreamer() = default;
 
     GLogStreamer &operator=(GLogStreamer const &) = delete;
-    GLogStreamer &operator=(GLogStreamer &&) = default;
+    GLogStreamer &operator=(GLogStreamer &&) noexcept = default;
 
     /*************************************************************************/
 

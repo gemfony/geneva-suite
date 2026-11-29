@@ -53,6 +53,7 @@ namespace Gem::Geneva::Genome {
  * criterion. It is a small value type (two doubles plus a flag) and is the processing_result_type of the
  * courtier processing machinery.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class individual_processing_result {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;

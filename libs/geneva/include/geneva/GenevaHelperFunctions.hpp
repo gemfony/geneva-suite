@@ -58,6 +58,7 @@ namespace Gem::Geneva {
  * returned value is always "better". Optimization algorithms should retrieve fitness only through
  * this function.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 double minOnly_transformed_fitness(const Genome::GGenome &item, std::size_t id = 0);
 
 /******************************************************************************/

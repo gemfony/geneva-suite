@@ -46,7 +46,7 @@ namespace Gem::Courtier::GPU {
  */
 struct GGPUConsumerConfig {
     std::string backend = "cuda"; ///< "cuda" -- the GPU consumer is device-only; any other
-                                  ///< value (including the retired "cpu") is rejected by
+                                  ///< value ("cpu" among them) is rejected by
                                   ///< backendKindFromString(). To run on the CPU, use a CPU
                                   ///< consumer instead (e.g. --consumer stc)
     std::string kernel_path;      ///< path to the kernel source / prebuilt module
@@ -60,10 +60,10 @@ struct GGPUConsumerConfig {
     unsigned int grid_z = 0;
 
     /**
-     * @brief Reads the configuration from @p configFile, writing fresh defaults if it is absent.
-     * @param configFile Path to the Geneva-style JSON config file to read (created with defaults if missing)
+     * @brief Reads the configuration from @p config_file, writing fresh defaults if it is absent.
+     * @param config_file Path to the Geneva-style JSON config file to read (created with defaults if missing)
      */
-    void load(const std::string &configFile) {
+    void load(const std::string &config_file) {
         Gem::Common::GParserBuilder gpb;
         gpb.registerFileParameter<std::string>(
             "backend",
@@ -136,7 +136,7 @@ struct GGPUConsumerConfig {
             Gem::Common::VAR_IS_ESSENTIAL,
             "Launch grid size (z; 0 == auto)"
         );
-        gpb.parseConfigFile(configFile);
+        gpb.parseConfigFile(config_file);
     }
 
     /**
@@ -148,7 +148,14 @@ struct GGPUConsumerConfig {
         s.path = kernel_path;
         s.entry = kernel_entry;
         s.device_id = device_id;
-        s.launch = LaunchConfig{block_x, block_y, block_z, grid_x, grid_y, grid_z};
+        s.launch = LaunchConfig{
+            .block_x = block_x,
+            .block_y = block_y,
+            .block_z = block_z,
+            .grid_x = grid_x,
+            .grid_y = grid_y,
+            .grid_z = grid_z
+        };
         return s;
     }
 

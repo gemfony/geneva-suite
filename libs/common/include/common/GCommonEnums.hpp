@@ -80,9 +80,8 @@ using ENUMBASETYPE = std::uint16_t;
  * Opt-in numeric stream insertion/extraction for Geneva's enum classes (needed
  * for streaming / Gem::Common::fromString<>).
  *
- * Nearly every Geneva enum streams as its underlying numeric value; the
- * operator bodies used to be copy-pasted per enum across all libraries. An enum
- * now opts in by specializing the variable template below with the list of its
+ * Nearly every Geneva enum streams as its underlying numeric value. An enum
+ * opts in by specializing the variable template below with the list of its
  * valid values (in namespace Gem::Common, right next to the enum's definition),
  * and the two constrained operator templates that follow supply the one shared
  * implementation. The reader refuses a number that is none of the listed values
@@ -107,6 +106,7 @@ inline constexpr auto numeric_enum_values_v = std::array<enum_type, 0>{};
 
 /** @brief Satisfied by enum types that opted into numeric streaming via numeric_enum_values_v */
 template <typename enum_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 concept numeric_io_enum =
     std::is_enum_v<enum_type> && (numeric_enum_values_v<enum_type>.size() > 0);
 
@@ -118,9 +118,11 @@ concept numeric_io_enum =
  */
 template <auto FIRST, auto LAST>
     requires std::is_enum_v<decltype(FIRST)> && std::is_same_v<decltype(FIRST), decltype(LAST)>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 consteval auto numeric_enum_range() {
     using enum_type = decltype(FIRST);
     static_assert(std::to_underlying(FIRST) <= std::to_underlying(LAST));
+    // NOLINTNEXTLINE(bugprone-invalid-enum-default-initialization): every element is set by the loop below
     std::array<enum_type, std::to_underlying(LAST) - std::to_underlying(FIRST) + 1> values{};
     for(std::size_t pos = 0; pos < values.size(); ++pos) {
         values.at(pos) = static_cast<enum_type>(std::to_underlying(FIRST) + pos);
@@ -212,6 +214,7 @@ inline constexpr auto enum_names_v = std::array<std::pair<enum_type, std::string
 
 /** @brief Satisfied by enum types whose values are named in enum_names_v */
 template <typename enum_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 concept named_enum = std::is_enum_v<enum_type> && (enum_names_v<enum_type>.size() > 0);
 
 /**
@@ -304,6 +307,7 @@ constexpr double CE_DEF_SIMILARITY_DIFFERENCE = 1e-5;
  * Indicates whether higher or lower values are considered better. Needed e.g.
  * in conjunction with the sorting in priority queues.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class sortOrder : Gem::Common::ENUMBASETYPE {
     LOWERISBETTER = 0,
     HIGHERISBETTER = 1
@@ -318,6 +322,7 @@ inline constexpr auto numeric_enum_values_v<sortOrder> =
 /**
  * Different log and exception types
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class logType : Gem::Common::ENUMBASETYPE {
     ERROR_REPORT = 0, ///< An error where it is finally handled: logged and recorded (see GEM_ERROR)
     TERMINATION = 1,
@@ -356,11 +361,13 @@ constexpr bool VAR_IS_SECONDARY = false;
 
 /******************************************************************************/
 /** @brief Three-valued logic type */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class tribool : Gem::Common::ENUMBASETYPE {
     False = 0,
     Indeterminate = 1,
     True = 2
 };
+// NOLINTEND(readability-identifier-naming)
 
 /**
  * @brief Tests whether a tribool is in the Indeterminate state.
@@ -385,11 +392,10 @@ std::ostream &operator<<(std::ostream &o, Gem::Common::tribool const &x);
 
 /******************************************************************************/
 /**
- * The serialization modes that are currently allowed. The two GArchive (Weft) codecs are the only
- * modes; the numeric values 3/4 are retained (rather than renumbered to 0/1) so configuration files
- * carry stable mode values -- values 0-2 belonged to the removed Boost.Serialization text/XML/binary
- * archives and are simply no longer valid.
+ * The serialization modes. The two GArchive (Weft) codecs are the only modes; configuration files
+ * carry their numeric values 3 and 4, and the values 0-2 are not valid modes.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class serializationMode : Gem::Common::ENUMBASETYPE {
     GEM_BINARY = 3, ///< GArchive flat little-endian binary codec (the networked-wire default)
     GEM_JSON = 4    ///< GArchive self-describing JSON codec (the checkpoint default)
@@ -432,6 +438,7 @@ constexpr bool CE_WITH_MESSAGES = true;
 /**
  * Needed to express expectations in testing framework.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class expectation : Gem::Common::ENUMBASETYPE {
     EQUALITY = 0 // bitwise equality of all checked components
         ,

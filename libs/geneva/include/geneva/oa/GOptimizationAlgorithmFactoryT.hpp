@@ -74,7 +74,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  *                 class_name, oa_algorithm_name and oa_mnemonic.
  */
 template <typename oa_type>
-class GOptimizationAlgorithmFactoryT : public GOAFactoryT<GOptimizationAlgorithmBase> {
+class GOptimizationAlgorithmFactoryT // NOLINT(cppcoreguidelines-special-member-functions)
+  : public GOAFactoryT<GOptimizationAlgorithmBase> {
 public:
     /** @brief The default constructor: derives the config-file path from the algorithm's class name. */
     GOptimizationAlgorithmFactoryT()

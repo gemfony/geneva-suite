@@ -69,8 +69,7 @@ using Gem::Common::checkThat;
 /**
  * The auxiliary-store keys under which each starting point keeps its conjugate-gradient memory on the
  * OA scratch of its CENTRAL individual (the individual at population position == starting
- * point). This per-starting-point scratch (previously parallel vectors on the
- * algorithm) rides on the individual as plain POD blocks. The two double blocks hold g_{k-1} / d_{k-1}
+ * point). This per-starting-point scratch rides on the individual as plain POD blocks. The two double blocks hold g_{k-1} / d_{k-1}
  * (n_fp_parms entries each); the one-byte block flags whether a previous gradient/direction exists. The
  * values are distinct from the adaption AuxKeys 1-7 and the swarm velocity key 8.
  */
@@ -349,7 +348,7 @@ GHesseErrorResult GConjugateGradientDescent::getLastErrorEstimate() const {
  */
 void GConjugateGradientDescent::resetToOptimizationStart_() {
     adjusted_finite_step_ = 0.;
-    // The per-starting-point conjugate-gradient memory now lives on the central slots' OA scratch and is
+    // The per-starting-point conjugate-gradient memory lives on the central slots' OA scratch and is
     // dropped at the optimization-algorithm boundary (resetIndividualPersonalities -> clearScratch).
 
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
@@ -385,7 +384,7 @@ std::tuple<double, double> GConjugateGradientDescent::cycleLogic_() {
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
     GConjugateGradientDescent::iterator it;
-    auto m = this->at(0)->getMaxMode(); // All individuals share the same max mode
+    const auto m = this->at(0)->getMaxMode(); // All individuals share the same max mode
     for(it = this->begin(); it != this->begin() + this->getNStartingPoints(); ++it) {
         std::get<G_RAW_FITNESS>(fitness_candidate) = (*it)->raw_fitness(0);
         std::get<G_TRANSFORMED_FITNESS>(fitness_candidate) = (*it)->transformed_fitness(0);
@@ -479,7 +478,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
 
     // A representative parameter-space scale for the initial trial step. The gradient below is
     // normalised (units of 1/parameter), so a bare step_ratio would be mis-scaled; multiplying by the
-    // (now uniform) difference-quotient step restores the old fixed step's magnitude as the first trial.
+    // (uniform) difference-quotient step gives the first trial the magnitude of one difference step.
     const double mean_h = adjusted_finite_step_;
 
     // A conjugate direction loses accuracy after about n steps, so restart to steepest descent every
@@ -487,8 +486,6 @@ void GConjugateGradientDescent::updateParentIndividuals() {
     // convergent.
     const bool periodic_restart =
         (n_fp_parms_first_ > 0) && (this->getIteration() % n_fp_parms_first_ == 0);
-
-    GLineSearch const line_search;
 
     for(std::size_t i = 0; i < n_starting_points_; i++) {
         auto const parm_vec = this->at(i)->internalFPValues(activityMode::ACTIVEONLY);
@@ -555,7 +552,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         GLineSearchOptions opts;
         opts.alpha_init = (mean_h > 0.) ? step_ratio * mean_h : step_ratio;
         const std::size_t starting_point = i;
-        const GLineSearchResult lr = line_search.search(
+        const GLineSearchResult lr = GLineSearch::search(
             [this, starting_point](std::vector<std::vector<double>> const &points) {
                 return this->evaluateProbes(starting_point, points);
             },
@@ -579,8 +576,8 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         }
 
         // 6) Remember gradient/direction for the next conjugate step (on the slot's scratch).
-        std::copy(gradient.begin(), gradient.end(), prev_gradient.begin());
-        std::copy(direction.begin(), direction.end(), prev_direction.begin());
+        std::ranges::copy(gradient, prev_gradient.begin());
+        std::ranges::copy(direction, prev_direction.begin());
         cg_valid = 1;
     }
 }
@@ -755,7 +752,8 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
     std::vector<double> alpha(count, 0.);
     for(std::size_t k = count; k-- > 0;) {
         const std::size_t slot = k * n;
-        long double y_dot_s = 0.L, s_dot_q = 0.L;
+        long double y_dot_s = 0.L;
+        long double s_dot_q = 0.L;
         for(std::size_t j = 0; j < n; j++) {
             y_dot_s += static_cast<long double>(y_hist[slot + j]) * s_hist[slot + j];
             s_dot_q += static_cast<long double>(s_hist[slot + j]) * q[j];
@@ -773,7 +771,8 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
     double gamma = 1.;
     if(count > 0) {
         const std::size_t slot = (count - 1) * n;
-        long double s_dot_y = 0.L, y_dot_y = 0.L;
+        long double s_dot_y = 0.L;
+        long double y_dot_y = 0.L;
         for(std::size_t j = 0; j < n; j++) {
             s_dot_y += static_cast<long double>(s_hist[slot + j]) * y_hist[slot + j];
             y_dot_y += static_cast<long double>(y_hist[slot + j]) * y_hist[slot + j];
@@ -802,7 +801,7 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
         direction[j] = -r[j]; // -H_k g_k
     }
     // Remember x_k for the next curvature pair (prev_gradient is stored in step 6 as for CG).
-    std::copy(parm_vec.begin(), parm_vec.end(), prev_x.begin());
+    std::ranges::copy(parm_vec, prev_x.begin());
     return direction;
 }
 
@@ -881,11 +880,11 @@ std::vector<double> GConjugateGradientDescent::conjugateDirection_(
         // relative to the numerator that |beta| stays below a finite cap. The "+" clamp (beta >= 0,
         // i.e. an automatic restart when beta would be negative) keeps every variant globally
         // convergent and matches PR+/HS+.
-        constexpr long double beta_max = 1.0e4L;
+        constexpr long double BETA_MAX = 1.0e4L;
         const long double abs_num = (num >= 0.L) ? num : -num;
         const long double abs_den = (den >= 0.L) ? den : -den;
         if(not powell_restart && abs_den > std::numeric_limits<long double>::min() &&
-           abs_den * beta_max > abs_num) {
+           abs_den * BETA_MAX > abs_num) {
             const long double beta_cg = num / den;
             beta = (beta_cg > 0.L) ? Gem::Common::narrow<double>(beta_cg) : 0.;
         }
@@ -1205,11 +1204,10 @@ void GConjugateGradientDescent::finalize() {
         opts.minos = (error_estimation_ == errorEstimationMode::MINOS);
 
         const std::size_t best_point = best;
-        GHesseError const estimator;
-        // The difference-quotient step is uniform across parameters now; the Hesse estimator still takes a
+        // The difference-quotient step is uniform across parameters; the Hesse estimator takes a
         // per-parameter step vector, so expand the scalar to x_min's dimension.
         const std::vector<double> hesse_step(x_min.size(), adjusted_finite_step_);
-        last_error_estimate_ = estimator.estimate(
+        last_error_estimate_ = GHesseError::estimate(
             [this, best_point](std::vector<std::vector<double>> const &points) {
                 return this->evaluateProbes(best_point, points);
             },

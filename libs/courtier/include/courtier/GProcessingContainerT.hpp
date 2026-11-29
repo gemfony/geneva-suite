@@ -162,11 +162,11 @@ public:
         const std::vector<processing_result_type> &res_vec,
         double evaluation_time = 0.
     ) {
-        static constexpr std::string_view context =
+        static constexpr std::string_view CONTEXT =
             "GProcessingContainerT<processable_type>::completeProcessing()";
-        GProcessable::requireResults_(context, not res_vec.empty());
+        GProcessable::requireResults_(CONTEXT, not res_vec.empty());
         this->completeProcessingLifecycle_(
-            context,
+            CONTEXT,
             evaluation_time,
             [this, &res_vec] { this->process_(res_vec); },
             [this] { this->postProcess_(); }

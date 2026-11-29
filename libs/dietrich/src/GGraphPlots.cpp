@@ -471,10 +471,10 @@ GPlotSpec GGraph4D::plotSpec() const {
  * @param x_extremes A tuple holding the lower (get<0>) and upper (get<1>) boundary of the x-axis range
  */
 GFunctionPlotter1D::GFunctionPlotter1D(
-    const std::string &f_d,
+    std::string f_d,
     const std::tuple<double, double> &x_extremes
 )
-  : function_description_(f_d)
+  : function_description_(std::move(f_d))
   , x_extremes_(x_extremes) { /* nothing */
 }
 
@@ -533,11 +533,11 @@ GPlotSpec GFunctionPlotter1D::plotSpec() const {
  * @param y_extremes A tuple holding the lower (get<0>) and upper (get<1>) boundary of the y-axis range
  */
 GFunctionPlotter2D::GFunctionPlotter2D(
-    const std::string &f_d,
+    std::string f_d,
     const std::tuple<double, double> &x_extremes,
     const std::tuple<double, double> &y_extremes
 )
-  : function_description_(f_d)
+  : function_description_(std::move(f_d))
   , x_extremes_(x_extremes)
   , y_extremes_(y_extremes) { /* nothing */
 }

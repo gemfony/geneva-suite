@@ -74,16 +74,18 @@
  * so that e.g. 1.99.0 → 19900 and ordinary version tests such as
  *   \#if GEM_VERSION >= 19900
  * work. Each component is a plain decimal literal (no leading zero), so no value is
- * ever silently reinterpreted as octal — the historical packed-literal form (e.g.
- * "019900") was an octal literal and, once a minor/patch digit reached 8 or 9 as it
- * has here, would have been an outright invalid octal literal.
+ * ever silently read as octal: a packed literal such as "019900" would be an octal
+ * literal, and an invalid one as soon as a minor/patch digit is 8 or 9.
  *
  * This is the only place where the version is written: the top-level CMakeLists.txt and the
  * installed FindGeneva.cmake read it from the macros below.
  */
+// Macros, not enumerators: CMake reads them from this file, and GEM_VERSION_STRING stringizes them.
+// NOLINTBEGIN(modernize-macro-to-enum)
 #define GEM_VERSION_MAJOR 1
 #define GEM_VERSION_MINOR 99
 #define GEM_VERSION_PATCH 0
+// NOLINTEND(modernize-macro-to-enum)
 /* The pre-release tag, INCLUDING its leading dash (e.g. "-beta1"); an empty string literal for a
  * final release. Appended to the human-facing GEM_VERSION_STRING (GModuleManifest.hpp); the
  * numeric GEM_VERSION below is unaffected. */

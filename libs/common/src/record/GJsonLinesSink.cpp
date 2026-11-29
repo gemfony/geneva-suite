@@ -146,7 +146,7 @@ void GJsonLinesSink::writeRow_(std::ostream &out, GRow const &row) {
             row[i]
         );
     }
-    line += "}";
+    line += '}';
     out << line << '\n';
 }
 

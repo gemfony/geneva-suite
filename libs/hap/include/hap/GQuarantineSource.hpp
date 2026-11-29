@@ -47,17 +47,17 @@ namespace Gem::Hap {
  */
 constexpr std::size_t QUARANTINE_CHUNK_WORDS = 4096;
 
-namespace detail {
+namespace Detail {
 
 /******************************************************************************/
 /**
  * @brief Claims the next QUARANTINE_CHUNK_WORDS-word span from the shared rotating pool.
  *
  * QUARANTINE's claim seam. It returns a pointer into the lock-free, bulk-filled
- * Gem::Hap::detail::GRotatingPool (shared with STAGED); the caller reads the
+ * Gem::Hap::Detail::GRotatingPool (shared with STAGED); the caller reads the
  * @f$QUARANTINE\_CHUNK\_WORDS@f$ words from it @e in @e place, with no copy -- the lower-overhead
  * trade against STAGED (which copies out). Because it does not snapshot, QUARANTINE relies on the
- * pool's benign race on every read. See Gem::Hap::detail::GRotatingPool for the ring, the
+ * pool's benign race on every read. See Gem::Hap::Detail::GRotatingPool for the ring, the
  * background producer, the N@f$\ge@f$3 quarantine, and the conditions under which the race is
  * harmless (aligned-64-bit atomicity on x86-64 / AArch64, lock-free @f$\Rightarrow@f$ deadlock-free).
  * A number can be handed out twice (see GRotatingPool); the default source QUEUE does not do that.
@@ -68,5 +68,5 @@ const std::uint64_t *quarantineClaimSpan();
 
 /******************************************************************************/
 
-} /* namespace detail */
+} /* namespace Detail */
 } /* namespace Gem::Hap */

@@ -48,6 +48,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * This class adds variables and functions to GPersonalityTraits that are specific
  * to swarm optimization.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class GSwarmAlgorithm_PersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::
         GReflectiveInterfaceT<GSwarmAlgorithm_PersonalityTraits, GPersonalityTraits> {
@@ -63,7 +64,7 @@ class GSwarmAlgorithm_PersonalityTraits // NOLINT(cppcoreguidelines-special-memb
      * GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place.
      * personal_best_ (a std::shared_ptr<Genome::GGenome>) is a deep-cloned
      * pointer with no post-load transform, so make_cloneable_member handles it
-     * exactly as the former manual tail did (deep clone on load, deep compare).
+     * (deep clone on load, deep compare).
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {

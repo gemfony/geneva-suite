@@ -33,7 +33,6 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <list>
@@ -49,6 +48,7 @@
 #include "common/GCommonEnums.hpp"  // Gem::Common::serializationMode
 #include "common/GMemberReflectionT.hpp" // member_desc / load_copy_ptr / cmp_skip (the wire-omitted-ptr descriptor)
 #include "common/concurrency/GContentAddressedStoreT.hpp" // the generic store GWireBlobRegistry specializes
+#include "common/concurrency/GContentId.hpp"              // GContentId128, the blob id
 
 namespace Gem::Courtier {
 
@@ -78,23 +78,13 @@ namespace Gem::Courtier {
  */
 
 /******************************************************************************/
-/** @brief An opaque 128-bit content id of an interned blob (the high/low halves of a hash). */
-using GWireBlobId = std::array<std::uint64_t, 2>;
+/** @brief The 128-bit content id of an interned blob (common's content id; the using library computes
+ *  it, e.g. with GContentHasher128). */
+using GWireBlobId = Gem::Common::Concurrency::GContentId128;
 
 /** @brief Identifies a transport peer (a server-side session / a connected client). 0 == "no specific
  *  peer", used on the worker side where there is only the single upstream server. */
 using GWirePeerId = std::uint64_t;
-
-/******************************************************************************/
-/** @brief Hashes a GWireBlobId (which is already a strong hash) into a size_t for the registry maps. */
-struct GWireBlobIdHash {
-    /** @brief @param id The id to hash. @return A size_t hash of the id. */
-    static std::size_t operator()(const GWireBlobId &id) noexcept {
-        return static_cast<std::size_t>(
-            id[0] ^ (id[1] + 0x9E3779B97F4A7C15ULL + (id[0] << 6) + (id[0] >> 2))
-        );
-    }
-};
 
 /******************************************************************************/
 /**
@@ -115,10 +105,10 @@ struct GWireBlobIdHash {
  */
 class GWireBlobRegistry
   : public Gem::Common::Concurrency::
-        GContentAddressedStoreT<GWireBlobId, std::string, GWirePeerId, GWireBlobIdHash> {
+        GContentAddressedStoreT<GWireBlobId, std::string, GWirePeerId> {
 public:
-    using base_type = Gem::Common::Concurrency::
-        GContentAddressedStoreT<GWireBlobId, std::string, GWirePeerId, GWireBlobIdHash>;
+    using base_type =
+        Gem::Common::Concurrency::GContentAddressedStoreT<GWireBlobId, std::string, GWirePeerId>;
 
     GWireBlobRegistry() = default;
 
@@ -182,8 +172,7 @@ class GWireSerializationScope {
 public:
     /** @brief Installs @p ctx as the active context for this thread, saving the previous one.
      *  @param ctx The context to make current (may be nullptr to install "no context"). */
-    explicit GWireSerializationScope(const GWireSerializationContext *ctx) noexcept
-      : prev_(t_current_) {
+    explicit GWireSerializationScope(const GWireSerializationContext *ctx) noexcept {
         t_current_ = ctx;
     }
     /** @brief Restores the previously-active context. */
@@ -203,7 +192,7 @@ public:
     }
 
 private:
-    const GWireSerializationContext *prev_;
+    const GWireSerializationContext *prev_ = t_current_;
     inline static thread_local const GWireSerializationContext *t_current_ = nullptr;
 };
 
@@ -226,6 +215,7 @@ private:
  * non-null; a genuine value from a checkpoint replaces the target, a wire-omitted null leaves it
  * as-is. Compose it into a localMembers_() entry via make_wire_omitted_ptr_member.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct ser_wire_omitted_ptr {
     /**
      * @brief (De)serialises the pointer, omitting it (saving null) under an active, enabled wire scope; on
@@ -274,6 +264,7 @@ struct ser_wire_omitted_ptr {
  */
 template <typename T>
 Gem::Common::member_desc<T, ser_wire_omitted_ptr, Gem::Common::load_copy_ptr, Gem::Common::cmp_skip>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 make_wire_omitted_ptr_member(const char *name, T &ref) {
     return Gem::Common::
         member_desc<T, ser_wire_omitted_ptr, Gem::Common::load_copy_ptr, Gem::Common::cmp_skip>{

@@ -47,7 +47,7 @@ namespace Gem::Common {
  * @param argv The argument vector as passed to main()
  * @return true if the configuration-emission switch is present, false otherwise
  */
-bool configEmissionRequested(int argc, char **argv) {
+bool configEmissionRequested(int argc, char *const *argv) {
     for(int i = 1; i < argc; ++i) {
         if(std::string_view(argv[i]) == CONFIG_EMISSION_FLAG) {
             return true;
@@ -67,7 +67,9 @@ bool configEmissionRequested(int argc, char **argv) {
  */
 void beginConfigEmission() {
     GParserBuilder::setUpdateInPlace(true);
-    // NOLINTNEXTLINE(concurrency-mt-unsafe) -- read-only getenv during single-threaded startup
+    // getenv during single-threaded startup; CONFIG_REFERENCE_ENV views a string literal, so data()
+    // is NUL-terminated.
+    // NOLINTNEXTLINE(concurrency-mt-unsafe,bugprone-suspicious-stringview-data-usage)
     if(std::getenv(CONFIG_REFERENCE_ENV.data()) != nullptr) {
         GParserBuilder::setEmitTimestamp(false);
     }

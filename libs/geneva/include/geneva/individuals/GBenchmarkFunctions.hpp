@@ -333,7 +333,7 @@ G_CALLABLE inline double griewank(const double *x, int n) {
  * @return The Lévy function value
  */
 G_CALLABLE inline double levy(const double *x, int n) {
-    auto w = [](double xi) { return 1. + ((xi - 1.) / 4.); };
+    const auto w = [](double xi) { return 1. + ((xi - 1.) / 4.); };
 
     const double w0 = w(x[0]);
     double r = sin(GBM_PI * w0) * sin(GBM_PI * w0);

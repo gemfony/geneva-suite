@@ -65,7 +65,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * compose with the EA's parallel adaptChildren_.
  */
 
-namespace detail {
+namespace Detail {
 
 using Gem::Geneva::Genome::AuxKey;
 using Gem::Geneva::Genome::BiGaussState;
@@ -164,7 +164,7 @@ std::size_t adaptBiGaussChannel(
     return n;
 }
 
-} // namespace detail
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -181,36 +181,36 @@ std::size_t adaptBiGaussChannel(
  */
 // NOLINTNEXTLINE(readability-function-size) -- one coherent channel sweep that must mirror GGenome::customAdaptions()'s fixed channel order (Gauss double/float, bi-Gauss double/float, int Gauss, int flip, bool flip) exactly, then the write-fold; splitting would risk that order drifting out of lockstep
 inline std::size_t runAdaptionKernels(
-    detail::GGenome &ind,
-    detail::GAuxiliaryStore &scratch,
+    Detail::GGenome &ind,
+    Detail::GAuxiliaryStore &scratch,
     const GAdaptionConfigBase &cfg,
     Gem::Hap::GRandomBase &gr
 ) {
     using namespace Gem::Geneva::Genome;
 
     std::size_t n = 0;
-    n += detail::adaptGaussChannel<double>(
+    n += Detail::adaptGaussChannel<double>(
         scratch,
         cfg.doubleGroups(),
         ind.internalDoubleValues(),
         AUXKEY_GAUSS_DOUBLE,
         gr
     );
-    n += detail::adaptGaussChannel<float>(
+    n += Detail::adaptGaussChannel<float>(
         scratch,
         cfg.floatGroups(),
         ind.internalFloatValues(),
         AUXKEY_GAUSS_FLOAT,
         gr
     );
-    n += detail::adaptBiGaussChannel<double>(
+    n += Detail::adaptBiGaussChannel<double>(
         scratch,
         cfg.doubleGroups(),
         ind.internalDoubleValues(),
         AUXKEY_BIGAUSS_DOUBLE,
         gr
     );
-    n += detail::adaptBiGaussChannel<float>(
+    n += Detail::adaptBiGaussChannel<float>(
         scratch,
         cfg.floatGroups(),
         ind.internalFloatValues(),
@@ -298,15 +298,15 @@ inline std::size_t runAdaptionKernels(
  * its thread-scoped RNG lease, so it composes with the EA's parallel adaptChildren_.
  */
 inline std::size_t adaptIndividual(
-    detail::GGenome &ind,
-    detail::GAuxiliaryStore &scratch,
+    Detail::GGenome &ind,
+    Detail::GAuxiliaryStore &scratch,
     const GAdaptionConfigBase &cfg
 ) {
     //! [hap-lease-idiom]
     // The candidate holds no RNG of its own -- lease a proxy for the duration of this
     // adaption. The lease is thread-scoped, so this composes with the EA's parallel
     // adaptChildren_.
-    auto lease = Gem::Hap::randomLeasePool().acquire();
+    const auto lease = Gem::Hap::randomLeasePool().acquire();
     Gem::Hap::GRandomBase &gr = *lease;
     //! [hap-lease-idiom]
 
@@ -321,7 +321,8 @@ inline std::size_t adaptIndividual(
     while(true) {
         // Make sure at least one modification is performed.
         while(true) {
-            if((n_adaptions = runAdaptionKernels(ind, scratch, cfg, gr)) > 0) {
+            n_adaptions = runAdaptionKernels(ind, scratch, cfg, gr);
+            if(n_adaptions > 0) {
                 break;
             }
             if(max_unsuccessful > 0 && ++n_adaption_attempts > max_unsuccessful) {
@@ -346,11 +347,11 @@ inline std::size_t adaptIndividual(
  * @brief Resets an individual's per-group adaption state to the config's seed values (the stall-reset).
  * Mirrors GGenome::updateAdaptorsOnStall(), but driven by the OA-owned config.
  */
-// NOLINTNEXTLINE(readability-function-size) -- one coherent channel sweep (the local resetGauss/resetBiGauss/resetFlip lambdas applied in the fixed channel order used throughout this file), mirroring GGenome::updateAdaptorsOnStall(); splitting would risk that order drifting out of lockstep
-inline void resetAdaptionState(detail::GAuxiliaryStore &scratch, const GAdaptionConfigBase &cfg) {
+// NOLINTNEXTLINE(readability-function-size) -- one coherent channel sweep (the local reset_gauss/reset_bi_gauss/reset_flip lambdas applied in the fixed channel order used throughout this file), mirroring GGenome::updateAdaptorsOnStall(); splitting would risk that order drifting out of lockstep
+inline void resetAdaptionState(Detail::GAuxiliaryStore &scratch, const GAdaptionConfigBase &cfg) {
     using namespace Gem::Geneva::Genome;
 
-    auto resetGauss = [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
+    const auto reset_gauss = [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
         if(not scratch.hasAux(key)) {
             return;
         }
@@ -365,24 +366,25 @@ inline void resetAdaptionState(detail::GAuxiliaryStore &scratch, const GAdaption
             states[gi].counter = 0;
         }
     };
-    auto resetBiGauss = [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
-        if(not scratch.hasAux(key)) {
-            return;
-        }
-        std::span<BiGaussState<adaption_fp_t<T>>> const states =
-            scratch.metaRecords<BiGaussState<adaption_fp_t<T>>>(key);
-        for(std::size_t gi = 0; gi < groups.size(); ++gi) {
-            if(not groups[gi].has_bigauss) {
-                continue;
+    const auto reset_bi_gauss =
+        [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
+            if(not scratch.hasAux(key)) {
+                return;
             }
-            states[gi].sigma1 = groups[gi].start_sigma1;
-            states[gi].sigma2 = groups[gi].start_sigma2;
-            states[gi].delta = groups[gi].start_delta;
-            states[gi].ad_prob = groups[gi].start_ad_prob;
-            states[gi].counter = 0;
-        }
-    };
-    auto resetFlip = [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
+            std::span<BiGaussState<adaption_fp_t<T>>> const states =
+                scratch.metaRecords<BiGaussState<adaption_fp_t<T>>>(key);
+            for(std::size_t gi = 0; gi < groups.size(); ++gi) {
+                if(not groups[gi].has_bigauss) {
+                    continue;
+                }
+                states[gi].sigma1 = groups[gi].start_sigma1;
+                states[gi].sigma2 = groups[gi].start_sigma2;
+                states[gi].delta = groups[gi].start_delta;
+                states[gi].ad_prob = groups[gi].start_ad_prob;
+                states[gi].counter = 0;
+            }
+        };
+    const auto reset_flip = [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
         if(not scratch.hasAux(key)) {
             return;
         }
@@ -395,16 +397,16 @@ inline void resetAdaptionState(detail::GAuxiliaryStore &scratch, const GAdaption
         }
     };
 
-    resetGauss(cfg.doubleGroups(), AUXKEY_GAUSS_DOUBLE);
-    resetGauss(cfg.floatGroups(), AUXKEY_GAUSS_FLOAT);
-    resetGauss(
+    reset_gauss(cfg.doubleGroups(), AUXKEY_GAUSS_DOUBLE);
+    reset_gauss(cfg.floatGroups(), AUXKEY_GAUSS_FLOAT);
+    reset_gauss(
         cfg.int32Groups(),
         AUXKEY_GAUSS_INT
     ); // GaussState<adaption_fp_t<int32>> = GaussState<double>
-    resetBiGauss(cfg.doubleGroups(), AUXKEY_BIGAUSS_DOUBLE);
-    resetBiGauss(cfg.floatGroups(), AUXKEY_BIGAUSS_FLOAT);
-    resetFlip(cfg.int32Groups(), AUXKEY_FLIP_INT);
-    resetFlip(cfg.boolGroups(), AUXKEY_FLIP_BOOL);
+    reset_bi_gauss(cfg.doubleGroups(), AUXKEY_BIGAUSS_DOUBLE);
+    reset_bi_gauss(cfg.floatGroups(), AUXKEY_BIGAUSS_FLOAT);
+    reset_flip(cfg.int32Groups(), AUXKEY_FLIP_INT);
+    reset_flip(cfg.boolGroups(), AUXKEY_FLIP_BOOL);
 }
 
 /******************************************************************************/
@@ -418,7 +420,7 @@ inline void resetAdaptionState(detail::GAuxiliaryStore &scratch, const GAdaption
  * configured seed sigma.
  */
 inline std::vector<double> readAdaptionSigmas(
-    const detail::GAuxiliaryStore &scratch,
+    const Detail::GAuxiliaryStore &scratch,
     const GAdaptionConfigBase &cfg,
     const std::string &adaptor_name
 ) {
@@ -469,7 +471,7 @@ inline std::vector<double> readAdaptionSigmas(
  * GGenomeBuilder lives in geneva/genome/ (oa depends on ind, not the reverse).
  */
 template <typename config_type = GAdaptionConfigBase>
-std::shared_ptr<config_type> makeAdaptionConfig(const detail::GGenome &genome) {
+std::shared_ptr<config_type> makeAdaptionConfig(const Detail::GGenome &genome) {
     return std::make_shared<config_type>(genome);
 }
 
@@ -486,7 +488,7 @@ std::shared_ptr<config_type> makeAdaptionConfig(const detail::GGenome &genome) {
  * @param global_sigma The global sigma to write into every Gauss group's state.
  */
 inline void writeGlobalSigma(
-    detail::GAuxiliaryStore &scratch,
+    Detail::GAuxiliaryStore &scratch,
     const GAdaptionConfigBase &cfg,
     double global_sigma
 ) {
@@ -527,48 +529,50 @@ inline void writeGlobalSigma(
  * @param cfg The shared adaption config supplying the per-channel group specs.
  */
 inline void recombineSigmaPerGroup(
-    std::span<const std::unique_ptr<detail::GGenome>> parents,
-    std::span<const std::unique_ptr<detail::GGenome>> children,
+    std::span<const std::unique_ptr<Detail::GGenome>> parents,
+    std::span<const std::unique_ptr<Detail::GGenome>> children,
     const GAdaptionConfigBase &cfg
 ) {
     using namespace Gem::Geneva::Genome;
 
-    auto recombineChannel = [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
-        using state_type = GaussState<adaption_fp_t<T>>;
-        std::vector<double> sum(groups.size(), 0.);
-        std::size_t n_parents = 0;
-        for(auto const &parent : parents) {
-            if(not parent->scratch().hasAux(key)) {
-                continue;
+    const auto recombine_channel =
+        [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
+            using state_type = GaussState<adaption_fp_t<T>>;
+            std::vector<double> sum(groups.size(), 0.);
+            std::size_t n_parents = 0;
+            for(const auto &parent : parents) {
+                if(not parent->scratch().hasAux(key)) {
+                    continue;
+                }
+                std::span<const state_type> const st =
+                    parent->scratch().metaRecords<state_type>(key);
+                for(std::size_t gi = 0; gi < groups.size(); ++gi) {
+                    sum[gi] += groups[gi].has_gauss ? static_cast<double>(st[gi].sigma) : 0.;
+                }
+                ++n_parents;
             }
-            std::span<const state_type> const st = parent->scratch().metaRecords<state_type>(key);
-            for(std::size_t gi = 0; gi < groups.size(); ++gi) {
-                sum[gi] += groups[gi].has_gauss ? static_cast<double>(st[gi].sigma) : 0.;
-            }
-            ++n_parents;
-        }
-        for(auto const &child : children) {
-            if(n_parents == 0 || not child->scratch().hasAux(key)) {
-                continue;
-            }
-            std::span<state_type> const st = child->scratch().metaRecords<state_type>(key);
-            for(std::size_t gi = 0; gi < groups.size(); ++gi) {
-                if(groups[gi].has_gauss) {
-                    st[gi].sigma =
-                        static_cast<adaption_fp_t<T>>(sum[gi] / static_cast<double>(n_parents));
-                    Gem::Common::enforceRangeConstraint(
-                        st[gi].sigma,
-                        groups[gi].gauss.min_sigma,
-                        groups[gi].gauss.max_sigma,
-                        "recombineSigmaPerGroup()"
-                    );
+            for(const auto &child : children) {
+                if(n_parents == 0 || not child->scratch().hasAux(key)) {
+                    continue;
+                }
+                std::span<state_type> const st = child->scratch().metaRecords<state_type>(key);
+                for(std::size_t gi = 0; gi < groups.size(); ++gi) {
+                    if(groups[gi].has_gauss) {
+                        st[gi].sigma =
+                            static_cast<adaption_fp_t<T>>(sum[gi] / static_cast<double>(n_parents));
+                        Gem::Common::enforceRangeConstraint(
+                            st[gi].sigma,
+                            groups[gi].gauss.min_sigma,
+                            groups[gi].gauss.max_sigma,
+                            "recombineSigmaPerGroup()"
+                        );
+                    }
                 }
             }
-        }
-    };
+        };
 
-    recombineChannel(cfg.doubleGroups(), AUXKEY_GAUSS_DOUBLE);
-    recombineChannel(cfg.floatGroups(), AUXKEY_GAUSS_FLOAT);
+    recombine_channel(cfg.doubleGroups(), AUXKEY_GAUSS_DOUBLE);
+    recombine_channel(cfg.floatGroups(), AUXKEY_GAUSS_FLOAT);
 }
 
 /******************************************************************************/
@@ -583,7 +587,7 @@ inline void recombineSigmaPerGroup(
  * @return The first installed Gauss group's current sigma, or @p fallback.
  */
 inline double readRepresentativeSigma(
-    const detail::GAuxiliaryStore &scratch,
+    const Detail::GAuxiliaryStore &scratch,
     const GAdaptionConfigBase &cfg,
     double fallback
 ) {
@@ -626,15 +630,15 @@ inline double readRepresentativeSigma(
 inline double readRepresentativeMaxSigma(const GAdaptionConfigBase &cfg, double fallback) {
     using namespace Gem::Geneva::Genome;
     const auto &dg = cfg.doubleGroups();
-    for(std::size_t gi = 0; gi < dg.size(); ++gi) {
-        if(dg[gi].has_gauss) {
-            return static_cast<double>(dg[gi].gauss.max_sigma);
+    for(const auto &g : dg) {
+        if(g.has_gauss) {
+            return static_cast<double>(g.gauss.max_sigma);
         }
     }
     const auto &fg = cfg.floatGroups();
-    for(std::size_t gi = 0; gi < fg.size(); ++gi) {
-        if(fg[gi].has_gauss) {
-            return static_cast<double>(fg[gi].gauss.max_sigma);
+    for(const auto &g : fg) {
+        if(g.has_gauss) {
+            return static_cast<double>(g.gauss.max_sigma);
         }
     }
     return fallback;
@@ -655,7 +659,7 @@ inline double readRepresentativeMaxSigma(const GAdaptionConfigBase &cfg, double 
 class StandaloneAdapter {
 public:
     StandaloneAdapter(
-        const detail::GGenome &ind,
+        const Detail::GGenome &ind,
         const std::shared_ptr<GAdaptionConfigBase> &cfg
     )
       : cfg_(*cfg) {
@@ -663,12 +667,12 @@ public:
         cfg_.installInto(scratch_);
     }
 
-    std::size_t adapt(detail::GGenome &ind) {
+    std::size_t adapt(Detail::GGenome &ind) {
         return adaptIndividual(ind, scratch_, cfg_);
     }
 
 private:
-    detail::GAuxiliaryStore scratch_;
+    Detail::GAuxiliaryStore scratch_;
     GAdaptionConfigBase cfg_;
 };
 //! [adaptors-standalone]

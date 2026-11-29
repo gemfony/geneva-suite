@@ -100,8 +100,8 @@ constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::sortOrder::LOWERISBETTER;
  *    the caller keeps its handle untouched (clone() for the pointer policies, a
  *    value copy for value storage).
  *
- * A caller that wants the old "share the handle, do not clone" behaviour with shared
- * storage writes `q.add(StoredType{ptr})`, which says "here is a second owner" in
+ * A caller that wants to share the handle with shared storage, not clone it,
+ * writes `q.add(StoredType{ptr})`, which says "here is a second owner" in
  * the code rather than in a flag.
  *
  * @par Validity and duplicates
@@ -130,15 +130,16 @@ class GFixedSizePriorityQueueT
 
 public:
     /** @brief The logical element type. */
-    using ValueType = typename storage_policy_type::ValueType;
+    using ValueType = storage_policy_type::ValueType;
     /** @brief The type physically stored (a value, a shared_ptr or a unique_ptr). */
-    using StoredType = typename storage_policy_type::StoredType;
+    using StoredType = storage_policy_type::StoredType;
     /** @brief The underlying sequence container. */
-    using ContainerType = typename storage_policy_type::ContainerType;
+    using ContainerType = storage_policy_type::ContainerType;
     /** @brief Read-only traversal of the stored handles, best first. */
-    using const_iterator = typename ContainerType::const_iterator;
+    using const_iterator = ContainerType::const_iterator;
 
     /** @brief True when items are held by value (ValueStorage), false for the pointer policies. */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     static constexpr bool holds_values = std::same_as<StoredType, ValueType>;
 
 private:
@@ -291,6 +292,7 @@ public:
      *
      * @param item The item whose handle the queue takes over
      */
+    // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved): moved from by take_ only if kept
     void add(StoredType &&item) {
         merge_(candidates_(std::span<StoredType>(&item, 1)), false, take_);
     }
@@ -331,6 +333,7 @@ public:
      * @param items_cnt The container whose items are moved into the queue
      * @param replace If true, the queue is emptied before the new items are added
      */
+    // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved): the items kept are moved from one by one
     void add(ContainerType &&items_cnt, bool replace) {
         this->add(items_cnt.begin(), items_cnt.end(), replace);
     }
@@ -460,6 +463,7 @@ public:
      */
     StoredType pop() {
         checkThat(not data_cnt_.empty(), "Priority queue is empty.");
+        // NOLINTNEXTLINE(misc-const-correctness): returned, so it must be movable
         StoredType item = std::move(data_cnt_.front());
         data_cnt_.erase(data_cnt_.begin());
         return item;
@@ -754,6 +758,7 @@ private:
      * @return The admissible items with their evaluations
      */
     template <std::ranges::forward_range range_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): the range is only iterated; it may be a temporary span
     [[nodiscard]] auto candidates_(range_type &&range) const {
         std::vector<Candidate<std::ranges::iterator_t<range_type>>> result;
         for(auto it = std::ranges::begin(range); it != std::ranges::end(range); ++it) {

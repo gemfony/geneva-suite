@@ -61,25 +61,26 @@
 #include <cstdint>
 #include <limits>
 
-// The SIMD variants share the scalar header's detail::splitmix64 seed expansion
+// The SIMD variants share the scalar header's Detail::splitmix64 seed expansion
 #include "hap/GXoshiro256pp.hpp"
 
-#if defined(HAP_AVX2_BACKEND)
+#ifdef HAP_AVX2_BACKEND
 #include <immintrin.h>
-#elif defined(HAP_NEON_BACKEND)
+#elifdef HAP_NEON_BACKEND
 #include <arm_neon.h>
 #endif
 
 namespace Gem::Hap {
 
 /******************************************************************************/
-#if defined(HAP_AVX2_BACKEND)
+#ifdef HAP_AVX2_BACKEND
 
 /**
  * AVX2 variant: 4 independent xoshiro256++ streams in __m256i lanes.
  * Drop-in for the scalar engine (result_type, min/max, operator(), seedable,
  * default-constructible) plus a bulk generate() that the refill path uses.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class xoshiro256pp_simd {
 public:
     static constexpr int LANES = 4;
@@ -109,6 +110,7 @@ public:
      * @return The maximum result_type value (2^64 - 1)
      */
     static constexpr result_type(max)() noexcept {
+        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
         return (std::numeric_limits<result_type>::max)();
     }
 
@@ -125,8 +127,9 @@ public:
         std::uint64_t sm = s;
         alignas(32) std::uint64_t init[4][LANES]; // init[word][lane]
         for(int lane = 0; lane < LANES; ++lane) {
-            for(auto &w : init)
-                w[lane] = detail::splitmix64(sm);
+            for(auto &w : init) {
+                w[lane] = Detail::splitmix64(sm);
+            }
         }
         for(int w = 0; w < 4; ++w) {
             s_[w] = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(init[w]));
@@ -151,8 +154,9 @@ public:
         if(i < n) { // tail < LANES
             alignas(32) result_type tmp[LANES];
             _mm256_store_si256(reinterpret_cast<__m256i *>(tmp), next_lanes());
-            for(std::size_t j = 0; i < n; ++i, ++j)
+            for(std::size_t j = 0; i < n; ++i, ++j) {
                 dst[i] = tmp[j];
+            }
         }
     }
 
@@ -177,8 +181,9 @@ public:
      * @param z The number of generated values to skip
      */
     void discard(unsigned long long z) noexcept {
-        while(z-- > 0)
+        while(z-- > 0) {
             (void)(*this)();
+        }
     }
 
 private:
@@ -200,6 +205,7 @@ private:
      * @return A SIMD vector holding the next output of each of the LANES streams
      */
     __m256i next_lanes() noexcept {
+        // NOLINTNEXTLINE(portability-simd-intrinsics): the AVX2 backend, chosen at configure time (HAP_AVX2_BACKEND)
         const __m256i res = _mm256_add_epi64(rotl<23>(_mm256_add_epi64(s_[0], s_[3])), s_[0]);
         const __m256i t = _mm256_slli_epi64(s_[1], 17);
         s_[2] = _mm256_xor_si256(s_[2], s_[0]);
@@ -211,16 +217,17 @@ private:
         return res;
     }
 
-    __m256i s_[4];
+    __m256i s_[4]{};
     alignas(32) result_type buf_[LANES]{};
     int bufpos_ = LANES;
 };
 
-#elif defined(HAP_NEON_BACKEND)
+#elifdef HAP_NEON_BACKEND
 
 /**
  * NEON variant: 2 independent xoshiro256++ streams in uint64x2_t lanes.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class xoshiro256pp_simd {
 public:
     static constexpr int LANES = 2;
@@ -250,6 +257,7 @@ public:
      * @return The maximum result_type value (2^64 - 1)
      */
     static constexpr result_type(max)() noexcept {
+        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
         return (std::numeric_limits<result_type>::max)();
     }
 
@@ -265,11 +273,14 @@ public:
     void seed(result_type s) noexcept {
         std::uint64_t sm = s;
         std::uint64_t init[4][LANES];
-        for(int lane = 0; lane < LANES; ++lane)
-            for(int w = 0; w < 4; ++w)
-                init[w][lane] = detail::splitmix64(sm);
-        for(int w = 0; w < 4; ++w)
+        for(int lane = 0; lane < LANES; ++lane) {
+            for(int w = 0; w < 4; ++w) {
+                init[w][lane] = Detail::splitmix64(sm);
+            }
+        }
+        for(int w = 0; w < 4; ++w) {
             s_[w] = vld1q_u64(init[w]);
+        }
         bufpos_ = LANES;
     }
 
@@ -289,8 +300,9 @@ public:
         if(i < n) {
             result_type tmp[LANES];
             vst1q_u64(tmp, next_lanes());
-            for(std::size_t j = 0; i < n; ++i, ++j)
+            for(std::size_t j = 0; i < n; ++i, ++j) {
                 dst[i] = tmp[j];
+            }
         }
     }
 
@@ -315,8 +327,9 @@ public:
      * @param z The number of generated values to skip
      */
     void discard(unsigned long long z) noexcept {
-        while(z-- > 0)
+        while(z-- > 0) {
             (void)(*this)();
+        }
     }
 
 private:
@@ -349,7 +362,7 @@ private:
         return res;
     }
 
-    uint64x2_t s_[4];
+    uint64x2_t s_[4]{};
     result_type buf_[LANES]{};
     int bufpos_ = LANES;
 };

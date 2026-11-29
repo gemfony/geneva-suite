@@ -75,18 +75,18 @@ namespace Gem::Common {
 // passes the type through unchanged. std::conditional_t cannot be used
 // directly because it eagerly evaluates both branches and
 // std::underlying_type<int> is ill-formed.
-namespace detail {
+namespace Detail {
 template <typename T, bool = std::is_enum_v<T>>
-struct enum_or_self {
+struct EnumOrSelf {
     using type = T;
 };
 template <typename T>
-struct enum_or_self<T, true> {
+struct EnumOrSelf<T, true> {
     using type = std::underlying_type_t<T>;
 };
 template <typename T>
-using enum_or_self_t = typename enum_or_self<T>::type;
-} // namespace detail
+using enum_or_self_t = EnumOrSelf<T>::type;
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -104,8 +104,7 @@ using enum_or_self_t = typename enum_or_self<T>::type;
  * does. We keep our own implementation rather than depend on the GSL -- it
  * additionally supports enum source/target types, throws std::overflow_error
  * (instead of introducing a gsl::narrowing_error type), and avoids pulling the
- * Microsoft.GSL library in as an extra Geneva dependency. It also supersedes
- * the previously used boost::numeric_cast.
+ * Microsoft.GSL library in as an extra Geneva dependency.
  *
  * What is checked, by target type:
  *   - integer / enum target: rejected unless the value fits (round-trip and
@@ -129,6 +128,7 @@ using enum_or_self_t = typename enum_or_self<T>::type;
  *         change the value
  */
 template <typename to_type, typename from_type>
+// NOLINTNEXTLINE(readability-function-size): one branch per pair of kinds of type, each the check its comment explains
 to_type narrow(from_type value) {
     static_assert(
         (std::is_arithmetic_v<to_type> || std::is_enum_v<to_type>) &&
@@ -137,14 +137,14 @@ to_type narrow(from_type value) {
     );
 
     // For enum source/target types fall back to their underlying integer
-    // representation so the same range checks apply. Without this, casts
-    // like `narrow<gColor>(some_int)` silently degenerated to plain
-    // static_cast<gColor>(...) and dropped all bounds checking.
-    using ToCheck = detail::enum_or_self_t<to_type>;
-    using FromCheck = detail::enum_or_self_t<from_type>;
+    // representation so the same range checks apply. Without this, a cast
+    // like `narrow<gColor>(some_int)` would be a plain static_cast<gColor>(...)
+    // without any bounds check.
+    using ToCheck = Detail::enum_or_self_t<to_type>;
+    using FromCheck = Detail::enum_or_self_t<from_type>;
 
     const auto check_value = static_cast<FromCheck>(value);
-    [[maybe_unused]] auto refuse = [&check_value]() {
+    [[maybe_unused]] auto const refuse = [&check_value] {
         return std::overflow_error(
             std::format(
                 "narrow: the value {} of type {} does not fit into {}",
@@ -165,6 +165,7 @@ to_type narrow(from_type value) {
         // the round trip gives back the original value, so a change of sign is
         // checked by itself.
         const auto converted = static_cast<ToCheck>(check_value);
+        // NOLINTNEXTLINE(misc-const-correctness): set in the branch the two types select
         bool sign_changed = false;
         if constexpr(std::is_signed_v<FromCheck> && not std::is_signed_v<ToCheck>) {
             sign_changed = check_value < FromCheck{0};
@@ -190,26 +191,26 @@ to_type narrow(from_type value) {
         // exactly 1: it is when no rounding occurred (e.g. int32 -> double)
         // and < 1 when adjacent integers collapsed onto the same float
         // (int64 -> double). When inexact, reject `==` at the boundary too.
-        constexpr ToCheck to_max = std::numeric_limits<ToCheck>::max();
-        constexpr ToCheck to_min = std::numeric_limits<ToCheck>::min();
-        constexpr auto max_as_from = static_cast<FromCheck>(to_max);
-        constexpr auto max_minus_one_as_from = static_cast<FromCheck>(to_max - 1);
-        constexpr auto min_as_from = static_cast<FromCheck>(to_min);
-        constexpr bool max_is_exact = (max_as_from - max_minus_one_as_from) == FromCheck{1};
+        constexpr ToCheck TO_MAX = std::numeric_limits<ToCheck>::max();
+        constexpr ToCheck TO_MIN = std::numeric_limits<ToCheck>::min();
+        constexpr auto MAX_AS_FROM = static_cast<FromCheck>(TO_MAX);
+        constexpr auto MAX_MINUS_ONE_AS_FROM = static_cast<FromCheck>(TO_MAX - 1);
+        constexpr auto MIN_AS_FROM = static_cast<FromCheck>(TO_MIN);
+        constexpr bool MAX_IS_EXACT = (MAX_AS_FROM - MAX_MINUS_ONE_AS_FROM) == FromCheck{1};
 
-        if(std::isnan(check_value) || check_value < min_as_from) { // NaN fails every comparison
+        if(std::isnan(check_value) || check_value < MIN_AS_FROM) { // NaN fails every comparison
             throw refuse();
         }
-        if constexpr(max_is_exact) {
+        if constexpr(MAX_IS_EXACT) {
             // ToCheck::max() round-trips exactly, so equality is legitimate.
-            if(check_value > max_as_from) {
+            if(check_value > MAX_AS_FROM) {
                 throw refuse();
             }
         }
         else {
-            // Rounding pushed max_as_from above ToCheck::max(): equality
+            // Rounding pushed MAX_AS_FROM above ToCheck::max(): equality
             // would convert to UB territory, so reject it as well.
-            if(check_value >= max_as_from) {
+            if(check_value >= MAX_AS_FROM) {
                 throw refuse();
             }
         }
@@ -226,8 +227,8 @@ to_type narrow(from_type value) {
             if(std::isfinite(check_value)) {
                 // Widening the (smaller) destination max into FromCheck is
                 // exact, so this comparison is well-defined.
-                constexpr auto to_max = static_cast<FromCheck>(std::numeric_limits<ToCheck>::max());
-                if(check_value > to_max || check_value < -to_max) {
+                constexpr auto TO_MAX = static_cast<FromCheck>(std::numeric_limits<ToCheck>::max());
+                if(check_value > TO_MAX || check_value < -TO_MAX) {
                     throw refuse();
                 }
             }
@@ -249,6 +250,7 @@ to_type narrow(from_type value) {
  *
  * @return A newly generated, hyphen-formatted version-4 UUID string
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline std::string generate_uuid_v4() {
     std::uint64_t hi = randomBits64();
     std::uint64_t lo = randomBits64();
@@ -256,8 +258,7 @@ inline std::string generate_uuid_v4() {
     hi = (hi & 0xFFFFFFFFFFFF0FFFULL) | 0x0000000000004000ULL;
     // Set variant 10xx (top 2 bits of lo's most-significant byte)
     lo = (lo & 0xBFFFFFFFFFFFFFFFULL) | 0x8000000000000000ULL;
-    // Lowercase, zero-padded hex in the canonical 8-4-4-4-12 grouping (identical bytes to the
-    // former std::hex/std::setfill/std::setw manipulator chain).
+    // Lowercase, zero-padded hex in the canonical 8-4-4-4-12 grouping.
     return std::format(
         "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
         static_cast<std::uint32_t>(hi >> 32),
@@ -317,7 +318,7 @@ std::optional<T> parseWhole(std::string_view text) {
             return value;
         }
         else {
-            T value{};
+            T value{}; // NOLINT(bugprone-invalid-enum-default-initialization): overwritten by the read below
             std::istringstream iss(trimmed);
             iss.imbue(std::locale::classic());
             iss >> value;
@@ -331,8 +332,7 @@ std::optional<T> parseWhole(std::string_view text) {
 
 /******************************************************************************/
 /**
- * @brief Converts a text to T with parseWhole(); it replaced boost::lexical_cast and, like that,
- * refuses a text that is not one value of T.
+ * @brief Converts a text to T with parseWhole(); it refuses a text that is not one value of T.
  *
  * @tparam T The type to read (see parseWhole())
  * @param s The text to convert
@@ -349,7 +349,7 @@ T from_string(const std::string &s) {
         "\" is not a value of type ",
         boost::core::demangle(typeid(T).name())
     );
-    return *std::move(value);
+    return std::move(value).value();
 }
 
 /******************************************************************************/
@@ -450,6 +450,7 @@ void ptrDifferenceCheck(const std::shared_ptr<T> &p1, const std::shared_ptr<T> &
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 const target_type *g_ptr_conversion(const base_type *convert_ptr) {
     GEM_DEBUG_CHECK(
         nullptr == convert_ptr || nullptr != dynamic_cast<const target_type *>(convert_ptr),
@@ -475,6 +476,7 @@ const target_type *g_ptr_conversion(const base_type *convert_ptr) {
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 target_type *g_ptr_conversion(base_type *convert_ptr) {
     GEM_DEBUG_CHECK(
         nullptr == convert_ptr || nullptr != dynamic_cast<target_type *>(convert_ptr),
@@ -500,6 +502,8 @@ target_type *g_ptr_conversion(base_type *convert_ptr) {
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
+// convert_ptr is taken over by release(), or left with the caller when the check throws.
+// NOLINTNEXTLINE(readability-identifier-naming,cppcoreguidelines-rvalue-reference-param-not-moved): frozen public name (CODING-STYLE 4.4)
 std::unique_ptr<target_type> g_ptr_conversion(std::unique_ptr<base_type> &&convert_ptr) {
     GEM_DEBUG_CHECK(
         not convert_ptr || nullptr != dynamic_cast<target_type *>(convert_ptr.get()),
@@ -523,6 +527,7 @@ std::unique_ptr<target_type> g_ptr_conversion(std::unique_ptr<base_type> &&conve
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::shared_ptr<target_type> g_ptr_conversion(const std::shared_ptr<base_type> &convert_ptr) {
     GEM_DEBUG_CHECK(
         not convert_ptr || nullptr != dynamic_cast<target_type *>(convert_ptr.get()),
@@ -550,9 +555,10 @@ std::shared_ptr<target_type> g_ptr_conversion(const std::shared_ptr<base_type> &
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::shared_ptr<target_type> g_convert_and_compare(
-    std::shared_ptr<base_type> convert_ptr,
-    std::shared_ptr<target_type> compare_ptr
+    std::shared_ptr<base_type> const &convert_ptr,
+    std::shared_ptr<target_type> const &compare_ptr
 ) {
     auto p = g_ptr_conversion<base_type, target_type>(convert_ptr);
     ptrDifferenceCheck(p, compare_ptr);
@@ -572,8 +578,10 @@ std::shared_ptr<target_type> g_convert_and_compare(
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
+// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 const target_type *
 g_convert_and_compare(const base_type *convert_ptr, const target_type *compare_ptr) {
+    // NOLINTEND(readability-identifier-naming)
     const auto *p = g_ptr_conversion<base_type, target_type>(convert_ptr);
     ptrDifferenceCheck(p, compare_ptr);
     return p;
@@ -592,8 +600,10 @@ g_convert_and_compare(const base_type *convert_ptr, const target_type *compare_p
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
+// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 const target_type *
 g_convert_and_compare(const base_type &convert_ref, const target_type *compare_ptr) {
+    // NOLINTEND(readability-identifier-naming)
     const auto *p = g_ptr_conversion<base_type, target_type>(&convert_ref);
     ptrDifferenceCheck(p, compare_ptr);
     return p;
@@ -742,8 +752,8 @@ void copyCloneableObjectsContainer(
     const c_type<T, std::allocator<T>> &from,
     c_type<T, std::allocator<T>> &to
 ) {
-    using iter_t = typename c_type<T, std::allocator<T>>::iterator;
-    using const_iter_t = typename c_type<T, std::allocator<T>>::const_iterator;
+    using iter_t = c_type<T, std::allocator<T>>::iterator;
+    using const_iter_t = c_type<T, std::allocator<T>>::const_iterator;
 
     const std::size_t size_from = from.size();
     const std::size_t size_to = to.size();
@@ -846,9 +856,10 @@ splitStringT(const std::string &raw, const char *sep1, const char *sep2) {
  * @throws gem_exception if the map is empty or the key is absent
  */
 template <typename map_type>
+// NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): m only selects the constness, forwarded by std::forward_like
 decltype(auto) getMapItem(map_type &&m, const std::string &key) {
     checkThat(not m.empty(), "map is empty");
-    auto it = m.find(key);
+    auto const it = m.find(key);
     checkThat(it != m.end(), "key \"", key, "\" not found");
     return std::forward_like<map_type>(it->second);
 }

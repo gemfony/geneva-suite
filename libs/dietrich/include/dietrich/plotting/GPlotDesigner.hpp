@@ -99,11 +99,7 @@ public:
     /**
      * @brief The standard constructor
      */
-    GPlotDesigner(
-        const std::string &canvas_label,
-        const std::size_t &c_x_div,
-        const std::size_t &c_y_div
-    );
+    GPlotDesigner(std::string canvas_label, const std::size_t &c_x_div, const std::size_t &c_y_div);
 
     /**
      * @brief Copy constructor
@@ -137,7 +133,7 @@ public:
     /**
      * @brief Writes the plot to a file; throws if the file cannot be opened or written
      */
-    void writeToFile(const std::filesystem::path &file_name);
+    void writeToFile(const std::filesystem::path &file_name) const;
 
     /**
      * @brief Selects the backend the designer emits through
@@ -266,13 +262,13 @@ private:
 
     bool show_canvas_label_ = true; ///< Whether the canvas label is shown as the figure's title
 
-    std::size_t n_indention_spaces_ = (DEFNINDENTIONSPACES);
+    std::size_t n_indention_spaces_ = DEFNINDENTIONSPACES;
 
     // --- Backend selection (transient; not part of the serialized / compared state) ---
 
     /** @brief transient: the emitter plot() delegates to, a choice of the running program (lazily
-     *  defaulted to a GRootEmitter) */
-    std::shared_ptr<IPlotEmitter> emitter_;
+     *  defaulted to a GRootEmitter by the const plot(), hence mutable) */
+    mutable std::shared_ptr<IPlotEmitter> emitter_;
     /** @brief transient: the plot name threaded from plot() to the emitter for the print command,
      *  valid during one plot() */
     mutable std::filesystem::path pending_plot_name_ = std::filesystem::path("empty");

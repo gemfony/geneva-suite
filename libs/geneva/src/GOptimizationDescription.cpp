@@ -35,7 +35,7 @@
 
 // Boost header files go here
 // Boost.DLL locates this library on disk, next to which the consumer modules are installed.
-#define BOOST_DLL_USE_STD_FS 1
+#define BOOST_DLL_USE_STD_FS 1 // NOLINT(cppcoreguidelines-macro-usage): Boost.DLL reads a macro
 #include <boost/dll/runtime_symbol_info.hpp> // this_line_location()
 
 // Geneva header files go here
@@ -60,11 +60,11 @@ namespace Gem::Geneva {
  * (GENEVA_CONSUMER_MODULE_PREFIX, "libgemfony-geneva-").
  */
 Gem::Courtier::GConsumerModules consumerModules() {
-    static const Gem::Courtier::GConsumerModules location{
+    static const Gem::Courtier::GConsumerModules LOCATION{
         .directory = boost::dll::this_line_location().parent_path(),
         .prefix = GENEVA_CONSUMER_MODULE_PREFIX
     };
-    return location;
+    return LOCATION;
 }
 
 /******************************************************************************/
@@ -244,7 +244,7 @@ int runOptimization(int argc, char **argv, GOptimizationProgram program) {
         description,
         {.userOptions = std::move(program.userOptions),
          .prepare = std::move(program.prepare),
-         .produce = [&description, &produce = program.produce]() -> int {
+         .produce = [&description, &produce = program.produce] -> int {
              if(not produce) {
                  return 0;
              }

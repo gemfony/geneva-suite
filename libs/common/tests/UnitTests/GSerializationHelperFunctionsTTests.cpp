@@ -184,7 +184,7 @@ TEST_CASE(
     auto const ptr = std::make_shared<TestPayload>(in);
     CHECK(
         sharedPtrToString(ptr, serializationMode::GEM_JSON) ==
-        archiveToString(detail::OBJECT_STRING_TAG, ptr, serializationMode::GEM_JSON)
+        archiveToString(Detail::OBJECT_STRING_TAG, ptr, serializationMode::GEM_JSON)
     );
 }
 

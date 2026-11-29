@@ -128,7 +128,7 @@ public:
      *  @throws gem_exception if @p environment is null or the role of this process is not
      *          SUBMITTER */
     explicit GMPIConsumerT(
-        std::shared_ptr<Gem::Courtier::Consumers::GMPIEnvironment> environment,
+        const std::shared_ptr<Gem::Courtier::Consumers::GMPIEnvironment> &environment,
         const config_type &config = config_type{}
     )
       : GPeerConsumerT<processable_type>(

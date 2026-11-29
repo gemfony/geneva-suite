@@ -64,6 +64,7 @@ struct GWebsocketConsumerConfig {
     /// The command line's default is GCONSUMERDEFAULTPORT instead: there server and client are
     /// two processes and have to agree on a port without being told
     unsigned short port = 0;
+    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Server: the IP address it listens on, IPv4 or IPv6, not a host name: "0.0.0.0" (the
     /// default) every IPv4 interface, "::" every IPv6 interface (on Linux usually IPv4 as well),
     /// "127.0.0.1" this host only (clients that come through an ssh tunnel), or the address of one
@@ -95,6 +96,7 @@ struct GWebsocketConsumerConfig {
     /// Client: seconds it tries to reach the server again after it has lost its connection (0: for
     /// as long as it runs)
     std::size_t clientReconnectLimit = static_cast<std::size_t>(GCLIENTRECONNECTLIMIT.count());
+    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/

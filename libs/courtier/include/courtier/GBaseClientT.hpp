@@ -47,6 +47,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GStopwatch.hpp" // GTimeLimit, the client's time frame
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessable.hpp"
 
@@ -96,10 +97,10 @@ public:
 	  * but the evaluations that run then are finished and counted: the count may pass the limit by
 	  * them.
 	  *
-	  * @param processMax Desired value for the process_max_ variable (maximum number of items to process; 0 == unlimited)
+	  * @param process_max Desired value for the process_max_ variable (maximum number of items to process; 0 == unlimited)
 	  */
-    void setProcessMax(std::uint32_t processMax) {
-        process_max_ = processMax;
+    void setProcessMax(std::uint32_t process_max) {
+        process_max_ = process_max;
     }
 
     //---------------------------------------------------------------------------
@@ -126,20 +127,20 @@ public:
     /**
 	  * @brief Sets the maximum allowed processing time.
 	  *
-	  * @param maxDuration The maximum allowed processing time (a duration in seconds; 0 disables the time limit)
+	  * @param max_time The maximum allowed processing time (a duration in seconds; 0 disables the time limit)
 	  */
-    void setMaxTime(const std::chrono::duration<double> &maxDuration) {
-        max_duration_ = maxDuration;
+    void setMaxTime(const std::chrono::duration<double> &max_time) {
+        max_time_.setLimit(max_time);
     }
 
     //---------------------------------------------------------------------------
     /**
-	  * @brief Retrieves the value of the max_duration_ parameter.
+	  * @brief Retrieves the maximum allowed processing time.
 	  *
 	  * @return The maximum allowed processing time (a duration in seconds; 0 means no limit)
 	  */
     std::chrono::duration<double> getMaxTime() {
-        return max_duration_;
+        return max_time_.limit();
     }
 
     //---------------------------------------------------------------------------
@@ -287,7 +288,7 @@ protected:
     bool halt() {
         // The transports poll this once per second (halt timer), so the reason is logged only
         // ONCE -- otherwise every poll after the condition triggers would repeat the line.
-        auto haltOnce = [this](const char *reason) {
+        const auto halt_once = [this](const char *reason) {
             if(not halt_logged_) {
                 halt_logged_ = true;
                 GEM_LOGGER << "Client is terminating because " << reason << '\n' << GEM_LOGGING;
@@ -297,28 +298,27 @@ protected:
 
         // Has a terminal error been flagged?
         if(terminalErrorFlagged()) {
-            return haltOnce("an unrecoverable error was flagged");
+            return halt_once("an unrecoverable error was flagged");
         }
 
         // Has the application been asked to shut down?
         if(closeRequested()) {
-            return haltOnce("the application was asked to shut down");
+            return halt_once("the application was asked to shut down");
         }
 
         // Maximum number of processing steps reached ?
         if(process_max_ > 0 && (processed_ >= process_max_)) {
-            return haltOnce("the maximum number of processing steps was exceeded");
+            return halt_once("the maximum number of processing steps was exceeded");
         }
 
         // Maximum duration reached ?
-        if(max_duration_.count() > 0. &&
-           ((std::chrono::high_resolution_clock::now() - start_time_) >= max_duration_)) {
-            return haltOnce("the maximum time frame was exceeded");
+        if(max_time_.expired()) {
+            return halt_once("the maximum time frame was exceeded");
         }
 
         // Custom halt condition reached ?
         if(customHalt()) {
-            return haltOnce("a custom halt condition has triggered");
+            return halt_once("a custom halt condition has triggered");
         }
 
         return false;
@@ -353,10 +353,8 @@ private:
     //---------------------------------------------------------------------------
     // Data
 
-    std::chrono::high_resolution_clock::time_point start_time_ = std::chrono::
-        high_resolution_clock::now(); ///< Used to store the start time of the client's work
-    std::chrono::duration<double> max_duration_ =
-        std::chrono::microseconds(0); ///< Maximum time frame for the client's work
+    /// The time frame of the client's work, from its construction, on the steady clock; zero means none
+    Gem::Common::GTimeLimit max_time_;
 
     std::uint32_t processed_ = 0;   ///< The number of processed items so far
     std::uint32_t process_max_ = 0; ///< The maximum number of items to process

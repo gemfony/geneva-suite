@@ -188,12 +188,12 @@ public:
             return;
         }
 
-        enum class slot {
-            pending,
-            resolved,
-            unresolved
+        enum class Slot {
+            PENDING,
+            RESOLVED,
+            UNRESOLVED
         };
-        std::vector<slot> state(n, slot::pending);
+        std::vector<Slot> state(n, Slot::PENDING);
         std::vector<std::size_t> resubmits(n, 0);
         std::vector<std::size_t> failed_retries(n, 0);
         bool any_success = false;
@@ -206,7 +206,7 @@ public:
                 item->setSubstitute_(false);
             }
             else {
-                item_state = slot::resolved;
+                item_state = Slot::RESOLVED;
             }
         }
 
@@ -220,7 +220,7 @@ public:
             const bool any_pending =
                 std::ranges::any_of(std::views::zip(state, items), [](auto &&slot_and_item) {
                     auto &&[s, item] = slot_and_item;
-                    return s == slot::pending && item &&
+                    return s == Slot::PENDING && item &&
                            item->getProcessingStatus() == processingStatus::DO_PROCESS;
                 });
             if(not any_pending) {
@@ -235,12 +235,12 @@ public:
 
             for(auto &&[item, item_state, item_resubmits, item_failed_retries] :
                 std::views::zip(items, state, resubmits, failed_retries)) {
-                if(item_state != slot::pending) {
+                if(item_state != Slot::PENDING) {
                     continue;
                 }
                 const auto st = item->getProcessingStatus();
                 if(st == processingStatus::PROCESSED) {
-                    item_state = slot::resolved;
+                    item_state = Slot::RESOLVED;
                     any_success = true;
                 }
                 else if(
@@ -254,7 +254,7 @@ public:
                         item->set_processing_status(processingStatus::DO_PROCESS);
                     }
                     else {
-                        item_state = slot::unresolved; // status already non-DO_PROCESS
+                        item_state = Slot::UNRESOLVED; // status already non-DO_PROCESS
                     }
                 }
                 else {
@@ -265,7 +265,7 @@ public:
                         ++item_resubmits; // stays DO_PROCESS -> re-dispatched next round
                     }
                     else {
-                        item_state = slot::unresolved;
+                        item_state = Slot::UNRESOLVED;
                         // Clear the DO_PROCESS flag (DO_PROCESS -> UNPROCESSED is the only valid
                         // transition here) so the next round's in-place dispatch no longer selects this
                         // permanently-unresolved slot. The slot is reconciled below by clone/fatal.
@@ -286,7 +286,7 @@ public:
         // Reconcile the unresolved slots per the policy. An item its submitter forbids to substitute
         // follows the strict rule: its budgets are spent, so the program ends.
         for(auto &&[item, item_state] : std::views::zip(items, state)) {
-            if(item_state != slot::unresolved) {
+            if(item_state != Slot::UNRESOLVED) {
                 continue;
             }
             if(not item->isSubstitutable()) {
@@ -420,7 +420,7 @@ private:
         // Prefer the pointer-preserving in-place substitution; fall back to clone-and-replace for item
         // types that do not support it (they need no address stability).
         if(dest && dest->loadContentFrom(**src)) {
-            dest->setSubmissionUuid(detail::mint_submission_uuid()); // a refill is a new item
+            dest->setSubmissionUuid(Detail::mintSubmissionUuid()); // a refill is a new item
         }
         else {
             dest = this->clone_item_(*src);

@@ -48,9 +48,8 @@ namespace Gem::Geneva {
 /**
  * @brief A pluggable, process-global fault injector consulted during an individual's process().
  *
- * This is the data-oriented successor of the retired per-individual "random crash" debugging facility:
- * instead of every individual carrying a crash probability, a single injector is registered once (like a
- * pluggable optimization monitor) and consulted at evaluation time. It lets tests and diagnostics
+ * No individual carries a crash probability: a single injector is registered once (like a pluggable
+ * optimization monitor) and consulted at evaluation time. It lets tests and diagnostics
  * deterministically -- or probabilistically, via the individual's own RNG -- simulate evaluation
  * failures, to exercise the consumer's / optimization algorithm's error-handling and recovery paths.
  *

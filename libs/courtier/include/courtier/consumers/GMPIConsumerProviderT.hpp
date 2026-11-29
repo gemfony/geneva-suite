@@ -63,6 +63,7 @@ class GMPIConsumerProviderT final
 
 public:
     /** @brief The consumer's class @return Its name */
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
     [[nodiscard]] std::string getName() const override {
         return "GMPIConsumerT";
     }
@@ -82,7 +83,7 @@ public:
 
     /** @brief Builds the consumer and starts it; on the submitter only
      *  @param spec Mnemonic and configuration @return It */
-    typename base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
+    base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
         requireRole_(processRole::SUBMITTER, "setup");
         auto consumer = std::make_shared<GMPIConsumerT<processable_type>>(
             mpiEnvironment(),
@@ -93,8 +94,7 @@ public:
     }
     /** @brief Builds the MPI client; on a client only @param spec Mnemonic and configuration
      *  @return It */
-    [[nodiscard]] typename base_type::client_ptr
-    buildClient(const ConsumerSpec &spec) const override {
+    [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &spec) const override {
         requireRole_(processRole::CLIENT, "buildClient");
         return std::make_shared<Consumers::GMPIConsumerWorkerNodeT<processable_type>>(
             mpiEnvironment(),

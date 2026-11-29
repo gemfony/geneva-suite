@@ -60,6 +60,7 @@ namespace Gem::Geneva::Genome {
  * - `evaluated_and_modified`: worker -> server, the whole individual, whose genome the worker
  *   changed.
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 //! [courtier-geneva-commands#1]
 enum class geneva_command : std::uint32_t {
     evaluate = 0,              ///< server -> worker: evaluate this
@@ -67,6 +68,7 @@ enum class geneva_command : std::uint32_t {
     evaluated_and_modified = 2 ///< worker -> server: the whole individual
 };
 //! [courtier-geneva-commands#1]
+// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 /**
@@ -75,10 +77,8 @@ enum class geneva_command : std::uint32_t {
  * A worker that did not change the genome has nothing to return but these -- the result store and the
  * feasibility level. Everything else about the individual (its parameters, its structural layout, its
  * pre-/post-processors, the shared problem policy, the algorithm-owned scratch) the server already holds
- * and keeps. Shipping the individual back to carry two small arrays was what the old degenerate
- * "individual with its genome omitted" encoding did; this says the same thing in the size it deserves,
- * and -- unlike that encoding -- its size does not grow with whatever data a derived individual happens
- * to carry.
+ * and keeps. The payload therefore has the size of the two arrays, and it does not grow with whatever
+ * data a derived individual happens to carry.
  *
  * Courtier never reads this: it is the library payload of a RESULT frame, relayed as opaque content.
  *

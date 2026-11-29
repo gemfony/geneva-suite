@@ -120,7 +120,7 @@ GMPIPeer::GMPIPeer(
 void GMPIPeer::start(GPeerHandlers handlers) {
     boost::asio::post(
         strand_,
-        [self = this->shared_from_this(), handlers = std::move(handlers)]() mutable {
+        [self = this->shared_from_this(), handlers = std::move(handlers)] mutable {
             self->started_(std::move(handlers));
         }
     );
@@ -144,7 +144,7 @@ void GMPIPeer::send(GMessage message) {
         });
         return;
     }
-    if(auto core = core_.lock()) {
+    if(const auto core = core_.lock()) {
         core->startSend(rank_, TAG_PEER_MESSAGE, std::string(*message));
     }
 }
@@ -259,7 +259,7 @@ void GMPIPeer::silent() {
 /******************************************************************************/
 /** @param interval The keep-alive interval the submitter named: the poll ticks with it */
 void GMPIPeer::setKeepAlive(std::chrono::milliseconds interval) {
-    if(auto core = core_.lock()) {
+    if(const auto core = core_.lock()) {
         core->setKeepAlive(interval);
     }
 }
@@ -451,7 +451,7 @@ void GMPIPeer::tellOther_(GPeerClose word) {
  * @param payload Its bytes
  */
 void GMPIPeer::sendControl_(int tag, std::string payload) {
-    if(auto core = core_.lock()) {
+    if(const auto core = core_.lock()) {
         core->startSend(rank_, tag, std::move(payload));
     }
 }
@@ -475,7 +475,7 @@ void GMPIPeer::finish_(GPeerEnd end, GPeerClose how, std::string_view detail) {
     close_requested_.store(true);
     ended_.store(true);
     waiting_.clear();
-    if(auto core = core_.lock()) {
+    if(const auto core = core_.lock()) {
         core->receiverEnded(rank_);
     }
     if(not started) {
@@ -565,7 +565,8 @@ void GMPIListener::start(boost::asio::any_io_executor executor, on_peer_type on_
         );
     }
 
-    auto core = std::make_shared<GMPIPollCore>(calls_, poll_context_.get_executor(), options_.poll);
+    const auto core =
+        std::make_shared<GMPIPollCore>(calls_, poll_context_.get_executor(), options_.poll);
     std::vector<std::shared_ptr<GMPIPeer>> peers = this->makePeers_(core, executor);
     this->startPoll_();
     core_ = core;
@@ -739,8 +740,9 @@ void GMPIListener::announceEndWithoutStart() {
     if(core_) {
         return; // started: the shell ends the run
     }
-    auto core = std::make_shared<GMPIPollCore>(calls_, poll_context_.get_executor(), options_.poll);
-    auto peers = this->makePeers_(core, poll_context_.get_executor());
+    const auto core =
+        std::make_shared<GMPIPollCore>(calls_, poll_context_.get_executor(), options_.poll);
+    const auto peers = this->makePeers_(core, poll_context_.get_executor());
     if(peers.empty()) {
         std::ignore = core->shutdown();
         return;
@@ -748,7 +750,7 @@ void GMPIListener::announceEndWithoutStart() {
     this->startPoll_();
     core->start();
 
-    auto ended = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(peers.size());
+    const auto ended = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(peers.size());
     for(const auto &peer : peers) {
         peer->start(GPeerHandlers{.onClosed = [ended](GPeerEnd, GPeerClose, std::string_view) {
             ended->count_down();
@@ -772,7 +774,7 @@ void GMPIListener::announceEndWithoutStart() {
  *  know yet (GMPIPeer::endOfWork()). When no handler runs, before the poll's shutdown(). */
 void GMPIListener::tellEnds_() {
     for(const auto &weak_peer : peers_) {
-        if(auto peer = weak_peer.lock()) {
+        if(const auto peer = weak_peer.lock()) {
             peer->endOfWork(GPeerClose::RUN_ENDED);
         }
     }
@@ -819,7 +821,7 @@ GMPIConnector::GMPIConnector(std::shared_ptr<GMPICallsI> calls, GMPIPeerOptions 
 GMPIConnector::~GMPIConnector() {
     cancelled_->store(true);
     try {
-        if(auto peer = peer_.lock()) {
+        if(const auto peer = peer_.lock()) {
             peer->endOfWork(GPeerClose::NORMAL); // the submitter's end must not wait for it
         }
         if(core_) {
@@ -847,7 +849,7 @@ void GMPIConnector::connect(boost::asio::any_io_executor executor, done_type don
         core = core_;
     }
     if(not core) {
-        boost::asio::post(executor, [cancelled = cancelled_, done = std::move(done)]() mutable {
+        boost::asio::post(executor, [cancelled = cancelled_, done = std::move(done)] mutable {
             if(not cancelled->load()) {
                 done(nullptr, "an MPI client has one connection for the whole run");
             }
@@ -865,7 +867,7 @@ void GMPIConnector::connect(boost::asio::any_io_executor executor, done_type don
     peer_ = peer;
     boost::asio::post(
         executor,
-        [core, peer = std::move(peer), cancelled = cancelled_, done = std::move(done)]() mutable {
+        [core, peer = std::move(peer), cancelled = cancelled_, done = std::move(done)] mutable {
             if(cancelled->load()) {
                 return;
             }

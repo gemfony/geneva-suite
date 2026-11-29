@@ -468,7 +468,7 @@ public:
     /**
 	 * @brief The standard constructor
 	 */
-    GFunctionPlotter1D(const std::string &f_d, const std::tuple<double, double> &x_extremes);
+    GFunctionPlotter1D(std::string f_d, const std::tuple<double, double> &x_extremes);
 
     /*********************************************************************/
     // Defaulted constructors, destructor and assignment operators
@@ -546,7 +546,7 @@ public:
 	 * @brief The standard constructor
 	 */
     GFunctionPlotter2D(
-        const std::string &f_d,
+        std::string f_d,
         const std::tuple<double, double> &x_extremes,
         const std::tuple<double, double> &y_extremes
     );

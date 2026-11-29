@@ -63,6 +63,7 @@ namespace Gem::Hap {
  * @return A uniformly distributed value in the half-open interval [0,1)
  */
 template <std::floating_point fp_type, class urbg_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline fp_type fast_uniform_01(urbg_type &g) {
     const auto x = static_cast<std::uint64_t>(g());
     if constexpr(std::is_same_v<fp_type, double>) {
@@ -86,6 +87,7 @@ inline fp_type fast_uniform_01(urbg_type &g) {
  * @tparam fp_type The floating point type of the generated deviates (float or double)
  */
 template <std::floating_point fp_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class g_normal_distribution {
 public:
     using result_type = fp_type;
@@ -200,6 +202,7 @@ private:
  * this is the per-parameter adaption-probability coin flip (weighted_bool_), so it is on the
  * hottest path of every adaption.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class g_bernoulli_distribution {
 public:
     using result_type = bool;
@@ -286,6 +289,7 @@ private:
  * @tparam fp_type The floating point type of the generated deviates (float or double)
  */
 template <std::floating_point fp_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class bi_normal_distribution {
 public:
     using input_type = fp_type;
@@ -406,6 +410,8 @@ public:
     bi_normal_distribution(bi_normal_distribution<fp_type> const &) = default;
     /** @brief The copy assignment (memberwise) @return This distribution */
     bi_normal_distribution &operator=(bi_normal_distribution<fp_type> const &) = default;
+    /** @brief The destructor (nothing to release) */
+    ~bi_normal_distribution() = default;
 
     /**
      * @brief Returns the middle between both peaks.
@@ -445,7 +451,7 @@ public:
      *
      * @return A const reference to the internally stored distribution parameters
      */
-    [[nodiscard]] const typename bi_normal_distribution<fp_type>::param_type &param() const {
+    [[nodiscard]] const bi_normal_distribution<fp_type>::param_type &param() const {
         return params_;
     }
 
@@ -454,7 +460,7 @@ public:
      *
      * @param params The distribution parameters to adopt
      */
-    void param(const typename bi_normal_distribution<fp_type>::param_type &params) {
+    void param(const bi_normal_distribution<fp_type>::param_type &params) {
         params_ = params;
     }
 

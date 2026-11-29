@@ -58,6 +58,7 @@ struct MPIConsumerConfig {
     /// The mnemonic of the consumer family this struct configures, as chosen with --consumer
     static constexpr std::string_view MNEMONIC = "mpi";
 
+    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Both: the serialization of the messages between the submitter and its clients
     Gem::Common::serializationMode serializationMode{Gem::Common::serializationMode::GEM_BINARY};
     /// Server: the number of threads the sessions run on (they encode and decode the messages);
@@ -80,6 +81,7 @@ struct MPIConsumerConfig {
     /// as it runs)
     std::size_t clientFirstContactLimit =
         static_cast<std::size_t>(GCLIENTFIRSTCONTACTLIMIT.count());
+    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/

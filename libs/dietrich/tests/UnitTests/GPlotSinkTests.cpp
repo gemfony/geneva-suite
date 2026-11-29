@@ -249,12 +249,17 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
     ScratchDirectory const dir("plot_resume");
     GDataLog layout("Resume", 1, 1);
     layout.declareSeries(curve("run", {"x", "y"}));
-    auto const declare = [&layout](bool resume, bool with_csv) {
+    auto const declare = [&layout](bool resume, bool with_csv, bool plot_first = false) {
         std::vector<std::shared_ptr<GSink>> sinks;
+        if(plot_first) {
+            sinks.push_back(std::make_shared<GPlotSink>(layout));
+        }
         if(with_csv) {
             sinks.push_back(std::make_shared<GCsvSink>());
         }
-        sinks.push_back(std::make_shared<GPlotSink>(layout));
+        if(not plot_first) {
+            sinks.push_back(std::make_shared<GPlotSink>(layout));
+        }
         return recorder().stream<double, double>(
             "run",
             {"x", "y"},
@@ -294,6 +299,26 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
     macro = contentOf(dir / "run.C");
     CHECK(macro.find("9993.25") != std::string::npos);
     CHECK(macro.find("7770.25") == std::string::npos);
+
+    // A plot sink opened before the CSV sink reads the file before it is cut back: it leaves out
+    // the earlier rows after the resume value itself
+    {
+        auto s = declare(false, true);
+        for(int x = 0; x < 5; ++x) {
+            s.append(x, 6660.25 + x);
+        }
+    }
+    {
+        auto s = declare(true, true, true);
+        s.append(3., 5553.25);
+    }
+    macro = contentOf(dir / "run.C");
+    for(const char *kept : {"6660.25", "6661.25", "6662.25", "5553.25"}) {
+        CHECK(macro.find(kept) != std::string::npos);
+    }
+    for(const char *dropped : {"6663.25", "6664.25"}) {
+        CHECK(macro.find(dropped) == std::string::npos);
+    }
 }
 
 TEST_CASE("a plot added to a stream that another library declares draws it", "[dietrich][record]") {

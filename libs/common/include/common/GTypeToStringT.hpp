@@ -58,6 +58,7 @@ struct GTypeToStringT {
      * @brief Returns the type name for the (unspecialized) type T.
      * @return The literal string "unknown"
      */
+    // NOLINTNEXTLINE(modernize-use-string-view): a user specialization may build its name
     static std::string value() {
         return {"unknown"};
     }
@@ -73,6 +74,7 @@ struct GTypeToStringT<double> {
      * @brief Returns the type name for double.
      * @return The literal string "double"
      */
+    // NOLINTNEXTLINE(modernize-use-string-view): a user specialization may build its name
     static std::string value() {
         return {"double"};
     }
@@ -88,6 +90,7 @@ struct GTypeToStringT<float> {
      * @brief Returns the type name for float.
      * @return The literal string "float"
      */
+    // NOLINTNEXTLINE(modernize-use-string-view): a user specialization may build its name
     static std::string value() {
         return {"float"};
     }
@@ -103,6 +106,7 @@ struct GTypeToStringT<std::int32_t> {
      * @brief Returns the type name for std::int32_t.
      * @return The literal string "int32_t"
      */
+    // NOLINTNEXTLINE(modernize-use-string-view): a user specialization may build its name
     static std::string value() {
         return {"int32_t"};
     }
@@ -118,6 +122,7 @@ struct GTypeToStringT<bool> {
      * @brief Returns the type name for bool.
      * @return The literal string "bool"
      */
+    // NOLINTNEXTLINE(modernize-use-string-view): a user specialization may build its name
     static std::string value() {
         return {"bool"};
     }
@@ -133,6 +138,7 @@ struct GTypeToStringT<std::string> {
      * @brief Returns the type name for std::string.
      * @return The literal string "string"
      */
+    // NOLINTNEXTLINE(modernize-use-string-view): a user specialization may build its name
     static std::string value() {
         return {"string"};
     }

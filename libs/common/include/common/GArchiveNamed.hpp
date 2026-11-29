@@ -68,6 +68,7 @@ inline constexpr bool archive_is_saving_v = archive_type::is_saving;
  * @param ar The archive. @param name The NVP tag. @param ref The member reference.
  */
 template <typename archive_type, typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline void archive_named(archive_type &ar, const char *name, T &ref) {
     ar &Gem::Weft::make_nvp(name, ref);
 }
@@ -80,6 +81,7 @@ inline void archive_named(archive_type &ar, const char *name, T &ref) {
  * @param ar The archive. @param name The NVP tag. @param derived The derived object.
  */
 template <typename base_type, typename archive_type, typename derived_type>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline void archive_named_base(archive_type &ar, const char *name, derived_type &derived) {
     ar &Gem::Weft::named_base<base_type>(name, derived);
 }
@@ -90,8 +92,10 @@ inline void archive_named_base(archive_type &ar, const char *name, derived_type 
  * @param ar The archive. @param name The NVP tag. @param data The block address. @param bytes The block length.
  */
 template <typename archive_type>
+// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline void
 archive_named_binary(archive_type &ar, const char *name, void *data, std::size_t bytes) {
+    // NOLINTEND(readability-identifier-naming)
     ar.member(name); // key the blob (a JSON member; a no-op for the flat binary codec)
     ar &Gem::Weft::make_binary(data, bytes);
 }
@@ -103,6 +107,7 @@ archive_named_binary(archive_type &ar, const char *name, void *data, std::size_t
  * @param ar The archive. @param name The NVP tag. @param data The first element. @param count The element count.
  */
 template <typename archive_type, typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline void archive_named_array(archive_type &ar, const char *name, T *data, std::size_t count) {
     ar.member(name); // key the range (a JSON member; a no-op for the flat binary codec)
     ar &Gem::Weft::make_array(data, count);

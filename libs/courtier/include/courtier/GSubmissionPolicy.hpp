@@ -44,6 +44,7 @@ namespace Gem::Courtier {
  * that stayed MISSING (never returned) beyond the resubmission budget / was reclassified as a
  * hidden FAILED.
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 //! [courtier-submission-policy#1]
 enum class on_unresolved : Gem::Common::ENUMBASETYPE {
     /// Cannot continue -- terminate the program (a submitter that needs
@@ -54,6 +55,7 @@ enum class on_unresolved : Gem::Common::ENUMBASETYPE {
     clone = 1
 };
 //! [courtier-submission-policy#1]
+// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 /**

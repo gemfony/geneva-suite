@@ -51,7 +51,7 @@
 #include <optional>
 #endif
 
-namespace Gem::Hap::detail {
+namespace Gem::Hap::Detail {
 
 // Defined in GRandomFactory.cpp next to the process-wide GPU switch.
 void countGpuRandomSource(
@@ -271,4 +271,4 @@ private:
 
 /******************************************************************************/
 
-} /* namespace Gem::Hap::detail */
+} /* namespace Gem::Hap::Detail */

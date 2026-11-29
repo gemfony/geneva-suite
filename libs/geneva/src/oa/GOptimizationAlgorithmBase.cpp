@@ -85,6 +85,7 @@ using Gem::Common::checkThat;
  *
  * @param cp A constant reference to another GOptimizationAlgorithmBase object
  */
+// NOLINTNEXTLINE(bugprone-copy-constructor-init): the container base is filled by g_load_members below
 GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgorithmBase &cp)
   : Gem::Common::GReflectiveInterfaceBaseT<
         GOptimizationAlgorithmBase,
@@ -98,8 +99,9 @@ GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgori
     Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
 
     // A copied algorithm starts a NEW run: its iteration offset reverts to the default
-    // instead of inheriting a chaining offset from the source.
-    offset_ = DEFAULTOFFSET;
+    // instead of inheriting a chaining offset from the source. It is set after g_load_members, which
+    // copies the source's offset, so it cannot move into the initializer list.
+    offset_ = DEFAULTOFFSET; // NOLINT(cppcoreguidelines-prefer-member-initializer)
 }
 
 /******************************************************************************/
@@ -193,8 +195,6 @@ void readCheckpointFile(
  * @param is_better A boolean which indicates whether a better result was found
  */
 void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
-    bool do_save = false;
-
     // Determine a suitable name for the checkpoint file
     std::filesystem::path output_file;
     output_file =
@@ -206,16 +206,12 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
             "-" + getCheckpointBaseName()
         );
 
-    // Save checkpoints if required by the user
-    if(cp_interval_ < 0 && is_better) {
-        do_save = true;
-    } // Only save when a better solution was found
-    else if(cp_interval_ > 0 && iteration_ % cp_interval_ == 0) {
-        do_save = true;
-    } // Save in regular intervals
-    else if(cp_interval_ != 0 && this->halted()) {
-        do_save = true;
-    } // Save the final result -- only when the user enabled checkpointing at all
+    // Save checkpoints if required by the user: only when a better solution was found (negative
+    // interval), in regular intervals (positive interval), and the final result whenever the user
+    // enabled checkpointing at all
+    const bool do_save = (cp_interval_ < 0 && is_better) ||
+                         (cp_interval_ > 0 && iteration_ % cp_interval_ == 0) ||
+                         (cp_interval_ != 0 && this->halted());
 
     if(do_save) {
         // Create the checkpoint directory lazily, at the first actual write (configuring an
@@ -235,10 +231,9 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
         saveCheckpoint(output_file);
 
         // Remove the last checkoint file if requested by the user
-        if(cp_remove_ && cp_last_ != "empty") {
-            if(std::filesystem::exists(std::filesystem::path(cp_last_))) {
-                std::filesystem::remove(std::filesystem::path(cp_last_));
-            }
+        if(cp_remove_ && cp_last_ != "empty" &&
+           std::filesystem::exists(std::filesystem::path(cp_last_))) {
+            std::filesystem::remove(std::filesystem::path(cp_last_));
         }
 
         // Record the name of the last known checkpoint file
@@ -342,7 +337,7 @@ std::int32_t GOptimizationAlgorithmBase::getCheckpointInterval() const {
  * @brief The shared population precondition of the floating-point-only algorithms (CGD, Nelder-Mead):
  * requires a non-empty population whose first individual carries at least one active floating-point
  * parameter, and logs a note when integer/boolean parameters ride along (such an algorithm leaves
- * them unchanged). Formerly duplicated verbatim in both algorithms' adjustPopulation_().
+ * them unchanged).
  *
  * @param algorithm_name The calling algorithm's class name, used in the error/log texts
  * @return The number of active floating-point parameters of the first individual
@@ -420,8 +415,7 @@ void GOptimizationAlgorithmBase::setCheckpointBaseName(
 
     // Validate only -- a missing directory is created lazily by checkpoint() when the first
     // checkpoint is written, so that a default-constructed / merely-configured algorithm has no
-    // filesystem side effects (previously an eager create_directory here fired for every
-    // default-constructed algorithm, checkpointing enabled or not).
+    // filesystem side effects.
     if(std::filesystem::exists(cp_directory_path_) &&
        not std::filesystem::is_directory(cp_directory_path_)) {
         throw Gem::Common::gem_exception(
@@ -634,8 +628,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // Let the algorithm know that the optimization process hasn't been halted yet.
     halted_ = false; // general halt criterion
 
-    // Initialize the start time with the current time.
-    start_time_ = std::chrono::system_clock::now();
+    // The time limit of the run starts now
+    run_time_limit_ = Gem::Common::GTimeLimit{max_duration_};
 
     // Initialize a file-clock start time for the touchHalt feature, which compares it against a
     // termination file's last_write_time() (both are std::filesystem::file_time_type). C++20's
@@ -1387,8 +1381,8 @@ void GOptimizationAlgorithmBase::addConfigurationOptions_(Gem::Common::GParserBu
         ,
         DEFAULTCPBASENAME // Default value for the second variable
         ,
-        [this](std::string cp_dir, std::string cp_bn) {
-            this->setCheckpointBaseName(std::move(cp_dir), std::move(cp_bn));
+        [this](const std::string &cp_dir, const std::string &cp_bn) {
+            this->setCheckpointBaseName(cp_dir, cp_bn);
         },
         "checkpoint_location"
     ) << "The directory where checkpoint files should be stored."
@@ -1472,14 +1466,14 @@ void GOptimizationAlgorithmBase::addConfigurationOptions_(Gem::Common::GParserBu
 void GOptimizationAlgorithmBase::updateGlobalBestsPQ_(
     Genome::GGenomeFixedSizePriorityQueue &best_individuals
 ) {
-    constexpr bool donotreplace = false;
+    constexpr bool DO_NOT_REPLACE = false;
 
     checkThat(not this->empty(), "Tried to retrieve the best individuals of an empty population");
 
     // We simply offer all individuals to the archive -- it admits only the processed ones, keeps only
     // the best, and holds independent copies, so a later generation cannot mutate what was recorded.
     // Unless the queue has an unlimited size, it will be trimmed to its maximum allowed size.
-    best_individuals.addClone(this->data_cnt_, donotreplace);
+    best_individuals.addClone(this->data_cnt_, DO_NOT_REPLACE);
 }
 
 /******************************************************************************/
@@ -1494,12 +1488,12 @@ void GOptimizationAlgorithmBase::updateGlobalBestsPQ_(
 void GOptimizationAlgorithmBase::updateIterationBestsPQ_(
     Genome::GGenomeFixedSizePriorityQueue &best_individuals
 ) {
-    constexpr bool replace = true;
+    constexpr bool REPLACE = true;
 
     checkThat(not this->empty(), "Tried to retrieve the best individuals of an empty population");
 
     // We simply offer all individuals to the archive. They will automatically be sorted.
-    best_individuals.addClone(this->data_cnt_, replace);
+    best_individuals.addClone(this->data_cnt_, REPLACE);
 }
 
 /******************************************************************************/
@@ -1651,7 +1645,7 @@ Gem::Courtier::submission_status_t GOptimizationAlgorithmBase::workOnViaConsumer
     // reconciled span. The submission policy is the algorithm's choice (clone-on-partial-return vs
     // full-success-or-fatal).
     std::span<std::unique_ptr<Genome::GGenome>> const sp(work_items.data() + start, end - start);
-    auto consumer = this->consumerForSubmission_();
+    const auto consumer = this->consumerForSubmission_();
     consumer->processBatch(sp, this->getSubmissionPolicy_());
 
     const bool has_errors =
@@ -1703,7 +1697,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::getOld
     // Reap any LATE returns the consumer buffered -- results that came back after their batch had
     // already been reconciled in place (empty for a local consumer; a networked consumer hands back its
     // bounded late-return buffer). The OA folds the integrable individuals into the next selection.
-    auto consumer = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().consumer();
+    const auto consumer = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().consumer();
     if(not consumer) {
         return {};
     }
@@ -1769,9 +1763,10 @@ void GOptimizationAlgorithmBase::retainIntegrableLateReturns(
 void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &output_file) const {
     // Non-owning, as in GCommonInterfaceT::toStream(): the archive must not delete *this; saving
     // never mutates, so the const_cast is safe
-    GCheckpointFile<std::shared_ptr<GOptimizationAlgorithmBase>> cp{
+    GCheckpointFile<std::shared_ptr<GOptimizationAlgorithmBase>> const cp{
         .mnemonic = this->getAlgorithmMnemonic(),
         .algorithm = std::shared_ptr<GOptimizationAlgorithmBase>(
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates, see above
             const_cast<GOptimizationAlgorithmBase *>(this),
             [](GOptimizationAlgorithmBase *) { /* nothing: not owned */ }
         ),
@@ -1837,9 +1832,8 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
     std::vector<std::unique_ptr<Genome::GGenome>> best_individuals_vec;
     best_individuals_vec.reserve(best_iteration_individuals_pq_.size());
 
-    // Clone, exactly like the global-best accessor above: this used to hand out the archive's own
-    // entries, which contradicted both the documented contract ("copies") and its own sibling. The
-    // archive owns its individuals outright now, so the copy is no longer optional.
+    // Clone, exactly like the global-best accessor above: the documented contract hands out copies,
+    // and the archive owns its individuals outright.
     for(const auto &ind_ptr : best_iteration_individuals_pq_) {
         best_individuals_vec.push_back(ind_ptr->clone<Genome::GGenome>());
     }
@@ -1866,9 +1860,9 @@ void GOptimizationAlgorithmBase::setIndividualPersonalities() {
         // the work items this algorithm is not allowed to post-process -- so the individual carries no
         // knowledge of which algorithm owns it. The veto rides on the work item's processing metadata
         // (where the post-processor already lives) and is consulted by GGenome::postProcess_().
-        auto pp = ind->postProcessor();
+        const auto pp = ind->postProcessor();
         if(pp) {
-            auto post_processor =
+            const auto post_processor =
                 std::dynamic_pointer_cast<GPostProcessorBaseT<Genome::GGenome>>(pp);
             const bool eligible =
                 post_processor and post_processor->postProcessingAllowedFor(oa_mnemonic);
@@ -2030,7 +2024,7 @@ void GOptimizationAlgorithmBase::markIndividualPositions() {
  * @param best_eval The best raw and transformed fitness tuple found in the current iteration; the transformed value is compared against the best known so far
  */
 void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, double> &best_eval) {
-    auto m = this->at(0)->getMaxMode(); // We assume the same maxMode for all individuals
+    const auto m = this->at(0)->getMaxMode(); // We assume the same maxMode for all individuals
     if(isBetter(
            std::get<G_TRANSFORMED_FITNESS>(best_eval),
            std::get<G_TRANSFORMED_FITNESS>(best_known_primary_fitness_),
@@ -2050,13 +2044,10 @@ void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, dou
  * GOptimizationAlgorithm<GGenome>::setMaxTime()) has passed.
  * It is used in the GOptimizationAlgorithmBase::halt() function.
  *
- * @param current_time The reference time point against which the elapsed time since the start of the run is measured
  * @return true if the maximum duration has been exceeded, false otherwise
  */
-bool GOptimizationAlgorithmBase::timedHalt(
-    const std::chrono::system_clock::time_point &current_time
-) const {
-    if((current_time - start_time_) >= max_duration_) {
+bool GOptimizationAlgorithmBase::timedHalt() const {
+    if(run_time_limit_.expired()) {
         if(emit_termination_reason_) {
             GEM_LOGGER
                 << "Terminating optimization run because maximum time frame has been exceeded."
@@ -2073,13 +2064,10 @@ bool GOptimizationAlgorithmBase::timedHalt(
 /**
  * @brief This function checks whether a minimum amount of time has passed
  *
- * @param current_time The reference time point against which the elapsed time since the start of the run is measured
  * @return A boolean indicating whether the minimum required processing time has elapsed
  */
-bool GOptimizationAlgorithmBase::minTimePassed(
-    const std::chrono::system_clock::time_point &current_time
-) const {
-    return (current_time - start_time_) > min_duration_;
+bool GOptimizationAlgorithmBase::minTimePassed() const {
+    return run_time_limit_.elapsed() > min_duration_;
 }
 
 /******************************************************************************/
@@ -2092,7 +2080,7 @@ bool GOptimizationAlgorithmBase::minTimePassed(
  * @return A boolean indicating whether the quality is above or below a given threshold
  */
 bool GOptimizationAlgorithmBase::qualityHalt() const {
-    auto m = this->at(0)->getMaxMode(); // We assume the same maxMode for all individuals
+    const auto m = this->at(0)->getMaxMode(); // We assume the same maxMode for all individuals
     if(isBetter(
            std::get<G_RAW_FITNESS>(
                best_known_primary_fitness_
@@ -2265,9 +2253,6 @@ bool GOptimizationAlgorithmBase::customHalt_() const {
  * @return A boolean indicating whether a halt criterion has been reached
  */
 bool GOptimizationAlgorithmBase::halt() const {
-    // Retrieve the current time, so all time-based functions act on the same basis
-    std::chrono::system_clock::time_point const current_time = std::chrono::system_clock::now();
-
     //------------------------------------------------------------------------
     // The following halt criteria are triggered by the user. They override
     // all other (automatic) criteria
@@ -2295,7 +2280,7 @@ bool GOptimizationAlgorithmBase::halt() const {
     }
 
     // Has the minimum required optimization time been passed?
-    if(not minTimePassed(current_time)) {
+    if(not minTimePassed()) {
         return false;
     }
 
@@ -2314,10 +2299,8 @@ bool GOptimizationAlgorithmBase::halt() const {
         return true;
     }
 
-    // Do we have a scheduled halt time ? The comparatively expensive
-    // timedHalt() calculation is only called if max_duration_
-    // is at least one microsecond.
-    if(maxDurationHaltSet() && timedHalt(current_time)) {
+    // Do we have a scheduled halt time ?
+    if(maxDurationHaltSet() && timedHalt()) {
         return true;
     }
 

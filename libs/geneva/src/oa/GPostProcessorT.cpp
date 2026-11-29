@@ -46,6 +46,7 @@
 #include <atomic>
 #include <memory>
 #include <string>
+#include <utility>
 
 // Registration of GEvolutionaryAlgorithmPostOptimizer for the GArchive codecs: the concrete type is
 // registered once, in this translation unit.
@@ -63,10 +64,8 @@ namespace Gem::Geneva {
  *
  * @param oa_config_file The path to the JSON configuration file for the inner evolutionary algorithm
  */
-GEvolutionaryAlgorithmPostOptimizer::GEvolutionaryAlgorithmPostOptimizer(
-    const std::string &oa_config_file
-)
-  : oa_config_file_(oa_config_file) {
+GEvolutionaryAlgorithmPostOptimizer::GEvolutionaryAlgorithmPostOptimizer(std::string oa_config_file)
+  : oa_config_file_(std::move(oa_config_file)) {
     /* nothing */
 }
 
@@ -143,7 +142,7 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // Gauss step is scaled by the group's comparative range, so a single relative sigma suits any
     // parameter bounds. Without this the sub-EA has no adaption config and would hard-error at init().
     if(const auto *flat = dynamic_cast<const Genome::GGenome *>(p_unopt_ptr.get())) {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*flat);
+        const auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*flat);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
             cfg->groupDouble(i).gauss(0.5, 0.8, 1e-3, 2., 1.);
         }
@@ -181,8 +180,7 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
  * @brief The standard constructor. Intentionally private, as it is only needed
  * for de-serialization purposes.
  */
-GEvolutionaryAlgorithmPostOptimizer::GEvolutionaryAlgorithmPostOptimizer() { /* nothing */
-}
+GEvolutionaryAlgorithmPostOptimizer::GEvolutionaryAlgorithmPostOptimizer() = default;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

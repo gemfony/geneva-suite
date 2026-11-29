@@ -90,7 +90,7 @@ public:
      *  @return true on a hit (out written), false on a miss. */
     bool get(const ordered_key_type &key, mapped_value_type &out) const {
         std::scoped_lock const guard(mutex_);
-        if(auto it = kvp_.find(key); it != kvp_.end()) {
+        if(auto const it = kvp_.find(key); it != kvp_.end()) {
             out = it->second;
             return true;
         }
@@ -101,7 +101,7 @@ public:
      *  @param key The key to look up. @return The value, or std::nullopt on a miss. */
     std::optional<mapped_value_type> get(const ordered_key_type &key) const {
         std::scoped_lock const guard(mutex_);
-        if(auto it = kvp_.find(key); it != kvp_.end()) {
+        if(auto const it = kvp_.find(key); it != kvp_.end()) {
             return it->second;
         }
         return std::nullopt;
@@ -117,6 +117,7 @@ public:
     /** @brief Inserts an entry only if the key is not already present.
      *  @param key The key. @param value The value to store.
      *  @return true if inserted, false if the key already existed (left unchanged). */
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink, moved into the map when the key is new
     bool setOnce(const ordered_key_type &key, mapped_value_type value) {
         std::scoped_lock const guard(mutex_);
         return kvp_.try_emplace(key, std::move(value)).second;
@@ -137,7 +138,7 @@ public:
      *  @param key The key to remove. @return The value, or nothing if the key was absent. */
     std::optional<mapped_value_type> take(const ordered_key_type &key) {
         std::scoped_lock const guard(mutex_);
-        auto it = kvp_.find(key);
+        auto const it = kvp_.find(key);
         if(it == kvp_.end()) {
             return std::nullopt;
         }

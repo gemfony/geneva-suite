@@ -162,7 +162,7 @@ GStream GRecorder::stream(
         std::ranges::move(added->second, std::back_inserter(options.sinks));
         added_sinks_.erase(added);
     }
-    auto core = std::make_shared<detail::GStreamCore>(
+    auto core = std::make_shared<Detail::GStreamCore>(
         GStreamInfo{.name = name, .columns = std::move(columns), .directory = directory_},
         time,
         std::move(options),
@@ -202,7 +202,7 @@ std::filesystem::path GRecorder::directory() const {
  * the others open.
  */
 void GRecorder::closeAll() {
-    std::vector<std::shared_ptr<detail::GStreamCore>> open;
+    std::vector<std::shared_ptr<Detail::GStreamCore>> open;
     {
         const std::scoped_lock lk(mutex_);
         for(auto const &[name, core] : streams_) {
@@ -244,7 +244,7 @@ void GRecorder::addSink(std::string const &name, std::shared_ptr<GSink> sink) {
  *
  * @param core The stream
  */
-void GRecorder::forget_(detail::GStreamCore const *core) {
+void GRecorder::forget_(Detail::GStreamCore const *core) {
     const std::scoped_lock lk(mutex_);
     if(const auto it = streams_.find(core->info().name);
        it != streams_.end() && it->second.get() == core) {

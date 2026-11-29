@@ -93,7 +93,7 @@ paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome
  * @param pop The individuals to rank (non-owning pointers; must all expose the same number of criteria)
  * @return Indices into @p pop, ordered best-first
  */
-namespace detail {
+namespace Detail {
 
 /** @brief nonDominatedRank() step 1: fast non-dominated sort into best-first non-domination fronts. */
 inline std::vector<std::vector<std::size_t>>
@@ -153,8 +153,10 @@ inline void appendFrontByCrowding(
     for(std::size_t c = 0; c < n_crit; ++c) {
         // Sort this front by criterion c.
         std::vector<std::size_t> by_c(fs);
-        std::iota(by_c.begin(), by_c.end(), 0);
-        auto val = [&](std::size_t local) { return pop[front[local]]->transformed_fitness(c); };
+        std::ranges::iota(by_c, 0);
+        const auto val = [&](std::size_t local) {
+            return pop[front[local]]->transformed_fitness(c);
+        };
         std::ranges::sort(by_c, std::ranges::less{}, val);
         // Boundary points get infinite crowding (always retained).
         crowd[by_c.front()] = std::numeric_limits<double>::infinity();
@@ -169,26 +171,26 @@ inline void appendFrontByCrowding(
     }
     // Order this front by decreasing crowding distance.
     std::vector<std::size_t> local_order(fs);
-    std::iota(local_order.begin(), local_order.end(), 0);
+    std::ranges::iota(local_order, 0);
     std::ranges::sort(local_order, std::ranges::greater{}, [&](std::size_t i) { return crowd[i]; });
     for(std::size_t const local : local_order) {
         order.push_back(front[local]);
     }
 }
 
-} // namespace detail
+} /* namespace Detail */
 
 inline std::vector<std::size_t>
 nonDominatedRank(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
     const std::size_t sz = pop.size();
     const std::size_t n_crit = sz > 0 ? pop[0]->getNStoredResults() : 1;
 
-    const std::vector<std::vector<std::size_t>> fronts = detail::paretoFronts(pop);
+    const std::vector<std::vector<std::size_t>> fronts = Detail::paretoFronts(pop);
 
     std::vector<std::size_t> order;
     order.reserve(sz);
     for(const auto &front : fronts) {
-        detail::appendFrontByCrowding(pop, front, n_crit, order);
+        Detail::appendFrontByCrowding(pop, front, n_crit, order);
     }
     return order;
 }

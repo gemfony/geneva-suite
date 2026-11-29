@@ -186,7 +186,7 @@ private:
             Gem::Common::make_member("n_", self.n_),
             Gem::Common::make_member("sigma_", self.sigma_),
             Gem::Common::make_member("m_", self.m_),
-            Gem::Common::make_member("C_", self.C_),
+            Gem::Common::make_member("C_", self.c_diag_),
             Gem::Common::make_member("p_sigma_", self.p_sigma_),
             Gem::Common::make_member("p_c_", self.p_c_),
             Gem::Common::make_member("state_initialized_", self.state_initialized_),
@@ -329,7 +329,7 @@ private:
     std::size_t n_ = 0;              ///< The number of (double) parameters
     double sigma_ = 0.;              ///< The current global step size
     std::vector<double> m_;          ///< The distribution mean
-    std::vector<double> C_;          ///< The diagonal covariance (per-coordinate variance)
+    std::vector<double> c_diag_;     ///< The diagonal covariance (per-coordinate variance)
     std::vector<double> p_sigma_;    ///< The conjugate evolution path (CSA)
     std::vector<double> p_c_;        ///< The anisotropic evolution path (rank-1)
     bool state_initialized_ = false; ///< Whether the distribution state has been set up

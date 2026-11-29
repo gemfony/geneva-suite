@@ -82,7 +82,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  *                 intermediate such as GParChild for the mu/lambda algorithms.
  */
 template <typename derived_type, typename parent_type = GOptimizationAlgorithmBase>
-class GOptimizationAlgorithmT
+class GOptimizationAlgorithmT // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<derived_type, parent_type> {
     /** @brief The mixin base that generates clone_()/name_()/load_()/compare_()/serialize(). */
     using reflective_interface_t = Gem::Common::GReflectiveInterfaceT<derived_type, parent_type>;

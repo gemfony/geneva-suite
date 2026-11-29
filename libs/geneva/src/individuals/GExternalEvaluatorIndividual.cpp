@@ -193,8 +193,7 @@ GExternalEvaluatorIndividual::GExternalEvaluatorIndividual()
   : program_name_(GEEI_DEF_PROGNAME)
   , custom_options_(GEEI_DEF_CUSTOMOPTIONS)
   , parameter_file_base_name_(GEEI_DEF_PARFILEBASENAME)
-  , run_id_(GEEI_DEF_RUNID)
-  , remove_exec_temporaries_(GEEI_DEF_REMOVETEMPORARIES) { /* nothing */
+  , run_id_(GEEI_DEF_RUNID) { /* nothing */
 }
 
 /******************************************************************************/
@@ -306,14 +305,14 @@ std::size_t GExternalEvaluatorIndividual::getNExpectedResults() const {
  * @return The full per-criterion raw result vector obtained from the external evaluation program
  */
 std::vector<double> GExternalEvaluatorIndividual::evaluate() {
-    namespace json = boost::json;
+    namespace Json = boost::json;
 
     // Transform this object into a JSON batch document
-    json::object batch_out;
+    Json::object batch_out;
     batch_out["dataType"] = "run_parameters";
     batch_out["run_id"] = this->getRunId();
     batch_out["n_individuals"] = static_cast<std::size_t>(1);
-    batch_out["individuals"] = json::array{this->toJSON()};
+    batch_out["individuals"] = Json::array{this->toJSON()};
 
     std::string const parameter_file = parameter_file_base_name_ + ".json";
     Gem::Common::GFileExchangeSpec spec;
@@ -366,19 +365,19 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
     const std::string &result_text,
     const std::string &command
 ) {
-    namespace json = boost::json;
+    namespace Json = boost::json;
 
     // Parse the results (GJsonIO throws a gem_exception naming the command on a malformed document)
-    json::value const result_doc =
+    Json::value const result_doc =
         Gem::Common::parseJsonString(result_text, "the result file of " + command);
 
     std::size_t const n_results = this->getNStoredResults();
     std::vector<double> results(n_results, 0.);
     try {
-        json::object const &root = result_doc.as_object();
+        Json::object const &root = result_doc.as_object();
 
         // Check that only a single result individual was returned
-        auto n_external_individuals = root.at("n_individuals").to_number<std::size_t>();
+        const auto n_external_individuals = root.at("n_individuals").to_number<std::size_t>();
         if(1 != n_external_individuals) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
@@ -386,10 +385,10 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
             );
         }
 
-        json::object const &result_individual = root.at("individuals").as_array().at(0).as_object();
+        Json::object const &result_individual = root.at("individuals").as_array().at(0).as_object();
 
         // Check that the number of results provided by the result file matches the number of expected results
-        auto external_n_results = result_individual.at("n_results").to_number<std::size_t>();
+        const auto external_n_results = result_individual.at("n_results").to_number<std::size_t>();
         if(external_n_results != n_results) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
@@ -414,7 +413,7 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
             this->force_set_error(error_message.str());
         }
         else { // Extract and store all result values
-            json::array const &results_node = result_individual.at("results").as_array();
+            Json::array const &results_node = result_individual.at("results").as_array();
 
             for(std::size_t res = 0; res < n_results; res++) {
                 results[res] = results_node.at(res).as_object().at("rawResult").to_number<double>();
@@ -665,7 +664,7 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
     const boost::json::value &setup_doc,
     GExternalEvaluatorIndividual::Config &c
 ) {
-    namespace json = boost::json;
+    namespace Json = boost::json;
 
     // Author the flat genome: each discovered variable becomes one constrained double group. Fixed
     // variables (min == max) are built with adaptionMode::NEVER; active ones get their Gauss/bi-Gauss
@@ -673,9 +672,9 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
     Genome::GGenomeBuilder gb;
 
     try {
-        json::object const &root = setup_doc.as_object();
+        Json::object const &root = setup_doc.as_object();
 
-        auto n_individuals = root.at("n_individuals").to_number<std::size_t>();
+        const auto n_individuals = root.at("n_individuals").to_number<std::size_t>();
         if(1 != n_individuals) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
@@ -683,12 +682,12 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
             );
         }
 
-        c.run_id = json::value_to<std::string>(root.at("run_id"));
-        json::object const &setup_individual = root.at("individuals").as_array().at(0).as_object();
-        auto n_var = setup_individual.at("nVars").to_number<std::size_t>();
+        c.run_id = Json::value_to<std::string>(root.at("run_id"));
+        Json::object const &setup_individual = root.at("individuals").as_array().at(0).as_object();
+        const auto n_var = setup_individual.at("nVars").to_number<std::size_t>();
         c.n_results_expected = setup_individual.at("n_results").to_number<std::size_t>();
 
-        json::array const &var_set_node = setup_individual.at("vars").as_array();
+        Json::array const &var_set_node = setup_individual.at("vars").as_array();
         if(var_set_node.empty()) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer() << "No variables were specified" << '\n'
@@ -705,8 +704,8 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
         // A random start: as the setup says per variable (initRandom), else as configured. All
         // variables start alike, as randomInit() draws every active one.
         std::size_t n_random = 0;
-        for(json::value const &var : var_set_node) {
-            json::object const &var_subtree = var.as_object();
+        for(Json::value const &var : var_set_node) {
+            Json::object const &var_subtree = var.as_object();
             auto const *init_random = var_subtree.if_contains("initRandom");
             if(init_random ? init_random->as_bool() : c.init_values == "random") {
                 ++n_random;
@@ -721,13 +720,14 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
         }
         c.random_start = n_random != 0;
 
-        for(json::value const &var : var_set_node) {
-            json::object const &var_subtree = var.as_object();
-            std::string const var_type = json::value_to<std::string>(var_subtree.at("type"));
+        for(Json::value const &var : var_set_node) {
+            Json::object const &var_subtree = var.as_object();
+            const auto var_type = Json::value_to<std::string>(var_subtree.at("type"));
             if("GConstrainedDoubleObject" == var_type) {
-                auto min_var = var_subtree.at("lowerBoundary").to_number<double>();
-                auto max_var = var_subtree.at("upperBoundary").to_number<double>();
-                auto init_value = var_subtree.at("values").as_array().at(0).to_number<double>();
+                const auto min_var = var_subtree.at("lowerBoundary").to_number<double>();
+                const auto max_var = var_subtree.at("upperBoundary").to_number<double>();
+                const auto init_value =
+                    var_subtree.at("values").as_array().at(0).to_number<double>();
                 if(min_var == max_var) {
                     // Take this as a sign that the parameter should not be modified.
                     gb.addDouble(
@@ -912,18 +912,18 @@ void GExternalEvaluatorIndividual::finalize(const Config &c) {
 void GExternalEvaluatorIndividual::archive(
     const std::vector<std::unique_ptr<GExternalEvaluatorIndividual>> &arch
 ) {
-    namespace json = boost::json;
+    namespace Json = boost::json;
 
     if(arch.empty()) {
         return;
     }
 
-    json::object batch_out;
+    Json::object batch_out;
     batch_out["dataType"] = "archive_data";
     batch_out["run_id"] = arch.front()->getRunId();
     batch_out["n_individuals"] = arch.size();
 
-    json::array individuals;
+    Json::array individuals;
     for(const auto &individual : arch) {
         individuals.push_back(individual->toJSON());
     }

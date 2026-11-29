@@ -51,13 +51,17 @@
 #include "common/record/GRecorder.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/individuals/GFunctionIndividual.hpp"
+#include "geneva/individuals/GMetaOptimizerIndividualT.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMonitorStream.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
+#include "geneva/oa/GSwarmAlgorithm.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
+namespace Individuals = Gem::Geneva::Individuals;
 using Gem::Common::Record::recorder;
 
 namespace {
@@ -511,7 +515,7 @@ TEST_CASE("GProcessingTimesLogger refuses histograms without bins", "[monitor][o
 namespace Gem::Geneva {
 struct GProgressPlotterTestAccess {
     template <typename fp_type>
-    static std::shared_ptr<detail::GLandscapePlotSink> &
+    static std::shared_ptr<Detail::GLandscapePlotSink> &
     landscapeSink(GProgressPlotterT<fp_type> &p) {
         return p.landscape_sink_;
     }
@@ -526,7 +530,7 @@ TEST_CASE(
     using Gem::Geneva::GProgressPlotterTestAccess;
     Gem::Geneva::GProgressPlotter source;
     GProgressPlotterTestAccess::landscapeSink(source) =
-        std::make_shared<Gem::Geneva::detail::GLandscapePlotSink>(
+        std::make_shared<Gem::Geneva::Detail::GLandscapePlotSink>(
             Gem::Dietrich::GDataLog("landscape", 1, 1),
             Gem::Dietrich::GDataLog::SeriesId{0}
         );
@@ -539,3 +543,32 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+
+TEST_CASE(
+    "GOptOptMonitorT records the best meta-individual of an algorithm that is not an EA",
+    "[geneva][monitors]"
+) {
+    // Regression: the monitor reached the population through a static_cast to the evolutionary
+    // algorithm, undefined behaviour for any other algorithm; it reads it through the base class
+    using meta_type = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
+    RecordDirectory const dir("optopt_swarm");
+
+    meta_type ind;
+    meta_type::addContent(ind, OA::GEvolutionaryAlgorithm::tunableManifest());
+    ind.set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
+    ind.beginProcessing();
+    ind.completeProcessing({Genome::individual_processing_result(42.)});
+
+    OA::GSwarmAlgorithm swarm;
+    swarm.push_back(ind.clone());
+
+    Individuals::GOptOptMonitorT<Individuals::GFunctionIndividual> monitor;
+    monitor.informationFunction(Gem::Geneva::infoMode::INFOINIT, &swarm);
+    REQUIRE_NOTHROW(monitor.informationFunction(Gem::Geneva::infoMode::INFOPROCESSING, &swarm));
+    recorder().closeAll();
+
+    const auto rows = linesOf(dir / "meta_optimization.csv");
+    REQUIRE(rows.size() == 2);
+    CHECK(rows.at(0).contains("best_fitness"));
+    CHECK(rows.at(1).contains(",42,"));
+}

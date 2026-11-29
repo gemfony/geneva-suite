@@ -131,8 +131,10 @@ private:
  */
 struct GOptimizationProgram {
     /** The configuration file of the launcher and of Geneva */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::filesystem::path configFile = "./config/GOptimizer.json";
     /** Registers the program's own options into the launcher's parser */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::move_only_function<void(Gem::Common::GParserBuilder &)> userOptions;
     /** Every process, once its role is known: may end the program by returning an exit code */
     std::move_only_function<std::optional<int>(Gem::Courtier::processRole)> prepare;

@@ -151,7 +151,7 @@ struct GWireProtocolT {
 /******************************************************************************/
 /** @brief Shorthand for the library payload type of a work-item type. */
 template <typename processable_type>
-using wire_payload_t = typename GWireProtocolT<processable_type>::payload_type;
+using wire_payload_t = GWireProtocolT<processable_type>::payload_type;
 
 /******************************************************************************/
 

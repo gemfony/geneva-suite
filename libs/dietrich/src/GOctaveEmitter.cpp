@@ -74,7 +74,7 @@ using namespace Gem::Common;
  * @return The string ".m"
  */
 std::string OctaveEmitter::fileExtension() const {
-    return std::string(".m");
+    return {".m"};
 }
 
 namespace {
@@ -115,7 +115,7 @@ std::string lineWidthArgument(const GBasePlotter &p) {
 }
 
 /** @brief Octave's name of a legend corner ('southeast', ...); AUTO has none */
-std::string octaveLegendLocation(legendPosition position) {
+std::string_view octaveLegendLocation(legendPosition position) {
     switch(position) {
     case legendPosition::TOP_LEFT:
         return "northwest";
@@ -128,16 +128,15 @@ std::string octaveLegendLocation(legendPosition position) {
     case legendPosition::CENTER_RIGHT:
         return "east";
     case legendPosition::AUTO:
+    case legendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
         break;
-    case legendPosition::FREEST:
-        break; // resolved before (GBasePlotter::legendPlace())
     }
     return {};
 }
 
 /** @brief Octave's line specification of a style: "-o", "-", or "o" (also for a style of
  *  neither, which no plotter reports) */
-std::string octaveFormat(const GDrawStyle &style) {
+std::string_view octaveFormat(const GDrawStyle &style) {
     if(style.line) {
         return style.markers ? "-o" : "-";
     }
@@ -150,7 +149,8 @@ std::string octaveFormat(const GDrawStyle &style) {
  *  the series is drawn in, for its legend sample. The plotted objects carry no name: the legend
  *  is built from samples of its own (with the gnuplot toolkit a named object would enter the
  *  key a second time). */
-std::string octPlotCall(const GBasePlotter &p, scriptKind k) {
+// NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
+std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
     EmitStream call;
     // Columns in storage order (see plotSpec().columns). GGraph2ED's stored order is
     // (x, ex, y, ey).
@@ -159,7 +159,7 @@ std::string octPlotCall(const GBasePlotter &p, scriptKind k) {
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
-    case scriptKind::g2d: {
+    case ScriptKind::G2D: {
         if(style.fill) {
             call << "h_ = area(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[1])
                  << ");" << '\n'
@@ -172,7 +172,7 @@ std::string octPlotCall(const GBasePlotter &p, scriptKind k) {
                  << "c_ = get(h_, 'Color');" << '\n';
         }
     } break;
-    case scriptKind::g2ed: {
+    case ScriptKind::G2ED: {
         // Y-error bars only: a single errorbar() carrying BOTH x- and y-error is not
         // portable across base Octave and MATLAB, so the x-error column is omitted here.
         call << "h_ = errorbar(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[2])
@@ -180,7 +180,7 @@ std::string octPlotCall(const GBasePlotter &p, scriptKind k) {
              << lineWidthArgument(p) << ");" << '\n'
              << "c_ = get(h_, 'Color');" << '\n';
     } break;
-    case scriptKind::g3d: {
+    case ScriptKind::G3D: {
         if(const surfaceProjection proj = projectionOf(p); proj != surfaceProjection::NONE) {
             // A triangulated surface over the scattered (x, y) points, and the same colour map
             // as a flat triangulation at the floor or ceiling of the box (coloured by z); the z
@@ -238,7 +238,7 @@ std::string octPlotCall(const GBasePlotter &p, scriptKind k) {
                  << "view(3);" << '\n';
         }
     } break;
-    case scriptKind::g4d: {
+    case ScriptKind::G4D: {
         // 3-d scatter coloured by the w-component, with a colourbar.
         call << "scatter3(" << bracketedRowCol(cols[0]) << ", " << bracketedRowCol(cols[1]) << ", "
              << bracketedRowCol(cols[2]) << ", 36, " << bracketedRowCol(cols[3]) << ", 'filled');"
@@ -246,8 +246,8 @@ std::string octPlotCall(const GBasePlotter &p, scriptKind k) {
              << "colorbar;" << '\n'
              << "cm_ = colormap(); c_ = cm_(round(end / 2), :);" << '\n';
     } break;
-    case scriptKind::hist1d:
-    case scriptKind::hist1i: {
+    case ScriptKind::HIST1D:
+    case ScriptKind::HIST1I: {
         // A 1-d histogram of the raw samples (float64 or int32); same base call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
         call << "hist(" << bracketedRowCol(cols[0]) << ", "
@@ -257,7 +257,7 @@ std::string octPlotCall(const GBasePlotter &p, scriptKind k) {
              // bars coloured from the colour map name no colour of their own
              << "if ischar(c_), cm_ = colormap(); c_ = cm_(round(end / 2), :); end" << '\n';
     } break;
-    case scriptKind::hist2d: {
+    case ScriptKind::HIST2D: {
         // A base-only 2-d histogram: bin x and y with histc over linspace edges, sum
         // the counts with accumarray, and draw the grid with imagesc (hist3 is avoided
         // -- it needs the statistics toolbox / package).
@@ -293,6 +293,7 @@ std::string octPlotCall(const GBasePlotter &p, scriptKind k) {
  * @param gpd The designer holding the plotters and canvas configuration
  * @return The complete Octave / MATLAB script as a string
  */
+// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one script, emitted line by line in the order Octave runs it
 std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t cols = gpd.c_x_div_;
     const std::size_t rows = gpd.c_y_div_;
@@ -324,7 +325,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
         gpd.plotters_cnt_ | std::views::enumerate | std::views::take(max_plots)) {
         const std::size_t pad_idx = static_cast<std::size_t>(idx) + 1; // subplot indices start at 1
 
-        const scriptKind k = classifyForScript(*p, true, "OctaveEmitter::emitDocument()", "Octave");
+        const ScriptKind k = classifyForScript(*p, true, "OctaveEmitter::emitDocument()", "Octave");
         const bool three_d = isThreeDimensionalScript(k);
 
         result << "subplot(" << rows << ", " << cols << ", " << pad_idx << "); hold on;" << '\n';
@@ -390,7 +391,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
             result << "});" << '\n';
             // AUTO on a 3-d pad is the upper left, as in the other backends (Octave's default, the
             // upper right, lies over the box).
-            std::string location = octaveLegendLocation(p->legendPlace());
+            std::string location{octaveLegendLocation(p->legendPlace())};
             if(location.empty() and three_d) {
                 location = "northwest";
             }

@@ -53,7 +53,7 @@
 
 namespace Gem::Hap {
 
-namespace detail {
+namespace Detail {
 /**
  * @brief splitmix64 — seed expansion only.
  *
@@ -70,7 +70,7 @@ inline std::uint64_t splitmix64(std::uint64_t &x) noexcept {
     z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
     return z ^ (z >> 31);
 }
-} // namespace detail
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -78,6 +78,7 @@ inline std::uint64_t splitmix64(std::uint64_t &x) noexcept {
  * Drop-in for std::mt19937_64 (same result_type, min()/max(), operator(),
  * seedable from a single 64-bit value, default-constructible).
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class xoshiro256pp {
 public:
     using result_type = std::uint64_t;
@@ -108,6 +109,7 @@ public:
      * @return The maximum result_type value (2^64 - 1)
      */
     static constexpr result_type(max)() noexcept {
+        // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
         return (std::numeric_limits<result_type>::max)();
     }
 
@@ -121,8 +123,9 @@ public:
      */
     void seed(result_type s) noexcept {
         std::uint64_t sm = s;
-        for(auto &word : s_)
-            word = detail::splitmix64(sm);
+        for(auto &word : s_) {
+            word = Detail::splitmix64(sm);
+        }
     }
 
     /**
@@ -149,8 +152,9 @@ public:
      * @param z The number of generated values to skip (state is advanced z times)
      */
     void discard(unsigned long long z) noexcept {
-        while(z-- > 0)
+        while(z-- > 0) {
             (void)(*this)();
+        }
     }
 
 private:

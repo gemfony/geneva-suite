@@ -92,12 +92,14 @@ using Gem::Common::make_member;
 /**
  * The number of dimensions of a plot; it selects the decorators of a 2-d or a 3-d plot (GDecorator)
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class dimensions : ENUMBASETYPE {
     Dim1 = 1,
     Dim2 = 2,
     Dim3 = 3,
     Dim4 = 4
 };
+// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -105,6 +107,7 @@ enum class dimensions : ENUMBASETYPE {
 /**
  * An enum for some basic colors (to be extended over time)
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class gColor : ENUMBASETYPE {
     white = 0,
     black = 1,
@@ -113,6 +116,7 @@ enum class gColor : ENUMBASETYPE {
     blue = 4,
     grey = 14 // note the id of this color, compared to preceding values
 };
+// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -120,6 +124,7 @@ enum class gColor : ENUMBASETYPE {
 /**
  * An enum for basic marker types (to be extended over time)
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class gMarker : ENUMBASETYPE {
     none = 0,
     openCircle = 4,
@@ -129,27 +134,27 @@ enum class gMarker : ENUMBASETYPE {
     closedStar = 29,
     openStar = 30
 };
+// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
-/*******************************************************************	***********/
+/******************************************************************************/
 /**
  * An enum for basic line styles (to be extended over time)
  */
+// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class gLineStyle : ENUMBASETYPE {
     straight = 1,
     shortdashed = 2,
     dotted = 3,
     shortdashdot = 4,
-    // Previously also `= 4` (collision with shortdashdot — `>>`/`<<`
-    // round-trips would collapse the two names onto a single line style).
-    // Moved to the next free slot below shortdashdot/longdashed. No call
-    // sites reference `longdashdot` directly, so changing the value is
-    // observably a fix rather than a breaking change.
+    // Each style has a value of its own: two names on one value would collapse onto one line
+    // style in a `>>`/`<<` round trip.
     longdashdot = 5,
     longdashdotdot = 6, ///< maps to ROOT TAttLine style 6
     longdashed = 7
 };
+// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -157,6 +162,7 @@ enum class gLineStyle : ENUMBASETYPE {
 /**
  * Determines whether a scatter plot or a curve should be recorded
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class graphPlotMode : ENUMBASETYPE {
     SCATTER = 0,
     CURVE = 1
@@ -169,6 +175,7 @@ enum class graphPlotMode : ENUMBASETYPE {
  * its ceiling (at the highest). A projected map is the surface seen from above, so markers drawn at
  * that height -- an overlay whose z is the data's minimum or maximum -- land on the map.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class surfaceProjection : ENUMBASETYPE {
     NONE = 0,
     FLOOR = 1,
@@ -189,6 +196,7 @@ enum class surfaceProjection : ENUMBASETYPE {
  *   every pad unless a label is too long for the box (see GBasePlotter::setLegendPosition()). With
  *   GBasePlotter::setLegendRoom() the frame leaves a corner legend a band of its own.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class legendPosition : ENUMBASETYPE {
     AUTO = 0,
     TOP_LEFT = 1,
@@ -205,6 +213,7 @@ enum class legendPosition : ENUMBASETYPE {
 /**
  * An enum for 2D-drawing options
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class tddropt : ENUMBASETYPE {
     TDEMPTY = 0,
     SURFONE = 1,

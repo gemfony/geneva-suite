@@ -185,6 +185,7 @@ namespace Gem::Courtier::Consumers {
  * called on the peer's executor, one at a time, and never from inside a call of GPeerI (rule 3).
  */
 struct GPeerHandlers {
+    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// The connection is usable: messages may be sent.
     std::move_only_function<void()> onOpen;
     /// One complete message has arrived. The role may take the string.
@@ -193,6 +194,7 @@ struct GPeerHandlers {
     /// (rule 5). The second argument is what the other end's close said, if one arrived; NORMAL
     /// if none arrived. The third is a description for the log.
     std::move_only_function<void(GPeerEnd, GPeerClose, std::string_view)> onClosed;
+    // NOLINTEND(readability-identifier-naming)
 };
 
 /******************************************************************************/

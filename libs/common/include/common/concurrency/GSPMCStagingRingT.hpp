@@ -180,7 +180,7 @@ namespace Gem::Common::Concurrency {
  */
 template <std::size_t CHUNK_WORDS, std::size_t CHUNKS_PER_POOL = 64, int N_POOLS = 4>
 class GSPMCStagingRingT {
-    static constexpr std::size_t PoolWords = CHUNK_WORDS * CHUNKS_PER_POOL;
+    static constexpr std::size_t POOL_WORDS = CHUNK_WORDS * CHUNKS_PER_POOL;
     static_assert(
         N_POOLS >= 3,
         "GSPMCStagingRingT needs >= 3 pools for the quarantine separation."
@@ -207,12 +207,12 @@ public:
       : fill_(std::move(fill))
       , pools_(static_cast<std::size_t>(N_POOLS)) {
         for(auto &pool : pools_) {
-            pool.resize(PoolWords);
+            pool.resize(POOL_WORDS);
             // Mark the pool storage as an intentional benign race (no-op unless built
             // under ThreadSanitizer); see the note at the top of this file.
             GEM_ANNOTATE_BENIGN_RACE(
                 pool.data(),
-                PoolWords * sizeof(word_type),
+                POOL_WORDS * sizeof(word_type),
                 "GSPMCStagingRingT: benign refill-vs-stale-reader race (aligned 64-bit)"
             );
         }
@@ -221,7 +221,7 @@ public:
             fillPool(k);
         }
         filled_seq_.store(static_cast<std::uint64_t>(N_POOLS - 1), std::memory_order_relaxed);
-        producer_ = std::thread([this]() { this->produce(); });
+        producer_ = std::thread([this] { this->produce(); });
     }
 
     ~GSPMCStagingRingT() {
@@ -242,7 +242,7 @@ public:
      */
     const word_type *claimSpan() {
         const std::uint64_t s = chunk_seq_.fetch_add(1, std::memory_order_relaxed);
-        const std::size_t k = static_cast<std::size_t>((s / CHUNKS_PER_POOL) % N_POOLS);
+        const auto k = static_cast<std::size_t>((s / CHUNKS_PER_POOL) % N_POOLS);
         const std::size_t off = (s % CHUNKS_PER_POOL) * CHUNK_WORDS;
         return pools_[k].data() + off;
     }
@@ -257,7 +257,7 @@ public:
      */
     void copyChunkInto(word_type *dst) {
         const std::uint64_t s = chunk_seq_.fetch_add(1, std::memory_order_relaxed);
-        const std::size_t k = static_cast<std::size_t>((s / CHUNKS_PER_POOL) % N_POOLS);
+        const auto k = static_cast<std::size_t>((s / CHUNKS_PER_POOL) % N_POOLS);
         const std::size_t off = (s % CHUNKS_PER_POOL) * CHUNK_WORDS;
         word_type *src = pools_[k].data() + off;
         for(std::size_t i = 0; i < CHUNK_WORDS; ++i) {
@@ -269,7 +269,7 @@ private:
     /** @brief Bulk-fills pool k from the injected fill callback. The pool storage is annotated as a
      *         benign race, so a concurrent stale reader is not flagged. */
     void fillPool(int k) {
-        fill_(pools_[static_cast<std::size_t>(k)].data(), PoolWords);
+        fill_(pools_[static_cast<std::size_t>(k)].data(), POOL_WORDS);
     }
 
     /** @brief Producer loop: keep pools filled up to (lead + NPools-1) generations ahead. */

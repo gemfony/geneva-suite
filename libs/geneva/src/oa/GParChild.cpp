@@ -325,7 +325,7 @@ void GParChild::doRecombine() {
 
     // Parallel fast path: when no cross-over can occur (amalgamation disabled) and a derived algorithm
     // supplies a thread pool, run only the heavy load() deep-copies in parallel (see recombineParallel()).
-    Gem::Common::Concurrency::GThreadPool *tp = this->tp_ptr_.get();
+    const Gem::Common::Concurrency::GThreadPool *tp = this->tp_ptr_.get();
     const std::size_t n_children = GOptimizationAlgorithmBase::data_cnt_.size() - n_parents_;
     if(tp != nullptr && amalgamation_likelihood_ <= 0. && n_children > 1) {
         recombineParallel(threshold);
@@ -457,7 +457,7 @@ void GParChild::copyParentsIntoChildrenParallel(const std::vector<std::size_t> &
     for(std::size_t c = 0; c < n_children; ++c) {
         const std::size_t child_idx = n_parents_ + c;
         const std::size_t pp = parent_pos[c];
-        futures_cnt.push_back(tp->async_schedule([this, child_idx, pp]() {
+        futures_cnt.push_back(tp->async_schedule([this, child_idx, pp] {
             std::unique_ptr<Genome::GGenome> &child =
                 GOptimizationAlgorithmBase::data_cnt_[child_idx];
             child->load(GOptimizationAlgorithmBase::data_cnt_[pp]);
@@ -554,7 +554,7 @@ void GParChild::duplicateForChild(
     case duplicationScheme::VALUEDUPLICATIONSCHEME:
         if(n_parents_ == 1) {
             // Whole slot (individual + OA adaption scratch) -- see randomRecombine().
-            child->load(*(GOptimizationAlgorithmBase::data_cnt_.begin()));
+            child->load(*GOptimizationAlgorithmBase::data_cnt_.begin());
             child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setParentId(0);
         }
         // A recombination taking into account the value does not make sense in the first iteration, as
@@ -609,7 +609,7 @@ void GParChild::adaptChildren_() {
             // vanish or have been altered once the thread has started and adaption is requested.
             // Drive the data-oriented adaption from the OA-owned config instead of the
             // individual's own adapt(). The config is read-only here, so the schedule stays lock-free.
-            [it, cfg = adaption_config_.get()]() {
+            [it, cfg = adaption_config_.get()] {
                 auto &flat = dynamic_cast<Genome::GGenome &>((*(*it)));
                 return adaptIndividual(flat, (*it)->scratch(), *cfg);
             } // Returns the number of adaptions
@@ -644,7 +644,7 @@ void GParChild::fixAfterJobSubmission() {
     // already been reconciled (only networked consumers produce these; local consumers return an empty
     // list). getOldWorkItems() has already applied the universal gate: only CLEAN SUCCESSES survive and
     // each lineage (submission UUID) appears at most once, de-duplicated against the live population. The
-    // OA personality (parent/child role, traits) now rides ON the individual, but a late return arrives
+    // OA personality (parent/child role, traits) rides ON the individual, but a late return arrives
     // with a wire-stripped scratch and a stale personality, so we re-stamp a fresh concrete personality
     // below and let the subsequent selection keep each return only if it is competitive -- which makes
     // this MO-safe without any bespoke "fitness >" comparison.
@@ -727,7 +727,7 @@ void GParChild::fixAfterJobSubmission() {
  * @return The string "GParChild"
  */
 std::string GParChild::name_() const {
-    return std::string("GParChild");
+    return {"GParChild"};
 }
 
 /******************************************************************************/
@@ -777,7 +777,7 @@ std::tuple<std::size_t, std::size_t> GParChild::getAdaptionRange() const {
  * @brief This helper function marks the first n_parents_ individuals in the population as parents.
  */
 void GParChild::markParents() {
-    typename std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
+    std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
     for(it = GOptimizationAlgorithmBase::data_cnt_.begin();
         it != GOptimizationAlgorithmBase::data_cnt_.begin() + n_parents_;
         ++it) {
@@ -920,7 +920,7 @@ void GParChild::adjustPopulation_() {
     }
 
     // Do the smart pointers actually point to any objects ?
-    typename std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
+    std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
     for(const auto &individual : GOptimizationAlgorithmBase::data_cnt_) {
         if(not individual) { // unique_ptr can be implicitly converted to bool
             throw Gem::Common::gem_exception(

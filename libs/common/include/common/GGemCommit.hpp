@@ -72,10 +72,10 @@ namespace Gem::Common {
  * and read only afterwards (by the consumer's threads). Setting it while a consumer runs is outside
  * this contract.
  *
- * @param identity The identity; setting the same text again is accepted
+ * @param identity_text The identity; setting the same text again is accepted
  * @throws gem_exception if another identity has been set before (the text names both)
  */
-void setProgramIdentity(std::string identity);
+void setProgramIdentity(std::string identity_text);
 
 /**
  * @brief The identity of the user's program (setProgramIdentity())

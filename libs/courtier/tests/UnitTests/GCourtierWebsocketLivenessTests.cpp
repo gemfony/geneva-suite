@@ -61,7 +61,7 @@
 #include "common/GLogger.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "courtier/GCommandContainerT.hpp"
-#include "courtier/GProcessable.hpp" // detail::lineageSalt (a foreign result)
+#include "courtier/GProcessable.hpp" // Detail::lineageSalt (a foreign result)
 #include "courtier/GProcessingContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
@@ -614,7 +614,7 @@ TEST_CASE(
     // seen all three pulls: it is parked, owing three.
     GCommandContainerT<GFaultyContainer> foreign{GFrameKind::RESULT};
     Gem::Courtier::GProcessingOutcome outcome;
-    outcome.submission_uuid = {Gem::Courtier::detail::lineageSalt() ^ 1U, 1};
+    outcome.submission_uuid = {Gem::Courtier::Detail::lineageSalt() ^ 1U, 1};
     foreign.setOutcome(outcome);
     peer.ws.write(boost::asio::buffer(Gem::Courtier::container_to_string(foreign, BIN)));
     REQUIRE(eventually([&] { return consumer->foreignReturnCount() == 1; }));

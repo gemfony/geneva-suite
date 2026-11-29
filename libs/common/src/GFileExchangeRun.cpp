@@ -157,8 +157,10 @@ void GRunDirectory::keep() {
  * cannot be run (see runExternalCommand()); std::filesystem::filesystem_error if a directory or
  * link cannot be created
  */
+// NOLINTBEGIN(readability-function-size): one run, step by step: the inputs, the program, the result, the cleanup
 GFileExchangeResult
 runWithFileExchange(GFileExchangeSpec const &spec, std::filesystem::path const &parent) {
+    // NOLINTEND(readability-function-size)
     GRunDirectory directory(parent, spec.program.filename().string());
     if(spec.keep) {
         directory.keep();

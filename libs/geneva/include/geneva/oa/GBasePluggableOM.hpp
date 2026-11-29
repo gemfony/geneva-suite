@@ -99,7 +99,7 @@ public:
      * @brief Public entry point that forwards to the derived-class hook for emitting
      * information about the current iteration.
      */
-    void informationFunction(infoMode im, GOptimizationAlgorithmBase const *const goa);
+    void informationFunction(infoMode im, GOptimizationAlgorithmBase const *goa);
 
     /**
      * @brief Allows to set the use_raw_evaluation_ variable.
@@ -153,7 +153,7 @@ private:
      * per-iteration cycle, or finalization); the second is a non-owning pointer to the algorithm
      * currently being monitored.
      */
-    virtual void informationFunction_(infoMode, GOptimizationAlgorithmBase const *const) = 0;
+    virtual void informationFunction_(infoMode, GOptimizationAlgorithmBase const *) = 0;
 };
 
 /*******************************************************************************/

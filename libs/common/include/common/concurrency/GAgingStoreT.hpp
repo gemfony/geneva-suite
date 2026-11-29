@@ -117,7 +117,7 @@ public:
      *  @param k The key. @return The value (moved out) if present, else std::nullopt. */
     std::optional<value_type> takeRetained(const key_type &k) {
         std::scoped_lock const lk(mtx_);
-        auto it = retained_.find(k);
+        auto const it = retained_.find(k);
         if(it == retained_.end()) {
             return std::nullopt;
         }
@@ -192,7 +192,7 @@ public:
 
     /** @brief Empties both faces (the epoch and the bound are left unchanged). */
     void clear() {
-        std::scoped_lock lk(mtx_);
+        std::scoped_lock const lk(mtx_);
         parked_.clear();
         retained_.clear();
     }
@@ -225,7 +225,7 @@ private:
             }
         }
         while(retained_.size() > cap_) {
-            auto oldest = std::min_element(
+            auto const oldest = std::min_element(
                 retained_.begin(),
                 retained_.end(),
                 [](const auto &a, const auto &b) { return a.second.first < b.second.first; }

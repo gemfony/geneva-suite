@@ -74,6 +74,7 @@ namespace Gem::Geneva::Individuals {
  * Unless stated otherwise, all functions are defined for n ≥ 1 dimensions.
  * Recommended search domains per function are documented individually below.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class solverFunction : Gem::Common::ENUMBASETYPE {
     /**
 	 * Simple n-dimensional parabola: f(x) = Σxᵢ².
@@ -261,6 +262,7 @@ using Gem::Common::operator>>;
  * only the initialisation perimeter), and whether they share one adaptor group (one common sigma) or get
  * one group each (a per-parameter sigma).
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class parameterType : Gem::Common::ENUMBASETYPE {
     UNBOUNDED_SHARED = 0,        ///< unbounded parameters, one shared adaptor group
     BOUNDED_SHARED = 1,          ///< bounded parameters, one shared adaptor group
@@ -602,16 +604,16 @@ public:
      * @brief Reads a GFunctionIndividual config file into a Config (for callers that build directly,
      *  e.g. the dimension-sweeping benchmarks).
      */
-    static Config readConfig(std::filesystem::path const &configFile);
+    static Config readConfig(std::filesystem::path const &config_file);
     /**
      * @brief Builds an individual fully configured the way the factory would: installs the genome from
      *  @p c (whose par_dim the caller may have overridden) and the demo function, AND applies the base
-     *  GGenome options (eval_policy / maxmode / validity thresholds) from @p configFile -- a
+     *  GGenome options (eval_policy / maxmode / validity thresholds) from @p config_file -- a
      *  faithful drop-in for factory get_as<>() for callers that need a genome dimension differing from the
      *  config file (the dimension-sweeping benchmarks).
      */
     static std::shared_ptr<GFunctionIndividual>
-    buildConfigured(const Config &c, std::filesystem::path const &configFile);
+    buildConfigured(const Config &c, std::filesystem::path const &config_file);
 
 protected:
     //---------------------------------------------------------------------------

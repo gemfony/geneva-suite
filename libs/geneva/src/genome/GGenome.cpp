@@ -71,7 +71,7 @@ void GGenome::setGenome(GenomeData const &g) {
     this->setLayout(g.layout ? g.layout : std::make_shared<const GGenomeLayout>());
 
     // Reject inverted bounds up front with a clear message (lower == upper is a valid frozen parameter).
-    auto checkBounds = [](auto const &ch, const char *type_name) {
+    const auto check_bounds = [](const auto &ch, const char *type_name) {
         for(std::size_t k = 0; k < ch.size(); ++k) {
             if(ch.fold[k] && ch.lower[k] > ch.upper[k]) {
                 throw Gem::Common::gem_exception(
@@ -82,8 +82,8 @@ void GGenome::setGenome(GenomeData const &g) {
             }
         }
     };
-    checkBounds(layout_->d, "double");
-    checkBounds(layout_->f, "float");
+    check_bounds(layout_->d, "double");
+    check_bounds(layout_->f, "float");
 
     // The builder's floating-point start values are EXTERNAL; convert each to the normalized internal
     // store (range-validated). The int / bool channels are not normalized and are stored as-is.
@@ -111,7 +111,7 @@ void GGenome::setGenome(GenomeData const &g) {
  */
 bool GGenome::randomInit_(activityMode const &am) {
     // The candidate holds no RNG of its own -- lease a proxy for the duration of this initialization.
-    auto lease = Gem::Hap::randomLeasePool().acquire();
+    const auto lease = Gem::Hap::randomLeasePool().acquire();
     Gem::Hap::GRandomBase &gr = *lease;
 
     bool modified = false;
@@ -232,7 +232,7 @@ std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t 
             << "Invalid range: upper (" << upper << ") must be > lower (" << lower << ")" << '\n'
         );
     }
-    auto lease = Gem::Hap::randomLeasePool().acquire();
+    const auto lease = Gem::Hap::randomLeasePool().acquire();
     std::uniform_int_distribution<std::size_t> dist;
     return dist(*lease, std::uniform_int_distribution<std::size_t>::param_type(lower, upper - 1));
 }
@@ -244,7 +244,7 @@ std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t 
  * @return A newly created GGenome holding the crossed-over genome, upcast to GGenome
  */
 std::shared_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
-    const auto &cp = dynamic_cast<const GGenome &>(cp_base);
+    const auto &cp = cp_base;
     auto this_cp = this->clone<GGenome>();
 
     auto this_d = this_cp->channelValues<double>();
@@ -257,7 +257,7 @@ std::shared_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
     auto const cp_b = cp.channelValues<bool>();
     auto const cp_i = cp.channelValues<std::int32_t>();
 
-    auto splice = [&](auto &this_vec, auto const &cp_vec) {
+    const auto splice = [&](auto &this_vec, const auto &cp_vec) {
         // A cross-over position lies between two values: a channel with a single value has none
         if(this_vec.size() > 1 && this_vec.size() == cp_vec.size()) {
             const auto pos = this_cp->getCrossOverPos(1, this_vec.size());
@@ -290,7 +290,7 @@ std::shared_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
  *   into this one; it is moved-from and cleared
  */
 void GGenome::cannibalize(GGenome &cp_base) {
-    auto &cp = dynamic_cast<GGenome &>(cp_base);
+    auto &cp = cp_base;
     if(cp.is_due_for_processing() || cp.has_errors()) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer() << "cp isn't processed or has errors" << '\n'
@@ -324,13 +324,13 @@ void GGenome::cannibalize(GGenome &cp_base) {
  */
 // NOLINTNEXTLINE(readability-function-size) -- one coherent JSON-serialization sweep over the four value channels + metadata + results, sharing the "emit" lambda; splitting would scatter tightly coupled body-object assembly
 boost::json::object GGenome::toJSON() const {
-    namespace json = boost::json;
+    namespace Json = boost::json;
 
     bool const dirty_flag =
         (Gem::Courtier::processingStatus::DO_PROCESS == this->getProcessingStatus());
     bool const has_errors = this->has_errors();
 
-    json::object body;
+    Json::object body;
     body["iteration"] = this->getAssignedIteration();
     body["is_dirty"] = dirty_flag;
     body["has_errors"] = has_errors;
@@ -345,10 +345,10 @@ boost::json::object GGenome::toJSON() const {
     const std::size_t n_vars = d_data.size() + f_data.size() + i_data.size() + b_data.size();
     body["nVars"] = n_vars;
 
-    json::array vars;
-    auto emit = [&](auto const &vec, const char *type_name) {
+    Json::array vars;
+    const auto emit = [&](const auto &vec, const char *type_name) {
         for(auto const &val : vec) {
-            json::object var;
+            Json::object var;
             var["value"] = val;
             var["type"] = type_name;
             vars.push_back(std::move(var));
@@ -363,13 +363,13 @@ boost::json::object GGenome::toJSON() const {
     body["transformationPolicy"] = Gem::Common::enumName(this->getEvaluationPolicy());
 
     body["n_results"] = this->getNStoredResults();
-    json::array results;
+    Json::array results;
     for(std::size_t i = 0; i < this->getNStoredResults(); i++) {
         const double raw_fitness =
             (dirty_flag || has_errors) ? this->getWorstCase() : this->raw_fitness(i);
         const double transformed_fitness =
             (dirty_flag || has_errors) ? this->getWorstCase() : this->transformed_fitness(i);
-        json::object result;
+        Json::object result;
         result["result"] = transformed_fitness;
         result["rawResult"] = raw_fitness;
         results.push_back(std::move(result));
@@ -388,7 +388,7 @@ boost::json::object GGenome::toJSON() const {
  * @param show_validity If true, append a trailing validity column
  * @return A string holding the CSV (tab-separated) representation, terminated with a newline
  */
-// NOLINTNEXTLINE(readability-function-size) -- one coherent CSV-serialization sweep over the four value channels + fitness + validity, sharing the "emit"/"joinRow" lambdas; splitting would scatter tightly coupled row assembly
+// NOLINTNEXTLINE(readability-function-size) -- one coherent CSV-serialization sweep over the four value channels + fitness + validity, sharing the "emit"/"join_row" lambdas; splitting would scatter tightly coupled row assembly
 std::string GGenome::toCSV(
     bool with_name_and_type,
     bool with_commas,
@@ -405,7 +405,7 @@ std::string GGenome::toCSV(
     std::vector<std::string> var_values;
 
     std::size_t var_index = 0;
-    auto emit = [&](auto const &vec, const char *type_name) {
+    const auto emit = [&](const auto &vec, const char *type_name) {
         for(std::size_t pos = 0; pos < vec.size(); ++pos) {
             if(with_name_and_type) {
                 var_names.push_back(std::string("var") + Gem::Common::to_string(var_index));
@@ -459,18 +459,18 @@ std::string GGenome::toCSV(
     // Each row joins its fields with a between-fields separator only (no trailing separator) and is
     // terminated by a single newline -- byte-identical to the former "write separator unless last" loops.
     std::string const separator = with_commas ? ",\t" : "\t";
-    auto const joinRow = [&separator](std::vector<std::string> const &fields) {
+    const auto join_row = [&separator](std::vector<std::string> const &fields) {
         return fields | std::views::join_with(separator) | std::ranges::to<std::string>();
     };
 
     std::string result;
     if(with_name_and_type) {
-        result += joinRow(var_names);
+        result += join_row(var_names);
         result += '\n';
-        result += joinRow(var_types);
+        result += join_row(var_types);
         result += '\n';
     }
-    result += joinRow(var_values);
+    result += join_row(var_values);
     result += '\n';
 
     return result;
@@ -519,6 +519,7 @@ GGenome::GGenome(const std::size_t n_fitness_criteria)
  * pre-/post-processors are deep-cloned.
  * @param cp The genome to copy from (value channels and shared layout handle)
  */
+// NOLINTNEXTLINE(bugprone-copy-constructor-init): the base slice is copied by g_load_members below
 GGenome::GGenome(GGenome const &cp) {
     // Every member -- the typed base slice (lifecycle, result store and deep-cloned processors, copy-assigned
     // via its descriptor), the plain members, the shared policy and the OA scratch (deep-copied) -- is
@@ -615,10 +616,10 @@ individual_processing_result GGenome::completeProcessing(
     const std::vector<individual_processing_result> &res_vec,
     const double evaluation_time
 ) {
-    static constexpr std::string_view context = "GGenome::completeProcessing()";
-    GProcessable::requireResults_(context, not res_vec.empty());
+    static constexpr std::string_view CONTEXT = "GGenome::completeProcessing()";
+    GProcessable::requireResults_(CONTEXT, not res_vec.empty());
     this->completeProcessingLifecycle_(
-        context,
+        CONTEXT,
         evaluation_time,
         [this, &res_vec] { this->processingCore_(res_vec, nullptr); },
         [this] { this->postProcess_(); }
@@ -647,7 +648,7 @@ void GGenome::processingCore_(
     // The shared owner keeps the injector alive for this call, also across a concurrent clear()
     if(auto const injector = GFaultInjectorRegistry::get(); injector != nullptr) {
         // Rare (test-only) path: lease a proxy for the fault injector; the candidate holds no RNG.
-        auto lease = Gem::Hap::randomLeasePool().acquire();
+        const auto lease = Gem::Hap::randomLeasePool().acquire();
         injected_fault = injector->evaluate(*this, *lease);
     }
 
@@ -1136,7 +1137,7 @@ void GGenome::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
  */
 void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
     // The non-generic processing lifecycle (status / errors / timing / routing / correlation), keeping our
-    // own stable lineage id (detail::LineageId's copy-assignment keeps the target's value), and the result
+    // own stable lineage id (Detail::LineageId's copy-assignment keeps the target's value), and the result
     // store: the typed base absorbs both.
     typed_base::absorbResultsFrom_(src);
 

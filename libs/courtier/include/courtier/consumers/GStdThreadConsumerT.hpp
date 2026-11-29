@@ -61,7 +61,7 @@ namespace Gem::Courtier {
 template <typename processable_type>
 class GStdThreadConsumerT final : public GBaseConsumerT<processable_type> {
 public:
-    using item_ptr = typename GBaseConsumerT<processable_type>::item_ptr;
+    using item_ptr = GBaseConsumerT<processable_type>::item_ptr;
     /// The configuration this consumer is built from
     using config_type = GStdThreadConsumerConfig;
 

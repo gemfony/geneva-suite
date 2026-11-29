@@ -99,12 +99,12 @@ void GThreadGroup::join_all() {
     // Request cooperative stop on every thread FIRST, then join. A functor that observes its
     // std::stop_token (e.g. GWorkerT, or GThreadPool via a stop_callback) thus gets the signal
     // before we block on the first join; a functor that ignores the token is unaffected.
-    for(auto &t : to_join) {
+    for(auto const &t : to_join) {
         if(t) {
             t->request_stop();
         }
     }
-    for(auto &t : to_join) {
+    for(auto const &t : to_join) {
         if(t && t->joinable()) {
             t->join();
         }

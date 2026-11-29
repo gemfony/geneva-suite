@@ -236,7 +236,7 @@ public:
         n_bins_x_ += 5;
         min_x_ = -2.;
         max_x_ = 2.;
-        this->add(std::int32_t(1));
+        this->add(static_cast<std::int32_t>(1));
         return true;
     }
 

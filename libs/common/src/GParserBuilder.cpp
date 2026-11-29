@@ -919,7 +919,7 @@ GParserBuilder::buildConfigDocument_(std::string const &header, bool write_all) 
         v_ptr->save_to(root);
     }
 
-    return boost::json::value(std::move(root));
+    return {std::move(root)};
 }
 
 /******************************************************************************/
@@ -1178,16 +1178,16 @@ void GParserBuilder::describeCLOptions_(
     bool show_all,
     bool with_help
 ) const {
-    namespace po = boost::program_options;
+    namespace ProgramOptions = boost::program_options;
 
     std::size_t const n_sections = std::max<std::size_t>(cl_sections_.size(), 1);
     for(std::size_t pos = 0; pos < n_sections; ++pos) {
         CLSection const section = pos < cl_sections_.size() ? cl_sections_[pos] : CLSection{};
         bool const under_usage = (0 == pos and section.caption.empty());
 
-        po::options_description listed(section.caption);
-        po::options_description hidden(section.hiddenCaption);
-        po::options_description &target = under_usage ? desc : listed;
+        ProgramOptions::options_description listed(section.caption);
+        ProgramOptions::options_description hidden(section.hiddenCaption);
+        ProgramOptions::options_description &target = under_usage ? desc : listed;
 
         if(0 == pos and with_help) {
             target.add_options()("help,h", "Emit help message")(
@@ -1234,19 +1234,19 @@ boost::program_options::variables_map GParserBuilder::parseAgainst_(
     std::string const &usage_string,
     bool permissive
 ) {
-    namespace po = boost::program_options;
+    namespace ProgramOptions = boost::program_options;
     given_explicitly_.clear();
-    po::variables_map vm;
+    ProgramOptions::variables_map vm;
     try {
-        po::command_line_parser parser(argc, argv);
+        ProgramOptions::command_line_parser parser(argc, argv);
         parser.options(desc);
         if(permissive) {
             parser.allow_unregistered();
         }
-        po::store(parser.run(), vm);
-        po::notify(vm);
+        ProgramOptions::store(parser.run(), vm);
+        ProgramOptions::notify(vm);
     }
-    catch(po::error const &e) {
+    catch(ProgramOptions::error const &e) {
         throw GCommandLineError(
             std::string("Malformed command line: ") + e.what() + " (--help lists the options)",
             helpText_(usage_string)

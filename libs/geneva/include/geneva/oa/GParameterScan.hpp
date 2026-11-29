@@ -36,6 +36,8 @@
 // Standard headers go here
 #include <fstream>
 #include <memory>
+#include <string>
+#include <utility>
 
 // Boost headers go here
 
@@ -187,7 +189,7 @@ class GBaseScanParT
 
     /** @brief Disambiguating serialize(): both stateful bases in the multiple-inheritance set (the mixin
      *  and GContainerT) declare a serialize(), so this one-liner resolves the ambiguity and emits the
-     *  single member list (which now includes the container's data_cnt_). The stateless GCommonInterfaceT
+     *  single member list (which includes the container's data_cnt_). The stateless GCommonInterfaceT
      *  root and GScanParInterface contribute nothing.
      *  @tparam archive_type The archive type used for (de-)serialization
      *  @param ar The archive to serialize to / from
@@ -216,9 +218,9 @@ public:
      * @param t A textual identifier for the parameter type (stored as type_description_)
      */
     GBaseScanParT(
-        Genome::parPropSpec<T> pps,
+        const Genome::parPropSpec<T> &pps,
         bool random_scan,
-        const std::string &t // type_description_
+        std::string t // type_description_
     )
       : Gem::Common::GValueContainerT<T>()
       , index_(pps.index)
@@ -227,7 +229,7 @@ public:
       , lower_(pps.lowerBoundary)
       , upper_(pps.upperBoundary)
       , random_scan_(random_scan)
-      , type_description_(t) {
+      , type_description_(std::move(t)) {
         if(not random_scan_) {
             // Fill the object with data
             this->data_cnt_ = fillWithData<T>(n_steps_, lower_, upper_);
@@ -604,6 +606,7 @@ public:
  * @tparam T The parameter value type (bool, std::int32_t, float, double)
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct singleParameter {
     T value{};          ///< The parameter value to be written into the individual
     std::size_t pos{0}; ///< The parameter's position within its value channel
@@ -619,10 +622,15 @@ using singleDPar = singleParameter<double>;
 /**
  * This struct holds the entire data to be updated inside of an individual
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct parSet {
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::vector<singleBPar> bParVec;
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::vector<singleInt32Par> iParVec;
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::vector<singleFPar> fParVec;
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::vector<singleDPar> dParVec;
 };
 
@@ -696,7 +704,7 @@ private:
      * load_() and compare_() -- including cycle_logic_halt_, which is persisted like the rest (it is reset
      * to false by init() at the start of each optimize() anyway, so persisting it is harmless and keeps
      * the handling uniform). The scan-parameter vectors b_cnt_ / int32_cnt_ / d_cnt_ / f_cnt_ (vectors of
-     * std::shared_ptr<...ScanPar>) now also live here: their element types carry the Gemfony common
+     * std::shared_ptr<...ScanPar>) live here as well: their element types carry the Gemfony common
      * interface (clone_()/load_()/compare_()), so make_cloneable_container_member() deep-clones them on
      * load and compares them element-by-element through each scan parameter's compare_() -- no hand-written
      * tail is needed. */

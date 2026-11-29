@@ -135,8 +135,7 @@ void trainingSet::compare(
  * The default constructor. Private, as it is only needed for (de-)serialization
  * purposes.
  */
-networkData::networkData() { /* nothing */
-}
+networkData::networkData() = default;
 
 /******************************************************************************/
 /**
@@ -197,8 +196,8 @@ networkData::~networkData() = default;
 /**
  * @brief Copies the data of another networkData object into this object.
  *
- * The former hand-written assignment silently dropped init_range_ (which IS serialized and copied by
- * the copy constructor) -- a copy-path drift now healed by assigning every member.
+ * Every member is assigned, init_range_ included (it is serialized and copied by the copy constructor
+ * as well).
  *
  * @param cp A constant reference to another networkData object whose data is deep-copied
  * @return A reference to this object
@@ -371,7 +370,7 @@ Gem::Dietrich::GPlotDesigner networkData::trainingDataPlot() const {
         if(points.at(i).empty()) {
             continue;
         }
-        auto series = std::make_shared<Gem::Dietrich::GGraph2D>();
+        const auto series = std::make_shared<Gem::Dietrich::GGraph2D>();
         series->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
         series->setPlotLabel(labels.at(i));
         series->setXAxisLabel("input 1");
@@ -645,7 +644,7 @@ Gem::Dietrich::GPlotDesigner GNeuralNetworkIndividual::outputPlot() const {
     };
 
     auto const w = this->fpParameterValues();
-    auto surface = std::make_shared<Gem::Dietrich::GGraph3D>();
+    const auto surface = std::make_shared<Gem::Dietrich::GGraph3D>();
     for(std::size_t i = 0; i < OUTPUT_PLOT_POINTS_PER_AXIS; ++i) {
         for(std::size_t j = 0; j < OUTPUT_PLOT_POINTS_PER_AXIS; ++j) {
             const std::array<double, 2> input{grid_point(x_range, i), grid_point(y_range, j)};
@@ -1151,7 +1150,7 @@ void GNeuralNetworkIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, 
 Genome::GenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
     using namespace Gem::Hap;
 
-    auto n_d = nnTrainingDataStore();
+    const auto n_d = nnTrainingDataStore();
     const std::size_t n_layers = n_d->size();
     if(n_layers < 2) { // Two layers are required at the minimum (3 and 4 layers are useful)
         throw Gem::Common::gem_exception(

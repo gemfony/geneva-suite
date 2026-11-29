@@ -65,6 +65,7 @@ namespace Gem::Common {
  * @return A std::shared_ptr to a newly created T object
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::shared_ptr<T> TFactory_GSingletonT() {
     return std::make_shared<T>();
 }
@@ -85,6 +86,7 @@ std::shared_ptr<T> TFactory_GSingletonT() {
  * @tparam T The singleton payload type whose shutdown-lifetime policy is being declared
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct gsingleton_never_destroy : std::false_type {};
 
 /******************************************************************************/
@@ -123,7 +125,7 @@ public:
 	  * @return A std::shared_ptr to the (lazily created) singleton instance of T
 	  */
     [[nodiscard]] static std::shared_ptr<T> instance() {
-        storage_type &s = storage();
+        StorageType &s = storage();
         // Load once into a local. An implicit `if(not s.p)` on the atomic would
         // construct-and-destroy a temporary shared_ptr (extra refcount round-trip)
         // on every check; loading into `sp` once covers both checks and the return.
@@ -161,7 +163,7 @@ public:
             std::is_same_v<U, T>,
             "GSingletonT::reset() does not take an explicit template argument"
         );
-        storage_type &s = storage();
+        StorageType &s = storage();
         // Reset must be ordered against any in-flight instance() initialiser:
         // without this lock, an initialiser could store the freshly-built
         // singleton AFTER our reset, silently undoing it.
@@ -176,7 +178,7 @@ private:
 	  * first check in instance() a well-defined load instead of a data race
 	  * against the locked init / reset writes.
 	  */
-    struct storage_type {
+    struct StorageType {
         std::atomic<std::shared_ptr<T>> p;
         std::mutex creation_mutex;
     };
@@ -184,9 +186,9 @@ private:
     /**
      * @brief Returns the function-local static storage, lazily constructed on first call.
      *
-     * @return A reference to the single storage_type instance backing this singleton
+     * @return A reference to the single StorageType instance backing this singleton
      */
-    static storage_type &storage() {
+    static StorageType &storage() {
         if constexpr(gsingleton_never_destroy<T>::value) {
             // The instance must outlive every other static (it is used during static
             // destruction), and it is reached through this storage: so the storage, which holds
@@ -196,11 +198,11 @@ private:
             // std::atomic<std::shared_ptr> keeps its pointer, so a use appears to work; a
             // lifetime sanitizer would see it.
             // NOLINTNEXTLINE(readability-identifier-naming) -- changed behind a const pointer: a variable
-            static storage_type *const s = new storage_type;
+            static auto *const s = new StorageType;
             return *s;
         }
         else {
-            static storage_type s;
+            static StorageType s;
             return s;
         }
     }

@@ -59,6 +59,7 @@ class GMqttConsumerProviderT final
 
 public:
     /** @brief The consumer's class @return Its name */
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
     [[nodiscard]] std::string getName() const override {
         return "GMqttConsumerT";
     }
@@ -68,15 +69,14 @@ public:
     }
 
     /** @brief Builds the server and starts it @param spec Mnemonic and configuration @return It */
-    typename base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
+    base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
         auto consumer =
             std::make_shared<GMqttConsumerT<processable_type>>(configOf<config_type>(spec));
         consumer->startServer();
         return consumer;
     }
     /** @brief Builds a client of the server @param spec Mnemonic and configuration @return It */
-    [[nodiscard]] typename base_type::client_ptr
-    buildClient(const ConsumerSpec &spec) const override {
+    [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &spec) const override {
         return std::make_shared<Consumers::GMqttClientT<processable_type>>(
             configOf<config_type>(spec)
         );

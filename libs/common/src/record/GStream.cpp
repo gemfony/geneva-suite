@@ -45,7 +45,7 @@
 
 namespace Gem::Common::Record {
 
-namespace detail {
+namespace Detail {
 
 /******************************************************************************/
 /**
@@ -266,7 +266,7 @@ void GStreamCore::refuseAfterFailedOpen_() const {
     }
 }
 
-} /* namespace detail */
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -274,7 +274,7 @@ void GStreamCore::refuseAfterFailedOpen_() const {
  *
  * @param core The stream
  */
-GStream::GStream(std::shared_ptr<detail::GStreamCore> core)
+GStream::GStream(std::shared_ptr<Detail::GStreamCore> core)
   : core_(std::move(core)) {
 }
 

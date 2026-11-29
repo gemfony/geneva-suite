@@ -165,7 +165,7 @@ public:
             std::unique_lock lock(mutex_);
             // The predicate is re-checked under the lock, which both handles
             // spurious wake-ups and makes the post-unlock notify safe.
-            not_full_.wait(lock, [this]() -> bool { return closed_ || not full_unlocked(); });
+            not_full_.wait(lock, [this] -> bool { return closed_ || not full_unlocked(); });
             if(closed_) {
                 return false;
             }
@@ -194,7 +194,7 @@ public:
     push_wait(U &&item, std::chrono::duration<rep_type, period_type> const &timeout) {
         {
             std::unique_lock lock(mutex_);
-            if(not not_full_.wait_for(lock, timeout, [this]() -> bool {
+            if(not not_full_.wait_for(lock, timeout, [this] -> bool {
                    return closed_ || not full_unlocked();
                })) {
                 return false; // timed out with no space
@@ -242,7 +242,7 @@ public:
         std::optional<T> result;
         {
             std::unique_lock lock(mutex_);
-            not_empty_.wait(lock, [this]() -> bool { return closed_ || not container_.empty(); });
+            not_empty_.wait(lock, [this] -> bool { return closed_ || not container_.empty(); });
             // Drain remaining items even after close; only report end-of-stream
             // once the queue is both closed and empty.
             if(not container_.empty()) {
@@ -272,7 +272,7 @@ public:
         std::optional<T> result;
         {
             std::unique_lock lock(mutex_);
-            if(not not_empty_.wait_for(lock, timeout, [this]() -> bool {
+            if(not not_empty_.wait_for(lock, timeout, [this] -> bool {
                    return closed_ || not container_.empty();
                })) {
                 return std::nullopt; // timed out with no item
@@ -339,6 +339,7 @@ public:
      */
     [[nodiscard]] std::size_t remaining_space() const {
         if constexpr(T_CAPACITY == 0) {
+            // NOLINTNEXTLINE(readability-redundant-parentheses): stops the min/max macros of <windows.h> (MSVC) from expanding
             return (std::numeric_limits<std::size_t>::max)();
         }
         else {

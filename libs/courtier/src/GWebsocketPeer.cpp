@@ -61,9 +61,9 @@ namespace Gem::Courtier::Consumers {
 
 namespace {
 
-using error_code = boost::system::error_code;
 using boost::beast::websocket::close_code;
 using boost::beast::websocket::stream_base;
+using boost::system::error_code;
 
 /** @brief Beast's time limits for a ping interval: the idle limit and the limit on both handshakes
  *  are twice the interval, with keep-alive pings; an interval of zero leaves only the handshakes
@@ -247,7 +247,7 @@ void GWebsocketPeer::handshakeDone_(const error_code &ec) {
 /******************************************************************************/
 /** Starts the next read. Exactly one read is outstanding while the connection is open. */
 void GWebsocketPeer::read_() {
-    auto self = this->shared_from_this();
+    const auto self = this->shared_from_this();
     ws_.async_read(incoming_, [self](const error_code &ec, [[maybe_unused]] std::size_t n_bytes) {
         self->readDone_(ec);
     });
@@ -279,7 +279,7 @@ void GWebsocketPeer::readDone_(const error_code &ec) {
     }
     boost::asio::post(
         handler_strand_,
-        [self = this->shared_from_this(), message = std::move(message)]() mutable {
+        [self = this->shared_from_this(), message = std::move(message)] mutable {
             self->deliver_(message);
         }
     );
@@ -331,7 +331,7 @@ void GWebsocketPeer::send(GMessage message) {
     }
     boost::asio::post(
         io_executor_,
-        [self = this->shared_from_this(), message = std::move(message)]() mutable {
+        [self = this->shared_from_this(), message = std::move(message)] mutable {
             if(self->closing_ || not self->open_ || not message) {
                 return;
             }
@@ -358,7 +358,7 @@ void GWebsocketPeer::pump_() {
     outgoing_ = std::move(write_queue_.front());
     write_queue_.pop_front();
 
-    auto self = this->shared_from_this();
+    const auto self = this->shared_from_this();
     ws_.async_write(
         boost::asio::buffer(*outgoing_),
         [self](const error_code &ec, [[maybe_unused]] std::size_t n_bytes) { self->writeDone_(ec); }
@@ -468,7 +468,7 @@ void GWebsocketPeer::closeWhenSent_() {
     }
     close_sent_ = true;
     close_timer_.cancel();
-    auto self = this->shared_from_this();
+    const auto self = this->shared_from_this();
     ws_.async_close(codeFor(close_how_), [self](const error_code &ec) {
         // Beast's close operation reads the other end's close frame without the control callback:
         // a close handshake that completed has read it, and one that ended with an error may have
@@ -540,6 +540,7 @@ void GWebsocketPeer::setKeepAlive(std::chrono::milliseconds interval) {
  * @param cause The error that ended it; none if this end began the close
  * @param report_inline Whether the role is told here and now (abort()) instead of on its strand
  */
+// NOLINTNEXTLINE(readability-function-size) -- one decision of why the connection ended, in the order of the comment above
 void GWebsocketPeer::finish_(const error_code &cause, bool report_inline) {
     if(finished_) {
         if(report_inline) {

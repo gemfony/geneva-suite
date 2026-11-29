@@ -58,9 +58,7 @@ namespace Gem::Geneva::Individuals {
 /**
  * The default constructor. Intentionally private -- needed only for (de-)serialization.
  */
-GDelayIndividual::GDelayIndividual()
-  : fixed_sleep_time_(1.) { /* nothing */
-}
+GDelayIndividual::GDelayIndividual() = default;
 
 /******************************************************************************/
 /**
@@ -74,7 +72,7 @@ GDelayIndividual::GDelayIndividual()
  */
 std::vector<double> GDelayIndividual::evaluate() {
     // The candidate holds no RNG of its own -- lease a proxy for this evaluation's random draws.
-    auto gr_lease = Gem::Hap::randomLeasePool().acquire();
+    const auto gr_lease = Gem::Hap::randomLeasePool().acquire();
     Gem::Hap::GRandomBase &gr = *gr_lease;
 
     std::uniform_real_distribution<double> uniform_real_distribution;
@@ -100,13 +98,10 @@ std::vector<double> GDelayIndividual::evaluate() {
     }
 
     // Throw if we were asked to do so
-    if(may_crash_) {
-        if(uniform_real_distribution(
-               gr,
-               std::uniform_real_distribution<double>::param_type(0., 1.)
-           ) < throw_likelihood_) {
-            throw fitnessException();
-        }
+    if(may_crash_ &&
+       uniform_real_distribution(gr, std::uniform_real_distribution<double>::param_type(0., 1.)) <
+           throw_likelihood_) {
+        throw fitnessException();
     }
 
     // Return a random value - we do not perform any real optimization
@@ -197,7 +192,7 @@ void GDelayIndividual::setRandomSleep(
         );
     }
 
-    rand_sleep_boundaries_ = rand_sleep_boundaries;
+    rand_sleep_boundaries_ = std::move(rand_sleep_boundaries);
 }
 
 /******************************************************************************/
@@ -300,15 +295,15 @@ void GDelayIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &
  *
  * The benchmark calls this once and then drives the delay sequence.
  *
- * @param configFile The path to the configuration file to read (created with defaults if absent)
+ * @param config_file The path to the configuration file to read (created with defaults if absent)
  * @return A Config struct populated from the configuration file
  */
-GDelayIndividual::Config GDelayIndividual::readConfig(std::filesystem::path const &configFile) {
+GDelayIndividual::Config GDelayIndividual::readConfig(std::filesystem::path const &config_file) {
     Config c;
     Gem::Common::GParserBuilder gpb;
     describeConfig(gpb, c);
 
-    gpb.parseConfigFile(configFile);
+    gpb.parseConfigFile(config_file);
 
     return c;
 }
@@ -349,14 +344,14 @@ GDelayIndividual::tupleToTime(const std::tuple<unsigned int, unsigned int> &time
  * the overhead measurement, carrying no adaptor (no adaption config is registered for it).
  *
  * @param c The Config supplying crash, random-sleep and n_variables settings for the new individual
- * @param sleepTime The fixed sleep time assigned to the new individual, as a duration in seconds
+ * @param sleep_time The fixed sleep time assigned to the new individual, as a duration in seconds
  * @return A shared pointer to the newly created and configured GDelayIndividual
  */
 std::shared_ptr<GDelayIndividual>
-GDelayIndividual::create(const Config &c, const std::chrono::duration<double> &sleepTime) {
+GDelayIndividual::create(const Config &c, const std::chrono::duration<double> &sleep_time) {
     auto p = std::make_shared<GDelayIndividual>();
 
-    p->setFixedSleepTime(sleepTime);
+    p->setFixedSleepTime(sleep_time);
     p->setMayCrash(c.may_crash, c.throw_likelihood);
     p->setRandomSleep(
         c.sleep_randomly,

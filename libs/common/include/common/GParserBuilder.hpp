@@ -38,6 +38,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -60,10 +61,12 @@
 
 // The command-line part of the parser builder is in common/GCommandLineParser.hpp, which includes
 // Boost.ProgramOptions; here only two of its classes are named.
+// NOLINTBEGIN(readability-identifier-naming): Boost's names, not ours
 namespace boost::program_options {
 class options_description;
 class variables_map;
 } // namespace boost::program_options
+// NOLINTEND(readability-identifier-naming)
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
@@ -94,7 +97,7 @@ class GCLReferenceParsableParameterT; // common/GCommandLineParser.hpp
  * refused (cfgScalarFromJson()). Comments are write-only decoration (regenerated from each proxy's
  * registered comment on every write) and are never read back.
  */
-namespace detail {
+namespace Detail {
 
 /******************************************************************************/
 /** @brief Converts a scalar configuration value to its on-disk string form.
@@ -174,7 +177,7 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
         "\", which is not ",
         cfgExpectedValue<T>()
     );
-    return *std::move(value);
+    return std::move(value).value();
 }
 
 /******************************************************************************/
@@ -190,19 +193,14 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
  *  @return The JSON value stored under a parameter's "value"/"default" key */
 template <typename T>
 boost::json::value cfgScalarToJson(T const &v) {
-    if constexpr(std::is_same_v<T, std::string>) {
-        return boost::json::value(v);
-    }
-    else if constexpr(std::is_same_v<T, bool>) {
-        return boost::json::value(v);
-    }
-    else if constexpr(std::is_same_v<T, std::int8_t> || std::is_same_v<T, std::uint8_t>) {
+    if constexpr(std::is_same_v<T, std::int8_t> || std::is_same_v<T, std::uint8_t>) {
         // Widen (u)int8_t so it is emitted as a numeric value rather than a single character; the
         // symmetric read path (cfgScalarFromString) parses it back through the same wider integer.
         using wider = std::conditional_t<std::is_signed_v<T>, int, unsigned int>;
         return boost::json::value(static_cast<wider>(v));
     }
-    else if constexpr(std::is_arithmetic_v<T>) {
+    else if constexpr(std::is_same_v<T, std::string> || std::is_arithmetic_v<T>) {
+        // A string, a bool or another arithmetic type has a native JSON form
         return boost::json::value(v);
     }
     else if constexpr(numeric_io_enum<T>) {
@@ -252,7 +250,7 @@ cfgGroupEntry(boost::json::object const &parent, std::string const &key) {
         cfgRefuseEntry(
             key,
             "an object holding the group's parameters, e.g. \"" + key +
-                "\": { \"<name>\": { \"value\": ... }, ... }",
+                R"(": { "<name>": { "value": ... }, ... })",
             *v
         );
     }
@@ -287,10 +285,10 @@ inline boost::json::value const *cfgEntryValue(
         (is_list ? v->is_array() : not(v->is_object() || v->is_array() || v->is_null()));
     if(not well_formed) {
         cfgRefuseEntry(
-            group.empty() ? key : group + "/" + key,
+            group.empty() ? key : std::format("{}/{}", group, key),
             is_list
-                ? "an object with a \"value\" array, e.g. \"" + key + "\": { \"value\": [ ... ] }"
-                : "an object with a single \"value\", e.g. \"" + key + "\": { \"value\": ... }",
+                ? R"(an object with a "value" array, e.g. ")" + key + R"(": { "value": [ ... ] })"
+                : R"(an object with a single "value", e.g. ")" + key + R"(": { "value": ... })",
             *entry
         );
     }
@@ -305,7 +303,7 @@ inline boost::json::value const *cfgEntryValue(
 inline std::string cfgValueToString(boost::json::value const &v) {
     if(v.is_string()) {
         auto const &s = v.get_string();
-        return std::string(s.data(), s.size());
+        return {s.data(), s.size()};
     }
     return boost::json::serialize(v);
 }
@@ -356,7 +354,7 @@ inline void cfgWriteComments(boost::json::object &target, std::vector<std::strin
     }
 }
 
-} /* namespace detail */
+} /* namespace Detail */
 
 /******************************************************************************/
 // Indicates whether help was requested using the -h or --help switch on the command line
@@ -399,6 +397,7 @@ private:
  * A manipulator object that allows to identify the id of the comment to be
  * added
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class commentLevel { // NOLINT(cppcoreguidelines-special-member-functions)
 public:
     /** @brief Enforce setting of the comment level */
@@ -430,6 +429,7 @@ private:
 /**
  * A manipulator object that increments the comment level
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class nextComment {
 public:
     /** @brief The default constructor */
@@ -675,8 +675,8 @@ private:
     void load_from(boost::json::object const &root) override {
         // An absent key keeps the value seeded from the default in the constructor; a present one
         // of the wrong form is refused.
-        if(auto const *v = detail::cfgEntryValue(root, GParsableI::optionName(0), false)) {
-            par_ = detail::cfgScalarFromJson<parameter_type>(*v, GParsableI::optionName(0));
+        if(auto const *v = Detail::cfgEntryValue(root, GParsableI::optionName(0), false)) {
+            par_ = Detail::cfgScalarFromJson<parameter_type>(*v, GParsableI::optionName(0));
         }
     }
 
@@ -696,11 +696,11 @@ private:
                 "Expected 0 or 1 comment but got ",
                 this->numberOfComments()
             );
-            detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
+            Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
         }
 
-        entry["default"] = detail::cfgScalarToJson(def_val_);
-        entry["value"] = detail::cfgScalarToJson(par_);
+        entry["default"] = Detail::cfgScalarToJson(def_val_);
+        entry["value"] = Detail::cfgScalarToJson(par_);
         root[GParsableI::optionName(0)] = std::move(entry);
     }
 
@@ -842,20 +842,20 @@ private:
     void load_from(boost::json::object const &root) override {
         // An absent group or sub-key keeps the defaults seeded in the constructor; a present one of
         // the wrong form is refused.
-        auto const *group = detail::cfgGroupEntry(root, combined_label_);
+        auto const *group = Detail::cfgGroupEntry(root, combined_label_);
         if(group == nullptr) {
             return;
         }
         if(auto const *v =
-               detail::cfgEntryValue(*group, GParsableI::optionName(0), false, combined_label_)) {
-            par0_ = detail::cfgScalarFromJson<par0_type>(
+               Detail::cfgEntryValue(*group, GParsableI::optionName(0), false, combined_label_)) {
+            par0_ = Detail::cfgScalarFromJson<par0_type>(
                 *v,
                 combined_label_ + "/" + GParsableI::optionName(0)
             );
         }
         if(auto const *v =
-               detail::cfgEntryValue(*group, GParsableI::optionName(1), false, combined_label_)) {
-            par1_ = detail::cfgScalarFromJson<par1_type>(
+               Detail::cfgEntryValue(*group, GParsableI::optionName(1), false, combined_label_)) {
+            par1_ = Detail::cfgScalarFromJson<par1_type>(
                 *v,
                 combined_label_ + "/" + GParsableI::optionName(1)
             );
@@ -879,17 +879,17 @@ private:
 
         boost::json::object entry0;
         if(this->hasComments()) {
-            detail::cfgWriteComments(entry0, GParsableI::splitComment(this->comment(0)));
+            Detail::cfgWriteComments(entry0, GParsableI::splitComment(this->comment(0)));
         }
-        entry0["default"] = detail::cfgScalarToJson(def_val0_);
-        entry0["value"] = detail::cfgScalarToJson(par0_);
+        entry0["default"] = Detail::cfgScalarToJson(def_val0_);
+        entry0["value"] = Detail::cfgScalarToJson(par0_);
 
         boost::json::object entry1;
         if(this->hasComments()) {
-            detail::cfgWriteComments(entry1, GParsableI::splitComment(this->comment(1)));
+            Detail::cfgWriteComments(entry1, GParsableI::splitComment(this->comment(1)));
         }
-        entry1["default"] = detail::cfgScalarToJson(def_val1_);
-        entry1["value"] = detail::cfgScalarToJson(par1_);
+        entry1["default"] = Detail::cfgScalarToJson(def_val1_);
+        entry1["value"] = Detail::cfgScalarToJson(par1_);
 
         boost::json::object group;
         group[GParsableI::optionName(0)] = std::move(entry0);
@@ -1009,7 +1009,7 @@ private:
 	  * @param root The root JSON object of the parsed configuration
 	  */
     void load_from(boost::json::object const &root) override {
-        auto const *values = detail::cfgEntryValue(root, GParsableI::optionName(0), true);
+        auto const *values = Detail::cfgEntryValue(root, GParsableI::optionName(0), true);
         if(values == nullptr) {
             // The key is absent from the file -- e.g. a newly-registered vector parameter, or an
             // update-in-place pass over a config written before this parameter existed. Keep the
@@ -1022,7 +1022,7 @@ private:
         par_cnt_.clear();
         for(auto const &v : values->get_array()) {
             par_cnt_.push_back(
-                detail::cfgScalarFromJson<parameter_type>(v, GParsableI::optionName(0))
+                Detail::cfgScalarFromJson<parameter_type>(v, GParsableI::optionName(0))
             );
         }
     }
@@ -1048,19 +1048,19 @@ private:
         // two loops below iterate def_val_cnt_ / par_cnt_ independently, so an empty vector is harmless.
         boost::json::object entry;
         if(this->hasComments()) {
-            detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
+            Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
         }
 
         boost::json::array default_arr;
         default_arr.reserve(def_val_cnt_.size());
         for(auto const &def_val : def_val_cnt_) {
-            default_arr.emplace_back(detail::cfgScalarToJson(def_val));
+            default_arr.emplace_back(Detail::cfgScalarToJson(def_val));
         }
 
         boost::json::array value_arr;
         value_arr.reserve(par_cnt_.size());
         for(auto const &value : par_cnt_) {
-            value_arr.emplace_back(detail::cfgScalarToJson(value));
+            value_arr.emplace_back(Detail::cfgScalarToJson(value));
         }
 
         entry["default"] = std::move(default_arr);
@@ -1178,13 +1178,13 @@ private:
 	  * @param root The root JSON object of the parsed configuration
 	  */
     void load_from(boost::json::object const &root) override {
-        auto const *value = detail::cfgEntryValue(root, GParsableI::optionName(0), true);
+        auto const *value = Detail::cfgEntryValue(root, GParsableI::optionName(0), true);
         if(value == nullptr) {
             return; // an absent key keeps the constructor-seeded defaults (a wrong form was refused)
         }
         auto const &values = value->get_array();
         if(values.size() != N) {
-            detail::cfgRefuseEntry(
+            Detail::cfgRefuseEntry(
                 GParsableI::optionName(0),
                 "a \"value\" array of exactly " + std::to_string(N) + " values, not " +
                     std::to_string(values.size()),
@@ -1193,7 +1193,7 @@ private:
         }
         for(std::size_t i = 0; i < N; ++i) {
             par_arr_.at(i) =
-                detail::cfgScalarFromJson<parameter_type>(values[i], GParsableI::optionName(0));
+                Detail::cfgScalarFromJson<parameter_type>(values[i], GParsableI::optionName(0));
         }
     }
 
@@ -1217,19 +1217,19 @@ private:
 
         boost::json::object entry;
         if(this->hasComments()) {
-            detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
+            Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
         }
 
         boost::json::array default_arr;
         default_arr.reserve(def_val_arr_.size());
         for(auto const &def_val : def_val_arr_) {
-            default_arr.emplace_back(detail::cfgScalarToJson(def_val));
+            default_arr.emplace_back(Detail::cfgScalarToJson(def_val));
         }
 
         boost::json::array value_arr;
         value_arr.reserve(par_arr_.size());
         for(auto const &value : par_arr_) {
-            value_arr.emplace_back(detail::cfgScalarToJson(value));
+            value_arr.emplace_back(Detail::cfgScalarToJson(value));
         }
 
         entry["default"] = std::move(default_arr);
@@ -1386,7 +1386,7 @@ public:
     template <typename file_parsable_derivative_type>
     std::shared_ptr<file_parsable_derivative_type>
     file_at(std::string const &option_name) { // NOLINT(misc-unused-parameters)
-        auto it = findProxyByName_(file_parameter_proxies_, option_name);
+        auto const it = findProxyByName_(file_parameter_proxies_, option_name);
         if(it != file_parameter_proxies_.end()) {
             return std::dynamic_pointer_cast<file_parsable_derivative_type>(*it);
         }
@@ -1419,12 +1419,13 @@ public:
     ) {
         checkFileKeyFree_(option_name, option_name);
 
-        auto single_parm_ptr = std::make_shared<GFileSingleParsableParameterT<parameter_type>>(
-            option_name,
-            comment,
-            is_essential,
-            def_val
-        );
+        auto const single_parm_ptr =
+            std::make_shared<GFileSingleParsableParameterT<parameter_type>>(
+                option_name,
+                comment,
+                is_essential,
+                def_val
+            );
 
         single_parm_ptr->registerCallBackFunction(std::move(call_back));
 
@@ -1449,7 +1450,7 @@ public:
     GParsableI &registerFileParameter(
         std::string const &option_name,
         parameter_type &parameter,
-        parameter_type def_val,
+        parameter_type const &def_val,
         bool is_essential = Gem::Common::VAR_IS_ESSENTIAL,
         std::string const &comment = std::string()
     ) {
@@ -1457,7 +1458,7 @@ public:
         // reference must outlive this parser builder.
         return registerFileParameter<parameter_type>(
             option_name,
-            std::move(def_val),
+            def_val,
             [&parameter](parameter_type v) { parameter = std::move(v); },
             is_essential,
             comment
@@ -1532,7 +1533,7 @@ public:
             "\""
         );
 
-        auto comb_parm_ptr =
+        auto const comb_parm_ptr =
             std::make_shared<GFileCombinedParsableParameterT<par1_type, par2_type>>(
                 option_name1,
                 comment1,
@@ -1581,7 +1582,8 @@ public:
             "\" is registered with the types of the two new defaults"
         );
 
-        // Reset the default value
+        // Reset the default value (this function counts the two from 1, resetDefault() from 0)
+        // NOLINTNEXTLINE(readability-suspicious-call-argument)
         parm_object->resetDefault(def_val1, def_val2);
     }
 
@@ -1609,7 +1611,7 @@ public:
     ) {
         checkFileKeyFree_(option_name, option_name);
 
-        auto vec_parm_ptr = std::make_shared<GFileVectorParsableParameterT<parameter_type>>(
+        auto const vec_parm_ptr = std::make_shared<GFileVectorParsableParameterT<parameter_type>>(
             option_name,
             comment,
             def_val,
@@ -1709,12 +1711,13 @@ public:
     ) {
         checkFileKeyFree_(option_name, option_name);
 
-        auto array_parm_ptr = std::make_shared<GFileArrayParsableParameterT<parameter_type, N>>(
-            option_name,
-            comment,
-            def_val,
-            is_essential
-        );
+        auto const array_parm_ptr =
+            std::make_shared<GFileArrayParsableParameterT<parameter_type, N>>(
+                option_name,
+                comment,
+                def_val,
+                is_essential
+            );
 
         // Register the call back function
         array_parm_ptr->registerCallBackFunction(std::move(call_back));
@@ -1932,6 +1935,7 @@ private:
     struct CLSection {
         std::string caption; ///< The heading of the options --help lists
         std::string
+            // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
             hiddenCaption; ///< The heading of the hidden options; empty: listed under caption
     };
     std::vector<CLSection>

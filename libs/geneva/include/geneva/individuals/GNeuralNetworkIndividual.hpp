@@ -81,6 +81,7 @@ namespace Gem::Geneva::Individuals {
 /**
  * A single data set holding the training data of a single training iteration
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct trainingSet {
     /////////////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
@@ -88,9 +89,7 @@ struct trainingSet {
     // A single, archive-generic serialize(): the Input / Output std::vectors are
     // serialized directly, so the container itself carries the element count and
     // load resizes automatically -- no make_array, no separate count field, no
-    // pre-sizing, no split. (This is a local training-data file, never a wire item,
-    // and archives may change under the clean-break policy, so the historical raw-
-    // array layout no longer needs preserving.)
+    // pre-sizing, no split. (This is a local training-data file, never a wire item.)
     //! [weft-archive-named]
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
@@ -128,12 +127,16 @@ struct trainingSet {
     /***************************************************************************/
     // Local data
 
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::size_t nInputNodes =
         0; ///< The number of input nodes (== Input.size(); kept for the archive layout)
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::size_t nOutputNodes =
         0; ///< The number of output nodes (== Output.size(); kept for the archive layout)
 
-    std::vector<double> Input;  ///< Holds the input data
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
+    std::vector<double> Input; ///< Holds the input data
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::vector<double> Output; ///< Holds the output data
 
 private:
@@ -152,6 +155,7 @@ private:
  * the first attached number being the input layer and the last one the output layer. In-between
  * numbers are hidden layers.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class networkData : public Gem::Common::GValueContainerT<std::size_t> {
     /////////////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
@@ -302,6 +306,7 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /** @brief This enum is used to specify the type of training data that should be generated */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class trainingDataType : Gem::Common::ENUMBASETYPE {
     TDTNONE = 0,
     HYPERCUBE = 1,
@@ -310,6 +315,7 @@ enum class trainingDataType : Gem::Common::ENUMBASETYPE {
     SINUS = 4
 };
 /** @brief Allows to specify whether we want to use a sigmoidal transfer function or a radial basis function */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class transferFunction : Gem::Common::ENUMBASETYPE {
     SIGMOID = 0,
     RBF = 1
@@ -460,12 +466,12 @@ private:
     std::size_t total_weights_ = 0;        ///< total number of weights
 };
 
-namespace detail {
+namespace Detail {
 /******************************************************************************/
 /**
  * The shared driver of the four public dataset generators (hyper-cube, hyper-sphere,
  * axis-centric, sin): validates the architecture, builds the networkData skeleton, then
- * fills each training set through the shape-specific @p fillSet callback. Only the
+ * fills each training set through the shape-specific @p fill_set callback. Only the
  * per-set data generation (and any extra input-dimension requirement) differs between
  * the generators.
  *
@@ -473,7 +479,7 @@ namespace detail {
  * @param n_data_sets The number of training sets to create
  * @param where The generator name used in error messages (e.g. "createSinNetworkData")
  * @param required_input_nodes If non-zero, the exact number of input nodes required
- * @param fillSet Fills one training set
+ * @param fill_set Fills one training set
  * @param init_range The range of the input data, one (lower, upper) tuple per input dimension, as
  * the data object reports it (getInitRange()); empty if the generator names none
  * @return The created networkData object, wrapped in a shared_ptr
@@ -483,7 +489,7 @@ inline std::shared_ptr<networkData> createNetworkData(
     std::size_t n_data_sets,
     std::string_view where,
     std::size_t required_input_nodes,
-    const std::function<void(Gem::Hap::GRandom &, trainingSet &)> &fillSet,
+    const std::function<void(Gem::Hap::GRandom &, trainingSet &)> &fill_set,
     const std::vector<std::tuple<double, double>> &init_range
 ) {
     // Check the number of supplied layers
@@ -523,7 +529,7 @@ inline std::shared_ptr<networkData> createNetworkData(
     // checking the layer sizes on the way
     auto n_d = std::make_shared<networkData>(n_data_sets);
     std::size_t layer_counter = 0;
-    for(auto layer_size : architecture) {
+    for(const auto layer_size : architecture) {
         if(layer_size == 0) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
@@ -540,7 +546,7 @@ inline std::shared_ptr<networkData> createNetworkData(
     const std::size_t n_output_nodes = architecture.back();
     for(std::size_t dat_counter = 0; dat_counter < n_data_sets; dat_counter++) {
         auto const t_s = std::make_shared<trainingSet>(n_input_nodes, n_output_nodes);
-        fillSet(gr_l, *t_s);
+        fill_set(gr_l, *t_s);
         n_d->addTrainingSet(t_s, dat_counter);
     }
 
@@ -553,7 +559,7 @@ inline std::shared_ptr<networkData> createNetworkData(
 }
 
 /******************************************************************************/
-} // namespace detail
+} /* namespace Detail */
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -648,14 +654,14 @@ public:
         const double &edgelength
     ) {
         std::uniform_real_distribution<double> uniform_real_distribution;
-        return detail::createNetworkData(
+        return Detail::createNetworkData(
             architecture,
             n_data_sets,
             "createHyperCubeNetworkData",
             0,
             [&](Gem::Hap::GRandom &gr_l, trainingSet &t_s) {
                 bool outside = false;
-                for(std::size_t i = 0; i < t_s.Input.size(); i++) {
+                for(double &input : t_s.Input) {
                     double const one_dim_rnd = uniform_real_distribution(
                         gr_l,
                         std::uniform_real_distribution<double>::param_type(-edgelength, edgelength)
@@ -667,7 +673,7 @@ public:
                         outside = true;
                     }
 
-                    t_s.Input[i] = one_dim_rnd;
+                    input = one_dim_rnd;
                 }
 
                 t_s.Output[0] = outside ? 0.99 : 0.01;
@@ -696,7 +702,7 @@ public:
         const double &radius
     ) {
         std::uniform_real_distribution<double> uniform_real_distribution;
-        return detail::createNetworkData(
+        return Detail::createNetworkData(
             architecture,
             n_data_sets,
             "createHyperSphereNetworkData",
@@ -800,7 +806,7 @@ public:
     ) {
         std::uniform_real_distribution<double> uniform_real_distribution;
         std::size_t data_counter = 0;
-        return detail::createNetworkData(
+        return Detail::createNetworkData(
             architecture,
             n_data_sets,
             "createAxisCentricNetworkData",
@@ -864,7 +870,7 @@ public:
         const std::size_t &n_data_sets
     ) {
         std::uniform_real_distribution<double> uniform_real_distribution;
-        return detail::createNetworkData(
+        return Detail::createNetworkData(
             architecture,
             n_data_sets,
             "createSinNetworkData",
@@ -1100,6 +1106,7 @@ using GNNOptStore = GSingletonT<GGlobalOptionsT<std::string>>;
  * @return A default-initialized networkData object, wrapped in a shared_ptr
  */
 template <>
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::shared_ptr<Gem::Geneva::Individuals::networkData> TFactory_GSingletonT();
 
 } /* namespace Gem::Common */

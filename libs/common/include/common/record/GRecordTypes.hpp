@@ -74,6 +74,7 @@ enum class withTime { // NOLINT(readability-identifier-naming) -- the names the 
 /**
  * The type of a column. The order is that of the alternatives of GValue.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class columnType {
     INTEGER,  ///< A signed integer (std::int64_t)
     UNSIGNED, ///< An unsigned integer (std::uint64_t)
@@ -194,6 +195,31 @@ template <typename T>
     else {
         return GValue(std::in_place_index<5>, GTimeStamp(value));
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief A value as a number, e.g. for a plot: a bool as 1 or 0, a text as 0, a time stamp as the
+ * seconds since the epoch (with their fraction), an integer as the nearest double
+ * @param value The value
+ * @return The number
+ */
+[[nodiscard]] inline double asNumber(GValue const &value) {
+    return std::visit(
+        [](auto const &v) -> double {
+            using V = std::remove_cvref_t<decltype(v)>;
+            if constexpr(std::is_same_v<V, std::string>) {
+                return 0.;
+            }
+            else if constexpr(std::is_same_v<V, GTimeStamp>) {
+                return std::chrono::duration<double>(v.time_since_epoch()).count();
+            }
+            else {
+                return static_cast<double>(v);
+            }
+        },
+        value
+    );
 }
 
 /******************************************************************************/
