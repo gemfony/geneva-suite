@@ -42,14 +42,19 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <filesystem>
+#include <fstream>
 #include <sstream>
+#include <string>
 #include <vector>
 
 #include "common/GSerializableFunctionObjectT.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessingContainerT.hpp"
+#include "courtier/gpu/GGPUConsumerConfig.hpp"
 #include "courtier/gpu/GGPUKernelSpec.hpp"
 #include "courtier/mpi/GMPICascadeConfig.hpp"
 #include "courtier/transport/GPeerI.hpp"
@@ -260,12 +265,34 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
          {GPeerClose::RUN_ENDED, "RUN_ENDED"}}
     );
     checkEnumNames<BackendKind>({{BackendKind::CUDA, "cuda"}});
-    CHECK(Gem::Courtier::GPU::backendKindFromString("cuda") == BackendKind::CUDA);
-    CHECK_THROWS_AS(Gem::Courtier::GPU::backendKindFromString("cpu"), Gem::Common::gem_exception);
 
     std::ostringstream status;
     status << processingStatus::EXCEPTION_CAUGHT;
     CHECK(status.str() == "processingStatus::EXCEPTION_CAUGHT");
     StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
     CHECK(c.getProcessingStatusAsStr() == "DO_PROCESS");
+}
+
+/******************************************************************************/
+
+TEST_CASE("The GPU consumer's configuration names its backend", "[courtier][gpu]") {
+    using Gem::Courtier::GPU::BackendKind;
+    const auto file = std::filesystem::temp_directory_path() / "GGPUConsumerBackend.json";
+    auto read = [&file](std::string const &backend) {
+        {
+            std::ofstream out(file);
+            out << R"({ "backend": { "value": ")" << backend << R"(" } })" << '\n';
+        }
+        Gem::Courtier::GPU::GGPUConsumerConfig config;
+        config.load(file.string());
+        return config.backendKind();
+    };
+    CHECK(read("cuda") == BackendKind::CUDA);
+    CHECK_THROWS_WITH(
+        read("cpu"),
+        Catch::Matchers::ContainsSubstring(
+            R"("backend" has the name "cpu", which is not one of the names cuda)"
+        )
+    );
+    std::filesystem::remove(file);
 }
