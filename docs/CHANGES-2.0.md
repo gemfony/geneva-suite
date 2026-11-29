@@ -1332,6 +1332,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the common interface's pointers. geneva's `networkData::compare()` therefore checks the
   contents of its training sets (it checked their number), and `trainingSet::compare()` finds sets
   of different sizes unequal (it read past the end of the shorter one).
+- **geneva: parameters follow clang-tidy's value/reference rules.** `GGenome::registerConstraint()`
+  takes a `const std::shared_ptr<...> &`; `GBaseScanParT`'s constructor takes `const
+  parPropSpec<T> &` and its type description by value; `GParameterPropertyParser` and
+  `GEvolutionaryAlgorithmPostOptimizer` take their string by value (and move it);
+  `GSwarmAlgorithm::pruneVelocity()` is `const`. The constructors `GLineFitIndividual(data_points)`
+  and `GMetaOptimizerIndividualFactoryT(config_file)` are `explicit`. `GOptOptMonitorT` reads the
+  best individual through the algorithm's base class; it cast the algorithm to an evolutionary
+  algorithm, undefined behaviour when it was attached to another one. *Migration*: calls compile
+  unchanged, except an implicit conversion to one of the two now-explicit types (write the
+  constructor call).
 
 ## 8. Checkpointing
 

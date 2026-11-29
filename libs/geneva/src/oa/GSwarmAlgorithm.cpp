@@ -903,7 +903,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
  * @param vel_vec the velocity vector to be adjusted
  */
 //! [swarm-prune-velocity]
-void GSwarmAlgorithm::pruneVelocity(std::vector<double> &vel_vec) {
+void GSwarmAlgorithm::pruneVelocity(std::vector<double> &vel_vec) const {
     // The velocity cap vel_max_ is a single dimensionless fraction of the normalized
     // unit interval, the same for every parameter. A zero cap (velocity range
     // percentage of 0) freezes all velocities.

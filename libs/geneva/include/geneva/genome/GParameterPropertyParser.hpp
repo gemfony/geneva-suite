@@ -299,7 +299,7 @@ public:
     /** @brief The default constructor -- deleted, as a raw description string is mandatory */
     GParameterPropertyParser() = delete;
     /** @brief The standard constructor -- assignment of the "raw" parameter property string */
-    explicit GParameterPropertyParser(const std::string &rw);
+    explicit GParameterPropertyParser(std::string rw);
     /** @brief The destructor */
     ~GParameterPropertyParser() = default;
 

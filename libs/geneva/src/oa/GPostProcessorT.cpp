@@ -46,6 +46,7 @@
 #include <atomic>
 #include <memory>
 #include <string>
+#include <utility>
 
 // Registration of GEvolutionaryAlgorithmPostOptimizer for the GArchive codecs: the concrete type is
 // registered once, in this translation unit.
@@ -63,10 +64,8 @@ namespace Gem::Geneva {
  *
  * @param oa_config_file The path to the JSON configuration file for the inner evolutionary algorithm
  */
-GEvolutionaryAlgorithmPostOptimizer::GEvolutionaryAlgorithmPostOptimizer(
-    const std::string &oa_config_file
-)
-  : oa_config_file_(oa_config_file) {
+GEvolutionaryAlgorithmPostOptimizer::GEvolutionaryAlgorithmPostOptimizer(std::string oa_config_file)
+  : oa_config_file_(std::move(oa_config_file)) {
     /* nothing */
 }
 

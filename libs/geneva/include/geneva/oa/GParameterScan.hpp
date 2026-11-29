@@ -36,6 +36,8 @@
 // Standard headers go here
 #include <fstream>
 #include <memory>
+#include <string>
+#include <utility>
 
 // Boost headers go here
 
@@ -216,9 +218,9 @@ public:
      * @param t A textual identifier for the parameter type (stored as type_description_)
      */
     GBaseScanParT(
-        Genome::parPropSpec<T> pps,
+        const Genome::parPropSpec<T> &pps,
         bool random_scan,
-        const std::string &t // type_description_
+        std::string t // type_description_
     )
       : Gem::Common::GValueContainerT<T>()
       , index_(pps.index)
@@ -227,7 +229,7 @@ public:
       , lower_(pps.lowerBoundary)
       , upper_(pps.upperBoundary)
       , random_scan_(random_scan)
-      , type_description_(t) {
+      , type_description_(std::move(t)) {
         if(not random_scan_) {
             // Fill the object with data
             this->data_cnt_ = fillWithData<T>(n_steps_, lower_, upper_);

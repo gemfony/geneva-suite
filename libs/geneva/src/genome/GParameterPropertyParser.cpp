@@ -183,8 +183,8 @@ parPropSpec<par_type> makeNumericSpec(const std::vector<std::string> &tok, const
  *
  * @param rw The raw parameter-property description string (see the grammar at the top of this file)
  */
-GParameterPropertyParser::GParameterPropertyParser(const std::string &rw)
-  : raw_(rw)
+GParameterPropertyParser::GParameterPropertyParser(std::string rw)
+  : raw_(std::move(rw))
   , parsed_(false) {
     this->parse();
 }

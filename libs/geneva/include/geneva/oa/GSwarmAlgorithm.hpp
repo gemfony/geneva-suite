@@ -368,7 +368,7 @@ protected:
     /**
      * @brief Adjusts the velocity vector so that its values don't exceed the allowed value range.
      */
-    void pruneVelocity(std::vector<double> &vel_vec);
+    void pruneVelocity(std::vector<double> &vel_vec) const;
 
     /**
      * @brief Updates the personal best of an individual.

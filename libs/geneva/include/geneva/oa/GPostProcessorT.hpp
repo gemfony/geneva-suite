@@ -201,7 +201,7 @@ public:
      * @brief Initialization with the inner-EA configuration file. The nested refinement always runs
      * inline on the submitting thread (setInlineEvaluation on the inner EA).
      */
-    explicit GEvolutionaryAlgorithmPostOptimizer(const std::string &oa_config_file);
+    explicit GEvolutionaryAlgorithmPostOptimizer(std::string oa_config_file);
     /**
      * @brief The copy constructor
      *

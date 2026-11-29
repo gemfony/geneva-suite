@@ -1072,8 +1072,8 @@ public:
      * Forwarded to GProblemPolicy::registerConstraint, which clones the constraint.
      * @param c_ptr The validity-check constraint to register (must not be empty)
      */
-    void registerConstraint(std::shared_ptr<GPreEvaluationValidityCheckT<GGenome>> c_ptr) {
-        policy_->registerConstraint(std::move(c_ptr));
+    void registerConstraint(const std::shared_ptr<GPreEvaluationValidityCheckT<GGenome>> &c_ptr) {
+        policy_->registerConstraint(c_ptr);
     }
 
     /***************************************************************************/
