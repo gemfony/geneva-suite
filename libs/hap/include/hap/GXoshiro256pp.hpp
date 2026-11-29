@@ -134,14 +134,14 @@ public:
      */
     //! [hap-xoshiro-step]
     result_type operator()() noexcept {
-        const std::uint64_t result = rotl(s_[0] + s_[3], 23) + s_[0];
+        const std::uint64_t result = std::rotl(s_[0] + s_[3], 23) + s_[0];
         const std::uint64_t t = s_[1] << 17;
         s_[2] ^= s_[0];
         s_[3] ^= s_[1];
         s_[1] ^= s_[2];
         s_[0] ^= s_[3];
         s_[2] ^= t;
-        s_[3] = rotl(s_[3], 45);
+        s_[3] = std::rotl(s_[3], 45);
         return result;
     }
     //! [hap-xoshiro-step]
@@ -159,16 +159,6 @@ public:
 
 private:
     static constexpr result_type default_seed = 0x9e3779b97f4a7c15ULL;
-
-    /**
-     * @brief Rotate a 64-bit value left by k bits.
-     * @param x The value to rotate
-     * @param k The number of bit positions to rotate left by
-     * @return The left-rotated value
-     */
-    static std::uint64_t rotl(std::uint64_t x, int k) noexcept {
-        return std::rotl(x, k);
-    }
 
     std::uint64_t s_[4]{};
 };

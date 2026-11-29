@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <bit>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -78,7 +79,7 @@ public:
     void absorb(std::uint8_t byte) noexcept {
         hi_ = (hi_ ^ byte) * PRIME;
         lo_ = (lo_ ^ byte) * PRIME;
-        lo_ = (lo_ << 13) | (lo_ >> 51); // the rotation makes the two lanes diverge
+        lo_ = std::rotl(lo_, 13); // the rotation makes the two lanes diverge
     }
 
     /**
