@@ -1295,7 +1295,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `LOGEXIT(code)` | `GEM_LOGEXIT(code)` |
   | `IDENTITY(x, y)` | `GEM_IDENTITY(x, y)` |
   | `IDENTITY_CAST(t, x, y)` | `GEM_IDENTITY_CAST(t, x, y)` |
-  | `G_DEPRECATED(message)` | `GEM_DEPRECATED(message)` |
+  | `G_DEPRECATED(message)` | the standard attribute `[[deprecated("message")]]` |
   | `MIN_BOOST_VERSION` | `GEM_MIN_BOOST_VERSION_NUMBER` |
 
   The logger's call operator had two meanings by the type of its argument, and a string literal
@@ -1330,9 +1330,6 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   itself. A factory header (`GFactoryT.hpp`, `geneva/GOptimizer.hpp`) still brings it in.
 - **common: `condnotset()` was removed.** It raised an error when a function was called although a
   compile-time switch was not set; its callers left with the self-test mechanism.
-- **common: `GEM_DEPRECATED(message)` is the standard `[[deprecated]]`.** It stands in front of the
-  declaration it marks (`GEM_DEPRECATED("Use g() instead") void f();`); behind the declarator, where
-  the compiler-specific attribute it was before also fitted, it no longer compiles.
 - **common, geneva: what the collection had built for itself and the standard library offers is
   gone** (source-breaking); the standard facility takes its place:
 
