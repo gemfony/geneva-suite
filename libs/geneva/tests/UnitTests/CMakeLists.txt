@@ -247,6 +247,24 @@ SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva"
 GEM_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
 
 #
+# Where the random numbers come from (the key gpu_random_numbers and --gpu_random_numbers), by the role
+# of the process. Hap's GPU switch is process-wide, so every case runs in a process of its own. The
+# case that needs a GPU source is registered only where hap has the CUDA backend and this host has a
+# CUDA device.
+#
+ADD_EXECUTABLE(GGpuRandomNumbersTests GGpuRandomNumbersTests.cpp)
+TARGET_LINK_LIBRARIES(GGpuRandomNumbersTests ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} Catch2::Catch2WithMain)
+SET(_gpu_random_cases option-parsed submitter-default client-stays-on-cpu)
+IF(GEM_USE_CUDA_RNG_ENABLED AND GEM_CUDA_DEVICE_FOUND)
+	LIST(APPEND _gpu_random_cases submitter-chooses-gpu)
+ENDIF()
+FOREACH(_case ${_gpu_random_cases})
+	ADD_TEST(NAME GGpuRandomNumbers_${_case} COMMAND GGpuRandomNumbersTests "[${_case}]")
+	SET_TESTS_PROPERTIES(GGpuRandomNumbers_${_case} PROPERTIES LABELS "geneva")
+	GEM_TEST_SIZE(GGpuRandomNumbers_${_case} S)
+ENDFOREACH()
+
+#
 # Two problem classes with one class_name: the program ends during its static initialization with a
 # message naming both classes. The program ends through std::terminate, which ctest would count as a
 # failure of its own, so it runs under a shell that keeps its output and drops the signal; the

@@ -68,13 +68,13 @@ class GOptimizer;
  * @brief What Geneva, the producer of optimization work, says about itself to courtier's launcher
  * (Gem::Courtier::GLauncherT<GGenome>), in every process of a program:
  *  - the keys of the configuration file (n_producer_threads, copy_best_individuals_only,
- *    individual_plugin_path, record_best_fitness) and the option --individual, read before modules
- *    are loaded;
+ *    individual_plugin_path, record_best_fitness, gpu_random_numbers) and the option --individual,
+ *    read before modules are loaded;
  *  - what Geneva takes from a module (an individual, optimization algorithms, GPU marshallers)
  *    and the module of the individual; the consumer modules of GGenome (consumerModules());
- *  - the options -a, --cp_file and those of the optimization algorithms;
- *  - once the role of the process is known: the random number factory, no GPU random numbers in a
- *    process that is not the submitter, and the check that every polymorphic type is archivable.
+ *  - the options -a, --cp_file, --gpu_random_numbers and those of the optimization algorithms;
+ *  - once the role of the process is known: the random number factory, GPU random numbers on the
+ *    submitter if they are chosen, and the check that every polymorphic type is archivable.
  *
  * GOptimizer is built from it on the submitter (GOptimizer(const GOptimizationDescription &)). Its
  * constructor installs the fatal report (Gem::Common::installFatalReport()): an error nobody
@@ -97,7 +97,8 @@ public:
     /** @brief Geneva's consumer modules @return consumerModules() */
     [[nodiscard]] std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override;
     /**
-     * @brief -a, --cp_file and the options of the optimization algorithms (listed by --showAll)
+     * @brief -a, --cp_file, --gpu_random_numbers and the options of the optimization algorithms
+     * (listed by --showAll)
      * @param gpb The launcher's parser
      * @throws gem_exception if the module named by --individual carries no individual
      */
@@ -117,6 +118,9 @@ public:
     [[nodiscard]] bool recordBestFitness() const;
     /** @brief The threads of the random number factory @return The key n_producer_threads */
     [[nodiscard]] std::uint16_t nProducerThreads() const;
+    /** @brief Whether the submitter's random numbers come from the GPU
+     *  @return The key gpu_random_numbers, or --gpu_random_numbers if it is given */
+    [[nodiscard]] bool gpuRandomNumbers() const;
     /** @brief The individual a module contributed @return Its factory; null if none did */
     [[nodiscard]] GIndividualFactoryPtr loadedIndividual() const;
 
@@ -125,6 +129,7 @@ private:
     bool copy_best_individuals_only_ = true; ///< The key copy_best_individuals_only
     bool record_best_fitness_ = false;       ///< The key record_best_fitness
     std::string file_individual_;            ///< The key individual_plugin_path
+    bool gpu_random_numbers_ = false;        ///< The key gpu_random_numbers, --gpu_random_numbers
     std::string cl_individual_;              ///< --individual
     std::string cl_algorithms_;              ///< -a, as given
     std::string cp_file_ = "empty";          ///< --cp_file

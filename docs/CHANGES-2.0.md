@@ -38,6 +38,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   driver library (`libcuda.so.1`) when it is first used, instead of linking it, so a program
   built with CUDA runs everywhere and uses the GPU where there is one; the CUDA toolkit's
   libraries (NVRTC, cudart, cuRAND) remain link dependencies.
+- **Random numbers come from the CPU unless the GPU is chosen** (behaviour change): the key
+  `gpu_random_numbers` of `GOptimizer.json` or `--gpu_random_numbers` moves the server's to the GPU,
+  clients stay on the CPU; in code, `Gem::Hap::setGpuRandomNumbersAllowed(true)` before the first draw.
 - **The source tree's libraries live under `libs/`** (`libs/<library>/{include,src,...}`),
   no longer under `projects/`. Include paths (`geneva/...`, `courtier/...`) are unchanged;
   scripts or build files that named `projects/` must follow.

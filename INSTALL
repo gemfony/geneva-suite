@@ -48,7 +48,8 @@ when present but are never required:
  - A CUDA-capable NVIDIA GPU: enables the optional GPU consumer and an optional
    CUDA random-number backend. Without a usable CUDA toolkit the random numbers
    come from the CPU (SIMD where available) and the GPU consumer is not built, so
-   evaluations run on the CPU consumers.
+   evaluations run on the CPU consumers. Even with the backend, random numbers
+   come from the CPU unless a program chooses the GPU (gpu_random_numbers).
 
 
 Prerequisites
