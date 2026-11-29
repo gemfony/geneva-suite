@@ -70,8 +70,9 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
  * fall-back policy lives here and nowhere else.
  *
  * @par Algorithm
- * At construction it selects the fastest engine available in this build, then every @c generate()
- * call dispatches to that choice -- there is no per-call device probe. The selection priority is:
+ * At construction it selects the engine, then every @c generate() call dispatches to that choice --
+ * there is no per-call device probe. GPU use is off unless the process allows it
+ * (setGpuRandomNumbersAllowed()). The selection priority is:
  * @f[
  *   \text{engine} =
  *   \begin{cases}
@@ -100,8 +101,8 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
  *
  * @par Never a silent fall-back
  * The CUDA decision is logged exactly ONCE for the whole process (a static std::once_flag, not
- * once per backend): when a device is present the GPU choice is noted; when the binary was built
- * with the CUDA backend but @e no device is available, a WARNING is emitted so the SIMD/CPU
+ * once per backend): when the GPU is used that is noted, and so is a process that has not allowed GPU
+ * use; when GPU use is allowed but @e no device is available, a WARNING is emitted so the SIMD/CPU
  * fall-back never comes as a surprise. The runtime device probe means a CUDA-enabled binary still
  * runs correctly (just on the CPU engine) on a machine without a GPU.
  *
@@ -180,7 +181,7 @@ public:
             }
             else if(not allowed) {
                 GEM_LOGGER
-                    << "In GFillBackend: GPU random-number generation is switched off for this "
+                    << "In GFillBackend: GPU random-number generation is not allowed in this "
                        "process;"
                     << " random-number containers are refilled on the CPU." << '\n'
                     << GEM_LOGGING;

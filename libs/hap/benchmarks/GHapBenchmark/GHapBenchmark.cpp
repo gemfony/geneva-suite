@@ -36,6 +36,7 @@
  *   ./GHapBenchmark                 # full run
  *   ./GHapBenchmark --quick         # short run
  *   ./GHapBenchmark --proxies 32 --total 2000000000 --producers 8
+ *   ./GHapBenchmark --gpu           # random numbers from the GPU (CUDA backend and a device)
  *
  * It measures sustained aggregate throughput for the way the library is actually
  * used -- the proxy as a UniformRandomBitGenerator feeding std distributions (and
@@ -190,12 +191,15 @@ int main(int argc, char **argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
 
     bool quick = false;
+    bool gpu = false;
     unsigned proxies_override = 0, producers = 0;
     std::uint64_t total_override = 0;
     for(int i = 1; i < argc; ++i) {
         std::string const a = argv[i];
         if(a == "--quick")
             quick = true;
+        else if(a == "--gpu")
+            gpu = true;
         else if(a == "--proxies" && i + 1 < argc)
             proxies_override = Gem::Common::from_string<unsigned>(argv[++i]);
         else if(a == "--producers" && i + 1 < argc)
@@ -204,6 +208,8 @@ int main(int argc, char **argv) {
             total_override = Gem::Common::from_string<std::uint64_t>(argv[++i]);
     }
 
+    // Before the first draw: a source that has started on the CPU stays there
+    Gem::Hap::setGpuRandomNumbersAllowed(gpu);
     if(producers > 0) {
         Gem::Hap::randomFactory()->setNProducerThreads(static_cast<std::uint16_t>(producers));
     }
@@ -212,7 +218,8 @@ int main(int argc, char **argv) {
         total_override ? total_override : (quick ? 50'000'000ULL : 500'000'000ULL);
 
     std::println(
-        "Hap benchmark -- xoshiro256++ engine (factory + proxy){}",
+        "Hap benchmark -- {} (factory + proxy){}",
+        gpu ? "the GPU where allowed and present" : "xoshiro256++ engine",
         quick ? "  [quick]" : ""
     );
     std::println("total draws per scenario = {}\n", total);
