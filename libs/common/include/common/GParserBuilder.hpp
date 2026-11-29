@@ -636,6 +636,15 @@ public:
         return GParsableI::optionName(0);
     }
 
+    /***************************************************************************/
+    /** @brief The keys this parameter reads inside the object under topLevelConfigKey(), if it
+     *  nests its options in a group (a combined parameter); empty otherwise. Used by the
+     *  unknown-key check, so that a misspelled key inside a group is found as well.
+     *  @return The keys of the group, or nothing for a parameter that is not a group */
+    [[nodiscard]] virtual std::vector<std::string> groupConfigKeys() const {
+        return {};
+    }
+
 private:
     /***************************************************************************/
     /** @brief Loads this parameter's value from the parsed configuration document
@@ -867,6 +876,13 @@ public:
      *  @return The combined JSON group label */
     [[nodiscard]] std::string topLevelConfigKey() const override {
         return combined_label_;
+    }
+
+    /***************************************************************************/
+    /** @brief The two sub-options are the keys of the group
+     *  @return The names of the two sub-options */
+    [[nodiscard]] std::vector<std::string> groupConfigKeys() const override {
+        return {GParsableI::optionName(0), GParsableI::optionName(1)};
     }
 
     /***************************************************************************/

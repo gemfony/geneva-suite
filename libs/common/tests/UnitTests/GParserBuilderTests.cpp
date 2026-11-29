@@ -2399,3 +2399,39 @@ TEST_CASE(
     CHECK(iterations == 7);
     CHECK(stall == 20);
 }
+
+TEST_CASE(
+    "GParserBuilder: an unknown key inside a group is an error as well",
+    "[common][parser-builder]"
+) {
+    GProcessSettingsGuard const guard;
+    GParserBuilder::resetProcessSettings();
+    GParserBuilder gpb;
+    std::size_t size = 0;
+    std::size_t parents = 0;
+    gpb.registerFileParameter<std::size_t, std::size_t>(
+        "size",
+        "n_parents",
+        42,
+        2,
+        [&](std::size_t s, std::size_t p) {
+            size = s;
+            parents = p;
+        },
+        "population"
+    );
+    auto const typo = boost::json::parse(
+        R"({ "population": { "siz": { "value": 10 }, "n_parents": { "value": 3 } } })"
+    );
+    CHECK_THROWS_WITH(
+        gpb.loadFromDocument(typo, "group.json"),
+        ContainsSubstring(R"(contains the unknown key "population/siz")") &&
+            ContainsSubstring(R"(Did you mean "size"?)")
+    );
+    CHECK(size == 0);
+
+    GParserBuilder::setUnknownKeyIsError(false);
+    CHECK_NOTHROW(gpb.loadFromDocument(typo, "group.json"));
+    CHECK(size == 42); // the misspelled key is ignored: the default stays
+    CHECK(parents == 3);
+}

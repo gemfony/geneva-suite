@@ -38,6 +38,7 @@
 #include <filesystem>
 #include <ios>
 #include <iostream>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <ostream>
@@ -447,20 +448,42 @@ void GParserBuilder::loadFromDocument(
     // cached document to every produced object, and the check must not re-run per
     // object.
     if(run_unknown_key_check && check_unknown_keys_) {
-        std::set<std::string> known_keys;
+        // Each parameter reports the top-level JSON key it occupies; combined parameters nest
+        // their sub-options under a single group label, which is then the top-level key, and
+        // name the keys of the group (groupConfigKeys()).
+        std::map<std::string, std::vector<std::string>> known_keys;
         for(auto const &proxy_ptr : file_parameter_proxies_) {
-            // Each parameter reports the top-level JSON key it occupies; combined
-            // parameters nest their sub-options under a single group label, so the
-            // label -- not the sub-option names -- is the valid top-level key.
-            known_keys.insert(proxy_ptr->topLevelConfigKey());
+            known_keys.emplace(proxy_ptr->topLevelConfigKey(), proxy_ptr->groupConfigKeys());
         }
-        const std::vector<std::string> known_list(known_keys.begin(), known_keys.end());
+        std::vector<std::string> known_list;
+        for(auto const &entry : known_keys) {
+            known_list.push_back(entry.first);
+        }
+        // An unknown key, as the message shows it, and the names it is compared with
+        std::vector<std::pair<std::string, std::vector<std::string> const *>> unknown;
         for(auto const &key_value : obj) {
             const std::string key(key_value.key());
-            if(key == "header" || known_keys.contains(key)) {
+            auto const known = known_keys.find(key);
+            if(key == "header") {
                 continue;
             }
-            const std::optional<std::string> nearest = nearestName(key, known_list);
+            if(known == known_keys.end()) {
+                unknown.emplace_back(key, &known_list);
+                continue;
+            }
+            if(known->second.empty() || not key_value.value().is_object()) {
+                continue; // not a group, or a malformed one, which its parameter refuses
+            }
+            for(auto const &member : key_value.value().get_object()) {
+                const std::string sub_key(member.key());
+                if(std::ranges::find(known->second, sub_key) == known->second.end()) {
+                    unknown.emplace_back(key + "/" + sub_key, &known->second);
+                }
+            }
+        }
+        for(auto const &[key, names] : unknown) {
+            const std::string word = key.substr(key.find('/') + 1);
+            const std::optional<std::string> nearest = nearestName(word, *names);
             const std::string proposal =
                 nearest ? "Did you mean \"" + *nearest + "\"?" : "No known key is similar.";
             if(unknown_key_is_error_) {
