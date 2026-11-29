@@ -329,6 +329,42 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+/**
+ * Regression: the random start of a bounded int32 parameter was drawn from its bounds, whatever its
+ * perimeter said, while double and float parameters were drawn from the perimeter.
+ */
+TEST_CASE(
+    "GGenomeBuilder: perimeter narrows the random start of bounded int32 parameters",
+    "[flat][builder]"
+) {
+    constexpr std::size_t N = 50;
+    GGenomeBuilder b;
+    b.addInt32s(N, Genome::Bounds{0, 1000}).perimeter(400, 410);
+    b.addInt32s(N, Genome::Bounds{0, 1000}); // no perimeter: the whole range
+    b.addInt32s(N, Genome::Unbounded{.init_range = {-5, 5}});
+    GBuilderFormsIndividual ind(b.build());
+    ind.randomInit(activityMode::ALLPARAMETERS);
+    const std::vector<std::int32_t> drawn = ind.parameterValues<std::int32_t>();
+    REQUIRE(drawn.size() == 3 * N);
+
+    std::size_t outside_perimeter = 0;
+    for(std::size_t k = 0; k < N; ++k) {
+        CHECK(drawn[k] >= 400);
+        CHECK(drawn[k] <= 410); // an int32 range includes both ends
+        CHECK(drawn[N + k] >= 0);
+        CHECK(drawn[N + k] <= 1000);
+        if(drawn[N + k] < 400 || drawn[N + k] > 410) {
+            ++outside_perimeter;
+        }
+        CHECK(drawn[2 * N + k] >= -5);
+        CHECK(drawn[2 * N + k] <= 5);
+    }
+    // Without a perimeter the start is drawn from all of [0, 1000]: 50 draws that all fall into the
+    // 11 values of [400, 410] do not happen
+    CHECK(outside_perimeter > 0);
+}
+
+/******************************************************************************/
 TEST_CASE("GGenomeBuilder: perimeter refuses what it cannot mean", "[flat][builder]") {
     using Catch::Matchers::ContainsSubstring;
     GGenomeBuilder b;

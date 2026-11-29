@@ -168,7 +168,8 @@ bool GGenome::randomInitFP(
 
 /******************************************************************************/
 /**
- * @brief Randomly (re-)initializes the active entries of the int32 value channel.
+ * @brief Randomly (re-)initializes the active entries of the int32 value channel, each from the closed
+ * range of its init perimeter.
  * @param am The activity mode that selects which entries are initialized
  * @param gr The leased random proxy to draw from
  * @return true if at least one entry was modified, false otherwise
@@ -181,8 +182,10 @@ bool GGenome::randomInitInt(activityMode const &am, Gem::Hap::GRandomBase &gr) {
         if(not amMatch(ch.active[k], am)) {
             continue;
         }
-        std::int32_t lo = ch.fold[k] ? ch.lower[k] : ch.init_lower[k];
-        std::int32_t hi = ch.fold[k] ? ch.upper[k] : ch.init_upper[k];
+        // The region of the random start, as for the floating-point channels: the bounds of a bounded
+        // parameter unless its perimeter was narrowed, the init range of one without bounds
+        std::int32_t lo = ch.init_lower[k];
+        std::int32_t hi = ch.init_upper[k];
         if(hi < lo) {
             std::swap(lo, hi);
         }
