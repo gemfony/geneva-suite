@@ -57,8 +57,9 @@ geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --clie
    manifest: the **toolchain-compatibility fingerprint** (`GemCompat`) and the **module-ABI stamp**, both
    of which the loader validates before it touches anything else, plus one **individual contribution** whose
    factory is built with the given config file (auto-created with the individual's defaults if absent).
-   `GEM_REGISTER_ARCHIVABLE` registers the serialization tag so the individual can cross the wire and a
-   checkpoint — you write it yourself, exactly as for a compiled-in individual.
+   The individual registers itself for the wire and checkpoints under its `class_name` (it derives from
+   `GGenomeT`), as a compiled-in one does. The `GEM_REGISTER_ARCHIVABLE` line a module's glue may carry
+   registers the same tag; it is meant for modules only.
 
 3. **Package it** with `GENEVA_ADD_INDIVIDUAL_MODULE(<target> <glue.cpp>)` (see `CMakeLists.txt`; use
    `GENEVA_DECLARE_INDIVIDUAL(... MODE both ...)` instead when the same individual is also to be

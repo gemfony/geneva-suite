@@ -75,6 +75,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   bool values once in the constructor with `GGenomeBuilder` (`addDoubleGroup`,
   `addDouble`, `addInt32Group`, `addBoolArray`, …) and install it with `setGenome()`.
   Read values by position via `parameterValues<T>()` / `fpParameterValues()`.
+- **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
+  registers the class under its `class_name`, which every class derived from it now declares (a
+  compile-time check names the line); the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes. A class
+  template builds one `class_name` per instantiation with `Gem::Common::templateClassName<"Name",
+  N>()`. Two problem classes with one `class_name` end the program at start-up, naming both; a run
+  whose first individual is not registered ends at its start with the missing line.
+  `GEM_REGISTER_ARCHIVABLE` stays for the classes of the other hierarchies (algorithms, monitors,
+  constraints) and, harmless, in a module's glue. *Migration:* delete the line, give the class a
+  `class_name` of its own. Checkpoints written before this change do not load: an individual's
+  archive tag was its fully qualified C++ name and is now its `class_name`.
 - **Parameter values are read under names that say what they do.** The `streamline` family
   is renamed, and the readers return their values. *Migration:* `streamline<T>(vec, am)`
   becomes `vec = parameterValues<T>(am)`; `streamlineInto(dst, am)` becomes

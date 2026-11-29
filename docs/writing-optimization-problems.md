@@ -18,6 +18,8 @@ namespace Genome = Gem::Geneva::Genome;
 
 class MyProblem : public Genome::GGenomeT<MyProblem> {    // CRTP: pass yourself
 public:
+    using genome_only = void;                                      // no data members beyond the genome
+    static constexpr std::string_view class_name = "MyProblem";   // its name, also its archive tag
     MyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
     MyProblem(const MyProblem &) = default;
 
@@ -38,7 +40,10 @@ private:
 };
 ```
 
-`GGenomeT<derived_type>` supplies the clone/load/compare/serialize machinery. Your genome is a
+`GGenomeT<derived_type>` supplies the clone/load/compare/serialize machinery and registers the class for
+checkpoints and the network under its `class_name`: no registration line is written. The `class_name` is
+required and unique among the problem classes of a program (a class template builds one per instantiation
+with `Gem::Common::templateClassName<"MyProblem", N>()`). Your genome is a
 flat set of value channels (double / float / int32 / bool); read it with `parameters<T, N>()` (a
 fixed number of values), `parameterValues<T>()`, `fpParameterValues()`, or — for a structured genome — a `GGenomeArchitecture` decoder (see ex09).
 
@@ -201,12 +206,13 @@ handle or memory-map as a member and streams in `evaluate()`; `GLineFitIndividua
 
 ### The module "glue" translation unit
 
-Serialization registration stays **your** job and lives once with the individual (the same registration a
-compiled-in individual needs): `GEM_REGISTER_ARCHIVABLE(MyProblem)` (`weft/GArchivePolymorphic.hpp`), one
-per serialized type.
+The individual registers itself for checkpoints and the network, as a compiled-in one does: `GGenomeT`
+registers it under its `class_name` when the module is loaded. A module's glue may also carry the line
+`GEM_REGISTER_ARCHIVABLE(MyProblem)` (`weft/GArchivePolymorphic.hpp`); for a class derived from
+`GGenomeT` it registers the same tag and changes nothing. That line is meant for modules only; a class of
+a program does not write it.
 
-The module adds one small **glue** TU carrying the fixed entry point the loader resolves via `dlsym`.
-It does *not* repeat the export:
+The module adds one small **glue** TU carrying the fixed entry point the loader resolves via `dlsym`:
 
 ```cpp
 #include <boost/config.hpp>                     // BOOST_SYMBOL_EXPORT
@@ -243,7 +249,7 @@ GENEVA_DECLARE_INDIVIDUAL(MyProblem
 ```
 
 - `MODE compile` / `both` builds an **object library** `MyProblem-obj` that a compile-in consumer
-  links (so the `GEM_REGISTER_ARCHIVABLE` initializers are never stripped).
+  links (so the individual's registration for checkpoints and the network is never stripped).
 - `MODE load` / `both` builds the module `libMyProblem.so` (object files + the `PLUGIN` glue), linking
   **no** Geneva libraries — their symbols resolve from the host at load time.
 - `PLUGIN` goes into the module only: the manifest symbol name is fixed, so a compile-in binary that
