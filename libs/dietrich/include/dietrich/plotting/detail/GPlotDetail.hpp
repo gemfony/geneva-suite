@@ -167,7 +167,7 @@ inline void emitRootSeriesColour(
  * One entry of a ROOT legend: the entry of the description (GLegendEntry) together with the
  * name of the object in the script whose look its sample copies.
  */
-struct rootLegendEntry {
+struct RootLegendEntry {
     std::string
         object; ///< the name of the series' object in the script (the ROOT emitter's); empty: none
     std::string label;   ///< the text of the entry
@@ -181,7 +181,7 @@ struct rootLegendEntry {
  * @param sample A legend sample
  * @return ROOT's TLegend::AddEntry() option that draws it from the series' object
  */
-inline std::string rootLegendOption(legendSample sample) {
+inline std::string_view rootLegendOption(legendSample sample) {
     switch(sample) {
     case legendSample::LINE:
         return "l";
@@ -190,7 +190,6 @@ inline std::string rootLegendOption(legendSample sample) {
     case legendSample::LINE_AND_MARKER:
         return "lp";
     case legendSample::FILL:
-        return "f";
     case legendSample::COLOUR_MAP:
         return "f";
     }
@@ -234,11 +233,12 @@ inline std::string rootLegendOption(legendSample sample) {
  * @param entries The entries (not empty)
  * @param three_d Whether the pad is a 3-d box (isThreeDimensional())
  */
+// NOLINTNEXTLINE(readability-function-size) -- one ROOT block, emitted line by line in the order ROOT reads it
 inline void emitRootLegend(
     std::ostream &s,
     const std::string &indent,
     legendPosition position,
-    const std::vector<rootLegendEntry> &entries,
+    const std::vector<RootLegendEntry> &entries,
     bool three_d
 ) {
     s << indent << "{ // the legend: one entry per series of the pad that carries a label" << '\n';
@@ -321,7 +321,7 @@ inline void emitRootLegend(
     }
     if(listed < entries.size()) {
         s << indent << "   legend->AddEntry((TObject *)nullptr, \"and " << (entries.size() - listed)
-          << " more series\", \"\"); // a note: no sample" << '\n';
+          << R"( more series", ""); // a note: no sample)" << '\n';
     }
     if(not roots_own) {
         // The room of a label is the box less the margin of the samples, and a little air. The
@@ -462,7 +462,7 @@ inline void emitRootOverlayFrameAndLegend(
     std::ostream &s,
     const std::string &indent,
     legendPosition position,
-    const std::vector<rootLegendEntry> &entries,
+    const std::vector<RootLegendEntry> &entries,
     bool three_d,
     bool room = false
 ) {
@@ -678,14 +678,14 @@ inline std::size_t columnSize(const GPlotColumn &c) {
  * @brief The plotter kinds the script backends understand. gnuplot supports only the graph kinds;
  * matplotlib and Octave additionally support the histograms.
  */
-enum class scriptKind : std::uint8_t {
-    g2d,
-    g2ed,
-    g3d,
-    g4d,
-    hist1d,
-    hist1i,
-    hist2d
+enum class ScriptKind : std::uint8_t {
+    G2D,
+    G2ED,
+    G3D,
+    G4D,
+    HIST1D,
+    HIST1I,
+    HIST2D
 };
 
 /**
@@ -700,7 +700,7 @@ enum class scriptKind : std::uint8_t {
  * @param backend_name The backend noun reported in the error text (e.g. "matplotlib")
  * @return The backend-level kind of the plotter
  */
-inline scriptKind classifyForScript(
+inline ScriptKind classifyForScript(
     const GBasePlotter &p,
     bool with_histograms,
     std::string_view where,
@@ -708,26 +708,26 @@ inline scriptKind classifyForScript(
 ) {
     switch(p.plotSpec().kind) {
     case plotKind::graph_2d:
-        return scriptKind::g2d;
+        return ScriptKind::G2D;
     case plotKind::graph_2d_err:
-        return scriptKind::g2ed;
+        return ScriptKind::G2ED;
     case plotKind::graph_3d:
-        return scriptKind::g3d;
+        return ScriptKind::G3D;
     case plotKind::graph_4d:
-        return scriptKind::g4d;
+        return ScriptKind::G4D;
     case plotKind::hist_2d:
         if(with_histograms) {
-            return scriptKind::hist2d;
+            return ScriptKind::HIST2D;
         }
         break;
     case plotKind::hist_1d:
         if(with_histograms) {
-            return scriptKind::hist1d;
+            return ScriptKind::HIST1D;
         }
         break;
     case plotKind::hist_1i:
         if(with_histograms) {
-            return scriptKind::hist1i;
+            return ScriptKind::HIST1I;
         }
         break;
     default:
@@ -742,8 +742,8 @@ inline scriptKind classifyForScript(
 }
 
 /** @brief Whether a plotter of the given kind is drawn into a 3-d pad. */
-inline bool isThreeDimensionalScript(scriptKind k) {
-    return k == scriptKind::g3d || k == scriptKind::g4d;
+inline bool isThreeDimensionalScript(ScriptKind k) {
+    return k == ScriptKind::G3D || k == ScriptKind::G4D;
 }
 
 /**
@@ -765,9 +765,9 @@ inline void validateScriptPads(
     std::string_view backend_name
 ) {
     for(const auto &p : plotters) {
-        const scriptKind k = classifyForScript(*p, with_histograms, where, backend_name);
+        const ScriptKind k = classifyForScript(*p, with_histograms, where, backend_name);
         for(const auto &sp : p->secondaryPlotters()) {
-            const scriptKind sk = classifyForScript(*sp, with_histograms, where, backend_name);
+            const ScriptKind sk = classifyForScript(*sp, with_histograms, where, backend_name);
             if(sp->plotSpec().projection.value_or(surfaceProjection::NONE) !=
                surfaceProjection::NONE) {
                 throw Gem::Common::gem_exception(

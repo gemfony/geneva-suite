@@ -77,7 +77,7 @@ GDataLog::GDataLog(std::string canvas_label, std::size_t c_x_div, std::size_t c_
  * @return The id of the new series
  */
 GDataLog::SeriesId GDataLog::declareSeries(GPlotSpec spec) {
-    series_.push_back(Series{std::move(spec), {}, std::nullopt});
+    series_.push_back(Series{.spec = std::move(spec), .rows = {}, .primary = std::nullopt});
     return series_.size() - 1;
 }
 
@@ -96,7 +96,7 @@ GDataLog::SeriesId GDataLog::overlaySeries(SeriesId primary, GPlotSpec spec) {
                                << '\n'
         );
     }
-    series_.push_back(Series{std::move(spec), {}, primary});
+    series_.push_back(Series{.spec = std::move(spec), .rows = {}, .primary = primary});
     return series_.size() - 1;
 }
 

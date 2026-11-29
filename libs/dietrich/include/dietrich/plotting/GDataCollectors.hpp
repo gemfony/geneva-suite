@@ -72,7 +72,7 @@ class GDataCollectorT
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /** @brief The number of axes / components of each stored data item */
-    static constexpr std::size_t n_axes = sizeof...(Ts);
+    static constexpr std::size_t N_AXES = sizeof...(Ts);
     /** @brief The component type of axis I (e.g. axis_t<0> is the x-component type) */
     template <std::size_t I>
     using axis_t = std::tuple_element_t<I, std::tuple<Ts...>>;
@@ -116,7 +116,7 @@ public:
 	  * @param n The number of data items to reserve room for
 	  */
     void reserve(std::size_t n) {
-        reserveImpl(n, std::make_index_sequence<n_axes>{});
+        reserveImpl(n, std::make_index_sequence<N_AXES>{});
     }
 
     /***************************************************************************/
@@ -153,13 +153,13 @@ public:
 	  * @param items One value per axis, to be combined into a single data item
 	  */
     template <typename... args_type>
-        requires ((n_axes > 1) && sizeof...(args_type) == n_axes)
+        requires ((N_AXES > 1) && sizeof...(args_type) == N_AXES)
     void add(const args_type &...items) {
         *this &std::make_tuple(items...);
     }
 
     /***************************************************************************/
-    // The data-insertion operators. For a single-axis collector (n_axes == 1)
+    // The data-insertion operators. For a single-axis collector (N_AXES == 1)
     // values are passed bare; for multi-axis collectors they are passed as a
     // std::tuple. Both the exactly-typed and the convertible ("undetermined")
     // forms are provided, the latter performing a checked narrow<> conversion.
@@ -170,7 +170,7 @@ public:
 	  * @param item The data item to be added to the collection
 	  */
     void operator&(const item_t &item) {
-        pushItem(item, std::make_index_sequence<n_axes>{});
+        pushItem(item, std::make_index_sequence<N_AXES>{});
     }
 
     /**
@@ -183,7 +183,7 @@ public:
     template <typename... Us>
         requires (sizeof...(Us) == sizeof...(Ts))
     void operator&(const std::tuple<Us...> &item_undet) {
-        pushItem(narrowItem(item_undet), std::make_index_sequence<n_axes>{});
+        pushItem(narrowItem(item_undet), std::make_index_sequence<N_AXES>{});
     }
 
     /**
@@ -194,9 +194,9 @@ public:
 	  * @param x_undet The data item to be added to the collection
 	  */
     template <typename U>
-        requires (n_axes == 1)
+        requires (N_AXES == 1)
     void operator&(const U &x_undet) {
-        axis_t<0> x = axis_t<0>(0);
+        auto x = axis_t<0>(0);
 
         // Make sure the data can be converted to doubles
         try {
@@ -224,7 +224,7 @@ public:
         this->reserve(this->currentSize() + cnt.size());
         for(auto const &item : cnt) {
             // Add the data item to our collection
-            pushItem(item, std::make_index_sequence<n_axes>{});
+            pushItem(item, std::make_index_sequence<N_AXES>{});
         }
     }
 
@@ -239,7 +239,7 @@ public:
         this->reserve(this->currentSize() + cnt.size());
         for(auto const &item : cnt) {
             // Add the data item to our collection
-            pushItem(item, std::make_index_sequence<n_axes>{});
+            pushItem(item, std::make_index_sequence<N_AXES>{});
         }
     }
 
@@ -255,7 +255,7 @@ public:
     void operator&(const std::vector<std::tuple<Us...>> &cnt_undet) {
         this->reserve(this->currentSize() + cnt_undet.size());
         for(auto const &item_undet : cnt_undet) {
-            pushItem(narrowItem(item_undet), std::make_index_sequence<n_axes>{});
+            pushItem(narrowItem(item_undet), std::make_index_sequence<N_AXES>{});
         }
     }
 
@@ -272,7 +272,7 @@ public:
     void operator&(std::span<const std::tuple<Us...>> cnt_undet) {
         this->reserve(this->currentSize() + cnt_undet.size());
         for(auto const &item_undet : cnt_undet) {
-            pushItem(narrowItem(item_undet), std::make_index_sequence<n_axes>{});
+            pushItem(narrowItem(item_undet), std::make_index_sequence<N_AXES>{});
         }
     }
 
@@ -284,7 +284,7 @@ public:
 	  * @param x_cnt_undet A collection of data items of undetermined type, to be added
 	  */
     template <typename U>
-        requires (n_axes == 1)
+        requires (N_AXES == 1)
     void operator&(const std::vector<U> &x_cnt_undet) {
         axis_t<0> x = axis_t<0>(0);
 
@@ -317,7 +317,7 @@ public:
 	  * @param x_cnt_undet A span of data items of undetermined type, to be added
 	  */
     template <typename U>
-        requires (n_axes == 1)
+        requires (N_AXES == 1)
     void operator&(std::span<const U> x_cnt_undet) {
         axis_t<0> x = axis_t<0>(0);
 
@@ -349,8 +349,9 @@ public:
 	  *
 	  * @param cnt A vector of data items to be moved into the collection
 	  */
+    // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved): the items are moved out one by one
     void operator&(std::vector<item_t> &&cnt) {
-        if constexpr(n_axes == 1) {
+        if constexpr(N_AXES == 1) {
             auto &col = std::get<0>(columns_);
             if(col.empty()) {
                 // Steal the incoming buffer wholesale (item_t is a 1-tuple of axis_t<0>;
@@ -371,7 +372,7 @@ public:
         else {
             this->reserve(this->currentSize() + cnt.size());
             for(auto &item : cnt) {
-                pushItem(std::move(item), std::make_index_sequence<n_axes>{});
+                pushItem(std::move(item), std::make_index_sequence<N_AXES>{});
             }
         }
     }
@@ -392,15 +393,15 @@ public:
 	  * the histogram header) to instantiation time -- do not pass it explicitly.
 	  *
 	  * @tparam I The axis to project onto
-	  * @param nBins The desired number of bins of the resulting histogram
+	  * @param n_bins The desired number of bins of the resulting histogram
 	  * @param range The lower and upper boundary of the resulting histogram
 	  * @return A 1-d histogram of the data projected onto axis I
 	  */
     template <std::size_t I, typename hist_type = GHistogram1D>
     [[nodiscard]] std::shared_ptr<GDataCollectorT<axis_t<I>>>
-    project(std::size_t nBins, std::tuple<axis_t<I>, axis_t<I>> range) const {
+    project(std::size_t n_bins, std::tuple<axis_t<I>, axis_t<I>> range) const {
         static_assert(
-            I < n_axes,
+            I < N_AXES,
             "GDataCollectorT<>::project<I>(): axis index I exceeds this collector's arity"
         );
         static_assert(
@@ -419,7 +420,7 @@ public:
         }
 
         // Construct the result object
-        auto result = std::make_shared<hist_type>(nBins, my_range);
+        auto result = std::make_shared<hist_type>(n_bins, my_range);
         if constexpr(I == 0) {
             result->setXAxisLabel(this->xAxisLabel());
         }
@@ -433,8 +434,8 @@ public:
             result->setXAxisLabel("w"); // GBasePlotter labels only three axes
         }
         result->setYAxisLabel("Number of entries");
-        constexpr char axis_letters[] = "xyzw";
-        result->setPlotLabel(this->plotLabel() + " / " + axis_letters[I] + "-projection");
+        constexpr char AXIS_LETTERS[] = "xyzw";
+        result->setPlotLabel(this->plotLabel() + " / " + AXIS_LETTERS[I] + "-projection");
 
         // Add data to the object
         for(auto const &v : this->template column<I>()) {
@@ -457,30 +458,30 @@ public:
 
     /** @brief Projects the data onto the x-axis (see project<0>()) */
     template <std::size_t I = 0>
-        requires ((I == 0) && (n_axes >= 1))
-    [[nodiscard]] auto projectX(std::size_t nBins, std::tuple<axis_t<I>, axis_t<I>> range) const {
-        return this->template project<I>(nBins, range);
+        requires ((I == 0) && (N_AXES >= 1))
+    [[nodiscard]] auto projectX(std::size_t n_bins, std::tuple<axis_t<I>, axis_t<I>> range) const {
+        return this->template project<I>(n_bins, range);
     }
 
     /** @brief Projects the data onto the y-axis (see project<1>()) */
     template <std::size_t I = 1>
-        requires ((I == 1) && (n_axes >= 2))
-    [[nodiscard]] auto projectY(std::size_t nBins, std::tuple<axis_t<I>, axis_t<I>> range) const {
-        return this->template project<I>(nBins, range);
+        requires ((I == 1) && (N_AXES >= 2))
+    [[nodiscard]] auto projectY(std::size_t n_bins, std::tuple<axis_t<I>, axis_t<I>> range) const {
+        return this->template project<I>(n_bins, range);
     }
 
     /** @brief Projects the data onto the z-axis (see project<2>()) */
     template <std::size_t I = 2>
-        requires ((I == 2) && (n_axes >= 3))
-    [[nodiscard]] auto projectZ(std::size_t nBins, std::tuple<axis_t<I>, axis_t<I>> range) const {
-        return this->template project<I>(nBins, range);
+        requires ((I == 2) && (N_AXES >= 3))
+    [[nodiscard]] auto projectZ(std::size_t n_bins, std::tuple<axis_t<I>, axis_t<I>> range) const {
+        return this->template project<I>(n_bins, range);
     }
 
     /** @brief Projects the data onto the w-axis (see project<3>()) */
     template <std::size_t I = 3>
-        requires ((I == 3) && (n_axes >= 4))
-    [[nodiscard]] auto projectW(std::size_t nBins, std::tuple<axis_t<I>, axis_t<I>> range) const {
-        return this->template project<I>(nBins, range);
+        requires ((I == 3) && (N_AXES >= 4))
+    [[nodiscard]] auto projectW(std::size_t n_bins, std::tuple<axis_t<I>, axis_t<I>> range) const {
+        return this->template project<I>(n_bins, range);
     }
 
     /***************************************************************************/
@@ -504,7 +505,7 @@ public:
         std::ranges::sort(items, [](const item_t &a, const item_t &b) -> bool {
             return std::get<0>(a) < std::get<0>(b);
         });
-        assignFromTuples(items, std::make_index_sequence<n_axes>{});
+        assignFromTuples(items, std::make_index_sequence<N_AXES>{});
     }
 
     /***************************************************************************/
@@ -523,7 +524,7 @@ public:
                 << "Cannot determine the data range of an empty collector." << '\n'
             );
         }
-        return minMaxImpl(std::make_index_sequence<n_axes>{});
+        return minMaxImpl(std::make_index_sequence<N_AXES>{});
     };
 
     /***************************************************************************/
@@ -555,7 +556,7 @@ public:
 	  */
     [[nodiscard]] std::vector<GPlotColumn> dataColumns() const override {
         if constexpr(((std::is_same_v<Ts, double> || std::is_same_v<Ts, std::int32_t>) && ...)) {
-            return dataColumnsImpl_(std::make_index_sequence<n_axes>{});
+            return dataColumnsImpl_(std::make_index_sequence<N_AXES>{});
         }
         else {
             return {};
@@ -577,13 +578,13 @@ public:
 	  */
     void appendRow(std::span<const double> row) override {
         if constexpr(((std::is_same_v<Ts, double> || std::is_same_v<Ts, std::int32_t>) && ...)) {
-            if(row.size() != n_axes) {
+            if(row.size() != N_AXES) {
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
-                    << "row size " << row.size() << " != axis count " << n_axes << '\n'
+                    << "row size " << row.size() << " != axis count " << N_AXES << '\n'
                 );
             }
-            appendRowImpl_(row, std::make_index_sequence<n_axes>{});
+            appendRowImpl_(row, std::make_index_sequence<N_AXES>{});
         }
         else {
             GBasePlotter::appendRow(row); // unsupported axis type: rejected with a clear message
@@ -612,13 +613,13 @@ protected:
         // Expose one named member per column, so each column is compared via the
         // existing sequence-container comparison path (exactly as the former single
         // data_ vector was). The columns are the serialized / compared state.
-        return localMembersImpl_(self, std::make_index_sequence<n_axes>{});
+        return localMembersImpl_(self, std::make_index_sequence<N_AXES>{});
     }
 
     /** @brief Stable per-axis member name ("column_0", "column_1", ...) for diagnostics */
     template <std::size_t I>
     static constexpr const char *columnName_() {
-        constexpr const char *names[] = {
+        constexpr const char *NAMES[] = {
             "column_0",
             "column_1",
             "column_2",
@@ -629,10 +630,10 @@ protected:
             "column_7"
         };
         static_assert(
-            I < (sizeof(names) / sizeof(names[0])),
+            I < (sizeof(NAMES) / sizeof(NAMES[0])),
             "GDataCollectorT: too many axes for column naming"
         );
-        return names[I];
+        return NAMES[I];
     }
 
     template <typename self_type, std::size_t... INDICES>
@@ -705,6 +706,8 @@ private:
 	  */
     template <typename tuple_type, std::size_t... INDICES>
     void pushItem(tuple_type &&item, std::index_sequence<INDICES...>) {
+        // Each forward hands on a different element of the tuple; none is used after its move.
+        // NOLINTNEXTLINE(bugprone-use-after-move)
         (std::get<INDICES>(columns_).push_back(std::get<INDICES>(std::forward<tuple_type>(item))),
          ...);
     }
@@ -728,7 +731,7 @@ private:
 	  * @return A vector of item tuples reconstructed from the columns
 	  */
     [[nodiscard]] std::vector<item_t> asTuples() const {
-        return asTuplesImpl(std::make_index_sequence<n_axes>{});
+        return asTuplesImpl(std::make_index_sequence<N_AXES>{});
     }
 
     template <std::size_t... INDICES>
@@ -763,7 +766,7 @@ private:
 	  */
     template <typename... Us>
     item_t narrowItem(const std::tuple<Us...> &src) const {
-        return narrowItemImpl(src, std::make_index_sequence<n_axes>{});
+        return narrowItemImpl(src, std::make_index_sequence<N_AXES>{});
     }
 
     template <typename src_type, std::size_t... INDICES>

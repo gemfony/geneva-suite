@@ -330,6 +330,7 @@ legendPosition GBasePlotter::legendPlace() const {
         const std::size_t y_col = p.plotSpec().kind == plotKind::graph_2d_err ? 2 : 1;
         const std::size_t n = std::visit([](const auto *v) { return v->size(); }, cols[0]);
         std::vector<std::pair<double, double>> series;
+        series.reserve(n);
         for(std::size_t i = 0; i < n; ++i) {
             series.emplace_back(value(cols[0], i), value(cols[y_col], i));
         }
@@ -467,6 +468,7 @@ void GBasePlotter::sortByFirstColumn() { /* nothing */
  * @param spec The plot specification describing the plotter to build
  * @return A newly-allocated, empty plotter matching the spec
  */
+// NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, then the settings of the spec, each a few lines
 std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
     std::unique_ptr<GBasePlotter> p;
     switch(spec.kind) {
@@ -620,7 +622,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         if(g3d == nullptr) {
             throw gem_exception(
                 g_error_streamer()
-                << "\"surface\" or \"floor_shadow\" was given for a plot of kind \""
+                << R"("surface" or "floor_shadow" was given for a plot of kind ")"
                 << Gem::Common::enumName(spec.kind)
                 << "\" -- only a 3-d graph (graph_3d) has a surface or a floor." << '\n'
             );
@@ -730,7 +732,12 @@ std::vector<GLegendEntry> GBasePlotter::legendEntries() const {
     const auto add = [&entries](GBasePlotter const &p, std::size_t series) {
         if(isLegendLabel(p.plot_label_)) {
             const GDrawStyle style = p.drawStyle();
-            entries.push_back({series, p.plot_label_, legendSampleOf(style), style.line_width});
+            entries.push_back(
+                {.series = series,
+                 .label = p.plot_label_,
+                 .sample = legendSampleOf(style),
+                 .line_width = style.line_width}
+            );
         }
     };
     add(*this, 0);
@@ -920,7 +927,7 @@ std::string GPlotDesigner::plot(const std::filesystem::path &plot_name) const {
 
     // Lazily default to the ROOT backend.
     if(not emitter_) {
-        const_cast<GPlotDesigner *>(this)->emitter_ = std::make_shared<GRootEmitter>();
+        emitter_ = std::make_shared<GRootEmitter>();
     }
 
     return emitter_->emitDocument(*this);
@@ -1125,7 +1132,8 @@ std::size_t GPlotDesigner::getNIndentionSpaces() const {
  * @return A string consisting of the configured number of space characters
  */
 std::string GPlotDesigner::indent() const {
-    return std::string(n_indention_spaces_, ' ');
+    // Braces here would pick the initializer_list<char> constructor, not (count, character).
+    return std::string(n_indention_spaces_, ' '); // NOLINT(modernize-return-braced-init-list)
 }
 
 /******************************************************************************/

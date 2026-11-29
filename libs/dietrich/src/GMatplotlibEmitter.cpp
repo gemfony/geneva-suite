@@ -74,7 +74,7 @@ using namespace Gem::Common;
  * @return The string ".py"
  */
 std::string MatplotlibEmitter::fileExtension() const {
-    return std::string(".py");
+    return {".py"};
 }
 
 namespace {
@@ -96,7 +96,7 @@ std::string mplLineAndMarker(const GDrawStyle &style) {
 }
 
 /** @brief matplotlib's format string of a style: "-o", "o", "-", or "none" */
-std::string mplFormat(const GDrawStyle &style) {
+std::string_view mplFormat(const GDrawStyle &style) {
     if(style.line and style.markers) {
         return "-o";
     }
@@ -107,7 +107,7 @@ std::string mplFormat(const GDrawStyle &style) {
 }
 
 /** @brief matplotlib's name of a legend corner ("lower right", ...); AUTO has none */
-std::string matplotlibLegendLocation(legendPosition position) {
+std::string_view matplotlibLegendLocation(legendPosition position) {
     switch(position) {
     case legendPosition::TOP_LEFT:
         return "upper left";
@@ -120,19 +120,19 @@ std::string matplotlibLegendLocation(legendPosition position) {
     case legendPosition::CENTER_RIGHT:
         return "center right";
     case legendPosition::AUTO:
+    case legendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
         break;
-    case legendPosition::FREEST:
-        break; // resolved before (GBasePlotter::legendPlace())
     }
     return {};
 }
 
 /** @brief Emit the matplotlib plotting call(s) for ONE plotter into the named Axes `ax`. The data are
- *  written as inline Python list literals; `ax` is a 2-d Axes for g2d/g2ed/hist*, a 3-d Axes for
- *  g3d/g4d. `fig` is the figure name (used for the g4d/hist2d colourbar). All statements are emitted at
+ *  written as inline Python list literals; `ax` is a 2-d Axes for G2D/G2ED/HIST*, a 3-d Axes for
+ *  G3D/G4D. `fig` is the figure name (used for the G4D/HIST2D colourbar). All statements are emitted at
  *  column 0 -- Python is whitespace-sensitive, so no indentation is applied. */
 std::string
-mplPlotCall(const GBasePlotter &p, scriptKind k, const std::string &ax, const std::string &fig) {
+// NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
+mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const std::string &fig) {
     EmitStream call;
     const std::string label = backslashEscape(p.plotLabel());
     // Columns in storage order (see plotSpec().columns); histogram bin counts come
@@ -143,7 +143,7 @@ mplPlotCall(const GBasePlotter &p, scriptKind k, const std::string &ax, const st
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
-    case scriptKind::g2d: {
+    case ScriptKind::G2D: {
         if(style.fill) {
             call << "_a = " << ax << ".fill_between(" << bracketedRowCol(cols[0]) << ", "
                  << bracketedRowCol(cols[1]) << ", label=\"" << label << "\")" << '\n'
@@ -156,14 +156,14 @@ mplPlotCall(const GBasePlotter &p, scriptKind k, const std::string &ax, const st
                  << "_c = _a[0].get_color()" << '\n';
         }
     } break;
-    case scriptKind::g2ed: {
+    case ScriptKind::G2ED: {
         call << "_a = " << ax << ".errorbar(" << bracketedRowCol(cols[0]) << ", "
              << bracketedRowCol(cols[2]) << ", xerr=" << bracketedRowCol(cols[1])
              << ", yerr=" << bracketedRowCol(cols[3]) << ", fmt=\"" << mplFormat(style)
              << "\", label=\"" << label << "\"" << lineWidthArgument(p) << ")" << '\n'
              << "_c = _a[0].get_color()" << '\n';
     } break;
-    case scriptKind::g3d: {
+    case ScriptKind::G3D: {
         if(const surfaceProjection proj = projectionOf(p); proj != surfaceProjection::NONE) {
             // A surface over the scattered (x, y) points, and the same colour map as filled
             // contours on the floor or ceiling of the box; the z range is pinned to the data so
@@ -218,17 +218,17 @@ mplPlotCall(const GBasePlotter &p, scriptKind k, const std::string &ax, const st
                  << "_c = _a[0].get_color()" << '\n';
         }
     } break;
-    case scriptKind::g4d: {
+    case ScriptKind::G4D: {
         // 3-d scatter coloured by the w-component, with a colourbar.
         call << "_sc = " << ax << ".scatter(" << bracketedRowCol(cols[0]) << ", "
              << bracketedRowCol(cols[1]) << ", " << bracketedRowCol(cols[2])
-             << ", c=" << bracketedRowCol(cols[3]) << ", cmap=\"viridis\", label=\"" << label
+             << ", c=" << bracketedRowCol(cols[3]) << R"(, cmap="viridis", label=")" << label
              << "\")" << '\n'
              << fig << ".colorbar(_sc, ax=" << ax << ")" << '\n'
              << "_c = matplotlib.colormaps[\"viridis\"](0.5)" << '\n';
     } break;
-    case scriptKind::hist1d:
-    case scriptKind::hist1i: {
+    case ScriptKind::HIST1D:
+    case ScriptKind::HIST1I: {
         // A 1-d histogram of the raw samples (float64 or int32); same matplotlib call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
         call << "_a = " << ax << ".hist(" << bracketedRowCol(cols[0])
@@ -236,7 +236,7 @@ mplPlotCall(const GBasePlotter &p, scriptKind k, const std::string &ax, const st
              << "\")" << '\n'
              << "_c = _a[2][0].get_facecolor()" << '\n';
     } break;
-    case scriptKind::hist2d: {
+    case ScriptKind::HIST2D: {
         // A histogram spec always carries its bin counts; the fallbacks are unreachable
         call << "_h = " << ax << ".hist2d(" << bracketedRowCol(cols[0]) << ", "
              << bracketedRowCol(cols[1]) << ", bins=[" << spec.n_bins_x.value_or(DEFAULTNBINSGPD)
@@ -264,6 +264,7 @@ mplPlotCall(const GBasePlotter &p, scriptKind k, const std::string &ax, const st
  * @param gpd The designer holding the plotters and canvas configuration
  * @return The complete matplotlib (Python) script as a string
  */
+// NOLINTNEXTLINE(readability-function-size) -- one script, emitted line by line in the order Python runs it
 std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t cols = gpd.c_x_div_;
     const std::size_t rows = gpd.c_y_div_;
@@ -300,13 +301,13 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
            // A legend sample made from the pad's legend description: a line, markers, both, or a
            // filled box, in the colour its series is drawn in.
            << "def _legend_sample(colour, sample, width):" << '\n'
-           << "    if sample in (\"fill\", \"colour_map\"):" << '\n'
+           << R"(    if sample in ("fill", "colour_map"):)" << '\n'
            << "        return Patch(facecolor=colour)" << '\n'
-           << "    line = sample in (\"line\", \"line_and_marker\")" << '\n'
-           << "    marker = sample in (\"marker\", \"line_and_marker\")" << '\n'
+           << R"(    line = sample in ("line", "line_and_marker"))" << '\n'
+           << R"(    marker = sample in ("marker", "line_and_marker"))" << '\n'
            << "    extra = {\"linewidth\": width} if width > 0 else {}" << '\n'
-           << "    return Line2D([], [], color=colour, linestyle=\"-\" if line else \"none\","
-           << " marker=\"o\" if marker else \"none\", **extra)" << '\n'
+           << R"(    return Line2D([], [], color=colour, linestyle="-" if line else "none",)"
+           << R"( marker="o" if marker else "none", **extra))" << '\n'
            << '\n'
            << "fig = plt.figure(figsize=(" << (cols == 0 ? 1 : cols) * 5 << ", "
            << (rows == 0 ? 1 : rows) * 4 << "))" << '\n';
@@ -322,7 +323,7 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
         const std::size_t pad_idx =
             static_cast<std::size_t>(idx) + 1; // matplotlib subplot indices start at 1
 
-        const scriptKind k =
+        const ScriptKind k =
             classifyForScript(*p, true, "MatplotlibEmitter::emitDocument()", "matplotlib");
         const bool three_d = isThreeDimensionalScript(k);
 
@@ -378,7 +379,7 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
             result << "]";
             // AUTO on a 3-d Axes is the upper left: matplotlib's "best" place is computed in the
             // flat projection and put the legend over the box and the axis labels.
-            std::string location = matplotlibLegendLocation(p->legendPlace());
+            std::string location{matplotlibLegendLocation(p->legendPlace())};
             if(location.empty() and three_d) {
                 location = "upper left";
             }

@@ -325,9 +325,7 @@ GHistogram2D::GHistogram2D(
 GHistogram2D::GHistogram2D(const std::size_t &n_bins_x, const std::size_t &n_bins_y)
   : n_bins_x_(n_bins_x)
   , n_bins_y_(n_bins_y)
-  , min_x_(0)
   , max_x_(min_x_)
-  , min_y_(0)
   , max_y_(min_y_)
   , dropt_(tddropt::TDEMPTY) { /* nothing */
 }

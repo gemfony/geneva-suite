@@ -74,7 +74,7 @@ using namespace Gem::Common;
  * @return The string ".gp"
  */
 std::string GnuplotEmitter::fileExtension() const {
-    return std::string(".gp");
+    return {".gp"};
 }
 
 namespace {
@@ -107,31 +107,35 @@ const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
  *  `set multiplot` block, so each dataset is emitted as a `$Dn` datablock and referenced here.
  *  @p title is the dataset's key clause: `title "..."` for a series the pad's legend lists,
  *  `notitle` for any other (see keyClause()). */
-std::string datasetSpec(const GBasePlotter &p, scriptKind k, const std::string &title) {
+std::string datasetSpec(const GBasePlotter &p, ScriptKind k, const std::string &title) {
     EmitStream spec;
     // How the series is drawn (GBasePlotter::drawStyle()); gnuplot's key draws its sample from it.
     const GDrawStyle style = p.drawStyle();
-    const std::string lines_points =
-        style.line ? (style.markers ? "linespoints" : "lines") : "points pointtype 7";
+    const std::string lines_points = [&style] -> std::string {
+        if(not style.line) {
+            return "points pointtype 7";
+        }
+        return style.markers ? "linespoints" : "lines";
+    }();
     switch(k) {
-    case scriptKind::g2d:
+    case ScriptKind::G2D:
         spec << "with " << (style.fill ? "filledcurves y1=0" : lines_points) << " " << title;
         break;
-    case scriptKind::g2ed:
+    case ScriptKind::G2ED:
         spec << "with " << (style.line ? "xyerrorlines" : "xyerrorbars") << " " << title;
         break;
-    case scriptKind::g3d:
+    case ScriptKind::G3D:
         // A colour map of the graph's own drawing arguments is drawn as its points: gnuplot's
         // pm3d needs gridded data (a projection gives it).
         spec << "with " << (style.colour_map ? "points pointtype 7" : lines_points) << " " << title;
         break;
-    case scriptKind::g4d:
+    case ScriptKind::G4D:
         spec << "using 1:2:3:4 with points palette pointtype 7 " << title;
         break;
     default: // unreachable: validateScriptPads rejected the histogram kinds up front
         break;
     }
-    if(p.lineWidth() > 0 && (k == scriptKind::g2d || k == scriptKind::g2ed)) {
+    if(p.lineWidth() > 0 && (k == ScriptKind::G2D || k == ScriptKind::G2ED)) {
         spec << " linewidth " << p.lineWidth();
     }
     return spec.str();
@@ -150,7 +154,7 @@ std::string keyClause(const std::vector<GLegendEntry> &entries, std::size_t seri
 }
 
 /** @brief gnuplot's name of a legend corner ("bottom right", ...); AUTO has none */
-std::string gnuplotKeyPosition(legendPosition position) {
+std::string_view gnuplotKeyPosition(legendPosition position) {
     switch(position) {
     case legendPosition::TOP_LEFT:
         return "top left";
@@ -163,16 +167,15 @@ std::string gnuplotKeyPosition(legendPosition position) {
     case legendPosition::CENTER_RIGHT:
         return "right center";
     case legendPosition::AUTO:
+    case legendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
         break;
-    case legendPosition::FREEST:
-        break; // resolved before (GBasePlotter::legendPlace())
     }
     return {};
 }
 
 /** @brief A plotter's data rows (one point per line). Used as the body of a gnuplot `$Dn << EOD`
  *  datablock, so it carries no `e`/`EOD` terminator -- the caller adds it. */
-std::string datasetRows(const GBasePlotter &p, scriptKind k, const std::string &indent) {
+std::string datasetRows(const GBasePlotter &p, ScriptKind k, const std::string &indent) {
     EmitStream rows;
     // Columns come back in storage order (see plotSpec().columns); the gnuplot row
     // layout is the same EXCEPT GGraph2ED, whose stored (x, ex, y, ey) is re-ordered
@@ -180,14 +183,14 @@ std::string datasetRows(const GBasePlotter &p, scriptKind k, const std::string &
     // Graph plotters are always float64, so each column is read as a double vector.
     const auto cols = p.dataColumns();
     switch(k) {
-    case scriptKind::g2d: {
+    case ScriptKind::G2D: {
         const auto &x = asDoubleColumn(cols[0]);
         const auto &y = asDoubleColumn(cols[1]);
         for(std::size_t i = 0; i < x.size(); ++i) {
             rows << indent << x[i] << ' ' << y[i] << '\n';
         }
     } break;
-    case scriptKind::g2ed: {
+    case ScriptKind::G2ED: {
         const auto &x = asDoubleColumn(cols[0]);
         const auto &ex = asDoubleColumn(cols[1]);
         const auto &y = asDoubleColumn(cols[2]);
@@ -196,7 +199,7 @@ std::string datasetRows(const GBasePlotter &p, scriptKind k, const std::string &
             rows << indent << x[i] << ' ' << y[i] << ' ' << ex[i] << ' ' << ey[i] << '\n';
         }
     } break;
-    case scriptKind::g3d: {
+    case ScriptKind::G3D: {
         const auto &x = asDoubleColumn(cols[0]);
         const auto &y = asDoubleColumn(cols[1]);
         const auto &z = asDoubleColumn(cols[2]);
@@ -204,7 +207,7 @@ std::string datasetRows(const GBasePlotter &p, scriptKind k, const std::string &
             rows << indent << x[i] << ' ' << y[i] << ' ' << z[i] << '\n';
         }
     } break;
-    case scriptKind::g4d: {
+    case ScriptKind::G4D: {
         const auto &x = asDoubleColumn(cols[0]);
         const auto &y = asDoubleColumn(cols[1]);
         const auto &z = asDoubleColumn(cols[2]);
@@ -290,6 +293,7 @@ void emitDatablocks(
  * @param show_canvas_label Whether the canvas title is shown
  * @param indent The per-line indentation string
  */
+// NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one pass over the pads; its datablock counter must advance as emitDatablocks()'s does
 void emitMultiplot(
     EmitStream &result,
     const std::vector<std::shared_ptr<GBasePlotter>> &plotters,
@@ -321,7 +325,7 @@ void emitMultiplot(
             break;
         }
 
-        const scriptKind k =
+        const ScriptKind k =
             classifyForScript(*p, false, "GnuplotEmitter::emitDocument()", "gnuplot");
         const bool three_d = isThreeDimensionalScript(k);
 
@@ -337,7 +341,7 @@ void emitMultiplot(
         // command.
         const auto entries = p->legendEntries();
         // AUTO on a 3-d pad is the upper left, as in the other backends.
-        std::string key_position = gnuplotKeyPosition(p->legendPlace());
+        std::string key_position{gnuplotKeyPosition(p->legendPlace())};
         if(key_position.empty() and three_d) {
             key_position = "top left";
         }
@@ -357,7 +361,7 @@ void emitMultiplot(
         }
 
         // GGraph4D maps its w-component to a colour palette.
-        if(k == scriptKind::g4d) {
+        if(k == ScriptKind::G4D) {
             result << indent << "set palette" << '\n';
         }
 
