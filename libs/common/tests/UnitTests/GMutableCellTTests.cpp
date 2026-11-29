@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <latch>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -139,7 +140,7 @@ TEST_CASE("GMutableCellT: holds an optional", "[common][cell]") {
 TEST_CASE("GMutableCellT: concurrent getOrSet calls the factory once", "[common][cell]") {
     GMutableCellT<std::shared_ptr<int>> cell;
     std::atomic<int> factory_calls{0};
-    std::atomic<bool> go{false};
+    std::latch go{1};
 
     constexpr std::size_t N_THREADS = 16;
     std::vector<std::shared_ptr<int>> results(N_THREADS);
@@ -148,16 +149,14 @@ TEST_CASE("GMutableCellT: concurrent getOrSet calls the factory once", "[common]
 
     for(std::size_t t = 0; t < N_THREADS; ++t) {
         threads.emplace_back([&, t]() {
-            while(not go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             results[t] = cell.getOrSet([&factory_calls] {
                 factory_calls.fetch_add(1, std::memory_order_relaxed);
                 return std::make_shared<int>(8);
             });
         });
     }
-    go.store(true, std::memory_order_release);
+    go.count_down();
     for(auto &th : threads) {
         th.join();
     }

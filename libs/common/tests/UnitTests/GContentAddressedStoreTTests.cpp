@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <latch>
 #include <string>
 #include <thread>
 #include <vector>
@@ -222,15 +223,13 @@ TEST_CASE(
 
     constexpr int kWriters = 4;
     constexpr int kPerWriter = 500;
-    std::atomic<bool> go{false};
+    std::latch go{1};
     std::atomic<int> bad{0};
     std::vector<std::thread> ts;
 
     for(int w = 0; w < kWriters; ++w) {
         ts.emplace_back([w, &s, &go, &bad] {
-            while(not go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             for(int i = 0; i < kPerWriter; ++i) {
                 const int id = w * kPerWriter + i;
                 s.set(id, "v");
@@ -241,7 +240,7 @@ TEST_CASE(
         });
     }
 
-    go.store(true, std::memory_order_release);
+    go.count_down();
     for(auto &t : ts) {
         t.join();
     }

@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <latch>
 #include <set>
 #include <string>
 #include <thread>
@@ -277,7 +278,7 @@ TEST_CASE(
     // Workers cannot invoke Catch CHECK/REQUIRE (Catch's output redirection
     // is not thread-safe). Record observed violations in atomics and CHECK
     // on the main thread after join.
-    std::atomic<bool> go{false};
+    std::latch go{1};
     std::atomic<int> out_of_range{0};
     std::atomic<int> reader_sum_pass{0};
     std::vector<std::thread> ts;
@@ -285,9 +286,7 @@ TEST_CASE(
 
     for(int w = 0; w < kWriters; ++w) {
         ts.emplace_back([w, &opts, &go] {
-            while(not go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             for(int i = 0; i < kPerWriter; ++i) {
                 opts.set("w" + std::to_string(w) + "_k" + std::to_string(i), w * 1000 + i);
             }
@@ -296,9 +295,7 @@ TEST_CASE(
 
     for(int r = 0; r < kReaders; ++r) {
         ts.emplace_back([&opts, &go, &out_of_range, &reader_sum_pass] {
-            while(not go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             for(int i = 0; i < kReadPasses; ++i) {
                 auto snap = opts.values();
                 for(int const v : snap) {
@@ -311,7 +308,7 @@ TEST_CASE(
         });
     }
 
-    go.store(true, std::memory_order_release);
+    go.count_down();
     for(auto &t : ts) {
         t.join();
     }

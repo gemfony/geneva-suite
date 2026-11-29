@@ -34,6 +34,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
+#include <latch>
 #include <memory>
 #include <new>
 #include <thread>
@@ -224,22 +225,20 @@ TEST_CASE(
 
     // A gate so the drivers start hammering create_thread at roughly the
     // same time, maximising contention without using sleeps.
-    std::atomic<bool> go{false};
+    std::latch go{1};
 
     std::vector<std::jthread> drivers;
     drivers.reserve(kDrivers);
     for(std::size_t d = 0; d < kDrivers; ++d) {
         drivers.emplace_back([&] {
-            while(!go.load(std::memory_order_acquire)) {
-                std::this_thread::yield();
-            }
+            go.wait();
             for(std::size_t i = 0; i < kPerDriver; ++i) {
                 g.create_thread([&counter] { ++counter; });
             }
         });
     }
 
-    go.store(true, std::memory_order_release);
+    go.count_down();
     for(auto &d : drivers) {
         d.join();
     }
@@ -334,12 +333,10 @@ TEST_CASE(
 ) {
     // Regression: the thread tried to join itself, which ended in a std::system_error
     GThreadGroup group;
-    std::atomic<bool> go{false};
+    std::latch go{1};
     std::atomic<int> outcome{0}; // 1: refused with gem_exception, 2: another exception, 3: returned
     group.create_thread([&group, &go, &outcome]() {
-        while(not go.load()) { // until the thread is in the group
-            std::this_thread::yield();
-        }
+        go.wait(); // until the thread is in the group
         try {
             group.join_all();
             outcome.store(3);
@@ -351,7 +348,7 @@ TEST_CASE(
             outcome.store(2);
         }
     });
-    go.store(true);
+    go.count_down();
     while(outcome.load() == 0) {
         std::this_thread::yield();
     }
