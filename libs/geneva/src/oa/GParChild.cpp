@@ -981,13 +981,42 @@ void GParChild::adjustPopulation_() {
 
 /******************************************************************************/
 /**
+ * @brief Whether performScheduledPopulationGrowth() grows the population when it is called next: a
+ * growth rate is set and the grown population stays within the maximum population size.
+ *
+ * @return true if the population grows at the next call of performScheduledPopulationGrowth()
+ */
+bool GParChild::populationGrowthDue_() const {
+    return growth_rate_ != 0 &&
+           (this->getDefaultPopulationSize() + growth_rate_ <= max_population_size_) &&
+           (this->size() < max_population_size_);
+}
+
+/******************************************************************************/
+/**
+ * @brief The evaluations the next iteration requests (the look-ahead of the limit on evaluations):
+ * the size of its evaluation range -- the whole population in the first iteration of a run, the
+ * children and any parent not yet evaluated afterwards -- with the individuals a scheduled
+ * population growth adds at the start of the iteration (cycleLogic_()). The count is exact.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GParChild::nextIterationEvaluations_() const {
+    auto const [start, end] = this->getEvaluationRange_();
+    std::size_t const next_end =
+        (this->afterFirstIteration() && this->populationGrowthDue_())
+            ? this->getDefaultPopulationSize() + growth_rate_ // resize_clone() to the grown size
+            : end;
+    return static_cast<std::uint64_t>(next_end - start);
+}
+
+/******************************************************************************/
+/**
  * @brief Increases the population size if requested by the user. This will happen until the population size exceeds
  * a predefined value, set with setPopulationGrowth() .
  */
 void GParChild::performScheduledPopulationGrowth() {
-    if(growth_rate_ != 0 &&
-       (this->getDefaultPopulationSize() + growth_rate_ <= max_population_size_) &&
-       (this->size() < max_population_size_)) {
+    if(this->populationGrowthDue_()) {
         // Set a new default population size
         this->setPopulationSizes(
             this->getDefaultPopulationSize() + growth_rate_,

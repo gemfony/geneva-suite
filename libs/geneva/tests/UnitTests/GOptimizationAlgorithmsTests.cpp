@@ -3806,3 +3806,65 @@ TEST_CASE(
     CHECK_THROWS_AS(go.addAlgorithm("no-such-algorithm", settings), Gem::Common::gem_exception);
     fs::remove_all(dir);
 }
+
+/******************************************************************************/
+
+namespace {
+/** @brief An EA of 2 parents and 20 children on the flat sphere, halted by nothing but its limit
+ *  on evaluations (or by @p max_iteration). */
+std::shared_ptr<OA::GEvolutionaryAlgorithm>
+evaluationLimitedEA(std::uint64_t max_evaluations, std::uint32_t max_iteration = 1000) {
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->setPopulationSizes(22, 2);
+    ea->setMaxIteration(max_iteration);
+    ea->setMaxStallIteration(0);
+    ea->setMaxEvaluations(max_evaluations);
+    ea->setReportIteration(0);
+    SphereOA const src;
+    ea->push_back(src.clone());
+    ea->setAdaptionConfig(src.buildAdaptionConfig());
+    return ea;
+}
+} // namespace
+
+TEST_CASE("a limit on evaluations ends the run before an iteration that would exceed it", "[oa]") {
+    // The maintainer's example (2026-11-27): limit 123, 2 parents and 20 children. The first
+    // iteration evaluates all 22, every further one the 20 children: 22, 42, ..., 122; the seventh
+    // would reach 142 > 123, so the run ends after 6 iterations with 122 evaluations.
+    auto const ea = evaluationLimitedEA(123);
+    ea->optimize();
+    CHECK(ea->getIteration() == 6);
+    CHECK(ea->getNEvaluations() == 122);
+
+    // A limit that the last iteration meets exactly is kept, not cut short
+    auto const exact = evaluationLimitedEA(142);
+    exact->optimize();
+    CHECK(exact->getIteration() == 7);
+    CHECK(exact->getNEvaluations() == 142);
+
+    // Without a limit the evaluations are counted all the same
+    auto const unlimited = evaluationLimitedEA(0, 3);
+    unlimited->optimize();
+    CHECK(unlimited->getIteration() == 3);
+    CHECK(unlimited->getNEvaluations() == 62);
+}
+
+/******************************************************************************/
+
+TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", "[oa]") {
+    // The first iteration always runs: a limit below its 22 evaluations leaves no room for it
+    auto const ea = evaluationLimitedEA(21);
+    CHECK_THROWS_WITH(ea->optimize(), Catch::Matchers::ContainsSubstring("leaves no room"));
+    CHECK(ea->getNEvaluations() == 0);
+
+    // An algorithm that does not state the evaluations of its iterations refuses the limit
+    auto const nm = std::make_shared<OA::GNelderMead>();
+    nm->setMaxIteration(5);
+    nm->setMaxEvaluations(100);
+    nm->setReportIteration(0);
+    nm->push_back(SphereOA().clone());
+    CHECK_THROWS_WITH(
+        nm->optimize(),
+        Catch::Matchers::ContainsSubstring("does not support the limit max_evaluations")
+    );
+}

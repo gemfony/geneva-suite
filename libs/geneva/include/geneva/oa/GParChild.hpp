@@ -39,6 +39,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string_view>
 #include <tuple>
@@ -270,6 +271,10 @@ protected:
 
     /** @brief Increases the population size if requested by the user */
     void performScheduledPopulationGrowth();
+    /** @brief Whether performScheduledPopulationGrowth() grows the population when it is called
+     *  next
+     *  @return true if the population grows */
+    [[nodiscard]] bool populationGrowthDue_() const;
 
     /** @brief This function implements the RANDOMDUPLICATIONSCHEME scheme */
     void randomRecombine(const std::unique_ptr<Genome::GGenome> &child);
@@ -333,6 +338,11 @@ private:
 
     /** @brief Gives individuals an opportunity to update their internal structures */
     void actOnStalls_() override;
+
+    /** @brief The evaluations of the next iteration: its evaluation range, grown by a scheduled
+     *  population growth
+     *  @return The exact number of evaluations the next iteration requests */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Adapts all children of this population in parallel, driven by the OA-owned adaption
      *  config. Uniform across all mu/lambda algorithms, so it is concrete here (was duplicated

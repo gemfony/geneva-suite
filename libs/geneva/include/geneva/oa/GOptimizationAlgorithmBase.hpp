@@ -40,6 +40,7 @@
 #include <ctime>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -147,6 +148,8 @@ private:
             Gem::Common::make_member("max_iteration_", self.max_iteration_),
             Gem::Common::make_member("min_iteration_", self.min_iteration_),
             Gem::Common::make_member("max_stall_iteration_", self.max_stall_iteration_),
+            Gem::Common::make_member("max_evaluations_", self.max_evaluations_),
+            Gem::Common::make_member("n_evaluations_", self.n_evaluations_),
             Gem::Common::make_member("report_iteration_", self.report_iteration_),
             Gem::Common::make_member(
                 "n_recordbest_global_individuals_",
@@ -225,6 +228,7 @@ private:
             self.max_iteration_,
             self.min_iteration_,
             self.max_stall_iteration_,
+            self.max_evaluations_,
             self.max_duration_,
             self.min_duration_,
             self.quality_threshold_,
@@ -488,6 +492,20 @@ public:
      * @brief Retrieves the maximum number of generations allowed in an optimization run without improvement of the best individual.
      */
     std::uint32_t getMaxStallIteration() const;
+
+    /**
+     * @brief Sets the maximum number of evaluations of the run (0: no limit); an iteration is never
+     * cut.
+     */
+    void setMaxEvaluations(std::uint64_t max_evaluations);
+    /**
+     * @brief Retrieves the maximum number of evaluations of the run (0: no limit).
+     */
+    [[nodiscard]] std::uint64_t getMaxEvaluations() const;
+    /**
+     * @brief Retrieves the number of evaluations this run has requested so far.
+     */
+    [[nodiscard]] std::uint64_t getNEvaluations() const;
 
     /**
      * @brief Sets the maximum allowed processing time.
@@ -840,6 +858,12 @@ protected:
         return getPersonalityTraits_();
     }
 
+    /**
+     * @brief Adds evaluations to the count of the run. workOn() calls it for every submission; an
+     * algorithm that evaluates outside courtier (inline, or on a pool of its own) calls it itself.
+     */
+    void countEvaluations_(std::uint64_t n_evaluations);
+
     /** @brief Allows to set the personality type of the individuals */
     void setIndividualPersonalities();
     /** @brief Resets the individual's personality types */
@@ -977,6 +1001,29 @@ private:
     virtual void actOnStalls_() { /* nothing */
     }
 
+    /**
+     * @brief The number of evaluations the next iteration will request, or an upper bound of it;
+     * the look-ahead of the limit on evaluations (setMaxEvaluations()).
+     *
+     * Called before every iteration while a limit is set: the run ends instead of starting an
+     * iteration that could take it beyond the limit, so an iteration is never cut. An iteration
+     * that requests more than was stated here ends the run with an error. The default states
+     * nothing (std::nullopt): an algorithm that does not override this hook refuses a limit on
+     * evaluations at the start.
+     *
+     * @return The evaluations of the next iteration (or an upper bound), or std::nullopt if unknown
+     */
+    [[nodiscard]] virtual std::optional<std::uint64_t> nextIterationEvaluations_() const {
+        return std::nullopt;
+    }
+
+    /**
+     * @brief The evaluations the next iteration announces; throws when a limit on evaluations is
+     * set that this algorithm cannot keep, or that leaves no room for the first iteration of the
+     * job.
+     */
+    std::uint64_t announcedEvaluations_(bool first_of_job) const;
+
     /***************************************************************************/
 
     /**
@@ -1007,6 +1054,11 @@ private:
      * @brief This function returns true once a maximum number of iterations has been exceeded.
      */
     bool iterationHalt() const;
+    /**
+     * @brief This function returns true when the next iteration could exceed the maximum number of
+     * evaluations.
+     */
+    bool evaluationHalt() const;
     /**
      * @brief This function returns true when the minimum number of iterations has been passed.
      */
@@ -1044,6 +1096,10 @@ private:
      * @brief Check whether a halt criterion based on the number of stalls has been set.
      */
     bool stallHaltSet() const;
+    /**
+     * @brief Check whether a limit on the number of evaluations has been set.
+     */
+    bool maxEvaluationsHaltSet() const;
 
     /**
      * @brief Check whether the max_duration-halt criterion has been set.
@@ -1073,6 +1129,9 @@ private:
         DEFAULTMAXSTALLIT; ///< The maximum number of generations without improvement, after which optimization is stopped
     std::uint32_t report_iteration_ =
         DEFAULTREPORTITER; ///< The number of generations after which a report should be issued
+    std::uint64_t max_evaluations_ =
+        DEFAULTMAXEVALUATIONS; ///< The maximum number of evaluations of the run (0: no limit)
+    std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far
 
     std::size_t n_recordbest_global_individuals_ =
         DEFNRECORDBESTINDIVIDUALS; ///< Indicates the number of best individuals to be recorded/updated in each iteration

@@ -158,6 +158,9 @@ GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     if(inline_evaluation_) {
         // process() throws when an evaluation fails, so every item it returns from is evaluated
         end = std::min(end, this->size());
+        if(start < end) {
+            this->countEvaluations_(end - start);
+        }
         for(std::size_t i = start; i < end; ++i) {
             this->at(i)->process();
         }

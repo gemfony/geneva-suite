@@ -247,6 +247,12 @@ constexpr std::uint32_t DEFAULTMINIT = 0;
  */
 constexpr std::uint32_t DEFAULTMAXSTALLIT = 20;
 
+/******************************************************************************/
+/**
+ * The default maximum number of evaluations of a run. 0 means: no limit
+ */
+constexpr std::uint64_t DEFAULTMAXEVALUATIONS = 0;
+
 /**
  * The default time-to-live (in dispatch rounds) of an entry in a networked consumer's late-return
  * buffer: a buffered late return that is not reaped within this many rounds is evicted (and the drop
