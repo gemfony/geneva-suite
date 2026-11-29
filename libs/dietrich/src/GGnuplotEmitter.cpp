@@ -63,7 +63,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, EmitStream, ...); make them visible here without
+// exception types, make_member, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -108,7 +108,7 @@ const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
  *  @p title is the dataset's key clause: `title "..."` for a series the pad's legend lists,
  *  `notitle` for any other (see keyClause()). */
 std::string datasetSpec(const GBasePlotter &p, ScriptKind k, const std::string &title) {
-    EmitStream spec;
+    GClassicStream spec;
     // How the series is drawn (GBasePlotter::drawStyle()); gnuplot's key draws its sample from it.
     const GDrawStyle style = p.drawStyle();
     const std::string lines_points = [&style] -> std::string {
@@ -176,7 +176,7 @@ std::string_view gnuplotKeyPosition(legendPosition position) {
 /** @brief A plotter's data rows (one point per line). Used as the body of a gnuplot `$Dn << EOD`
  *  datablock, so it carries no `e`/`EOD` terminator -- the caller adds it. */
 std::string datasetRows(const GBasePlotter &p, ScriptKind k, const std::string &indent) {
-    EmitStream rows;
+    GClassicStream rows;
     // Columns come back in storage order (see plotSpec().columns); the gnuplot row
     // layout is the same EXCEPT GGraph2ED, whose stored (x, ex, y, ey) is re-ordered
     // to the `x y xdelta ydelta` that the xyerrorbars style expects.
@@ -236,7 +236,7 @@ std::string datasetRows(const GBasePlotter &p, ScriptKind k, const std::string &
  * @param max_plots The pad-grid capacity; plotters beyond it are skipped
  */
 void emitDatablocks(
-    EmitStream &result,
+    GClassicStream &result,
     const std::vector<std::shared_ptr<GBasePlotter>> &plotters,
     std::size_t max_plots
 ) {
@@ -295,7 +295,7 @@ void emitDatablocks(
  */
 // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one pass over the pads; its datablock counter must advance as emitDatablocks()'s does
 void emitMultiplot(
-    EmitStream &result,
+    GClassicStream &result,
     const std::vector<std::shared_ptr<GBasePlotter>> &plotters,
     std::size_t max_plots,
     std::size_t rows,
@@ -469,7 +469,7 @@ std::string GnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t rows = gpd.c_y_div_;
     const std::size_t max_plots = cols * rows;
 
-    EmitStream result;
+    GClassicStream result;
 
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type (the gnuplot backend supports only

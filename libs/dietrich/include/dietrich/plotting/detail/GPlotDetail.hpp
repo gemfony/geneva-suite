@@ -41,6 +41,7 @@
 
 #include "dietrich/plotting/GBasePlotter.hpp" // GPlotColumn
 
+#include "common/GClassicStream.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
@@ -49,8 +50,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <iomanip>
-#include <limits>
 #include <locale>
 #include <memory>
 #include <ranges>
@@ -62,23 +61,6 @@
 #include <vector>
 
 namespace Gem::Dietrich {
-
-/******************************************************************************/
-/**
- * A locale-independent, full-round-trip-precision string builder for emitted ROOT macro text.
- * Every coordinate value must be emitted through such a stream: a default std::ostringstream prints
- * only 6 significant digits (lossy for optimization traces) and honours the global locale (a
- * comma-decimal locale would emit "12,5", which ROOT misparses as two arguments). Imbuing the
- * classic ("C") locale and setting max_digits10 precision once, in the constructor, fixes both for
- * all subsequent insertions.
- */
-class EmitStream : public std::ostringstream {
-public:
-    EmitStream() {
-        this->imbue(std::locale::classic());
-        *this << std::setprecision(std::numeric_limits<double>::max_digits10);
-    }
-};
 
 /******************************************************************************/
 /**
@@ -818,7 +800,7 @@ inline void warnPadOverflow(
  */
 template <typename T>
 std::string bracketedRow(const std::vector<T> &col) {
-    EmitStream out;
+    Gem::Common::GClassicStream out;
     out << '[';
     for(std::size_t i = 0; i < col.size(); ++i) {
         out << (i == 0 ? "" : ", ") << col[i];
