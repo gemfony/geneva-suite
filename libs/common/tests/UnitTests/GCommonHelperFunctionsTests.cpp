@@ -895,12 +895,14 @@ TEST_CASE(
         return held ? CHILD_PASSED : CHILD_FAILED;
     })));
 
-    // A program that ends by itself after the request counts as ended by it as well
+    // A program that ends by itself after the request counts as ended by it as well. It ignores
+    // the SIGTERM the request sends, which could otherwise end it before its own exit (seen under
+    // load: STOP_REQUEST with the code SIGTERM)
     CHECK(passed(inChild([] {
         installStopHandlers();
         auto const run = runExternalCommand(
             "sh",
-            {"-c", "kill -USR1 $PPID; exit 0"},
+            {"-c", "trap '' TERM; kill -USR1 $PPID; exit 0"},
             {},
             GProgramLimits{.end_on_stop_request = true}
         );
