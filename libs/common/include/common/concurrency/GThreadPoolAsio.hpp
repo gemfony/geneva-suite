@@ -76,12 +76,13 @@ namespace Gem::Common::Concurrency {
 class GThreadPoolAsio : public boost::asio::execution_context {
 public:
     /** @brief The executor: a non-owning handle on the pool (see the class comment) */
+    // NOLINTNEXTLINE(readability-identifier-naming): the name Boost.Asio requires
     class executor_type {
     public:
         /** @brief Submits @p f to the pool; returns before it runs @param f The function */
         template <typename F>
         void execute(F &&f) const {
-            context_->pool_.post([f = std::forward<F>(f)]() mutable {
+            context_->pool_.post([f = std::forward<F>(f)] mutable {
                 try {
                     std::move(f)();
                 }
@@ -102,7 +103,7 @@ public:
         /** @brief @return never: execute() only enqueues */
         [[nodiscard]] static constexpr boost::asio::execution::blocking_t
         query(boost::asio::execution::blocking_t /*unused*/) noexcept {
-            return boost::asio::execution::blocking.never;
+            return boost::asio::execution::blocking_t::never;
         }
         /** @brief @return This executor, which never blocks already */
         [[nodiscard]] executor_type require(
