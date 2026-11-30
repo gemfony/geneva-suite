@@ -98,10 +98,13 @@
  * Where the keys are known only at run time, a GSettingsListT holds the description as data; the
  * same functions take it in place of settings().
  *
- * Nothing here holds state: the functions are templates over the struct. registerCLSettings()
- * needs the command-line proxies: a translation unit that calls it includes
- * common/GCommandLineParser.hpp as well (this header leaves Boost.ProgramOptions out, as
- * GParserBuilder.hpp does).
+ * Nothing here holds state: the functions are templates over the struct. The command-line option
+ * of a setting() entry needs the command-line proxies: a translation unit that calls
+ * registerCLSettings() for a struct's settings(), or adds a setting() entry to a GSettingsListT,
+ * includes common/GCommandLineParser.hpp as well (this header leaves Boost.ProgramOptions out, as
+ * GParserBuilder.hpp does). An entry of a getter and a setter (GSettingsListT::add<T>()) needs it
+ * only if the library does not instantiate the option for T: the types it does are listed with
+ * Detail::GCLCallBackOptionT in GParserBuilder.hpp; an enumeration of the program is not among them.
  */
 
 namespace Gem::Common {
@@ -509,7 +512,8 @@ template <typename struct_type>
 class GSettingsListT {
 public:
     /**
-     * @brief Adds an entry of the static form (setting(), settingPair())
+     * @brief Adds an entry of the static form (setting(), settingPair()); the translation unit
+     * that calls it includes common/GCommandLineParser.hpp (see the file comment)
      * @param entry The entry
      * @return This list
      */
@@ -538,7 +542,9 @@ public:
     }
 
     /**
-     * @brief Adds a key whose value the struct gives through @p get and takes through @p set
+     * @brief Adds a key whose value the struct gives through @p get and takes through @p set. A
+     * translation unit that calls it with a @p value_type the library does not instantiate the
+     * option for includes common/GCommandLineParser.hpp (see the file comment).
      * @tparam value_type The type of the value in the file and on the command line
      * @param key The key
      * @param comment The comment
@@ -750,7 +756,7 @@ void registerFileSettings(
  * @p settings. The default of an option is the entry's commandLineDefault() if it has one, else
  * the member's value at this call; a bool option given without a value is true; a std::optional
  * member is written only when its option is given; a vector or an array is given by repeating the
- * option. Needs common/GCommandLineParser.hpp.
+ * option. For a struct's settings() it needs common/GCommandLineParser.hpp (see the file comment).
  *
  * @param gpb The parser the options are registered on
  * @param settings The struct the values are read into; it must outlive the parse

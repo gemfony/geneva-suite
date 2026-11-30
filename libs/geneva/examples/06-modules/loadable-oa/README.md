@@ -58,8 +58,7 @@ analogue of example loadable-individual (a loadable problem) and has two artifac
    ```
 
    Write a factory class of your own — deriving from that instantiation — only if your algorithm needs more
-   of its factory: extra command-line options or a `postProcess_()` step (`GParameterScanFactory` in the
-   Geneva library is the in-tree example).
+   of its factory, a `postProcess_()` step for instance.
 
    The `extern "C"` `gem_module_manifest()` is the only irreducible boilerplate (the loader resolves this
    fixed, unmangled symbol via `dlsym`); everything else is the typed helper

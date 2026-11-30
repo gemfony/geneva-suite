@@ -198,18 +198,29 @@ private:
     }
 
     /***************************************************************************/
+    /** @brief Whether the value is shown through valueText(): Boost.ProgramOptions would show an
+     *  enumeration as its number, a duration not at all and an 8-bit integer as a character */
+    static constexpr bool has_value_text =
+        named_enum<parameter_type> || IntegralDuration<parameter_type> ||
+        std::is_same_v<parameter_type, std::int8_t> || std::is_same_v<parameter_type, std::uint8_t>;
+
+    /***************************************************************************/
     /**
-	  * The text of a value of an enumeration or a duration, as the command line takes it
+	  * The text of a value of an enumeration, a duration or an 8-bit integer, as the command line
+	  * takes it
 	  *
 	  * @param value The value
-	  * @return The name of an enumeration's value, the count of a duration
+	  * @return The name of an enumeration's value, the count of a duration, the number
 	  */
     static std::string valueText(parameter_type const &value) {
         if constexpr(named_enum<parameter_type>) {
             return enumName(value);
         }
-        else {
+        else if constexpr(IntegralDuration<parameter_type>) {
             return std::to_string(value.count());
+        }
+        else {
+            return std::to_string(+value);
         }
     }
 
@@ -222,9 +233,9 @@ private:
     void save_to(boost::program_options::options_description &desc) const override {
         namespace ProgramOptions = boost::program_options;
         auto *value = ProgramOptions::value<parameter_type>(&stored_reference_);
-        if constexpr(named_enum<parameter_type> || IntegralDuration<parameter_type>) {
-            // An enumeration is read by its name (or its number), a duration as its count (see
-            // validate() below), and the help text shows the default in that form
+        if constexpr(has_value_text) {
+            // An enumeration is read by its name (or its number), a duration as its count and an
+            // 8-bit integer as a number (see validate() below); the help text shows the default so
             value->default_value(def_val_, valueText(def_val_));
             if(GCL_IMPLICIT_ALLOWED == implicit_allowed_) {
                 value->implicit_value(impl_val_, valueText(impl_val_));
@@ -247,7 +258,7 @@ private:
 	  */
     [[nodiscard]] std::string content() const override {
         std::ostringstream result;
-        if constexpr(named_enum<parameter_type> || IntegralDuration<parameter_type>) {
+        if constexpr(has_value_text) {
             result << this->optionName() << " :\t" << valueText(stored_reference_) << "\t"
                    << ((stored_reference_ != def_val_) ? "default: " + valueText(def_val_)
                                                        : std::string());
@@ -380,10 +391,11 @@ GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
 /**
  * Adds an option whose value is handed to a function after the parse: the value given, or
  * @p def_val if the option is not given (Boost.ProgramOptions calls the notifier of a value with a
- * default in either case).
+ * default in either case). The body of GParserBuilder::registerCLParameter() with a call-back.
  *
  * @tparam parameter_type The type of the value (a std::vector for an option that may be given
  *         several times)
+ * @param gpb The parser the option is registered on
  * @param option_name The name of the option
  * @param def_val The value if the option is not given
  * @param call_back The function that receives the value
@@ -391,20 +403,21 @@ GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
  * @return A reference to the registered parameter proxy, to allow further configuration
  */
 template <typename parameter_type>
-GCLParsableI &GParserBuilder::registerCLParameter(
+GCLParsableI &Detail::GCLCallBackOptionT<parameter_type>::registerOption(
+    GParserBuilder &gpb,
     std::string const &option_name,
     parameter_type const &def_val,
     std::move_only_function<void(parameter_type)> call_back,
     std::string const &comment
 ) {
-    checkNotRegistered_(option_name, cl_parameter_proxies_);
+    GParserBuilder::checkNotRegistered_(option_name, gpb.cl_parameter_proxies_);
     checkThat(call_back != nullptr, "Tried to register an empty call-back function");
     namespace ProgramOptions = boost::program_options;
     // Boost.ProgramOptions copies its notifier; the call-back is shared, not copied
     auto const shared_call_back =
         std::make_shared<std::move_only_function<void(parameter_type)>>(std::move(call_back));
     auto const last = std::make_shared<parameter_type>(def_val);
-    return addCLProxy_(
+    return gpb.addCLProxy_(
         std::make_shared<GCLSemanticParsableParameter>(
             option_name,
             comment,
@@ -565,35 +578,38 @@ void validate(
 }
 /******************************************************************************/
 /**
- * Reads the value of a command-line option of an unsigned integral type: a whole number in the
- * type's range. A negative number is refused; the library's generic reading (lexical_cast) would
- * take "-1" as the type's largest value. Found as the overload for enumerations above is.
+ * Reads the value of a command-line option of an unsigned integral type or of a signed char
+ * (std::int8_t): a whole number in the type's range. The library's generic reading (lexical_cast)
+ * would take "-1" as an unsigned type's largest value, and a signed char as a character ("7" as
+ * 55). Found as the overload for enumerations above is.
  *
- * @tparam unsigned_type The unsigned integral type
+ * @tparam integral_type The integral type
  * @param v Receives the value
  * @param values The texts given for the option (one)
  * @throws boost::program_options::error_with_option_name if the text is no such number
  */
-template <std::unsigned_integral unsigned_type>
-    requires (not std::is_same_v<unsigned_type, bool>)
+template <std::integral integral_type>
+    requires (std::unsigned_integral<integral_type> ||
+              std::is_same_v<integral_type, signed char>) &&
+             (not std::is_same_v<integral_type, bool>)
 // NOLINTNEXTLINE(readability-identifier-naming): the name Boost.ProgramOptions looks for
 void validate(
     boost::any &v,
     std::vector<std::string> const &values,
-    unsigned_type * /* type tag */,
+    integral_type * /* type tag */,
     int
 ) {
     namespace ProgramOptions = boost::program_options;
     ProgramOptions::validators::check_first_occurrence(v);
     std::string const &text = ProgramOptions::validators::get_single_string(values);
-    if(auto const number = Gem::Common::parseWhole<unsigned_type>(text)) {
+    if(auto const number = Gem::Common::parseWhole<integral_type>(text)) {
         v = boost::any(*number);
         return;
     }
     ProgramOptions::error_with_option_name error(
-        "the argument ('%value%') for option '%canonical_option%' is not a whole number from 0 "
-        "to " +
-        std::to_string(std::numeric_limits<unsigned_type>::max())
+        "the argument ('%value%') for option '%canonical_option%' is not a whole number from " +
+        std::to_string(+std::numeric_limits<integral_type>::min()) + " to " +
+        std::to_string(+std::numeric_limits<integral_type>::max())
     );
     error.set_substitute("value", text);
     throw error;

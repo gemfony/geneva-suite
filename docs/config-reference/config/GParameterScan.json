@@ -191,7 +191,10 @@
     },
     "parameter_options": {
         "comment": [
-            "Specification of the parameters to be used in the parameter scan"
+            "The parameters to be scanned, a comma-separated list of entries such as",
+            "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100",
+            "steps). The single entry \"s(1000)\" scans all parameters randomly, with",
+            "up to 1000 individuals"
         ],
         "default": "d(0, -10., 10., 100), d(1, -10., 10., 100)",
         "value": "d(0, -10., 10., 100), d(1, -10., 10., 100)"

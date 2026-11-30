@@ -133,15 +133,21 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUD
 # marshaller contributions, single shared Boost registry) without requiring a GPU; the on-device GPU run
 # (--consumer gpu) needs a CUDA device and is verified separately.
 #
-# --eaMaxIterations bounds the run to two generations: the shipped configuration deliberately has no
-# iteration cap (the point of the example is to keep refining the picture until it stalls), and a
-# single Mona-Lisa evaluation is expensive enough that the default run takes minutes. Two generations
-# still cover the whole path -- module load, adapt, evaluate, select -- which is what this test is for
-# (Inv 22). The budget lives on the command line rather than in config-overrides.json so the SHIPPED
-# example keeps producing a picture.
+# A settings file of the test's own bounds the run to two generations (-a "ea(<file>)"): the shipped
+# configuration deliberately has no iteration cap (the point of the example is to keep refining the
+# picture until it stalls), and a single Mona-Lisa evaluation is expensive enough that the default
+# run takes minutes. Two generations still cover the whole path -- module load, adapt, evaluate,
+# select -- which is what this test is for (Inv 22). The budget lives in a file of the test rather
+# than in config-overrides.json so the SHIPPED example keeps producing a picture; the shipped EA
+# configuration has the defaults, which the keys the file leaves out take.
+SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings )
+FOREACH ( _n 1 2 )
+	FILE ( WRITE ${_test_settings}/ea-${_n}-iterations.json "{ \"max_iteration\": { \"value\": ${_n} } }\n" )
+ENDFOREACH ()
 ADD_TEST (
 	NAME GCUDAWorker_CPU
-	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer stc --eaMaxIterations 2
+	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer stc
+		-a "ea(${_test_settings}/ea-2-iterations.json)"
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 )
 SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
@@ -233,7 +239,8 @@ IF ( GEM_BUILD_WITH_MPI_CONSUMER )
 		TIMEOUT 300
 		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 4
 			${MPIEXEC_PREFLAGS} $<TARGET_FILE:${EXECUTABLENAME}> ${MPIEXEC_POSTFLAGS}
-			--module $<TARGET_FILE:GImageIndividual> --consumer mpi --eaMaxIterations 1
+			--module $<TARGET_FILE:GImageIndividual> --consumer mpi
+			-a "ea(${_test_settings}/ea-1-iterations.json)"
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	)
 	SET_TESTS_PROPERTIES ( GCUDAWorker_NetworkedClient PROPERTIES

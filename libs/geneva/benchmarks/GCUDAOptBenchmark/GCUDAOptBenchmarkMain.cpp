@@ -52,6 +52,7 @@
 #include "GAlgorithmBenchmarkRunner.hpp"
 #include "GBenchmarkGPUMarshaller.hpp"
 #include "GBenchmarkResultWriter.hpp"
+#include "common/GCommandLineParser.hpp" // registerCLParameter()
 #include "common/GConfigEmission.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GParserBuilder.hpp"

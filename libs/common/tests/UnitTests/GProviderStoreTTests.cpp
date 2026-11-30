@@ -56,8 +56,6 @@ public:
     [[nodiscard]] std::string getName() const override {
         return "IntProvider(" + mnemonic_ + ")";
     }
-    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override { /* no options */
-    }
 
 private:
     std::string mnemonic_;

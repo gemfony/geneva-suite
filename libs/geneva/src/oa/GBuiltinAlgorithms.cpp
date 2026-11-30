@@ -50,7 +50,7 @@
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GNelderMead.hpp"
-#include "geneva/oa/GParameterScanFactory.hpp"
+#include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
@@ -79,11 +79,8 @@ const GInitializerT<GOptimizationAlgorithmFactoryT<GEvolutionaryAlgorithm>>
 const GInitializerT<GOptimizationAlgorithmFactoryT<GGeneralizedSimulatedAnnealing>>
     g_gsa_registrant;
 const GInitializerT<GOptimizationAlgorithmFactoryT<GNelderMead>> g_nm_registrant;
-// The one algorithm whose factory genuinely adds something (the parameter-spec
-// command-line option), so it is a class of its own rather than the bare scaffold
-// instantiation.
 //! [geneva.oa.registration#3]
-const GInitializerT<GParameterScanFactory> g_ps_registrant;
+const GInitializerT<GOptimizationAlgorithmFactoryT<GParameterScan>> g_ps_registrant;
 //! [geneva.oa.registration#3]
 const GInitializerT<GOptimizationAlgorithmFactoryT<GSepCmaEvolutionStrategy>>
     g_sepcma_registrant;

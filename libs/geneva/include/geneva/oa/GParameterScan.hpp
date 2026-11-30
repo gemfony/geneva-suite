@@ -681,7 +681,10 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "parameter_options",
                     &S::parameter_options,
-                    "Specification of the parameters to be used in the parameter scan\n"
+                    "The parameters to be scanned, a comma-separated list of entries such as\n"
+                    "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100\n"
+                    "steps). The single entry \"s(1000)\" scans all parameters randomly, with\n"
+                    "up to 1000 individuals"
                 ),
                 setting(
                     "scan_randomly",

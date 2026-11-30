@@ -343,11 +343,17 @@ GEM_USER_MISTAKE(WrongAdaptionGroup wrong_group
 # (GOptimizationAlgorithmsTests); a missing adaption configuration and a missing class_name are no runtime
 # mistakes any more (a default is derived; the class does not compile).
 GEM_USER_MISTAKE(UnknownAlgorithm none
-	"Got invalid algorithm mnemonic \"foo\";The available algorithms are: acor, cgd," -a foo)
+	"the entry \"foo\" names no available algorithm;The available algorithms are: acor, cgd," -a foo)
+GEM_USER_MISTAKE(MalformedAlgorithmList none
+	"-a \"ea,nm(x.json\": the entry \"nm(x.json\" is not a mnemonic;A path that contains a comma" -a "ea,nm(x.json")
+GEM_USER_MISTAKE(MissingAlgorithmSettingsFile none
+	"the entry \"ea(no-such-file.json)\" names the settings file no-such-file.json, which does not exist" -a "ea(no-such-file.json)")
 GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none
-	"the argument ('x') for option '--eaMaxIterations' is not a whole number" --eaMaxIterations x)
+	"the argument ('x') for option '--waitForClients' is not a whole number" --waitForClients x)
+GEM_USER_MISTAKE(RemovedLimitOption none
+	"unrecognised option '--eaMaxIterations'" --eaMaxIterations 2)
 SET(_malformed_dir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/MalformedConfigFile)
 FILE(WRITE ${_malformed_dir}/config/GOptimizer.json "{ \"consumer\": { \"value\": \"stc\" ")
 GEM_USER_MISTAKE(MalformedConfigFile none

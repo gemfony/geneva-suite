@@ -8,10 +8,10 @@
 # checkpoints to <checkpoint-dir>, both relative to a run directory that this script creates below
 # the current one. A <config-dir> is copied there first, as config/ (for ranks that share the run
 # directory and would otherwise create the same files at the same time). The script writes the
-# configuration of the algorithm (a checkpoint every iteration in the format json or binary, no stall
-# limit, a small population) and runs two jobs. "+<mnemonic>" runs the program's default algorithm
-# instead (no -a), with the options and the configuration file of <mnemonic> -- for a program that
-# builds its algorithm from them itself:
+# configuration of the algorithm before each job (the job's iteration limit, a checkpoint every
+# iteration in the format json or binary, no stall limit, a small population) and runs two jobs.
+# "+<mnemonic>" runs the program's default algorithm instead (no -a), with the configuration file of
+# <mnemonic> -- for a program that builds its algorithm from it itself:
 #
 #   limit: job 1 ends by its iteration limit <limit>; job 2 starts from its newest checkpoint (the
 #          final one) with the limit <limit> + 2.
@@ -63,14 +63,18 @@ ps) population='"size": { "value": 8 },' ;;
 *) population= ;;
 esac
 mkdir -p "$(dirname "$oa_config")"
-cat > "$oa_config" <<JSON
+# The configuration of the algorithm, with the iteration limit $1 of the next job
+write_oa_config() {
+    cat > "$oa_config" <<JSON
 {
   $population
+  "max_iteration": { "value": $1 },
   "max_stall_iteration": { "value": 0 },
   "cp_interval": { "value": 1 },
   "cp_ser_mode": { "value": "$ser_mode" }
 }
 JSON
+}
 
 # The iterations a job reported ("<iteration>: (<best>, ...) // best past: ..."), first and last
 iterations() { grep -E '^[0-9]+: \(' "$1" | cut -d: -f1; }
@@ -84,9 +88,11 @@ cp_fitness() { basename "$1" | sed -e 's/^checkpoint-[^-]*-[^-]*-//' -e 's/-[^-]
 
 # --- job 1
 if [ "$mode" = limit ]; then
-    timeout -k 10 60 "$@" $algorithm --"$mnemonic"MaxIterations "$limit" > job1.log 2>&1 || fail "job 1 ended with $?"
+    write_oa_config "$limit"
+    timeout -k 10 60 "$@" $algorithm > job1.log 2>&1 || fail "job 1 ended with $?"
 elif [ "$mode" != kill ]; then
-    timeout -k 10 60 sh -c 'echo $$ > launcher.pid; exec "$@"' sh "$@" $algorithm --"$mnemonic"MaxIterations 1000000 > job1.log 2>&1 &
+    write_oa_config 1000000
+    timeout -k 10 60 sh -c 'echo $$ > launcher.pid; exec "$@"' sh "$@" $algorithm > job1.log 2>&1 &
     job1=$!
     trap '[ -s launcher.pid ] && kill -KILL "$(cat launcher.pid)" 2>/dev/null' EXIT INT TERM
     i=0; while [ -z "$(checkpoints "$cp_dir")" ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
@@ -99,7 +105,8 @@ elif [ "$mode" != kill ]; then
     checkpoints "$cp_dir" | grep -q -e '-final-' || fail "job 1 left no final checkpoint"
 else
     # A session of its own, so that the job can be ended as a whole; its launcher's pid from inside
-    setsid sh -c 'echo $$ > launcher.pid; exec "$@"' sh "$@" $algorithm --"$mnemonic"MaxIterations 1000000 > job1.log 2>&1 &
+    write_oa_config 1000000
+    setsid sh -c 'echo $$ > launcher.pid; exec "$@"' sh "$@" $algorithm > job1.log 2>&1 &
     end_job1() {
         [ -s launcher.pid ] || return 0
         kill -KILL "$(cat launcher.pid)" 2>/dev/null
@@ -147,7 +154,8 @@ fi
 echo "OK: job 1 left $newest (iteration $from)"
 
 # --- job 2
-timeout -k 10 60 "$@" $algorithm --"$mnemonic"MaxIterations "$limit2" --cp_file "$checkpoint" > job2.log 2>&1 || fail "job 2 ended with $?"
+write_oa_config "$limit2"
+timeout -k 10 60 "$@" $algorithm --cp_file "$checkpoint" > job2.log 2>&1 || fail "job 2 ended with $?"
 first=$(iterations job2.log | head -n 1); last=$(iterations job2.log | tail -n 1)
 [ "$first" = "$((from + 1))" ] || fail "job 2 started at iteration $first, not $((from + 1))"
 [ "$last" = "$((limit2 - 1))" ] || fail "job 2 ended at iteration $last, not $((limit2 - 1))"

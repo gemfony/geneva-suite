@@ -30,9 +30,11 @@
 #include "geneva/GOptimizationDescription.hpp"
 
 // Standard header files go here
+#include <algorithm>
 #include <filesystem>
 #include <format>
 #include <mutex>
+#include <regex>
 
 // Boost header files go here
 
@@ -90,6 +92,66 @@ std::filesystem::path individualModule(const std::string &named) {
     return shipped;
 }
 } // namespace
+
+/******************************************************************************/
+/**
+ * The entries are separated by the commas outside parentheses, so that a comma inside them stays
+ * in its entry and is refused as a part of a path. Every entry is checked before the first
+ * algorithm is made: a run does not start with a part of its chain.
+ */
+std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
+    std::vector<std::string> texts(1);
+    int depth = 0;
+    for(const char c : value) {
+        if(c == ',' and depth == 0) {
+            texts.emplace_back();
+            continue;
+        }
+        depth = std::max(0, depth + static_cast<int>(c == '(') - static_cast<int>(c == ')'));
+        texts.back() += c;
+    }
+    if(texts.size() == 1 and Gem::Common::trimWhitespace(texts.front()).empty()) {
+        return {};
+    }
+
+    // A mnemonic, optionally a path in parentheses; neither holds a comma or a parenthesis
+    static const std::regex ENTRY(R"(\s*([^(),\s]+)\s*(?:\(\s*([^(),]*[^(),\s])\s*\))?\s*)");
+    std::vector<GAlgorithmEntry> entries;
+    for(const std::string &text : texts) {
+        const auto refuse = [&](const std::string &why) {
+            return Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "-a \"" << value << "\": the entry \"" << Gem::Common::trimWhitespace(text)
+                << "\" " << why << '\n'
+            );
+        };
+        std::smatch match;
+        if(not std::regex_match(text, match, ENTRY)) {
+            throw refuse(
+                "is not a mnemonic, optionally followed by a settings file in parentheses, e.g. "
+                "-a \"ea(/some/dir/ea1.json),nm\" (an empty entry, an unbalanced parenthesis, text "
+                "after it, empty parentheses). A path that contains a comma or a parenthesis "
+                "cannot be given with -a; addAlgorithm(mnemonic, settings_file) in code takes it."
+            );
+        }
+        GAlgorithmEntry entry{.mnemonic = match[1].str(), .settings_file = match[2].str()};
+        if(std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
+           not oaFactoryStore()->get(entry.mnemonic, p)) {
+            throw refuse("names no available algorithm.\n" + availableAlgorithms());
+        }
+        if(not entry.settings_file.empty() and
+           not std::filesystem::is_regular_file(entry.settings_file)) {
+            throw refuse(
+                "names the settings file " + entry.settings_file.string() +
+                ", which does not exist or is not a file. -a reads a settings file and does not "
+                "write one; a copy of the algorithm's standard file (--update-configs writes it) "
+                "is a start."
+            );
+        }
+        entries.push_back(std::move(entry));
+    }
+    return entries;
+}
 
 /**
  * The consumer modules lie in the directory of this library; the build names their prefix
@@ -221,14 +283,19 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
     for(const auto &key : keys) {
         listing += std::format("{}:  {}\n", key, oaFactoryStore()->at(key)->getName());
     }
-    gpb.beginCLSection("Optimization options", "Options of the optimization algorithms");
+    gpb.beginCLSection("Optimization options");
     gpb.registerCLParameter<std::string>(
         "optimizationAlgorithms,a",
         cl_algorithms_,
         std::string(),
         std::format(
-            "A comma-separated list of optimization algorithms, e.g. \"arg1,arg2\". {} algorithms "
-            "have been registered: \n{}",
+            "The chain of algorithms of this run, e.g. "
+            "\"ea(/some/dir/ea1.json),nm,ea(/some/dir/ea2.json),cgd\" (quoted in the shell): a "
+            "mnemonic per entry, optionally with a settings file in parentheses (without one, the "
+            "algorithm's standard file); a path with a comma or a parenthesis cannot be given. "
+            "-a replaces every algorithm the program set in code (addAlgorithm(), operator&, "
+            "setAlgorithmChain(), registerDefaultAlgorithm()), an algorithm object included; a "
+            "log line names what it replaced.\n{} algorithms have been registered:\n{}",
             keys.size(),
             listing
         )
@@ -239,8 +306,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         std::string("empty"),
         "A file (including its path) holding a checkpoint for the first optimization algorithm. "
         "The run continues from the state it holds, with the settings of this job: halt criteria, "
-        "checkpoint settings, threads and report interval come from this job's configuration and "
-        "command line, and only the optimization monitors registered by this job observe the run"
+        "checkpoint settings, threads and report interval come from this job's configuration, and "
+        "only the optimization monitors registered by this job observe the run"
     );
     // The configuration file has been read: its value is the default of the option
     gpb.registerCLParameter<bool>(
@@ -253,9 +320,6 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         Gem::Common::GCL_IMPLICIT_ALLOWED,
         true
     );
-    for(const auto &factory : oaFactoryStore()->values()) {
-        factory->addCLOptions(gpb);
-    }
 }
 
 /******************************************************************************/
@@ -265,6 +329,11 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
  * deserialization.
  */
 void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
+    // A malformed entry of -a is refused at the start, not when the chain is
+    // made, and before anything of the process is configured
+    if(role == Gem::Courtier::processRole::SUBMITTER) {
+        (void)this->algorithms();
+    }
     // Only the submitter takes GPU random numbers when they are chosen, before its first draw. A
     // client only evaluates and draws few random numbers; on the GPU each client would pay for a CUDA
     // context, and many clients on one machine exhaust the device's memory.
@@ -286,9 +355,8 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
 }
 
 /******************************************************************************/
-std::vector<std::string> GOptimizationDescription::algorithms() const {
-    return cl_algorithms_.empty() ? std::vector<std::string>{}
-                                  : Gem::Common::splitString(cl_algorithms_, ",");
+std::vector<GAlgorithmEntry> GOptimizationDescription::algorithms() const {
+    return parseAlgorithmList(cl_algorithms_);
 }
 
 const std::string &GOptimizationDescription::checkpointFile() const {

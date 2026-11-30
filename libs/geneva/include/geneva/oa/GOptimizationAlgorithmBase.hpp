@@ -395,8 +395,8 @@ private:
      * A checkpoint supplies the state of a run -- the population, the iteration counter, the
      * best-so-far records, the stall counter, the worst known valid evaluations, and the search
      * state and search parameters of the derived algorithms. What the job that resumes it is to do
-     * with that state comes from that job's own configuration and command line: these halt
-     * criteria, checkpoint settings, threads, report interval and termination messages (maintainer
+     * with that state comes from that job's own configuration: these halt criteria, checkpoint
+     * settings, threads, report interval and termination messages (maintainer
      * decision, 2026-11-20). Kept from the checkpoint instead, a resumed run could not be given a
      * higher iteration limit, nor write its checkpoints elsewhere. The pluggable optimization
      * monitors belong to the job as well (maintainer decision, 2026-11-21): those registered before

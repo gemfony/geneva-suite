@@ -96,8 +96,6 @@ public:
     [[nodiscard]] const std::string &gpuConfigFile() const override {
         return file_;
     }
-    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
-    }
 
 private:
     std::string file_ = "./config/GGPUConsumer.json";

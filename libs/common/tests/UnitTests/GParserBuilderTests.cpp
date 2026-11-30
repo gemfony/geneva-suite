@@ -1684,6 +1684,40 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
+// Regression: Boost.ProgramOptions reads a signed char as a character, so an std::int8_t option
+// given "7" was 55; and the help text showed the default of an 8-bit option as a character.
+
+TEST_CASE(
+    "GParserBuilder: an 8-bit option is read and shown as a number on the command line",
+    "[common][parser-builder]"
+) {
+    GParserBuilder gpb;
+    std::int8_t small = 0;
+    std::uint8_t tiny = 0;
+    gpb.registerCLParameter<std::int8_t>("small", small, 7, "a signed byte");
+    gpb.registerCLParameter<std::uint8_t>("tiny", tiny, 9, "an unsigned byte");
+
+    Argv given({"--small=-7", "--tiny=200"});
+    CHECK_FALSE(gpb.parseCommandLine(given.argc(), given.argv()));
+    CHECK(small == -7);
+    CHECK(tiny == 200);
+    Argv digit({"--small=7"});
+    CHECK_FALSE(gpb.parseCommandLine(digit.argc(), digit.argv()));
+    CHECK(small == 7);
+
+    Argv out_of_range({"--small=200"});
+    try {
+        gpb.parseCommandLine(out_of_range.argc(), out_of_range.argv());
+        FAIL("an std::int8_t option took 200");
+    }
+    catch(GCommandLineError const &e) {
+        CHECK_THAT(std::string(e.what()), ContainsSubstring("a whole number from -128 to 127"));
+        CHECK_THAT(e.usage(), ContainsSubstring("(=7)"));
+        CHECK_THAT(e.usage(), ContainsSubstring("(=9)"));
+    }
+}
+
+// ---------------------------------------------------------------------------
 // The command line: sections of the help text and options listed only by --showAll
 
 TEST_CASE(
@@ -1705,8 +1739,7 @@ TEST_CASE(
         "Global algorithm- and consumer-options",
         "Hidden algorithm- and consumer-options"
     );
-    gpb.registerCLParameter<int>("eaMaxIterations", max_iterations, 0, "the iterations")
-        .setHidden();
+    gpb.registerCLParameter<int>("hiddenLimit", max_iterations, 0, "the iterations").setHidden();
     gpb.registerCLParameter<int>("port", port, 10000, "the port");
 
     // GOptimizer's construction (GOptimizer::parseCommandLine(),
@@ -1722,7 +1755,7 @@ TEST_CASE(
     po::options_description visible("Global algorithm- and consumer-options");
     visible.add_options()("port", po::value<int>()->default_value(10000), "the port");
     po::options_description hidden("Hidden algorithm- and consumer-options");
-    hidden.add_options()("eaMaxIterations", po::value<int>()->default_value(0), "the iterations");
+    hidden.add_options()("hiddenLimit", po::value<int>()->default_value(0), "the iterations");
     general.add(basic).add(user).add(visible).add(hidden);
     po::options_description selected("Usage: prog [options]");
     selected.add(basic).add(user).add(visible);
@@ -1736,7 +1769,7 @@ TEST_CASE(
         Argv help({"--help"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_help.str());
-        CHECK_THAT(capture.text(), !ContainsSubstring("eaMaxIterations"));
+        CHECK_THAT(capture.text(), !ContainsSubstring("hiddenLimit"));
     }
     {
         CoutCapture capture;
@@ -1746,7 +1779,7 @@ TEST_CASE(
     }
 
     // A hidden option is read like any other
-    Argv given({"--eaMaxIterations=7", "-n", "3"});
+    Argv given({"--hiddenLimit=7", "-n", "3"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(max_iterations == 7);
     CHECK(items == 3);

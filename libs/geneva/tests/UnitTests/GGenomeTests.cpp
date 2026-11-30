@@ -3035,9 +3035,6 @@ public:
     [[nodiscard]] std::string getName() const override {
         return "ProbeOAProvider";
     }
-    /** @brief Registers no options */
-    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
-    }
 };
 
 /** @brief A store other than the program's, as a module without the program's symbols sees it */
@@ -3057,9 +3054,6 @@ public:
     /** @brief A name for listings @return "UnsharedOAProvider" */
     [[nodiscard]] std::string getName() const override {
         return "UnsharedOAProvider";
-    }
-    /** @brief Registers no options */
-    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
     }
     /** @brief Another store than the program's @return Its address */
     [[nodiscard]] const void *storeWitness() const override {
@@ -3081,9 +3075,6 @@ public:
     /** @brief A name for listings @return "UnsharedMarshallerProvider" */
     [[nodiscard]] std::string getName() const override {
         return "UnsharedMarshallerProvider";
-    }
-    /** @brief Registers no options */
-    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
     }
     /** @brief The GPU consumer's configuration file @return An empty path */
     [[nodiscard]] const std::string &gpuConfigFile() const override {
@@ -3293,70 +3284,6 @@ TEST_CASE(
     // A second registration (here a second compiled-in creator; the same guard fires for an
     // individual a module contributed) is refused: one individual type per process.
     CHECK_THROWS(go.registerContentCreator(f2));
-}
-
-/******************************************************************************/
-// GOptimizer built from Geneva's description: the algorithms of -a win over a chain set in code
-// (setAlgorithmChain()), and the chain is resolved when optimize() runs. The description is parsed
-// here as the launcher parses it (its options in a parser of their own), without a launcher.
-namespace {
-
-/** @brief Geneva's description after a parse of a command line, as the launcher does it */
-struct GParsedDescription {
-    GOptimizationDescription geneva;
-    Gem::Common::GParserBuilder gpb;
-
-    /** @brief Parses @p args (the program's name first) @param args The command line */
-    explicit GParsedDescription(std::vector<std::string> args) {
-        geneva.addEarlyOptions(gpb);
-        geneva.addOptions(gpb);
-        std::vector<char *> argv;
-        for(auto &a : args) {
-            argv.push_back(a.data());
-        }
-        argv.push_back(nullptr);
-        (void)gpb.parseCommandLine(static_cast<int>(args.size()), argv.data());
-    }
-};
-
-} // namespace
-
-TEST_CASE(
-    "GOptimizer from the description: -a and setAlgorithmChain()",
-    "[flat][goptimizer][config]"
-) {
-    SECTION("the chain set in code is kept as it was set") {
-        GOptimizer go;
-        go.setAlgorithmChain({"ea", "sa"});
-        CHECK(go.getAlgorithmChain() == std::vector<std::string>{"ea", "sa"});
-    }
-
-    // optimize() resolves the chain FIRST and then throws here because no individual was
-    // registered -- a cheap way to see the effective chain without running an optimization.
-    SECTION("an -a list on the command line overrides setAlgorithmChain()") {
-        const GParsedDescription parsed({"unit-test", "-a", "ea"});
-        CHECK(parsed.geneva.algorithms() == std::vector<std::string>{"ea"});
-        GOptimizer go(parsed.geneva);
-        go.setAlgorithmChain({"sa", "cgd"}); // a two-element chain in code, to be overridden
-        CHECK_THROWS(go.optimize());
-        CHECK(go.getNAlgorithms() == 1);
-    }
-
-    SECTION("without -a, the chain set in code is resolved") {
-        const GParsedDescription parsed({"unit-test"});
-        CHECK(parsed.geneva.algorithms().empty());
-        CHECK(parsed.geneva.checkpointFile() == "empty");
-        GOptimizer go(parsed.geneva);
-        go.setAlgorithmChain({"ea", "sa"});
-        CHECK(go.getNAlgorithms() == 0); // nothing is resolved before optimize()
-        CHECK_THROWS(go.optimize());
-        CHECK(go.getNAlgorithms() == 2);
-    }
-
-    SECTION("--cp_file is the description's") {
-        const GParsedDescription parsed({"unit-test", "--cp_file", "some/checkpoint.json"});
-        CHECK(parsed.geneva.checkpointFile() == "some/checkpoint.json");
-    }
 }
 
 /******************************************************************************/

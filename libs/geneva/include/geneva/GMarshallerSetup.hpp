@@ -88,10 +88,6 @@ public:
         return gpu_config_file_;
     }
 
-    /** @brief A marshaller has no command-line options of its own. */
-    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
-    }
-
 private:
     std::string device_target_; ///< the store key / device mnemonic ("cuda")
     std::string

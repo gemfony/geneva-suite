@@ -89,8 +89,8 @@ public:
      *  algorithms from the command line, no checkpoint, no loaded individual */
     GOptimizer();
     /**
-     * @brief The driver of a program on the launcher: the algorithms of -a (they win over
-     * setAlgorithmChain()), the checkpoint of --cp_file, the key copy_best_individuals_only, the
+     * @brief The driver of a program on the launcher: the algorithms of -a (given, they replace
+     * every algorithm set in code, see optimize()), the checkpoint of --cp_file, the key copy_best_individuals_only, the
      * individual a module contributed (it claims the one content-creator slot) and, with the key
      * record_best_fitness, a GFitnessMonitor
      * @param description Geneva's description, after the launcher's parse
@@ -149,9 +149,9 @@ public:
      */
     GOptimizer &operator&(std::string const &mn);
 
-    /** @brief Sets the chain of optimization algorithms by mnemonic (e.g. {"ea", "sa"}) -- the programmatic
-     *  equivalent of --optimizationAlgorithms. The mnemonics are resolved when optimize() runs. A
-     *  --optimizationAlgorithms list on the command line (the description's) overrides this. */
+    /** @brief Sets the chain of optimization algorithms by mnemonic (e.g. {"ea", "sa"}), resolved
+     *  when optimize() runs and appended to the algorithms added with addAlgorithm(). A chain given
+     *  with -a (the description's) replaces it and every other algorithm set in code. */
     void setAlgorithmChain(std::vector<std::string> const &mnemonics);
     /** @brief @return The programmatic algorithm-chain mnemonics set via setAlgorithmChain() (empty if none). */
     std::vector<std::string> getAlgorithmChain() const;
@@ -333,8 +333,6 @@ private:
 
     /** @brief The provider of a mnemonic from oaFactoryStore(); an unknown mnemonic throws */
     static std::shared_ptr<Gem::Common::GProviderT<GOABase>> provider_(std::string const &mnemonic);
-    /** @brief The mnemonics of the available algorithms, for a refusal @return Two lines of text */
-    static std::string availableAlgorithms_();
     /** @brief Refuses an adaption configuration registered for a mnemonic no algorithm has */
     void checkAdaptionConfigMnemonics_() const;
     /** @brief The adaption configuration GOptimizer hands to an algorithm without one of its own,
@@ -352,6 +350,12 @@ private:
      * algorithms to the chain. An unknown mnemonic throws.
      */
     void resolveAlgorithmChain_(std::vector<std::string> const &mnemonics);
+    /**
+     * @brief Makes the chain of -a the chain of the run: the algorithms set in code (added, by
+     * setAlgorithmChain(), the default algorithm) are dropped with a log line that names them, and
+     * each entry is added as addAlgorithm(mnemonic, settings_file) or addAlgorithm(mnemonic) adds it
+     */
+    void takeCommandLineChain_();
     /***************************************************************************/
     // Initialization code for the Geneva library
     GenevaInitializer gi_;
@@ -395,8 +399,8 @@ private:
     /** @brief Whether the algorithm chain of -a or setAlgorithmChain() was resolved (at the first
      *  optimize()) */
     bool chain_resolved_ = false;
-    /** @brief The -a list of the description; it wins over setAlgorithmChain() */
-    std::vector<std::string> cl_algorithm_mnemonics_;
+    /** @brief The -a chain of the description; given, it replaces every algorithm set in code */
+    std::vector<GAlgorithmEntry> cl_algorithms_;
     /** @brief The algorithm-chain mnemonics set programmatically via setAlgorithmChain() */
     std::vector<std::string> programmatic_algorithm_mnemonics_;
 };
