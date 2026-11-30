@@ -1570,6 +1570,41 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE(
+    "GOptimizer refuses an adaption configuration registered for a mnemonic no algorithm has",
+    "[oa][goptimizer]"
+) {
+    // A misspelled mnemonic ("EA" for "ea") was accepted and never used: the algorithm derived the
+    // default configuration instead. A known algorithm outside the chain stays allowed (one chosen
+    // with -a at start-up may need it).
+    using Catch::Matchers::ContainsSubstring;
+    const SphereOA src;
+    Gem::Geneva::GOptimizer go;
+    go.push_back(src.clone());
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().default_population_size = 4;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iteration = 1;
+    ea->settings().report_iteration = 0;
+    go & ea;
+
+    SECTION("a mnemonic no algorithm has") {
+        go.registerAdaptionConfig("EA", src.buildAdaptionConfig());
+        CHECK_THROWS_WITH(
+            go.optimize(),
+            ContainsSubstring("registerAdaptionConfig") && ContainsSubstring("\"EA\"") &&
+                ContainsSubstring("ea, ")
+        );
+    }
+
+    SECTION("an algorithm that is not in the chain") {
+        go.registerAdaptionConfig("sa", src.buildAdaptionConfig());
+        REQUIRE_NOTHROW(go.optimize());
+    }
+}
+
+/******************************************************************************/
+
 namespace {
 /**
  * A comma-selection EA for SphereOA (see largeFixedStep()): its last iteration is often worse

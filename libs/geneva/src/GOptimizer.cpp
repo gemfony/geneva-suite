@@ -448,6 +448,7 @@ GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
                                             : cl_algorithm_mnemonics_
         );
     }
+    this->checkAdaptionConfigMnemonics_();
 
     // --update-configs: refresh every config this binary owns and end the process without optimizing.
     // GOptimizer is the one place that ends the process on --update-configs: no population exists
@@ -844,20 +845,47 @@ std::shared_ptr<Gem::Common::GProviderT<GOABase>>
 GOptimizer::provider_(std::string const &mnemonic) {
     std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
     if(not oaFactoryStore()->get(mnemonic, p)) {
-        std::vector<std::string> available = oaFactoryStore()->keys();
-        std::ranges::sort(available);
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "Got invalid algorithm mnemonic \"" << mnemonic << "\"." << '\n'
-            << "The available algorithms are: "
-            << (available | std::views::join_with(std::string(", ")) |
-                std::ranges::to<std::string>())
-            << '\n'
-            << "(an algorithm of a module is available once the module is given with --module)."
-            << '\n'
+            << availableAlgorithms_()
         );
     }
     return p;
+}
+
+/******************************************************************************/
+/**
+ * @brief The text that lists the mnemonics of the available algorithms, for a refusal
+ *
+ * @return "The available algorithms are: ..." and where those of a module come from, two lines
+ */
+std::string GOptimizer::availableAlgorithms_() {
+    std::vector<std::string> available = oaFactoryStore()->keys();
+    std::ranges::sort(available);
+    return "The available algorithms are: " +
+           (available | std::views::join_with(std::string(", ")) | std::ranges::to<std::string>()) +
+           "\n(an algorithm of a module is available once the module is given with --module).\n";
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses an adaption configuration registered for a mnemonic that no available algorithm
+ * has (a misspelling would never be used). One for an algorithm outside the chain is allowed.
+ */
+void GOptimizer::checkAdaptionConfigMnemonics_() const {
+    for(auto const &mnemonic : adaption_config_registry_ | std::views::keys) {
+        if(std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
+           not oaFactoryStore()->get(mnemonic, p)) {
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "An adaption configuration was registered with registerAdaptionConfig() for "
+                   "the algorithm \""
+                << mnemonic << "\", which no algorithm has." << '\n'
+                << availableAlgorithms_()
+            );
+        }
+    }
 }
 
 /******************************************************************************/

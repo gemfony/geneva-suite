@@ -221,6 +221,7 @@ public:
      * @brief Registers an OA-owned adaption configuration for every algorithm with the given
      * mnemonic (e.g. "ea") that runs in the chain without one of its own. Passing a null config
      * clears the entry. See registerAdaptionConfig(config) for the order in which configurations win.
+     * optimize() refuses a mnemonic that no available algorithm has.
      */
     void registerAdaptionConfig(
         const std::string &oa_mnemonic,
@@ -330,6 +331,10 @@ private:
 
     /** @brief The provider of a mnemonic from oaFactoryStore(); an unknown mnemonic throws */
     static std::shared_ptr<Gem::Common::GProviderT<GOABase>> provider_(std::string const &mnemonic);
+    /** @brief The mnemonics of the available algorithms, for a refusal @return Two lines of text */
+    static std::string availableAlgorithms_();
+    /** @brief Refuses an adaption configuration registered for a mnemonic no algorithm has */
+    void checkAdaptionConfigMnemonics_() const;
     /** @brief The adaption configuration GOptimizer hands to an algorithm without one of its own,
      *  or null (the algorithm then derives the default) */
     std::shared_ptr<OA::GAdaptionConfigBase> adaptionConfigFor_(
