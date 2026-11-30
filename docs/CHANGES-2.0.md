@@ -255,7 +255,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   program's `main()` returns after it; a GOptimizer program ends inside `optimize()`).
 - **A run can end after a number of evaluations: `max_evaluations`** (every algorithm's
   configuration file, `--<mnemonic>MaxEvaluations` on the command line,
-  `settings().max_evaluations`; 0, the default, means no limit). An iteration is never cut: before it
+  `settings().max_evaluations`; 0, the default, means no limit). A run uses at most this many
+  evaluations, often fewer, because an iteration is never cut: before it
   starts, the algorithm states the evaluations it will request (exactly, or an upper bound for
   gradient descent's line searches), and the run ends instead if they would exceed the limit --
   with 2 parents, 20 children and a limit of 123 after 6 iterations and 122 evaluations. The

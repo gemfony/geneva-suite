@@ -37,7 +37,8 @@
     "max_evaluations": {
         "comment": [
             "The maximum number of evaluations of the run. It ends after the last",
-            "iteration that keeps within it. An iteration is never cut.",
+            "iteration that keeps within it. An iteration is never cut, so a run",
+            "uses at most this many evaluations, often fewer.",
             "0 means: no limit."
         ],
         "default": 0,

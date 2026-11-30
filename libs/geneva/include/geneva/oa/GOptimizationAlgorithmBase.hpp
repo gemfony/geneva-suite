@@ -112,7 +112,8 @@ struct GOptimizationAlgorithmSettings {
     std::uint32_t min_iteration = DEFAULTMINIT; ///< The minimum number of iterations
     /// The maximum number of iterations without improvement, after which the run stops (0: none)
     std::uint32_t max_stall_iteration = DEFAULTMAXSTALLIT;
-    /// The maximum number of evaluations of the run (0: no limit); an iteration is never cut
+    /// The maximum number of evaluations of the run (0: no limit). A run uses at most this many,
+    /// often fewer: it ends before an iteration that would exceed it, never within one
     std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
     /// A file which, when modified after the start of the run, ends it (terminate_on_file_modification)
     std::string termination_file = DEFAULTTERMINATIONFILE;
@@ -172,7 +173,8 @@ struct GOptimizationAlgorithmSettings {
                 "max_evaluations",
                 &S::max_evaluations,
                 "The maximum number of evaluations of the run. It ends after the last\n"
-                "iteration that keeps within it. An iteration is never cut.\n"
+                "iteration that keeps within it. An iteration is never cut, so a run\n"
+                "uses at most this many evaluations, often fewer.\n"
                 "0 means: no limit."
             ),
             settingPair(
