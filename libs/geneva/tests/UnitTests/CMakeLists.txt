@@ -251,6 +251,15 @@ SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva"
 		PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted")
 GEM_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
 
+# Every evaluation fails the same way: the message is reported once with the number of items (not
+# once per item, each in a block of its own), and the fatal end names it
+ADD_TEST(NAME GFailedEvaluation_ea-all_reported-once
+		COMMAND GFailedEvaluationExerciser --algorithm=ea-all)
+SET_TESTS_PROPERTIES(GFailedEvaluation_ea-all_reported-once PROPERTIES LABELS "geneva"
+		PASS_REGULAR_EXPRESSION "[1-9][0-9]* work item\\(s\\) of a batch failed with:.*Fault injected.*FATAL: processBatch\\(\\)[^\n]*\nThe first error was:.*Fault injected"
+		FAIL_REGULAR_EXPRESSION "A task of a bulk fork/join ended with an error")
+GEM_TEST_SIZE(GFailedEvaluation_ea-all_reported-once S)
+
 #
 # Where the random numbers come from (the key gpu_random_numbers and --gpu_random_numbers), by the role
 # of the process. Hap's GPU switch is process-wide, so every case runs in a process of its own. The

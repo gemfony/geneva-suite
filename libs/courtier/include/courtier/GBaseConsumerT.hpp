@@ -197,6 +197,7 @@ public:
         std::vector<std::size_t> resubmits(n, 0);
         std::vector<std::size_t> failed_retries(n, 0);
         bool any_success = false;
+        std::string first_failure; // the error message of the first failed item, for a fatal end
 
         // Mark every (non-null) slot due for processing; a substitute of an earlier submission is
         // one no longer. Null slots are treated as resolved.
@@ -233,6 +234,9 @@ public:
             // slot carries its (possibly replaced) result on return, and non-DO_PROCESS slots are skipped.
             this->dispatch_(items);
 
+            // The error messages of this round, each with the number of items that failed with it:
+            // one mistake in an evaluation fails every item the same way
+            std::vector<std::pair<std::string, std::size_t>> failures;
             for(auto &&[item, item_state, item_resubmits, item_failed_retries] :
                 std::views::zip(items, state, resubmits, failed_retries)) {
                 if(item_state != Slot::PENDING) {
@@ -249,6 +253,18 @@ public:
                 ) {
                     // FAILED: retry only to ride out *transient* crashes; a deterministic crash
                     // will keep failing, so the budget terminates in "unresolved".
+                    const std::string message = item->getStoredErrorDescriptions();
+                    if(auto f = std::ranges::find(
+                           failures,
+                           message,
+                           &decltype(failures)::value_type::first
+                       );
+                       f != failures.end()) {
+                        ++f->second;
+                    }
+                    else {
+                        failures.emplace_back(message, 1);
+                    }
                     if(item_failed_retries < policy.max_failed_retries) {
                         ++item_failed_retries;
                         item->set_processing_status(processingStatus::DO_PROCESS);
@@ -273,13 +289,27 @@ public:
                     }
                 }
             }
+
+            // Each message once, with its count (and not once per item)
+            for(const auto &[message, count] : failures) {
+                GEM_LOGGER << count << " work item(s) of a batch failed with:" << '\n'
+                           << message << GEM_ERROR;
+            }
+            if(first_failure.empty() && not failures.empty()) {
+                first_failure = failures.front().first;
+            }
         }
+
+        // The final line names the first error of the batch
+        const std::string first_error =
+            first_failure.empty() ? std::string() : "\nThe first error was:\n" + first_failure;
 
         // Floor: if nothing at all could be evaluated, no policy can rescue the batch.
         if(policy.fatal_on_none_returned && not any_success) {
             this->fatal_(
                 "processBatch(): no work item could be evaluated at all "
-                "(every evaluation failed or went missing)."
+                "(every evaluation failed or went missing)." +
+                first_error
             );
         }
 
@@ -292,7 +322,8 @@ public:
             if(not item->isSubstitutable()) {
                 this->fatal_(
                     "processBatch(): a work item that may not be substituted could not be "
-                    "evaluated (failed or missing) within the budgets of the submission policy."
+                    "evaluated (failed or missing) within the budgets of the submission policy." +
+                    first_error
                 );
             }
             else if(policy.unresolved_action == on_unresolved::clone) {
@@ -301,7 +332,8 @@ public:
             else {
                 this->fatal_(
                     "processBatch(): a work item could not be evaluated (failed or missing) "
-                    "and the submission policy forbids substitution (full-success-or-fatal)."
+                    "and the submission policy forbids substitution (full-success-or-fatal)." +
+                    first_error
                 );
             }
         }

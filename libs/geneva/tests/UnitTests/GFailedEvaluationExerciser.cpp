@@ -33,11 +33,13 @@
  * process through the consumer's fatal exit (std::exit), which Catch2 cannot observe in-process, so
  * each scenario runs as a subprocess and CTest matches its output (see the CMakeLists). Usage:
  *
- *   GFailedEvaluationExerciser --algorithm=<nm | cgd | ps | ea-parent> --retries=<n>
+ *   GFailedEvaluationExerciser --algorithm=<nm | cgd | ps | ea-parent | ea-all> --retries=<n>
  *
  * The first evaluation fails once (for ea-parent: the first evaluation of a parent). With
  * max_failed_retries >= 1 it is evaluated again and the run completes; with 0 the run ends. The
  * evolutionary algorithm has no such setting: its parent may not be substituted, so the run ends.
+ * For ea-all every evaluation fails the same way (one mistake in evaluate()): the consumer reports
+ * the message once with the number of items, and the fatal end names it.
  */
 
 #include <atomic>
@@ -120,8 +122,18 @@ private:
     std::atomic<bool> failed_{false};
 };
 
+/******************************************************************************/
+/** Fails every evaluation the same way, as one mistake in evaluate() does. */
+class FailAlways : public GFaultInjector {
+public:
+    Fault evaluate(const GGenome & /*item*/, Gem::Hap::GRandomBase & /*gr*/) override {
+        return Fault::THROW;
+    }
+};
+
 } // namespace Gem::Tests
 
+using Gem::Tests::FailAlways;
 using Gem::Tests::FailedEvaluationSphere;
 using Gem::Tests::FailOnce;
 
@@ -151,7 +163,7 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
         ps->settings().max_failed_retries = retries;
         return ps;
     }
-    if(algorithm == "ea-parent") {
+    if(algorithm == "ea-parent" || algorithm == "ea-all") {
         auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         ea->settings().default_population_size = 8;
         ea->settings().n_parents = 2;
@@ -172,7 +184,7 @@ int main(int argc, char **argv) {
         "algorithm",
         algorithm,
         std::string(""),
-        "the algorithm to run: nm | cgd | ps | ea-parent"
+        "the algorithm to run: nm | cgd | ps | ea-parent | ea-all"
     );
     gpb.registerCLParameter(
         "retries",
@@ -186,7 +198,7 @@ int main(int argc, char **argv) {
 
     auto algo = makeAlgorithm(algorithm, retries);
     if(not algo) {
-        std::cerr << "Unknown or missing --algorithm (nm | cgd | ps | ea-parent)\n";
+        std::cerr << "Unknown or missing --algorithm (nm | cgd | ps | ea-parent | ea-all)\n";
         return 2;
     }
     algo->settings().max_iteration = 2;
@@ -195,6 +207,11 @@ int main(int argc, char **argv) {
     algo->settings().emit_termination_reason = false;
     algo->push_back(FailedEvaluationSphere().clone());
 
+    if(algorithm == "ea-all") {
+        GFaultInjectorRegistry::set(std::make_unique<FailAlways>());
+        algo->optimize(); // ends the process through the consumer's fatal exit
+        return 1;
+    }
     auto injector = std::make_unique<FailOnce>(algorithm == "ea-parent");
     const FailOnce *const watch = injector.get();
     GFaultInjectorRegistry::set(std::move(injector));
