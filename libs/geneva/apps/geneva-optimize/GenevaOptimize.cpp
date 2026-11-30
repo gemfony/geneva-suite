@@ -48,8 +48,10 @@
  */
 
 // Standard headers
+#include <cstdint>
 #include <iostream>
 #include <ranges>
+#include <string_view>
 
 // Geneva headers
 #include "geneva/GOptimizer.hpp"
@@ -90,9 +92,20 @@ int main(int argc, char **argv) {
                     std::cout << "  raw fitness[" << c << "] = " << best->raw_fitness(c) << '\n';
                 }
             }
-            for(auto const &[i, x] : std::views::enumerate(best->parameterValues<double>())) {
-                std::cout << "  x[" << i << "] = " << x << '\n';
-            }
+            // Every channel the genome has parameters in: double ones as x[i], the others under the
+            // name of their type
+            const auto print = [&best]<typename T>(std::string_view name) {
+                if(best->countParameters<T>() == 0) {
+                    return;
+                }
+                for(auto const &[i, x] : std::views::enumerate(best->parameterValues<T>())) {
+                    std::cout << "  " << name << "[" << i << "] = " << std::boolalpha << x << '\n';
+                }
+            };
+            print.operator()<double>("x");
+            print.operator()<float>("float");
+            print.operator()<std::int32_t>("int32");
+            print.operator()<bool>("bool");
             return 0;
         }}
     );

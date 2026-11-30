@@ -67,4 +67,16 @@ IF ( GEM_BUILD_TESTS )
 		LABELS "geneva;apps" TIMEOUT 120
 		PASS_REGULAR_EXPRESSION "Geneva ships no individual module of that name" )
 	GEM_TEST_SIZE ( GenevaOptimizeUnknownModule S )
+
+	# A problem without double parameters: the program prints the parameters it has and ends with 0
+	GENEVA_ADD_INDIVIDUAL_MODULE ( GInt32OnlyModule GInt32OnlyModule.cpp )
+	ADD_TEST ( NAME GenevaOptimizeInt32OnlyProblem
+		COMMAND ${CMAKE_COMMAND}
+			-DPROGRAM=$<TARGET_FILE:geneva-optimize>
+			-DMODULE=$<TARGET_FILE:GInt32OnlyModule>
+			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/int32-only-run
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/RunInt32OnlyProblem.cmake )
+	SET_TESTS_PROPERTIES ( GenevaOptimizeInt32OnlyProblem PROPERTIES
+		LABELS "geneva;apps" TIMEOUT 120 )
+	GEM_TEST_SIZE ( GenevaOptimizeInt32OnlyProblem S )
 ENDIF ()
