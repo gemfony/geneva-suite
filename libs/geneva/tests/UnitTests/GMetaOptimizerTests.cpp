@@ -46,6 +46,8 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -57,6 +59,7 @@
 #include "common/GJsonIO.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/record/GRecorder.hpp"
+#include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -65,6 +68,7 @@
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMetaOptimizationMonitor.hpp"
+#include "geneva/oa/GOptimizationAlgorithmT.hpp"
 
 using namespace Gem::Geneva;
 using Catch::Matchers::ContainsSubstring;
@@ -151,6 +155,39 @@ protected:
         }
         double const x = this->parameterValues<double>().at(0);
         return {x * x};
+    }
+};
+
+/**
+ * @brief A plain algorithm, an EA, that a stop request ends before it evaluates anything: its
+ * iteration requests the stop and returns without an evaluation, and it records no bests
+ */
+class GStopsBeforeEvaluating
+  : public OA::GOptimizationAlgorithmT<GStopsBeforeEvaluating, OA::GEvolutionaryAlgorithm> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type & /* self */) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GStopsBeforeEvaluating";
+    static constexpr std::string_view oa_algorithm_name = "An EA that stops before it evaluates";
+
+protected:
+    std::tuple<double, double> cycleLogic_() override {
+        std::raise(SIGUSR1);
+        double const worst = this->at(0)->getWorstCase();
+        return {worst, worst};
+    }
+    void updateGlobalBestsPQ_(
+        [[maybe_unused]] Genome::GGenomeFixedSizePriorityQueue &best_individuals
+    ) override { /* nothing was evaluated */
+    }
+    void updateIterationBestsPQ_(
+        [[maybe_unused]] Genome::GGenomeFixedSizePriorityQueue &best_individuals
+    ) override { /* nothing was evaluated */
     }
 };
 
@@ -527,4 +564,28 @@ TEST_CASE(
     CHECK(meta->size() == 4);
     CHECK(not fs::exists(dir.path() / "checkpoints"));
     Gem::Common::Record::recorder().closeAll();
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GOptimizer: a run stopped before anything was evaluated ends without a result",
+    "[.optimizer-stop-unevaluated]"
+) {
+    Gem::Common::installStopHandlers();
+    auto algorithm = std::make_shared<GStopsBeforeEvaluating>();
+    algorithm->setPopulationSizes(4, 2);
+    algorithm->setMaxIteration(10);
+    algorithm->setReportIteration(0);
+    GStopInSecondIteration const src;
+    algorithm->setAdaptionConfig(src.buildAdaptionConfig());
+
+    GOptimizer go;
+    go.push_back(src.clone());
+    go.addAlgorithm(algorithm);
+
+    // A regular end without a result: optimize() returns, and GOptimizer holds no individual
+    REQUIRE_NOTHROW(go.optimize());
+    CHECK(Gem::Common::stopRequested());
+    CHECK(go.empty());
 }

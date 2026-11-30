@@ -36,6 +36,7 @@
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
+#include "common/GStopRequest.hpp"
 #include "common/GTypeToStringT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -667,6 +668,9 @@ void GOptimizer::createIndividualsFromContentCreator() {
  * before it (GOptimizationAlgorithmBase::setChainOffset()), so that it can count its iterations
  * through the chain.
  *
+ * An algorithm that a stop request ended before it evaluated anything ends the chain without a
+ * result: no individual is copied back, and the run ends regularly with an empty GOptimizer.
+ *
  * @param first_algorithm_offset The iteration offset at which the first algorithm in the chain should start
  */
 void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
@@ -723,6 +727,19 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // algorithm ends one past its last iteration, so this is the number of chain iterations
         // so far. It is not the next algorithm's start iteration, which is 0.
         total_iterations_ += alg_ptr->getIteration();
+
+        // A stop request that ended the algorithm before it evaluated anything leaves no result: the
+        // chain ends here, a regular end without one (GOptimizer then holds no individual)
+        if(Gem::Common::stopRequested() and std::ranges::none_of(*alg_ptr, [](auto const &ind_ptr) {
+               return ind_ptr->is_processed();
+           })) {
+            GEM_LOGGER << "The run was stopped before anything was evaluated, so it has no result"
+                       << '\n'
+                       << GEM_LOGGING;
+            alg_ptr->clear();
+            alg_ptr->resetPluggableOM();
+            break;
+        }
 
         // Unload the individuals from the last algorithm and store them again in this object
         if(copy_best_individuals_only_) {

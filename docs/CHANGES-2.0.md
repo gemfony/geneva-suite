@@ -1497,6 +1497,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **SIGHUP and SIGUSR1 end a run cleanly** (Slurm: `--signal=USR1@<s>`): after the current
   iteration, with its final checkpoint; SIGTERM still ends it at once. The launcher installs the
   handlers in every process (`common/GStopRequest.hpp`); a program no longer registers one itself.
+  A run that a stop request ends before anything was evaluated ends regularly without a result:
+  GOptimizer copies no bests back and holds no individual (`empty()`), and says so once.
 - **A meta-run is checkpointed and resumed like any run**: `GMetaEvolutionaryAlgorithm(const
   GEvolutionaryAlgorithm &)` takes over the settings of a configured EA, and example meta-optimizer
   builds its meta level from `config/GEvolutionaryAlgorithm.json` and the `--ea...` options. A

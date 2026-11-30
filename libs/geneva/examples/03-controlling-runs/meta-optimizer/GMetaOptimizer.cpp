@@ -89,8 +89,10 @@ int optimizeProgram(GOptimizer &go) {
     }
     go.registerDefaultAlgorithm(configuredMetaEA());
 
-    auto const best =
-        go.optimize().getBestGlobalIndividual<Individuals::GMetaOptimizerProgramIndividual>();
+    if(go.optimize().empty()) { // stopped before anything was evaluated: no result
+        return 0;
+    }
+    auto const best = go.getBestGlobalIndividual<Individuals::GMetaOptimizerProgramIndividual>();
     std::cout << "Best result was " << best->raw_fitness(0) << ", with" << '\n' << best->print();
     return 0;
 }
@@ -161,11 +163,13 @@ int optimize(GOptimizer &go) {
     //! [meta.example-main#3]
     go.registerDefaultAlgorithm(configuredMetaEA());
 
-    // Perform the actual optimization
+    // Perform the actual optimization; a run stopped before anything was evaluated has no result
+    if(go.optimize().empty()) {
+        return 0;
+    }
     auto const bestIndividual_ptr =
-        go.optimize()
-            .getBestGlobalIndividual<
-                Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>();
+        go.getBestGlobalIndividual<
+            Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>();
     //! [meta.example-main#3]
     // clang-format on
 

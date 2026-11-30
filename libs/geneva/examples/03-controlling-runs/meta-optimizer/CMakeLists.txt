@@ -133,4 +133,26 @@ FOREACH ( _mode IN ITEMS limit USR1 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME}ProgramRestart-${_mode} M )
 ENDFOREACH ()
 
+# A stop request during the first meta-iteration: the program it tunes asks for the stop itself,
+# so every candidate of the first meta-iteration is interrupted. Nothing was evaluated, so the run
+# ends regularly without a result: exit 0, one message, no checkpoint.
+SET ( FIRST_STOP_DIR ${CMAKE_CURRENT_BINARY_DIR}/program-mode-first-stop )
+FILE ( GENERATE OUTPUT ${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json CONTENT "{
+  \"program\": \"/bin/sh\", \"arguments\": [ \"-c\", \"kill -USR1 $PPID; exec sleep 30\" ],
+  \"base_config_directory\": \"$<TARGET_FILE_DIR:GSimpleOptimizer>/config\",
+  \"knobs\": [ { \"file\": \"GFunctionIndividual.json\", \"key\": \"sigma1\", \"type\": \"double\",
+      \"lower\": 0.001, \"upper\": 0.5, \"init\": 0.025 } ],
+  \"budget\": { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"max_iteration\",
+    \"start\": 2, \"factor\": 1, \"cap\": 2 }
+}
+" )
+FILE ( WRITE ${FIRST_STOP_DIR}/config/GEvolutionaryAlgorithm.json "{ \"population\": { \"size\": { \"value\": 8 }, \"n_parents\": { \"value\": 2 } }, \"cp_interval\": { \"value\": 1 } }\n" )
+ADD_TEST ( NAME ${EXECUTABLENAME}ProgramStopInFirstIteration
+	COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cp -r config \"$d\"/ && cd \"$d\" && timeout -k 10 60 \"$1\" --tuneProgram > run.log 2>&1 && grep -q 'stopped before anything was evaluated' run.log && test ! -e checkpoints && cd .. && rm -r \"$d\""
+		sh $<TARGET_FILE:${EXECUTABLENAME}>
+	WORKING_DIRECTORY ${FIRST_STOP_DIR} )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ProgramStopInFirstIteration PROPERTIES
+	LABELS "geneva;example" TIMEOUT 90 )
+GEM_TEST_SIZE ( ${EXECUTABLENAME}ProgramStopInFirstIteration S )
+
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
