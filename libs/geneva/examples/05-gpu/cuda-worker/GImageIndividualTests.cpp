@@ -29,6 +29,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -37,6 +38,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -46,10 +48,13 @@
 #include "common/GExceptions.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
+#include "courtier/gpu/GGPUBackendFactory.hpp"
+#include "courtier/gpu/GGPUDeviceBackendI.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 
 // The class to be tested
 #include "GImageIndividual.hpp"
+#include "GMonaLisaGPUMarshaller.hpp"
 #include "GMonaLisaProblem.hpp" // loadTarget()
 #include "geneva/testing/GIndividualTests.hpp"
 
@@ -337,6 +342,80 @@ TEST_CASE(
             );
             // GImageIndividual accepts the combination (ad_prob within its floor, ...)
             CHECK_NOTHROW(GImageIndividualFactory(config / "GImageIndividual.json").get());
+        }
+    }
+}
+
+/******************************************************************************/
+// The kernel's cache of the triangles is sized at launch for the triangles in use
+// (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()). The device scores what the CPU scores (the float
+// kernel within the precision of its fast sine and cosine and of its sum of per-thread parts), with
+// the cache and without it (a launch whose cache is too small for the triangles takes the uncached
+// path). Registered only where this host has a CUDA device.
+TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][monalisa][gpu]") {
+    namespace GPU = Gem::Courtier::GPU;
+    // A canvas of its own, wider than high, so that a swap of the axes would show; small enough
+    // for the CPU reference to take no time
+    auto &canvas = Gem::Geneva::MonaLisa::mutableTarget();
+    canvas.width = 120;
+    canvas.height = 90;
+    canvas.rgb.resize(std::size_t{120} * 90 * 3);
+    for(std::size_t i = 0; i < canvas.rgb.size(); ++i) {
+        canvas.rgb[i] = static_cast<gimage_fp_t>((i * 37 % 101) / 100.);
+    }
+
+    MonaLisa::GMonaLisaGPUMarshaller const marshaller;
+    auto backend = GPU::makeBackend<gimage_fp_t>(GPU::BackendKind::CUDA);
+    GPU::KernelSpec spec;
+    spec.path = GIMAGE_TEST_KERNEL;
+    spec.launch.block_x = static_cast<unsigned int>(marshaller.parallelWorkPerItem());
+    backend->initialize(spec);
+    auto const pconst = marshaller.problemConstants();
+
+    // The float kernel's corners come from __cosf/__sinf, which shifts a few edge pixels
+    constexpr double PARITY = std::is_same_v<gimage_fp_t, float> ? 1e-4 : 1e-9;
+    constexpr int N_ITEMS = 4;
+    for(std::size_t const n_triangles : {1UL, 300UL, 1000UL}) {
+        GImageIndividual::Config c;
+        c.n_triangles = n_triangles;
+        c.mutate_alpha_channel = true; // the blending of every triangle with its own alpha
+        std::vector<gimage_fp_t> params;
+        std::vector<double> cpu;
+        for(int i = 0; i < N_ITEMS; ++i) {
+            GImageIndividual ind;
+            ind.setGenome(GImageIndividual::buildGenome(c));
+            GImageIndividual::applyConfig(ind, c);
+            auto const values = ind.parameterValues<gimage_fp_t>();
+            cpu.push_back(
+                MonaLisa::scoreAgainstTarget(values.data(), static_cast<int>(values.size()))
+            );
+            params.insert(params.end(), values.begin(), values.end());
+        }
+        std::size_t const dim = params.size() / N_ITEMS;
+        std::size_t const cache = marshaller.sharedMemoryPerBlock(dim);
+        CHECK(cache == n_triangles * (std::is_same_v<gimage_fp_t, float> ? 36 : 48));
+
+        for(std::size_t const shared : {cache, cache / 2, std::size_t{0}}) {
+            std::vector<gimage_fp_t> gpu(N_ITEMS);
+            backend->evaluate(
+                params.data(),
+                N_ITEMS,
+                static_cast<int>(dim),
+                pconst.data(),
+                pconst.size(),
+                gpu.data(),
+                marshaller.parallelWorkPerItem(),
+                shared
+            );
+            for(int i = 0; i < N_ITEMS; ++i) {
+                double const deviation =
+                    std::abs(static_cast<double>(gpu[i]) - cpu[i]) / std::max(cpu[i], 1.);
+                INFO(
+                    n_triangles << " triangles, " << shared << " bytes of cache, item " << i
+                                << ": gpu " << gpu[i] << ", cpu " << cpu[i]
+                );
+                CHECK(deviation <= PARITY);
+            }
         }
     }
 }

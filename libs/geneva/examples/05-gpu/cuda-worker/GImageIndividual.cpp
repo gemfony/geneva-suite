@@ -94,7 +94,8 @@ void GImageIndividual::Config::check() const {
         checkValueRange(value, lower, upper, lower_open, upper_open, GFNOWARNING, name);
     };
 
-    // [1,1000]: the GPU kernels hold at most 1000 triangles (MONALISA_MAXTRI)
+    // [1,1000]: the GPU kernels cache the triangles in the 48 KB of shared memory a block gets (the
+    // double kernel 48 bytes per triangle, GMonaLisaGPUMarshaller::sharedMemoryPerBlock())
     checkValueRange<std::size_t>(n_triangles, 1, 1000, false, false, GFNOWARNING, "n_triangles");
     range(min_size, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_size");
     range(max_size, min_size, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_size");

@@ -139,6 +139,16 @@ public:
     [[nodiscard]] virtual int parallelWorkPerItem() const {
         return 1;
     }
+
+    /** @brief The dynamic shared memory each block of a launch gets, in bytes: the kernel declares
+     *  it as an `extern __shared__` array, sized for the batch's item geometry rather than for the
+     *  largest geometry the kernel could serve, so that more blocks fit on a multiprocessor. The
+     *  default 0 is a kernel without dynamic shared memory. A launch gets at most 48 KB per block.
+     *  @param dim The number of scalar_type values per item of the batch (itemDimension())
+     *  @return The bytes of dynamic shared memory per block */
+    [[nodiscard]] virtual std::size_t sharedMemoryPerBlock([[maybe_unused]] std::size_t dim) const {
+        return 0;
+    }
 };
 
 /******************************************************************************/

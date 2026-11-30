@@ -33,6 +33,7 @@
 #include <cstddef>
 #include <ranges>
 #include <span>
+#include <type_traits>
 #include <vector>
 
 // Geneva headers
@@ -54,6 +55,8 @@ namespace Gem::Geneva::MonaLisa {
  * problemConstants()  packs, as scalars, [W, H, target(W*H*3)] -- the loaded target image; uploaded
  *                     once per launch. NT and the background come from the per-item parameters.
  * parallelWorkPerItem() 256 cooperating threads per individual (pixel-stripe parallelism).
+ * sharedMemoryPerBlock() the kernel's cache of the individual's triangles, sized for the triangles
+ *                     of the batch.
  *
  * The GPU consumer is device-only; a CPU run uses the individual's own evaluate() through a CPU
  * consumer (e.g. --consumer stc), which shares the SAME score() math the device kernel replicates.
@@ -86,6 +89,16 @@ public:
      *  kernel atomic-accumulates each item's fitness. */
     [[nodiscard]] int parallelWorkPerItem() const override {
         return 256;
+    }
+
+    /** @brief The kernel's per-block cache of the individual's triangles (kernels/monalisa_eval_*.cu):
+     *  9 scalars per triangle in the float kernel (the three corners and the circumcircle), 6 in the
+     *  double kernel (the corners). Sized for the triangles in use rather than the most the individual
+     *  allows, more blocks fit on a multiprocessor. A kernel given less than its triangles need falls
+     *  back to the uncached path. */
+    [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {
+        constexpr std::size_t scalars_per_triangle = std::is_same_v<gimage_fp_t, float> ? 9 : 6;
+        return (dim - 3) / 10 * scalars_per_triangle * sizeof(gimage_fp_t);
     }
 };
 

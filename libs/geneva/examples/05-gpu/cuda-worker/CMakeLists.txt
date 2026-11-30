@@ -196,10 +196,11 @@ IF ( GEM_BUILD_TESTS )
 	ADD_EXECUTABLE ( GImageIndividualTests GImageIndividualTests.cpp GImageIndividual.cpp
 		GImageHelperFunctions.cpp )
 	TARGET_INCLUDE_DIRECTORIES ( GImageIndividualTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
-	# The target image the problem-class tests evaluate against, and the tuning description
+	# The target image the problem-class tests evaluate against, the tuning description and the kernel
 	TARGET_COMPILE_DEFINITIONS ( GImageIndividualTests PRIVATE
 		"GIMAGE_TEST_TARGET=\"${CMAKE_CURRENT_SOURCE_DIR}/pictures/ml-small.png\""
-		"GIMAGE_TEST_TUNING=\"${META_CONFIG}/GMetaOptimizerTuning.json\"" )
+		"GIMAGE_TEST_TUNING=\"${META_CONFIG}/GMetaOptimizerTuning.json\""
+		"GIMAGE_TEST_KERNEL=\"${CMAKE_CURRENT_SOURCE_DIR}/kernels/${GIMAGE_KERNEL_FILE}\"" )
 	IF ( GIMAGE_USE_FLOAT )
 		TARGET_COMPILE_DEFINITIONS ( GImageIndividualTests PRIVATE GIMAGE_USE_FLOAT )
 	ENDIF ()
@@ -207,10 +208,17 @@ IF ( GEM_BUILD_TESTS )
 	TARGET_LINK_LIBRARIES ( GImageIndividualTests PRIVATE
 		${GENEVA_LIBRARIES} ${Boost_LIBRARIES} PNG::PNG Catch2::Catch2WithMain
 		GMetaOptimizerProgramIndividual-obj )
-	ADD_TEST ( NAME GImageIndividualTests COMMAND GImageIndividualTests
+	ADD_TEST ( NAME GImageIndividualTests COMMAND GImageIndividualTests "~[gpu]"
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
 	SET_TESTS_PROPERTIES ( GImageIndividualTests PROPERTIES LABELS "geneva;example" )
 	GEM_TEST_SIZE ( GImageIndividualTests M )
+	# The kernel against the CPU score: registered only where this host has a CUDA device
+	IF ( GEM_CUDA_DEVICE_FOUND )
+		ADD_TEST ( NAME GImageIndividualGpuTests COMMAND GImageIndividualTests "[gpu]"
+			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
+		SET_TESTS_PROPERTIES ( GImageIndividualGpuTests PROPERTIES LABELS "geneva;example" )
+		GEM_TEST_SIZE ( GImageIndividualGpuTests S )
+	ENDIF ()
 ENDIF ()
 
 # A networked run: a server and three clients, all of them ranks of the MPI consumer (the launcher

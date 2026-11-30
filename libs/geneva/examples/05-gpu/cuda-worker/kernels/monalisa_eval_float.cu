@@ -50,14 +50,12 @@
 // are computed ONCE into SHARED memory cooperatively by the block's threads, so all pixel-threads of the
 // item read them -- this is what lets each item carry ~1000 triangles (a per-thread corner array of that
 // size would be infeasible). A general (any-geometry) fallback computes each triangle's corners inline
-// per pixel with no cache and no cap.
-
-// Maximum triangles whose corners are cached in shared memory (fast path). The cap is the example's
-// maximum triangle count (the genome's n_triangles range is [1,1000]), kept identical to the DOUBLE
-// kernel so both personalities behave the same. For FLOAT a cached corner pair costs 6 floats = 24 B,
-// so 1000 triangles need 1000*6*4 = 24000 B -- well under the 48 KB static-shared limit (the DOUBLE
-// kernel is the tighter one at 48000 B; see monalisa_eval_double.cu).
-#define MONALISA_MAXTRI 1000
+// per pixel with no cache.
+//
+// The cache is DYNAMIC shared memory (extern __shared__), sized at launch for the item's triangles
+// (9 floats per triangle, GMonaLisaGPUMarshaller::sharedMemoryPerBlock()) rather than for the most
+// triangles an individual may have, so that more blocks fit on a multiprocessor. A launch whose
+// cache is too small for the item's triangles takes the fallback, so no triangle is ever dropped.
 
 extern "C" __global__ void evaluate(
     const float *params,
@@ -82,33 +80,36 @@ extern "C" __global__ void evaluate(
     const long long nPixels = (long long)W * H;
     const int NT_full = (dim - 3) / 10;
 
-    // Fast path: one block == one item (blockDim.x == threads_per_item). Cache this item's triangle
-    // corners once into shared memory, then every pixel-thread of the block reads them.
-    if(blockDim.x == (unsigned)threads_per_item) {
+    // The bytes of dynamic shared memory this launch gave each block (the PTX special register)
+    unsigned int cache_bytes = 0;
+    asm("mov.u32 %0, %%dynamic_smem_size;" : "=r"(cache_bytes));
+    const bool cache_fits = (long long)NT_full * 9 * sizeof(float) <= (long long)cache_bytes;
+
+    // Fast path: one block == one item (blockDim.x == threads_per_item), and the cache holds the
+    // item's triangles. Cache this item's triangle corners once into shared memory, then every
+    // pixel-thread of the block reads them.
+    if(blockDim.x == (unsigned)threads_per_item && cache_fits) {
         const int item = blockIdx.x;
         if(item >= n_items) {
             return;
         }
         const int stripe = threadIdx.x;
         const float *p = params + (long long)item * dim;
-        // NT is clamped to MONALISA_MAXTRI so the shared array can never overflow. With the cap at 1000
-        // this covers the example-14 1000-triangle workload; any triangles beyond the cap are ignored.
-        int NT = NT_full;
-        if(NT > MONALISA_MAXTRI) {
-            NT = MONALISA_MAXTRI;
-        }
-        const float bgR = p[10 * NT_full + 0];
-        const float bgG = p[10 * NT_full + 1];
-        const float bgB = p[10 * NT_full + 2];
+        const int NT = NT_full;
+        const float bgR = p[10 * NT + 0];
+        const float bgG = p[10 * NT + 1];
+        const float bgB = p[10 * NT + 2];
 
-        __shared__ float s_corners[MONALISA_MAXTRI * 6];
+        extern __shared__ float s_cache[];
+        float *const s_corners = s_cache; // 6 per triangle
         // The triangle is inscribed in a circle (its three vertices lie on it), so a pixel can be inside
         // the triangle only if it is inside that circumcircle. Cache the circle (centre + radius^2, in
         // pixels) alongside the corners and use it as the per-pixel reject: it is cheaper than the
         // axis-aligned bounding box (no fminf/fmaxf, just one squared-distance test) and measured ~1.29x
         // faster than the bbox cull at 1000 triangles. The DOUBLE kernel cannot afford this extra cache
-        // (9 doubles/triangle would exceed the 48 KB shared-memory limit), so it keeps the bbox cull.
-        __shared__ float s_circle[MONALISA_MAXTRI * 3]; // cx, cy, radius^2 (pixels)
+        // (1000 triangles of 9 doubles would not fit the 48 KB of shared memory a block gets), so it
+        // keeps the bbox cull.
+        float *const s_circle = s_cache + 6 * NT; // cx, cy, radius^2 (pixels), 3 per triangle
         // Cooperatively compute the corners and the bounding circle of every triangle once. The FLOAT
         // kernel uses the fast __cosf/__sinf intrinsics (the double kernel has no such intrinsic): corners
         // are computed only once per item, not per pixel, so the reduced precision barely shifts edge
@@ -175,9 +176,9 @@ extern "C" __global__ void evaluate(
         return;
     }
 
-    // Fallback path: arbitrary launch geometry (a block may span multiple items). No corner cache and no
-    // triangle cap -- corners are recomputed inline per pixel. Slower, but correct for any geometry. Not
-    // used by the default config.
+    // Fallback path: arbitrary launch geometry (a block may span multiple items), or a cache too small
+    // for the item's triangles. No corner cache -- corners are recomputed inline per pixel. Slower, but
+    // correct for any geometry. Not used by the default config.
     const long long gid = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     const int item = (int)(gid / threads_per_item);
     const int stripe = (int)(gid % threads_per_item);
