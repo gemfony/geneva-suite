@@ -319,6 +319,18 @@ struct access {
 template <typename T>
 std::unique_ptr<typename T::gemfony_common_root_t> gem_registry_construct_reflective();
 
+/**
+ * @brief Whether @ref gem_registry_construct_reflective can default-construct @p T. False here,
+ * in the codec base, which knows no access shim; the reflection layer, which defines the seam,
+ * specializes it to whether its shim reaches @p T's default constructor (which may be private).
+ * @c register_archivable asks it so that a class without any default constructor is refused at
+ * compile time with a message of its own, instead of at link time or with the compiler's own
+ * "no matching constructor".
+ * @tparam T The concrete type registered for archives
+ */
+template <typename T>
+struct GReflectiveConstructible : std::false_type {};
+
 /******************************************************************************/
 // Type traits identifying the finite set of value shapes the codecs handle.
 

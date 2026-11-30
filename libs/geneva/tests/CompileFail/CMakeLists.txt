@@ -70,6 +70,10 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemMemberNotSerializable SOURCE P
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutClassName SOURCE ProblemWithoutClassName.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "static assertion failed[^\n]*declares a class_name of its own")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutDefaultConstructor
+	SOURCE ProblemWithoutDefaultConstructor.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "static assertion failed[^\n]*a class registered for archives needs a default constructor")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutMemberList SOURCE ProblemWithoutMemberList.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "static assertion failed[^\n]*derived_type must declare its own localMembers_\\(\\)")
