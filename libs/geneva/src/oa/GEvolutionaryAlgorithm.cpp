@@ -61,10 +61,12 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <ostream>
 #include <ranges>
 #include <span>
 #include <sstream>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -504,13 +506,45 @@ void GType::initRunState_() {
 /******************************************************************************/
 /**
  * @brief Writes the numbers of the automatic self-adaption rates into the run's configuration: under
- * SELF_ADAPT_SCALED the dimension-scaled rate with learning_rate_c, under the other modes the unscaled
- * one (GParChild). A given rate is used as written.
+ * SELF_ADAPT_SCALED the dimension-scaled rate with learning_rate_c, under SELF_ADAPT the unscaled one
+ * (GParChild); a given rate is used as written. Under ONE_FIFTH and CSA the global step width replaces
+ * the rates of the floating-point groups: the log counts the given ones it does not use, and a bi-Gauss
+ * group, which the global step width does not reach, is refused.
  *
  * @param cfg The configuration of the run
  */
 void GType::adoptAdaptionRates_(GAdaptionConfigBase &cfg) const {
-    if(settings_.step_control != stepControl::SELF_ADAPT_SCALED) {
+    const stepControl sc = settings_.step_control;
+    if(sc == stepControl::ONE_FIFTH or sc == stepControl::CSA) {
+        // One global step width replaces the per-group self-adaption of the floating-point groups
+        const AdaptionRateCounts counts = cfg.resolveAutomaticRates();
+        const std::string mode = Gem::Common::enumName(sc);
+        checkThat(
+            counts.bigauss == 0,
+            "Algorithm \"",
+            getAlgorithmMnemonic(),
+            "\": step_control ",
+            mode,
+            " steers one global step width of the Gauss groups, but the adaption configuration "
+            "has ",
+            counts.bigauss,
+            " bi-Gauss group(s), which would neither self-adapt nor follow it. Choose step_control "
+            "SELF_ADAPT or SELF_ADAPT_SCALED, or give these groups a Gauss adaptor."
+        );
+        if(counts.given_fp > 0) {
+            GEM_LOGGER
+                << "Algorithm \"" << getAlgorithmMnemonic() << "\": step_control " << mode
+                << " steers one global step width, so the sigma_sigma given on " << counts.given_fp
+                << " floating-point group(s) is not used. Leave it automatic (OA::automatic, "
+                   "\"auto\" in a file), or choose step_control SELF_ADAPT or "
+                   "SELF_ADAPT_SCALED to use it."
+                << '\n'
+                << GEM_LOGGING;
+        }
+        logAutomaticRates_({.automatic_int = counts.automatic_int}, cfg, std::nullopt, "");
+        return;
+    }
+    if(sc == stepControl::SELF_ADAPT) {
         GParChild::adoptAdaptionRates_(cfg);
         return;
     }

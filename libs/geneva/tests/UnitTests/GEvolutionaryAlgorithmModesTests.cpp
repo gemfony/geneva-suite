@@ -47,6 +47,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -58,6 +59,7 @@
 
 #include "GTestIndividual1.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExit.hpp"
@@ -81,6 +83,7 @@
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
+using Catch::Matchers::ContainsSubstring;
 using Gem::Geneva::activityMode;
 using OA::stepControl;
 
@@ -1047,4 +1050,125 @@ TEST_CASE("given and automatic rates mix in one run", "[ea][oa]") {
     CHECK(rates[2] == 0.9);
     CHECK(rates[3] == Catch::Approx(1. / std::sqrt(14.)));
     CHECK(rates[4] == 0.7);
+}
+
+namespace {
+
+/** A log target that keeps the messages containing a text */
+class KeptLines final : public Gem::Common::GBaseLogTarget {
+public:
+    explicit KeptLines(std::string text)
+      : text_(std::move(text)) { /* nothing */
+    }
+    void log(std::string const &message) const override {
+        if(message.contains(text_)) {
+            std::scoped_lock const lock(mutex_);
+            lines_.push_back(message);
+        }
+    }
+    void
+    logWithSource(std::string const &message, std::string const & /*extension*/) const override {
+        this->log(message);
+    }
+    /** @brief The messages kept so far @return Them */
+    std::vector<std::string> lines() const {
+        std::scoped_lock const lock(mutex_);
+        return lines_;
+    }
+
+private:
+    std::string text_;
+    mutable std::mutex mutex_;
+    mutable std::vector<std::string> lines_;
+};
+
+/** @brief The lines containing @p text that one iteration of @p p on RateGroups with @p cfg logs */
+std::vector<std::string> loggedLines(
+    OA::GParChild &p,
+    const std::shared_ptr<OA::GAdaptionConfigBase> &cfg,
+    std::string const &text
+) {
+    auto const log = std::make_shared<KeptLines>(text);
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExit reset([] { GEM_LOGGER.resetLogTargets(); });
+    (void)usedRates(p, cfg);
+    return log->lines();
+}
+
+} // namespace
+
+// The start of a run states the automatic rates it chose (finding 11 of the review: counts, and at
+// most one number per kind of group), and a global step control counts the given rates it does not
+// use
+TEST_CASE("the start of a run states the automatic rates and the unused given ones", "[ea][oa]") {
+    RateGroups const src;
+    auto const mixed = rateConfig(src, {0.5, OA::automatic, 0.9, OA::automatic}, OA::automatic);
+
+    SECTION("SELF_ADAPT_SCALED: one number per kind of group") {
+        auto const lines =
+            loggedLines(*eaWith(stepControl::SELF_ADAPT_SCALED), mixed, "automatic sigma_sigma");
+        REQUIRE(lines.size() == 1);
+        CHECK(
+            lines.front() ==
+            "Algorithm \"ea\": the automatic sigma_sigma is 0.4347 on 1 floating-point group(s) of "
+            "one value, 0.2673 on 1 longer group(s) and 0.2 on 1 int32 group(s) (step_control "
+            "SELF_ADAPT_SCALED: learning_rate_c 1 over 7 adapted values). A number given in the "
+            "adaption configuration is used as written.\n"
+        );
+    }
+    SECTION("sa: the unscaled rate") {
+        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const lines = loggedLines(*sa, mixed, "automatic sigma_sigma");
+        REQUIRE(lines.size() == 1);
+        CHECK(lines.front().starts_with(
+            "Algorithm \"sa\": the automatic sigma_sigma is 0.2 on 3 group(s)."
+        ));
+    }
+    SECTION("no automatic rate, no line") {
+        auto const given = rateConfig(src, {0.5, 0.5, 0.5, 0.5}, 0.5);
+        CHECK(loggedLines(*eaWith(stepControl::SELF_ADAPT_SCALED), given, "sigma_sigma").empty());
+    }
+    SECTION("CSA and ONE_FIFTH: the given rates not used are counted, once per run") {
+        for(stepControl const sc : {stepControl::CSA, stepControl::ONE_FIFTH}) {
+            auto const lines = loggedLines(*eaWith(sc), mixed, "is not used");
+            REQUIRE(lines.size() == 1);
+            CHECK_THAT(
+                lines.front(),
+                ContainsSubstring(
+                    std::string("step_control ") + std::string(Gem::Common::enumName(sc))
+                ) &&
+                    ContainsSubstring(
+                        "the sigma_sigma given on 2 floating-point group(s) is not used"
+                    )
+            );
+            // The automatic rate of the int32 group, which keeps self-adapting, is stated
+            auto const automatic_lines = loggedLines(*eaWith(sc), mixed, "automatic sigma_sigma");
+            REQUIRE(automatic_lines.size() == 1);
+            CHECK_THAT(automatic_lines.front(), ContainsSubstring("is 0.2 on 1 group(s)"));
+        }
+    }
+}
+
+// R230 F8 review finding 4: under ONE_FIFTH and CSA a bi-Gauss group neither self-adapted (its rates
+// were set to 0) nor followed the global step width (writeGlobalSigma() writes the Gauss groups
+// only): it ran with its start widths for the whole run, and nothing said so. The configuration is
+// refused at the start instead; the self-adaptive modes run it as before.
+TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
+    RateGroups const src;
+    auto const cfg = rateConfig(src, {0.5, 0.5, 0.5, 0.5}, 0.5);
+    cfg->groupDouble(3).biGauss(0.1, 0.3, 1e-3, 1., 0.1, 0.3, 1e-3, 1., 0.5, 0.3, 1e-3, 1., 1.);
+    for(stepControl const sc : {stepControl::CSA, stepControl::ONE_FIFTH}) {
+        auto ea = eaWith(sc);
+        CHECK_THROWS_WITH(
+            usedRates(*ea, cfg),
+            ContainsSubstring("1 bi-Gauss group(s)") &&
+                ContainsSubstring("would neither self-adapt nor follow it")
+        );
+    }
+    for(stepControl const sc : {stepControl::SELF_ADAPT, stepControl::SELF_ADAPT_SCALED}) {
+        auto ea = eaWith(sc);
+        auto const rates = usedRates(*ea, cfg);
+        CHECK(ea->getAdaptionConfig()->doubleGroups()[3].bigauss.sigma_sigma1 == 0.3);
+        CHECK(rates[0] == 0.5);
+    }
 }

@@ -422,7 +422,8 @@ private:
     // Step-control machinery (the addition over GEvolutionaryAlgorithm).
 
     /** @brief Resolves the automatic self-adaption rates of the run's configuration: the
-     *  dimension-scaled rate under SELF_ADAPT_SCALED, the unscaled one otherwise
+     *  dimension-scaled rate under SELF_ADAPT_SCALED, the unscaled one otherwise; under ONE_FIFTH
+     *  and CSA it logs the given rates the global step width replaces and refuses bi-Gauss groups
      *  @param cfg The configuration of the run */
     void adoptAdaptionRates_(GAdaptionConfigBase &cfg) const override;
 
