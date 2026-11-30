@@ -5,8 +5,9 @@
 // the program, the module, the kernel and the target image.
 //
 // The sub-runs search for the settings that improve the picture fastest, not for the final picture:
-// they write no images and no checkpoints and do not stop on a stall. The budget (GCUDAWorker's
-// evaluations per sub-run) and the time limits are PROVISIONAL: the calibration run sets them.
+// they write no images and no checkpoints and do not stop on a stall. The population size is fixed,
+// not searched: 768, one GPU wave at 300 triangles on an RTX 4090 (README). The budget (GCUDAWorker's
+// iterations per sub-run) and the time limits are PROVISIONAL: the calibration run sets them.
 {
     "program": "@GCUDAWORKER_DIR@/GCUDAWorker",
     "arguments": [ "--module", "@GCUDAWORKER_DIR@/@GIMAGE_MODULE_FILE@" ],
@@ -25,7 +26,7 @@
         },
         "GEvolutionaryAlgorithm.json": {
             "cp_interval": 0,
-            "max_iteration": 1000000,
+            "population": { "size": 768 },
             "n_adaption_threads": 8,
             "max_stall_iteration": 0,
             "touched_termination": { "touched_termination_active": false },
@@ -33,8 +34,7 @@
         }
     },
     // The floors (min_ad_prob, min_sigma) lie below the starts they bound, so that no candidate is
-    // refused by GImageIndividual (ad_prob >= min_ad_prob); n_children = size - n_parents stays
-    // within one GPU wave (768 candidates at 300 triangles on an RTX 4090, README).
+    // refused by GImageIndividual (ad_prob >= min_ad_prob).
     "knobs": [
         { "file": "GImageIndividual.json", "key": "ad_prob", "type": "double", "scale": "log",
           "lower": 0.0005, "upper": 0.025, "init": 0.003 },
@@ -58,15 +58,12 @@
           "scale": "log", "lower": 0.25, "upper": 4.0, "init": 1.0 },
         { "file": "GEvolutionaryAlgorithm.json", "key": "population/n_parents", "type": "int",
           "lower": 1, "upper": 8, "init": 2 },
-        { "file": "GEvolutionaryAlgorithm.json", "key": "population/size", "type": "int",
-          "lower": 72, "upper": 768, "init": 255 },
         { "file": "GEvolutionaryAlgorithm.json", "key": "amalgamation_likelihood", "type": "double",
           "lower": 0.0, "upper": 0.5, "init": 0.0 }
     ],
-    // GCUDAWorker's evaluations per sub-run: 250000 in the first meta-iteration, 1.4 times more in
-    // each further one, at most 2500000 -- from the calibration (README): a run of the start settings
-    // stops improving after about 2.5 million evaluations. In evaluations, not iterations, because the
-    // population size is a knob (README). max_iteration (fixed above) never ends a run first.
-    "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_evaluations",
-                "start": 250000, "factor": 1.4, "cap": 2500000 }
+    // GCUDAWorker's iterations per sub-run: 330 in the first meta-iteration, 1.4 times more in each
+    // further one, at most 3300 (PROVISIONAL, until a calibration at population 768). The population
+    // is fixed, so equal iterations are equal evaluations.
+    "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_iteration",
+                "start": 330, "factor": 1.4, "cap": 3300 }
 }

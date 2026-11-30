@@ -78,7 +78,7 @@ The best candidate of each iteration is rasterised and written to ./results/ as
 Meta-optimization
 -----------------
 meta-optimization/ holds a meta-optimization of this example's settings: which mutation rates, step
-widths and population sizes improve the picture fastest. It searches for fast improvement, not for
+widths and numbers of parents improve the picture fastest. It searches for fast improvement, not for
 the final picture; the settings it finds are to become the example's defaults. It uses the process
 mode of the meta-optimizer (example meta-optimizer, `GMetaOptimizer --tuneProgram`): every candidate
 setting is scored by runs of GCUDAWorker on the GPU with configuration files generated for it, the
@@ -91,8 +91,8 @@ example's build directory, and an installation into the installed example's dire
                              and the target image by absolute path (written for the build tree and for
                              the installation from GMetaOptimizerTuning.json.in); the settings fixed for
                              every run; the knobs (mutation probabilities and their floors, the step
-                             widths and their floors, learning_rate_c, n_parents, the population size,
-                             the amalgamation likelihood; probabilities and step widths searched in
+                             widths and their floors, learning_rate_c, n_parents, the amalgamation
+                             likelihood; probabilities and step widths searched in
                              decades); the budget
   GEvolutionaryAlgorithm.json  the meta level: 3 parents, 12 children, comma selection, 12
                              meta-iterations, at most 20 hours, a checkpoint after every meta-iteration
@@ -100,16 +100,12 @@ example's build directory, and an installation into the installed example's dire
 
 Every run writes no images and no checkpoints and does not end on a stall: storing the best picture
 of every iteration would produce a great deal of data and makes sense only for a real, long run. The
-triangles (300), the alpha channel (not mutated) and the start radii (random) are fixed. A run's
-budget is GCUDAWorker's number of evaluations (max_evaluations of GEvolutionaryAlgorithm.json):
-250,000 in the first meta-iteration, 1.4 times more in each further one, at most 5,000,000; every
-candidate of a meta-iteration gets the same budget. The budget counts evaluations, not iterations,
-because the population size is one of the knobs: with a budget of iterations a candidate with a
-larger population would get more evaluations, and so a better picture, for that reason alone, and
-the meta-optimization would drift towards the largest population. max_iteration is fixed at
-1,000,000, so that it never ends a run first. The population size is searched in [72, 768]: up to
-768 candidates are evaluated at once (see "What is new"), so every generation of a candidate takes
-one wave of the GPU.
+triangles (300), the alpha channel (not mutated) and the start radii (random) are fixed, and so is
+the population size: 768, the candidates evaluated at once (see "What is new"), so that every
+generation takes one wave of the GPU. A run's budget is GCUDAWorker's number of iterations
+(max_iteration of GEvolutionaryAlgorithm.json): 330 in the first meta-iteration, 1.4 times more in
+each further one, at most 3300; every candidate of a meta-iteration gets the same budget. The
+population is fixed, so equal iterations are equal evaluations.
 
 Start it in a directory of its own (the runs take place in its meta-runs/ and are removed after):
 
@@ -123,9 +119,9 @@ meanwhile.
 
 How long it takes comes from a calibration on an RTX 4090 (Release build): one evaluation costs
 about 0.15 ms whatever the population size, once the variation runs on 8 threads (the GPU kernel is
-then the limit; with the default 2 threads it was 0.2 ms). A run of the start settings improves
-quickly for about 1000 iterations and stops improving after about 2.5 million evaluations, which is
-the budget's cap. The 12 meta-iterations with 24 runs each come to about 4.5e8 evaluations, about
+then the limit; with the default 2 threads it was 0.2 ms). A run of the start settings stops
+improving after about 2.5 million evaluations, about 3300 iterations of 768 candidates, which is the
+budget's cap. The 12 meta-iterations with 24 runs each come to about 4.5e8 evaluations, about
 19 hours (the first meta-iteration about 15 minutes, the last ones about 2.5 hours each). The meta
 level ends before a meta-iteration that would no longer fit into its 20 hours. Random numbers stay on
 the CPU: drawing them on the GPU made no difference.
