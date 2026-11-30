@@ -37,18 +37,65 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GChecks.hpp"
 #include "geneva/GOptimizer.hpp"
 
-// The individual that should be optimized
+// The individuals that should be optimized: the umbrellas of the in-process and of the process mode
 #include "geneva/individuals/GMetaOptimizerIndividualT.hpp"
+#include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 // The single facility for meta-optimization: it runs the umbrella-individuals on its own orchestration
 // thread pool, while their sub-optimizations submit to the one process-wide work consumer.
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMetaOptimizationMonitor.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 
 using namespace Gem::Geneva;
+
+/**
+ * The meta level: the meta-EA, with the settings of the configured EA -- the file
+ * config/GEvolutionaryAlgorithm.json and the --ea... options --, so that a meta-run is limited and
+ * checkpointed like any EA run, and resumed with --cp_file.
+ *
+ * @return The meta-EA
+ */
+std::shared_ptr<OA::GMetaEvolutionaryAlgorithm> configuredMetaEA() {
+    std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> ea;
+    Gem::Common::checkThat(oaFactoryStore()->get("ea", ea), "No algorithm \"ea\" is registered");
+    return std::make_shared<OA::GMetaEvolutionaryAlgorithm>(
+        dynamic_cast<OA::GEvolutionaryAlgorithm const &>(*ea->provide())
+    );
+}
+
+/**
+ * The process mode (--tuneProgram): every sub-optimization is a run of the program that
+ * config/GMetaOptimizerTuning.json names, with generated configuration files
+ * (GMetaOptimizerProgramIndividual).
+ *
+ * @param go The GOptimizer of the run
+ * @return The exit code
+ */
+int optimizeProgram(GOptimizer &go) {
+    auto const factory = std::make_shared<Individuals::GMetaOptimizerProgramIndividualFactory>(
+        "./config/GMetaOptimizerProgramIndividual.json"
+    );
+    go.registerContentCreator(factory);
+    go.registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
+    {
+        auto const sample = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+        go.registerAdaptionConfig(factory->getAdaptionConfig(*sample));
+    }
+    go.registerDefaultAlgorithm(configuredMetaEA());
+
+    if(go.optimize().empty()) { // stopped before anything was evaluated: no result
+        return 0;
+    }
+    auto const best = go.getBestGlobalIndividual<Individuals::GMetaOptimizerProgramIndividual>();
+    std::cout << "Best result was " << best->raw_fitness(0) << ", with" << '\n' << best->print();
+    return 0;
+}
 
 /**
  * The optimization, on the process that submits the work.
@@ -71,11 +118,8 @@ int optimize(GOptimizer &go) {
         "./config/GMetaOptimizerIndividual.json"
     );
 
-    // Add a pluggable optimization monitor (targeted at evolutionary algorithms) and register
-    // it with GOptimizer.
-    go.registerPluggableOM(
-        std::make_shared<Individuals::GOptOptMonitorT<Individuals::GFunctionIndividual>>()
-    );
+    // Record the knobs and the result of the best candidates of every meta-iteration
+    go.registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
 
     //! [meta.example-main#1]
     // Register the GFunctionIndividualFactory with the meta-optimizer,
@@ -117,13 +161,15 @@ int optimize(GOptimizer &go) {
     // the EA-targeted monitor apply unchanged.
     // clang-format off
     //! [meta.example-main#3]
-    go.registerDefaultAlgorithm(std::make_shared<OA::GMetaEvolutionaryAlgorithm>());
+    go.registerDefaultAlgorithm(configuredMetaEA());
 
-    // Perform the actual optimization
+    // Perform the actual optimization; a run stopped before anything was evaluated has no result
+    if(go.optimize().empty()) {
+        return 0;
+    }
     auto const bestIndividual_ptr =
-        go.optimize()
-            .getBestGlobalIndividual<
-                Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>();
+        go.getBestGlobalIndividual<
+            Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>();
     //! [meta.example-main#3]
     // clang-format on
 
@@ -137,7 +183,26 @@ int optimize(GOptimizer &go) {
 /******************************************************************************/
 
 int main(int argc, char **argv) {
-    return runOptimization(argc, argv, {.produce = [&](GOptimizer &go, const auto &) {
-                               return optimize(go);
-                           }});
+    bool tune_program = false;
+    return runOptimization(
+        argc,
+        argv,
+        {.userOptions =
+             [&tune_program](Gem::Common::GParserBuilder &gpb) {
+                 gpb.registerCLParameter<bool>(
+                     "tuneProgram",
+                     tune_program,
+                     false,
+                     "Tune a finished program, which config/GMetaOptimizerTuning.json names, "
+                     "instead "
+                     "of an EA in this process",
+                     Gem::Common::GCL_IMPLICIT_ALLOWED,
+                     true
+                 );
+             },
+         .produce =
+             [&tune_program](GOptimizer &go, const auto &) {
+                 return tune_program ? optimizeProgram(go) : optimize(go);
+             }}
+    );
 }

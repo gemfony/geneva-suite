@@ -31,8 +31,9 @@
  * Tests of the GPU switch and the CPU fall-back of Hap's bulk random-number sources.
  *
  * The switch is process-wide and a GPU source, once left, is not re-entered, so each test case runs in
- * its own process: CMakeLists.txt registers one ctest entry per tag. The cases that need a GPU source
- * to start with are skipped (SKIP, exit code 4) in builds without the CUDA backend or without a device.
+ * its own process: CMakeLists.txt registers one ctest entry per tag. GPU use is off by default, so the
+ * cases that need a GPU source allow it first; they are skipped (SKIP, exit code 4) in builds without
+ * the CUDA backend or without a device.
  */
 
 #include <algorithm>
@@ -310,9 +311,24 @@ bool waitUntil(pred_type done, std::chrono::milliseconds limit) {
 
 } // namespace
 
+TEST_CASE("A process that does not choose the GPU draws on the CPU", "[cpu-by-default]") {
+    CHECK_FALSE(usesGpuRandomNumbers());
+
+    randomFactory()->setNProducerThreads(2);
+    for(std::size_t i = 0; i < 4 * GRandomFactory::getBufferSize(); i++) {
+        if(auto p = randomFactory()->getNewRandomContainer()) {
+            randomFactory()->returnUsedPackage(std::move(p));
+        }
+    }
+    requireRandomWords();
+    // No source has even chosen the GPU, so none has created a CUDA context
+    CHECK(nGpuRandomSourceStartsForTests(GpuSourceStartStage::GPU_CHOSEN) == 0);
+    CHECK(nGpuRandomSources() == 0);
+}
+
 TEST_CASE("GPU switched off before the first draw: no source uses the GPU", "[gpu-off-at-start]") {
-    setGpuRandomNumbersAllowed(false);
-    REQUIRE_FALSE(gpuRandomNumbersAllowed());
+    setUseGpuRandomNumbers(false);
+    REQUIRE_FALSE(usesGpuRandomNumbers());
 
     for(std::size_t i = 0; i < 4 * GRandomFactory::getBufferSize(); i++) {
         if(auto p = randomFactory()->getNewRandomContainer()) {
@@ -324,14 +340,16 @@ TEST_CASE("GPU switched off before the first draw: no source uses the GPU", "[gp
 }
 
 TEST_CASE("GPU switched off while sources use it: they move to the CPU", "[gpu-off-later]") {
+    setUseGpuRandomNumbers(true);
     requireGpuSource();
 
-    setGpuRandomNumbersAllowed(false);
+    setUseGpuRandomNumbers(false);
     REQUIRE(drawUntil([]() { return nGpuRandomSources() == 0; }));
     requireRandomWords();
 }
 
 TEST_CASE("A failing GPU source moves to the CPU and keeps delivering", "[gpu-failure]") {
+    setUseGpuRandomNumbers(true);
     // One producer, so that the source seen on the GPU is the only one: with more, a producer thread
     // that starts only after the simulated failure has ended may legitimately take the GPU.
     randomFactory()->setNProducerThreads(1);
@@ -342,7 +360,7 @@ TEST_CASE("A failing GPU source moves to the CPU and keeps delivering", "[gpu-fa
     simulateGpuRandomFailureForTests(false);
 
     // Failed sources stay on the CPU, even though GPU use is still allowed
-    REQUIRE(gpuRandomNumbersAllowed());
+    REQUIRE(usesGpuRandomNumbers());
     requireRandomWords();
     REQUIRE(nGpuRandomSources() == 0);
 }
@@ -376,10 +394,11 @@ TEST_CASE(
     "GPU switched off while a source creates its GPU resources: the source is counted",
     "[gpu-off-while-creating]"
 ) {
+    setUseGpuRandomNumbers(true);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
     GHeldStart start(hold, GpuSourceStartStage::CONTEXT_CREATION);
 
-    setGpuRandomNumbersAllowed(false);
+    setUseGpuRandomNumbers(false);
     // The source is about to use the GPU, so a caller waiting for the count to reach 0 must wait for it
     REQUIRE(nGpuRandomSources() == 1);
 
@@ -392,6 +411,7 @@ TEST_CASE(
     "GPU fails while a source creates its GPU resources: the source is counted",
     "[gpu-failure-while-creating]"
 ) {
+    setUseGpuRandomNumbers(true);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
     GHeldStart start(hold, GpuSourceStartStage::CONTEXT_CREATION);
 
@@ -409,10 +429,11 @@ TEST_CASE(
     "GPU switched off after a source chose it: the source starts on the CPU",
     "[gpu-off-after-choice]"
 ) {
+    setUseGpuRandomNumbers(true);
     GStartHold hold(GpuSourceStartStage::GPU_CHOSEN);
     GHeldStart start(hold, GpuSourceStartStage::GPU_CHOSEN);
 
-    setGpuRandomNumbersAllowed(false);
+    setUseGpuRandomNumbers(false);
     REQUIRE(nGpuRandomSources() == 0);
 
     hold.release();
@@ -426,6 +447,7 @@ TEST_CASE(
     "The first draw returns when every producer has finished its start",
     "[start-awaited-first-draw]"
 ) {
+    setUseGpuRandomNumbers(true);
     randomFactory()->setNProducerThreads(2);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION, 1); // the second source waits
     GReleaseAfterCheck release(hold, 1);
@@ -442,6 +464,7 @@ TEST_CASE(
     "Adding producers returns when they have finished their start",
     "[start-awaited-more-producers]"
 ) {
+    setUseGpuRandomNumbers(true);
     randomFactory()->setNProducerThreads(1);
     takeOneContainer();
     requireGpuChoice();
@@ -457,6 +480,7 @@ TEST_CASE(
 }
 
 TEST_CASE("The program ends cleanly right after its first draw", "[exit-after-first-draw]") {
+    setUseGpuRandomNumbers(true);
     // ctest gives this case 10 seconds. A producer still inside the creation of the process's first
     // CUDA resources when the program ends makes the exit hang or abort. The single source is held just
     // before that creation and let go once the first draw has returned -- with or without a number.
@@ -471,6 +495,7 @@ TEST_CASE(
     "A start that takes long is reported while the call waits for it",
     "[start-wait-warning]"
 ) {
+    setUseGpuRandomNumbers(true);
     setProducerStartWarningPeriodsForTests(
         std::chrono::milliseconds(300),
         std::chrono::milliseconds(300)
@@ -499,6 +524,7 @@ TEST_CASE(
     "The first draw waits for a held start without a time limit and then returns a container",
     "[start-wait-first-draw]"
 ) {
+    setUseGpuRandomNumbers(true);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
     std::atomic<bool> returned{false};
     std::atomic<bool> got_container{false};
@@ -529,6 +555,7 @@ TEST_CASE(
     "A draw from another thread is served while the first draw waits for a start",
     "[start-wait-others-served]"
 ) {
+    setUseGpuRandomNumbers(true);
     randomFactory()->setNProducerThreads(2);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION, 1); // the second source waits
     std::atomic<bool> first_returned{false};
@@ -572,6 +599,7 @@ TEST_CASE(
     "A source whose start throws after it has counted itself takes the count back",
     "[gpu-start-throws]"
 ) {
+    setUseGpuRandomNumbers(true);
     randomFactory()->setNProducerThreads(1);
     failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, true);
     // The only producer ends while it starts; the first draw returns when it has, with nothing, and
@@ -588,6 +616,7 @@ TEST_CASE(
 }
 
 TEST_CASE("A draw throws when no producer thread is left", "[no-producer-left]") {
+    setUseGpuRandomNumbers(true);
     // Regression: when every producer had ended with an error, a proxy waited for ever for a
     // container, silently. Now the draw throws, naming the reason and the last producer's error.
     // The test's time limit (CMake) turns a hang into a failure.

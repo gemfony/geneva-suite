@@ -31,14 +31,9 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
-#include <istream>
-#include <ostream>
-#include <utility>
 
-GEM_REGISTER_ARCHIVABLE(
-    Gem::Geneva::Individuals::GOptOptMonitorT<Gem::Geneva::Individuals::GFunctionIndividual>
-) // NOLINT
+// The umbrella is a template whose instantiations register themselves for archives (GGenomeT); this
+// file compiles the header on its own, as the object library's one source.
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/

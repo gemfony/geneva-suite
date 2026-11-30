@@ -118,6 +118,7 @@ struct GEvaluatorScript {
     std::size_t n_vars_declared = 2; ///< nVars of the setup document
     std::size_t n_vars_listed = 2;   ///< the number of entries of its vars
     std::size_t n_results = 1;       ///< n_results of the setup and result documents
+    std::string var_type = "double"; ///< the type word of each variable of the setup document
     std::string setup;               ///< --setup; standard: the setup document
     std::string evaluate;            ///< --evaluate; standard: the results 1.5, 2.5, ...
     std::string archive = "exit 0";  ///< --archive
@@ -132,7 +133,7 @@ fs::path writeEvaluator(fs::path const &dir, GEvaluatorScript const &s) {
     std::string vars;
     for(std::size_t i = 0; i < s.n_vars_listed; ++i) {
         vars += std::string(i == 0 ? "" : ",") + R"({"name":"x)" + std::to_string(i) +
-                R"(","type":"GConstrainedDoubleObject","values":[$v],)" +
+                R"(","type":")" + s.var_type + R"(","values":[$v],)" +
                 R"("lowerBoundary":-10,"upperBoundary":10,"initRandom":$r})";
     }
     std::string const setup_document =
@@ -343,6 +344,35 @@ TEST_CASE(
         auto const before = scratch.entries();
         CHECK_THROWS(Individuals::GExternalEvaluatorIndividual::archive(archive));
         CHECK(scratch.entries() == before);
+    }
+}
+
+/******************************************************************************/
+// The setup document names a variable's type "double", as the parameter document does; the name of a
+// class that no longer exists is refused with the word to write instead
+TEST_CASE(
+    "GExternalEvaluatorIndividual reads variables of type double and refuses the old type word",
+    "[geneva][individuals][external]"
+) {
+    GScratchDirectory const scratch("gem-external-type-word");
+
+    SECTION("double") {
+        auto const config =
+            writeConfig(scratch.path(), writeEvaluator(scratch.path(), GEvaluatorScript{}));
+        Individuals::GExternalEvaluatorIndividualFactory factory(config);
+        auto const ind = factory.get_as<Individuals::GExternalEvaluatorIndividual>();
+        CHECK(ind->parameterValues<double>().size() == 2);
+    }
+
+    SECTION("the old word") {
+        GEvaluatorScript s;
+        s.var_type = "GConstrainedDoubleObject";
+        auto const config = writeConfig(scratch.path(), writeEvaluator(scratch.path(), s));
+        Individuals::GExternalEvaluatorIndividualFactory factory(config);
+        CHECK_THROWS_WITH(
+            factory.get_as<Individuals::GExternalEvaluatorIndividual>(),
+            Catch::Matchers::ContainsSubstring(R"(write "double")")
+        );
     }
 }
 

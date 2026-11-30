@@ -58,8 +58,8 @@ GEM_TEST_SIZE(GLoadableIndividual S)
 # CUDA runtime unloads while the GRandomFactory's producer threads may still be refilling on the GPU; cuRAND
 # reports that as CURAND_STATUS_LAUNCH_FAILURE, which used to leak "cuRAND call failed" to stderr because the
 # cuRAND error path could not recognise shutdown on its own. This module optimizer keeps those producer
-# threads saturated until it exits -- the reproducer that reliably provokes the race -- so we run it many
-# times and fail if the noise reappears in ANY run. Registered only when the CUDA RNG backend is built -- the
+# threads saturated on the GPU (--gpu_random_numbers) until it exits -- the reproducer that reliably
+# provokes the race -- so we run it many times and fail if the noise reappears in ANY run. Registered only when the CUDA RNG backend is built -- the
 # defect cannot occur otherwise -- which is a real, configure-time-detected condition.
 IF(GEM_USE_CUDA_RNG_ENABLED)
 	ADD_TEST(

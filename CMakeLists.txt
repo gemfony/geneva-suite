@@ -444,6 +444,21 @@ endif()
 message(STATUS "Geneva GPU/CUDA: SKIPALLCUDA=${_gem_skip_summary}  CUDA-toolkit=${_gem_cuda_summary}")
 message(STATUS "  Hap-RNG(USECUDARNG=${GEM_USE_CUDA_RNG}) -> ${_gem_rng_summary}   GPU-consumer(BUILDGPUCONSUMER=${GEM_BUILD_WITH_GPU_CONSUMER}) -> ${_gem_gpu_summary}")
 
+# Whether this host has a CUDA device at configure time (nvidia-smi lists one). Tests that need a
+# device are registered only then (GEM_CUDA_DEVICE_FOUND); the condition is detected here, once.
+set(GEM_CUDA_DEVICE_FOUND OFF)
+if(_gem_cuda_available)
+    find_program(GEM_NVIDIA_SMI nvidia-smi)
+    if(GEM_NVIDIA_SMI)
+        execute_process(COMMAND ${GEM_NVIDIA_SMI} -L OUTPUT_VARIABLE _gem_devices
+            RESULT_VARIABLE _gem_rc ERROR_QUIET)
+        if(_gem_rc EQUAL 0 AND _gem_devices MATCHES "GPU [0-9]+:")
+            set(GEM_CUDA_DEVICE_FOUND ON)
+        endif()
+    endif()
+endif()
+message(STATUS "  CUDA device on this host: ${GEM_CUDA_DEVICE_FOUND}")
+
 # Detect the CXX compiler's libstdc++.so location and cache it.
 # The GCUDAWorker example uses this to link explicitly against the right
 # libstdc++.so version when the CUDA toolkit's bundled host compiler (an

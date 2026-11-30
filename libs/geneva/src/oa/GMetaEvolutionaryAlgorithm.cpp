@@ -31,13 +31,69 @@
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 // Standard headers
+#include <algorithm>
+#include <cmath>
+#include <exception>
+#include <string>
+#include <vector>
 
+#include "common/GChecks.hpp"
+#include "common/GErrorStreamer.hpp"
+#include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
+#include "common/GLogger.hpp"
+#include "common/GStopRequest.hpp"
 #include "geneva/genome/GGenome.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GMetaEvolutionaryAlgorithm) // NOLINT
 
 namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+namespace {
+/** @brief Thrown by evaluatePopulationRange_() and caught by cycleLogic_(): the iteration is dropped */
+struct GIterationInterrupted {};
+} // namespace
+
+/******************************************************************************/
+/**
+ * Ends the evaluation of an umbrella-individual whose sub-run a stop request cut short.
+ *
+ * @param umbrella The class of the umbrella-individual, for the message
+ * @throws gem_exception always
+ */
+void throwSubRunInterrupted(std::string_view umbrella) {
+    throw Gem::Common::gem_exception(
+        Gem::Common::g_error_streamer()
+        << std::string(umbrella)
+        << ": a sub-run was interrupted by a stop request, so the candidate has no result" << '\n'
+    );
+}
+
+/******************************************************************************/
+/**
+ * The budget of a meta-iteration.
+ *
+ * @param meta_iteration The meta-iteration g
+ * @return min(cap, round(start * factor^g)), at least 1
+ */
+std::uint32_t GMetaBudget::iterations(std::uint32_t meta_iteration) const {
+    double const budget = std::round(start * std::pow(factor, static_cast<double>(meta_iteration)));
+    return static_cast<std::uint32_t>(std::clamp(budget, 1., static_cast<double>(cap)));
+}
+
+/******************************************************************************/
+/**
+ * Takes over every setting of a configured evolutionary algorithm -- as the algorithm store produces
+ * it from its configuration file and the --ea... options --, so that a meta-run is configured, limited
+ * and checkpointed like any run of the EA. The EA's own load_() copies the settings of the EA and of
+ * its bases; a base's copy constructor cannot do it, as the language does not inherit it.
+ *
+ * @param settings The configured EA; its population (usually none) is taken over as well
+ */
+GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &settings) {
+    this->GEvolutionaryAlgorithm::load_(&settings);
+}
 
 /******************************************************************************/
 
@@ -46,40 +102,177 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     // Build the orchestration pool on first use (transient run state; 0 threads means the hardware
     // threads assigned to the process). It is this meta-EA's OWN pool -- separate from the process-wide work consumer the
     // umbrella-individuals' sub-optimizations submit to -- which is what keeps the two tiers deadlock-free.
+    // An umbrella may limit the evaluations at once (GMetaUmbrellaI).
     if(not orchestration_pool_) {
+        unsigned int n_threads = n_orchestration_threads_;
+        auto const *umbrella =
+            start < end ? dynamic_cast<GMetaUmbrellaI const *>(this->at(start).get()) : nullptr;
+        if(umbrella != nullptr and umbrella->maxConcurrentEvaluations() > 0) {
+            auto const cap = static_cast<unsigned int>(umbrella->maxConcurrentEvaluations());
+            n_threads = n_threads == 0 ? cap : std::min(n_threads, cap);
+        }
         orchestration_pool_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(
             "meta:orchestration",
-            n_orchestration_threads_,
+            n_threads,
             Gem::Common::Concurrency::ThreadElasticity::Elastic
         );
     }
 
     //! [meta.orchestrationpool]
     // Run each umbrella-individual's process() on the orchestration pool. process()
-    // funnels any thrown exception into the item's status (EXCEPTION_CAUGHT) rather
-    // than letting it escape the worker.
+    // records a failure in the item's status (EXCEPTION_CAUGHT) and throws; the task keeps the
+    // message in a slot of its own, so that the failures are reported once, below.
     if(start < end) {
         this->countEvaluations_(
             end - start
         ); // the umbrella evaluations; a nested run counts its own
     }
+    std::vector<std::string> failures(end > start ? end - start : 0);
     for(std::size_t i = start; i < end; ++i) {
         auto *ind = &(*this->at(i));
-        orchestration_pool_->post([ind] { ind->process(); });
+        auto *failure = &failures[i - start];
+        orchestration_pool_->post([ind, failure] {
+            try {
+                ind->process();
+            }
+            catch(std::exception const &e) {
+                *failure = e.what();
+            }
+        });
     }
     orchestration_pool_->wait();
     //! [meta.orchestrationpool]
 
     // A local evaluation never goes MISSING: every slot is PROCESSED or carries a caught error. Report
     // "complete", flagging errors so the base evaluatePopulation_ removes any failed umbrella-individual.
-    bool has_errors = false;
+    std::size_t n_failed = 0;
     for(std::size_t i = start; i < end; ++i) {
-        if(this->at(i)->has_errors()) {
-            has_errors = true;
-            break;
+        n_failed += this->at(i)->has_errors() ? 1 : 0;
+    }
+
+    // After a stop request an umbrella without a result was interrupted: the iteration is dropped,
+    // with one message for all of them
+    if(n_failed > 0 and Gem::Common::stopRequested()) {
+        GEM_LOGGER << "A stop was requested: " << n_failed << " of " << (end - start)
+                   << " candidates of meta-iteration " << this->getIteration()
+                   << " have no result, so the meta-iteration is dropped" << '\n'
+                   << GEM_LOGGING;
+        throw GIterationInterrupted{};
+    }
+    for(auto const &failure : failures) {
+        if(not failure.empty()) {
+            GEM_LOGGER << "A candidate of meta-iteration " << this->getIteration()
+                       << " failed and is discarded:" << '\n'
+                       << failure << GEM_WARNING;
         }
     }
-    return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = has_errors};
+    return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = n_failed > 0};
+}
+
+/******************************************************************************/
+/**
+ * One iteration of the EA. The population is kept before it; when the evaluation reports an
+ * interruption (evaluatePopulationRange_()), the population returns to the kept state and the
+ * iteration reports its best, so that the base loop checkpoints the state before the iteration and
+ * ends on the stop request. An interrupted first iteration leaves the unevaluated population of the
+ * start: the run records no bests of it, writes no checkpoint (its interval becomes 0) and ends; a
+ * new run starts from the beginning. The time of the iteration is kept for the look-ahead
+ * (customHalt_()).
+ *
+ * @return The best fitness of the iteration, of the restored population, or the worst case after
+ * a dropped first iteration
+ */
+std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
+    auto const started = std::chrono::steady_clock::now();
+    std::vector<std::unique_ptr<Genome::GGenome>> before;
+    before.reserve(this->size());
+    for(auto const &ind : *this) {
+        before.push_back(ind->clone());
+    }
+
+    std::tuple<double, double> best;
+    try {
+        best = GEvolutionaryAlgorithm::cycleLogic_();
+    }
+    catch(GIterationInterrupted const &) {
+        this->clear();
+        for(auto &ind : before) {
+            this->push_back(std::move(ind));
+        }
+        if(this->afterFirstIteration()) {
+            best = this->at(0)->getFitnessTuple();
+        }
+        else {
+            // Nothing is evaluated: no bests to record (updateGlobalBestsPQ_()), no checkpoint
+            GEM_LOGGER << "The first meta-iteration was interrupted by a stop request; nothing was "
+                       << "saved, and a new run starts from the beginning" << '\n'
+                       << GEM_LOGGING;
+            first_iteration_dropped_ = true;
+            this->setCheckpointInterval(0);
+            double const worst = this->at(0)->getWorstCase();
+            best = std::make_tuple(worst, worst);
+        }
+    }
+    last_iteration_ = std::chrono::steady_clock::now() - started;
+    job_time_ += last_iteration_;
+    return best;
+}
+
+/******************************************************************************/
+/**
+ * The EA's update of the global bests; a dropped first iteration has none.
+ *
+ * @param best_individuals The global bests
+ */
+void GMetaEvolutionaryAlgorithm::updateGlobalBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    if(not first_iteration_dropped_) {
+        GEvolutionaryAlgorithm::updateGlobalBestsPQ_(best_individuals);
+    }
+}
+
+/******************************************************************************/
+/**
+ * The EA's update of the iteration's bests; a dropped first iteration has none.
+ *
+ * @param best_individuals The iteration's bests
+ */
+void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    if(not first_iteration_dropped_) {
+        GEvolutionaryAlgorithm::updateIterationBestsPQ_(best_individuals);
+    }
+}
+
+/******************************************************************************/
+/**
+ * The look-ahead of max_duration: the run ends before a meta-iteration whose estimated end lies
+ * beyond it. The estimate is the time this job's meta-iterations took plus the last one's, scaled
+ * by the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the
+ * run once max_duration has passed, as for every algorithm.
+ *
+ * @return Whether the run ends
+ */
+bool GMetaEvolutionaryAlgorithm::customHalt_() const {
+    std::chrono::duration<double> const max_duration = this->getMaxTime();
+    std::uint32_t const next = this->getIteration();
+    if(max_duration.count() <= 0. or last_iteration_.count() <= 0. or next == 0 or this->empty()) {
+        return false;
+    }
+    double growth = 1.;
+    if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(this->at(0).get())) {
+        growth = umbrella->iterationCost(next) / umbrella->iterationCost(next - 1);
+    }
+    std::chrono::duration<double> const projected = job_time_ + last_iteration_ * growth;
+    if(projected <= max_duration) {
+        return false;
+    }
+    GEM_LOGGER << "The meta-iteration " << next << " would end after about " << projected.count()
+               << " s, beyond max_duration (" << max_duration.count() << " s)" << '\n'
+               << GEM_LOGGING;
+    return true;
 }
 
 /******************************************************************************/

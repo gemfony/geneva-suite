@@ -136,6 +136,25 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
       << "Empty (the default) means the individual is compiled into this binary. The --individual"
       << '\n'
       << "command-line option overrides this setting.";
+    gpb.registerFileParameter<bool>(
+        "record_best_fitness",
+        false,
+        [this](bool record) { record_best_fitness_ = record; }
+    ) << "Whether the run records the best fitness of every iteration in the stream best_fitness"
+      << '\n'
+      << "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's" << '\n'
+      << "process mode reads it";
+    gpb.registerFileParameter<bool>(
+        "gpu_random_numbers",
+        false,
+        [this](bool gpu) { gpu_random_numbers_ = gpu; }
+    ) << "Whether the random numbers of the server process come from the GPU (in a build with the"
+      << '\n'
+      << "CUDA random-number backend, where a device is present). It pays when the run draws many"
+      << '\n'
+      << "random numbers and the GPU is not busy with the evaluations. Clients always use the CPU."
+      << '\n'
+      << "The --gpu_random_numbers command-line option overrides this setting.";
 }
 
 /******************************************************************************/
@@ -223,6 +242,17 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         "checkpoint settings, threads and report interval come from this job's configuration and "
         "command line, and only the optimization monitors registered by this job observe the run"
     );
+    // The configuration file has been read: its value is the default of the option
+    gpb.registerCLParameter<bool>(
+        "gpu_random_numbers",
+        gpu_random_numbers_,
+        gpu_random_numbers_,
+        "Draw the server's random numbers on the GPU (a build with the CUDA random-number backend "
+        "and a device); clients always use the CPU. Overrides the gpu_random_numbers config-file "
+        "setting",
+        Gem::Common::GCL_IMPLICIT_ALLOWED,
+        true
+    );
     for(const auto &factory : oaFactoryStore()->values()) {
         factory->addCLOptions(gpb);
     }
@@ -230,14 +260,16 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
 
 /******************************************************************************/
 /**
- * A process that is not the submitter only evaluates and draws few random numbers: it is kept off
- * the GPU, so that many clients on one machine do not each need a CUDA context. The archive check
- * runs once per process, after every module is loaded: a type that is registered for its identity
- * but not for the archive fails here, not at the first (possibly remote) deserialization.
+ * The archive check runs once per process, after every module is loaded: a type that is registered
+ * for its identity but not for the archive fails here, not at the first (possibly remote)
+ * deserialization.
  */
 void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
-    if(role != Gem::Courtier::processRole::SUBMITTER) {
-        Gem::Hap::setGpuRandomNumbersAllowed(false);
+    // Only the submitter takes GPU random numbers when they are chosen, before its first draw. A
+    // client only evaluates and draws few random numbers; on the GPU each client would pay for a CUDA
+    // context, and many clients on one machine exhaust the device's memory.
+    if(role == Gem::Courtier::processRole::SUBMITTER && gpu_random_numbers_) {
+        Gem::Hap::setUseGpuRandomNumbers(true);
     }
     static std::once_flag archive_check;
     std::call_once(archive_check, [] {
@@ -267,8 +299,16 @@ bool GOptimizationDescription::copyBestIndividualsOnly() const {
     return copy_best_individuals_only_;
 }
 
+bool GOptimizationDescription::recordBestFitness() const {
+    return record_best_fitness_;
+}
+
 std::uint16_t GOptimizationDescription::nProducerThreads() const {
     return n_producer_threads_;
+}
+
+bool GOptimizationDescription::gpuRandomNumbers() const {
+    return gpu_random_numbers_;
 }
 
 GIndividualFactoryPtr GOptimizationDescription::loadedIndividual() const {

@@ -171,6 +171,14 @@ GProgramResult runExternalCommand(
 
 /******************************************************************************/
 /**
+ * @brief How a program that runExternalCommand() ran ended, for messages: "exited with status 1",
+ * "was ended by signal 9", "was ended: the time limit of 5 s was reached", "was ended by a stop
+ * request"
+ */
+[[nodiscard]] std::string howItEnded(GProgramResult const &run, std::chrono::seconds time_limit);
+
+/******************************************************************************/
+/**
  * @brief Returns a textual label for a given serialization mode.
  *
  * constexpr / string_view: the labels are fixed strings, so a constexpr

@@ -35,11 +35,31 @@
     },
     "individual_plugin_path": {
         "comment": [
-            "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at startup.",
+            "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at startup,",
+            "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual).",
             "Empty (the default) means the individual is compiled into this binary. The --individual",
             "command-line option overrides this setting."
         ],
         "default": "",
         "value": ""
+    },
+    "record_best_fitness": {
+        "comment": [
+            "Whether the run records the best fitness of every iteration in the stream best_fitness",
+            "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's",
+            "process mode reads it"
+        ],
+        "default": false,
+        "value": false
+    },
+    "gpu_random_numbers": {
+        "comment": [
+            "Whether the random numbers of the server process come from the GPU (in a build with the",
+            "CUDA random-number backend, where a device is present). It pays when the run draws many",
+            "random numbers and the GPU is not busy with the evaluations. Clients always use the CPU.",
+            "The --gpu_random_numbers command-line option overrides this setting."
+        ],
+        "default": false,
+        "value": false
     }
 }

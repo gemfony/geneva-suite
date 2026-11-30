@@ -109,30 +109,6 @@ static std::string runFileArgument(std::string_view option, std::string_view nam
 
 /******************************************************************************/
 /**
- * @brief How the program ended, for messages
- *
- * @param run How it ended
- * @param time_limit The time limit of the run
- * @return E.g. "exited with status 1" or "was ended by signal 9"
- */
-static std::string
-howItEnded(Gem::Common::GProgramResult const &run, std::chrono::seconds time_limit) {
-    switch(run.end) {
-    case Gem::Common::ProgramEnd::EXITED:
-        return "exited with status " + std::to_string(run.code);
-    case Gem::Common::ProgramEnd::SIGNALLED:
-        return "was ended by signal " + std::to_string(run.code);
-    case Gem::Common::ProgramEnd::TIME_LIMIT:
-        return "was ended: the time limit of " + std::to_string(time_limit.count()) +
-               " s was reached";
-    case Gem::Common::ProgramEnd::STOP_REQUEST:
-        return "was ended by a stop request";
-    }
-    return {};
-}
-
-/******************************************************************************/
-/**
  * @brief Whether the program ended by itself with status 0
  */
 static bool succeeded(Gem::Common::GProgramResult const &run) {
@@ -331,7 +307,7 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() {
         // the optimization; the flag makes the individual recognizable as invalid
         this->force_set_error(failureOf(
             "In GExternalEvaluatorIndividual::evaluate(): the external program " +
-                howItEnded(run.program, evaluation_time_limit_),
+                Gem::Common::howItEnded(run.program, evaluation_time_limit_),
             run
         ));
         return std::vector<double>(this->getNStoredResults(), this->getWorstCase());
@@ -603,7 +579,8 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
     if(auto const run = runStep(c.program_name, c.custom_options, "--init"); not succeeded(run)) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "The external program " << howItEnded(run, {}) << " in its --init step." << '\n'
+            << "The external program " << Gem::Common::howItEnded(run, {}) << " in its --init step."
+            << '\n'
             << "Command: " << run.command << '\n'
         );
     }
@@ -622,7 +599,8 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
     if(not succeeded(run.program)) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer() << failureOf(
-                "The external program " + howItEnded(run.program, {}) + " in its --setup step.",
+                "The external program " + Gem::Common::howItEnded(run.program, {}) +
+                    " in its --setup step.",
                 run
             )
         );
@@ -721,7 +699,7 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
         for(Json::value const &var : var_set_node) {
             Json::object const &var_subtree = var.as_object();
             const auto var_type = Json::value_to<std::string>(var_subtree.at("type"));
-            if("GConstrainedDoubleObject" == var_type) {
+            if("double" == var_type) {
                 const auto min_var = var_subtree.at("lowerBoundary").to_number<double>();
                 const auto max_var = var_subtree.at("upperBoundary").to_number<double>();
                 const auto init_value =
@@ -743,8 +721,9 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
             else {
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
-                    << var_type << " provided as type name." << '\n'
-                    << "Currently only GConstrainedDoubleObject is supported." << '\n'
+                    << "The setup document names the type \"" << var_type << "\" for a variable."
+                    << '\n'
+                    << "The only type is a floating-point parameter: write \"double\"." << '\n'
                 );
             }
         }
@@ -895,7 +874,7 @@ void GExternalEvaluatorIndividual::finalize(const Config &c) {
     if(auto const run = runStep(c.program_name, c.custom_options, "--finalize");
        not succeeded(run)) {
         GEM_LOGGER << "In GExternalEvaluatorIndividual::finalize(): the external program "
-                   << howItEnded(run, {}) << " in its --finalize step." << '\n'
+                   << Gem::Common::howItEnded(run, {}) << " in its --finalize step." << '\n'
                    << "Command: " << run.command << '\n'
                    << GEM_ERROR;
     }
@@ -943,7 +922,8 @@ void GExternalEvaluatorIndividual::archive(
     if(not succeeded(run.program)) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer() << failureOf(
-                "The external program " + howItEnded(run.program, {}) + " in its --archive step.",
+                "The external program " + Gem::Common::howItEnded(run.program, {}) +
+                    " in its --archive step.",
                 run
             )
         );

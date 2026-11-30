@@ -512,9 +512,10 @@ void GRandomFactory::awaitStart(GProducerStart &start) {
  * @brief The production of raw random words takes place here.
  *
  * Runs as the body of a producer std::thread: it (re)fills containers from the
- * active backend -- the SIMD engine when an AVX2/NEON backend is compiled in,
- * the GPU (cuRAND) when CUDA support is built and a device is present, else the
- * scalar CPU engine -- and submits them to the fresh buffer with a blocking
+ * active backend -- the GPU (cuRAND) when CUDA support is built, GPU use is
+ * allowed (setUseGpuRandomNumbers()) and a device is present, else the SIMD
+ * engine when an AVX2/NEON backend is compiled in, else the scalar CPU engine --
+ * and submits them to the fresh buffer with a blocking
  * push until shutdown closes the buffer. As this function is the body of a
  * std::thread, no exception may escape it (that would call std::terminate() and
  * bring the whole process down); every exception is therefore caught, logged as
@@ -569,8 +570,8 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
     };
 
     try {
-        // The fill backend picks -- once -- the fastest engine available in this
-        // build (GPU cuRAND when a device is present, else the SIMD xoshiro256++,
+        // The fill backend picks -- once -- the engine of this build (GPU cuRAND when
+        // GPU use is allowed and a device is present, else the SIMD xoshiro256++,
         // else the scalar engine) and logs the CUDA decision once for the whole
         // process. It duck-types as a bulk URBG, so containers (re)fill straight
         // from it. The engine-selection / fall-back policy lives entirely in
@@ -728,19 +729,19 @@ const GRandomFactoryLifecycleGuard g_random_factory_lifecycle_guard;
  */
 namespace {
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-constinit std::atomic<bool> g_gpu_random_allowed{true};
+constinit std::atomic<bool> g_use_gpu_random{false};
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 constinit std::atomic<std::size_t> g_n_gpu_random_sources{0};
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 constinit std::atomic<bool> g_gpu_random_failure_simulated{false};
 } // namespace
 
-void setGpuRandomNumbersAllowed(bool allowed) noexcept {
-    g_gpu_random_allowed.store(allowed);
+void setUseGpuRandomNumbers(bool use) noexcept {
+    g_use_gpu_random.store(use);
 }
 
-bool gpuRandomNumbersAllowed() noexcept {
-    return g_gpu_random_allowed.load();
+bool usesGpuRandomNumbers() noexcept {
+    return g_use_gpu_random.load();
 }
 
 std::size_t nGpuRandomSources() noexcept {

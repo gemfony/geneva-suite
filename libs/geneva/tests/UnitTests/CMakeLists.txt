@@ -59,6 +59,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GSepCmaEvolutionStrategyTests.cpp
 	GTestIndividualsTests.cpp
 	GExternalEvaluatorIndividualTests.cpp
+	GMetaOptimizerTests.cpp
 	GSelfRegistrationTests.cpp
 )
 
@@ -82,6 +83,7 @@ SET(LIBRARIES_TO_LINK
 		GDelayIndividual-obj
 		GFunctionIndividual-obj
 		GMetaOptimizerIndividualT-obj
+		GMetaOptimizerProgramIndividual-obj
 		# The test individuals (libs/geneva/tests/individuals)
 		GTestIndividual1-obj
 		GTestIndividual2-obj
@@ -190,6 +192,17 @@ FOREACH(_i RANGE ${_last_shard_index})
 	LIST(APPEND GENEVA_STANDARD_TEST_SPECS "${_shard_spec}")
 ENDFOREACH()
 
+# The cases that request a stop, each in a process of its own: a stop request cannot be cleared, so a
+# shard that ran one would stop every later case. Their tags begin with a dot, so no shard selects them.
+# An interrupted candidate is reported once, by the meta-EA, not by the pool it ran on.
+FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-program
+		meta-stop-first optimizer-stop-unevaluated)
+	ADD_TEST(NAME ${EXECUTABLENAME}-${_stop_case} COMMAND ${EXECUTABLENAME} "[.${_stop_case}]")
+	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_stop_case} PROPERTIES LABELS "geneva"
+		FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error")
+	GEM_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)
+ENDFOREACH()
+
 # The guard that keeps the sharding honest: it fails if any case is selected by no shard or by more
 # than one. Cheap -- it only lists test cases, it does not run them.
 ADD_TEST(
@@ -235,6 +248,24 @@ ADD_TEST(NAME GFailedEvaluation_ea-parent_ends
 SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva"
 		PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted")
 GEM_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
+
+#
+# Where the random numbers come from (the key gpu_random_numbers and --gpu_random_numbers), by the role
+# of the process. Hap's GPU switch is process-wide, so every case runs in a process of its own. The
+# case that needs a GPU source is registered only where hap has the CUDA backend and this host has a
+# CUDA device.
+#
+ADD_EXECUTABLE(GGpuRandomNumbersTests GGpuRandomNumbersTests.cpp)
+TARGET_LINK_LIBRARIES(GGpuRandomNumbersTests ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} Catch2::Catch2WithMain)
+SET(_gpu_random_cases option-parsed submitter-default client-stays-on-cpu)
+IF(GEM_USE_CUDA_RNG_ENABLED AND GEM_CUDA_DEVICE_FOUND)
+	LIST(APPEND _gpu_random_cases submitter-chooses-gpu)
+ENDIF()
+FOREACH(_case ${_gpu_random_cases})
+	ADD_TEST(NAME GGpuRandomNumbers_${_case} COMMAND GGpuRandomNumbersTests "[${_case}]")
+	SET_TESTS_PROPERTIES(GGpuRandomNumbers_${_case} PROPERTIES LABELS "geneva")
+	GEM_TEST_SIZE(GGpuRandomNumbers_${_case} S)
+ENDFOREACH()
 
 #
 # Two problem classes with one class_name: the program ends during its static initialization with a

@@ -1021,3 +1021,19 @@ TEST_CASE(
     CHECK_FALSE(Gem::Common::commandLineHasFlag(4, argv.data(), Gem::Common::CONFIG_EMISSION_FLAG));
     CHECK_FALSE(Gem::Common::commandLineHasFlag(1, argv.data(), "prog")); // not the program name
 }
+
+TEST_CASE("Gem::Common::howItEnded names each way a program ends", "[common][helpers]") {
+    using Gem::Common::GProgramResult;
+    using Gem::Common::howItEnded;
+    using Gem::Common::ProgramEnd;
+    CHECK(howItEnded({.end = ProgramEnd::EXITED, .code = 1}, {}) == "exited with status 1");
+    CHECK(howItEnded({.end = ProgramEnd::SIGNALLED, .code = 9}, {}) == "was ended by signal 9");
+    CHECK(
+        howItEnded({.end = ProgramEnd::TIME_LIMIT, .code = 15}, std::chrono::seconds(5)) ==
+        "was ended: the time limit of 5 s was reached"
+    );
+    CHECK(
+        howItEnded({.end = ProgramEnd::STOP_REQUEST, .code = 15}, {}) ==
+        "was ended by a stop request"
+    );
+}

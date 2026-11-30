@@ -35,7 +35,7 @@
 import json, sys
 args = dict(a.split("=", 1) if "=" in a else (a, "") for a in sys.argv[1:])
 if "--setup" in args:
-    var = lambda i: {"name": f"x{i}", "type": "GConstrainedDoubleObject", "values": [1.0],
+    var = lambda i: {"name": f"x{i}", "type": "double", "values": [1.0],
                      "lowerBoundary": -5.0, "upperBoundary": 5.0, "initRandom": True}
     doc = {"dataType": "setup_data", "run_id": "0", "n_individuals": 1,
            "individuals": [{"nVars": 2, "n_results": 1, "vars": [var(0), var(1)]}]}

@@ -60,6 +60,26 @@ ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
+# The key record_best_fitness of GOptimizer.json: off (the default) the run writes no
+# records/best_fitness.csv, as before the key existed; on it records the best fitness of every
+# iteration there. Each run takes place in a fresh directory of its own below the build directory.
+SET ( BEST_FITNESS_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/best-fitness )
+FILE ( MAKE_DIRECTORY ${BEST_FITNESS_WORKDIR} )
+FOREACH ( _record IN ITEMS false true )
+	IF ( _record )
+		SET ( _check "grep -q '^Evolutionary Algorithm,2,2,0,' records/best_fitness.csv" )
+	ELSE ()
+		SET ( _check "test ! -e records/best_fitness.csv" )
+	ENDIF ()
+	ADD_TEST ( NAME ${EXECUTABLENAME}RecordBestFitness-${_record}
+		COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cd \"$d\" && mkdir config && printf '{ \"record_best_fitness\": { \"value\": ${_record} } }\\n' > config/GOptimizer.json && \"$1\" --eaMaxIterations 3 > run.log 2>&1 && ${_check} && cd .. && rm -r \"$d\""
+			sh $<TARGET_FILE:${EXECUTABLENAME}>
+		WORKING_DIRECTORY ${BEST_FITNESS_WORKDIR} )
+	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}RecordBestFitness-${_record} PROPERTIES
+		LABELS "geneva;example" TIMEOUT 60 )
+	GEM_TEST_SIZE ( ${EXECUTABLENAME}RecordBestFitness-${_record} S )
+ENDFOREACH ()
+
 # A configuration file that cannot be applied ends the program with a clear message and the exit
 # code 1 (the fatal report GOptimizer installs, common/GFatalReport.hpp), not with an abort and a
 # core dump: a GOptimizer.json with a flat entry, in a directory of its own (the program writes

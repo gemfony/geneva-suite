@@ -72,7 +72,7 @@ def setup(setup_file, initial_values):
     for i in range(4):
         variables.append({
             "name": "coord_" + str(i),
-            "type": "GConstrainedDoubleObject",
+            "type": "double",
             "baseType": "double",
             "isLeaf": True,
             "nVals": 1,

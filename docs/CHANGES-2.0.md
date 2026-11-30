@@ -38,6 +38,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   driver library (`libcuda.so.1`) when it is first used, instead of linking it, so a program
   built with CUDA runs everywhere and uses the GPU where there is one; the CUDA toolkit's
   libraries (NVRTC, cudart, cuRAND) remain link dependencies.
+- **Random numbers come from the CPU unless the GPU is chosen** (behaviour change): the key
+  `gpu_random_numbers` of `GOptimizer.json` or `--gpu_random_numbers` moves the server's to the GPU,
+  clients stay on the CPU; in code, `Gem::Hap::setUseGpuRandomNumbers(true)` before the first draw.
 - **The source tree's libraries live under `libs/`** (`libs/<library>/{include,src,...}`),
   no longer under `projects/`. Include paths (`geneva/...`, `courtier/...`) are unchanged;
   scripts or build files that named `projects/` must follow.
@@ -195,7 +198,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
   evaluation live in a run directory of its own (next entry on the external evaluator) instead of
   files named by the individual's address, so clients that share a working directory no longer
-  write to the same files.
+  write to the same files. A variable of the setup document has the type `"double"`, as in the
+  parameter document; the old word `"GConstrainedDoubleObject"` is refused with that hint.
 - A generated **configuration reference** lives in `docs/config-reference/`. Programs can
   materialize/refresh their config files with `--update-configs` (programs without Geneva's
   launcher honor it too: `Gem::Common::finishConfigEmission()` logs the end of the pass and the
@@ -1472,9 +1476,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   parPropSpec<T> &` and its type description by value; `GParameterPropertyParser` and
   `GEvolutionaryAlgorithmPostOptimizer` take their string by value (and move it);
   `GSwarmAlgorithm::pruneVelocity()` is `const`. The constructors `GLineFitIndividual(data_points)`
-  and `GMetaOptimizerIndividualFactoryT(config_file)` are `explicit`. `GOptOptMonitorT` reads the
-  best individual through the algorithm's base class; it cast the algorithm to an evolutionary
-  algorithm, undefined behaviour when it was attached to another one. *Migration*: calls compile
+  and `GMetaOptimizerIndividualFactoryT(config_file)` are `explicit`. *Migration*: calls compile
   unchanged, except an implicit conversion to one of the two now-explicit types (write the
   constructor call).
 - **Geneva's examples are ordered by topic.** `libs/geneva/examples/` holds `01-getting-started` to
@@ -1496,6 +1498,34 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **SIGHUP and SIGUSR1 end a run cleanly** (Slurm: `--signal=USR1@<s>`): after the current
   iteration, with its final checkpoint; SIGTERM still ends it at once. The launcher installs the
   handlers in every process (`common/GStopRequest.hpp`); a program no longer registers one itself.
+  A run that a stop request ends before anything was evaluated ends regularly without a result:
+  GOptimizer copies no bests back and holds no individual (`empty()`), and says so once.
+- **A meta-run is checkpointed and resumed like any run**: `GMetaEvolutionaryAlgorithm(const
+  GEvolutionaryAlgorithm &)` takes over the settings of a configured EA, and example meta-optimizer
+  builds its meta level from `config/GEvolutionaryAlgorithm.json` and the `--ea...` options. A
+  meta-iteration that a stop request interrupts is dropped as a whole (the checkpoint holds the
+  state before it; after an interrupted first one the meta-EA writes none), and a sub-run cut
+  short is not scored. The in-process umbrella's sub-EA stops
+  as its own configuration file says; the key `iteration_threshold` of
+  `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
+  removed: the length of a sub-run is the sub-EA's `max_iteration` alone.
+- **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
+  same name; example meta-optimizer with `--tuneProgram`) runs a finished program per
+  sub-optimization with configuration files generated from a tuning description, and reads the
+  best fitness its run records (`record_best_fitness`). Its keys in
+  `GMetaOptimizerProgramIndividual.json`: `tuning_file` (the tuning description),
+  `n_runs_per_optimization` (runs per candidate), `max_concurrent_runs` (candidates at once,
+  default 1), `sub_run_start_time` and `sub_run_time_per_iteration` (a run may take the first
+  plus the second times its budget, in seconds; 0 per iteration: no limit), `run_directory`
+  (where the runs take place). A knob with `"scale": "log"` is searched as log10 of its value, each
+  decade alike. The meta-EA evaluates at most `max_concurrent_runs` umbrellas at once
+  (`GMetaUmbrellaI`), reports the candidates a stop request interrupted in one message, and with
+  `max_duration` set it does not start a meta-iteration that would end beyond it.
+- **`GMetaOptimizationMonitor` replaces `GOptOptMonitorT`** (stream "meta_optimization"): per
+  iteration it records rank, fitness and every knob of the best candidates (`setNBest()`, default
+  3) of either umbrella, and plots each over the iterations. `GOptOptMonitorT` with its eight fixed
+  columns, whose first curve was titled "Number of solver calls", is removed. `howItEnded()` in
+  `common/GCommonHelperFunctions.hpp` says how a program that `runExternalCommand()` ran ended.
 - **A malformed JSON checkpoint or archive throws `Gem::Weft::weft_exception`** naming the path
   of the value in the document and the reason (text that is no JSON, a value of the wrong type, a
   missing key, an array of the wrong length, a number out of range, a malformed floating-point or
@@ -1578,21 +1608,22 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   names: `GFitnessMonitor` "best_fitness" (it now writes its data), `GProgressPlotterT`
   "progress", `GAllSolutionFileLogger` "all_solutions", `GNAdpationsLogger` "n_adaptions",
   `GAdaptorPropertyLoggerT` "adaptor_properties", `GProcessingTimesLogger` "processing_times",
-  `GOptOptMonitorT` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
+  `GMetaOptimizationMonitor` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
+- **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
+  in every Geneva program, which then writes `records/best_fitness.csv` without code of its own.
 - **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionFileLogger`
   records. `GAllSolutionFileLogger::setFitnessOnly()` records what it did: the individual and its
   fitness values (raw or transformed, `setUseTrueFitness()`), without parameters and validity.
 - **What leaves the monitors.** The file names, their setters and the constructor arguments that
   took them (`setFileName()`, `GFitnessMonitor::setResultFileName()`, `setFileName_pth()`,
-  `setFileName_pth2()`, `setFileName_txt()`, the file name of `GOptOptMonitorT`'s constructor);
+  `setFileName_pth2()`, `setFileName_txt()`);
   the canvas of `GFitnessMonitor`, which drew nothing (`setDims()`, `getDims()`, `getXDim()`,
   `getYDim()`); the text layout of `GAllSolutionFileLogger` (`setPrintWithNameAndType()`,
   `setPrintWithCommas()`, `setShowIterationBoundaries()` -- a CSV file has a header line and
   commas); `GProcessingTimesLogger`'s two canvases (one plot now:
   `setCanvasDimensions()`). Constructors: `GAllSolutionFileLogger(boundaries)`,
-  `GAdaptorPropertyLoggerT(adaptor_name, property)`, `GProcessingTimesLogger(n_bins_x, n_bins_y)`,
-  `GOptOptMonitorT()`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
+  `GAdaptorPropertyLoggerT(adaptor_name, property)`, `GProcessingTimesLogger(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
   `DEFAULTYDIMOM` are gone. 1.99 keeps no archive compatibility: a checkpoint written before
   this change that holds such a monitor is not meant to load.
 - **Corrected on the way.** The progress plotter of a GOptimizer chain kept only the last algorithm's

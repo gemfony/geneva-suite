@@ -65,6 +65,7 @@
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMetaOptimizationMonitor.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
@@ -220,7 +221,7 @@ using monitor_types = std::tuple<
     GNAdpationsLogger,
     GAdaptorPropertyLogger<double>,
     GProcessingTimesLogger,
-    Individuals::GOptOptMonitorT<Individuals::GFunctionIndividual>>;
+    GMetaOptimizationMonitor>;
 
 /** @brief The mnemonics of the registered algorithms, sorted.
  *  @return One mnemonic per algorithm of registered_algorithm_types */

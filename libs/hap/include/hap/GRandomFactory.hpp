@@ -529,32 +529,34 @@ private:
 
 /******************************************************************************/
 /**
- * @brief Allows or forbids random-number generation on the GPU for this process.
+ * @brief Chooses or declines random-number generation on the GPU for this process.
  *
- * In a build with the CUDA random-number backend, every bulk source refills its containers on the GPU
- * when a device is present. Processes that draw few random numbers, such as the clients of a networked
- * run, gain nothing from that but each pay for a CUDA context; many of them on one GPU exhaust its
- * memory. Calling this function with @c false makes every source use the CPU engine instead. Sources
- * that already draw from the GPU switch to the CPU at their next refill. The default is @c true. In a
- * build without the CUDA backend the setting has no effect.
+ * The default is @c false: every bulk source refills its containers on the CPU. In a build with the
+ * CUDA random-number backend, calling this function with @c true lets the sources that start
+ * afterwards refill on the GPU when a device is present; each pays for a CUDA context of its own. That
+ * pays off in a process that draws many random numbers, on a GPU that is not busy with other work such
+ * as the evaluations of the same run. Call it before the first random number is drawn: a source that
+ * started on the CPU stays there. Called with @c false, it makes the sources that draw from the GPU
+ * switch to the CPU at their next refill. In a build without the CUDA backend the setting has no
+ * effect.
  *
- * @param allowed Whether GPU random-number generation is allowed
+ * @param use Whether this process draws its random numbers on the GPU (where a device is present)
  */
-void setGpuRandomNumbersAllowed(bool allowed) noexcept;
+void setUseGpuRandomNumbers(bool use) noexcept;
 
 /**
- * @brief Reports whether GPU random-number generation is allowed for this process.
+ * @brief Reports whether this process has chosen GPU random-number generation.
  *
- * @return The value last set through setGpuRandomNumbersAllowed(), @c true by default
+ * @return The value last set through setUseGpuRandomNumbers(), @c false by default
  */
-[[nodiscard]] bool gpuRandomNumbersAllowed() noexcept;
+[[nodiscard]] bool usesGpuRandomNumbers() noexcept;
 
 /**
  * @brief Reports how many bulk random-number sources currently draw from the GPU.
  *
  * A source counts from the moment it has chosen the GPU, before its CUDA resources exist, and stops
  * counting when it switches to the CPU, either because GPU use was forbidden or because a CUDA call
- * failed. Once setGpuRandomNumbersAllowed(false) has returned and this count has been seen at 0, no
+ * failed. Once setUseGpuRandomNumbers(false) has returned and this count has been seen at 0, no
  * source uses the GPU and none begins to. Always 0 in a build without the CUDA backend.
  *
  * @return The number of sources that currently use the GPU
