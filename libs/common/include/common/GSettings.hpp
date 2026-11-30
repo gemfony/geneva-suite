@@ -48,6 +48,7 @@
 #include "common/GCommonEnums.hpp" // VAR_IS_ESSENTIAL
 #include "common/GHmsDuration.hpp"
 #include "common/GParserBuilder.hpp"
+#include "weft/GArchive.hpp" // Gem::Weft::make_nvp (serializeSettings())
 
 /******************************************************************************/
 /**
@@ -58,7 +59,8 @@
  * struct before: the registration of the file parameters (registerFileSettings()), of the
  * command-line options (registerCLSettings()), the merge of the options given explicitly into a
  * struct chosen in code (mergeGivenSettings()), and reading and writing the struct's file
- * (readSettings(), writeSettings()).
+ * (readSettings(), writeSettings()), and the struct's serialization (serializeSettings(): each
+ * member under its key).
  *
  * @code
  *   struct MySettings {
@@ -345,6 +347,19 @@ public:
         }
     }
 
+    /**
+     * @brief Writes the member of @p settings to an archive, or reads it from one, under the key
+     * (see serializeSettings())
+     * @tparam archive_type The archive
+     * @tparam target_type The struct (struct_type or one derived from it)
+     * @param ar The archive
+     * @param settings The struct
+     */
+    template <typename archive_type, typename target_type>
+    void serialize(archive_type &ar, target_type &settings) const {
+        ar &Gem::Weft::make_nvp(key_.c_str(), settings.*member_);
+    }
+
 private:
     std::string key_;                      ///< The key
     value_type struct_type::*member_;      ///< The member
@@ -441,6 +456,13 @@ public:
     ) const {
         first_.merge(gpb, parsed, target, prefix);
         second_.merge(gpb, parsed, target, prefix);
+    }
+    /** @brief Serializes both members, each under its own key (see GSettingT::serialize())
+     *  @param ar The archive @param settings The struct */
+    template <typename archive_type, typename target_type>
+    void serialize(archive_type &ar, target_type &settings) const {
+        first_.serialize(ar, settings);
+        second_.serialize(ar, settings);
     }
 
 private:
@@ -821,6 +843,29 @@ void writeSettings(
     const std::string &header = ""
 ) {
     writeSettings(config_file, std::move(values), settings_type::settings(), header);
+}
+
+/******************************************************************************/
+/**
+ * @brief Serializes a settings struct through its description: each member is written to the
+ * archive, or read from it, under its key (a pair's two members each under their own). The
+ * description is the one list of the struct's members, so serializing, comparing (the struct's
+ * operator==) and reading its file cannot drift apart. A struct calls it from a one-line
+ * serialize() member:
+ *
+ * @code
+ *   template <typename archive_type>
+ *   void serialize(archive_type &ar, unsigned int) { Gem::Common::serializeSettings(ar, *this); }
+ * @endcode
+ *
+ * @param ar The archive
+ * @param settings The struct
+ */
+template <typename archive_type, DescribedSettings settings_type>
+void serializeSettings(archive_type &ar, settings_type &settings) {
+    Detail::forEachSetting(settings_type::settings(), [&ar, &settings](const auto &entry) {
+        entry.serialize(ar, settings);
+    });
 }
 
 /******************************************************************************/

@@ -49,6 +49,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GSettings.hpp"
 
 using namespace Gem::Common;
@@ -415,6 +416,7 @@ struct BaseSettings {
             setting("max_duration", &BaseSettings::max_duration, "The time limit")
         );
     }
+    bool operator==(const BaseSettings &) const = default;
 };
 struct DerivedSettings : BaseSettings {
     std::size_t population = 100;
@@ -655,4 +657,62 @@ TEST_CASE(
         CHECK(modules == std::vector<std::string>{"c"});
         CHECK(gpb.givenExplicitly("rate"));
     }
+}
+
+/******************************************************************************/
+// Serialization through the description
+
+namespace {
+
+/** A derived struct that serializes itself through its description, a pair included */
+struct Archived : BaseSettings {
+    std::string file = "none";
+    bool active = false;
+    serializationMode mode = serializationMode::GEM_BINARY;
+    std::vector<double> start{1., 2.};
+
+    static auto settings() {
+        return std::tuple_cat(
+            BaseSettings::settings(),
+            std::make_tuple(
+                settingPair(
+                    "termination",
+                    setting("file", &Archived::file, "The file"),
+                    setting("active", &Archived::active, "Whether it is used")
+                ),
+                setting("mode", &Archived::mode, "A mode"),
+                setting("start", &Archived::start, "The start values")
+            )
+        );
+    }
+    bool operator==(const Archived &) const = default;
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int) {
+        serializeSettings(ar, *this);
+    }
+};
+
+} // namespace
+
+TEST_CASE("A described struct serializes each member under its key", "[common][settings]") {
+    const Archived values{
+        {.max_iteration = 7, .max_duration = GHmsDuration{std::chrono::seconds(3605)}},
+        "stop.txt",
+        true,
+        serializationMode::GEM_JSON,
+        {0.5}
+    };
+    for(const auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+        const std::string text = archiveToString("settings", values, mode);
+        Archived read;
+        archiveFromString("settings", read, text, mode);
+        CHECK(read == values);
+        CHECK(read.max_duration.value == std::chrono::seconds(3605));
+    }
+    // The keys of the description, a pair's members by their own keys, are the archive's names
+    const std::string json = archiveToString("settings", values, serializationMode::GEM_JSON);
+    for(const char *key : {"max_iteration", "max_duration", "file", "active", "mode", "start"}) {
+        CHECK_THAT(json, ContainsSubstring(std::string("\"") + key + "\""));
+    }
+    CHECK_THAT(json, not ContainsSubstring("\"termination\""));
 }

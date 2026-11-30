@@ -45,6 +45,7 @@
 #include "common/GCommonHelperFunctions.hpp"  // duration_from_string()
 #include "common/GCommonHelperFunctionsT.hpp" // Detail::isTimeLimit()
 #include "common/GExceptions.hpp"
+#include "weft/GArchive.hpp" // Gem::Weft::make_nvp
 
 namespace Gem::Common {
 
@@ -105,6 +106,18 @@ inline std::istream &operator>>(std::istream &stream, GHmsDuration &duration) {
     }
     stream.setstate(std::ios::failbit);
     return stream;
+}
+
+/******************************************************************************/
+/**
+ * @brief Writes a GHmsDuration to an archive, or reads it from one (found by argument-dependent
+ * lookup): its time limit, which the archive holds by its count of seconds
+ * @param ar The archive
+ * @param duration The duration
+ */
+template <typename archive_type>
+void gem_archive_serialize(archive_type &ar, GHmsDuration &duration) {
+    ar &Gem::Weft::make_nvp("value", duration.value);
 }
 
 /******************************************************************************/
