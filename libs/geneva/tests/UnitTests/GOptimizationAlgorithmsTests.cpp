@@ -601,6 +601,23 @@ protected:
     }
 };
 
+/** @brief An individual whose genome has no parameters: there is nothing to optimize */
+class NoParametersOA : public Genome::GGenomeT<NoParametersOA> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "NoParametersOA";
+
+    NoParametersOA() {
+        this->setGenome(Genome::GGenomeBuilder().build());
+    }
+    NoParametersOA(const NoParametersOA &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
 /** @brief Sphere value of the best individual, also asserting the constraints held. */
 double bestSphere(const SphereOA &best) {
     auto const v = best.parameterValues<double>();
@@ -1514,6 +1531,113 @@ TEST_CASE(
     // The EA was handed more individuals than its population size, and ran to its end
     CHECK(sa->getBestGlobalIndividuals<Genome::GGenome>().size() > ea->getDefaultPopulationSize());
     CHECK(ea->getIteration() == 2);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "each algorithm of a GOptimizer chain adapts with its own copy of the registered configuration",
+    "[oa][goptimizer]"
+) {
+    // GOptimizer hands one registered adaption configuration to every algorithm of a chain. An EA
+    // installs its step control on the configuration it works with (CSA sets every sigma_sigma to
+    // 0). Regression: the EA worked on the registered object itself, so the user's object was
+    // rewritten and the SA after it ran with the EA's step control and never adapted its sigma.
+    const SphereOA src;
+    auto const registered = src.buildAdaptionConfig();
+    auto const authored = src.buildAdaptionConfig(); // the same, untouched
+    Gem::Geneva::GOptimizer go;
+    go.push_back(src.clone());
+    go.registerAdaptionConfig(registered);
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().default_population_size = 4;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iteration = 2;
+    ea->settings().report_iteration = 0;
+    ea->settings().step_control = OA::stepControl::CSA;
+    auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+    sa->settings().default_population_size = 4;
+    sa->settings().n_parents = 2;
+    sa->settings().max_iteration = 2;
+    sa->settings().report_iteration = 0;
+    go & ea & sa;
+    REQUIRE_NOTHROW(go.optimize());
+
+    // The EA ran with CSA on a configuration of its own
+    REQUIRE(ea->getAdaptionConfig());
+    CHECK(ea->getAdaptionConfig() != registered);
+    CHECK(ea->getAdaptionConfig()->getStepControl() == OA::stepControl::CSA);
+    CHECK(ea->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma == 0.);
+
+    // The user's object is as it was authored
+    CHECK(registered->getStepControl() == authored->getStepControl());
+    CHECK(
+        registered->doubleGroups()[0].gauss.sigma_sigma ==
+        authored->doubleGroups()[0].gauss.sigma_sigma
+    );
+
+    // The SA after the EA adapts with the authored sigma_sigma
+    REQUIRE(sa->getAdaptionConfig());
+    CHECK(sa->getAdaptionConfig()->getStepControl() == authored->getStepControl());
+    CHECK(
+        sa->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma ==
+        authored->doubleGroups()[0].gauss.sigma_sigma
+    );
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GOptimizer refuses an adaption configuration registered for a mnemonic no algorithm has",
+    "[oa][goptimizer]"
+) {
+    // A misspelled mnemonic ("EA" for "ea") was accepted and never used: the algorithm derived the
+    // default configuration instead. A known algorithm outside the chain stays allowed (one chosen
+    // with -a at start-up may need it).
+    using Catch::Matchers::ContainsSubstring;
+    const SphereOA src;
+    Gem::Geneva::GOptimizer go;
+    go.push_back(src.clone());
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().default_population_size = 4;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iteration = 1;
+    ea->settings().report_iteration = 0;
+    go & ea;
+
+    SECTION("a mnemonic no algorithm has") {
+        go.registerAdaptionConfig("EA", src.buildAdaptionConfig());
+        CHECK_THROWS_WITH(
+            go.optimize(),
+            ContainsSubstring("registerAdaptionConfig") && ContainsSubstring("\"EA\"") &&
+                ContainsSubstring("ea, ")
+        );
+    }
+
+    SECTION("an algorithm that is not in the chain") {
+        go.registerAdaptionConfig("sa", src.buildAdaptionConfig());
+        REQUIRE_NOTHROW(go.optimize());
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("GOptimizer refuses a problem without parameters", "[oa][goptimizer]") {
+    // A genome without parameters was optimized without a word (fitness 0, exit 0)
+    using Catch::Matchers::ContainsSubstring;
+    Gem::Geneva::GOptimizer go;
+    go.push_back(NoParametersOA().clone());
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().default_population_size = 4;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iteration = 1;
+    ea->settings().report_iteration = 0;
+    go & ea;
+    CHECK_THROWS_WITH(
+        go.optimize(),
+        ContainsSubstring("NoParametersOA") && ContainsSubstring("has no parameters") &&
+            ContainsSubstring("GGenomeBuilder")
+    );
 }
 
 /******************************************************************************/

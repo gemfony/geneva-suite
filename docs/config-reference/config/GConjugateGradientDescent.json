@@ -48,7 +48,7 @@
         "termination_file": {
             "comment": [
                 "The name of a file which, when modified after the start of an",
-                "optimization run, instructs Geneva to terminate optimitation.",
+                "optimization run, instructs Geneva to terminate optimization.",
                 "This can be used to \"touch a file\" after the start of an optimization",
                 "run, which will lead to the termination of the run after the current iteration."
             ],
@@ -57,7 +57,7 @@
         },
         "touched_termination_active": {
             "comment": [
-                "Activates (1) or de-activates (0) the \"touched termination\""
+                "Whether the \"touched termination\" is used (true / false)"
             ],
             "default": false,
             "value": false
@@ -66,8 +66,8 @@
     "individual_update_stall_counter_threshold": {
         "comment": [
             "The number of iterations without improvement after which",
-            "individuals are asked to update their internal data structures",
-            "through the actOnStalls() function. A value of 0 disables this check"
+            "an algorithm with parents and children resets the adaption state of",
+            "its parents, all but the best. A value of 0 disables this check"
         ],
         "default": 0,
         "value": 0
@@ -146,15 +146,14 @@
         "threshold": {
             "comment": [
                 "A threshold beyond which optimization is expected to stop",
-                "Note that in order to activate this threshold, you also need to",
-                "set \"hasQualityThreshold\" to 1."
+                "it is used only when threshold_active is true"
             ],
             "default": 0E0,
             "value": 0E0
         },
         "threshold_active": {
             "comment": [
-                "Activates (1) or de-activates (0) the quality threshold"
+                "Whether the quality threshold is used (true / false)"
             ],
             "default": false,
             "value": false
@@ -178,7 +177,7 @@
     },
     "emit_termination_reason": {
         "comment": [
-            "Triggers emission (1) or omission (0) of information about reasons for termination"
+            "Whether the reason for the termination is emitted (true / false)"
         ],
         "default": true,
         "value": true

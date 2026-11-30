@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -74,6 +75,17 @@ struct GenomeData {
 template <typename T>
 concept RangedParameter =
     std::same_as<T, double> || std::same_as<T, float> || std::same_as<T, std::int32_t>;
+
+/******************************************************************************/
+/**
+ * The type of the count of an add call: an integer, but not a bool or a character type, which are
+ * integers too -- addDoubles(true, ...) would add one parameter, addDoubles('a', ...) 97.
+ */
+template <typename T>
+concept ParameterCount =
+    std::integral<T> && !std::same_as<T, bool> && !std::same_as<T, char> &&
+    !std::same_as<T, signed char> && !std::same_as<T, unsigned char> && !std::same_as<T, wchar_t> &&
+    !std::same_as<T, char8_t> && !std::same_as<T, char16_t> && !std::same_as<T, char32_t>;
 
 /******************************************************************************/
 /**
@@ -208,7 +220,7 @@ public:
     /**
      * @brief Sets one start value per parameter of this handle, in the order of the parameters.
      * @param starts The start values; as many as the handle has parameters, or the call throws. For a
-     * bounded double or float parameter a value outside its range is refused when the genome is set.
+     * bounded parameter a value outside its range is refused when the genome is set.
      * @return *this, for fluent chaining.
      */
     ParamHandle &init(const std::vector<T> &starts) {
@@ -387,13 +399,13 @@ public:
 
     /**
      * @brief Adds n double parameters that share one adaption group.
-     * @param n The number of parameters, at least 1. An integer: a floating-point number does not compile,
+     * @param n The number of parameters, at least 1. An integer (not a bool or a character): a floating-point number does not compile,
      * so a start value cannot be taken for a count.
      * @param spec `Genome::Bounds{lower, upper}` for parameters in [lower, upper), or
      * `Genome::Unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are doubles.
      * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
      */
-    ParamHandle<double> addDoubles(std::integral auto n, const ParameterSpec<double> auto &spec) {
+    ParamHandle<double> addDoubles(ParameterCount auto n, const ParameterSpec<double> auto &spec) {
         return this->add<double>(n, spec);
     }
     /**
@@ -414,7 +426,7 @@ public:
      * (`Genome::Bounds{-5.f, 5.f}`).
      * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
      */
-    ParamHandle<float> addFloats(std::integral auto n, const ParameterSpec<float> auto &spec) {
+    ParamHandle<float> addFloats(ParameterCount auto n, const ParameterSpec<float> auto &spec) {
         return this->add<float>(n, spec);
     }
     /**
@@ -436,7 +448,7 @@ public:
      * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
      */
     ParamHandle<std::int32_t>
-    addInt32s(std::integral auto n, const ParameterSpec<std::int32_t> auto &spec) {
+    addInt32s(ParameterCount auto n, const ParameterSpec<std::int32_t> auto &spec) {
         return this->add<std::int32_t>(n, spec);
     }
     /**
@@ -454,7 +466,7 @@ public:
      * @param n The number of parameters, at least 1 (an integer, as for addDoubles()).
      * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
      */
-    ParamHandle<bool> addBools(std::integral auto n) {
+    ParamHandle<bool> addBools(ParameterCount auto n) {
         return this->add<bool>(n, false, true, /*fold=*/false);
     }
     /**
@@ -502,7 +514,7 @@ private:
      * @return A handle to the new group.
      */
     template <typename T>
-    ParamHandle<T> add(std::integral auto n, const Bounds<T> &spec) {
+    ParamHandle<T> add(ParameterCount auto n, const Bounds<T> &spec) {
         return this->add<T>(n, spec.lower, spec.upper, /*fold=*/true);
     }
 
@@ -510,11 +522,21 @@ private:
      * @brief The one template under the add calls: n parameters of type T without bounds in one group.
      * @tparam T The type of the parameters (double, float or std::int32_t).
      * @param n The number of parameters, at least 1.
-     * @param spec The range of the random start of the parameters.
+     * @param spec The range of the random start of the parameters; a width of 0 throws.
      * @return A handle to the new group.
      */
     template <typename T>
-    ParamHandle<T> add(std::integral auto n, const Unbounded<T> &spec) {
+    ParamHandle<T> add(ParameterCount auto n, const Unbounded<T> &spec) {
+        Gem::Common::checkThat(
+            not(spec.init_range[0] == spec.init_range[1]),
+            "GGenomeBuilder: the range {",
+            spec.init_range[0],
+            ", ",
+            spec.init_range[1],
+            "} of the random start of Genome::Unbounded has the width 0. The step of an adaptor is "
+            "a fraction of this width, so the parameters would never move; give a range of "
+            "non-zero width (Genome::Bounds{v, v} fixes a parameter at v)"
+        );
         return this->add<T>(n, spec.init_range[0], spec.init_range[1], /*fold=*/false);
     }
 
@@ -523,13 +545,14 @@ private:
      * extending its per-value arrays; every parameter starts at `lower`.
      * @tparam T The type of the parameters (double, float, std::int32_t or bool).
      * @param n The number of parameters; 0 or a negative number throws.
-     * @param lower The lower end of the range; a range with lower > upper throws.
+     * @param lower The lower end of the range; a range with lower > upper throws, and so does a
+     * floating-point range whose ends or width are not finite.
      * @param upper The upper end of the range.
      * @param fold Whether the parameters fold into the range (bounded) or roam freely (unbounded).
      * @return A handle to the new group.
      */
     template <typename T>
-    ParamHandle<T> add(std::integral auto n, T lower, T upper, bool fold) {
+    ParamHandle<T> add(ParameterCount auto n, T lower, T upper, bool fold) {
         Gem::Common::checkThat(
             n > 0,
             "GGenomeBuilder: an add call was asked for ",
@@ -544,6 +567,18 @@ private:
             upper,
             "] of an add call is inverted (the lower end comes first)"
         );
+        if constexpr(std::floating_point<T>) {
+            Gem::Common::checkThat(
+                std::isfinite(lower) and std::isfinite(upper) and std::isfinite(upper - lower),
+                "GGenomeBuilder: the range [",
+                lower,
+                ", ",
+                upper,
+                "] of an add call is not finite, or its width is not. For parameters that may take "
+                "any value write Genome::Unbounded{.init_range = {lo, hi}}, with a finite range "
+                "{lo, hi} of the random start"
+            );
+        }
         // The channel of T and its start values: the member of each row that has the type asked for
         auto &ch =
             std::get<ChannelLayout<T> &>(std::tie(layout_.d, layout_.f, layout_.i, layout_.b));

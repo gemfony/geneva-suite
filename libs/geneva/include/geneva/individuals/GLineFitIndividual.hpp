@@ -115,8 +115,8 @@ public:
     std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase> getAdaptionConfig() const;
 
     //---------------------------------------------------------------------------
-    // GIndividualFactory<GLineFitIndividual> hooks. These make GLineFitIndividual a Tier-2
-    // (config-driven) flat individual, hence packageable as a runtime-loadable module: the generic factory
+    // GIndividualFactory<GLineFitIndividual> hooks. These make GLineFitIndividual a
+    // config-driven flat individual, hence packageable as a runtime-loadable module: the generic factory
     // default-constructs the individual, installs the genome from buildGenome(), and hands the parsed Config
     // to applyConfig(), which opens the config-named data file at runtime and loads the (x,y) points. A
     // streaming individual would instead keep a file handle here and read lazily in evaluate(); the

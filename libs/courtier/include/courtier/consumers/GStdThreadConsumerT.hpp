@@ -112,7 +112,13 @@ protected:
         // status (EXCEPTION_CAUGHT), which blocking_for_each swallows so it never escapes the worker.
         pool_.blocking_for_each(items, [](item_ptr &it) {
             if(it && it->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS) {
-                it->process();
+                try {
+                    it->process();
+                }
+                // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure and its message;
+                // processBatch() reports equal messages of a batch once, with their count
+                catch(const Gem::Courtier::g_processing_exception &) {
+                }
             }
         });
     }

@@ -7,8 +7,9 @@ order to adapt it to your needs, it is recommended to start from the
 GStarterIndividual-code in this directory.
 
 Note that the quickstart is not the shortest possible introduction to
-Geneva. If you are entirely new to it, work through the numbered
-examples in ../examples/ first and read the manual.
+Geneva. If you are entirely new to it, work through the examples in
+../examples/ first (ordered by topic, starting with
+01-getting-started/quickstart) and read the manual.
 
 The quickstart is in contrast targeted at situations, where already
 serious optimization problems should be tackled. It therefore contains
@@ -20,7 +21,7 @@ your individuals and/or Geneva).
 Standalone build (the canonical downstream template)
 --------------------------------------------------------------------
 
-Unlike the numbered examples, the quickstart is NOT built by the
+Unlike the examples, the quickstart is NOT built by the
 in-tree Geneva build. It ships with the sources as the canonical
 template that demonstrates how an external project consumes an
 *installed* Geneva via find_package(Geneva) and links the

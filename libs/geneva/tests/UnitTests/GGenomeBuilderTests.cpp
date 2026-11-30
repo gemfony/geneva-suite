@@ -33,6 +33,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 #include <vector>
 
@@ -412,6 +413,41 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         CHECK_NOTHROW(b.addDouble(Genome::Bounds{4., 4.})); // equal: a fixed parameter
     }
 
+    SECTION("a range of the random start of width 0 for parameters without bounds") {
+        // The step of an adaptor is a fraction of the width: the parameters would never move
+        CHECK_THROWS_WITH(
+            b.addDoubles(2, Genome::Unbounded{.init_range = {3., 3.}}),
+            ContainsSubstring("width 0")
+        );
+        CHECK_THROWS_WITH(
+            b.addInt32(Genome::Unbounded{.init_range = {5, 5}}),
+            ContainsSubstring("width 0")
+        );
+        CHECK(b.build().layout->d.groups.empty()); // nothing was added
+        CHECK(b.build().layout->i.groups.empty());
+    }
+
+    SECTION("a floating-point range that is not finite, or whose width is not") {
+        // The widest bounds of a user who means "any value": upper - lower overflows, and the
+        // parameters became NaN. The message names the way to say "no bounds".
+        constexpr double max = std::numeric_limits<double>::max();
+        constexpr double inf = std::numeric_limits<double>::infinity();
+        constexpr float nan = std::numeric_limits<float>::quiet_NaN();
+        auto const names_unbounded = ContainsSubstring("Genome::Unbounded{.init_range = {lo, hi}}");
+        CHECK_THROWS_WITH(b.addDoubles(2, Genome::Bounds{-max, max}), names_unbounded);
+        CHECK_THROWS_WITH(b.addDouble(Genome::Bounds{-inf, inf}), names_unbounded);
+        CHECK_THROWS_WITH(b.addDouble(Genome::Bounds{0., inf}), names_unbounded);
+        CHECK_THROWS_WITH(b.addFloats(2, Genome::Bounds{nan, 1.f}), names_unbounded);
+        CHECK_THROWS_WITH(b.addFloat(Genome::Bounds{-1.f, nan}), names_unbounded);
+        CHECK_THROWS_WITH(
+            b.addDouble(Genome::Unbounded{.init_range = {-inf, 0.}}),
+            names_unbounded
+        );
+        CHECK(b.build().layout->d.groups.empty()); // nothing was added
+        CHECK(b.build().layout->f.groups.empty());
+        CHECK_NOTHROW(b.addDouble(Genome::Bounds{-max / 2., max / 2.})); // wide, but finite
+    }
+
     SECTION("a start vector of another size") {
         auto handle = b.addDoubles(3, Genome::Bounds{-5., 5.});
         CHECK_THROWS_WITH(
@@ -428,6 +464,24 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
     SECTION("a start value outside the bounds, when the genome is set") {
         b.addDoubles(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0., 1.5});
         CHECK_THROWS_AS(GBuilderFormsIndividual(b.build()), Gem::Common::gem_exception);
+    }
+
+    SECTION("a bounded int32 start value outside the bounds, when the genome is set") {
+        // Refused as a double is; it was folded silently into the range (20 in [0, 9] read 0)
+        b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{3, 20});
+        CHECK_THROWS_WITH(
+            GBuilderFormsIndividual(b.build()),
+            ContainsSubstring(
+                "External value 20 is outside the range [0, 9] of bounded parameter 1"
+            )
+        );
+    }
+
+    SECTION("the bounds of an int32 parameter are values it may start at") {
+        b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{0, 9});
+        b.addInt32(Genome::Unbounded{.init_range = {0, 9}}).init(20); // no bounds: any start
+        const GBuilderFormsIndividual ind(b.build());
+        CHECK(ind.parameterValues<std::int32_t>() == std::vector<std::int32_t>{0, 9, 20});
     }
 }
 
@@ -466,6 +520,17 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms does not compile", "[flat][
     STATIC_REQUIRE_FALSE(CallsAddDoubles<double, Genome::Bounds<double>>);
     STATIC_REQUIRE_FALSE(CallsAddInt32s<float, Genome::Bounds<std::int32_t>>);
     STATIC_REQUIRE_FALSE(CallsAddBools<double>);
+
+    // A bool or a character is no count: addDoubles(true, ...) added one parameter, 'a' 97
+    STATIC_REQUIRE(CallsAddDoubles<std::size_t, Genome::Bounds<double>>);
+    STATIC_REQUIRE(CallsAddDoubles<long, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<bool, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<char, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddFloats<unsigned char, Genome::Bounds<float>>);
+    STATIC_REQUIRE_FALSE(CallsAddInt32s<char8_t, Genome::Bounds<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<bool>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<wchar_t>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<char32_t>);
 
     // Numbers without the name that says what they are: the shape that could be misread
     STATIC_REQUIRE_FALSE(CallsAddDoubles<int, double, double>);

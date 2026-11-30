@@ -83,10 +83,7 @@ int optimizeProgram(GOptimizer &go) {
     );
     go.registerContentCreator(factory);
     go.registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
-    {
-        auto const sample = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
-        go.registerAdaptionConfig(factory->getAdaptionConfig(*sample));
-    }
+    // The adaption configuration of the problem comes from the content creator
     go.registerDefaultAlgorithm(configuredMetaEA());
 
     if(go.optimize().empty()) { // stopped before anything was evaluated: no result

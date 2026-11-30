@@ -86,7 +86,8 @@ void GGenome::setGenome(GenomeData const &g) {
     check_bounds(layout_->f, "float");
 
     // The builder's floating-point start values are EXTERNAL; convert each to the normalized internal
-    // store (range-validated). The int / bool channels are not normalized and are stored as-is.
+    // store (range-validated). The int / bool channels are not normalized and are stored as-is; a
+    // bounded int32 start value is refused outside [lower, upper], as a double one is.
     dv_.resize(g.dv.size());
     for(std::size_t k = 0; k < g.dv.size(); ++k) {
         dv_[k] =
@@ -96,6 +97,16 @@ void GGenome::setGenome(GenomeData const &g) {
     for(std::size_t k = 0; k < g.fv.size(); ++k) {
         fv_[k] =
             externalToInternalChecked<float>(layout_->f, g.fv[k], k, /*allow_upper_bound=*/true);
+    }
+    for(std::size_t k = 0; k < g.iv.size(); ++k) {
+        const auto &ch = layout_->i;
+        if(ch.fold[k] and (g.iv[k] < ch.lower[k] or g.iv[k] > ch.upper[k])) {
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "External value " << g.iv[k] << " is outside the range [" << ch.lower[k] << ", "
+                << ch.upper[k] << "] of bounded parameter " << k << '\n'
+            );
+        }
     }
     iv_ = g.iv;
     bv_ = g.bv;

@@ -716,7 +716,8 @@ void GParChild::initRunState_() {
 /**
  * @brief Stores the externally-supplied OA-owned adaption configuration. adjustPopulation_() adopts it
  * -- after checking that it fits the population's genome and gives every active group an adaptor --
- * as the algorithm's run config; without a config provided, adjustPopulation_() derives the default
+ * by copying it into the algorithm's run config, so the given object is never changed by a run and
+ * can be given to several algorithms; without a config provided, adjustPopulation_() derives the default
  * from the genome (defaultAdaptionConfig()) and logs that it does. Passing a null pointer clears it.
  *
  * @param config The OA-owned adaption configuration to store (shared ownership; a null pointer clears it)
@@ -799,7 +800,11 @@ void GParChild::adjustPopulation_() {
         if(provided_adaption_config_) {
             provided_adaption_config_->checkConsistency(genome);
             provided_adaption_config_->checkActiveGroupsHaveAdaptors(getAlgorithmMnemonic());
-            adaption_config_ = provided_adaption_config_;
+            // A copy: the algorithm rewrites its configuration (the EA's step control), and the
+            // given object is the user's and may be given to the next algorithm of a chain too. The
+            // copy is of the base on purpose: the class has no virtual function besides its
+            // destructor, so an algorithm reads nothing a derived class could add.
+            adaption_config_ = std::make_shared<GAdaptionConfigBase>(*provided_adaption_config_);
         }
         else {
             const AdaptionDefaults numbers{};

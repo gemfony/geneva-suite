@@ -38,11 +38,13 @@
 
 // Geneva header files go here
 #include "geneva/GOptimizer.hpp"
+#include "geneva/oa/GAdaption.hpp" // defaultAdaptionConfig()
 
 // The individual that should be optimized
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
 using namespace Gem::Geneva;
+namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 // The short form of a main(): Geneva's runOptimization() hands Geneva's description to courtier's
 // launcher, which owns the command line, the consumer and the role of this process; the lambda runs
@@ -61,14 +63,15 @@ int main(int argc, char **argv) {
         // Add a content creator so GOptimizer can generate its own individuals, if necessary
         go.registerContentCreator(gfi_ptr);
 
-        // The genome carries only structure; the configured adaptor lives on an OA-owned config
-        // the factory authors. GOptimizer would take it from the content creator by itself; it is
-        // registered here to show where a configuration of the program's own goes -- one call for
-        // every adapting algorithm (EA / SA), or registerAdaptionConfig("ea", cfg) for one of them.
+        // The genome carries only structure; how the algorithms change it is an OA-owned adaption
+        // configuration. GOptimizer takes the problem's own from the content creator by itself. A
+        // program that wants another registers it -- here one derived from the genome with a start
+        // sigma of 10% of each range -- with one call for every adapting algorithm (EA / SA), or
+        // with registerAdaptionConfig("ea", cfg) for one of them.
         {
             //! [adaptors-goptimizer-register]
             auto const sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
-            go.registerAdaptionConfig(gfi_ptr->getAdaptionConfig(*sample));
+            go.registerAdaptionConfig(OA::defaultAdaptionConfig(*sample, {.sigma = 0.1}));
             //! [adaptors-goptimizer-register]
         }
 

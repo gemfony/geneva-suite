@@ -33,6 +33,7 @@
 //! [weft-register-archivable#1]
 
 #include "common/GChecks.hpp"
+#include "common/GCommonEnums.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -83,10 +84,51 @@ using GType = GEvolutionaryAlgorithm;
 
 /******************************************************************************/
 /**
- * @brief Refuses settings that do not fit: those of GParChild (this struct adds no checks)
+ * @brief Refuses a population that the sorting scheme cannot select from: no parent, or too few
+ * children for the parents. check() applies it to the setting, a run to the population it holds.
+ *
+ * @param s The settings (number of parents, sorting scheme)
+ * @param pop_size The size of the population
+ */
+static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::size_t pop_size) {
+    checkThat(
+        s.n_parents > 0,
+        "GEvolutionaryAlgorithm: n_parents = 0 (key population.n_parents); the population needs at "
+        "least one parent"
+    );
+    const bool comma = s.sorting_mode == sortingMode::MUCOMMANU_SINGLEEVAL ||
+                       s.sorting_mode == sortingMode::MUNU1PRETAIN_SINGLEEVAL ||
+                       s.sorting_mode == sortingMode::MUCOMMANU_PARETO;
+    checkThat(
+        not comma or pop_size >= 2 * s.n_parents,
+        "GEvolutionaryAlgorithm: the population size ",
+        pop_size,
+        " (key population.size) is below 2 * n_parents = ",
+        2 * s.n_parents,
+        " (key population.n_parents), which sorting_method ",
+        Gem::Common::enumName(s.sorting_mode),
+        " needs"
+    );
+    checkThat(
+        comma or pop_size > s.n_parents,
+        "GEvolutionaryAlgorithm: the population size ",
+        pop_size,
+        " (key population.size) is not above n_parents = ",
+        s.n_parents,
+        " (key population.n_parents), which sorting_method ",
+        Gem::Common::enumName(s.sorting_mode),
+        " needs"
+    );
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses settings that do not fit: those of GParChild, and a population size the sorting
+ * scheme cannot select from
  */
 void GEvolutionaryAlgorithmSettings::check() const {
     GParChildSettings::check();
+    checkPopulationFits(*this, default_population_size);
 }
 
 /******************************************************************************/
@@ -305,26 +347,8 @@ void GType::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
 /******************************************************************************/
 
 void GType::populationSanityChecks_() const {
-    if(settings_.n_parents == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Number of parents is set to 0"
-        );
-    }
-
-    std::size_t const pop_size = this->getPopulationSize();
-    if(((settings_.sorting_mode == sortingMode::MUCOMMANU_SINGLEEVAL ||
-         settings_.sorting_mode == sortingMode::MUNU1PRETAIN_SINGLEEVAL ||
-         settings_.sorting_mode == sortingMode::MUCOMMANU_PARETO) &&
-        (pop_size < 2 * settings_.n_parents)) ||
-       ((settings_.sorting_mode == sortingMode::MUPLUSNU_SINGLEEVAL ||
-         settings_.sorting_mode == sortingMode::MUPLUSNU_PARETO) &&
-        pop_size <= settings_.n_parents)) {
-        std::ostringstream error;
-        error << "In GEvolutionaryAlgorithm::populationSanityChecks() :" << '\n'
-              << "Requested size of population is too small :" << pop_size << " "
-              << settings_.n_parents << '\n';
-        throw Gem::Common::gem_exception(Gem::Common::g_error_streamer() << error.str());
-    }
+    // The population the run holds (check() applied the rule to the setting)
+    checkPopulationFits(settings_, this->getPopulationSize());
 }
 
 /******************************************************************************/

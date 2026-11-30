@@ -35,7 +35,7 @@
  * gem_module_manifest(), whose symbol name must be unique per process. GFunctionIndividual registers
  * itself for archives (GGenomeT); the three demo constraints are registered in GFunctionIndividual.cpp,
  * compiled into both the module and any compile-in consumer.
- * GFunctionIndividual is the canonical Tier-2 (config-driven) demo individual: the manifest hands back the
+ * GFunctionIndividual is the canonical config-driven demo individual: the manifest hands back the
  * standard flat-individual factory on it.
  */
 

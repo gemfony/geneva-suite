@@ -67,4 +67,44 @@ IF ( GEM_BUILD_TESTS )
 		LABELS "geneva;apps" TIMEOUT 120
 		PASS_REGULAR_EXPRESSION "Geneva ships no individual module of that name" )
 	GEM_TEST_SIZE ( GenevaOptimizeUnknownModule S )
+
+	# A problem without double parameters: the program prints the parameters it has and ends with 0
+	GENEVA_ADD_INDIVIDUAL_MODULE ( GInt32OnlyModule GInt32OnlyModule.cpp )
+	ADD_TEST ( NAME GenevaOptimizeInt32OnlyProblem
+		COMMAND ${CMAKE_COMMAND}
+			-DPROGRAM=$<TARGET_FILE:geneva-optimize>
+			-DMODULE=$<TARGET_FILE:GInt32OnlyModule>
+			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/int32-only-run
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/RunInt32OnlyProblem.cmake )
+	SET_TESTS_PROPERTIES ( GenevaOptimizeInt32OnlyProblem PROPERTIES
+		LABELS "geneva;apps" TIMEOUT 120 )
+	GEM_TEST_SIZE ( GenevaOptimizeInt32OnlyProblem S )
+
+	# --update-configs without a problem writes the files of the program (those of the algorithms
+	# among them) and ends with 0, without an error text
+	ADD_TEST ( NAME GenevaOptimizeUpdateConfigsWithoutProblem
+		COMMAND ${CMAKE_COMMAND}
+			-DPROGRAM=$<TARGET_FILE:geneva-optimize>
+			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/update-configs-run
+			-DARGS=--update-configs
+			"-DEXPECT_FILES=config/GOptimizer.json;config/GEvolutionaryAlgorithm.json;config/GSimulatedAnnealing.json"
+			"-DFORBIDDEN_TEXTS=No optimization problem;Error"
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/RunInEmptyDirectory.cmake )
+	SET_TESTS_PROPERTIES ( GenevaOptimizeUpdateConfigsWithoutProblem PROPERTIES
+		LABELS "geneva;apps" TIMEOUT 120 )
+	GEM_TEST_SIZE ( GenevaOptimizeUpdateConfigsWithoutProblem S )
+
+	# --help and --showAll print the help text and write nothing into the run directory
+	FOREACH ( _help_option help showAll )
+		ADD_TEST ( NAME GenevaOptimize-${_help_option}-WritesNothing
+			COMMAND ${CMAKE_COMMAND}
+				-DPROGRAM=$<TARGET_FILE:geneva-optimize>
+				-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/${_help_option}-run
+				-DARGS=--${_help_option}
+				-DABSENT_FILES=config
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/RunInEmptyDirectory.cmake )
+		SET_TESTS_PROPERTIES ( GenevaOptimize-${_help_option}-WritesNothing PROPERTIES
+			LABELS "geneva;apps" TIMEOUT 120 )
+		GEM_TEST_SIZE ( GenevaOptimize-${_help_option}-WritesNothing S )
+	ENDFOREACH ()
 ENDIF ()

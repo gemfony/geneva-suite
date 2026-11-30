@@ -53,6 +53,7 @@
 #include <vector>
 
 // Boost header files go here
+#include <boost/json/object.hpp>
 
 // Geneva header files go here
 #include "common/GCommandLineParser.hpp"
@@ -668,7 +669,14 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
         "this list."
     );
     description.addConfiguration(gpb_);
-    gpb_.parseConfigFile(config_file_);
+    // --help and --showAll write no file into the run directory: without the file, the defaults
+    // are applied, which are the values a new file would hold
+    if(helpRequested() and not gpb_.configFileExists(config_file_)) {
+        gpb_.loadFromDocument(boost::json::object{}, config_file_);
+    }
+    else {
+        gpb_.parseConfigFile(config_file_);
+    }
 
     // Step 3: the options that decide which modules are loaded
     gpb_.registerCLParameter<std::string>(

@@ -46,6 +46,9 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BoundsForBool SOURCE BoundsForBool.cp
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BoundsOfAnotherType SOURCE BoundsOfAnotherType.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "ParameterSpec<Gem::Geneva::Genome::Bounds<double>, float>' evaluated to false|satisfaction of [^\n]*ParameterSpec<auto:[0-9]+, float>[^\n]*= Gem::Geneva::Genome::Bounds<double>")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsBool SOURCE CountIsBool.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "does not satisfy 'ParameterCount'|satisfaction of [^\n]*ParameterCount")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsFloatingPoint SOURCE CountIsFloatingPoint.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "does not satisfy 'integral'|is_integral_v<_Tp> \\[with _Tp = double\\]")
@@ -76,4 +79,4 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutDefaultConstructor
 	EXPECT "static assertion failed[^\n]*a class registered for archives needs a default constructor")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutMemberList SOURCE ProblemWithoutMemberList.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
-	EXPECT "static assertion failed[^\n]*derived_type must declare its own localMembers_\\(\\)")
+	EXPECT "static assertion failed[^\n]*using genome_only = void; if the genome is all its state")

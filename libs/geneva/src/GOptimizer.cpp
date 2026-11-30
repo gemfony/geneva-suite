@@ -448,6 +448,7 @@ GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
                                             : cl_algorithm_mnemonics_
         );
     }
+    this->checkAdaptionConfigMnemonics_();
 
     // --update-configs: refresh every config this binary owns and end the process without optimizing.
     // GOptimizer is the one place that ends the process on --update-configs: no population exists
@@ -558,7 +559,30 @@ std::uint32_t GOptimizer::prepareInitialPopulation(std::uint32_t offset) {
 
     this->fillPopulationFromContentCreator();
     this->checkIndividualRegistered();
+    this->checkIndividualHasParameters();
     return offset;
+}
+
+/******************************************************************************/
+/**
+ * @brief Throws if the first individual has no parameters: a run would evaluate the same genome
+ * over and over (all individuals share the structure of the first).
+ */
+void GOptimizer::checkIndividualHasParameters() const {
+    const Genome::GGenome &first = *this->front();
+    const auto all = activityMode::ALLPARAMETERS;
+    if(first.countParameters<double>(all) + first.countParameters<float>(all) +
+           first.countParameters<std::int32_t>(all) + first.countParameters<bool>(all) ==
+       0) {
+        throw Gem::Common::gem_exception(
+            Gem::Common::g_error_streamer()
+            << "The individual of class " << Gem::Common::typeName(typeid(first))
+            << " has no parameters: there is nothing to optimize." << '\n'
+            << "Add its parameters with a Genome::GGenomeBuilder and install the result with "
+               "setGenome() (or return it from the hook buildGenome())."
+            << '\n'
+        );
+    }
 }
 
 /******************************************************************************/
@@ -844,20 +868,47 @@ std::shared_ptr<Gem::Common::GProviderT<GOABase>>
 GOptimizer::provider_(std::string const &mnemonic) {
     std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
     if(not oaFactoryStore()->get(mnemonic, p)) {
-        std::vector<std::string> available = oaFactoryStore()->keys();
-        std::ranges::sort(available);
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "Got invalid algorithm mnemonic \"" << mnemonic << "\"." << '\n'
-            << "The available algorithms are: "
-            << (available | std::views::join_with(std::string(", ")) |
-                std::ranges::to<std::string>())
-            << '\n'
-            << "(an algorithm of a module is available once the module is given with --module)."
-            << '\n'
+            << availableAlgorithms_()
         );
     }
     return p;
+}
+
+/******************************************************************************/
+/**
+ * @brief The text that lists the mnemonics of the available algorithms, for a refusal
+ *
+ * @return "The available algorithms are: ..." and where those of a module come from, two lines
+ */
+std::string GOptimizer::availableAlgorithms_() {
+    std::vector<std::string> available = oaFactoryStore()->keys();
+    std::ranges::sort(available);
+    return "The available algorithms are: " +
+           (available | std::views::join_with(std::string(", ")) | std::ranges::to<std::string>()) +
+           "\n(an algorithm of a module is available once the module is given with --module).\n";
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses an adaption configuration registered for a mnemonic that no available algorithm
+ * has (a misspelling would never be used). One for an algorithm outside the chain is allowed.
+ */
+void GOptimizer::checkAdaptionConfigMnemonics_() const {
+    for(auto const &mnemonic : adaption_config_registry_ | std::views::keys) {
+        if(std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
+           not oaFactoryStore()->get(mnemonic, p)) {
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "An adaption configuration was registered with registerAdaptionConfig() for "
+                   "the algorithm \""
+                << mnemonic << "\", which no algorithm has." << '\n'
+                << availableAlgorithms_()
+            );
+        }
+    }
 }
 
 /******************************************************************************/

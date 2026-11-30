@@ -183,7 +183,7 @@ struct GOptimizationAlgorithmSettings {
                     "termination_file",
                     &S::termination_file,
                     "The name of a file which, when modified after the start of an\n"
-                    "optimization run, instructs Geneva to terminate optimitation.\n"
+                    "optimization run, instructs Geneva to terminate optimization.\n"
                     "This can be used to \"touch a file\" after the start of an optimization\n"
                     "run, which will lead to the termination of the run after the current "
                     "iteration."
@@ -191,15 +191,15 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "touched_termination_active",
                     &S::terminate_on_file_modification,
-                    "Activates (1) or de-activates (0) the \"touched termination\""
+                    "Whether the \"touched termination\" is used (true / false)"
                 )
             ),
             setting(
                 "individual_update_stall_counter_threshold",
                 &S::stall_counter_threshold,
                 "The number of iterations without improvement after which\n"
-                "individuals are asked to update their internal data structures\n"
-                "through the actOnStalls() function. A value of 0 disables this check"
+                "an algorithm with parents and children resets the adaption state of\n"
+                "its parents, all but the best. A value of 0 disables this check"
             ),
             setting(
                 "late_return_ttl",
@@ -258,14 +258,13 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "threshold",
                     &S::quality_threshold,
-                    "A threshold beyond which optimization is expected to stop\n"
-                    "Note that in order to activate this threshold, you also need to\n"
-                    "set \"hasQualityThreshold\" to 1."
+                    "A threshold beyond which optimization is expected to stop;\n"
+                    "it is used only when threshold_active is true"
                 ),
                 setting(
                     "threshold_active",
                     &S::has_quality_threshold,
-                    "Activates (1) or de-activates (0) the quality threshold"
+                    "Whether the quality threshold is used (true / false)"
                 )
             ),
             setting(
@@ -283,7 +282,7 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "emit_termination_reason",
                 &S::emit_termination_reason,
-                "Triggers emission (1) or omission (0) of information about reasons for termination"
+                "Whether the reason for the termination is emitted (true / false)"
             )
         );
     }

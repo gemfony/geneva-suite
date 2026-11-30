@@ -350,9 +350,11 @@ protected:
     /***************************************************************************/
     /**
      * @brief transient: the OA-owned adaption configuration in effect for this run: the
-     * externally-provided config (validated and adopted in adjustPopulation_()). Run scratch: NOT
-     * serialized, NOT compared, NOT part of localMembers(); a clone re-adopts it at the start of its own
-     * run. Read-only during the parallel adaptChildren_, so it is shared safely.
+     * a copy of the externally-provided config (validated and copied in adjustPopulation_(), so that
+     * what the algorithm rewrites -- the EA's step control -- stays with it), or the derived
+     * default. Run scratch: NOT serialized, NOT compared, NOT part of localMembers(); a clone
+     * re-adopts it at the start of its own run. Read-only during the parallel adaptChildren_, so it
+     * is shared safely.
      */
     std::shared_ptr<GAdaptionConfigBase> adaption_config_;
 

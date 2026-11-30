@@ -48,10 +48,13 @@
  */
 
 // Standard headers
+#include <cstdint>
 #include <iostream>
 #include <ranges>
+#include <string_view>
 
 // Geneva headers
+#include "common/GParserBuilder.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 
@@ -65,7 +68,9 @@ int main(int argc, char **argv) {
         argc,
         argv,
         {.produce = [](GOptimizer &go, const GOptimizationDescription &) -> int {
-            if(not go.getContentCreator()) {
+            // Under --update-configs the program needs no problem: optimize() writes the files of
+            // the program and ends it
+            if(not go.getContentCreator() and not Gem::Common::GParserBuilder::updateInPlace()) {
                 std::cerr << "No optimization problem is available. Name one with --individual "
                              "<path to a module>.so or --individual <name of a shipped module> (or "
                              "the individual_plugin_path key of ./config/GOptimizer.json)."
@@ -90,9 +95,20 @@ int main(int argc, char **argv) {
                     std::cout << "  raw fitness[" << c << "] = " << best->raw_fitness(c) << '\n';
                 }
             }
-            for(auto const &[i, x] : std::views::enumerate(best->parameterValues<double>())) {
-                std::cout << "  x[" << i << "] = " << x << '\n';
-            }
+            // Every channel the genome has parameters in: double ones as x[i], the others under the
+            // name of their type
+            const auto print = [&best]<typename T>(std::string_view name) {
+                if(best->countParameters<T>() == 0) {
+                    return;
+                }
+                for(auto const &[i, x] : std::views::enumerate(best->parameterValues<T>())) {
+                    std::cout << "  " << name << "[" << i << "] = " << std::boolalpha << x << '\n';
+                }
+            };
+            print.operator()<double>("x");
+            print.operator()<float>("float");
+            print.operator()<std::int32_t>("int32");
+            print.operator()<bool>("bool");
             return 0;
         }}
     );
