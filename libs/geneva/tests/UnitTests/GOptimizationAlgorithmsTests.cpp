@@ -601,6 +601,23 @@ protected:
     }
 };
 
+/** @brief An individual whose genome has no parameters: there is nothing to optimize */
+class NoParametersOA : public Genome::GGenomeT<NoParametersOA> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "NoParametersOA";
+
+    NoParametersOA() {
+        this->setGenome(Genome::GGenomeBuilder().build());
+    }
+    NoParametersOA(const NoParametersOA &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
 /** @brief Sphere value of the best individual, also asserting the constraints held. */
 double bestSphere(const SphereOA &best) {
     auto const v = best.parameterValues<double>();
@@ -1601,6 +1618,26 @@ TEST_CASE(
         go.registerAdaptionConfig("sa", src.buildAdaptionConfig());
         REQUIRE_NOTHROW(go.optimize());
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("GOptimizer refuses a problem without parameters", "[oa][goptimizer]") {
+    // A genome without parameters was optimized without a word (fitness 0, exit 0)
+    using Catch::Matchers::ContainsSubstring;
+    Gem::Geneva::GOptimizer go;
+    go.push_back(NoParametersOA().clone());
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().default_population_size = 4;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iteration = 1;
+    ea->settings().report_iteration = 0;
+    go & ea;
+    CHECK_THROWS_WITH(
+        go.optimize(),
+        ContainsSubstring("NoParametersOA") && ContainsSubstring("has no parameters") &&
+            ContainsSubstring("GGenomeBuilder")
+    );
 }
 
 /******************************************************************************/

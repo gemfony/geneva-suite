@@ -318,6 +318,8 @@ private:
     void createIndividualsFromContentCreator();
     /** @brief Throws if the class of the first individual is not registered for checkpoints and the network. */
     void checkIndividualRegistered() const;
+    /** @brief Throws if the first individual has no parameters: there is nothing to optimize */
+    void checkIndividualHasParameters() const;
     /**
      * @brief Runs the registered algorithms in sequence, threading the individuals between them.
      */

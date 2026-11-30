@@ -559,7 +559,30 @@ std::uint32_t GOptimizer::prepareInitialPopulation(std::uint32_t offset) {
 
     this->fillPopulationFromContentCreator();
     this->checkIndividualRegistered();
+    this->checkIndividualHasParameters();
     return offset;
+}
+
+/******************************************************************************/
+/**
+ * @brief Throws if the first individual has no parameters: a run would evaluate the same genome
+ * over and over (all individuals share the structure of the first).
+ */
+void GOptimizer::checkIndividualHasParameters() const {
+    const Genome::GGenome &first = *this->front();
+    const auto all = activityMode::ALLPARAMETERS;
+    if(first.countParameters<double>(all) + first.countParameters<float>(all) +
+           first.countParameters<std::int32_t>(all) + first.countParameters<bool>(all) ==
+       0) {
+        throw Gem::Common::gem_exception(
+            Gem::Common::g_error_streamer()
+            << "The individual of class " << Gem::Common::typeName(typeid(first))
+            << " has no parameters: there is nothing to optimize." << '\n'
+            << "Add its parameters with a Genome::GGenomeBuilder and install the result with "
+               "setGenome() (or return it from the hook buildGenome())."
+            << '\n'
+        );
+    }
 }
 
 /******************************************************************************/

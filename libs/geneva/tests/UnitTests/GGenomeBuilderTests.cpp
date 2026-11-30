@@ -413,6 +413,20 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         CHECK_NOTHROW(b.addDouble(Genome::Bounds{4., 4.})); // equal: a fixed parameter
     }
 
+    SECTION("a range of the random start of width 0 for parameters without bounds") {
+        // The step of an adaptor is a fraction of the width: the parameters would never move
+        CHECK_THROWS_WITH(
+            b.addDoubles(2, Genome::Unbounded{.init_range = {3., 3.}}),
+            ContainsSubstring("width 0")
+        );
+        CHECK_THROWS_WITH(
+            b.addInt32(Genome::Unbounded{.init_range = {5, 5}}),
+            ContainsSubstring("width 0")
+        );
+        CHECK(b.build().layout->d.groups.empty()); // nothing was added
+        CHECK(b.build().layout->i.groups.empty());
+    }
+
     SECTION("a floating-point range that is not finite, or whose width is not") {
         // The widest bounds of a user who means "any value": upper - lower overflows, and the
         // parameters became NaN. The message names the way to say "no bounds".
@@ -506,6 +520,17 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms does not compile", "[flat][
     STATIC_REQUIRE_FALSE(CallsAddDoubles<double, Genome::Bounds<double>>);
     STATIC_REQUIRE_FALSE(CallsAddInt32s<float, Genome::Bounds<std::int32_t>>);
     STATIC_REQUIRE_FALSE(CallsAddBools<double>);
+
+    // A bool or a character is no count: addDoubles(true, ...) added one parameter, 'a' 97
+    STATIC_REQUIRE(CallsAddDoubles<std::size_t, Genome::Bounds<double>>);
+    STATIC_REQUIRE(CallsAddDoubles<long, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<bool, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddDoubles<char, Genome::Bounds<double>>);
+    STATIC_REQUIRE_FALSE(CallsAddFloats<unsigned char, Genome::Bounds<float>>);
+    STATIC_REQUIRE_FALSE(CallsAddInt32s<char8_t, Genome::Bounds<std::int32_t>>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<bool>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<wchar_t>);
+    STATIC_REQUIRE_FALSE(CallsAddBools<char32_t>);
 
     // Numbers without the name that says what they are: the shape that could be misread
     STATIC_REQUIRE_FALSE(CallsAddDoubles<int, double, double>);
