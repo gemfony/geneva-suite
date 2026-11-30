@@ -204,9 +204,8 @@ namespace Websocket = boost::beast::websocket;
 namespace {
 
 constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
-constexpr std::size_t PING_INTERVAL_S =
-    1;                        // a ping after 1 s of silence, the connection closed after 2 s
-constexpr auto PATIENCE = 8s; // how long a test waits for something due after about 2 s
+constexpr auto PING_INTERVAL_S = 1s; // a ping after 1 s of silence, the connection closed after 2 s
+constexpr auto PATIENCE = 8s;        // how long a test waits for something due after about 2 s
 
 /** @brief A started websocket server for work items of type @p item_type. */
 template <typename item_type>
@@ -355,7 +354,7 @@ TEST_CASE(
             .port = port,
             .serializationMode = BIN,
             .pingInterval = PING_INTERVAL_S,
-            .clientFirstContactLimit = 3,
+            .clientFirstContactLimit = 3s,
         }
     );
     std::atomic<bool> returned{false};

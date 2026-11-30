@@ -139,8 +139,14 @@ public:
      *         names the key); the limits are then left as they were
      */
     void applyTimeoutConfig(const GNetworkedTimeoutConfig &cfg) {
-        const auto lease = checkedLimit_("reclaim_lease_ms", cfg.reclaim_lease_ms);
-        const auto window = checkedLimit_("give_up_window_ms", cfg.give_up_window_ms);
+        const auto lease = Gem::Common::checkedDuration<std::chrono::milliseconds>(
+            "reclaim_lease_ms",
+            cfg.reclaim_lease.count()
+        );
+        const auto window = Gem::Common::checkedDuration<std::chrono::milliseconds>(
+            "give_up_window_ms",
+            cfg.give_up_window.count()
+        );
         {
             std::scoped_lock const lk(mtx_);
             reclaim_lease_ = lease;
@@ -1088,30 +1094,6 @@ private:
                 --n_items;
             }
         }
-    }
-
-    /***************************************************************************/
-    /** @brief A time limit of the config file as a duration, refused if it is negative or too
-     *  large for the clock (a malformed configuration ends loudly, not quietly).
-     *  @param key The config key, named in the exception
-     *  @param ms The value in milliseconds (0: no limit)
-     *  @return The limit
-     *  @throws gem_exception if @p ms is negative or too large */
-    static std::chrono::milliseconds checkedLimit_(const char *key, std::int64_t ms) {
-        // Half the clock's range: a deadline (a time point plus the limit) must not overflow.
-        constexpr auto MAX_MS =
-            std::chrono::duration_cast<std::chrono::milliseconds>(clock::duration::max()).count() /
-            2;
-        if(ms < 0 || ms > MAX_MS) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "The value " << ms << " of \"" << key << "\" is not a time limit: it must be"
-                << '\n'
-                << "0 (no limit) or a positive number of milliseconds up to " << MAX_MS << "."
-                << '\n'
-            );
-        }
-        return std::chrono::milliseconds(ms);
     }
 
     mutable std::mutex mtx_;

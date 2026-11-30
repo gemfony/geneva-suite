@@ -45,6 +45,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "common/concurrency/GLoadOnceCellT.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -91,9 +92,11 @@ concept HasApplyConfigHook =
  *
  * The derived_type individual must provide:
  *  - a nested @c Config type (a plain, copyable struct holding the configurable values, e.g. par_dim,
- *    bounds, sigma);
- *  - @c static void describeConfig(Gem::Common::GParserBuilder&, Config&) -- registers the config-file
- *    options, binding them to the passed Config (called once per produced object on a fresh parser);
+ *    bounds, sigma) that describes its keys: @c static @c auto @c settings(), a tuple of
+ *    Gem::Common::setting() entries (common/GSettings.hpp; registered once per produced object on a
+ *    fresh parser, the Config's current values as the defaults) -- or, the older form, a
+ *    @c static void describeConfig(Gem::Common::GParserBuilder&, Config&) of the individual that
+ *    registers the config-file options, binding them to the passed Config;
  *  - @c static GenomeData buildGenome(const Config&) -- builds the value arrays + the shared, immutable
  *    GGenomeLayout from the parsed config (typically via a GGenomeBuilder).
  *
@@ -112,11 +115,17 @@ concept HasApplyConfigHook =
  *       MyIndividual() = default;   // genome is installed by the factory
  *       std::vector<double> evaluate() override { ... }
  *
- *       struct Config { std::size_t par_dim = 5; double min = -10., max = 10., sigma = 0.5; };
- *       static void describeConfig(Gem::Common::GParserBuilder& gpb, Config& c) {
- *           gpb.registerFileParameter<std::size_t>("par_dim", c.par_dim, 5);
- *           // ...
- *       }
+ *       struct Config {
+ *           std::size_t par_dim = 5;
+ *           double min = -10., max = 10., sigma = 0.5;
+ *           static auto settings() {
+ *               using Gem::Common::setting;
+ *               return std::make_tuple(
+ *                   setting("par_dim", &Config::par_dim, "Number of parameters"),
+ *                   // ...
+ *               );
+ *           }
+ *       };
  *       static GenomeData buildGenome(const Config& c) {
  *           GGenomeBuilder b;
  *           b.addDoubles(c.par_dim, Bounds{c.min, c.max}); // structure only; adaptors on the OA config
@@ -129,7 +138,8 @@ concept HasApplyConfigHook =
  * @endcode
  * The individual's class_name is its tag in checkpoints and on the network; GGenomeT registers it.
  *
- * @tparam derived_type The concrete flat individual type, supplying the Config / describeConfig / buildGenome hooks
+ * @tparam derived_type The concrete flat individual type, supplying the Config (with its settings()) and
+ *         buildGenome hooks
  */
 template <class derived_type>
 class GIndividualFactory // NOLINT(cppcoreguidelines-special-member-functions)
@@ -232,13 +242,18 @@ public:
 protected:
     /***************************************************************************/
     /**
-     * Describes the local configuration options -- delegated to the derived_type static hook, which binds
-     * the options to this factory's Config instance.
+     * Describes the local configuration options, bound to this factory's Config instance: the Config's
+     * description (settings()), or the derived_type's describeConfig() hook.
      *
      * @param gpb The parser builder the config-file options are registered on
      */
     void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
-        derived_type::describeConfig(gpb, config_);
+        if constexpr(Gem::Common::DescribedSettings<typename derived_type::Config>) {
+            Gem::Common::registerFileSettings(gpb, config_);
+        }
+        else {
+            derived_type::describeConfig(gpb, config_);
+        }
     }
 
     /***************************************************************************/
@@ -294,7 +309,7 @@ private:
      * parser via target->addConfigurationOptions(gpb).
      * Bound to this freshly produced object, those options are applied to it when GFactoryT parses (or
      * re-applies the cached) configuration. Derived-specific options are registered separately by
-     * describeConfig(); the genome itself is installed in postProcess_ once the config has been parsed.
+     * describeLocalOptions_(); the genome itself is installed in postProcess_ once the config has been parsed.
      *
      * @param gpb The parser builder the individual's base configuration options are registered on
      * @return The freshly produced (empty-genome) individual

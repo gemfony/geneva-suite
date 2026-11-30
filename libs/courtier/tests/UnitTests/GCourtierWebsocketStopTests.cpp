@@ -79,9 +79,10 @@ bool eventually(condition_type condition) {
     return condition();
 }
 
-/** @brief @param n_threads I/O and session threads @param ping The ping interval in seconds
+/** @brief @param n_threads I/O and session threads @param ping The ping interval
  *  @return The configuration of a server on a free port */
-GWebsocketConsumerConfig serverConfig(std::size_t n_threads, std::size_t ping = 1) {
+GWebsocketConsumerConfig
+serverConfig(std::size_t n_threads, std::chrono::seconds ping = std::chrono::seconds(1)) {
     return GWebsocketConsumerConfig{
         .ip = "127.0.0.1",
         .port = 0,
@@ -248,7 +249,7 @@ TEST_CASE(
     "[courtier][websocket][stop]"
 ) {
     constexpr auto GRACE = 1500ms;
-    auto consumer = startedServer(serverConfig(1, 0), GRACE);
+    auto consumer = startedServer(serverConfig(1, 0s), GRACE);
 
     boost::asio::io_context ctx;
     boost::beast::websocket::stream<tcp::socket> silent(ctx);

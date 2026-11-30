@@ -92,7 +92,8 @@ class GCLReferenceParsableParameterT; // common/GCommandLineParser.hpp
  * configuration format. A parameter node is a JSON object `{ "comment": [ ... ], "default": ...,
  * "value": ... }`; scalars are stored natively (arithmetic types as JSON numbers, an enumeration
  * as the JSON string of its name (enum_names_v), booleans as JSON bools, strings as JSON strings,
- * and durations / other custom types as strings via Gem::Common::to_string), and vectors / arrays
+ * a duration with an integral count (IntegralDuration) as the JSON number of its count, in its
+ * unit, and other custom types as strings via Gem::Common::to_string), and vectors / arrays
  * store their elements as JSON arrays under the "default"/"value" keys. A number or a boolean in
  * quotes is refused (cfgScalarFromJson()); an enumeration is read by its name or by its number
  * without quotes. Comments are write-only decoration (regenerated from each proxy's registered
@@ -118,6 +119,9 @@ std::string cfgScalarToString(T const &v) {
         using wider = std::conditional_t<std::is_signed_v<T>, int, unsigned int>;
         return Gem::Common::to_string(static_cast<wider>(v));
     }
+    else if constexpr(IntegralDuration<T>) {
+        return std::to_string(v.count()); // the count, in the duration's unit
+    }
     else {
         return Gem::Common::to_string(v);
     }
@@ -128,7 +132,8 @@ std::string cfgScalarToString(T const &v) {
  *  @tparam T The type of the value
  *  @return "a boolean (true, false, 1 or 0)", "an integer from 0 to 255" (an 8-bit integer), "an
  *  integer", "an integer >= 0", "a number", "one of the names A, B or C" (an enum, see
- *  enum_names_v), or "a value of its type" */
+ *  enum_names_v), the rule of a time limit (a duration, see checkedDuration()) or "a value of its
+ *  type" */
 template <typename T>
 std::string cfgExpectedValue() {
     if constexpr(std::is_same_v<T, bool>) {
@@ -149,6 +154,9 @@ std::string cfgExpectedValue() {
     }
     else if constexpr(named_enum<T>) {
         return "one of the names " + enumNameList<T>();
+    }
+    else if constexpr(IntegralDuration<T>) {
+        return Detail::durationRule<T>();
     }
     else {
         return "a value of its type";
@@ -186,10 +194,10 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
  *
  *  Plain arithmetic types and booleans are stored as native JSON numbers / bools, an enumeration
  *  as the JSON string of its name (every enumeration of a configuration file has a name table,
- *  enum_names_v; this is checked at compile time); strings are stored as JSON
- *  strings; everything else (durations, other custom types) is stored as a JSON string produced by
- *  cfgScalarToString, preserving that type's to_string/from_string round-trip. The read path is
- *  cfgScalarFromJson().
+ *  enum_names_v; this is checked at compile time); strings are stored as JSON strings, a
+ *  duration as the JSON number of its count; everything else is stored as a JSON string produced
+ *  by cfgScalarToString, preserving that type's to_string/from_string round-trip. The read path
+ *  is cfgScalarFromJson().
  *  @tparam T The scalar parameter type
  *  @param v The value to convert
  *  @return The JSON value stored under a parameter's "value"/"default" key */
@@ -212,6 +220,9 @@ boost::json::value cfgScalarToJson(T const &v) {
     }
     else if constexpr(named_enum<T>) {
         return boost::json::value(enumName(v));
+    }
+    else if constexpr(IntegralDuration<T>) {
+        return boost::json::value(v.count()); // the count, in the duration's unit
     }
     else {
         return boost::json::value(cfgScalarToString(v));
@@ -366,8 +377,9 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
 /** @brief Reads the JSON value of a configuration entry as its parameter type. A number and a
  *  boolean are written without quotes; a string in their place is refused, so that "5" is never
  *  read as the number 5. An enumeration is read by cfgEnumFromJson() (and must have a name table,
- *  checked at compile time). Every other type (a string, a duration, a custom type) is stored as a
- *  string and read through cfgScalarFromString().
+ *  checked at compile time). A duration is the number of its count, refused by checkedDuration() if
+ *  it is no time limit. Every other type (a string, a custom type) is stored as a string and read
+ *  through cfgScalarFromString().
  *  @tparam T The scalar parameter type
  *  @param v The JSON value of the entry
  *  @param key The configuration key the value belongs to (named in the error text)
@@ -383,6 +395,21 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
     );
     if constexpr(named_enum<T>) {
         return cfgEnumFromJson<T>(v, key);
+    }
+    else if constexpr(IntegralDuration<T>) {
+        const std::string text = cfgValueToString(v);
+        const auto count = parseWhole<typename T::rep>(text);
+        checkThat(
+            not v.is_string() && count.has_value(),
+            "The configuration entry \"",
+            key,
+            "\" has the value ",
+            boost::json::serialize(v),
+            ", which is not ",
+            cfgExpectedValue<T>(),
+            v.is_string() ? ": a number is written without quotes" : ""
+        );
+        return checkedDuration<T>(key, *count);
     }
     else {
         if constexpr(std::is_arithmetic_v<T>) {
@@ -1912,6 +1939,17 @@ public:
             )
         );
     }
+
+    /***************************************************************************/
+    /** @brief Adds an option without a default: @p parameter receives a value only if the option is
+     *  given, and stays as it was otherwise (so that "not given" needs no reserved value). Defined
+     *  in common/GCommandLineParser.hpp. */
+    template <typename parameter_type>
+    GCLParsableI &registerCLParameter(
+        std::string const &option_name,
+        std::optional<parameter_type> &parameter,
+        std::string const &comment = std::string()
+    );
 
     /***************************************************************************/
     /** @brief Adds an option that may be given several times (--module a --module b); @p values

@@ -46,6 +46,7 @@
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <future>
 #include <memory>
 #include <set>
@@ -57,6 +58,8 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/GJsonIO.hpp"
+#include "common/GSettings.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GNetworkedConsumerT.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
@@ -121,7 +124,7 @@ template <typename victim_pred_type>
 void run_with_misbehaviour(std::vector<item_ptr> &batch, misbehave mode, victim_pred_type victim) {
     SimNetConsumer consumer;
     c2::GNetworkedTimeoutConfig limits;
-    limits.reclaim_lease_ms = 30; // reclaim an abandoned item quickly
+    limits.reclaim_lease = 30ms; // reclaim an abandoned item quickly
     consumer.applyTimeoutConfig(limits);
 
     std::atomic<bool> finished{false};
@@ -232,7 +235,7 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> run_abandoning_f
 ) {
     using batch_item_ptr = std::unique_ptr<typename consumer_type::item_type>;
     c2::GNetworkedTimeoutConfig limits;
-    limits.give_up_window_ms = 300;
+    limits.give_up_window = 300ms;
     consumer.applyTimeoutConfig(limits);
     std::vector<batch_item_ptr> slow(victims.size());
     std::atomic<bool> finished{false};
@@ -784,38 +787,66 @@ TEST_CASE(
     SECTION("an absent config file materializes the two limits, both 0") {
         const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_defaults.json";
         std::filesystem::remove(path);
-        c2::GNetworkedTimeoutConfig cfg;
-        cfg.load(path.string()); // absent -> written with defaults, then read back
-        CHECK(cfg.reclaim_lease_ms == 0);
-        CHECK(cfg.give_up_window_ms == 0);
+        // absent -> written with defaults, then read back
+        const auto cfg = Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
+        CHECK(cfg.reclaim_lease == 0ms);
+        CHECK(cfg.give_up_window == 0ms);
         std::filesystem::remove(path);
     }
 
     SECTION("non-default values round-trip through the JSON config file") {
         const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_roundtrip.json";
         std::filesystem::remove(path);
-        c2::GNetworkedTimeoutConfig w;
-        w.reclaim_lease_ms = 1234;
-        w.give_up_window_ms = 54'321;
-        w.load(path.string()); // absent -> writes THESE values, reads them back
+        // absent -> writes THESE values, reads them back
+        (void)Gem::Common::readSettings(
+            path,
+            c2::GNetworkedTimeoutConfig{.reclaim_lease = 1234ms, .give_up_window = 54'321ms}
+        );
+        // file now present -> reads the written values into a fresh struct
+        const auto r = Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
+        CHECK(r.reclaim_lease == 1234ms);
+        CHECK(r.give_up_window == 54'321ms);
+        std::filesystem::remove(path);
+    }
 
-        c2::GNetworkedTimeoutConfig r;
-        r.load(path.string()); // file now present -> reads the written values into a fresh struct
-        CHECK(r.reclaim_lease_ms == 1234);
-        CHECK(r.give_up_window_ms == 54'321);
+    SECTION("the file has the keys and the defaults it had before the description") {
+        // The keys a user writes are a format contract (CODING-STYLE 4.4): the file of
+        // docs/config-reference/config/GNetworkedConsumer.json, key for key, default for default
+        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_keys.json";
+        std::filesystem::remove(path);
+        (void)Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
+        const auto doc = Gem::Common::parseJsonFile(path).as_object();
+        std::vector<std::string> keys;
+        for(const auto &entry : doc) {
+            keys.emplace_back(entry.key());
+        }
+        CHECK(keys == std::vector<std::string>{"header", "reclaim_lease_ms", "give_up_window_ms"});
+        CHECK(doc.at("reclaim_lease_ms").at("default").as_int64() == 0);
+        CHECK(doc.at("give_up_window_ms").at("default").as_int64() == 0);
+        std::filesystem::remove(path);
+    }
+
+    SECTION("a value in the file that is no time limit is refused, naming its key") {
+        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_negative.json";
+        std::filesystem::remove(path);
+        std::ofstream(path) << R"({ "give_up_window_ms": { "value": -5 } })";
+        CHECK_THROWS_WITH(
+            Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path),
+            ContainsSubstring("give_up_window_ms")
+        );
         std::filesystem::remove(path);
     }
 
     SECTION("a negative value is refused, naming its key") {
         SimNetConsumer consumer;
         c2::GNetworkedTimeoutConfig lease;
-        lease.reclaim_lease_ms = -1;
+        lease.reclaim_lease = -1ms;
         CHECK_THROWS_WITH(
             consumer.applyTimeoutConfig(lease),
             ContainsSubstring("reclaim_lease_ms")
         );
         c2::GNetworkedTimeoutConfig window;
-        window.give_up_window_ms = -5;
+        window.give_up_window = -5ms;
         CHECK_THROWS_WITH(
             consumer.applyTimeoutConfig(window),
             ContainsSubstring("give_up_window_ms")

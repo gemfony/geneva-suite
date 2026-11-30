@@ -51,6 +51,7 @@
 #include "common/GModuleManifest.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderStoreT.hpp"
+#include "common/GSettings.hpp"
 #include "common/GTypeToStringT.hpp"
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GBaseConsumerT.hpp"
@@ -185,8 +186,10 @@ const void *GConsumerProviderT<processable_type>::storeWitness() const {
  * it takes the mnemonic from the struct, binds the family's options to a struct of its own and
  * merges a choice made in main() with the options given explicitly, option by option.
  *
- * A derived provider registers each option with option(), names the struct member it sets, and
- * builds consumer and client from configOf<config_type>(spec).
+ * A struct that describes its options (Gem::Common::DescribedSettings, common/GSettings.hpp) needs
+ * nothing more: its description registers and merges them. Otherwise a derived provider registers
+ * each option with option() in addOptions_(), naming the struct member it sets. Either way it builds
+ * consumer and client from configOf<config_type>(spec).
  *
  * @tparam processable_type The item type
  * @tparam config_type The configuration struct of the family (its MNEMONIC names the consumer)
@@ -202,12 +205,17 @@ public:
         return std::string(MNEMONIC);
     }
 
-    /** @brief Registers the family's options (option()), bound to this provider's struct
-     *  @param gpb The launcher's parser */
+    /** @brief Registers the family's options (the struct's description, or option()), bound to
+     *  this provider's struct @param gpb The launcher's parser */
     void registerOptions(Gem::Common::GParserBuilder &gpb) final {
         bound_ = config_type{};
         appliers_.clear();
-        this->addOptions_(gpb);
+        if constexpr(Gem::Common::DescribedSettings<config_type>) {
+            Gem::Common::registerCLSettings(gpb, bound_);
+        }
+        else {
+            this->addOptions_(gpb);
+        }
     }
 
     /** @brief See GConsumerProviderT::configuration() @param gpb The parser after its parse
@@ -219,15 +227,23 @@ public:
         }
         auto config =
             configOf<config_type>(ConsumerSpec{.mnemonic = getMnemonic(), .config = chosen});
-        for(const auto &apply : appliers_) {
-            apply(gpb, bound_, config);
+        if constexpr(Gem::Common::DescribedSettings<config_type>) {
+            Gem::Common::mergeGivenSettings(gpb, bound_, config);
+        }
+        else {
+            for(const auto &apply : appliers_) {
+                apply(gpb, bound_, config);
+            }
         }
         return config;
     }
 
 protected:
-    /** @brief Registers the family's options with option() @param gpb The launcher's parser */
-    virtual void addOptions_(Gem::Common::GParserBuilder &gpb) = 0;
+    /** @brief Registers the family's options with option(), for a struct without a description
+     *  (none to register by default) @param gpb The launcher's parser */
+    virtual void addOptions_(Gem::Common::GParserBuilder &gpb) {
+        (void)gpb; // a described struct registers its options itself
+    }
 
     /**
      * @brief Registers one option, bound to a member of the family's struct

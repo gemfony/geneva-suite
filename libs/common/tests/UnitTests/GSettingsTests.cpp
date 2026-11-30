@@ -27,13 +27,15 @@
  *
  ********************************************************************************/
 
-
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <utility>
@@ -92,7 +94,7 @@ struct Sample {
     double factor = 0.5;
     bool verbose = false;
     std::string name = "sample";
-    serializationMode mode = serializationMode::BINARY;
+    serializationMode mode = serializationMode::GEM_BINARY;
     std::chrono::milliseconds lease{250};
     std::chrono::seconds ping{15};
     unsigned short port = 0;
@@ -145,7 +147,7 @@ struct WithOptional {
 /** The keys of the configuration file @p path, in a sorted list */
 std::vector<std::string> keysOf(const std::filesystem::path &path) {
     std::vector<std::string> keys;
-    for(const auto &entry : readJsonFile(path).as_object()) {
+    for(const auto &entry : parseJsonFile(path).as_object()) {
         keys.emplace_back(entry.key());
     }
     std::ranges::sort(keys);
@@ -169,13 +171,20 @@ TEST_CASE("A described struct round-trips through its configuration file", "[com
         CHECK(read.count == 3);
         CHECK(read.lease == 250ms);
         CHECK(
-            keysOf(path) ==
-            std::vector<std::string>{
-                "count", "factor", "header", "lease_ms", "mode", "name", "ping", "port", "verbose"
-            }
+            keysOf(path) == std::vector<std::string>{
+                                "count",
+                                "factor",
+                                "header",
+                                "lease_ms",
+                                "mode",
+                                "name",
+                                "ping",
+                                "port",
+                                "verbose"
+                            }
         );
         // A duration is the count in its unit, a JSON number
-        const auto doc = readJsonFile(path);
+        const auto doc = parseJsonFile(path);
         CHECK(doc.at("lease_ms").at("value").as_int64() == 250);
         CHECK(doc.at("ping").at("default").as_int64() == 15);
         CHECK(doc.at("port").at("value").to_number<int>() == 0); // the file's default, not the CL's
@@ -217,7 +226,10 @@ TEST_CASE("A described struct round-trips through its configuration file", "[com
     }
 }
 
-TEST_CASE("A duration in a file is a count of its unit, refused if it is no limit", "[common][settings]") {
+TEST_CASE(
+    "A duration in a file is a count of its unit and refused if it is no limit",
+    "[common][settings]"
+) {
     const auto path = scratch("durations");
     SECTION("a negative count names the key and the unit") {
         writeText(path, R"({ "lease_ms": { "value": -1 } })");
@@ -324,10 +336,10 @@ TEST_CASE("A described struct is read from the command line", "[common][settings
             {"--factor", "4", "--lease_ms", "0"},
             Sample{.count = 99, .lease = 7ms, .port = 0}
         );
-        CHECK(read.count == 99);   // not given: the choice
-        CHECK(read.factor == 4.);  // given
-        CHECK(read.lease == 0ms);  // given, even as the default's value
-        CHECK(read.port == 0);     // not given: not the command line's default
+        CHECK(read.count == 99);  // not given: the choice
+        CHECK(read.factor == 4.); // given
+        CHECK(read.lease == 0ms); // given, even as the default's value
+        CHECK(read.port == 0);    // not given: not the command line's default
     }
 }
 

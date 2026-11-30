@@ -2200,8 +2200,8 @@ TEST_CASE(
         /*ttl_rounds*/ 100
     );                                  // buffering on -> originals are retained
     c2::GNetworkedTimeoutConfig limits; // the batch must end with the victim's slot open
-    limits.reclaim_lease_ms = 20;
-    limits.give_up_window_ms = 200;
+    limits.reclaim_lease = 20ms;
+    limits.give_up_window = 200ms;
     consumer.applyTimeoutConfig(limits);
 
     constexpr std::size_t N = 3;

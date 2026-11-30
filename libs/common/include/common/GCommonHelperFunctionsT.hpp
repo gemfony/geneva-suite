@@ -46,6 +46,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ratio>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -935,6 +936,105 @@ std::string to_string(const default_type &val) {
     oss.imbue(std::locale::classic());
     oss << val;
     return oss.str();
+}
+
+/******************************************************************************/
+/**
+ * @brief A std::chrono::duration with an integral count: the form a time limit of a configuration
+ * file or a command line has (a count of its unit, e.g. std::chrono::milliseconds)
+ */
+template <typename T>
+concept IntegralDuration =
+    std::same_as<T, std::chrono::duration<typename T::rep, typename T::period>> &&
+    std::integral<typename T::rep>;
+
+namespace Detail {
+
+/******************************************************************************/
+/** @brief The symbol of the unit of @p duration_type ("ms", "s", ...), for error texts and comments
+ *  @tparam duration_type The duration
+ *  @return The symbol, or the unit as a fraction of a second ("[1/30]s") */
+template <IntegralDuration duration_type>
+std::string durationUnit() {
+    using period = duration_type::period;
+    if constexpr(std::is_same_v<period, std::nano>) {
+        return "ns";
+    }
+    else if constexpr(std::is_same_v<period, std::micro>) {
+        return "us";
+    }
+    else if constexpr(std::is_same_v<period, std::milli>) {
+        return "ms";
+    }
+    else if constexpr(std::is_same_v<period, std::ratio<1>>) {
+        return "s";
+    }
+    else if constexpr(std::is_same_v<period, std::ratio<60>>) {
+        return "min";
+    }
+    else if constexpr(std::is_same_v<period, std::ratio<3600>>) {
+        return "h";
+    }
+    else {
+        return std::format("[{}/{}]s", period::num, period::den);
+    }
+}
+
+/******************************************************************************/
+/** @brief The largest count of @p duration_type a time limit may have: half the range of
+ *  std::chrono::steady_clock, so that a deadline (a time point plus the limit) cannot overflow
+ *  @tparam duration_type The duration @return The count */
+template <IntegralDuration duration_type>
+constexpr typename duration_type::rep maxDurationCount() {
+    return std::chrono::duration_cast<duration_type>(std::chrono::steady_clock::duration::max())
+               .count() /
+           2;
+}
+
+/******************************************************************************/
+/** @brief Whether @p count is a time limit of @p duration_type: not negative, and at most
+ *  maxDurationCount() (the one statement of the rule, see checkedDuration())
+ *  @tparam duration_type The duration @param count The count @return true if it is */
+template <IntegralDuration duration_type>
+constexpr bool isTimeLimit(typename duration_type::rep count) {
+    return count >= 0 && count <= maxDurationCount<duration_type>();
+}
+
+/******************************************************************************/
+/** @brief What a time limit of @p duration_type must be, for error texts
+ *  @tparam duration_type The duration @return E.g. "0 or a positive number of ms up to 4611686018427" */
+template <IntegralDuration duration_type>
+std::string durationRule() {
+    return "0 or a positive number of " + durationUnit<duration_type>() + " up to " +
+           std::to_string(maxDurationCount<duration_type>());
+}
+
+} /* namespace Detail */
+
+/******************************************************************************/
+/**
+ * @brief A count of a configuration file or a command line as a time limit, refused if it is none:
+ * a negative count (no setting accepts one), or one beyond half the range of
+ * std::chrono::steady_clock (a deadline, a time point plus the limit, must not overflow). The one
+ * place of these checks; the parser runs it on every duration it reads.
+ *
+ * @tparam duration_type The duration, whose unit the count is in
+ * @param key The key or option the count belongs to (named in the error text)
+ * @param count The count
+ * @return The duration
+ * @throws gem_exception if @p count is negative or too large; the text names the key, the value
+ *         and the unit
+ */
+template <IntegralDuration duration_type>
+duration_type checkedDuration(std::string_view key, typename duration_type::rep count) {
+    if(not Detail::isTimeLimit<duration_type>(count)) {
+        throw gem_exception(
+            g_error_streamer() << "The value " << count << " of \"" << key
+                               << "\" is not a time limit: it must be" << '\n'
+                               << Detail::durationRule<duration_type>() << "." << '\n'
+        );
+    }
+    return duration_type(count);
 }
 
 /******************************************************************************/

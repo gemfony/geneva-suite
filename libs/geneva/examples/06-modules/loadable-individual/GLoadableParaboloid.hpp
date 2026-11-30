@@ -39,13 +39,14 @@
 #include <memory>
 #include <ranges>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 // Boost headers
 
 // Geneva headers
 #include "common/GArchiveNamed.hpp"
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig()
@@ -64,7 +65,7 @@
  * The problem is an @f$ n @f$-dimensional paraboloid @f$ f(x)=\sum_i x_i^2 @f$, minimised at the origin.
  *
  * It follows the config-driven flat-individual pattern that GIndividualFactory<Derived> drives:
- *  - a @c Config struct of tunables, bound to the config file by @c describeConfig();
+ *  - a @c Config struct of tunables, which binds them to the config file by its @c settings();
  *  - @c buildGenome() turning the config into the (structure-only) genome;
  *  - @c buildAdaptionConfig() supplying the OA-owned mutation config (the "config-strip" model: the
  *    adaptors live on the algorithm, not the genome), which the factory exposes through its base so a
@@ -94,35 +95,18 @@ public:
         double min = -10.;       ///< the lower boundary of each parameter
         double max = 10.;        ///< the upper boundary of each parameter
         double sigma = 0.5;      ///< the initial Gauss sigma (a fraction of the range)
-    };
 
-    /** @brief Registers this problem's config-file options, binding them to @p c. */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c) {
-        gpb.registerFileParameter<std::size_t>(
-            "par_dim",
-            c.par_dim,
-            c.par_dim,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Number of parameters"
-        );
-        gpb.registerFileParameter<double>(
-            "min",
-            c.min,
-            c.min,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Lower bound"
-        );
-        gpb.registerFileParameter<double>(
-            "max",
-            c.max,
-            c.max,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Upper bound"
-        );
-        gpb.registerFileParameter<double>(
-            "sigma", c.sigma, c.sigma, Gem::Common::VAR_IS_ESSENTIAL, "Initial Gauss sigma"
-        );
-    }
+        /** @brief The keys of this problem's configuration file, each bound to its member. */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting("par_dim", &Config::par_dim, "Number of parameters"),
+                setting("min", &Config::min, "Lower bound"),
+                setting("max", &Config::max, "Upper bound"),
+                setting("sigma", &Config::sigma, "Initial Gauss sigma")
+            );
+        }
+    };
 
     /** @brief Builds the structure-only genome + its shared, immutable layout from @p c. */
     static Gem::Geneva::Genome::GenomeData buildGenome(const Config &c) {
