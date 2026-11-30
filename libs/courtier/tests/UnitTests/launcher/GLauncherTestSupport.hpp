@@ -60,6 +60,20 @@ struct GNeedyConsumerConfig {
     unsigned int nThreads = 1;
     /// A text, set with --needy_label
     std::string label = "plain";
+
+    /**
+     * @brief The command-line options, in the order of the help text; their defaults are the
+     * members' unless an entry names its own (common/GSettings.hpp)
+     * @return The description
+     */
+    static auto settings() {
+        using Gem::Common::setting;
+        using config_type = GNeedyConsumerConfig;
+        return std::make_tuple(
+            setting("needy_threads", &config_type::nThreads, "[needy] threads"),
+            setting("needy_label", &config_type::label, "[needy] a label").hidden()
+        );
+    }
 };
 
 /** @brief The configuration the last "needy" consumer was built with @return It */
@@ -112,26 +126,6 @@ public:
     }
     [[nodiscard]] typename base_type::client_ptr buildClient(const ConsumerSpec &) const override {
         return nullptr;
-    }
-
-protected:
-    void addOptions_(Gem::Common::GParserBuilder &gpb) override {
-        const GNeedyConsumerConfig defaults;
-        this->option(
-            gpb,
-            "needy_threads",
-            &GNeedyConsumerConfig::nThreads,
-            defaults.nThreads,
-            "[needy] threads"
-        );
-        this->option(
-                gpb,
-                "needy_label",
-                &GNeedyConsumerConfig::label,
-                defaults.label,
-                "[needy] a label"
-        )
-            .setHidden();
     }
 };
 

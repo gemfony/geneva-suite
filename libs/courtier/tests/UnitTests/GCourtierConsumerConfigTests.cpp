@@ -191,7 +191,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(beast.port == 0);
     CHECK(beast.serializationMode == Gem::Common::serializationMode::GEM_BINARY);
     CHECK(beast.nThreads == Gem::Courtier::GCONSUMERLISTENERTHREADS);
-    CHECK(beast.pingInterval.count() == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
+    CHECK(beast.pingInterval == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
     CHECK_FALSE(beast.verboseControlFrames);
     CHECK(beast.clientPrefetchDepth == 1);
     CHECK(beast.ip == Gem::Courtier::GCONSUMERDEFAULTSERVER);
@@ -215,7 +215,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(mpi.serializationMode == Gem::Common::serializationMode::GEM_BINARY);
     CHECK(mpi.clientPrefetchDepth == 2);
     CHECK(mpi.clientParallelEvaluations == 1);
-    CHECK(mpi.clientFirstContactLimit == 0);
+    CHECK(mpi.clientFirstContactLimit == std::chrono::seconds(0));
     CHECK(mpi.pingInterval == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
 }
 
@@ -325,7 +325,7 @@ TEST_CASE(
     SECTION("an absent file is written with the default group size") {
         const auto file = dir / "config" / "GMPICascade.json";
         Gem::Courtier::GMPICascadeConfig config;
-        config.load(file.string());
+        config = Gem::Common::readSettings(file.string(), config);
         CHECK(config.groupSize == Gem::Courtier::GMPICASCADEDEFAULTGROUPSIZE);
         CHECK(config.groupSize == 4);
         REQUIRE(std::filesystem::exists(file));
@@ -338,7 +338,7 @@ TEST_CASE(
         CHECK(text.contains("\"sub_client_poll_pause_min_us\""));
         CHECK(text.contains("\"sub_client_poll_pause_max_us\""));
         Gem::Courtier::GMPICascadeConfig reread{.groupSize = 0};
-        reread.load(file.string());
+        reread = Gem::Common::readSettings(file.string(), reread);
         CHECK(reread.groupSize == 4);
     }
 
@@ -346,7 +346,7 @@ TEST_CASE(
         const auto file = dir / "three.json";
         std::ofstream(file) << R"({ "sub_client_group_size": { "value": 3 } })";
         Gem::Courtier::GMPICascadeConfig config;
-        config.load(file.string());
+        config = Gem::Common::readSettings(file.string(), config);
         CHECK(config.groupSize == 3);
         CHECK(config.pauseMin == Gem::Courtier::GMPIPEERPOLLPAUSEMIN);
         CHECK(config.pauseMax == Gem::Courtier::GMPIPEERPOLLPAUSEMAX);
@@ -357,7 +357,7 @@ TEST_CASE(
         std::ofstream(file) << R"({ "sub_client_poll_pause_min_us": { "value": 20 },
                                     "sub_client_poll_pause_max_us": { "value": 400 } })";
         Gem::Courtier::GMPICascadeConfig config;
-        config.load(file.string());
+        config = Gem::Common::readSettings(file.string(), config);
         CHECK(config.pauseMin == std::chrono::microseconds(20));
         CHECK(config.pauseMax == std::chrono::microseconds(400));
         CHECK(config.groupSize == Gem::Courtier::GMPICASCADEDEFAULTGROUPSIZE);
@@ -367,7 +367,10 @@ TEST_CASE(
         const auto file = dir / "broken.json";
         std::ofstream(file) << "{ this is not JSON";
         Gem::Courtier::GMPICascadeConfig config;
-        CHECK_THROWS_AS(config.load(file.string()), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(
+            (void)Gem::Common::readSettings(file.string(), config),
+            Gem::Common::gem_exception
+        );
     }
 
     std::error_code ignored;

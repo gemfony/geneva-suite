@@ -147,13 +147,13 @@ const std::string GCONSUMERDEFAULTLISTENADDRESS = "0.0.0.0"; // NOLINT
 constexpr std::uint16_t GCONSUMERLISTENERTHREADS = 4;
 const Gem::Common::serializationMode GCONSUMERSERIALIZATIONMODE =
     Gem::Common::serializationMode::GEM_BINARY;
-/// The keep-alive interval, in seconds, a server names in its HELLO by default (websocket, MPI and
+/// The keep-alive interval a server names in its HELLO by default (websocket, MPI and
 /// MQTT; --beast_pingInterval, --mpi_pingInterval, --mqtt_pingInterval). Websocket: after this much
 /// silence a ping is sent, and after twice as much without any inbound data the connection is
 /// closed; the same limit bounds the websocket handshake and the close handshake. On a client the
 /// value holds until its server has named its own in the HELLO (an MQTT client keeps it: its
 /// keep-alive is fixed when it connects to the broker).
-constexpr std::size_t GBEASTCONSUMERPINGINTERVAL = 15;
+constexpr std::chrono::seconds GBEASTCONSUMERPINGINTERVAL{15};
 /// The limit on the websocket handshake and the close handshake when the keep-alive is switched off
 /// (a ping interval of 0), so that neither can wait forever.
 constexpr std::chrono::seconds GWEBSOCKETHANDSHAKETIMEOUT{30};

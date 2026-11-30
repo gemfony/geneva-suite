@@ -136,7 +136,7 @@ public:
         /// without inbound data. Zero switches the idle limit off. On a client the value holds
         /// until its server has named its own in the HELLO (setKeepAlive()).
         // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-        std::chrono::milliseconds pingInterval{std::chrono::seconds(GBEASTCONSUMERPINGINTERVAL)};
+        std::chrono::milliseconds pingInterval{GBEASTCONSUMERPINGINTERVAL};
     };
 
     /** @brief Takes over a connected TCP socket; nothing happens before start(). The role's

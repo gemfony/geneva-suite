@@ -1005,7 +1005,7 @@ int refreshScenario(Report &report, int argc, char **argv) {
     Gem::Common::beginConfigEmission();
     Courtier::GMPICascade cascade([] {
         Courtier::GMPICascadeConfig config;
-        config.load(std::string(Courtier::GMPICASCADECONFIGFILE));
+        config = Gem::Common::readSettings(std::string(Courtier::GMPICASCADECONFIGFILE), config);
         return config;
     });
     report.check(
@@ -1031,7 +1031,7 @@ int refreshScenario(Report &report, int argc, char **argv) {
         .pauseMin = std::chrono::microseconds(1),
         .pauseMax = std::chrono::microseconds(1)
     };
-    reread.load(file.string());
+    reread = Gem::Common::readSettings(file.string(), reread);
     report.check(
         reread.groupSize == 4,
         std::format("the file has the group size {}, not 4", reread.groupSize)
@@ -1547,7 +1547,7 @@ int configFileScenario(Report &report) {
   "sub_client_poll_pause_min_us": { "value": 20 },
   "sub_client_poll_pause_max_us": { "value": 400 } })";
         Courtier::GMPICascadeConfig config{.layout = GMPICascadeLayout::GROUPS_ONLY};
-        config.load(file.string());
+        config = Gem::Common::readSettings(file.string(), config);
         return config;
     });
     const auto &config = cascade.config();

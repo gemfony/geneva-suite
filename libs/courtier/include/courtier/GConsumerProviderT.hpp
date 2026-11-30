@@ -186,15 +186,15 @@ const void *GConsumerProviderT<processable_type>::storeWitness() const {
  * it takes the mnemonic from the struct, binds the family's options to a struct of its own and
  * merges a choice made in main() with the options given explicitly, option by option.
  *
- * A struct that describes its options (Gem::Common::DescribedSettings, common/GSettings.hpp) needs
- * nothing more: its description registers and merges them. Otherwise a derived provider registers
- * each option with option() in addOptions_(), naming the struct member it sets. Either way it builds
- * consumer and client from configOf<config_type>(spec).
+ * The struct describes its options (Gem::Common::DescribedSettings, common/GSettings.hpp): its
+ * description registers and merges them. A derived provider builds consumer and client from
+ * configOf<config_type>(spec).
  *
  * @tparam processable_type The item type
  * @tparam config_type The configuration struct of the family (its MNEMONIC names the consumer)
  */
 template <ProcessableItem processable_type, ConsumerConfig config_type>
+    requires Gem::Common::DescribedSettings<config_type>
 class GConfiguredConsumerProviderT : public GConsumerProviderT<processable_type> {
 public:
     /** @brief The mnemonic, stated once: by the configuration struct */
@@ -205,17 +205,11 @@ public:
         return std::string(MNEMONIC);
     }
 
-    /** @brief Registers the family's options (the struct's description, or option()), bound to
-     *  this provider's struct @param gpb The launcher's parser */
+    /** @brief Registers the family's options (the struct's description), bound to this
+     *  provider's struct @param gpb The launcher's parser */
     void registerOptions(Gem::Common::GParserBuilder &gpb) final {
         bound_ = config_type{};
-        appliers_.clear();
-        if constexpr(Gem::Common::DescribedSettings<config_type>) {
-            Gem::Common::registerCLSettings(gpb, bound_);
-        }
-        else {
-            this->addOptions_(gpb);
-        }
+        Gem::Common::registerCLSettings(gpb, bound_);
     }
 
     /** @brief See GConsumerProviderT::configuration() @param gpb The parser after its parse
@@ -227,73 +221,12 @@ public:
         }
         auto config =
             configOf<config_type>(ConsumerSpec{.mnemonic = getMnemonic(), .config = chosen});
-        if constexpr(Gem::Common::DescribedSettings<config_type>) {
-            Gem::Common::mergeGivenSettings(gpb, bound_, config);
-        }
-        else {
-            for(const auto &apply : appliers_) {
-                apply(gpb, bound_, config);
-            }
-        }
+        Gem::Common::mergeGivenSettings(gpb, bound_, config);
         return config;
     }
 
-protected:
-    /** @brief Registers the family's options with option(), for a struct without a description
-     *  (none to register by default) @param gpb The launcher's parser */
-    virtual void addOptions_(Gem::Common::GParserBuilder &gpb) {
-        (void)gpb; // a described struct registers its options itself
-    }
-
-    /**
-     * @brief Registers one option, bound to a member of the family's struct
-     * @tparam value_type The member's type
-     * @param gpb The launcher's parser
-     * @param name The option's name
-     * @param member The member it sets
-     * @param def_val Its default on the command line
-     * @param comment Its help text
-     * @return The registered option (to hide it, say)
-     */
-    template <typename value_type>
-    Gem::Common::GCLParsableI &option(
-        Gem::Common::GParserBuilder &gpb,
-        const std::string &name,
-        value_type config_type::*member,
-        const value_type &def_val,
-        const std::string &comment
-    ) {
-        appliers_.push_back([name, member](
-                                const Gem::Common::GParserBuilder &parser,
-                                const config_type &bound,
-                                config_type &target
-                            ) {
-            if(parser.givenExplicitly(name)) {
-                target.*member = bound.*member;
-            }
-        });
-        if constexpr(std::is_same_v<value_type, bool>) { // --flag alone means true
-            return gpb.registerCLParameter<bool>(
-                name,
-                bound_.*member,
-                def_val,
-                comment,
-                Gem::Common::GCL_IMPLICIT_ALLOWED,
-                true
-            );
-        }
-        else {
-            return gpb.registerCLParameter<value_type>(name, bound_.*member, def_val, comment);
-        }
-    }
-
 private:
-    /** @brief Copies a member from the parsed values into a chosen struct if it was given */
-    using applier_type = std::function<
-        void(const Gem::Common::GParserBuilder &, const config_type &, config_type &)>;
-
-    config_type bound_;                  ///< The values of the command line
-    std::vector<applier_type> appliers_; ///< One per option: the override if it was given
+    config_type bound_; ///< The values of the command line
 };
 
 /******************************************************************************/

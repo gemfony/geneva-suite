@@ -82,7 +82,7 @@ struct GWebsocketConsumerConfig {
     /// Both: the silence after which a ping is sent; the connection is closed after twice that
     /// time without inbound data (0: off). The server names its value to its clients; on a client
     /// the value holds until its server has named its own in the HELLO.
-    std::chrono::seconds pingInterval = std::chrono::seconds(GBEASTCONSUMERPINGINTERVAL);
+    std::chrono::seconds pingInterval = GBEASTCONSUMERPINGINTERVAL;
     /// Both: whether ping, pong and close frames are announced in the log
     bool verboseControlFrames = false;
     /// Client: n, how many work items it holds at once -- the one(s) being evaluated and those

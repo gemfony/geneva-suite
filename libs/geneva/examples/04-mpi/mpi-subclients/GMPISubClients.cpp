@@ -117,8 +117,9 @@ int main(int argc, char **argv) {
         GParaboloidGroupIndividual::DELAYPERPARAMETER
     );
     GMPICascade cascade([] {
-        Gem::Courtier::GMPICascadeConfig config;
-        config.load(std::string(Gem::Courtier::GMPICASCADECONFIGFILE));
+        auto config = Gem::Common::readSettings<Gem::Courtier::GMPICascadeConfig>(
+            std::string(Gem::Courtier::GMPICASCADECONFIGFILE)
+        );
         config.layout = Gem::Courtier::GMPICascadeLayout::SUBMITTER_AND_GROUPS;
         return config;
     });

@@ -33,13 +33,16 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 // Geneva header files go here
 #include "common/GCommonEnums.hpp"     // serializationMode
+#include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // GCLIENTFIRSTCONTACTLIMIT, GMPICONSUMERSESSIONTHREADS
 
 // No MPI header: a program can fill the configuration of the MPI consumer without seeing MPI (the
@@ -68,7 +71,7 @@ struct MPIConsumerConfig {
     /// Server: the keep-alive interval in seconds (0: off). Every rank is sent a sign of life that
     /// often; a rank not heard from for more than twice that long is lost, and the job is ended
     /// where MPI would be finalized. The clients take it from the HELLO.
-    std::size_t pingInterval = GBEASTCONSUMERPINGINTERVAL;
+    std::chrono::seconds pingInterval = GBEASTCONSUMERPINGINTERVAL;
     /// Client: n, how many work items it holds at once -- the one(s) being evaluated and those
     /// fetched ahead, so that the transfer of the next item overlaps the evaluation of the
     /// current one (1: it asks for the next item when it returns the current one). How many items
@@ -79,9 +82,67 @@ struct MPIConsumerConfig {
     std::size_t clientParallelEvaluations = 1;
     /// Client: seconds it waits for the submitter's greeting before it gives up (0: for as long
     /// as it runs)
-    std::size_t clientFirstContactLimit =
-        static_cast<std::size_t>(GCLIENTFIRSTCONTACTLIMIT.count());
+    std::chrono::seconds clientFirstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
     // NOLINTEND(readability-identifier-naming)
+
+    /**
+     * @brief The command-line options, in the order of the help text; their defaults are the
+     * members' unless an entry names its own (common/GSettings.hpp)
+     * @return The description
+     */
+    static auto settings() {
+        using Gem::Common::setting;
+        using config_type = MPIConsumerConfig;
+        return std::make_tuple(
+            setting(
+                "mpi_nHandlerThreads",
+                &config_type::nHandlerThreads,
+                "[mpi] The number of threads the submitter's sessions run on (0 == as many as the "
+                "hardware threads assigned to the process); one more thread polls for every client"
+            ),
+            setting(
+                "mpi_prefetchDepth",
+                &config_type::clientPrefetchDepth,
+                "[mpi] n: how many work items a client holds at once -- the one(s) being "
+                "evaluated and the next one, fetched while the current one is evaluated (1: "
+                "none is fetched ahead; how many it evaluates at once: "
+                "--mpi_parallelEvaluations). 2 by default, unlike --beast_prefetchDepth. "
+                "Waiting requests are served oldest first, whether their client evaluates or "
+                "not: when fewer items become available than requests wait (between "
+                "iterations, say), one sent while evaluating may get an item before a newer "
+                "one of an idle client"
+            ),
+            setting(
+                "mpi_serializationMode",
+                &config_type::serializationMode,
+                "[mpi] The serialization of the items"
+            )
+                .hidden(),
+            setting(
+                "mpi_parallelEvaluations",
+                &config_type::clientParallelEvaluations,
+                "[mpi] m: how many of the items a client holds (--mpi_prefetchDepth) it "
+                "evaluates at the same time; from 1 to the prefetch depth"
+            )
+                .hidden(),
+            setting(
+                "mpi_pingInterval",
+                &config_type::pingInterval,
+                "[mpi] Keep-alive of the submitter: every rank is sent a sign of life this "
+                "often (in seconds); a rank not heard from for more than twice that time is "
+                "lost, and the job is ended when the run is over (0 == off). The clients take "
+                "it from the submitter"
+            )
+                .hidden(),
+            setting(
+                "mpi_firstContactLimit",
+                &config_type::clientFirstContactLimit,
+                "[mpi] Seconds a client waits for the submitter's greeting before it gives up "
+                "(0 == for as long as it runs)"
+            )
+                .hidden()
+        );
+    }
 };
 
 /******************************************************************************/

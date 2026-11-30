@@ -33,12 +33,15 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <chrono>
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 // Geneva header files go here
 #include "common/GCommonEnums.hpp"     // serializationMode
+#include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // GMQTTDEFAULT*, GBEASTCONSUMERPINGINTERVAL
 
 namespace Gem::Courtier {
@@ -79,19 +82,84 @@ struct GMqttConsumerConfig {
     /// both sides set it alike. A client that waits for its server joins again after two
     /// intervals and its reconnect pause (up to 30 s): it finds a server that has started within
     /// at most both, about a minute at the defaults (see GMqttClientT).
-    std::size_t pingInterval = GBEASTCONSUMERPINGINTERVAL;
+    std::chrono::seconds pingInterval = GBEASTCONSUMERPINGINTERVAL;
     /// Client: n, how many work items it holds at once (see GWebsocketConsumerConfig)
     std::size_t clientPrefetchDepth = 1;
     /// Client: m, how many of them it evaluates at the same time; from 1 to clientPrefetchDepth
     std::size_t clientParallelEvaluations = 1;
     /// Client: seconds it tries to reach a server before its first contact with one (0: for as
     /// long as it runs)
-    std::size_t clientFirstContactLimit =
-        static_cast<std::size_t>(GCLIENTFIRSTCONTACTLIMIT.count());
+    std::chrono::seconds clientFirstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
     /// Client: seconds it tries to reach a server again after it has lost its connection (0: for
     /// as long as it runs)
-    std::size_t clientReconnectLimit = static_cast<std::size_t>(GCLIENTRECONNECTLIMIT.count());
+    std::chrono::seconds clientReconnectLimit = GCLIENTRECONNECTLIMIT;
     // NOLINTEND(readability-identifier-naming)
+
+    /**
+     * @brief The command-line options, in the order of the help text; their defaults are the
+     * members' unless an entry names its own (common/GSettings.hpp)
+     * @return The description
+     */
+    static auto settings() {
+        using Gem::Common::setting;
+        using config_type = GMqttConsumerConfig;
+        return std::make_tuple(
+            setting("mqtt_ip", &config_type::ip, "[mqtt] The name or ip of the MQTT broker"),
+            setting("mqtt_port", &config_type::port, "[mqtt] The port of the MQTT broker"),
+            setting(
+                "mqtt_topic",
+                &config_type::topic,
+                "[mqtt] The prefix of the topics: a server and its clients use the same "
+                "one, servers on one broker different ones"
+            ),
+            setting(
+                "mqtt_serializationMode",
+                &config_type::serializationMode,
+                "[mqtt] The serialization of the items"
+            )
+                .hidden(),
+            setting(
+                "mqtt_pingInterval",
+                &config_type::pingInterval,
+                "[mqtt] The MQTT keep-alive in seconds, for server and client (0 == off): "
+                "the broker publishes the will of a process it has not heard from within one "
+                "and a half intervals, which ends the other end of its connections. A client "
+                "keeps its own value: set it alike on both sides. A client that waits for its "
+                "server joins again after two intervals and a pause that grows to 30 s: it "
+                "finds a server that has started within at most both, about a minute at the "
+                "defaults"
+            )
+                .hidden(),
+            setting(
+                "mqtt_prefetchDepth",
+                &config_type::clientPrefetchDepth,
+                "[mqtt] n: how many work items a client holds at once (see "
+                "--beast_prefetchDepth)"
+            )
+                .hidden(),
+            setting(
+                "mqtt_parallelEvaluations",
+                &config_type::clientParallelEvaluations,
+                "[mqtt] m: how many of the items a client holds it evaluates at the same "
+                "time; from 1 to the prefetch depth"
+            )
+                .hidden(),
+            setting(
+                "mqtt_firstContactLimit",
+                &config_type::clientFirstContactLimit,
+                "[mqtt] Seconds a client tries to reach its server before it gives up "
+                "(0 == for as long as it runs)"
+            )
+                .hidden(),
+            setting(
+                "mqtt_reconnectLimit",
+                &config_type::clientReconnectLimit,
+                "[mqtt] Seconds a client that has lost its connection tries to reach its "
+                "server again (0 == for as long as it runs)"
+            )
+                .hidden()
+        );
+    }
 };
 
 /******************************************************************************/
