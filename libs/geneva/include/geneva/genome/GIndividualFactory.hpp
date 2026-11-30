@@ -87,7 +87,8 @@ concept HasApplyConfigHook =
  * generically and the shared GGenomeLayout is built once and reused by every produced individual,
  * the factory machinery -- read the config, build the structure once, spawn, attach pre/post
  * processors -- is identical for every concrete flat individual. So instead of hand-writing a factory
- * class per individual, a Tier-2 (config-driven) flat individual only supplies two static hooks, and
+ * class per individual, a config-driven flat individual supplies two hooks of its own (besides the
+ * class_name and the member list or genome_only marker every class derived from GGenomeT has), and
  * uses this template directly.
  *
  * The derived_type individual must provide:
@@ -107,10 +108,13 @@ concept HasApplyConfigHook =
  * The user's JSON config files are unchanged; pre/post-processor registration is inherited from
  * GGenomeFactory and is genome-agnostic.
  *
- * Usage (Tier 2):
+ * Usage:
  * @code
  *   class MyIndividual : public GGenomeT<MyIndividual> {
  *   public:
+ *       using genome_only = void;   // the genome is all its state
+ *       static constexpr std::string_view class_name = "MyIndividual";
+ *
  *       MyIndividual() = default;   // genome is installed by the factory
  *       std::vector<double> evaluate() override { ... }
  *

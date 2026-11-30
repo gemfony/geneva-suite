@@ -73,8 +73,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   declaring a matrix of typed virtuals that the genome implemented. They are now one
   class. *Migration:* replace every `GOptimizableEntity` with `GGenome`; the include
   `geneva/genome/GOptimizableEntity.hpp` becomes `geneva/genome/GGenome.hpp`. The
-  surrounding types keep their names (`GOptimizableEntityFactory`,
-  `GOptimizableEntityConstraint`, …). Checkpoints written before this change do not load:
+  surrounding types follow (`GGenomeFactory`, `GGenomeConstraint`, …). Checkpoints written before this change do not load:
   the entity slice no longer travels under its own archive tag.
 - **Author a problem by subclassing `GGenome`** (typically via the CRTP helper
   `GGenomeT<derived_type>`). Build a flat, fixed-structure array of double / float / int32 /
@@ -119,7 +118,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Migration:* replace `double fitnessCalculation()` with
   `std::vector<double> evaluate()` returning the raw vector.
 - **The genome is pure data; mutation lives on the algorithm.** Adaptors are no longer
-  attached to parameters. Author them on an **OA-owned `GAdaptionConfig`** (via
+  attached to parameters. Author them on an **OA-owned `GAdaptionConfigBase`** (via
   `OA::makeAdaptionConfig<...>(genome)` and the fluent API) and distribute it
   (`setAdaptionConfig`, `GOptimizer::addAlgorithm(mnemonic, ..., cfg)`,
   `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)`, or `OA::StandaloneAdapter`); the most specific

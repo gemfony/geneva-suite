@@ -687,7 +687,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "scan_randomly",
                     &S::scan_randomly,
                     "Indicates whether scans of individual variables should be done randomly\n"
-                    "(1) or on a grid (0)"
+                    "(true) or on a grid (false)"
                 ),
                 setting(
                     "max_failed_retries",

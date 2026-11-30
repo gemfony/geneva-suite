@@ -30,7 +30,7 @@
 # The Geneva quickstart -- a self-contained downstream project.
 #
 # This directory is not part of the in-tree Geneva build and does not belong to
-# the numbered examples: it is the canonical template showing how an external
+# the examples: it is the canonical template showing how an external
 # project consumes an *installed* Geneva. Copy it out of the tree and it still
 # builds. To build it you first need to install Geneva (see INSTALL), then point
 # this project at that installation:

@@ -560,8 +560,8 @@ public:
     }
 
     //---------------------------------------------------------------------------
-    // GIndividualFactory<GFunctionIndividual> hooks. GFunctionIndividual is a Tier-2
-    // (config-driven) flat individual: it supplies the static hooks the generic factory needs --
+    // GIndividualFactory<GFunctionIndividual> hooks. GFunctionIndividual is a
+    // config-driven flat individual: it supplies the static hooks the generic factory needs --
     // Config::settings() (the configurable values), buildGenome (the genome structure for the five
     // parameter-type modes), buildAdaptionConfig (the OA-owned Gauss / bi-Gauss adaption config) and
     // applyConfig (the demo function, a per-object non-genome setting).

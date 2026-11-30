@@ -3,7 +3,7 @@
 Geneva separates **what** is optimized (the problem's genome — a flat list of parameters with a
 fixed structure) from **how** it is mutated (the adaptors — owned by the optimization algorithm, not
 the genome). This guide covers the current API after the "config-strip": the genome builder is
-**structure-only**, and adaptors live on an **OA-owned `GAdaptionConfig`**.
+**structure-only**, and adaptors live on an **OA-owned `GAdaptionConfigBase`**.
 
 Canonical examples: `quickstart/` (minimal), `examples/01-getting-started/parameter-usage`
 (parameter patterns), `examples/02-problems/neural-network` (an architecture-decoded flat genome).
@@ -103,9 +103,9 @@ deal with the internal coordinate directly; the model only changes how you think
   parameter never requires re-tuning its σ. Rates and probabilities (`sigma_sigma`, `ad_prob`, ACO `xi`)
   are dimensionless and unaffected.
 
-## 3. Author adaptors on the OA-owned `GAdaptionConfig`
+## 3. Author adaptors on the OA-owned `GAdaptionConfigBase`
 
-Adaptors are configured **per optimization algorithm**, on a `GAdaptionConfig` built from the
+Adaptors are configured **per optimization algorithm**, on a `GAdaptionConfigBase` built from the
 genome's structure. Use the fluent API to attach a kernel to a group (by index or label):
 
 ```cpp
@@ -202,8 +202,8 @@ from a single source:
 
 ### What a loadable individual needs
 
-To be built by the generic factory (and thus loadable), the individual is a **Tier-2, config-driven**
-flat individual — it supplies the static hooks `GIndividualFactory<derived_type>` calls (see section 3
+To be built by the generic factory (and thus loadable), the individual is a **config-driven**
+flat individual — it supplies the static hooks `GIndividualFactory<derived_type>` calls (see the class comment
 of `GIndividualFactory.hpp` and the `GFunctionIndividual` / `GLineFitIndividual` examples):
 
 - a public default constructor,

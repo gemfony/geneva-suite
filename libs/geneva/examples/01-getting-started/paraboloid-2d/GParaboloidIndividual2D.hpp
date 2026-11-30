@@ -90,7 +90,7 @@ public:
     buildAdaptionConfig(const Genome::GGenome &sample);
 
     //---------------------------------------------------------------------------
-    // Tier-2 (config-driven) hooks enabling GIndividualFactory<GParaboloidIndividual2D>, so the SAME
+    // The config-driven hooks enabling GIndividualFactory<GParaboloidIndividual2D>, so the SAME
     // individual can also be packaged as a runtime-loadable module (the GParaboloid2D-module artifact) and
     // optimized by the generic optimizer. The compiled-in driver (the GParaboloid2D-fixed artifact) keeps
     // using the constructor and the one-argument buildAdaptionConfig() above; the example builds both.

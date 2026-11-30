@@ -217,7 +217,7 @@ private:
 
 /******************************************************************************/
 /**
- * A config-driven (Tier-2) flat individual: the same sphere, but its genome is built by the generic
+ * A config-driven flat individual: the same sphere, but its genome is built by the generic
  * GIndividualFactory from a Config that the factory reads from a configuration file. The default
  * constructor leaves the genome empty -- the factory installs it via setGenome() in postProcess_.
  */
