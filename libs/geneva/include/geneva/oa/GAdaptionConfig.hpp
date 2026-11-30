@@ -38,6 +38,7 @@
 #include <cstdint>
 #include <istream>
 #include <iterator>
+#include <optional>
 #include <ostream>
 #include <ranges>
 #include <string>
@@ -48,6 +49,7 @@
 // Geneva headers go here
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GNumberOrAuto.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GAdaptionAuxKeys.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
@@ -70,6 +72,16 @@ using Gem::Geneva::Genome::GGenomeLayout;
 using Gem::Geneva::Genome::GroupRef;
 using Gem::Geneva::Genome::GroupSpec;
 using Gem::Geneva::Genome::GroupStructure;
+
+/** A self-adaption rate is a number, or automatic (Gem::Common::GNumberOrAuto) */
+using Gem::Common::GNumberOrAuto;
+/**
+ * Written in place of a self-adaption rate (sigma_sigma, sigma_sigma1, sigma_sigma2, sigma_delta) of
+ * gauss(), biGauss() or intGauss(): the adapting algorithm chooses the rate when it adopts the
+ * configuration (GAdaptionConfigBase::resolveAutomaticRates()). A configuration file writes it
+ * "auto".
+ */
+using Gem::Common::automatic;
 
 /******************************************************************************/
 /**
@@ -162,7 +174,8 @@ public:
      * @brief Attaches a Gauss adaptor to the spanned group(s) (FP channels only).
      *
      * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation
+     * @param sigma_sigma The self-adaption strength applied to sigma each generation: a number,
+     *        which every algorithm uses as written, or OA::automatic (see resolveAutomaticRates())
      * @param min_sigma The lower clamp for sigma during self-adaption
      * @param max_sigma The upper clamp for sigma during self-adaption
      * @param ad_prob The probability that a given parameter is adapted
@@ -176,7 +189,7 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat field-assignment sweep whose parameter list deliberately mirrors GGenomeBuilder's ParamHandle::gauss() one-for-one; splitting would just relocate the same assignment list without shrinking the mirrored interface
     GroupConfigHandle &gauss(
         adfp sigma,
-        adfp sigma_sigma,
+        GNumberOrAuto sigma_sigma,
         adfp min_sigma,
         adfp max_sigma,
         adfp ad_prob,
@@ -194,7 +207,7 @@ public:
             g->has_gauss = true;
             g->start_sigma = sigma;
             g->start_ad_prob = ad_prob;
-            g->gauss.sigma_sigma = sigma_sigma;
+            setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, sigma_sigma);
             g->gauss.min_sigma = min_sigma;
             g->gauss.max_sigma = max_sigma;
             g->gauss.min_ad_prob = min_ad_prob;
@@ -210,15 +223,15 @@ public:
      * @brief Attaches a bi-gaussian adaptor to the spanned group(s) (FP channels only).
      *
      * @param sigma1 The initial step width of the first Gaussian
-     * @param sigma_sigma1 The self-adaption strength applied to sigma1
+     * @param sigma_sigma1 The self-adaption strength applied to sigma1 (a number, or OA::automatic)
      * @param min_sigma1 The lower clamp for sigma1
      * @param max_sigma1 The upper clamp for sigma1
      * @param sigma2 The initial step width of the second Gaussian
-     * @param sigma_sigma2 The self-adaption strength applied to sigma2
+     * @param sigma_sigma2 The self-adaption strength applied to sigma2 (a number, or OA::automatic)
      * @param min_sigma2 The lower clamp for sigma2
      * @param max_sigma2 The upper clamp for sigma2
      * @param delta The initial distance between the two Gaussian peaks
-     * @param sigma_delta The self-adaption strength applied to delta
+     * @param sigma_delta The self-adaption strength applied to delta (a number, or OA::automatic)
      * @param min_delta The lower clamp for delta
      * @param max_delta The upper clamp for delta
      * @param ad_prob The probability that a given parameter is adapted
@@ -233,15 +246,15 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat field-assignment sweep whose parameter list deliberately mirrors GGenomeBuilder's ParamHandle::biGauss() one-for-one; splitting would just relocate the same assignment list without shrinking the mirrored interface
     GroupConfigHandle &biGauss(
         adfp sigma1,
-        adfp sigma_sigma1,
+        GNumberOrAuto sigma_sigma1,
         adfp min_sigma1,
         adfp max_sigma1,
         adfp sigma2,
-        adfp sigma_sigma2,
+        GNumberOrAuto sigma_sigma2,
         adfp min_sigma2,
         adfp max_sigma2,
         adfp delta,
-        adfp sigma_delta,
+        GNumberOrAuto sigma_delta,
         adfp min_delta,
         adfp max_delta,
         adfp ad_prob,
@@ -262,9 +275,9 @@ public:
             g->start_sigma2 = sigma2;
             g->start_delta = delta;
             g->start_ad_prob = ad_prob;
-            g->bigauss.sigma_sigma1 = sigma_sigma1;
-            g->bigauss.sigma_sigma2 = sigma_sigma2;
-            g->bigauss.sigma_delta = sigma_delta;
+            setRate(g->bigauss.sigma_sigma1, g->sigma_sigma1_automatic, sigma_sigma1);
+            setRate(g->bigauss.sigma_sigma2, g->sigma_sigma2_automatic, sigma_sigma2);
+            setRate(g->bigauss.sigma_delta, g->sigma_delta_automatic, sigma_delta);
             g->bigauss.min_sigma1 = min_sigma1;
             g->bigauss.max_sigma1 = max_sigma1;
             g->bigauss.min_sigma2 = min_sigma2;
@@ -287,7 +300,8 @@ public:
      * The Gaussian is drawn in double precision and cast to int32; sigma is therefore a double.
      *
      * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation
+     * @param sigma_sigma The self-adaption strength applied to sigma each generation: a number, or
+     *        OA::automatic (DEFAULTSIGMASIGMA in every algorithm and step control)
      * @param min_sigma The lower clamp for sigma during self-adaption
      * @param max_sigma The upper clamp for sigma during self-adaption
      * @param ad_prob The probability that a given parameter is adapted
@@ -301,7 +315,7 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat field-assignment sweep whose parameter list deliberately mirrors GGenomeBuilder's ParamHandle::intGauss() one-for-one; splitting would just relocate the same assignment list without shrinking the mirrored interface
     GroupConfigHandle &intGauss(
         double sigma,
-        double sigma_sigma,
+        GNumberOrAuto sigma_sigma,
         double min_sigma,
         double max_sigma,
         double ad_prob,
@@ -319,7 +333,7 @@ public:
             g->has_gauss = true;
             g->start_sigma = sigma;
             g->start_ad_prob = ad_prob;
-            g->gauss.sigma_sigma = sigma_sigma;
+            setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, sigma_sigma);
             g->gauss.min_sigma = min_sigma;
             g->gauss.max_sigma = max_sigma;
             g->gauss.min_ad_prob = min_ad_prob;
@@ -389,6 +403,18 @@ public:
     }
 
 private:
+    /**
+     * @brief Stores one self-adaption rate of a group: a given number as written, an automatic one
+     * as the unscaled automatic rate until the algorithm resolves it (resolveAutomaticRates())
+     * @param field The rate of the group's adaptor configuration
+     * @param is_automatic The group's mark for that rate
+     * @param rate The rate as authored
+     */
+    static void setRate(adfp &field, bool &is_automatic, GNumberOrAuto rate) {
+        is_automatic = rate.isAutomatic();
+        field = static_cast<adfp>(rate.valueOr(DEFAULTSIGMASIGMA));
+    }
+
     std::vector<GroupSpec<T> *> groups_;
 };
 
@@ -426,7 +452,8 @@ public:
      * @brief Applies a Gauss adaptor to the labelled FP groups (passed in double width; the float groups are narrowed).
      *
      * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation
+     * @param sigma_sigma The self-adaption strength applied to sigma each generation (a number, or
+     *        OA::automatic)
      * @param min_sigma The lower clamp for sigma during self-adaption
      * @param max_sigma The upper clamp for sigma during self-adaption
      * @param ad_prob The probability that a given parameter is adapted
@@ -440,7 +467,7 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat forwarding sweep over the labelled FP channels (double + float), whose parameter list mirrors GroupConfigHandle::gauss() one-for-one; splitting would just relocate the same forwarding list
     GLabelConfigHandle &gauss(
         double sigma,
-        double sigma_sigma,
+        GNumberOrAuto sigma_sigma,
         double min_sigma,
         double max_sigma,
         double ad_prob,
@@ -467,7 +494,7 @@ public:
         if(f_.size() > 0) {
             f_.gauss(
                 static_cast<float>(sigma),
-                static_cast<float>(sigma_sigma),
+                sigma_sigma,
                 static_cast<float>(min_sigma),
                 static_cast<float>(max_sigma),
                 static_cast<float>(ad_prob),
@@ -486,15 +513,15 @@ public:
      * mirroring the per-index handle's biGauss() so a labelled bi-Gauss group is authorable by name.
      *
      * @param sigma1 The initial step width of the first Gaussian
-     * @param sigma_sigma1 The self-adaption strength applied to sigma1
+     * @param sigma_sigma1 The self-adaption strength applied to sigma1 (a number, or OA::automatic)
      * @param min_sigma1 The lower clamp for sigma1
      * @param max_sigma1 The upper clamp for sigma1
      * @param sigma2 The initial step width of the second Gaussian
-     * @param sigma_sigma2 The self-adaption strength applied to sigma2
+     * @param sigma_sigma2 The self-adaption strength applied to sigma2 (a number, or OA::automatic)
      * @param min_sigma2 The lower clamp for sigma2
      * @param max_sigma2 The upper clamp for sigma2
      * @param delta The initial distance between the two Gaussian peaks
-     * @param sigma_delta The self-adaption strength applied to delta
+     * @param sigma_delta The self-adaption strength applied to delta (a number, or OA::automatic)
      * @param min_delta The lower clamp for delta
      * @param max_delta The upper clamp for delta
      * @param ad_prob The probability that a given parameter is adapted
@@ -509,15 +536,15 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat forwarding sweep over the labelled FP channels (double + float), whose parameter list mirrors GroupConfigHandle::biGauss() one-for-one; splitting would just relocate the same forwarding list
     GLabelConfigHandle &biGauss(
         double sigma1,
-        double sigma_sigma1,
+        GNumberOrAuto sigma_sigma1,
         double min_sigma1,
         double max_sigma1,
         double sigma2,
-        double sigma_sigma2,
+        GNumberOrAuto sigma_sigma2,
         double min_sigma2,
         double max_sigma2,
         double delta,
-        double sigma_delta,
+        GNumberOrAuto sigma_delta,
         double min_delta,
         double max_delta,
         double ad_prob,
@@ -554,15 +581,15 @@ public:
         if(f_.size() > 0) {
             f_.biGauss(
                 static_cast<float>(sigma1),
-                static_cast<float>(sigma_sigma1),
+                sigma_sigma1,
                 static_cast<float>(min_sigma1),
                 static_cast<float>(max_sigma1),
                 static_cast<float>(sigma2),
-                static_cast<float>(sigma_sigma2),
+                sigma_sigma2,
                 static_cast<float>(min_sigma2),
                 static_cast<float>(max_sigma2),
                 static_cast<float>(delta),
-                static_cast<float>(sigma_delta),
+                sigma_delta,
                 static_cast<float>(min_delta),
                 static_cast<float>(max_delta),
                 static_cast<float>(ad_prob),
@@ -581,7 +608,8 @@ public:
      * @brief Applies an integer Gauss adaptor to the labelled int32 groups.
      *
      * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation
+     * @param sigma_sigma The self-adaption strength applied to sigma each generation (a number, or
+     *        OA::automatic)
      * @param min_sigma The lower clamp for sigma during self-adaption
      * @param max_sigma The upper clamp for sigma during self-adaption
      * @param ad_prob The probability that a given parameter is adapted
@@ -595,7 +623,7 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat forwarding sweep to the labelled int32 channel, whose parameter list mirrors GroupConfigHandle::intGauss() one-for-one; splitting would just relocate the same forwarding list
     GLabelConfigHandle &intGauss(
         double sigma,
-        double sigma_sigma,
+        GNumberOrAuto sigma_sigma,
         double min_sigma,
         double max_sigma,
         double ad_prob,
@@ -675,6 +703,20 @@ private:
     GroupConfigHandle<float> f_;
     GroupConfigHandle<std::int32_t> i_;
     GroupConfigHandle<bool> b_;
+};
+
+/******************************************************************************/
+/**
+ * @brief The groups whose self-adaption rates resolveAutomaticRates() saw, by kind: the
+ * algorithm's start states the automatic rates it chose, and a global step control the given
+ * rates it does not use
+ */
+struct AdaptionRateCounts {
+    std::size_t automatic_single = 0; ///< FP groups of one value with an automatic rate
+    std::size_t automatic_shared = 0; ///< longer FP groups with an automatic rate
+    std::size_t automatic_int = 0;    ///< int32 groups with an automatic rate
+    std::size_t given_fp = 0;         ///< FP groups with a given rate
+    std::size_t bigauss = 0;          ///< active FP groups with a bi-Gauss adaptor
 };
 
 /******************************************************************************/
@@ -1005,6 +1047,71 @@ public:
     /** @brief The learning-rate constant c. @return The constant used by the scaled self-adaption rate. */
     [[nodiscard]] double getLearningRateConstant() const {
         return learning_rate_c_;
+    }
+
+    /**
+     * @brief Writes the number of every automatic self-adaption rate (one left OA::automatic, or
+     * "auto" in a file) into its group; a given rate stays as written. An automatic rate of a
+     * floating-point group is the dimension-scaled rate (scaledSelfAdaptionRate()) when
+     * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULTSIGMASIGMA otherwise; an automatic
+     * rate of an int32 group is always DEFAULTSIGMASIGMA. Each adapting algorithm calls it when it
+     * adopts the configuration; the mark stays, so a later call with another constant is correct.
+     *
+     * @param scaled_c The constant c of the dimension-scaled rate, or nothing for the unscaled one
+     * @return The groups by kind, active groups with an adaptor only
+     */
+    AdaptionRateCounts resolveAutomaticRates(std::optional<double> scaled_c = std::nullopt) {
+        AdaptionRateCounts counts;
+        const auto resolve = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
+            for(GroupSpec<T> &g : groups) {
+                const double rate = scaled_c and std::is_floating_point_v<T>
+                                      ? scaledSelfAdaptionRate(*scaled_c, g.len)
+                                      : DEFAULTSIGMASIGMA;
+                const auto set = [&](adaption_fp_t<T> &field, bool is_automatic) {
+                    if(is_automatic) {
+                        field = static_cast<adaption_fp_t<T>>(rate);
+                    }
+                };
+                set(g.gauss.sigma_sigma, g.has_gauss and g.sigma_sigma_automatic);
+                set(g.bigauss.sigma_sigma1, g.has_bigauss and g.sigma_sigma1_automatic);
+                set(g.bigauss.sigma_sigma2, g.has_bigauss and g.sigma_sigma2_automatic);
+                set(g.bigauss.sigma_delta, g.has_bigauss and g.sigma_delta_automatic);
+                if(not g.active or not(g.has_gauss or g.has_bigauss)) {
+                    continue;
+                }
+                const bool any_automatic =
+                    (g.has_gauss and g.sigma_sigma_automatic) or
+                    (g.has_bigauss and (g.sigma_sigma1_automatic or g.sigma_sigma2_automatic or
+                                        g.sigma_delta_automatic));
+                if constexpr(std::is_floating_point_v<T>) {
+                    counts.bigauss += g.has_bigauss ? 1 : 0;
+                    counts.given_fp += (g.has_gauss and not g.sigma_sigma_automatic) ? 1 : 0;
+                    if(any_automatic) {
+                        ++(g.len == 1 ? counts.automatic_single : counts.automatic_shared);
+                    }
+                }
+                else {
+                    counts.automatic_int += any_automatic ? 1 : 0;
+                }
+            }
+        };
+        resolve(d_);
+        resolve(f_);
+        resolve(i_);
+        return counts;
+    }
+
+    /**
+     * @brief The dimension-scaled self-adaption rate of a floating-point group: c/sqrt(2n) for a
+     * group that shares one sigma among several values, c/sqrt(2*sqrt(n)) for a group of one value,
+     * n the adapted dimension (adaptedDimension(); at least 1)
+     * @param c The constant (learning_rate_c of the EA, 1 by convention)
+     * @param len The number of values of the group
+     * @return The rate
+     */
+    [[nodiscard]] double scaledSelfAdaptionRate(double c, std::uint32_t len) const {
+        const auto n = static_cast<double>(std::max<std::size_t>(adaptedDimension(), 1));
+        return len == 1 ? c / std::sqrt(2. * std::sqrt(n)) : c / std::sqrt(2. * n);
     }
 
     /**

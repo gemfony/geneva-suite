@@ -142,7 +142,7 @@ GMultiCriterionParabolaIndividual::buildAdaptionConfig(
     for(std::size_t npar = 0; npar < cfg->doubleGroups().size(); npar++) {
         cfg->groupDouble(npar).gauss(
             DEFAULTSIGMA,
-            DEFAULTSIGMASIGMA,
+            OptimizationAlgorithms::automatic,
             DEFAULTMINSIGMA,
             DEFAULTMAXSIGMA,
             DEFAULTADPROB

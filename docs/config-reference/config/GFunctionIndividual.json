@@ -57,10 +57,11 @@
     },
     "sigma_sigma1": {
         "comment": [
-            "Influences the self-adaption of gauss-mutation in ES"
+            "The self-adaption rate of sigma1: a number, used as written, or \"auto\"",
+            "an automatic rate is chosen by the algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the dimension-scaled rate, otherwise 0.2)"
         ],
-        "default": 2E-1,
-        "value": 2E-1
+        "default": "auto",
+        "value": "auto"
     },
     "min_sigma1": {
         "comment": [
@@ -85,10 +86,11 @@
     },
     "sigma_sigma2": {
         "comment": [
-            "Influences the self-adaption of gauss-mutation in ES"
+            "The self-adaption rate of sigma2: a number, used as written, or \"auto\"",
+            "an automatic rate is chosen by the algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the dimension-scaled rate, otherwise 0.2)"
         ],
-        "default": 2E-1,
-        "value": 2E-1
+        "default": "auto",
+        "value": "auto"
     },
     "min_sigma2": {
         "comment": [
@@ -113,10 +115,11 @@
     },
     "sigma_delta": {
         "comment": [
-            "The width of the gaussian used for mutations of the delta parameter"
+            "The self-adaption rate of delta: a number, used as written, or \"auto\"",
+            "an automatic rate is chosen by the algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the dimension-scaled rate, otherwise 0.2)"
         ],
-        "default": 2E-1,
-        "value": 2E-1
+        "default": "auto",
+        "value": "auto"
     },
     "min_delta": {
         "comment": [

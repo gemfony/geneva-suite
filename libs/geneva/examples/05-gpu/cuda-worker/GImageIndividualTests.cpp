@@ -172,6 +172,8 @@ TEST_CASE(
         {"bg_green", 1.},
         {"max_size", 1.},
         {"max_opaqueness", 1.},
+        {"sigma_sigma", "auto"},
+        {"loc_sigma_sigma", 1.},
         {"n_triangles", 1000}
     };
     for(auto const &[key, value] : cases) {

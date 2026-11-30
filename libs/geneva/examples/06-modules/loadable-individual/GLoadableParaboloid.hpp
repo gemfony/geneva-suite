@@ -125,7 +125,7 @@ public:
         namespace OA = Gem::Geneva::OptimizationAlgorithms;
         auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-            cfg->groupDouble(i).gauss(c.sigma, 0.8, 1e-3, 2., 1.);
+            cfg->groupDouble(i).gauss(c.sigma, OA::automatic, 1e-3, 2., 1.);
         }
         return cfg;
     }

@@ -113,11 +113,17 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 MyProblem proto;                                                   // a prototype to read the structure
 auto cfg = OA::makeAdaptionConfig<OA::GEAAdaptionConfig>(proto);   // or GAdaptionConfigBase
-cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);                 // sigma, sigma_sigma, min, max, ad_prob
-cfg->groupInt32(0).intGauss(0.5, 0.8, 1e-3, 2., 1.);              // integer Gaussian
+cfg->groupDouble(0).gauss(0.5, OA::automatic, 1e-3, 2., 1.);       // sigma, sigma_sigma, min, max, ad_prob
+cfg->groupInt32(0).intGauss(0.5, OA::automatic, 1e-3, 2., 1.);    // integer Gaussian
 cfg->groupBool(0).flip(1.);                                        // bit-flip
-cfg->forLabel("position").gauss(0.3, 0.8, 1e-3, 1., 1.);          // configure by structural label
+cfg->forLabel("position").gauss(0.3, 0.4, 1e-3, 1., 1.);          // configure by structural label
 ```
+
+The self-adaption rate of a step width (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`,
+`sigma_delta` of `biGauss()`) is given as a number, which every algorithm that self-adapts per group
+uses as written, or left to the algorithm with `OA::automatic` (`"auto"` in a configuration file):
+the EA's default step control `SELF_ADAPT_SCALED` then chooses the dimension-scaled rate, every other
+case 0.2, and the start of a run states the value chosen.
 
 `makeAdaptionConfig<config_type>(genome)` returns a `shared_ptr<config_type>` sized to the genome's groups.
 The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
@@ -172,7 +178,8 @@ An adapting algorithm (EA, SA, or a loaded one deriving from `GParChild`) that h
 config from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
 adaptor on every bool group, with the library defaults (`DEFAULTSIGMA` = 0.025 of the range and its
-neighbours in `GOptimizationEnums.hpp`, `DEFAULTFLIPADPROB` = 0.05); a group marked `NEVER` stays fixed.
+neighbours in `GOptimizationEnums.hpp`, `DEFAULTFLIPADPROB` = 0.05) and automatic self-adaption rates
+(section 3); a group marked `NEVER` stays fixed.
 It logs at the start of its run that it does so. The same function with numbers of one's own
 (`OA::AdaptionDefaults`) is a quick way to a configuration to register:
 

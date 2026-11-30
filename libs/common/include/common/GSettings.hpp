@@ -89,7 +89,8 @@
  * corrects them), and runs after readSettings() has read the file.
  *
  * A member is a value of the parser's kinds (a number, a bool, a string, an enumeration with
- * names, a std::chrono::duration with an integral count, a GHmsDuration), a std::vector or a
+ * names, a std::chrono::duration with an integral count, a GHmsDuration, a GNumberOrAuto: a
+ * number or "auto"), a std::vector or a
  * std::array of one, or (on the command line only) a std::optional of one, written only when
  * the option is given. Two members may share a group key in the file (settingPair()). Tuples of
  * three or more values under one key, and nested structs, are not supported: the parser has no

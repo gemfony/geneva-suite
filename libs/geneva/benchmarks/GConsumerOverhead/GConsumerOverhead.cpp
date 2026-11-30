@@ -107,7 +107,7 @@ bool parseCommandLine(
     double &adProb,
     std::uint32_t &adaptionThreshold,
     double &sigma,
-    double &sigmaSigma,
+    Gem::Common::GNumberOrAuto &sigmaSigma,
     double &minSigma,
     double &maxSigma,
     std::size_t &parDim,
@@ -211,11 +211,11 @@ bool parseCommandLine(
         "The width of the gaussian used for the adaption of double values"
     );
 
-    gpb.registerCLParameter<double>(
+    gpb.registerCLParameter<Gem::Common::GNumberOrAuto>(
         "sigma_sigma",
         sigmaSigma,
-        DEFAULTSIGMASIGMA,
-        "The adaption rate of sigma"
+        Gem::Common::automatic,
+        "The adaption rate of sigma: a number, or \"auto\" (chosen by the algorithm)"
     );
 
     gpb.registerCLParameter<double>(
@@ -324,7 +324,7 @@ int main(int argc, char **argv) {
     Individuals::solverFunction df;
     std::uint32_t adaptionThreshold = 0;
     double sigma = NAN;
-    double sigmaSigma = NAN;
+    Gem::Common::GNumberOrAuto sigmaSigma;
     double minSigma = NAN;
     double maxSigma = NAN;
     double adProb = NAN;

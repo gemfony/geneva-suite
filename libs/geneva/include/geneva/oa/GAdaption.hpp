@@ -484,8 +484,9 @@ std::shared_ptr<config_type> makeAdaptionConfig(const Detail::GGenome &genome) {
  * whatever its bounds.
  */
 struct AdaptionDefaults {
-    double sigma = DEFAULTSIGMA;             ///< start sigma of the Gauss adaptors
-    double sigma_sigma = DEFAULTSIGMASIGMA;  ///< strength of sigma's self-adaption
+    double sigma = DEFAULTSIGMA; ///< start sigma of the Gauss adaptors
+    /// strength of sigma's self-adaption: automatic unless a number is given (resolveAutomaticRates())
+    GNumberOrAuto sigma_sigma = automatic;
     double min_sigma = DEFAULTMINSIGMA;      ///< lower bound of sigma
     double max_sigma = DEFAULTMAXSIGMA;      ///< upper bound of sigma
     double ad_prob = DEFAULTADPROB;          ///< probability that a Gauss adaptor changes one value
@@ -519,7 +520,7 @@ defaultAdaptionConfig(const Detail::GGenome &genome, const AdaptionDefaults &num
     for(std::size_t i = 0; i < cfg->floatGroups().size(); ++i) {
         cfg->groupFloat(i).gauss(
             static_cast<float>(numbers.sigma),
-            static_cast<float>(numbers.sigma_sigma),
+            numbers.sigma_sigma,
             static_cast<float>(numbers.min_sigma),
             static_cast<float>(numbers.max_sigma),
             static_cast<float>(numbers.ad_prob)
@@ -718,7 +719,7 @@ inline double readRepresentativeMaxSigma(const GAdaptionConfigBase &cfg, double 
  * across iterations, exactly as the individual's former adapt() did via its own per-individual aux state.
  * The config is validated against the genome's structure, must give every active group an adaptor
  * (as an adapting algorithm demands) and is copied (its base data is all the data-oriented adaption
- * needs).
+ * needs). An automatic self-adaption rate is DEFAULTSIGMASIGMA here, as in simulated annealing.
  */
 // clang-format off
 //! [adaptors-standalone]
@@ -731,6 +732,7 @@ public:
       : cfg_(*cfg) {
         cfg_.checkConsistency(ind);
         cfg_.checkActiveGroupsHaveAdaptors("StandaloneAdapter");
+        cfg_.resolveAutomaticRates();
         cfg_.installInto(scratch_);
     }
 

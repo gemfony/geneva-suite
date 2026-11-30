@@ -1356,6 +1356,7 @@ template struct Detail::GCLCallBackOptionT<std::chrono::seconds>;
 template struct Detail::GCLCallBackOptionT<std::chrono::minutes>;
 template struct Detail::GCLCallBackOptionT<std::chrono::hours>;
 template struct Detail::GCLCallBackOptionT<GHmsDuration>;
+template struct Detail::GCLCallBackOptionT<GNumberOrAuto>;
 
 /******************************************************************************/
 

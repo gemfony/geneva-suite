@@ -138,17 +138,12 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // The genome carries only structure -- the adaptors live on an OA-owned config. The post-optimizer is
     // a GENERIC local refiner with no knowledge of the problem's specific adaptor configuration, so it
     // takes the configuration derived from the genome's own structure (Gauss on every FP group, integer
-    // Gauss on every int32 group, flip on every bool group), with numbers of its own: a wide start sigma
-    // that self-adapts fast, as a refiner of a single individual wants.
+    // Gauss on every int32 group, flip on every bool group), with numbers of its own: a wide start sigma,
+    // as a refiner of a single individual wants, whose self-adaption rate the EA chooses (automatic).
     ea_ptr->setAdaptionConfig(
         OA::defaultAdaptionConfig(
             *p_unopt_ptr,
-            {.sigma = 0.5,
-             .sigma_sigma = 0.8,
-             .min_sigma = 1e-3,
-             .max_sigma = 2.,
-             .ad_prob = 1.,
-             .flip_ad_prob = 1.}
+            {.sigma = 0.5, .min_sigma = 1e-3, .max_sigma = 2., .ad_prob = 1., .flip_ad_prob = 1.}
         )
     );
 

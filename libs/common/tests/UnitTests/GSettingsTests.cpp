@@ -746,3 +746,105 @@ TEST_CASE(
     registerFileSettings(file, bound, list);
     CHECK(file.numberOfFileOptions() == 0);
 }
+
+/******************************************************************************/
+// A number or "auto" (GNumberOrAuto): a JSON number or the string "auto"
+
+namespace {
+
+/** A described struct with a rate left automatic and a rate given */
+struct Rated {
+    GNumberOrAuto rate = automatic;
+    GNumberOrAuto given = 0.3;
+
+    static auto settings() {
+        return std::make_tuple(
+            setting("rate", &Rated::rate, "A rate (a number, or \"auto\")"),
+            setting("given", &Rated::given, "A given rate")
+        );
+    }
+};
+
+} // namespace
+
+TEST_CASE("A number or auto in a file and on the command line", "[common][settings]") {
+    SECTION("the text: a number, or auto") {
+        CHECK(Gem::Common::to_string(automatic) == "auto");
+        CHECK(Gem::Common::to_string(GNumberOrAuto(0.1)) == "0.1");
+        CHECK(parseWhole<GNumberOrAuto>("auto") == automatic);
+        CHECK(parseWhole<GNumberOrAuto>(" 1e-3 ") == GNumberOrAuto(1e-3));
+        CHECK_FALSE(parseWhole<GNumberOrAuto>("automatic").has_value());
+        CHECK_FALSE(parseWhole<GNumberOrAuto>("0.5x").has_value());
+        CHECK(GNumberOrAuto(0.4).valueOr(0.2) == 0.4);
+        CHECK(automatic.valueOr(0.2) == 0.2);
+        CHECK(GNumberOrAuto() == automatic);
+        CHECK_FALSE(GNumberOrAuto(0.) == automatic);
+    }
+
+    SECTION("a file is written with \"auto\" and a number, and read back") {
+        const auto path = scratch("rated");
+        const auto read = readSettings<Rated>(path);
+        CHECK(read.rate.isAutomatic());
+        CHECK(read.given == GNumberOrAuto(0.3));
+        const auto doc = parseJsonFile(path);
+        CHECK(doc.at("rate").at("value") == boost::json::value("auto"));
+        CHECK(doc.at("rate").at("default") == boost::json::value("auto"));
+        CHECK(doc.at("given").at("value").as_double() == 0.3);
+
+        const auto written = scratch("rated_written");
+        writeSettings(written, Rated{.rate = 0.5, .given = automatic});
+        const auto back = readSettings<Rated>(written);
+        CHECK(back.rate == GNumberOrAuto(0.5));
+        CHECK(back.given.isAutomatic());
+        CHECK(parseJsonFile(written).at("rate").at("value").as_double() == 0.5);
+    }
+
+    SECTION("updating a file keeps its number and writes \"auto\" for a new key") {
+        const auto path = scratch("rated_update");
+        writeText(path, R"({ "rate": { "value": 0.25 } })");
+        GParserBuilder gpb;
+        GNumberOrAuto rate;
+        GNumberOrAuto fresh = 0.;
+        gpb.registerFileParameter<GNumberOrAuto>("rate", rate, automatic, VAR_IS_ESSENTIAL, "r");
+        gpb.registerFileParameter<GNumberOrAuto>("fresh", fresh, automatic, VAR_IS_ESSENTIAL, "f");
+        REQUIRE_NOTHROW(gpb.updateConfigFile(path));
+        CHECK(rate == GNumberOrAuto(0.25));
+        CHECK(fresh.isAutomatic());
+        const auto doc = parseJsonFile(path);
+        CHECK(doc.at("rate").at("value").as_double() == 0.25);
+        CHECK(doc.at("rate").at("default") == boost::json::value("auto"));
+        CHECK(doc.at("fresh").at("value") == boost::json::value("auto"));
+    }
+
+    SECTION("a value that is neither a number nor \"auto\" is refused, naming the key") {
+        const auto path = scratch("rated_wrong");
+        writeText(path, R"({ "rate": { "value": "automatic" } })");
+        CHECK_THROWS_WITH(
+            readSettings<Rated>(path),
+            ContainsSubstring("\"rate\"") && ContainsSubstring("a number or \"auto\"")
+        );
+        writeText(path, R"({ "given": { "value": "0.5" } })");
+        CHECK_THROWS_WITH(
+            readSettings<Rated>(path),
+            ContainsSubstring("\"given\"") && ContainsSubstring("without quotes")
+        );
+        writeText(path, R"({ "rate": { "value": true } })");
+        CHECK_THROWS_WITH(readSettings<Rated>(path), ContainsSubstring("\"rate\""));
+    }
+
+    SECTION("the command line takes a number or auto") {
+        GParserBuilder gpb;
+        Rated bound;
+        registerCLSettings(gpb, bound);
+        Argv argv({"--rate", "0.125", "--given", "auto"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        CHECK(bound.rate == GNumberOrAuto(0.125));
+        CHECK(bound.given.isAutomatic());
+
+        GParserBuilder wrong;
+        Rated other;
+        registerCLSettings(wrong, other);
+        Argv bad({"--rate", "fast"});
+        CHECK_THROWS_AS(wrong.parseCommandLine(bad.argc(), bad.argv()), GCommandLineError);
+    }
+}

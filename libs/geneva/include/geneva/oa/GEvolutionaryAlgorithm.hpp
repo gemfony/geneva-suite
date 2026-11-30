@@ -421,6 +421,11 @@ private:
     /***************************************************************************/
     // Step-control machinery (the addition over GEvolutionaryAlgorithm).
 
+    /** @brief Resolves the automatic self-adaption rates of the run's configuration: the
+     *  dimension-scaled rate under SELF_ADAPT_SCALED, the unscaled one otherwise
+     *  @param cfg The configuration of the run */
+    void adoptAdaptionRates_(GAdaptionConfigBase &cfg) const override;
+
     /** @brief Installs the step-size controller onto the OA-owned adaption config at init() (rescales /
      *  suppresses self-adaption per the chosen mode) and seeds the controller's global-sigma state. */
     void installStepController();

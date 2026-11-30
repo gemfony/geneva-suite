@@ -48,6 +48,7 @@
 // Geneva header files go here
 #include "common/GChecks.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GNumberOrAuto.hpp"
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -102,7 +103,6 @@ namespace Geneva {
 // A number of default settings for the factory
 const double GSI_DEF_ADPROB = 1.0;
 const double GSI_DEF_SIGMA = 0.025;
-const double GSI_DEF_SIGMASIGMA = 0.2;
 const double GSI_DEF_MINSIGMA = 0.001;
 const double GSI_DEF_MAXSIGMA = 1;
 const targetFunction GO_DEF_TARGETFUNCTION = targetFunction::PARABOLA;
@@ -190,7 +190,7 @@ public:
     struct Config {
         double ad_prob = GSI_DEF_ADPROB;
         double sigma = GSI_DEF_SIGMA;
-        double sigma_sigma = GSI_DEF_SIGMASIGMA;
+        Gem::Common::GNumberOrAuto sigma_sigma = Gem::Common::automatic;
         double min_sigma = GSI_DEF_MINSIGMA;
         double max_sigma = GSI_DEF_MAXSIGMA;
         std::vector<double> start_values{1., 1., 1.};
@@ -212,7 +212,10 @@ public:
                 setting(
                     "sigma_sigma",
                     &Config::sigma_sigma,
-                    "Influences the self-adaption of gauss-mutation in ES"
+                    "The self-adaption rate of sigma: "
+                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
+                    "algorithm and stated at the start of a run\n(the EA's SELF_ADAPT_SCALED: the "
+                    "dimension-scaled rate, otherwise 0.2)"
                 ),
                 setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma"),
                 setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma"),

@@ -57,6 +57,7 @@
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GGlobalOptionsT.hpp"
+#include "common/GNumberOrAuto.hpp"
 #include "common/GSettings.hpp"
 #include "common/GSingletonT.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -85,7 +86,6 @@ constexpr double GII_DEF_ADAPTADPROB = 0.1;
 constexpr double GII_DEF_MINADPROB = 0.05;
 constexpr double GII_DEF_MAXADPROB = 0.2;
 constexpr double GII_DEF_SIGMA = 0.1;
-constexpr double GII_DEF_SIGMASIGMA = 0.8;
 constexpr double GII_DEF_MINSIGMA = 0.05;
 constexpr double GII_DEF_MAXSIGMA = 0.2;
 
@@ -94,7 +94,6 @@ constexpr double GII_DEF_LOC_ADAPTADPROB = 0.1;
 constexpr double GII_DEF_LOC_MINADPROB = 0.1;
 constexpr double GII_DEF_LOC_MAXADPROB = 0.3;
 constexpr double GII_DEF_LOC_SIGMA = 0.2;
-constexpr double GII_DEF_LOC_SIGMASIGMA = 0.8;
 constexpr double GII_DEF_LOC_MINSIGMA = 0.1;
 constexpr double GII_DEF_LOC_MAXSIGMA = 0.4;
 
@@ -193,7 +192,7 @@ public:
         bool change_bg_color = GII_DEF_CHBGCOLOR;
         bool mutate_alpha_channel = GII_DEF_MUTATE_ALPHA_CHANNEL;
         double sigma = GII_DEF_SIGMA;
-        double sigma_sigma = GII_DEF_SIGMASIGMA;
+        Gem::Common::GNumberOrAuto sigma_sigma = Gem::Common::automatic;
         double min_sigma = GII_DEF_MINSIGMA;
         double max_sigma = GII_DEF_MAXSIGMA;
         double ad_prob = GII_DEF_ADPROB;
@@ -201,7 +200,7 @@ public:
         double min_ad_prob = GII_DEF_MINADPROB;
         double max_ad_prob = GII_DEF_MAXADPROB;
         double loc_sigma = GII_DEF_LOC_SIGMA;
-        double loc_sigma_sigma = GII_DEF_LOC_SIGMASIGMA;
+        Gem::Common::GNumberOrAuto loc_sigma_sigma = Gem::Common::automatic;
         double loc_min_sigma = GII_DEF_LOC_MINSIGMA;
         double loc_max_sigma = GII_DEF_LOC_MAXSIGMA;
         double loc_ad_prob = GII_DEF_LOC_ADPROB;
@@ -316,9 +315,10 @@ public:
                 setting(
                     "sigma_sigma",
                     &Config::sigma_sigma,
-                    "Influences the self-adaption of gauss-mutation in ES;"
-                    "sigmaSigma must be positive;"
-                    "The allowed value range is [0,1];"
+                    "The self-adaption rate of sigma: a number in [0,1], used as written, or "
+                    "\"auto\";an automatic rate is chosen by the algorithm and stated at the start "
+                    "of a run (the EA's SELF_ADAPT_SCALED: the dimension-scaled rate, otherwise "
+                    "0.2);"
                 ),
                 setting(
                     "loc_sigma",
@@ -342,9 +342,10 @@ public:
                 setting(
                     "loc_sigma_sigma",
                     &Config::loc_sigma_sigma,
-                    "Influences the self-adaption of gauss-mutation in ES for location parameters;"
-                    "loc_sigmaSigma must be positive;"
-                    "The allowed value range is [0,1];"
+                    "The self-adaption rate of loc_sigma: a number in [0,1], used as written, or "
+                    "\"auto\";an automatic rate is chosen by the algorithm and stated at the start "
+                    "of a run (the EA's SELF_ADAPT_SCALED: the dimension-scaled rate, otherwise "
+                    "0.2);"
                 ),
                 setting(
                     "bg_red",

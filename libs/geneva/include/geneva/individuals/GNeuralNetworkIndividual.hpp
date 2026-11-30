@@ -60,6 +60,7 @@
 #include "common/GGlobalOptionsT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GMemberReflectionT.hpp"
+#include "common/GNumberOrAuto.hpp"
 #include "common/GSettings.hpp"
 #include "common/GSingletonT.hpp"
 #include "dietrich/plotting/GPlotDesigner.hpp"
@@ -395,7 +396,6 @@ constexpr double GNN_DEF_ADAPTADPROB = 0.1;
 constexpr double GNN_DEF_MINADPROB = 0.05;
 constexpr double GNN_DEF_MAXADPROB = 1.;
 constexpr double GNN_DEF_SIGMA = 0.1;
-constexpr double GNN_DEF_SIGMASIGMA = 0.8;
 constexpr double GNN_DEF_MINSIGMA = 0.01;
 constexpr double GNN_DEF_MAXSIGMA = 0.2;
 constexpr double GNN_DEF_MINVAR = -10.;
@@ -620,7 +620,7 @@ public:
         [[maybe_unused]] const double &min,
         [[maybe_unused]] const double &max,
         [[maybe_unused]] const double &sigma,
-        [[maybe_unused]] const double &sigma_sigma,
+        [[maybe_unused]] const Gem::Common::GNumberOrAuto &sigma_sigma,
         [[maybe_unused]] const double &min_sigma,
         [[maybe_unused]] const double &max_sigma,
         [[maybe_unused]] const double &ad_prob,
@@ -636,7 +636,7 @@ public:
         [[maybe_unused]] const double &min,
         [[maybe_unused]] const double &max,
         [[maybe_unused]] const double &sigma,
-        [[maybe_unused]] const double &sigma_sigma,
+        [[maybe_unused]] const Gem::Common::GNumberOrAuto &sigma_sigma,
         [[maybe_unused]] const double &min_sigma,
         [[maybe_unused]] const double &max_sigma,
         [[maybe_unused]] const double &ad_prob,
@@ -1004,7 +1004,7 @@ public:
         double min_ad_prob = GNN_DEF_MINADPROB;
         double max_ad_prob = GNN_DEF_MAXADPROB;
         double sigma = GNN_DEF_SIGMA;
-        double sigma_sigma = GNN_DEF_SIGMASIGMA;
+        Gem::Common::GNumberOrAuto sigma_sigma = Gem::Common::automatic;
         double min_sigma = GNN_DEF_MINSIGMA;
         double max_sigma = GNN_DEF_MAXSIGMA;
         double min_var = GNN_DEF_MINVAR;
@@ -1041,7 +1041,10 @@ public:
                 setting(
                     "sigma_sigma",
                     &Config::sigma_sigma,
-                    "Influences the self-adaption of gauss-mutation in ES;"
+                    "The self-adaption rate of sigma: "
+                    "a number, used as written, or \"auto\";an automatic rate is chosen by the "
+                    "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
+                    "dimension-scaled rate, otherwise 0.2);"
                 ),
                 setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma;"),
                 setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma;"),

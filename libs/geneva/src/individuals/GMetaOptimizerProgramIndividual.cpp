@@ -324,7 +324,7 @@ GMetaOptimizerProgramIndividual::buildAdaptionConfig(
             cfg->forLabel(knob.label()).intGauss(0.025, 0.2, 0.001, 0.5, 1.);
         }
         else {
-            cfg->forLabel(knob.label()).gauss(0.025, 0.2, 0.001, 0.5, 1.);
+            cfg->forLabel(knob.label()).gauss(0.025, OA::automatic, 0.001, 0.5, 1.);
         }
     }
     return cfg;

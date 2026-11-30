@@ -56,6 +56,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <format>
 #include <future>
 #include <iterator>
 #include <memory>
@@ -502,9 +503,34 @@ void GType::initRunState_() {
 
 /******************************************************************************/
 /**
+ * @brief Writes the numbers of the automatic self-adaption rates into the run's configuration: under
+ * SELF_ADAPT_SCALED the dimension-scaled rate with learning_rate_c, under the other modes the unscaled
+ * one (GParChild). A given rate is used as written.
+ *
+ * @param cfg The configuration of the run
+ */
+void GType::adoptAdaptionRates_(GAdaptionConfigBase &cfg) const {
+    if(settings_.step_control != stepControl::SELF_ADAPT_SCALED) {
+        GParChild::adoptAdaptionRates_(cfg);
+        return;
+    }
+    const double c = settings_.learning_rate_c;
+    logAutomaticRates_(
+        cfg.resolveAutomaticRates(c),
+        cfg,
+        c,
+        std::format(
+            " (step_control SELF_ADAPT_SCALED: learning_rate_c {} over {} adapted values)",
+            c,
+            cfg.adaptedDimension()
+        )
+    );
+}
+
+/******************************************************************************/
+/**
  * @brief Installs the chosen step controller onto the OA-owned adaption config (which adjustPopulation_()
- * adopted). For SELF_ADAPT_SCALED the per-group sigma_sigma is rescaled to the textbook dimension-aware
- * value; for ONE_FIFTH / CSA the per-group log-normal self-adaption is suppressed (the global controller
+ * adopted). The self-adaptive modes use the per-group rates adoptAdaptionRates_() resolved; for ONE_FIFTH / CSA the per-group log-normal self-adaption is suppressed (the global controller
  * owns sigma) and the global sigma -- seeded by initRunState_() or held by the checkpoint of a resumed
  * run -- is pushed into every slot.
  */
@@ -520,11 +546,8 @@ void GType::installStepController() {
 
     switch(settings_.step_control) {
     case stepControl::SELF_ADAPT:
-        // Classic behaviour -- leave the config exactly as authored.
-        break;
-
     case stepControl::SELF_ADAPT_SCALED:
-        cfg->applyScaledSelfAdaptionRate();
+        // Per-group self-adaption with the rates adoptAdaptionRates_() resolved
         break;
 
     case stepControl::ONE_FIFTH:

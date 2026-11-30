@@ -116,7 +116,7 @@ int main(int argc, char **argv) {
              {
                  auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*firstInd);
                  for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-                     cfg->groupDouble(i).gauss(0.025, 0.1, 0., 1., 1.);
+                     cfg->groupDouble(i).gauss(0.025, OA::automatic, 0., 1., 1.);
                  }
                  go.registerAdaptionConfig("ea", cfg);
              }
