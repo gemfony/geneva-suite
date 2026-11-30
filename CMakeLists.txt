@@ -953,6 +953,16 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(TestCaseNamesSelectable PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(TestCaseNamesSelectable S)
 
+	# Every snippet marker the manual extracts by (//! [name], #! [name]) has its partner in its
+	# file (Invariant 27).
+	ADD_TEST(
+		NAME SnippetMarkersPaired
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckSnippetMarkers.cmake
+	)
+	SET_TESTS_PROPERTIES(SnippetMarkersPaired PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(SnippetMarkersPaired S)
+
 	# A NOLINT of cppcoreguidelines-special-member-functions sits on the class's name line, where
 	# clang-tidy reports the check (elsewhere it suppresses nothing).
 	ADD_TEST(
