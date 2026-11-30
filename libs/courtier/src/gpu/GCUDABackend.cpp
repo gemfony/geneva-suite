@@ -95,6 +95,7 @@ struct GCUDABackend<scalar_type>::Impl {
     CUcontext context = nullptr;
     CUmodule module = nullptr;
     CUfunction kernel = nullptr;
+    int n_multiprocessors = 0; ///< The device's multiprocessors, for the size of a wave
 
     // Device buffers, grown lazily to fit the largest batch seen.
     //
@@ -224,6 +225,14 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
         );
     }
     cuCheck(drv.deviceGet(&p_->device, spec.device_id), "cuDeviceGet");
+    cuCheck(
+        drv.deviceGetAttribute(
+            &p_->n_multiprocessors,
+            CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT,
+            p_->device
+        ),
+        "cuDeviceGetAttribute(multiprocessors)"
+    );
     // Use the primary context so behaviour matches the usual CUDA runtime model.
     cuCheck(drv.devicePrimaryCtxRetain(&p_->context, p_->device), "cuDevicePrimaryCtxRetain");
     cuCheck(drv.ctxPushCurrent(p_->context), "cuCtxPushCurrent");
@@ -291,6 +300,47 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
 
     CUcontext popped = nullptr;
     cuCheck(drv.ctxPopCurrent(&popped), "cuCtxPopCurrent");
+}
+
+/**
+ * @brief The items the device evaluates at once with the kernel: the blocks of the launch geometry
+ * that are resident on one multiprocessor at a time (the kernel's occupancy, which its registers,
+ * its static and the given dynamic shared memory and the block size limit), times the
+ * multiprocessors, times the threads of a block, divided by the threads of an item.
+ *
+ * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
+ * @param threads_per_item GPU threads cooperating on one item (at least 1, as in evaluate())
+ * @param shared_memory_per_block The dynamic shared memory of each block, in bytes
+ * @return The items of one wave (at least 1); 0 before initialize()
+ */
+template <typename scalar_type>
+std::size_t GCUDABackend<scalar_type>::itemsPerWave(
+    int threads_per_item,
+    std::size_t shared_memory_per_block
+) const {
+    if(p_->kernel == nullptr) {
+        return 0;
+    }
+    const GCUDADriver &drv = cudaDriver();
+    const unsigned int bx = p_->spec.launch.block_x > 0 ? p_->spec.launch.block_x : 256;
+    int blocks_per_multiprocessor = 0;
+    cuCheck(drv.ctxPushCurrent(p_->context), "cuCtxPushCurrent(itemsPerWave)");
+    const CUresult r = drv.occupancyMaxActiveBlocksPerMultiprocessor(
+        &blocks_per_multiprocessor,
+        p_->kernel,
+        static_cast<int>(bx),
+        shared_memory_per_block
+    );
+    CUcontext popped = nullptr;
+    drv.ctxPopCurrent(&popped);
+    cuCheck(r, "cuOccupancyMaxActiveBlocksPerMultiprocessor");
+
+    const auto threads = static_cast<std::size_t>(blocks_per_multiprocessor) *
+                         static_cast<std::size_t>(p_->n_multiprocessors) * bx;
+    return std::max<std::size_t>(
+        threads / static_cast<std::size_t>(std::max(threads_per_item, 1)),
+        1
+    );
 }
 
 /**

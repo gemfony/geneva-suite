@@ -69,6 +69,8 @@ struct GCUDADriver {
     decltype(&::cuMemcpyDtoH) memcpyDtoH = nullptr;
     decltype(&::cuMemsetD8) memsetD8 = nullptr;
     decltype(&::cuLaunchKernel) launchKernel = nullptr;
+    decltype(&::cuOccupancyMaxActiveBlocksPerMultiprocessor)
+        occupancyMaxActiveBlocksPerMultiprocessor = nullptr;
 };
 
 /**

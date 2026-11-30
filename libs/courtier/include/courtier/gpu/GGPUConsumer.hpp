@@ -245,6 +245,9 @@ private:
             pconst_built_ = true;
         }
         results_.assign(static_cast<std::size_t>(n), scalar_type(0));
+        const int threads_per_item = marshaller_->parallelWorkPerItem();
+        const std::size_t shared_memory_per_block = marshaller_->sharedMemoryPerBlock(dim_sz);
+        warnIfSeveralWaves_(items.size(), threads_per_item, shared_memory_per_block);
 
         // The batch is evaluated in one launch, so its time is one window that every item of the
         // batch reports as its processing time.
@@ -256,12 +259,42 @@ private:
             pconst_.data(),
             pconst_.size(),
             results_.data(),
-            marshaller_->parallelWorkPerItem(),
-            marshaller_->sharedMemoryPerBlock(dim_sz)
+            threads_per_item,
+            shared_memory_per_block
         );
         const double evaluation_time = evaluation.elapsedSeconds();
 
         marshaller_->scatter(items, results_, evaluation_time);
+    }
+
+    /***************************************************************************/
+    /** @brief Warns, once in the life of the consumer, when a batch is larger than the items the
+     *  device evaluates at once with this kernel (GGPUDeviceBackendI::itemsPerWave()): such a batch
+     *  takes several waves, so a smaller population would cost proportionally less time. Runs on
+     *  the device thread.
+     *
+     *  @param n_items The items of the batch
+     *  @param threads_per_item The intra-item parallelism of the launch
+     *  @param shared_memory_per_block The dynamic shared memory of each block, in bytes */
+    void warnIfSeveralWaves_(
+        std::size_t n_items,
+        int threads_per_item,
+        std::size_t shared_memory_per_block
+    ) {
+        if(several_waves_reported_) {
+            return;
+        }
+        const std::size_t wave = backend_->itemsPerWave(threads_per_item, shared_memory_per_block);
+        if(wave == 0 || n_items <= wave) {
+            return;
+        }
+        several_waves_reported_ = true;
+        GEM_LOGGER << "GGPUConsumer: population " << n_items << " needs "
+                   << (n_items + wave - 1) / wave << " waves of " << wave << " candidates" << '\n'
+                   << "(the candidates the '" << backend_->name()
+                   << "' device evaluates at once with this kernel); a population of at most "
+                   << wave << " is evaluated in one wave. Reported once." << '\n'
+                   << GEM_WARNING;
     }
 
     /***************************************************************************/
@@ -307,8 +340,9 @@ private:
     // marshaller reports it as non-static, so this is not a load-once constant, and the flag is
     // read together with problemConstantsStatic() rather than on its own. The pair also lets the
     // vector keep its capacity across rounds, which an optional's reset would throw away.
-    std::vector<std::byte> pconst_; ///< Cached problem-constant blob (built once when static)
-    bool pconst_built_ = false;     ///< Whether pconst_ has been built
+    std::vector<std::byte> pconst_;       ///< Cached problem-constant blob (built once when static)
+    bool pconst_built_ = false;           ///< Whether pconst_ has been built
+    bool several_waves_reported_ = false; ///< Whether warnIfSeveralWaves_() has warned
 
     /// The one thread that owns the device: every batch is queued to it (see the class comment),
     /// and it alone touches the members above after construction. Declared last, so it is joined
