@@ -76,6 +76,7 @@ class variables_map;
 #include "common/GDefaultValueT.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GHmsDuration.hpp"
 #include "common/GLogger.hpp"
 
 namespace Gem::Common {
@@ -157,6 +158,9 @@ std::string cfgExpectedValue() {
     }
     else if constexpr(IntegralDuration<T>) {
         return Detail::durationRule<T>();
+    }
+    else if constexpr(std::is_same_v<T, GHmsDuration>) {
+        return "a time limit \"hh:mm:ss\" (or \"mm:ss\" or \"ss\", whole numbers)";
     }
     else {
         return "a value of its type";
@@ -1952,13 +1956,27 @@ public:
     );
 
     /***************************************************************************/
+    /** @brief Adds an option whose value goes to @p call_back after the parse, @p def_val if the
+     *  option is not given (the command-line twin of the file parameter with a call-back).
+     *  Defined in common/GCommandLineParser.hpp. */
+    template <typename parameter_type>
+    GCLParsableI &registerCLParameter(
+        std::string const &option_name,
+        parameter_type const &def_val,
+        std::move_only_function<void(parameter_type)> call_back,
+        std::string const &comment = std::string()
+    );
+
+    /***************************************************************************/
     /** @brief Adds an option that may be given several times (--module a --module b); @p values
-     *  receives all values in order. Defined in common/GCommandLineParser.hpp. */
+     *  receives all values in order, @p def_val if the option is not given. Defined in
+     *  common/GCommandLineParser.hpp. */
     template <typename parameter_type>
     GCLParsableI &registerCLRepeatableParameter(
         std::string const &option_name,
         std::vector<parameter_type> &values,
-        std::string const &comment = std::string()
+        std::string const &comment = std::string(),
+        std::vector<parameter_type> const &def_val = {}
     );
 
 private:
