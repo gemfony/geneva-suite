@@ -1,0 +1,23 @@
+GSettingsExample: the recommended way to give a struct of settings a configuration file and command-line
+options (common/GSettings.hpp). Nothing here is about optimization: the settings are those of a small
+backup job.
+
+- The struct states each key once, in a static settings() that returns a tuple of setting() entries:
+  the key, the member and the comment. The struct's initializers are the defaults. A vector is a JSON
+  array and an option that is repeated (--sources a --sources b), a std::chrono duration is the count of
+  its unit, a GHmsDuration the text "hh:mm:ss"; settingPair() puts two members under one group key,
+  .implicitValue() lets an option be given without a value, .secondary() leaves an entry out of a file
+  that holds the essential ones only, .hidden() lists an option under --showAll only; a std::optional
+  member is a command-line option that is written only when it is given.
+- check() refuses values that do not fit -- a relation between two values, a condition on a vector --
+  and never corrects them. readSettings() runs it after reading the file.
+- readSettings() reads the file (and writes it with the defaults if it is absent), registerCLSettings()
+  and mergeGivenSettings() let the command line override what the user typed, writeSettings() writes a
+  file without a program that reads it, and a GSettingsListT describes keys known only at run time.
+
+Run the program from a working directory of your own, then edit ./config/GBackupJob.json or give
+options (--help, --showAll).
+
+GConfigFileCreation, beside this example, shows the parser underneath (GParserBuilder): registering each
+parameter by hand, with call-backs. Use it where no struct of settings fits; for a struct, use
+settings().

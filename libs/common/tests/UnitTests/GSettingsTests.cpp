@@ -368,6 +368,12 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     CHECK(given.max_iterations == 0U);
     CHECK(given.max_seconds == 30s);
     CHECK_THROWS_AS(parse({"--maxSeconds", "-1"}), GCommandLineError);
+    // In a file a std::optional member has no entry
+    GParserBuilder file;
+    WithOptional values{.max_iterations = 7};
+    registerFileSettings(file, values);
+    CHECK(file.numberOfFileOptions() == 0);
+    CHECK(values.max_iterations == 7U);
 }
 
 /******************************************************************************/
@@ -727,7 +733,7 @@ TEST_CASE(
     "A run-time description with an option that is only written when given",
     "[common][settings]"
 ) {
-    // The entry is a command-line option only: the command line takes it, a file refuses it
+    // The entry is a command-line option only: the command line takes it, a file has no entry
     GSettingsListT<WithOptional> list;
     list.add(setting("maxIterations", &WithOptional::max_iterations, "The iterations"));
     GParserBuilder gpb;
@@ -737,5 +743,6 @@ TEST_CASE(
     (void)gpb.parseCommandLine(argv.argc(), argv.argv());
     CHECK(bound.max_iterations == 4U);
     GParserBuilder file;
-    CHECK_THROWS_WITH(registerFileSettings(file, bound, list), ContainsSubstring("command-line"));
+    registerFileSettings(file, bound, list);
+    CHECK(file.numberOfFileOptions() == 0);
 }

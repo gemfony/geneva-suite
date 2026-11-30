@@ -28,6 +28,7 @@
 ################################################################################
 
 ADD_SUBDIRECTORY( GConfigFileCreation )
+ADD_SUBDIRECTORY( settings )
 ADD_SUBDIRECTORY( concurrency )
 
 GEM_AGGREGATE_TARGET( "examples-common" )

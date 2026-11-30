@@ -194,6 +194,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   default in force with only a warning among the start-up notes. A program started with
   `--ignore-unknown-keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update-configs` drops stale keys as before.
+- **A settings struct states each key once** (`common/GSettings.hpp`; a breaking change for problem
+  authors): a struct's `static auto settings()` returns its entries (`setting(key, &S::member,
+  comment)`, `settingPair()` for two members under one group key), and `registerFileSettings()`,
+  `registerCLSettings()` (with a prefix per instance), `mergeGivenSettings()`, `readSettings()` and
+  `writeSettings()` follow from it; its optional `check()` refuses values that do not fit and never
+  corrects them. An individual's `Config::settings()` replaces `describeConfig()`, and
+  `readSettings<X::Config>(path)` the `readConfig()` of GFunctionIndividual and GDelayIndividual; every
+  courtier configuration struct describes its keys, and the consumers' durations are
+  `std::chrono::seconds`. The parser reads `std::chrono` durations (the count of their unit, as before),
+  `GHmsDuration` ("hh:mm:ss"), vectors and arrays on the command line, and options written only when
+  given (`std::optional`). Keys, values and help texts are unchanged. A GDelayIndividual
+  `throw_likelihood` outside [0, 1] is refused rather than clamped. The example
+  `libs/common/examples/settings` shows the whole of it.
 - **Every optimization algorithm has a settings struct, and it is the API** (a breaking change):
   `GOptimizationAlgorithmSettings` (the keys every algorithm has), `GParChildSettings` derived from
   it, and one struct per algorithm derived from one of the two (`GEvolutionaryAlgorithmSettings`,

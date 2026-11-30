@@ -129,15 +129,6 @@ inline constexpr bool is_array_v = false;
 template <typename T, std::size_t N>
 inline constexpr bool is_array_v<std::array<T, N>> = true;
 
-/** @brief Whether an entry binds a std::optional member (a command-line option only) */
-template <typename entry_type>
-inline constexpr bool is_optional_member_v = false;
-/** @brief Whether an entry binds a std::optional member: an entry of one member decides */
-template <typename entry_type>
-    requires requires { typename entry_type::member_type; }
-inline constexpr bool is_optional_member_v<entry_type> =
-    is_optional_v<typename entry_type::member_type>;
-
 } /* namespace Detail */
 
 /******************************************************************************/
@@ -239,13 +230,14 @@ public:
      */
     template <typename target_type>
     void registerFile(GParserBuilder &gpb, target_type &settings) const {
-        static_assert(
-            not Detail::is_optional_v<value_type>,
-            "A std::optional member is a command-line option only (it is written when it is "
-            "given); a file entry always has a value"
-        );
         auto &member = settings.*member_;
-        if constexpr(Detail::is_vector_v<value_type>) {
+        if constexpr(Detail::is_optional_v<value_type>) {
+            // A std::optional member is a command-line option only (written when it is given); a
+            // file entry always has a value, so the file has no entry for it
+            (void)gpb;
+            (void)member;
+        }
+        else if constexpr(Detail::is_vector_v<value_type>) {
             gpb.registerFileParameter<typename value_type::value_type>(
                 key_,
                 member,
@@ -522,19 +514,7 @@ public:
                 .key = entry.key(),
                 .file =
                     [entry](GParserBuilder &gpb, struct_type &s) {
-                        if constexpr(Detail::is_optional_member_v<entry_type>) {
-                            // A std::optional member is a command-line option only
-                            checkThat(
-                                false,
-                                "The setting ",
-                                entry.key(),
-                                " is a command-line option only; a configuration file cannot "
-                                "hold it"
-                            );
-                        }
-                        else {
-                            entry.registerFile(gpb, s);
-                        }
+                        entry.registerFile(gpb, s); // nothing for a std::optional member
                     },
                 .command_line =
                     [entry](GParserBuilder &gpb, struct_type &s, const std::string &prefix) {
