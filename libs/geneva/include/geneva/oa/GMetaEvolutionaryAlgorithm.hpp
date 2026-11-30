@@ -131,8 +131,9 @@ public:
  * of the iteration has no result -- its sub-run was cut short (throwSubRunInterrupted()) or not
  * started --, the whole meta-iteration is dropped: the population returns to its state before it, and
  * the run ends with the checkpoint of that state, numbered as the dropped iteration. A run resumed
- * from it draws the candidates anew. An interrupted first iteration has no state to return to and
- * ends the run with an error.
+ * from it draws the candidates anew. An interrupted first iteration has no evaluated state to keep:
+ * the run ends with the population of its start, without a checkpoint, and a new run starts from
+ * the beginning.
  *
  * @par Limits of a meta-run
  * At most n_orchestration_threads umbrellas (0: the hardware threads) are evaluated at once, and
@@ -229,6 +230,10 @@ protected:
     /** @brief One iteration of the EA; an interrupted one is dropped (see the class)
      *  @return The best fitness of the iteration, or of the restored population */
     std::tuple<double, double> cycleLogic_() override;
+    /** @brief The EA's update of the global bests, skipped after a dropped first iteration */
+    void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief The EA's update of the iteration's bests, skipped after a dropped first iteration */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
 private:
     /** @brief Ends the run before a meta-iteration that would end beyond max_duration
@@ -240,9 +245,10 @@ private:
         orchestration_pool_; ///< transient: a run-time resource, built on first use
     /// transient: the time the meta-iterations of this job took (a resumed job measures its own)
     std::chrono::duration<double> job_time_{0.};
-    std::chrono::duration<double> last_iteration_{
-        0.
-    }; ///< transient: the last meta-iteration's time
+    /// transient: the time of the last meta-iteration
+    std::chrono::duration<double> last_iteration_{0.};
+    /// transient: the first meta-iteration of this run was dropped, nothing of it was evaluated
+    bool first_iteration_dropped_ = false;
     unsigned int n_orchestration_threads_ =
         0; ///< Orchestration-pool size (0: the hardware threads assigned to the process)
 };

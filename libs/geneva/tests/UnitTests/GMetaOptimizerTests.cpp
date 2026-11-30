@@ -41,6 +41,7 @@
 #include <chrono>
 #include <cmath>
 #include <csignal>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -104,11 +105,17 @@ inProcessUmbrella(fs::path const &dir, std::string const &sub_ea_config) {
     return factory.get_as<meta_type>();
 }
 
+/** @brief The first meta-iteration in which a GStopInSecondIteration requests a stop */
+std::uint32_t g_stop_from = 1; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
 /**
- * @brief An umbrella whose evaluation in the second meta-iteration requests a stop and ends as an
- * interrupted sub-run does; in the first it returns the square of its one value
+ * @brief An umbrella whose evaluation from meta-iteration g_stop_from on (the second, unless a test
+ * says otherwise) requests a stop and ends as an interrupted sub-run does; before it returns the
+ * square of its one value
  */
-class GStopInSecondIteration : public Genome::GGenomeT<GStopInSecondIteration> {
+class GStopInSecondIteration
+  : public Genome::GGenomeT<GStopInSecondIteration>
+  , public OA::GMetaUmbrellaI {
 public:
     using genome_only = void;
     static constexpr std::string_view class_name = "GStopInSecondIteration";
@@ -126,9 +133,19 @@ public:
         return cfg;
     }
 
+    [[nodiscard]] std::size_t maxConcurrentEvaluations() const override {
+        return 0;
+    }
+    [[nodiscard]] double iterationCost(std::uint32_t /* meta_iteration */) const override {
+        return 1.;
+    }
+    [[nodiscard]] std::vector<std::pair<std::string, double>> knobs() const override {
+        return {{"x", this->parameterValues<double>().at(0)}};
+    }
+
 protected:
     std::vector<double> evaluate() override {
-        if(this->getAssignedIteration() > 0) {
+        if(this->getAssignedIteration() >= g_stop_from) {
             std::raise(SIGUSR1);
             OA::throwSubRunInterrupted(class_name);
         }
@@ -479,4 +496,35 @@ TEST_CASE(
     auto const knobs = in_process.knobs();
     REQUIRE(knobs.size() == OA::GEvolutionaryAlgorithm::tunableManifest().size());
     CHECK(knobs.front() == std::pair<std::string, double>{OA::ea_tunable::n_parents, 1.});
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-EA: an interrupted first meta-iteration is dropped without a checkpoint",
+    "[.meta-stop-first]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-stop-first");
+    Gem::Common::installStopHandlers();
+    g_stop_from = 0;
+    auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    meta->setPopulationSizes(4, 2);
+    meta->setMaxIteration(10);
+    meta->setReportIteration(1);
+    meta->setCheckpointInterval(1);
+    meta->setCheckpointBaseName((dir.path() / "checkpoints").string(), "meta.cp");
+    // The monitor finds no best candidates in the dropped iteration and records none
+    Gem::Common::Record::recorder().setDirectory(dir.path() / "records");
+    meta->registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
+    GStopInSecondIteration const src;
+    meta->push_back(src.clone());
+    meta->setAdaptionConfig(src.buildAdaptionConfig());
+
+    // The run ends cleanly on the stop request, with the population of the start and no checkpoint
+    REQUIRE_NOTHROW(meta->optimize());
+    CHECK(Gem::Common::stopRequested());
+    CHECK(meta->getIteration() == 1);
+    CHECK(meta->size() == 4);
+    CHECK(not fs::exists(dir.path() / "checkpoints"));
+    Gem::Common::Record::recorder().closeAll();
 }

@@ -1501,7 +1501,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   GEvolutionaryAlgorithm &)` takes over the settings of a configured EA, and example meta-optimizer
   builds its meta level from `config/GEvolutionaryAlgorithm.json` and the `--ea...` options. A
   meta-iteration that a stop request interrupts is dropped as a whole (the checkpoint holds the
-  state before it), and a sub-run cut short is not scored. The in-process umbrella's sub-EA stops
+  state before it; after an interrupted first one the meta-EA writes none), and a sub-run cut
+  short is not scored. The in-process umbrella's sub-EA stops
   as its own configuration file says; the key `iteration_threshold` of
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
   removed: the length of a sub-run is the sub-EA's `max_iteration` alone.

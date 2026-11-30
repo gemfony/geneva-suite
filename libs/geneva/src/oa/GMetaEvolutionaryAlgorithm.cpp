@@ -174,10 +174,13 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
  * One iteration of the EA. The population is kept before it; when the evaluation reports an
  * interruption (evaluatePopulationRange_()), the population returns to the kept state and the
  * iteration reports its best, so that the base loop checkpoints the state before the iteration and
- * ends on the stop request. The time of the iteration is kept for the look-ahead (customHalt_()).
+ * ends on the stop request. An interrupted first iteration leaves the unevaluated population of the
+ * start: the run records no bests of it, writes no checkpoint (its interval becomes 0) and ends; a
+ * new run starts from the beginning. The time of the iteration is kept for the look-ahead
+ * (customHalt_()).
  *
- * @return The best fitness of the iteration, or of the restored population
- * @throws gem_exception if the first iteration of a run was interrupted
+ * @return The best fitness of the iteration, of the restored population, or the worst case after
+ * a dropped first iteration
  */
 std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
     auto const started = std::chrono::steady_clock::now();
@@ -196,18 +199,51 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
         for(auto &ind : before) {
             this->push_back(std::move(ind));
         }
-        // The base loop records the best of the population (GEvolutionaryAlgorithm), which an
-        // unevaluated one does not have: an interrupted first iteration cannot be dropped yet
-        Gem::Common::checkThat(
-            this->afterFirstIteration(),
-            "GMetaEvolutionaryAlgorithm: the first meta-iteration was interrupted by a stop ",
-            "request; there is no complete iteration to keep"
-        );
-        best = this->at(0)->getFitnessTuple();
+        if(this->afterFirstIteration()) {
+            best = this->at(0)->getFitnessTuple();
+        }
+        else {
+            // Nothing is evaluated: no bests to record (updateGlobalBestsPQ_()), no checkpoint
+            GEM_LOGGER << "The first meta-iteration was interrupted by a stop request; nothing was "
+                       << "saved, and a new run starts from the beginning" << '\n'
+                       << GEM_LOGGING;
+            first_iteration_dropped_ = true;
+            this->setCheckpointInterval(0);
+            double const worst = this->at(0)->getWorstCase();
+            best = std::make_tuple(worst, worst);
+        }
     }
     last_iteration_ = std::chrono::steady_clock::now() - started;
     job_time_ += last_iteration_;
     return best;
+}
+
+/******************************************************************************/
+/**
+ * The EA's update of the global bests; a dropped first iteration has none.
+ *
+ * @param best_individuals The global bests
+ */
+void GMetaEvolutionaryAlgorithm::updateGlobalBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    if(not first_iteration_dropped_) {
+        GEvolutionaryAlgorithm::updateGlobalBestsPQ_(best_individuals);
+    }
+}
+
+/******************************************************************************/
+/**
+ * The EA's update of the iteration's bests; a dropped first iteration has none.
+ *
+ * @param best_individuals The iteration's bests
+ */
+void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    if(not first_iteration_dropped_) {
+        GEvolutionaryAlgorithm::updateIterationBestsPQ_(best_individuals);
+    }
 }
 
 /******************************************************************************/

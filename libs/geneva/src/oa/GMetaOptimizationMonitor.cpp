@@ -166,6 +166,10 @@ void GMetaOptimizationMonitor::informationFunction_(
     } break;
 
     case Gem::Geneva::infoMode::INFOPROCESSING: {
+        // A meta-iteration that was dropped before anything was evaluated has no best candidates
+        if(goa->empty() or not goa->at(0)->is_processed()) {
+            break;
+        }
         auto const bests = goa->Interface::GOptimizerIT<
             OA::GOptimizationAlgorithmBase>::getBestIterationIndividuals<Genome::GGenome>();
         for(std::size_t rank = 0; rank < std::min(n_best_, bests.size()); ++rank) {

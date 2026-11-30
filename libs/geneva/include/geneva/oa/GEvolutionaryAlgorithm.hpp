@@ -327,6 +327,13 @@ protected:
     /** @brief Recombination + (optionally) intermediate sigma-recombination of children. */
     void recombine() override;
 
+    /** @brief Adds the iteration's individuals to the global-best priority queue; protected so that
+     *  a derived algorithm can skip it (GMetaEvolutionaryAlgorithm, for a dropped first iteration) */
+    void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief Adds the iteration's individuals to this iteration's best priority queue; protected as
+     *  updateGlobalBestsPQ_() */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+
     /***************************************************************************/
 
 private:
@@ -339,11 +346,6 @@ private:
     /** @brief Evaluates the population's [start, end) range and returns the executor status. */
     virtual Gem::Courtier::submission_status_t
     evaluatePopulationRange_(std::size_t start, std::size_t end);
-
-    /** @brief Adds the iteration's individuals to the global-best priority queue. */
-    void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
-    /** @brief Adds the iteration's individuals to this iteration's best priority queue. */
-    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
     /** @brief Retrieve a personality-traits object belonging to this algorithm. */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;

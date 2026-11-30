@@ -195,7 +195,8 @@ ENDFOREACH()
 # The cases that request a stop, each in a process of its own: a stop request cannot be cleared, so a
 # shard that ran one would stop every later case. Their tags begin with a dot, so no shard selects them.
 # An interrupted candidate is reported once, by the meta-EA, not by the pool it ran on.
-FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-program)
+FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-program
+		meta-stop-first)
 	ADD_TEST(NAME ${EXECUTABLENAME}-${_stop_case} COMMAND ${EXECUTABLENAME} "[.${_stop_case}]")
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_stop_case} PROPERTIES LABELS "geneva"
 		FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error")
