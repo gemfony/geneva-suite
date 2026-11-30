@@ -1,7 +1,7 @@
 This directory contains a demo application that uses a stripped-down version of 
 GFunctionIndividual to illustrate various advanced aspects of optimization with 
 the Geneva library collection. It also shows how an individual registers options of its own
-in its configuration file (GFMinIndividual::describeConfig(), through common's GParserBuilder).
+in its configuration file (GFMinIndividual::Config::settings(), through common's GSettings.hpp).
 
 The example has no main() of its own: it is a runtime-loadable module, libGFMinIndividual.so,
 that Geneva's generic optimizer, geneva-optimize, loads:

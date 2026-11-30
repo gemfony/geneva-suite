@@ -80,47 +80,6 @@ std::vector<double> GMultiCriterionParabolaIndividual::evaluate() {
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * Registers the config-file options (parabola bounds and the list of minima), binding them to the
- * passed Config.
- */
-void GMultiCriterionParabolaIndividual::describeConfig(
-    Gem::Common::GParserBuilder &gpb,
-    Config &c
-) {
-    std::string comment;
-
-    comment = "";
-    comment += "The lower boundary of the parabola;";
-    gpb.registerFileParameter<double>(
-        "par_min",
-        c.par_min,
-        c.par_min,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The upper boundary of the parabola;";
-    gpb.registerFileParameter<double>(
-        "par_max",
-        c.par_max,
-        c.par_max,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "A list of optima, encoded as a string;";
-    gpb.registerFileParameter<std::string>(
-        "minima",
-        c.minima,
-        c.minima,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-}
 
 /******************************************************************************/
 /**

@@ -94,9 +94,8 @@ concept HasApplyConfigHook =
  *  - a nested @c Config type (a plain, copyable struct holding the configurable values, e.g. par_dim,
  *    bounds, sigma) that describes its keys: @c static @c auto @c settings(), a tuple of
  *    Gem::Common::setting() entries (common/GSettings.hpp; registered once per produced object on a
- *    fresh parser, the Config's current values as the defaults) -- or, the older form, a
- *    @c static void describeConfig(Gem::Common::GParserBuilder&, Config&) of the individual that
- *    registers the config-file options, binding them to the passed Config;
+ *    fresh parser, the Config's current values as the defaults), and optionally a
+ *    @c void @c check() @c const that refuses values that do not fit (run after every read);
  *  - @c static GenomeData buildGenome(const Config&) -- builds the value arrays + the shared, immutable
  *    GGenomeLayout from the parsed config (typically via a GGenomeBuilder).
  *
@@ -243,17 +242,12 @@ protected:
     /***************************************************************************/
     /**
      * Describes the local configuration options, bound to this factory's Config instance: the Config's
-     * description (settings()), or the derived_type's describeConfig() hook.
+     * description (settings()).
      *
      * @param gpb The parser builder the config-file options are registered on
      */
     void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
-        if constexpr(Gem::Common::DescribedSettings<typename derived_type::Config>) {
-            Gem::Common::registerFileSettings(gpb, config_);
-        }
-        else {
-            derived_type::describeConfig(gpb, config_);
-        }
+        Gem::Common::registerFileSettings(gpb, config_);
     }
 
     /***************************************************************************/
