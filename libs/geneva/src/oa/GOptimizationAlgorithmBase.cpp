@@ -623,8 +623,11 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
         // update the iteration_ counter
         iteration_++;
+
+        // Ask the halt criteria whether to go on
+        halted_ = halt();
     }
-    while(not(halted_ = halt()));
+    while(not halted_);
 
     // Write the final checkpoint. halted_ is only set in the loop condition ABOVE the
     // in-loop checkpoint() call, so the in-loop calls never see halted() == true --

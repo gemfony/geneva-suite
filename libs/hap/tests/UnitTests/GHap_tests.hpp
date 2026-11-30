@@ -85,8 +85,9 @@ public:
             CHECK(n_seeds_ > DEFAULTSEEDVECTORSIZE);
 
             // Check that we always get different seeds
-            seed_type lastSeed;
-            CHECK_NOTHROW(lastSeed = randomFactory()->getSeed());
+            // A throw fails the test case (Catch2 reports it); wrapping the draw in CHECK_NOTHROW
+            // would instead go on with an uninitialized value
+            seed_type lastSeed = randomFactory()->getSeed();
 
             // Regression guard: seeds must stay distinct ACROSS batch refills, not merely
             // between neighbours. The seed collection is (re)generated in batches of
@@ -138,10 +139,9 @@ public:
             }
 
             for(std::size_t i = 0; i < n_tests_; i++) {
-                std::int32_t randVal;
-
-                // Produce a single random number
-                CHECK_NOTHROW(randVal = uniform_int_distribution(*gr_ptr));
+                // Produce a single random number. A throw fails the test case (Catch2 reports it);
+                // wrapping the draw in CHECK_NOTHROW would instead go on with an uninitialized value
+                const std::int32_t randVal = uniform_int_distribution(*gr_ptr);
 
                 // Is it in the allowed range ?
                 CHECK((randVal >= MINRANDOM && randVal <= MAXRANDOM));
@@ -177,10 +177,9 @@ public:
             }
 
             for(std::size_t i = 0; i < n_tests_; i++) {
-                std::int32_t randVal;
-
-                // Produce a single random number
-                CHECK_NOTHROW(randVal = uniform_int_distribution(*gr_ptr));
+                // Produce a single random number. A throw fails the test case (Catch2 reports it);
+                // wrapping the draw in CHECK_NOTHROW would instead go on with an uninitialized value
+                const std::int32_t randVal = uniform_int_distribution(*gr_ptr);
 
                 // Is it in the allowed range ?
                 CHECK((randVal >= MINRANDOM && randVal <= MAXRANDOM));
