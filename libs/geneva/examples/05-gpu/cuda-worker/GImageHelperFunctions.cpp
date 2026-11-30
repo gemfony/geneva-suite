@@ -366,7 +366,7 @@ bool loadImageToFloat(
     }
 
     const std::size_t channel_size = imageData_vec.size();
-    if(channel_size != width * height * 3) {
+    if(channel_size != static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3U) {
         throw gem_exception(
             g_error_streamer() << "Invalid dimensions " << width << " / " << height << '\n'
         );
@@ -422,7 +422,8 @@ bool saveFloatImageToFile(
     const int height
 ) {
     // Check the dimensions
-    if(imageData_f_vec.size() != width * height * 3) {
+    if(imageData_f_vec.size() !=
+       static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3U) {
         throw gem_exception(
             g_error_streamer() << "Invalid dimensions: " << "width = " << width << " / "
                                << "height = " << height
