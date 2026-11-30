@@ -1416,6 +1416,9 @@ public:
         std::filesystem::path const &config_file,
         boost::json::value *captured = nullptr
     );
+    /** @brief Whether a configuration file exists, at the place parseConfigFile() reads it from
+     *  (below the directory GEM_CONFIG_BASENAME names, if it is set); nothing is created */
+    [[nodiscard]] bool configFileExists(std::filesystem::path const &config_file) const;
     /** @brief Applies an already-parsed configuration document to the registered options (no file
      *  access); runs the optional unknown-key diagnostic. Throws if an entry has the wrong form or
      *  a value does not read as its type. */

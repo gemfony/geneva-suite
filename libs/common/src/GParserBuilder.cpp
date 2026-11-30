@@ -587,6 +587,18 @@ void GParserBuilder::doParseConfigFile_(
 
 /******************************************************************************/
 /**
+ * Whether a configuration file exists, at the place parseConfigFile() reads it from. Nothing is
+ * created, neither the file nor the base directory.
+ *
+ * @param config_file The path of the configuration file
+ * @return Whether the file exists
+ */
+bool GParserBuilder::configFileExists(std::filesystem::path const &config_file) const {
+    return std::filesystem::exists(this->belowBaseDir_(config_file));
+}
+
+/******************************************************************************/
+/**
  * @brief Resolves @p config_file against the configured base directory (creating the directory if absent),
  * creates the file from defaults if it does not yet exist, and validates an existing file (regular file,
  * ".json" extension). Sets @p file_existed and returns the resolved path.

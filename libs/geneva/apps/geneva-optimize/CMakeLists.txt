@@ -93,4 +93,18 @@ IF ( GEM_BUILD_TESTS )
 	SET_TESTS_PROPERTIES ( GenevaOptimizeUpdateConfigsWithoutProblem PROPERTIES
 		LABELS "geneva;apps" TIMEOUT 120 )
 	GEM_TEST_SIZE ( GenevaOptimizeUpdateConfigsWithoutProblem S )
+
+	# --help and --showAll print the help text and write nothing into the run directory
+	FOREACH ( _help_option help showAll )
+		ADD_TEST ( NAME GenevaOptimize-${_help_option}-WritesNothing
+			COMMAND ${CMAKE_COMMAND}
+				-DPROGRAM=$<TARGET_FILE:geneva-optimize>
+				-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/${_help_option}-run
+				-DARGS=--${_help_option}
+				-DABSENT_FILES=config
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/RunInEmptyDirectory.cmake )
+		SET_TESTS_PROPERTIES ( GenevaOptimize-${_help_option}-WritesNothing PROPERTIES
+			LABELS "geneva;apps" TIMEOUT 120 )
+		GEM_TEST_SIZE ( GenevaOptimize-${_help_option}-WritesNothing S )
+	ENDFOREACH ()
 ENDIF ()
