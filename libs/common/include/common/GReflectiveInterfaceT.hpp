@@ -142,6 +142,17 @@ struct GReflectiveInterfaceAccess {
         // NOLINTNEXTLINE(modernize-make-unique)
         return std::unique_ptr<T>(new T());
     }
+
+    /**
+     * @brief Whether construct<T>() compiles: T has a default constructor that is public or
+     * private with this struct as a friend. Asked here, where the friendship applies.
+     * @tparam T The managed concrete class
+     * @return true if this shim reaches T's default constructor
+     */
+    template <typename T>
+    static consteval bool constructs() {
+        return requires { new T(); };
+    }
 };
 
 /******************************************************************************/
@@ -421,5 +432,16 @@ template <typename T>
 std::unique_ptr<typename T::gemfony_common_root_t> gem_registry_construct_reflective() {
     return Gem::Common::GReflectiveInterfaceAccess::template construct<T>();
 }
+
+/**
+ * @brief The reflection layer's answer to the codec base's question (declared in @c GArchive.hpp)
+ * whether @ref gem_registry_construct_reflective can construct @p T: whether the access shim
+ * reaches T's default constructor.
+ * @tparam T The concrete type registered for archives
+ */
+template <typename T>
+    requires std::is_class_v<T>
+struct GReflectiveConstructible<T>
+  : std::bool_constant<Gem::Common::GReflectiveInterfaceAccess::constructs<T>()> {};
 
 } // namespace Gem::Weft

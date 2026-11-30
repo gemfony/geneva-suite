@@ -224,6 +224,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`--<mnemonic>MaxIterations`, `MaxStallIterations`, `MaxSeconds`, `MaxEvaluations`) are
   `GOACommandLineSettings` (`commandLineSettings()`), set only when given; -1 is no longer "not
   given" and is refused, as is any negative number for an unsigned option of a command line.
+  The constructors that took a value are gone as well (`GAntColonyOptimization(archive_size)`,
+  `GStandardPSO2011(swarm_size)`, `GSwarmAlgorithm(n_neighborhoods, n_members)`,
+  `GGeneralizedSimulatedAnnealing(n_chains)`, `GNelderMead(n_simplices)`,
+  `GConjugateGradientDescent(n_starting_points, finite_step, step_size)`): construct the algorithm
+  with its default constructor and set the member (`alg.settings().archive_size = 20;`) or a whole
+  struct (`setSettings()`). A size they replaced silently when it was too small (an archive or
+  swarm below 2, no chain, no neighborhood, fewer than two members) is refused by `check()`.
 - **An individual's own settings are a struct too** (a breaking change): `GGenomeSettings`
   (`eval_policy`, `steepness`, `barrier`, `maxmode`; members `eval_policy`, `steepness`, `barrier`,
   `max_mode`) lives in the problem policy a population shares; `ind.settings().max_mode =
@@ -248,7 +255,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   program's `main()` returns after it; a GOptimizer program ends inside `optimize()`).
 - **A run can end after a number of evaluations: `max_evaluations`** (every algorithm's
   configuration file, `--<mnemonic>MaxEvaluations` on the command line,
-  `settings().max_evaluations`; 0, the default, means no limit). An iteration is never cut: before it
+  `settings().max_evaluations`; 0, the default, means no limit). A run uses at most this many
+  evaluations, often fewer, because an iteration is never cut: before it
   starts, the algorithm states the evaluations it will request (exactly, or an upper bound for
   gradient descent's line searches), and the run ends instead if they would exceed the limit --
   with 2 parents, 20 children and a limit of 123 after 6 iterations and 122 evaluations. The

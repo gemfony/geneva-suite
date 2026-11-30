@@ -80,14 +80,6 @@ void GGeneralizedSimulatedAnnealingSettings::check() const {
 
 /******************************************************************************/
 /**
- * Initialization with the number of chains (0 is replaced by the default number).
- */
-GGeneralizedSimulatedAnnealing::GGeneralizedSimulatedAnnealing(std::size_t n_chains) {
-    settings_.n_chains = (n_chains >= 1) ? n_chains : DEFAULTGSANCHAINS;
-}
-
-/******************************************************************************/
-/**
  * The nominal size of the population: two slots per chain.
  *
  * @return The nominal size of the population

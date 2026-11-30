@@ -73,30 +73,6 @@ constexpr Gem::Geneva::Genome::AuxKey AUXKEY_SWARM_VELOCITY = 8;
 
 /******************************************************************************/
 /**
- * The default constructor. All work is delegated to another constructor.
- */
-GSwarmAlgorithm::GSwarmAlgorithm()
-  : GSwarmAlgorithm(DEFAULTNNEIGHBORHOODS, DEFAULTNNEIGHBORHOODMEMBERS) { /* nothing */
-}
-
-/******************************************************************************/
-/**
- * This constructor sets the number of neighborhoods and the number of individuals in them.
- *
- * @param n_neighborhoods The desired number of neighborhoods (hardwired to >= 1)
- * @param default_n_neighborhood_members The default number of individuals in each neighborhood (hardwired to >= 2)
- */
-GSwarmAlgorithm::GSwarmAlgorithm(
-    const std::size_t &n_neighborhoods,
-    const std::size_t &default_n_neighborhood_members
-) {
-    settings_.n_neighborhoods = (n_neighborhoods >= 1) ? n_neighborhoods : 1;
-    settings_.default_n_neighborhood_members =
-        (default_n_neighborhood_members >= 2) ? default_n_neighborhood_members : 2;
-}
-
-/******************************************************************************/
-/**
  * Refuses settings that do not fit: the base's, no neighborhood, fewer than two members in a
  * neighborhood and a velocity-range percentage outside ]0, 1].
  */

@@ -93,6 +93,23 @@ public:
         std::size_t shared_memory_per_block
     ) = 0;
 
+    /** @brief The items the device evaluates at once (one "wave") with the kernel acquired by
+     *  initialize(), launched with @p threads_per_item threads per item and
+     *  @p shared_memory_per_block bytes of dynamic shared memory per block: the blocks resident on
+     *  all multiprocessors together (the kernel's occupancy) times the threads of a block, divided
+     *  by the threads of an item. A batch larger than that is evaluated in several waves. The
+     *  default, 0, stands for a backend that cannot tell.
+     *
+     *  @param threads_per_item The intra-item parallelism of the launch (as in evaluate())
+     *  @param shared_memory_per_block The dynamic shared memory of each block, in bytes
+     *  @return The items of one wave; 0 if unknown */
+    [[nodiscard]] virtual std::size_t itemsPerWave(
+        [[maybe_unused]] int threads_per_item,
+        [[maybe_unused]] std::size_t shared_memory_per_block
+    ) const {
+        return 0;
+    }
+
     /** @brief A short human-readable backend name (for logging).
      *  @return The backend's name */
     [[nodiscard]] virtual std::string name() const = 0;

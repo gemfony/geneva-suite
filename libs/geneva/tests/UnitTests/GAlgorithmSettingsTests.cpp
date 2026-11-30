@@ -220,6 +220,39 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         CHECK_THROWS(swarm.check());
     }
 
+    SECTION("sizes the former value constructors replaced are refused, the default is kept") {
+        // An algorithm is constructed with its defaults; a size is set through setSettings()
+        const auto refused_size = [](auto algorithm, auto change, const std::string &what) {
+            const auto defaults = algorithm.settings();
+            auto s = algorithm.settings();
+            change(s);
+            CHECK_THROWS_WITH(algorithm.setSettings(s), ContainsSubstring(what));
+            CHECK(algorithm.settings() == defaults);
+        };
+        refused_size(
+            OA::GAntColonyOptimization{},
+            [](auto &s) { s.archive_size = 1; },
+            "archive size"
+        );
+        refused_size(OA::GStandardPSO2011{}, [](auto &s) { s.swarm_size = 1; }, "swarm size");
+        refused_size(
+            OA::GGeneralizedSimulatedAnnealing{},
+            [](auto &s) { s.n_chains = 0; },
+            "chains"
+        );
+        refused_size(OA::GNelderMead{}, [](auto &s) { s.n_simplices = 0; }, "simplices");
+        refused_size(
+            OA::GSwarmAlgorithm{},
+            [](auto &s) { s.default_n_neighborhood_members = 1; },
+            "members"
+        );
+        refused_size(
+            OA::GConjugateGradientDescent{},
+            [](auto &s) { s.n_starting_points = 0; },
+            "starting points"
+        );
+    }
+
     SECTION("a derived struct checks its base's part first") {
         OA::GEvolutionaryAlgorithmSettings ea;
         ea.amalgamation_likelihood = 1.5; // GParChild's part

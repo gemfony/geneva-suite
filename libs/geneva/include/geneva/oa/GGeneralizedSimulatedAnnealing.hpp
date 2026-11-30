@@ -326,8 +326,6 @@ private:
 public:
     /** @brief The default constructor */
     GGeneralizedSimulatedAnnealing() = default;
-    /** @brief Initialization with the number of chains */
-    explicit GGeneralizedSimulatedAnnealing(std::size_t n_chains);
     /** @brief A standard copy constructor */
     GGeneralizedSimulatedAnnealing(const GGeneralizedSimulatedAnnealing &) = default;
     /** @brief The destructor */

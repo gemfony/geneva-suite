@@ -30,6 +30,10 @@
 # Mistakes in the use of weft that must not compile, each with the message that names it
 # (CMakeModules/GemCompileFailTest.cmake). The first comment of a file says what it guards.
 
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ArchivableWithoutDefaultConstructor
+	SOURCE ArchivableWithoutDefaultConstructor.cpp
+	LIBRARIES ${WEFT_LIBNAME}
+	EXPECT "static assertion failed[^\n]*a class registered for archives needs a default constructor")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BaseObjectOfNonBase SOURCE BaseObjectOfNonBase.cpp
 	LIBRARIES ${WEFT_LIBNAME}
 	EXPECT "base_object<base_type>\\(d\\): base_type must be a base of decltype\\(d\\)")

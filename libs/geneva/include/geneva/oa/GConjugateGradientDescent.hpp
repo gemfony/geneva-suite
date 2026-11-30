@@ -359,14 +359,6 @@ public:
     /** @brief The default constructor */
     GConjugateGradientDescent() = default;
     /**
-     * @brief Initialization with the number of starting points and step parameters.
-     */
-    GConjugateGradientDescent(
-        const std::size_t &n_starting_points,
-        const double &finite_step,
-        const double &step_size
-    );
-    /**
      * @brief A standard copy constructor.
      */
     GConjugateGradientDescent(const GConjugateGradientDescent &) = default;

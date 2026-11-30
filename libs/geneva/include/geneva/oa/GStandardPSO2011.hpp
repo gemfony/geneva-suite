@@ -251,8 +251,6 @@ private:
 public:
     /** @brief The default constructor */
     GStandardPSO2011() = default;
-    /** @brief Initialization with the swarm size */
-    explicit GStandardPSO2011(std::size_t swarm_size);
     /** @brief A standard copy constructor */
     GStandardPSO2011(const GStandardPSO2011 &) = default;
     /** @brief The destructor */

@@ -81,14 +81,6 @@ void GAntColonyOptimizationSettings::check() const {
 
 /******************************************************************************/
 /**
- * Initialization with the archive size (a size below 2 is replaced by the default one).
- */
-GAntColonyOptimization::GAntColonyOptimization(std::size_t archive_size) {
-    settings_.archive_size = (archive_size >= 2) ? archive_size : DEFAULTACORARCHIVESIZE;
-}
-
-/******************************************************************************/
-/**
  * The nominal size of the population: the archive size k.
  *
  * @return The archive size

@@ -50,8 +50,9 @@
 #include "weft/GPolymorphicRegistry.hpp"
 #include "weft/GWeftError.hpp"
 // NOTE: deliberately does NOT include GReflectiveInterfaceT.hpp. The private-ctor construction seam
-// is reached through the forward-declared Weft::gem_registry_construct_reflective (declared in
-// GArchive.hpp, defined in GReflectiveInterfaceT.hpp), so this header stays free of the reflection
+// is reached through the forward-declared Weft::gem_registry_construct_reflective and the trait
+// Weft::GReflectiveConstructible (declared in GArchive.hpp, defined and specialized in
+// GReflectiveInterfaceT.hpp), so this header stays free of the reflection
 // layer -- otherwise GArchivePolymorphic -> GReflectiveInterfaceT -> GCommonInterfaceT would be a
 // cycle, blocking the codec/dispatch layer from being pulled into GCommonInterfaceT (the toStream
 // codec arm). Registration sites instantiate register_archivable and include the type's header
@@ -365,7 +366,9 @@ void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
  * full-registration counterpart of a @c BOOST_CLASS_EXPORT_IMPLEMENT. Prefer this
  * over the identity-only @c GEM_REGISTER_TYPE for any type that travels through a
  * @c GArchive as a polymorphic pointer.
- * @tparam T The concrete type to register.
+ * @tparam T The concrete type to register. It needs a default constructor, public or reached
+ * through @c Gem::Common::GReflectiveInterfaceAccess (@ref GReflectiveConstructible); without one
+ * the registration does not compile.
  * @param tag The wire tag (fully-qualified stringized type).
  * @return @c true (a value to seed a namespace-scope registration variable).
  */
@@ -377,7 +380,7 @@ inline bool register_archivable(std::string_view tag) {
         // Public default constructor: the registry's own std::make_unique factory reaches it.
         GPolymorphicRegistry<Root>::template reg<T>(tag);
     }
-    else {
+    else if constexpr(GReflectiveConstructible<T>::value) {
         // Private default constructor (constructed only on load, through a friend, exactly as
         // Boost does): route the factory through GReflectiveInterfaceAccess -- the shim every
         // mixin-managed class befriends -- so the reconstruction has ctor access the (non-friend)
@@ -386,6 +389,15 @@ inline bool register_archivable(std::string_view tag) {
             tag,
             std::type_index(typeid(T)),
             +[] -> std::unique_ptr<Root> { return gem_registry_construct_reflective<T>(); }
+        );
+    }
+    else {
+        static_assert(
+            GReflectiveConstructible<T>::value,
+            "register_archivable<T> (GEM_REGISTER_ARCHIVABLE, a problem class): a class registered "
+            "for archives needs a default constructor, as a load constructs the object before it "
+            "reads its members; it may be private if the class befriends "
+            "Gem::Common::GReflectiveInterfaceAccess"
         );
     }
     GArchivePointerDispatch<Root>::template add<T>(tag);

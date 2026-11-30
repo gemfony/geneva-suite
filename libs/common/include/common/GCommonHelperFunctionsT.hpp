@@ -739,9 +739,6 @@ void copyCloneableObjectsContainer(
     const c_type<T, std::allocator<T>> &from,
     c_type<T, std::allocator<T>> &to
 ) {
-    using iter_t = c_type<T, std::allocator<T>>::iterator;
-    using const_iter_t = c_type<T, std::allocator<T>>::const_iterator;
-
     const std::size_t size_from = from.size();
     const std::size_t size_to = to.size();
 

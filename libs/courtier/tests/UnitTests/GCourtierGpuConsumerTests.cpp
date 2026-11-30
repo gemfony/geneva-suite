@@ -36,6 +36,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -418,6 +419,61 @@ public:
     }
 };
 
+/** @brief A backend whose device evaluates four items at once; it logs the launch geometry it was
+ *  asked about and returns the first parameter of each item. */
+class FourPerWaveBackend final : public GGPUDeviceBackendI<double> {
+public:
+    explicit FourPerWaveBackend(std::shared_ptr<launch_log> asked)
+      : asked_(std::move(asked)) { /* nothing */
+    }
+
+    void initialize(const KernelSpec & /*spec*/) override { /* nothing to compile */
+    }
+
+    void evaluate(
+        const double * /*params*/,
+        int n_items,
+        int /*dim*/,
+        const std::byte * /*pconst*/,
+        std::size_t /*pconst_size*/,
+        double *results_out,
+        int /*threads_per_item*/,
+        std::size_t /*shared_memory_per_block*/
+    ) override {
+        std::fill_n(results_out, n_items, 0.);
+    }
+
+    [[nodiscard]] std::size_t
+    itemsPerWave(int threads_per_item, std::size_t shared_memory_per_block) const override {
+        asked_->emplace_back(threads_per_item, shared_memory_per_block);
+        return 4;
+    }
+
+    [[nodiscard]] std::string name() const override {
+        return "four-per-wave";
+    }
+
+private:
+    std::shared_ptr<launch_log> asked_;
+};
+
+/** @brief A log target that keeps the warnings it is handed. */
+struct WarningCapture final : Gem::Common::GBaseLogTarget {
+    void log(const std::string &msg) const override {
+        messages.push_back(msg);
+    }
+    void logWithSource(const std::string &msg, const std::string & /*extension*/) const override {
+        messages.push_back(msg);
+    }
+    /** @brief The messages that name waves @return Their number */
+    [[nodiscard]] std::size_t waveWarnings() const {
+        return static_cast<std::size_t>(std::ranges::count_if(messages, [](const std::string &m) {
+            return m.find(" waves of ") != std::string::npos;
+        }));
+    }
+    mutable std::vector<std::string> messages;
+};
+
 std::vector<item_ptr> makeBatch(std::size_t n, std::size_t first_number) {
     std::vector<item_ptr> v;
     v.reserve(n);
@@ -598,6 +654,51 @@ TEST_CASE(
     }
 }
 
+// A batch larger than the items the device evaluates at once takes several waves: the consumer
+// says so once, with the numbers; a batch that fits one wave is not reported.
+TEST_CASE(
+    "courtier(gpu): a batch above the device's wave is reported once and one within it not at all",
+    "[courtier][gpu]"
+) {
+    auto capture = std::make_shared<WarningCapture>();
+    GEM_LOGGER.addLogTarget(capture);
+    const auto run = [](GGPUConsumerT<GFaultyContainer, double> &consumer, std::size_t n) {
+        std::vector<item_ptr> batch = makeBatch(n, 1);
+        consumer.processBatch(
+            std::span<item_ptr>(batch.data(), batch.size()),
+            GSubmissionPolicy::full_success_or_fatal()
+        );
+    };
+
+    {
+        auto asked = std::make_shared<launch_log>();
+        GGPUConsumerT<GFaultyContainer, double> fits(
+            std::make_unique<FourPerWaveBackend>(asked),
+            std::make_shared<SharedMemoryMarshaller>()
+        );
+        run(fits, 4);
+        run(fits, 1);
+        CHECK(capture->waveWarnings() == 0);
+        // The wave is the one of the launch: its threads per item and shared memory
+        CHECK(*asked == launch_log{{32, 300}, {32, 300}});
+    }
+
+    GGPUConsumerT<GFaultyContainer, double> above(
+        std::make_unique<FourPerWaveBackend>(std::make_shared<launch_log>()),
+        std::make_shared<SharedMemoryMarshaller>()
+    );
+    run(above, 9);
+    run(above, 13); // reported once
+    GEM_LOGGER.resetLogTargets();
+
+    REQUIRE(capture->waveWarnings() == 1);
+    for(const auto &m : capture->messages) {
+        if(m.find(" waves of ") != std::string::npos) {
+            CHECK(m.find("population 9 needs 3 waves of 4 candidates") != std::string::npos);
+        }
+    }
+}
+
 // The CUDA backend on a device: each block of a launch gets the dynamic shared memory asked for (a
 // kernel that writes the size its block got). Registered only where this host has a CUDA device.
 TEST_CASE(
@@ -631,4 +732,11 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
         backend->evaluate(params.data(), 3, 1, nullptr, 0, results.data(), 32, shared);
         CHECK(results == std::vector<double>(3, static_cast<double>(shared)));
     }
+
+    // A wave holds at least one item of the launch geometry, and fewer when each block asks for
+    // more shared memory or each item for more threads
+    const std::size_t small = backend->itemsPerWave(32, 8);
+    CHECK(small >= 1);
+    CHECK(backend->itemsPerWave(32, 40000) < small);
+    CHECK(backend->itemsPerWave(1, 8) == 32 * small);
 }

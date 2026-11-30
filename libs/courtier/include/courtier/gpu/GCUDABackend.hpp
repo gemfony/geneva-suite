@@ -78,6 +78,10 @@ public:
         int threads_per_item,
         std::size_t shared_memory_per_block
     ) override;
+    /** @brief The items one wave of the device holds, from the kernel's occupancy at this launch
+     *  geometry (cuOccupancyMaxActiveBlocksPerMultiprocessor). */
+    [[nodiscard]] std::size_t
+    itemsPerWave(int threads_per_item, std::size_t shared_memory_per_block) const override;
     /** @brief A short backend identifier ("cuda"), used for logging and selection. */
     [[nodiscard]] std::string name() const override;
 

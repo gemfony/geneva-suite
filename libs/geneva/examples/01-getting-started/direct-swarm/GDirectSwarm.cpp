@@ -355,8 +355,9 @@ int main(int argc, char **argv) {
 
     //! [swarm-direct-setup#1]
     // This smart pointer will hold the different population types
-    auto const pop_ptr =
-        std::make_shared<OA::GSwarmAlgorithm>(nNeighborhoods, nNeighborhoodMembers);
+    auto const pop_ptr = std::make_shared<OA::GSwarmAlgorithm>();
+    pop_ptr->settings().n_neighborhoods = nNeighborhoods;
+    pop_ptr->settings().default_n_neighborhood_members = nNeighborhoodMembers;
     //! [swarm-direct-setup#1]
 
     // Build and register the ONE process-wide consumer, depending on the requested consumer type.

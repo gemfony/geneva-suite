@@ -80,14 +80,6 @@ void GStandardPSO2011Settings::check() const {
 
 /******************************************************************************/
 /**
- * Initialization with the swarm size (a size below 2 is replaced by the default one).
- */
-GStandardPSO2011::GStandardPSO2011(std::size_t swarm_size) {
-    settings_.swarm_size = (swarm_size >= 2) ? swarm_size : DEFAULTSPSOSWARMSIZE;
-}
-
-/******************************************************************************/
-/**
  * The nominal size of the population: the swarm size.
  *
  * @return The swarm size

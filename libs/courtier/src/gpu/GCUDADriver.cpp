@@ -119,6 +119,10 @@ GCUDADriver loadDriver() {
     resolve("cuMemcpyDtoH", driver.memcpyDtoH);
     resolve("cuMemsetD8", driver.memsetD8);
     resolve("cuLaunchKernel", driver.launchKernel);
+    resolve(
+        "cuOccupancyMaxActiveBlocksPerMultiprocessor",
+        driver.occupancyMaxActiveBlocksPerMultiprocessor
+    );
 
     // The deliberate process-lifetime leak (see above)
     // NOLINTNEXTLINE(bugprone-unused-return-value) -- the handle is leaked on purpose, see above
