@@ -101,10 +101,10 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
  *
  * @par Never a silent fall-back
  * The CUDA decision is logged exactly ONCE for the whole process (a static std::once_flag, not
- * once per backend): when the GPU is used that is noted, and so is a process that has not allowed GPU
- * use; when GPU use is allowed but @e no device is available, a WARNING is emitted so the SIMD/CPU
- * fall-back never comes as a surprise. The runtime device probe means a CUDA-enabled binary still
- * runs correctly (just on the CPU engine) on a machine without a GPU.
+ * once per backend): when the GPU is used that is noted, and so is a process that has not chosen GPU
+ * random numbers; when it has chosen them but @e no device is available, a WARNING is emitted so the
+ * SIMD/CPU fall-back never comes as a surprise. The runtime device probe means a CUDA-enabled binary
+ * still runs correctly (just on the CPU engine) on a machine without a GPU.
  *
  * @par Counting GPU sources
  * A backend counts itself in nGpuRandomSources() as soon as it has chosen the GPU, before it creates
@@ -180,11 +180,10 @@ public:
                            << GEM_LOGGING;
             }
             else if(not allowed) {
-                GEM_LOGGER
-                    << "In GFillBackend: GPU random-number generation is not allowed in this "
-                       "process;"
-                    << " random-number containers are refilled on the CPU." << '\n'
-                    << GEM_LOGGING;
+                GEM_LOGGER << "In GFillBackend: this process has not chosen GPU random numbers"
+                           << " (setUseGpuRandomNumbers(); the default is the CPU);"
+                           << " random-number containers are refilled on the CPU." << '\n'
+                           << GEM_LOGGING;
             }
             else if(not device) {
                 GEM_LOGGER
