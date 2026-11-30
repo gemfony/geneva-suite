@@ -269,7 +269,7 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
     // client only evaluates and draws few random numbers; on the GPU each client would pay for a CUDA
     // context, and many clients on one machine exhaust the device's memory.
     if(role == Gem::Courtier::processRole::SUBMITTER && gpu_random_numbers_) {
-        Gem::Hap::setGpuRandomNumbersAllowed(true);
+        Gem::Hap::setUseGpuRandomNumbers(true);
     }
     static std::once_flag archive_check;
     std::call_once(archive_check, [] {

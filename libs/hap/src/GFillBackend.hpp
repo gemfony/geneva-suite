@@ -36,7 +36,7 @@
 // Geneva headers go here
 #include "common/GLogger.hpp"
 #include "hap/GRandomDefines.hpp"
-#include "hap/GRandomFactory.hpp" // gpuRandomNumbersAllowed()
+#include "hap/GRandomFactory.hpp" // usesGpuRandomNumbers()
 
 // Standard headers go here
 #include <cstddef>
@@ -72,7 +72,7 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
  * @par Algorithm
  * At construction it selects the engine, then every @c generate() call dispatches to that choice --
  * there is no per-call device probe. GPU use is off unless the process allows it
- * (setGpuRandomNumbersAllowed()). The selection priority is:
+ * (setUseGpuRandomNumbers()). The selection priority is:
  * @f[
  *   \text{engine} =
  *   \begin{cases}
@@ -109,7 +109,7 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
  * @par Counting GPU sources
  * A backend counts itself in nGpuRandomSources() as soon as it has chosen the GPU, before it creates
  * its CUDA resources (which can take long on a busy device), and reads the switch
- * setGpuRandomNumbersAllowed() once more after counting. A caller that has switched GPU use off and
+ * setUseGpuRandomNumbers() once more after counting. A caller that has switched GPU use off and
  * then sees the count at 0 therefore knows that no backend uses the GPU and that none will begin to:
  * a backend that counted itself before the count was read is still waited for, and one that counts
  * itself afterwards finds the switch off and stays on the CPU.
@@ -117,7 +117,7 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
  * @par Leaving the GPU
  * A GPU backend moves to its CPU engine for good, and stops counting in nGpuRandomSources(), when
  * a CUDA or cuRAND call fails (one warning per process) or when GPU use has been switched off
- * through setGpuRandomNumbersAllowed(false). The switch is read at every refill, so it also reaches
+ * through setUseGpuRandomNumbers(false). The switch is read at every refill, so it also reaches
  * producer threads that started before it was set. The buffer of the call that failed is filled by
  * the CPU engine as well.
  */
@@ -138,14 +138,14 @@ public:
 #endif
     {
 #if defined(HAP_USE_CUDA)
-        bool allowed = gpuRandomNumbersAllowed();
+        bool allowed = usesGpuRandomNumbers();
         const bool device = allowed && GCudaRNG::deviceAvailable();
         if(device) {
             gpuRandomSourceStartStage(GpuSourceStartStage::GPU_CHOSEN);
             // Count first, then look at the switch again: whoever switches GPU use off and then sees
             // the count at 0 knows that no source uses the GPU or is about to (see the class notes).
             countGpuRandomSource(true);
-            allowed = gpuRandomNumbersAllowed();
+            allowed = usesGpuRandomNumbers();
             if(not allowed) {
                 countGpuRandomSource(false);
             }
@@ -220,7 +220,7 @@ public:
     void generate(result_type *dst, std::size_t n) {
 #if defined(HAP_USE_CUDA)
         if(cuda_) {
-            if(gpuRandomNumbersAllowed() && cuda_->generate(dst, n)) {
+            if(usesGpuRandomNumbers() && cuda_->generate(dst, n)) {
                 return;
             }
             // GPU use was switched off, or a CUDA call failed and left dst unfilled: this call and

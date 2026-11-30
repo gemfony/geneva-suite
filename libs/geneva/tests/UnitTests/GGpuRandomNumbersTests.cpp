@@ -125,7 +125,7 @@ TEST_CASE("The key is read from the file and the option overrides it", "[option-
 TEST_CASE("A submitter that does not choose the GPU draws on the CPU", "[submitter-default]") {
     GParsedDescription parsed("{}", {"p"});
     parsed.geneva.configure(processRole::SUBMITTER);
-    CHECK_FALSE(Gem::Hap::gpuRandomNumbersAllowed());
+    CHECK_FALSE(Gem::Hap::usesGpuRandomNumbers());
     drawMany();
     CHECK(Gem::Hap::nGpuRandomSources() == 0);
 }
@@ -133,7 +133,7 @@ TEST_CASE("A submitter that does not choose the GPU draws on the CPU", "[submitt
 TEST_CASE("A client stays on the CPU although the option is given", "[client-stays-on-cpu]") {
     GParsedDescription parsed("{}", {"p", "--gpu_random_numbers"});
     parsed.geneva.configure(processRole::CLIENT);
-    CHECK_FALSE(Gem::Hap::gpuRandomNumbersAllowed());
+    CHECK_FALSE(Gem::Hap::usesGpuRandomNumbers());
     drawMany();
     CHECK(Gem::Hap::nGpuRandomSources() == 0);
 }
@@ -141,6 +141,6 @@ TEST_CASE("A client stays on the CPU although the option is given", "[client-sta
 TEST_CASE("A submitter that chooses the GPU draws on it", "[submitter-chooses-gpu]") {
     GParsedDescription parsed("{}", {"p", "--gpu_random_numbers"});
     parsed.geneva.configure(processRole::SUBMITTER);
-    CHECK(Gem::Hap::gpuRandomNumbersAllowed());
+    CHECK(Gem::Hap::usesGpuRandomNumbers());
     CHECK(drawUntil([] { return Gem::Hap::nGpuRandomSources() > 0; }));
 }

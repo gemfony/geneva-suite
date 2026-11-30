@@ -513,7 +513,7 @@ void GRandomFactory::awaitStart(GProducerStart &start) {
  *
  * Runs as the body of a producer std::thread: it (re)fills containers from the
  * active backend -- the GPU (cuRAND) when CUDA support is built, GPU use is
- * allowed (setGpuRandomNumbersAllowed()) and a device is present, else the SIMD
+ * allowed (setUseGpuRandomNumbers()) and a device is present, else the SIMD
  * engine when an AVX2/NEON backend is compiled in, else the scalar CPU engine --
  * and submits them to the fresh buffer with a blocking
  * push until shutdown closes the buffer. As this function is the body of a
@@ -729,19 +729,19 @@ const GRandomFactoryLifecycleGuard g_random_factory_lifecycle_guard;
  */
 namespace {
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-constinit std::atomic<bool> g_gpu_random_allowed{false};
+constinit std::atomic<bool> g_use_gpu_random{false};
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 constinit std::atomic<std::size_t> g_n_gpu_random_sources{0};
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 constinit std::atomic<bool> g_gpu_random_failure_simulated{false};
 } // namespace
 
-void setGpuRandomNumbersAllowed(bool allowed) noexcept {
-    g_gpu_random_allowed.store(allowed);
+void setUseGpuRandomNumbers(bool use) noexcept {
+    g_use_gpu_random.store(use);
 }
 
-bool gpuRandomNumbersAllowed() noexcept {
-    return g_gpu_random_allowed.load();
+bool usesGpuRandomNumbers() noexcept {
+    return g_use_gpu_random.load();
 }
 
 std::size_t nGpuRandomSources() noexcept {

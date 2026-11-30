@@ -209,7 +209,7 @@ int main(int argc, char **argv) {
     }
 
     // Before the first draw: a source that has started on the CPU stays there
-    Gem::Hap::setGpuRandomNumbersAllowed(gpu);
+    Gem::Hap::setUseGpuRandomNumbers(gpu);
     if(producers > 0) {
         Gem::Hap::randomFactory()->setNProducerThreads(static_cast<std::uint16_t>(producers));
     }
