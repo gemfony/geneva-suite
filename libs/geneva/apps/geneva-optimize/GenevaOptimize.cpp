@@ -54,6 +54,7 @@
 #include <string_view>
 
 // Geneva headers
+#include "common/GParserBuilder.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 
@@ -67,7 +68,9 @@ int main(int argc, char **argv) {
         argc,
         argv,
         {.produce = [](GOptimizer &go, const GOptimizationDescription &) -> int {
-            if(not go.getContentCreator()) {
+            // Under --update-configs the program needs no problem: optimize() writes the files of
+            // the program and ends it
+            if(not go.getContentCreator() and not Gem::Common::GParserBuilder::updateInPlace()) {
                 std::cerr << "No optimization problem is available. Name one with --individual "
                              "<path to a module>.so or --individual <name of a shipped module> (or "
                              "the individual_plugin_path key of ./config/GOptimizer.json)."
