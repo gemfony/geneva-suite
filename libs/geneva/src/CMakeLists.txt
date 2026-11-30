@@ -45,6 +45,7 @@ SET ( OPTIMIZATIONSOURCES
     oa/GEvolutionaryAlgorithm.cpp
     oa/GEvolutionaryAlgorithm_PersonalityTraits.cpp
     oa/GMetaEvolutionaryAlgorithm.cpp
+    oa/GMetaOptimizationMonitor.cpp
     oa/GParChild.cpp
     oa/GBaseParChildPersonalityTraits.cpp
     oa/GPositionPersonalityTraits.cpp

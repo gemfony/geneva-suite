@@ -34,6 +34,7 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -74,7 +75,8 @@ namespace Gem::Geneva::Individuals {
  *  - "fixed": { "FILE": { overrides in the shape of config-overrides.json } }, the knobs and the
  *    budget, through Gem::Common::applyConfigOverrides(), which refuses a key the file does not hold;
  *  - "knobs": [ { "file", "key" (a path into the file, "population/size"), "type" ("double" or
- *    "int"), "lower", "upper", "init" } ];
+ *    "int"), "lower", "upper", "init", optionally "scale": "log" } ]; a double knob of the scale
+ *    "log" (lower > 0) is searched as log10 of its value, each decade alike (0.0005 to 0.05: two);
  *  - "budget": { "file", "key", "start", "factor", "cap" }: the key holds
  *    OA::GMetaBudget::iterations() of the meta-iteration, the same for every candidate of it.
  * GOptimizer.json gets record_best_fitness = true: the run writes records/best_fitness.csv, whose last
@@ -82,7 +84,8 @@ namespace Gem::Geneva::Individuals {
  * value; a maximizing program is not supported yet.
  *
  * Each run takes place in a directory of its own below run_directory (Gem::Common::runWithFileExchange()),
- * which is removed afterwards. A stop request ends a running program, and the evaluation then ends
+ * which is removed afterwards; it may take sub_run_start_time + sub_run_time_per_iteration * budget
+ * seconds (subRunTimeLimit()). A stop request ends a running program, and the evaluation then ends
  * with OA::throwSubRunInterrupted(); a run that fails or writes no best fitness ends it with an error
  * that names the command and the program's last output.
  */
@@ -99,7 +102,11 @@ class GMetaOptimizerProgramIndividual // NOLINT(cppcoreguidelines-special-member
             Gem::Common::make_member("tuning_", self.tuning_),
             Gem::Common::make_member("n_runs_per_optimization_", self.n_runs_per_optimization_),
             Gem::Common::make_member("max_concurrent_runs_", self.max_concurrent_runs_),
-            Gem::Common::make_member("sub_run_time_limit_", self.sub_run_time_limit_),
+            Gem::Common::make_member("sub_run_start_time_", self.sub_run_start_time_),
+            Gem::Common::make_member(
+                "sub_run_time_per_iteration_",
+                self.sub_run_time_per_iteration_
+            ),
             Gem::Common::make_member("run_directory_", self.run_directory_)
         );
     }
@@ -120,8 +127,9 @@ public:
     struct Config {
         std::string tuning_file = "./config/GMetaOptimizerTuning.json"; ///< the tuning description
         std::size_t n_runs_per_optimization = 1; ///< the runs whose mean is the fitness
-        std::size_t max_concurrent_runs = 1;  ///< evaluations at once (maxConcurrentEvaluations())
-        std::uint32_t sub_run_time_limit = 0; ///< seconds a run may take; 0: no limit
+        std::size_t max_concurrent_runs = 1; ///< evaluations at once (maxConcurrentEvaluations())
+        double sub_run_start_time = 0.;      ///< seconds a run may take beyond its budget's share
+        double sub_run_time_per_iteration = 0.;    ///< seconds per iteration of the budget; 0: none
         std::string run_directory = "./meta-runs"; ///< where the run directories are made
     };
 
@@ -140,6 +148,10 @@ public:
     /** @brief The relative cost of an evaluation in a meta-iteration: runs times budget */
     [[nodiscard]] double iterationCost(std::uint32_t meta_iteration) const override;
 
+    /** @brief The knobs and their values (GMetaOptimizationMonitor) */
+    [[nodiscard]] std::vector<std::pair<std::string, double>> knobs() const override;
+    /** @brief The time a run in the meta-iteration may take, from its budget (0: no limit) */
+    [[nodiscard]] std::chrono::seconds subRunTimeLimit(std::uint32_t meta_iteration) const;
     /** @brief The configuration files of a run in the meta-iteration: path in the run directory, content */
     [[nodiscard]] std::vector<std::pair<std::filesystem::path, std::string>>
     configFiles(std::uint32_t meta_iteration) const;
@@ -151,10 +163,12 @@ protected:
     std::vector<double> evaluate() override;
 
 private:
-    std::string tuning_;                        ///< The tuning description, as JSON text
-    std::size_t n_runs_per_optimization_ = 1;   ///< The runs whose mean is the fitness
-    std::size_t max_concurrent_runs_ = 1;       ///< The evaluations that may run at once
-    std::uint32_t sub_run_time_limit_ = 0;      ///< The seconds a run may take (0: no limit)
+    std::string tuning_;                      ///< The tuning description, as JSON text
+    std::size_t n_runs_per_optimization_ = 1; ///< The runs whose mean is the fitness
+    std::size_t max_concurrent_runs_ = 1;     ///< The evaluations that may run at once
+    double sub_run_start_time_ = 0.; ///< The seconds a run may take beyond its budget's share
+    double sub_run_time_per_iteration_ =
+        0.; ///< The seconds per iteration of the budget (0: no limit)
     std::string run_directory_ = "./meta-runs"; ///< Where the run directories are made
 };
 

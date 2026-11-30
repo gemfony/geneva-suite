@@ -352,6 +352,29 @@ std::vector<std::string> loadTextLinesFromFile(std::filesystem::path const &p) {
 
 /******************************************************************************/
 /**
+ * How a program that runExternalCommand() ran ended, for messages.
+ *
+ * @param run How it ended
+ * @param time_limit The time limit of the run, named when it was reached
+ * @return E.g. "exited with status 1" or "was ended by signal 9"
+ */
+std::string howItEnded(GProgramResult const &run, std::chrono::seconds time_limit) {
+    switch(run.end) {
+    case ProgramEnd::EXITED:
+        return "exited with status " + std::to_string(run.code);
+    case ProgramEnd::SIGNALLED:
+        return "was ended by signal " + std::to_string(run.code);
+    case ProgramEnd::TIME_LIMIT:
+        return "was ended: the time limit of " + std::to_string(time_limit.count()) +
+               " s was reached";
+    case ProgramEnd::STOP_REQUEST:
+        return "was ended by a stop request";
+    }
+    return {};
+}
+
+/******************************************************************************/
+/**
  * Runs an external program without a shell and waits for it to end, within the given limits (see
  * the declaration for the contract). The end of the program is noticed at once; the time limit and
  * the stop request are looked at every 100 ms, and only while one of them applies.

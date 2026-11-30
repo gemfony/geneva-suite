@@ -33,6 +33,7 @@
 // Standard headers
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <string>
 #include <vector>
 
@@ -119,35 +120,53 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
 
     //! [meta.orchestrationpool]
     // Run each umbrella-individual's process() on the orchestration pool. process()
-    // funnels any thrown exception into the item's status (EXCEPTION_CAUGHT) rather
-    // than letting it escape the worker.
+    // records a failure in the item's status (EXCEPTION_CAUGHT) and throws; the task keeps the
+    // message in a slot of its own, so that the failures are reported once, below.
     if(start < end) {
         this->countEvaluations_(
             end - start
         ); // the umbrella evaluations; a nested run counts its own
     }
+    std::vector<std::string> failures(end > start ? end - start : 0);
     for(std::size_t i = start; i < end; ++i) {
         auto *ind = &(*this->at(i));
-        orchestration_pool_->post([ind] { ind->process(); });
+        auto *failure = &failures[i - start];
+        orchestration_pool_->post([ind, failure] {
+            try {
+                ind->process();
+            }
+            catch(std::exception const &e) {
+                *failure = e.what();
+            }
+        });
     }
     orchestration_pool_->wait();
     //! [meta.orchestrationpool]
 
     // A local evaluation never goes MISSING: every slot is PROCESSED or carries a caught error. Report
     // "complete", flagging errors so the base evaluatePopulation_ removes any failed umbrella-individual.
-    bool has_errors = false;
+    std::size_t n_failed = 0;
     for(std::size_t i = start; i < end; ++i) {
-        if(this->at(i)->has_errors()) {
-            has_errors = true;
-            break;
-        }
+        n_failed += this->at(i)->has_errors() ? 1 : 0;
     }
 
-    // After a stop request an umbrella without a result was interrupted: the iteration is dropped
-    if(has_errors and Gem::Common::stopRequested()) {
+    // After a stop request an umbrella without a result was interrupted: the iteration is dropped,
+    // with one message for all of them
+    if(n_failed > 0 and Gem::Common::stopRequested()) {
+        GEM_LOGGER << "A stop was requested: " << n_failed << " of " << (end - start)
+                   << " candidates of meta-iteration " << this->getIteration()
+                   << " have no result, so the meta-iteration is dropped" << '\n'
+                   << GEM_LOGGING;
         throw GIterationInterrupted{};
     }
-    return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = has_errors};
+    for(auto const &failure : failures) {
+        if(not failure.empty()) {
+            GEM_LOGGER << "A candidate of meta-iteration " << this->getIteration()
+                       << " failed and is discarded:" << '\n'
+                       << failure << GEM_WARNING;
+        }
+    }
+    return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = n_failed > 0};
 }
 
 /******************************************************************************/
@@ -173,15 +192,17 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
         best = GEvolutionaryAlgorithm::cycleLogic_();
     }
     catch(GIterationInterrupted const &) {
+        this->clear();
+        for(auto &ind : before) {
+            this->push_back(std::move(ind));
+        }
+        // The base loop records the best of the population (GEvolutionaryAlgorithm), which an
+        // unevaluated one does not have: an interrupted first iteration cannot be dropped yet
         Gem::Common::checkThat(
             this->afterFirstIteration(),
             "GMetaEvolutionaryAlgorithm: the first meta-iteration was interrupted by a stop ",
             "request; there is no complete iteration to keep"
         );
-        this->clear();
-        for(auto &ind : before) {
-            this->push_back(std::move(ind));
-        }
         best = this->at(0)->getFitnessTuple();
     }
     last_iteration_ = std::chrono::steady_clock::now() - started;

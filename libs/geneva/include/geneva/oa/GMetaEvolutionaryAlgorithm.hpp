@@ -37,8 +37,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
+#include <vector>
 
 // Boost headers
 
@@ -74,9 +77,10 @@ struct GMetaBudget {
 
 /******************************************************************************/
 /**
- * @brief What GMetaEvolutionaryAlgorithm asks of an umbrella-individual that implements it: how many
- * evaluations may run at once, and how the cost of an evaluation grows with the meta-iteration. An
- * umbrella that does not implement it is evaluated without a limit and at a constant cost.
+ * @brief What GMetaEvolutionaryAlgorithm and GMetaOptimizationMonitor ask of an umbrella-individual:
+ * how many evaluations may run at once, how the cost of an evaluation grows with the meta-iteration,
+ * and the values of the knobs it stands for. An umbrella that does not implement it is evaluated
+ * without a limit and at a constant cost.
  */
 class GMetaUmbrellaI { // NOLINT(cppcoreguidelines-special-member-functions)
 public:
@@ -87,6 +91,8 @@ public:
     /** @brief The relative cost of an evaluation in a meta-iteration, in any unit
      *  @param meta_iteration The meta-iteration @return The cost */
     [[nodiscard]] virtual double iterationCost(std::uint32_t meta_iteration) const = 0;
+    /** @brief The knobs and their values, in a fixed order @return Name and value of each */
+    [[nodiscard]] virtual std::vector<std::pair<std::string, double>> knobs() const = 0;
 };
 
 /******************************************************************************/

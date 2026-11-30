@@ -49,6 +49,7 @@
 #include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMetaOptimizationMonitor.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 
 using namespace Gem::Geneva;
@@ -81,6 +82,7 @@ int optimizeProgram(GOptimizer &go) {
         "./config/GMetaOptimizerProgramIndividual.json"
     );
     go.registerContentCreator(factory);
+    go.registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
     {
         auto const sample = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
         go.registerAdaptionConfig(factory->getAdaptionConfig(*sample));
@@ -114,11 +116,8 @@ int optimize(GOptimizer &go) {
         "./config/GMetaOptimizerIndividual.json"
     );
 
-    // Add a pluggable optimization monitor (targeted at evolutionary algorithms) and register
-    // it with GOptimizer.
-    go.registerPluggableOM(
-        std::make_shared<Individuals::GOptOptMonitorT<Individuals::GFunctionIndividual>>()
-    );
+    // Record the knobs and the result of the best candidates of every meta-iteration
+    go.registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
 
     //! [meta.example-main#1]
     // Register the GFunctionIndividualFactory with the meta-optimizer,

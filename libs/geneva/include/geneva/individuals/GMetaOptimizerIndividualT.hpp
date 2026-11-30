@@ -54,10 +54,6 @@
 #include "common/GParserBuilder.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GTemplateClassName.hpp"
-#include "common/record/GCsvSink.hpp"
-#include "common/record/GRecorder.hpp"
-#include "dietrich/plotting/GDataLog.hpp"
-#include "dietrich/plotting/GPlotSink.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -66,9 +62,7 @@
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
-#include "geneva/oa/GMonitorStream.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
-#include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "geneva/oa/GTunableManifest.hpp"
 
 namespace Gem::Geneva::Individuals {
@@ -118,8 +112,6 @@ using Gem::Common::operator>>;
 
 constexpr std::size_t GMETAOPT_DEF_NRUNSPEROPT = 10; ///< The number of successive optimization runs
 constexpr double GMETAOPT_DEF_FITNESSTARGET = 0.001; ///< The fitness target
-constexpr std::uint32_t GMETAOPT_DEF_ITERATIONTHRESHOLD =
-    10000; ///< The maximum allowed number of iterations
 const metaOptimizationTarget GMETAOPT_DEF_MOTARGET =
     metaOptimizationTarget::BESTFITNESS; ///< The target used for the meta optimization
 
@@ -145,7 +137,8 @@ const std::string GMETAOPT_DEF_SUBEACONFIG =
  */
 template <typename ind_type = Gem::Geneva::Individuals::GFunctionIndividual>
 class GMetaOptimizerIndividualT // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Genome::GGenomeT<GMetaOptimizerIndividualT<ind_type>> {
+  : public Genome::GGenomeT<GMetaOptimizerIndividualT<ind_type>>
+  , public OA::GMetaUmbrellaI {
     ///////////////////////////////////////////////////////////////////////
     // The archive still default-constructs the concrete type on load; GReflectiveInterfaceAccess lets the mixin reach
     // the private localMembers_() below (load_/compare_/clone_/name_ are generated from it). serialize()
@@ -272,26 +265,6 @@ public:
 
     /***************************************************************************/
     /**
-     * Allows to set the iteration threshold
-     *
-     * @param iteration_threshold The maximum allowed number of iterations per sub-optimization
-     */
-    void setIterationThreshold(std::uint32_t iteration_threshold) {
-        iteration_threshold_ = iteration_threshold;
-    }
-
-    /***************************************************************************/
-    /**
-     * Allows to retrieve the iteration threshold
-     *
-     * @return The maximum allowed number of iterations per sub-optimization
-     */
-    [[nodiscard]] std::uint32_t getIterationThreshold() const {
-        return iteration_threshold_;
-    }
-
-    /***************************************************************************/
-    /**
      * Allows to set the desired target of the meta-optimization
      *
      * @param mo_target The optimization target (best fitness, fewest solver calls, or multi-criterion)
@@ -317,7 +290,44 @@ public:
 
     /***************************************************************************/
     /**
-     * Retrieves the current number of parents. Needed for the optimization monitor.
+     * The umbrella's evaluations have no limit of their own: the sub-runs share the one consumer.
+     *
+     * @return 0 (no limit)
+     */
+    [[nodiscard]] std::size_t maxConcurrentEvaluations() const override {
+        return 0;
+    }
+
+    /***************************************************************************/
+    /**
+     * The sub-runs have the same length in every meta-iteration (the sub-EA's max_iteration).
+     *
+     * @param meta_iteration The meta-iteration (unused)
+     * @return 1
+     */
+    [[nodiscard]] double
+    iterationCost([[maybe_unused]] std::uint32_t meta_iteration) const override {
+        return 1.;
+    }
+
+    /***************************************************************************/
+    /**
+     * The knobs of the evolutionary algorithm's tunable manifest and their values, in its order.
+     *
+     * @return Name and value of each knob
+     */
+    [[nodiscard]] std::vector<std::pair<std::string, double>> knobs() const override {
+        auto const values = readTuned();
+        std::vector<std::pair<std::string, double>> result;
+        for(const auto &tp : OA::GEvolutionaryAlgorithm::tunableManifest()) {
+            result.emplace_back(tp.name, values.at(tp.name));
+        }
+        return result;
+    }
+
+    /***************************************************************************/
+    /**
+     * Retrieves the current number of parents.
      *
      * @return The number of parents currently encoded in the genome
      */
@@ -327,7 +337,7 @@ public:
 
     /***************************************************************************/
     /**
-     * Retrieves the current number of children. Needed for the optimization monitor.
+     * Retrieves the current number of children.
      *
      * @return The number of children currently encoded in the genome
      */
@@ -337,7 +347,7 @@ public:
 
     /***************************************************************************/
     /**
-     * Retrieves the adaption probability. Needed for the optimization monitor.
+     * Retrieves the adaption probability.
      *
      * @return The adaption probability derived from min_ad_prob and the ad_prob range/start percentage
      */
@@ -349,7 +359,7 @@ public:
 
     /***************************************************************************/
     /**
-     * Retrieves the lower sigma boundary. Needed for the optimization monitor.
+     * Retrieves the lower sigma boundary.
      *
      * @return The lower sigma boundary currently encoded in the genome
      */
@@ -359,7 +369,7 @@ public:
 
     /***************************************************************************/
     /**
-     * Retrieves the sigma range. Needed for the optimization monitor.
+     * Retrieves the sigma range.
      *
      * @return The sigma range currently encoded in the genome
      */
@@ -369,7 +379,7 @@ public:
 
     /***************************************************************************/
     /**
-     * Retrieves the sigma-sigma parameter. Needed for the optimization monitor.
+     * Retrieves the sigma-sigma parameter.
      *
      * @return The sigma-sigma (sigma self-adaption strength) currently encoded in the genome
      */
@@ -573,16 +583,6 @@ protected:
             [this](double ft) { this->setFitnessTarget(ft); }
         ) << "The fitness below which optimization should stop";
 
-        gpb.registerFileParameter<std::uint32_t>(
-            "iteration_threshold" // The name of the variable
-            ,
-            GMETAOPT_DEF_ITERATIONTHRESHOLD // The default value
-            ,
-            [this](std::uint32_t dit) { this->setIterationThreshold(dit); }
-        ) << "The maximum number of iterations per sub-optimization: an upper bound of the"
-          << '\n'
-          << "max_iteration of the sub-EA's configuration file (0 there: this value)";
-
         gpb.registerFileParameter<metaOptimizationTarget>(
             "meta_optimization_target" // The name of the variable
             ,
@@ -618,7 +618,6 @@ protected:
         return std::make_tuple(
             Gem::Common::make_member("n_runs_per_optimization_", self.n_runs_per_optimization_),
             Gem::Common::make_member("fitness_target_", self.fitness_target_),
-            Gem::Common::make_member("iteration_threshold_", self.iteration_threshold_),
             Gem::Common::make_member("mo_target_", self.mo_target_),
             Gem::Common::make_member("sub_ea_config_", self.sub_ea_config_)
         );
@@ -713,14 +712,11 @@ protected:
     /***************************************************************************/
     /**
      * @brief runOneSubOptimization() setup: the sub-EA stops as its configuration file says
-     * (max_iteration, max_stall_iteration, ...), with iteration_threshold as an upper bound of its
-     * max_iteration; MINSOLVERCALLS also stops on the quality threshold. It emits no termination reason.
+     * (max_iteration, max_stall_iteration, ...); MINSOLVERCALLS also stops on the quality threshold.
+     * It emits no termination reason.
      */
     void configureSubEAStopCriteria(OA::GEvolutionaryAlgorithm &ea) const {
         ea.setEmitTerminationReason(false);
-        if(0 == ea.getMaxIteration() or ea.getMaxIteration() > iteration_threshold_) {
-            ea.setMaxIteration(iteration_threshold_);
-        }
         if(metaOptimizationTarget::MINSOLVERCALLS == mo_target_) {
             ea.setQualityThreshold(fitness_target_, true);
         }
@@ -903,8 +899,6 @@ private:
     std::size_t n_runs_per_optimization_ =
         GMETAOPT_DEF_NRUNSPEROPT; ///< The number of runs performed for each (sub-)optimization
     double fitness_target_ = GMETAOPT_DEF_FITNESSTARGET; ///< The quality target to be reached by
-    std::uint32_t iteration_threshold_ =
-        GMETAOPT_DEF_ITERATIONTHRESHOLD; ///< The maximum allowed number of iterations
     metaOptimizationTarget mo_target_ =
         GMETAOPT_DEF_MOTARGET; ///< The target used for the meta-optimization
     std::string
@@ -1132,305 +1126,6 @@ private:
 
     std::shared_ptr<typename ind_type::FACTORYTYPE>
         ind_factory_; ///< Holds a factory for our individuals. It will be added to the individuals when needed
-};
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-
-constexpr std::size_t P_XDIM = 1200;
-constexpr std::size_t P_YDIM = 1400;
-
-/******************************************************************************/
-/**
- * This monitor follows a meta-optimization with an Evolutionary Algorithm: in each reported
- * iteration it records the best meta-individual's result and the settings it stands for. Its
- * stream (default "meta_optimization", setStreamName()) has the columns algorithm, iteration,
- * chain_iteration (GMonitorStream), best_fitness, n_parents, n_children, adaption_probability,
- * min_sigma, max_sigma, sigma_range and sigma_sigma, written as CSV; a GPlotSink draws each of
- * them over the iterations at the end of the stream (a ROOT macro "<stream>.C"). It is targeted at
- * one type of individual.
- *
- * Like every recording monitor it declares its stream at the first INFOINIT -- in a GOptimizer
- * chain one stream for the whole chain -- and the stream ends with the run (courtier's launcher
- * closes it, GRecorder::closeAll()) or with the monitor; a run resumed from a checkpoint appends to
- * it. Two monitors of one class in one process need different stream names.
- *
- * @tparam ind_type The sub-individual type wrapped by the GMetaOptimizerIndividualT being monitored
- */
-template <typename ind_type>
-class GOptOptMonitorT // NOLINT(cppcoreguidelines-special-member-functions)
-  : public OA::GBasePluggableOM {
-    // Make sure this class can only be instantiated if individual_type is an optimizable entity
-    // (the monitor reads individuals only through the genome-agnostic interface, so any genome model
-    // -- tree or flat -- qualifies).
-    static_assert(
-        std::is_base_of_v<Genome::GGenome, ind_type>,
-        "GGenome is no base class of ind_type"
-    );
-
-    ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
-    // The GArchive registry factory reconstructs this through the GReflectiveInterfaceAccess
-    // construct shim.
-    friend struct Gem::Common::GReflectiveInterfaceAccess;
-
-    template <typename archive_type>
-    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<OA::GBasePluggableOM>(ar, "GBasePluggableOM", *this);
-        // All local members, derived from the single localMembers() declaration.
-        Gem::Common::serialize_members(ar, this->localMembers_());
-    }
-    ///////////////////////////////////////////////////////////////////////
-
-    /** @brief Single declaration of this monitor's local data members, feeding serialize() / load_() /
-     *  compare_() from one source: the name of the stream; the stream itself is transient. */
-    template <typename self_type>
-    auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("stream_name_", self.stream_name_));
-    }
-
-    /** @brief The columns after "algorithm" and "iteration", and the y-axis labels and titles of
-     *  their curves, in the order of the pads of the plot */
-    struct Curve {
-        const char *column;     ///< The column of the stream
-        const char *plot_label; ///< The title of its curve
-        const char *y_label;    ///< The label of its y-axis
-    };
-    static constexpr std::array<Curve, 8> CURVES{
-        {{"best_fitness",
-          "Best result as a function of the iteration",
-          "Best Result (lower is better)"},
-         {"n_parents", "Number of parents as a function of the iteration", "Number of parents"},
-         {"n_children", "Number of children as a function of the iteration", "Number of children"},
-         {"adaption_probability",
-          "Adaption probability as a function of the iteration",
-          "Adaption probability"},
-         {"min_sigma",
-          "Lower sigma boundary as a function of the iteration",
-          "Lower sigma boundary"},
-         {"max_sigma",
-          "Upper sigma boundary as a function of the iteration",
-          "Upper sigma boundary"},
-         {"sigma_range",
-          "Development of the sigma range as a function of the iteration",
-          "Sigma range"},
-         {"sigma_sigma",
-          "Development of the adaption strength as a function of the iteration",
-          "Sigma-Sigma"}}
-    };
-
-public:
-    /***************************************************************************/
-    /**
-     * The default constructor
-     */
-    GOptOptMonitorT() = default;
-
-    /***************************************************************************/
-    /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
-    GOptOptMonitorT(const GOptOptMonitorT<ind_type> &cp) = default;
-
-    /***************************************************************************/
-    /**
-     * The destructor
-     */
-    ~GOptOptMonitorT() override = default;
-
-    /***************************************************************************/
-    /**
-     * Sets the name of the stream, which also names its files ("<name>.csv", "<name>.C")
-     *
-     * @param stream_name The name of the stream
-     */
-    void setStreamName(std::string stream_name) {
-        stream_name_ = std::move(stream_name);
-    }
-
-    /***************************************************************************/
-    /**
-     * Retrieves the name of the stream
-     *
-     * @return The name of the stream
-     */
-    [[nodiscard]] std::string getStreamName() const {
-        return stream_name_;
-    }
-
-protected:
-    /***************************************************************************/
-    /**
-       * Loads the data of another object
-       *
-       * @param cp A copy of another GOptOptMonitorT object, camouflaged as a GBasePluggableOM
-       */
-    void load_(const OA::GBasePluggableOM *cp) override {
-        // Check that we are dealing with a GOptOptMonitorT<ind_type> reference independent of this object and convert the pointer
-        const GOptOptMonitorT<ind_type> *p_load =
-            Gem::Common::g_convert_and_compare<OA::GBasePluggableOM, GOptOptMonitorT<ind_type>>(
-                cp,
-                this
-            );
-
-        // Trigger loading of our parent class'es data
-        // Load the parent classes' data ...
-        OA::GBasePluggableOM::load_(cp);
-
-        // Load local data, derived from the single localMembers() declaration (the cloneable plotter
-        // pointers are deep-cloned, the plain members assigned).
-        Gem::Common::g_load_members(this->localMembers_(), p_load->localMembers_());
-    }
-
-    /***************************************************************************/
-    /** @brief Allow access to this classes compare_ function */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    friend void Gem::Common::compare_base_t<GOptOptMonitorT<ind_type>>(
-        GOptOptMonitorT<ind_type> const &,
-        GOptOptMonitorT<ind_type> const &,
-        Gem::Common::GToken &
-    );
-
-    /***************************************************************************/
-    /**
-     * Searches for compliance with expectations with respect to another object
-     * of the same type
-     *
-     * @param cp A constant reference to another GBasePluggableOM object
-     * @param e The expected outcome of the comparison
-     * @param limit The limit for allowed deviations of floating point types
-     */
-    void compare_(
-        const OA::GBasePluggableOM &cp,
-        const Gem::Common::expectation &e,
-        const double &limit
-    ) const override {
-        using namespace Gem::Common;
-
-        // Check that we are dealing with a GOptOptMonitorT<ind_type> reference independent of this object and convert the pointer
-        const GOptOptMonitorT<ind_type> *p_load =
-            Gem::Common::g_convert_and_compare<OA::GBasePluggableOM, GOptOptMonitorT<ind_type>>(
-                cp,
-                this
-            );
-
-        GToken token("GOptOptMonitorT", e, limit);
-
-        // Compare our parent data ...
-        Gem::Common::compare_base_t<OA::GBasePluggableOM>(*this, *p_load, token);
-
-        // ... and then our local data, derived from the single localMembers() declaration
-        Gem::Common::g_compare_members(this->localMembers_(), p_load->localMembers_(), token);
-
-        // React on deviations from the expectation
-        token.evaluate();
-    }
-
-    /***************************************************************************/
-
-private:
-    /***************************************************************************/
-    /**
-     * Emits a name for this class / object
-     *
-     * @return The name of this class
-     */
-    [[nodiscard]] std::string name_() const override {
-        return {"GOptOptMonitorT<>"};
-    }
-
-    /***************************************************************************/
-    /**
-       * Creates a deep clone of this object
-       *
-       * @return A deep clone of this object
-       */
-    [[nodiscard]] OA::GBasePluggableOM *clone_() const override {
-        return new GOptOptMonitorT<ind_type>(*this);
-    }
-
-    /***************************************************************************/
-    /**
-     * Declares the stream and its plot at the first INFOINIT and records the best meta-individual
-     * at INFOPROCESSING
-     *
-     * @param im The current stage of the information cycle (init, processing or end)
-     * @param goa A pointer to the optimization algorithm the monitor is attached to
-     */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override {
-        switch(im) {
-        case Gem::Geneva::infoMode::INFOINIT:
-            if(not stream_.isOpen()) {
-                this->declareStream_(*goa);
-            }
-            break;
-
-        case Gem::Geneva::infoMode::INFOPROCESSING: {
-            // The best individual is always in the first position with evolutionary algorithms
-            std::shared_ptr<GMetaOptimizerIndividualT<ind_type>> const p =
-                goa->at(0)->clone<GMetaOptimizerIndividualT<ind_type>>();
-            const double min_sigma = p->getMinSigma();
-            const double sigma_range = p->getSigmaRange();
-
-            Gem::Common::Record::GRow row = stream_.row(*goa);
-            for(double const value :
-                {p->raw_fitness(0),
-                 static_cast<double>(p->getNParents()),
-                 static_cast<double>(p->getNChildren()),
-                 p->getAdProb(),
-                 min_sigma,
-                 min_sigma + sigma_range,
-                 sigma_range,
-                 p->getSigmaSigma()}) {
-                row.emplace_back(value);
-            }
-            stream_.append(std::move(row));
-        } break;
-
-        case Gem::Geneva::infoMode::INFOEND:
-            break;
-        };
-    }
-
-    /***************************************************************************/
-    /**
-     * Declares the stream: a CSV file and the plot, one curve per column over the iterations
-     *
-     * @param goa The algorithm, for the resume of its run
-     */
-    void declareStream_(OA::GOptimizationAlgorithmBase const &goa) {
-        using Gem::Dietrich::GPlotSpec;
-        using Gem::Dietrich::plotKind;
-
-        std::vector<Gem::Common::Record::GColumn> columns;
-        Gem::Dietrich::GDataLog layout("Progress information", 2, 4);
-        layout.setCanvasDimensions(P_XDIM, P_YDIM);
-        for(auto const &curve : CURVES) {
-            columns.push_back(
-                {.name = curve.column, .type = Gem::Common::Record::columnType::FLOATING}
-            );
-            GPlotSpec spec(plotKind::graph_2d);
-            spec.plot_mode = Gem::Dietrich::graphPlotMode::CURVE;
-            spec.name = curve.plot_label;
-            spec.x_label = "Iteration";
-            spec.y_label = curve.y_label;
-            spec.columns = {"chain_iteration", curve.column};
-            layout.declareSeries(spec);
-        }
-        stream_.declare(
-            stream_name_,
-            std::move(columns),
-            goa,
-            {std::make_shared<Gem::Common::Record::GCsvSink>(),
-             std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout))}
-        );
-    }
-
-    /***************************************************************************/
-
-    std::string stream_name_ = "meta_optimization"; ///< The name of the stream
-
-    OA::GMonitorStream stream_; ///< transient: the stream of the running job; a copy has none
 };
 
 /******************************************************************************/

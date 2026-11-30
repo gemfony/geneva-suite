@@ -83,6 +83,7 @@ struct GKnob {
     std::string file;       ///< the configuration file
     std::string key;        ///< the path of the key in it, a/b
     bool is_integer{false}; ///< "int" (else "double")
+    bool is_log{false};     ///< "scale": "log": the genome holds log10 of the value
     double lower{0.};       ///< the lower end of its range
     double upper{0.};       ///< the upper end of its range
     double init{0.};        ///< its start value
@@ -142,17 +143,24 @@ std::vector<GKnob> knobsOf(json::object const &t) {
     for(auto const &v : t.at("knobs").as_array()) {
         json::object const &k = v.as_object();
         std::string const type = stringOf(k, "type");
-        // Knobs as a fraction of another knob, and log-scaled knobs, are not built yet
         checkThat(
             type == "double" or type == "int",
             "A knob has the type \"",
             type,
             "\"; known are \"double\" and \"int\""
         );
+        std::string const scale = k.contains("scale") ? stringOf(k, "scale") : "linear";
+        checkThat(
+            scale == "linear" or scale == "log",
+            "A knob has the scale \"",
+            scale,
+            "\"; known are \"linear\" and \"log\""
+        );
         GKnob knob{
             .file = stringOf(k, "file"),
             .key = stringOf(k, "key"),
             .is_integer = type == "int",
+            .is_log = scale == "log",
             .lower = numberOf(k, "lower"),
             .upper = numberOf(k, "upper"),
             .init = numberOf(k, "init")
@@ -162,6 +170,13 @@ std::vector<GKnob> knobsOf(json::object const &t) {
             "The knob ",
             knob.label(),
             " needs lower <= init <= upper"
+        );
+        // A log scale searches each decade alike, so it needs a positive range of real numbers
+        checkThat(
+            not knob.is_log or (not knob.is_integer and knob.lower > 0.),
+            "The knob ",
+            knob.label(),
+            " has the scale \"log\", which needs the type \"double\" and lower > 0"
         );
         knobs.push_back(std::move(knob));
     }
@@ -199,7 +214,8 @@ std::vector<double> knobValues(Genome::GGenome const &g, std::vector<GKnob> cons
     std::size_t i = 0;
     std::size_t d = 0;
     for(auto const &knob : knobs) {
-        values.push_back(knob.is_integer ? static_cast<double>(ints.at(i++)) : doubles.at(d++));
+        double const value = knob.is_integer ? static_cast<double>(ints.at(i++)) : doubles.at(d++);
+        values.push_back(knob.is_log ? std::pow(10., value) : value);
     }
     return values;
 }
@@ -280,12 +296,22 @@ void GMetaOptimizerProgramIndividual::describeConfig(Gem::Common::GParserBuilder
         Gem::Common::VAR_IS_ESSENTIAL,
         "The candidates evaluated at once (each run sees every device of the host)"
     );
-    gpb.registerFileParameter<std::uint32_t>(
-        "sub_run_time_limit",
-        c.sub_run_time_limit,
-        Config{}.sub_run_time_limit,
+    gpb.registerFileParameter<double>(
+        "sub_run_start_time",
+        c.sub_run_start_time,
+        Config{}.sub_run_start_time,
         Gem::Common::VAR_IS_ESSENTIAL,
-        "The seconds a run may take; a run that takes longer is ended and fails (0: no limit)"
+        "The seconds a run may take beyond sub_run_time_per_iteration times its budget (the start "
+        "of "
+        "the program)"
+    );
+    gpb.registerFileParameter<double>(
+        "sub_run_time_per_iteration",
+        c.sub_run_time_per_iteration,
+        Config{}.sub_run_time_per_iteration,
+        Gem::Common::VAR_IS_ESSENTIAL,
+        "The seconds a run may take per iteration of its budget; a run that takes longer is ended "
+        "and fails (0: no limit)"
     );
     gpb.registerFileParameter<std::string>(
         "run_directory",
@@ -299,7 +325,8 @@ void GMetaOptimizerProgramIndividual::describeConfig(Gem::Common::GParserBuilder
 /******************************************************************************/
 /**
  * Builds the genome from the knobs of the tuning description: one labelled group per knob, an int32
- * group for "int", a double group for "double", in the order of the knobs.
+ * group for "int", a double group for "double", in the order of the knobs. A knob of the scale "log"
+ * is held as log10 of its value, so that the adaption searches each decade of its range alike.
  *
  * @param c The configuration, which names the tuning description
  * @return The genome
@@ -318,6 +345,11 @@ Genome::GenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c)
                  }
             )
                 .init(static_cast<std::int32_t>(knob.init))
+                .label(knob.label());
+        }
+        else if(knob.is_log) {
+            b.addDouble(Genome::Bounds{std::log10(knob.lower), std::log10(knob.upper)})
+                .init(std::log10(knob.init))
                 .label(knob.label());
         }
         else {
@@ -370,7 +402,12 @@ void GMetaOptimizerProgramIndividual::applyConfig(
     ind.tuning_ = Gem::Common::loadTextDataFromFile(c.tuning_file);
     ind.n_runs_per_optimization_ = c.n_runs_per_optimization;
     ind.max_concurrent_runs_ = c.max_concurrent_runs;
-    ind.sub_run_time_limit_ = c.sub_run_time_limit;
+    checkThat(
+        c.sub_run_start_time >= 0. and c.sub_run_time_per_iteration >= 0.,
+        "sub_run_start_time and sub_run_time_per_iteration must not be negative"
+    );
+    ind.sub_run_start_time_ = c.sub_run_start_time;
+    ind.sub_run_time_per_iteration_ = c.sub_run_time_per_iteration;
     ind.run_directory_ = c.run_directory;
 }
 
@@ -394,6 +431,43 @@ std::size_t GMetaOptimizerProgramIndividual::maxConcurrentEvaluations() const {
 double GMetaOptimizerProgramIndividual::iterationCost(std::uint32_t meta_iteration) const {
     return static_cast<double>(n_runs_per_optimization_) *
            budgetOf(tuningOf(tuning_)).iterations(meta_iteration);
+}
+
+/******************************************************************************/
+/**
+ * The time a run in the meta-iteration may take: sub_run_start_time plus sub_run_time_per_iteration
+ * times the budget of the meta-iteration, rounded up to whole seconds.
+ *
+ * @param meta_iteration The meta-iteration
+ * @return The time limit; 0 (none) when sub_run_time_per_iteration is 0
+ */
+std::chrono::seconds
+GMetaOptimizerProgramIndividual::subRunTimeLimit(std::uint32_t meta_iteration) const {
+    if(sub_run_time_per_iteration_ <= 0.) {
+        return std::chrono::seconds(0);
+    }
+    double const budget = budgetOf(tuningOf(tuning_)).iterations(meta_iteration);
+    return std::chrono::seconds(
+        static_cast<std::int64_t>(
+            std::ceil(sub_run_start_time_ + (sub_run_time_per_iteration_ * budget))
+        )
+    );
+}
+
+/******************************************************************************/
+/**
+ * The knobs and their values, for GMetaOptimizationMonitor.
+ *
+ * @return "FILE:KEY" and the value of each knob, in the order of the tuning description
+ */
+std::vector<std::pair<std::string, double>> GMetaOptimizerProgramIndividual::knobs() const {
+    auto const all = knobsOf(tuningOf(tuning_));
+    auto const values = knobValues(*this, all);
+    std::vector<std::pair<std::string, double>> result;
+    for(std::size_t k = 0; k < all.size(); ++k) {
+        result.emplace_back(all[k].label(), values[k]);
+    }
+    return result;
 }
 
 /******************************************************************************/
@@ -503,7 +577,7 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
     spec.result = fs::path("records") / "best_fitness.csv";
     spec.run_inside = true;
     spec.limits.end_on_stop_request = true;
-    spec.limits.time_limit = std::chrono::seconds(sub_run_time_limit_);
+    spec.limits.time_limit = this->subRunTimeLimit(this->getAssignedIteration());
 
     std::vector<double> bests;
     for(std::size_t run = 0; run < n_runs_per_optimization_; ++run) {
@@ -518,11 +592,9 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
             result.result.has_value(),
             "The run ",
             result.program.command,
-            " ended without a best fitness (end ",
-            static_cast<int>(result.program.end),
-            ", code ",
-            result.program.code,
-            "); its last output:\n",
+            " ",
+            Gem::Common::howItEnded(result.program, spec.limits.time_limit),
+            " without a best fitness; its last output:\n",
             result.output_tail
         );
         bests.push_back(bestFitnessOf(*result.result, result.directory));

@@ -37,12 +37,15 @@
  * cleared.
  */
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <csignal>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -50,7 +53,9 @@
 
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFileExchangeRun.hpp"
+#include "common/GJsonIO.hpp"
 #include "common/GStopRequest.hpp"
+#include "common/record/GRecorder.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -58,6 +63,7 @@
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMetaOptimizationMonitor.hpp"
 
 using namespace Gem::Geneva;
 using Catch::Matchers::ContainsSubstring;
@@ -84,7 +90,6 @@ inProcessUmbrella(fs::path const &dir, std::string const &sub_ea_config) {
     writeFile(
         dir / "GMetaOptimizerIndividual.json",
         R"({ "n_runs_per_optimization": { "value": 1 }, "fitness_target": { "value": -1.0 },
-             "iteration_threshold": { "value": 20 },
              "meta_optimization_target": { "value": "minimum number of solver calls" },
              "sub_ea_config": { "value": ")" +
             (dir / "GSubEvolutionaryAlgorithm.json").string() + R"(" },
@@ -139,7 +144,7 @@ protected:
 TEST_CASE("Meta-optimizer: the sub-EA stops as its configuration file says", "[geneva][meta]") {
     Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-sub-ea");
     // max_iteration 3, no stall limit: three iterations of six evaluations, which the umbrella counts
-    // as (3 + 1) * 5 + 1 solver calls; iteration_threshold (20) bounds max_iteration only from above
+    // as (3 + 1) * 5 + 1 solver calls; the sub-EA's max_iteration is the one bound
     auto umbrella = inProcessUmbrella(
         dir.path(),
         R"({ "max_iteration": { "value": 3 }, "max_stall_iteration": { "value": 0 } })"
@@ -199,45 +204,58 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
 namespace {
 
 /** @brief Records the budget of the run (config/B.json) as its best fitness, as a Geneva program
- *  records its own; it also logs its start, with the budget, and its end to ../../runs.log */
+ *  records its own; it also logs its start, with the budget and the switch log_images of
+ *  config/T.json, and its end to ../../runs.log */
 constexpr std::string_view BUDGET_AS_FITNESS =
     R"(b=$(sed -n 's/.*"value": *\([0-9][0-9]*\).*/\1/p' config/B.json)
-echo "start $b" >> ../../runs.log
+li=$(tr -d ' \n' < config/T.json | sed -n 's/.*"log_images":{"value":\([a-z]*\)}.*/\1/p')
+echo "start $b log_images=$li" >> ../../runs.log
 mkdir -p records
 printf 'rank,global_best\n0,%s\n' "$b" > records/best_fitness.csv
 sleep 0.05
 echo end >> ../../runs.log
 )";
 
+/** @brief The knob of programFactory() unless a test names another: a double in [0, 1) */
+constexpr std::string_view LINEAR_KNOB =
+    R"({ "file": "T.json", "key": "knob", "type": "double", "lower": 0, "upper": 1, "init": 0.5 })";
+
 /**
  * @brief The factory of a process umbrella in @p dir: the program is sh with @p script, the base
- * configuration holds GOptimizer.json, T.json (the knob @p knob_key, a double in [0, 1)) and B.json
- * (the budget "iterations": start @p start, factor 2, cap 8); the runs take place in dir/runs
+ * configuration holds GOptimizer.json, T.json (the knob "knob" and the switch log_images, true, which
+ * "fixed" turns off) and B.json (the budget "iterations": start @p start, factor 2, cap 8); the runs
+ * take place in dir/runs. @p knob is the knob of the tuning description, @p settings more keys of
+ * GMetaOptimizerProgramIndividual.json.
  */
 std::unique_ptr<Individuals::GMetaOptimizerProgramIndividualFactory> programFactory(
     fs::path const &dir,
     std::string_view script,
-    std::string const &knob_key = "knob",
-    int start = 1
+    std::string_view knob = LINEAR_KNOB,
+    int start = 1,
+    std::string const &settings = ""
 ) {
     fs::create_directories(dir / "base");
     writeFile(dir / "base" / "GOptimizer.json", R"({ "record_best_fitness": { "value": false } })");
-    writeFile(dir / "base" / "T.json", R"({ "knob": { "value": 0.5 } })");
+    writeFile(
+        dir / "base" / "T.json",
+        R"({ "knob": { "value": 0.5 }, "log_images": { "value": true } })"
+    );
     writeFile(dir / "base" / "B.json", R"({ "iterations": { "value": 1 } })");
     writeFile(dir / "target.sh", std::string(script));
     writeFile(
         dir / "tuning.json",
         R"({ "program": "/bin/sh", "arguments": [")" + (dir / "target.sh").string() +
             R"("], "base_config_directory": ")" + (dir / "base").string() +
-            R"(", "knobs": [ { "file": "T.json", "key": ")" + knob_key +
-            R"(", "type": "double", "lower": 0, "upper": 1, "init": 0.5 } ],
-            "budget": { "file": "B.json", "key": "iterations", "start": )" +
+            R"(", "fixed": { "T.json": { "log_images": false } }, "knobs": [ )" +
+            std::string(knob) +
+            R"( ], "budget": { "file": "B.json", "key": "iterations", "start": )" +
             std::to_string(start) + R"(, "factor": 2, "cap": 8 } })"
     );
     writeFile(
         dir / "GMetaOptimizerProgramIndividual.json",
         R"({ "tuning_file": { "value": ")" + (dir / "tuning.json").string() +
-            R"(" }, "run_directory": { "value": ")" + (dir / "runs").string() + R"(" } })"
+            R"(" }, "run_directory": { "value": ")" + (dir / "runs").string() + R"(" })" +
+            settings + " }"
     );
     return std::make_unique<Individuals::GMetaOptimizerProgramIndividualFactory>(
         dir / "GMetaOptimizerProgramIndividual.json"
@@ -266,7 +284,12 @@ TEST_CASE(
     "[geneva][meta]"
 ) {
     Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-unknown-key");
-    auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS, "no_such_key");
+    auto factory = programFactory(
+        dir.path(),
+        BUDGET_AS_FITNESS,
+        R"({ "file": "T.json", "key": "no_such_key", "type": "double", "lower": 0, "upper": 1,
+             "init": 0.5 })"
+    );
     auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
     CHECK_THROWS_WITH(umbrella->configFiles(0), ContainsSubstring("\"no_such_key\""));
 }
@@ -284,11 +307,12 @@ TEST_CASE(
     meta->optimize();
 
     // The budget of meta-iteration g is 2^g, for all its candidates: four runs with 1 (the parents
-    // are evaluated in the first iteration), then two children with 2 and two with 4. The runs did
-    // not overlap (max_concurrent_runs 1), and every run directory is gone.
+    // are evaluated in the first iteration), then two children with 2 and two with 4. Every run got
+    // the fixed override log_images = false. The runs did not overlap (max_concurrent_runs 1), and
+    // every run directory is gone.
     std::vector<std::string> expected;
     for(std::string const budget : {"1", "1", "1", "1", "2", "2", "4", "4"}) {
-        expected.push_back("start " + budget);
+        expected.push_back("start " + budget + " log_images=false");
         expected.emplace_back("end");
     }
     CHECK(Gem::Common::loadTextLinesFromFile(dir.path() / "runs.log") == expected);
@@ -310,7 +334,7 @@ TEST_CASE(
         dir.path(),
         "sleep 0.$(sed -n 's/.*\"value\": *\\([0-9]*\\).*/\\1/p' config/B.json)\n" +
             std::string(BUDGET_AS_FITNESS),
-        "knob",
+        LINEAR_KNOB,
         2
     );
     auto meta = programMetaEA(*factory);
@@ -340,4 +364,119 @@ TEST_CASE(
     CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("interrupted by a stop request"));
     CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(20));
     CHECK(umbrella->has_errors());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer process mode: a log-scaled knob is searched as log10 of its value",
+    "[geneva][meta]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-log-knob");
+    auto factory = programFactory(
+        dir.path(),
+        BUDGET_AS_FITNESS,
+        R"({ "file": "T.json", "key": "knob", "type": "double", "scale": "log", "lower": 0.0005,
+             "upper": 0.05, "init": 0.005 })"
+    );
+    auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+
+    // The genome holds -3.30 .. -1.30, two decades of equal width; the run sees the value itself
+    std::vector<double> lower;
+    std::vector<double> upper;
+    umbrella->boundaries<double>(lower, upper);
+    REQUIRE(lower.size() == 1);
+    CHECK(std::abs(lower[0] - std::log10(0.0005)) < 1e-12);
+    CHECK(std::abs(upper[0] - std::log10(0.05)) < 1e-12);
+    CHECK(std::abs(umbrella->parameterValues<double>().at(0) - std::log10(0.005)) < 1e-12);
+    REQUIRE(umbrella->knobs().size() == 1);
+    CHECK(std::abs(umbrella->knobs()[0].second - 0.005) < 1e-12);
+    auto const files = umbrella->configFiles(0);
+    auto const t = std::ranges::find(files, fs::path("config") / "T.json", [](auto const &f) {
+        return f.first;
+    });
+    REQUIRE(t != files.end());
+    auto const value =
+        Gem::Common::parseJsonString(t->second).at("knob").at("value").to_number<double>();
+    CHECK(std::abs(value - 0.005) < 1e-12);
+
+    // A log scale needs a positive range of real numbers
+    Gem::Common::GRunDirectory const bad(fs::temp_directory_path(), "geneva-meta-log-knob-bad");
+    auto refused = programFactory(
+        bad.path(),
+        BUDGET_AS_FITNESS,
+        R"({ "file": "T.json", "key": "knob", "type": "double", "scale": "log", "lower": 0,
+             "upper": 1, "init": 0.5 })"
+    );
+    CHECK_THROWS_WITH(
+        refused->get_as<Individuals::GMetaOptimizerProgramIndividual>(),
+        ContainsSubstring("lower > 0")
+    );
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer process mode: the time limit of a run follows its budget",
+    "[geneva][meta]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-time-limit");
+    auto factory = programFactory(
+        dir.path(),
+        "exec sleep 30\n",
+        LINEAR_KNOB,
+        1,
+        R"(, "sub_run_start_time": { "value": 0.5 }, "sub_run_time_per_iteration": { "value": 0.25 })"
+    );
+    auto umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+
+    // Budgets 1, 2, 4 and 8: 0.5 s plus a quarter second per iteration, rounded up
+    CHECK(umbrella->subRunTimeLimit(0) == std::chrono::seconds(1));
+    CHECK(umbrella->subRunTimeLimit(1) == std::chrono::seconds(1));
+    CHECK(umbrella->subRunTimeLimit(2) == std::chrono::seconds(2));
+    CHECK(umbrella->subRunTimeLimit(3) == std::chrono::seconds(3));
+
+    // A run that takes longer is ended and fails, with the limit in the message
+    auto const started = std::chrono::steady_clock::now();
+    CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("the time limit of 1 s was reached"));
+    CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(20));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer: the monitor records the knobs and the fitness of the best candidates",
+    "[geneva][meta]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-monitor");
+    Gem::Common::Record::recorder().setDirectory(dir.path() / "records");
+    auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
+    auto meta = programMetaEA(*factory);
+    meta->setMaxIteration(2);
+    meta->setReportIteration(1);
+    meta->registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
+    meta->optimize();
+    Gem::Common::Record::recorder().closeAll();
+    Gem::Common::Record::recorder().setDirectory("./records");
+
+    // The two parents of each meta-iteration (the best of its candidates), best first: rank,
+    // fitness (the budget of the iteration), the knob
+    auto const rows =
+        Gem::Common::loadTextLinesFromFile(dir.path() / "records" / "meta_optimization.csv");
+    REQUIRE(rows.size() == 1 + 2 + 2);
+    CHECK(rows[0].ends_with("rank,fitness,T.json:knob"));
+    for(std::size_t i = 1; i < rows.size(); ++i) {
+        auto const fields = Gem::Common::splitFields(rows[i], ",");
+        REQUIRE(fields.size() == 6);
+        CHECK(fields[3] == std::to_string((i - 1) % 2));
+        CHECK(fields[4] == (i <= 2 ? "1" : "2"));
+    }
+    CHECK(fs::exists(dir.path() / "records" / "meta_optimization.C"));
+
+    // The in-process umbrella states the knobs of the EA's tunable manifest
+    meta_type in_process;
+    meta_type::addContent(in_process, OA::GEvolutionaryAlgorithm::tunableManifest());
+    auto const knobs = in_process.knobs();
+    REQUIRE(knobs.size() == OA::GEvolutionaryAlgorithm::tunableManifest().size());
+    CHECK(knobs.front() == std::pair<std::string, double>{OA::ea_tunable::n_parents, 1.});
 }
