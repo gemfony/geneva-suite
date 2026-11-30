@@ -629,7 +629,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     }
     while(not halted_);
 
-    // Write the final checkpoint. halted_ is only set in the loop condition ABOVE the
+    // Write the final checkpoint. halted_ is only set at the end of the loop body, AFTER the
     // in-loop checkpoint() call, so the in-loop calls never see halted() == true --
     // without this post-loop call the "final" checkpoint (see checkpoint()'s halted()
     // branch and the "final" file-name tag) would never be written at all. checkpoint()
