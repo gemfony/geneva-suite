@@ -308,6 +308,11 @@ TEST_CASE(
 
     // The population size is fixed, not searched
     CHECK_FALSE(ranges.contains("population/size"));
+    // The adaption rates of both groups are searched as given numbers; learning_rate_c, which acts
+    // only on rates the EA computes itself, would be a dimension without effect
+    CHECK(ranges.contains("sigma_sigma"));
+    CHECK(ranges.contains("loc_sigma_sigma"));
+    CHECK_FALSE(ranges.contains("learning_rate_c"));
 
     for(int candidate = 0; candidate < 10; ++candidate) {
         auto const ind = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
@@ -333,6 +338,8 @@ TEST_CASE(
             // ends a run before it
             CHECK(valueAt(ea, "max_iteration").to_number<std::int64_t>() == schedule.iterations(g));
             CHECK(valueAt(ea, "max_evaluations").to_number<std::int64_t>() == 0);
+            // A sub-run uses the searched rates as given: SELF_ADAPT_SCALED would replace them
+            CHECK(valueAt(ea, "step_control") == boost::json::value("SELF_ADAPT"));
             for(auto const &[label, value] : ind->knobs()) {
                 auto const colon = label.find(':');
                 auto const held = valueAt(files[label.substr(0, colon)], label.substr(colon + 1));
