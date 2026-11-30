@@ -380,10 +380,11 @@ GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
 /**
  * Adds an option whose value is handed to a function after the parse: the value given, or
  * @p def_val if the option is not given (Boost.ProgramOptions calls the notifier of a value with a
- * default in either case).
+ * default in either case). The body of GParserBuilder::registerCLParameter() with a call-back.
  *
  * @tparam parameter_type The type of the value (a std::vector for an option that may be given
  *         several times)
+ * @param gpb The parser the option is registered on
  * @param option_name The name of the option
  * @param def_val The value if the option is not given
  * @param call_back The function that receives the value
@@ -391,20 +392,21 @@ GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
  * @return A reference to the registered parameter proxy, to allow further configuration
  */
 template <typename parameter_type>
-GCLParsableI &GParserBuilder::registerCLParameter(
+GCLParsableI &Detail::GCLCallBackOptionT<parameter_type>::registerOption(
+    GParserBuilder &gpb,
     std::string const &option_name,
     parameter_type const &def_val,
     std::move_only_function<void(parameter_type)> call_back,
     std::string const &comment
 ) {
-    checkNotRegistered_(option_name, cl_parameter_proxies_);
+    GParserBuilder::checkNotRegistered_(option_name, gpb.cl_parameter_proxies_);
     checkThat(call_back != nullptr, "Tried to register an empty call-back function");
     namespace ProgramOptions = boost::program_options;
     // Boost.ProgramOptions copies its notifier; the call-back is shared, not copied
     auto const shared_call_back =
         std::make_shared<std::move_only_function<void(parameter_type)>>(std::move(call_back));
     auto const last = std::make_shared<parameter_type>(def_val);
-    return addCLProxy_(
+    return gpb.addCLProxy_(
         std::make_shared<GCLSemanticParsableParameter>(
             option_name,
             comment,

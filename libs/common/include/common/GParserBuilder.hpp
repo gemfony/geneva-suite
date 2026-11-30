@@ -36,6 +36,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -86,6 +88,10 @@ class GParserBuilder;
 class GCLParsableI; // common/GCommandLineParser.hpp
 template <typename parameter_type>
 class GCLReferenceParsableParameterT; // common/GCommandLineParser.hpp
+namespace Detail {
+template <typename parameter_type>
+struct GCLCallBackOptionT; // below
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -1396,6 +1402,10 @@ private:
  * their configuration files outside their working directory without a change of the program.
  */
 class GParserBuilder {
+    // Registers the options whose value goes to a call-back (registerCLParameter())
+    template <typename parameter_type>
+    friend struct Detail::GCLCallBackOptionT;
+
 public:
     /** @brief The default constructor; reads GEM_CONFIG_BASENAME (see the class comment) */
     GParserBuilder();
@@ -1960,15 +1970,24 @@ public:
 
     /***************************************************************************/
     /** @brief Adds an option whose value goes to @p call_back after the parse, @p def_val if the
-     *  option is not given (the command-line twin of the file parameter with a call-back).
-     *  Defined in common/GCommandLineParser.hpp. */
+     *  option is not given (the command-line twin of the file parameter with a call-back). The
+     *  library provides it for the types of Detail::GCLCallBackOptionT; another type (an
+     *  enumeration of the program) needs common/GCommandLineParser.hpp where it is registered. */
     template <typename parameter_type>
     GCLParsableI &registerCLParameter(
         std::string const &option_name,
         parameter_type const &def_val,
         std::move_only_function<void(parameter_type)> call_back,
         std::string const &comment = std::string()
-    );
+    ) {
+        return Detail::GCLCallBackOptionT<parameter_type>::registerOption(
+            *this,
+            option_name,
+            def_val,
+            std::move(call_back),
+            comment
+        );
+    }
 
     /***************************************************************************/
     /** @brief Adds an option that may be given several times (--module a --module b); @p values
@@ -2167,6 +2186,52 @@ private:
     static std::atomic<bool>
         emit_timestamp_; ///< If true, a generated config's header carries a creation timestamp (disable for byte-stable, version-controlled output)
 };
+
+/******************************************************************************/
+namespace Detail {
+/**
+ * @brief The registration of an option whose value goes to a call-back
+ * (GParserBuilder::registerCLParameter()). It needs Boost.ProgramOptions, so it is defined in
+ * common/GCommandLineParser.hpp, and the library instantiates it for the types listed below: a
+ * translation unit that includes only this header (one that builds a GSettingsListT, say) links
+ * for them. An option of another type needs common/GCommandLineParser.hpp where it is registered.
+ *
+ * @tparam parameter_type The type of the value
+ */
+template <typename parameter_type>
+struct GCLCallBackOptionT {
+    /** @brief The body of GParserBuilder::registerCLParameter() with a call-back, on @p gpb
+     *  (documented at its definition in common/GCommandLineParser.hpp) */
+    static GCLParsableI &registerOption(
+        GParserBuilder &gpb,
+        std::string const &option_name,
+        parameter_type const &def_val,
+        std::move_only_function<void(parameter_type)> call_back,
+        std::string const &comment
+    );
+};
+
+// The types the library instantiates it for (GParserBuilder.cpp holds the same list)
+extern template struct GCLCallBackOptionT<bool>;
+extern template struct GCLCallBackOptionT<std::int8_t>;
+extern template struct GCLCallBackOptionT<std::uint8_t>;
+extern template struct GCLCallBackOptionT<std::int16_t>;
+extern template struct GCLCallBackOptionT<std::uint16_t>;
+extern template struct GCLCallBackOptionT<std::int32_t>;
+extern template struct GCLCallBackOptionT<std::uint32_t>;
+extern template struct GCLCallBackOptionT<std::int64_t>;
+extern template struct GCLCallBackOptionT<std::uint64_t>;
+extern template struct GCLCallBackOptionT<float>;
+extern template struct GCLCallBackOptionT<double>;
+extern template struct GCLCallBackOptionT<std::string>;
+extern template struct GCLCallBackOptionT<std::chrono::nanoseconds>;
+extern template struct GCLCallBackOptionT<std::chrono::microseconds>;
+extern template struct GCLCallBackOptionT<std::chrono::milliseconds>;
+extern template struct GCLCallBackOptionT<std::chrono::seconds>;
+extern template struct GCLCallBackOptionT<std::chrono::minutes>;
+extern template struct GCLCallBackOptionT<std::chrono::hours>;
+extern template struct GCLCallBackOptionT<GHmsDuration>;
+} /* namespace Detail */
 
 /******************************************************************************/
 } /* namespace Gem::Common */

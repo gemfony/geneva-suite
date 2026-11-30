@@ -32,7 +32,9 @@
 
 // Standard library headers used directly in this translation unit
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
@@ -1331,6 +1333,29 @@ std::string GParserBuilder::helpText_(std::string const &usage_string) const {
 std::size_t GParserBuilder::numberOfCLOptions() const {
     return cl_parameter_proxies_.size();
 }
+
+/******************************************************************************/
+// The options with a call-back of the types GParserBuilder.hpp declares (extern template), so that
+// a translation unit without common/GCommandLineParser.hpp registers them and links
+template struct Detail::GCLCallBackOptionT<bool>;
+template struct Detail::GCLCallBackOptionT<std::int8_t>;
+template struct Detail::GCLCallBackOptionT<std::uint8_t>;
+template struct Detail::GCLCallBackOptionT<std::int16_t>;
+template struct Detail::GCLCallBackOptionT<std::uint16_t>;
+template struct Detail::GCLCallBackOptionT<std::int32_t>;
+template struct Detail::GCLCallBackOptionT<std::uint32_t>;
+template struct Detail::GCLCallBackOptionT<std::int64_t>;
+template struct Detail::GCLCallBackOptionT<std::uint64_t>;
+template struct Detail::GCLCallBackOptionT<float>;
+template struct Detail::GCLCallBackOptionT<double>;
+template struct Detail::GCLCallBackOptionT<std::string>;
+template struct Detail::GCLCallBackOptionT<std::chrono::nanoseconds>;
+template struct Detail::GCLCallBackOptionT<std::chrono::microseconds>;
+template struct Detail::GCLCallBackOptionT<std::chrono::milliseconds>;
+template struct Detail::GCLCallBackOptionT<std::chrono::seconds>;
+template struct Detail::GCLCallBackOptionT<std::chrono::minutes>;
+template struct Detail::GCLCallBackOptionT<std::chrono::hours>;
+template struct Detail::GCLCallBackOptionT<GHmsDuration>;
 
 /******************************************************************************/
 
