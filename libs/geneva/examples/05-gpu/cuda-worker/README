@@ -71,6 +71,58 @@ Output
 The best candidate of each iteration is rasterised and written to ./results/ as
 <iteration>_<fitness>_bestIndividual.png, so the picture can be watched converging towards the target.
 
+Meta-optimization
+-----------------
+meta-optimization/ holds a meta-optimization of this example's settings: which mutation rates, step
+widths and population sizes improve the picture fastest. It searches for fast improvement, not for
+the final picture; the settings it finds are to become the example's defaults. It uses the process
+mode of the meta-optimizer (example meta-optimizer, `GMetaOptimizer --tuneProgram`): every candidate
+setting is scored by runs of GCUDAWorker on the GPU with configuration files generated for it, the
+mean of the best fitness of its runs.
+
+The build writes the meta program's configuration directory, meta-optimization/config, into this
+example's build directory, and an installation into the installed example's directory
+(examples/GCUDAWorker below the installation prefix). Its files:
+  GMetaOptimizerTuning.json  what is searched: GCUDAWorker, its module, its configuration, the kernel
+                             and the target image by absolute path (written for the build tree and for
+                             the installation from GMetaOptimizerTuning.json.in); the settings fixed for
+                             every run; the knobs (mutation probabilities and their floors, the step
+                             widths and their floors, learning_rate_c, n_parents, the population size,
+                             the amalgamation likelihood; probabilities and step widths searched in
+                             decades); the budget
+  GEvolutionaryAlgorithm.json  the meta level: 3 parents, 12 children, comma selection, 12
+                             meta-iterations, at most 20 hours, a checkpoint after every meta-iteration
+  GMetaOptimizerProgramIndividual.json  2 runs per candidate, one run at a time, the time limit of a run
+
+Every run writes no images and no checkpoints and does not end on a stall: storing the best picture
+of every iteration would produce a great deal of data and makes sense only for a real, long run. The
+triangles (300), the alpha channel (not mutated) and the start radii (random) are fixed. A run's
+budget is GCUDAWorker's number of iterations: 1000 in the first meta-iteration, 1.4 times more in
+each further one, at most 20000; every candidate of a meta-iteration gets the same budget.
+
+Start it in a directory of its own (the runs take place in its meta-runs/ and are removed after):
+
+  mkdir monalisa-meta && cd monalisa-meta
+  cp -r <the example's directory>/meta-optimization/config .
+  <GMetaOptimizer> --tuneProgram
+
+where <GMetaOptimizer> is libs/geneva/examples/03-controlling-runs/meta-optimizer/GMetaOptimizer in the
+build tree, examples/GMetaOptimizer/GMetaOptimizer in an installation. Nothing else should use the GPU
+meanwhile.
+
+How long it takes is an estimate, not yet measured: about 8-30 ms per GCUDAWorker iteration with
+about 250 children, so about 5-20 hours for the 12 meta-iterations (the first takes minutes, the last
+ones about two hours each). The meta level ends before a meta-iteration that would no longer fit
+into its 20 hours. The budget, the time limits and this estimate are PROVISIONAL: a calibration run
+sets them.
+
+The records: records/meta_optimization.csv holds, for every meta-iteration, the fitness and the knobs
+of the best candidates (GMetaOptimizationMonitor); records/meta_optimization.C draws them. To resume
+a meta-run that ended (by its time limit, or by a stop request such as SIGUSR1, which drops the
+meta-iteration it interrupted), start it again in the same directory with the newest checkpoint:
+
+  <GMetaOptimizer> --tuneProgram --cp_file checkpoints/<the newest file>
+
 Configuration files (config/)
 -----------------------------
   GOptimizer.json            top-level GOptimizer settings
@@ -89,4 +141,5 @@ Files
   GImageHelperFunctions.{hpp,cpp}  reading and writing RGB images (PNG)
   GImageScalar.hpp             the compile-time choice of float or double for the whole example
   kernels/                     the CUDA kernels, compiled at run time (NVRTC)
+  meta-optimization/           the meta-optimization of the example's settings (see above)
 

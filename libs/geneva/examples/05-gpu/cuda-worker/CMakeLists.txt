@@ -147,20 +147,66 @@ ADD_TEST (
 SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
 GEM_TEST_SIZE(GCUDAWorker_CPU L)
 
+# The Mona Lisa meta-optimization (README, "Meta-optimization"): the configuration directory of the
+# meta program (GMetaOptimizer --tuneProgram, example meta-optimizer), meta-optimization/config. Its
+# tuning description names this program, its module, its materialized configuration, the kernel and
+# the target image by absolute path, so it is written from its template twice: here for the build
+# tree, and at installation for the installed example (the prefix of "cmake --install --prefix" and
+# DESTDIR included).
+IF ( GIMAGE_USE_FLOAT )
+	SET ( GIMAGE_GPU_CONFIG_FILE GGPUConsumerFloat.json )
+	SET ( GIMAGE_KERNEL_FILE monalisa_eval_float.cu )
+ELSE ()
+	SET ( GIMAGE_GPU_CONFIG_FILE GGPUConsumer.json )
+	SET ( GIMAGE_KERNEL_FILE monalisa_eval_double.cu )
+ENDIF ()
+SET ( GIMAGE_MODULE_FILE libGImageIndividual${CMAKE_SHARED_MODULE_SUFFIX} )
+SET ( META_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/meta-optimization )
+SET ( META_CONFIG ${CMAKE_CURRENT_BINARY_DIR}/meta-optimization/config )
+SET ( GCUDAWORKER_DIR ${CMAKE_CURRENT_BINARY_DIR} )
+CONFIGURE_FILE ( ${META_SOURCE}/GMetaOptimizerTuning.json.in ${META_CONFIG}/GMetaOptimizerTuning.json
+	@ONLY )
+FOREACH ( _meta_file IN ITEMS GEvolutionaryAlgorithm.json GMetaOptimizerProgramIndividual.json )
+	CONFIGURE_FILE ( ${META_SOURCE}/${_meta_file} ${META_CONFIG}/${_meta_file} COPYONLY )
+ENDFOREACH ()
+
+SET ( META_INSTALL_DIR ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker )
+INSTALL ( FILES ${META_SOURCE}/GEvolutionaryAlgorithm.json ${META_SOURCE}/GMetaOptimizerProgramIndividual.json
+	DESTINATION ${META_INSTALL_DIR}/meta-optimization/config )
+INSTALL ( CODE "
+	SET ( GCUDAWORKER_DIR \"${META_INSTALL_DIR}\" )
+	IF ( NOT IS_ABSOLUTE \"\${GCUDAWORKER_DIR}\" )
+		SET ( GCUDAWORKER_DIR \"\${CMAKE_INSTALL_PREFIX}/\${GCUDAWORKER_DIR}\" )
+	ENDIF ()
+	CMAKE_PATH ( NORMAL_PATH GCUDAWORKER_DIR )
+	SET ( GIMAGE_GPU_CONFIG_FILE \"${GIMAGE_GPU_CONFIG_FILE}\" )
+	SET ( GIMAGE_KERNEL_FILE \"${GIMAGE_KERNEL_FILE}\" )
+	SET ( GIMAGE_MODULE_FILE \"${GIMAGE_MODULE_FILE}\" )
+	SET ( _tuning \"\$ENV{DESTDIR}\${GCUDAWORKER_DIR}/meta-optimization/config/GMetaOptimizerTuning.json\" )
+	MESSAGE ( STATUS \"Installing: \${_tuning}\" )
+	CONFIGURE_FILE ( \"${META_SOURCE}/GMetaOptimizerTuning.json.in\" \"\${_tuning}\" @ONLY )
+" )
+
 # The individual on its own, without a device: what its configuration makes of a produced genome
-# (start_size), and the problem-class tests against the example's small target image.
+# (start_size), and the problem-class tests against the example's small target image. The
+# configuration the meta-optimization generates for its sub-runs is checked here too, from the
+# build tree's tuning description and the materialized configuration (hence the dependency on
+# GCUDAWorker), without running the program.
 IF ( GEM_BUILD_TESTS )
 	ADD_EXECUTABLE ( GImageIndividualTests GImageIndividualTests.cpp GImageIndividual.cpp
 		GImageHelperFunctions.cpp )
 	TARGET_INCLUDE_DIRECTORIES ( GImageIndividualTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
-	# The target image the problem-class tests evaluate against
+	# The target image the problem-class tests evaluate against, and the tuning description
 	TARGET_COMPILE_DEFINITIONS ( GImageIndividualTests PRIVATE
-		"GIMAGE_TEST_TARGET=\"${CMAKE_CURRENT_SOURCE_DIR}/pictures/ml-small.png\"" )
+		"GIMAGE_TEST_TARGET=\"${CMAKE_CURRENT_SOURCE_DIR}/pictures/ml-small.png\""
+		"GIMAGE_TEST_TUNING=\"${META_CONFIG}/GMetaOptimizerTuning.json\"" )
 	IF ( GIMAGE_USE_FLOAT )
 		TARGET_COMPILE_DEFINITIONS ( GImageIndividualTests PRIVATE GIMAGE_USE_FLOAT )
 	ENDIF ()
+	ADD_DEPENDENCIES ( GImageIndividualTests GCUDAWorker )
 	TARGET_LINK_LIBRARIES ( GImageIndividualTests PRIVATE
-		${GENEVA_LIBRARIES} ${Boost_LIBRARIES} PNG::PNG Catch2::Catch2WithMain )
+		${GENEVA_LIBRARIES} ${Boost_LIBRARIES} PNG::PNG Catch2::Catch2WithMain
+		GMetaOptimizerProgramIndividual-obj )
 	ADD_TEST ( NAME GImageIndividualTests COMMAND GImageIndividualTests
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
 	SET_TESTS_PROPERTIES ( GImageIndividualTests PROPERTIES LABELS "geneva;example" )
