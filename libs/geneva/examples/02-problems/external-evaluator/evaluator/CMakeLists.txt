@@ -32,6 +32,10 @@ SET ( PROGFILES
 )
 
 # Copy the scripts to the build tree for easier testing
-FILE ( COPY ${PROGFILES} DESTINATION . )
+# CONFIGURE_FILE, not FILE(COPY): cmake then depends on the script, so an edited evaluator.py reaches
+# the build tree at the next build instead of a stale copy from the last configure
+FOREACH ( _file ${PROGFILES} )
+	CONFIGURE_FILE ( ${_file} ${CMAKE_CURRENT_BINARY_DIR}/${_file} COPYONLY )
+ENDFOREACH ()
 
 INSTALL ( PROGRAMS ${PROGFILES} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/evaluator )
