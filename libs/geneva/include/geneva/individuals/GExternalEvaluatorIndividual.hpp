@@ -51,7 +51,7 @@
 // Geneva header files go here
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeMultiConstraint.hpp"
@@ -97,7 +97,7 @@ constexpr std::size_t GEEI_DEF_NRESULTS = 1;
 const std::string GEEI_DEF_STARTMODE = "random";
 const std::string GEEI_DEF_RUNID = "empty";
 constexpr bool GEEI_DEF_REMOVETEMPORARIES = true;
-constexpr std::uint32_t GEEI_DEF_EVALUATIONTIMELIMIT = 0;
+constexpr std::chrono::seconds GEEI_DEF_EVALUATIONTIMELIMIT{0};
 
 /******************************************************************************/
 /**
@@ -262,17 +262,125 @@ public:
         std::string parameter_file_base_name = GEEI_DEF_PARFILEBASENAME;
         std::string init_values = GEEI_DEF_STARTMODE;
         bool remove_exec_temporaries = GEEI_DEF_REMOVETEMPORARIES;
-        std::uint32_t evaluation_time_limit = GEEI_DEF_EVALUATIONTIMELIMIT;
+        std::chrono::seconds evaluation_time_limit = GEEI_DEF_EVALUATIONTIMELIMIT;
         // Discovered by buildGenome() from the external evaluator's setup output (not parsed from file):
         std::string run_id = GEEI_DEF_RUNID;
         std::size_t n_results_expected = GEEI_DEF_NRESULTS;
         bool random_start = false; ///< whether the setup asked for random start values
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "ad_prob",
+                    &Config::ad_prob,
+                    "The probability for random adaption of values in evolutionary algorithms"
+                ),
+                setting(
+                    "adapt_ad_prob",
+                    &Config::adapt_ad_prob,
+                    "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this "
+                    "feature"
+                ),
+                setting(
+                    "min_ad_prob",
+                    &Config::min_ad_prob,
+                    "The lower allowed boundary for ad_prob-variation"
+                ),
+                setting(
+                    "max_ad_prob",
+                    &Config::max_ad_prob,
+                    "The upper allowed boundary for ad_prob-variation"
+                ),
+                setting(
+                    "adaption_threshold",
+                    &Config::adaption_threshold,
+                    "The number of calls to an adaptor after which adaption takes place"
+                ),
+                setting(
+                    "use_bi_gaussian",
+                    &Config::use_bi_gaussian,
+                    "Whether to use a double gaussion for the adaption of parmeters in ES"
+                ),
+                setting(
+                    "sigma1",
+                    &Config::sigma1,
+                    "The sigma for gauss-adaption in ES\n"
+                    "(or the sigma of the left peak of a double gaussian)"
+                ),
+                setting(
+                    "sigma_sigma1",
+                    &Config::sigma_sigma1,
+                    "Influences the self-adaption of gauss-mutation in ES"
+                ),
+                setting("min_sigma1", &Config::min_sigma1, "The minimum value of sigma1"),
+                setting("max_sigma1", &Config::max_sigma1, "The maximum value of sigma1"),
+                setting(
+                    "sigma2",
+                    &Config::sigma2,
+                    "The sigma of the right peak of a double gaussian (if any)"
+                ),
+                setting(
+                    "sigma_sigma2",
+                    &Config::sigma_sigma2,
+                    "Influences the self-adaption of gauss-mutation in ES"
+                ),
+                setting("min_sigma2", &Config::min_sigma2, "The minimum value of sigma2"),
+                setting("max_sigma2", &Config::max_sigma2, "The maximum value of sigma2"),
+                setting(
+                    "delta",
+                    &Config::delta,
+                    "The start distance between both peaks used for bi-gaussian mutations in ES"
+                ),
+                setting(
+                    "sigma_delta",
+                    &Config::sigma_delta,
+                    "The width of the gaussian used for mutations of the delta parameter"
+                ),
+                setting("min_delta", &Config::min_delta, "The minimum allowed value of delta"),
+                setting("max_delta", &Config::max_delta, "The maximum allowed value of delta"),
+                setting(
+                    "program_name",
+                    &Config::program_name,
+                    "The name of the external evaluation program"
+                ),
+                setting(
+                    "custom_options",
+                    &Config::custom_options,
+                    "Any custom options you wish to pass to the external evaluator,\n"
+                    "split at whitespace into separate arguments (no shell, no quoting)"
+                ),
+                setting(
+                    "parameter_file",
+                    &Config::parameter_file_base_name,
+                    "The name (without .json) of the parameter file\n"
+                    "in the run directory of each evaluation"
+                ),
+                setting(
+                    "init_values",
+                    &Config::init_values,
+                    "Indicates, whether individuals should be initialized randomly (random),\n"
+                    "with the lower (min) or upper (max) boundary of their value ranges"
+                ),
+                setting(
+                    "remove_exec_temporaries",
+                    &Config::remove_exec_temporaries,
+                    "Indicates, whether the run directory of each exchange with the external "
+                    "program\n"
+                    "should be removed afterwards"
+                ),
+                setting(
+                    "evaluation_time_limit",
+                    &Config::evaluation_time_limit,
+                    "The time in seconds after which an evaluation is ended and counts as failed;\n"
+                    "0: none"
+                )
+            );
+        }
     };
 
-    /**
-     * @brief Registers the config-file options, binding them to the passed Config
-     */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /**
      * @brief Queries the external evaluator for the individual structure and builds the flat genome;
      *  also records the discovered run_id / n_results_expected back into @p c.
@@ -330,7 +438,7 @@ private:
 /******************************************************************************/
 /**
  * A factory for GExternalEvaluatorIndividual objects: an alias for the generic, config-driven
- * GIndividualFactory, for which GExternalEvaluatorIndividual supplies the static describeConfig /
+ * GIndividualFactory, for which GExternalEvaluatorIndividual supplies Config::settings() and the static
  * buildGenome / buildAdaptionConfig / applyConfig / finalize hooks (plus the static archive() helper).
  * Call sites use ctor(path), get_as<>(), getAdaptionConfig() and registerContentCreator().
  */

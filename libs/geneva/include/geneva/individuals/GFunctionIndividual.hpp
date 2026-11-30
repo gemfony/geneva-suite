@@ -45,8 +45,8 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
@@ -562,7 +562,7 @@ public:
     //---------------------------------------------------------------------------
     // GIndividualFactory<GFunctionIndividual> hooks. GFunctionIndividual is a Tier-2
     // (config-driven) flat individual: it supplies the static hooks the generic factory needs --
-    // describeConfig (the configurable values), buildGenome (the genome structure for the five
+    // Config::settings() (the configurable values), buildGenome (the genome structure for the five
     // parameter-type modes), buildAdaptionConfig (the OA-owned Gauss / bi-Gauss adaption config) and
     // applyConfig (the demo function, a per-object non-genome setting).
 
@@ -591,12 +591,116 @@ public:
         double max_var = GFI_DEF_MAXVAR;
         parameterType p_t = GFI_DEF_PARAMETERTYPE;
         solverFunction demo_function = GO_DEF_EVALFUNCTION;
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "ad_prob",
+                    &Config::ad_prob,
+                    "The probability for random adaption of values in evolutionary algorithms;"
+                ),
+                setting(
+                    "adapt_ad_prob",
+                    &Config::adapt_ad_prob,
+                    "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this "
+                    "feature;"
+                ),
+                setting(
+                    "min_ad_prob",
+                    &Config::min_ad_prob,
+                    "The lower allowed boundary for ad_prob-variation;"
+                ),
+                setting(
+                    "max_ad_prob",
+                    &Config::max_ad_prob,
+                    "The upper allowed boundary for ad_prob-variation;"
+                ),
+                setting(
+                    "adaption_threshold",
+                    &Config::adaption_threshold,
+                    "The number of successful calls to an adaptor after which adaption;"
+                    "of mutation parameters takes place (e.g sigma-variation in gauss mutation);"
+                ),
+                setting(
+                    "use_bi_gaussian",
+                    &Config::use_bi_gaussian,
+                    "Whether to use a double gaussion for the adaption of parmeters in ES;"
+                ),
+                setting(
+                    "sigma1",
+                    &Config::sigma1,
+                    "The sigma for gauss-adaption in ES;(or the sigma of the left peak of a double "
+                    "gaussian);"
+                ),
+                setting(
+                    "sigma_sigma1",
+                    &Config::sigma_sigma1,
+                    "Influences the self-adaption of gauss-mutation in ES;"
+                ),
+                setting("min_sigma1", &Config::min_sigma1, "The minimum value of sigma1;"),
+                setting("max_sigma1", &Config::max_sigma1, "The maximum value of sigma1;"),
+                setting(
+                    "sigma2",
+                    &Config::sigma2,
+                    "The sigma of the right peak of a double gaussian (if any);"
+                ),
+                setting(
+                    "sigma_sigma2",
+                    &Config::sigma_sigma2,
+                    "Influences the self-adaption of gauss-mutation in ES;"
+                ),
+                setting("min_sigma2", &Config::min_sigma2, "The minimum value of sigma2;"),
+                setting("max_sigma2", &Config::max_sigma2, "The maximum value of sigma2;"),
+                setting(
+                    "delta",
+                    &Config::delta,
+                    "The start distance between both peaks used for bi-gaussian mutations in ES;"
+                ),
+                setting(
+                    "sigma_delta",
+                    &Config::sigma_delta,
+                    "The width of the gaussian used for mutations of the delta parameter;"
+                ),
+                setting("min_delta", &Config::min_delta, "The minimum allowed value of delta;"),
+                setting("max_delta", &Config::max_delta, "The maximum allowed value of delta;"),
+                setting(
+                    "par_dim",
+                    &Config::par_dim,
+                    "The number of dimensions used for the demo function;"
+                ),
+                setting(
+                    "min_var",
+                    &Config::min_var,
+                    "The lower boundary of the initialization range for parameters;"
+                ),
+                setting(
+                    "max_var",
+                    &Config::max_var,
+                    "The upper boundary of the initialization range for parameters;"
+                ),
+                setting(
+                    "parameter_type",
+                    &Config::p_t,
+                    "Selects the flat-genome structure, along two axes -- bounded-vs-unbounded and "
+                    "shared-vs-per-"
+                    "parameter adaptor group;UNBOUNDED_SHARED: unbounded, one shared "
+                    "group;BOUNDED_SHARED: "
+                    "bounded, one shared group;UNBOUNDED_PER_PARAMETER: unbounded, one group per "
+                    "parameter;BOUNDED_PER_PARAMETER: bounded, one group per parameter;"
+                ),
+                setting(
+                    "demo_function",
+                    &Config::demo_function,
+                    "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by "
+                    "its name;"
+                )
+            );
+        }
     };
 
-    /**
-     * @brief Registers the config-file options, binding them to the passed Config.
-     */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /**
      * @brief Builds the flat genome's structure for the configured parameter-type mode.
      */
@@ -610,11 +714,6 @@ public:
      * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual.
      */
     static void applyConfig(GFunctionIndividual &ind, const Config &c);
-    /**
-     * @brief Reads a GFunctionIndividual config file into a Config (for callers that build directly,
-     *  e.g. the dimension-sweeping benchmarks).
-     */
-    static Config readConfig(std::filesystem::path const &config_file);
     /**
      * @brief Builds an individual fully configured the way the factory would: installs the genome from
      *  @p c (whose par_dim the caller may have overridden) and the demo function, AND applies the base
@@ -671,7 +770,7 @@ std::ostream &operator<<(
 /******************************************************************************/
 /**
  * A factory for GFunctionIndividual objects: an alias for the generic, config-driven
- * GIndividualFactory, for which GFunctionIndividual supplies the static describeConfig /
+ * GIndividualFactory, for which GFunctionIndividual supplies Config::settings() and the static
  * buildGenome / buildAdaptionConfig / applyConfig hooks. Call sites use ctor(path), get()/get_as<>(),
  * getAdaptionConfig(), registerContentCreator() and serialization via GMetaOptimizer.
  */

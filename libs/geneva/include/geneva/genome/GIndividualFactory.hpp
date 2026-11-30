@@ -279,6 +279,12 @@ protected:
      * @param p The freshly produced individual to install the shared genome on (must be a GGenome)
      */
     void postProcess_(std::unique_ptr<GGenome> &p) override {
+        // The values just read must fit together: the Config's check(), if it has one, refuses
+        // them (it does not correct them)
+        if constexpr(requires { config_.check(); }) {
+            config_.check();
+        }
+
         // Build the shared genome exactly once (the cell serialises the first build; later produces read it
         // lock-free) and reuse it for every produced individual.
         const GenomeData &genome =

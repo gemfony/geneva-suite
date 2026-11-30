@@ -480,91 +480,6 @@ std::chrono::seconds GExternalEvaluatorIndividual::getEvaluationTimeLimit() cons
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * @brief Registers the config-file options, binding them to the passed Config.
- *
- * The base GGenome options are registered separately by GIndividualFactory::getObject_
- * (via addConfigurationOptions).
- *
- * @param gpb The GParserBuilder object with which the configuration file options are registered
- * @param c The Config struct whose fields are bound to the registered options (filled on parse)
- */
-void GExternalEvaluatorIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c) {
-    gpb.registerFileParameter<double>("ad_prob", c.ad_prob, GEEI_DEF_ADPROB)
-        << "The probability for random adaption of values in evolutionary algorithms";
-    gpb.registerFileParameter<double>("adapt_ad_prob", c.adapt_ad_prob, GEEI_DEF_ADAPTADPROB)
-        << "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this feature";
-    gpb.registerFileParameter<double>("min_ad_prob", c.min_ad_prob, GEEI_DEF_MINADPROB)
-        << "The lower allowed boundary for ad_prob-variation";
-    gpb.registerFileParameter<double>("max_ad_prob", c.max_ad_prob, GEEI_DEF_MAXADPROB)
-        << "The upper allowed boundary for ad_prob-variation";
-    gpb.registerFileParameter<std::uint32_t>(
-        "adaption_threshold",
-        c.adaption_threshold,
-        GEEI_DEF_ADAPTIONTHRESHOLD
-    ) << "The number of calls to an adaptor after which adaption takes place";
-    gpb.registerFileParameter<bool>("use_bi_gaussian", c.use_bi_gaussian, GEEI_DEF_USEBIGAUSSIAN)
-        << "Whether to use a double gaussion for the adaption of parmeters in ES";
-    gpb.registerFileParameter<double>("sigma1", c.sigma1, GEEI_DEF_SIGMA1)
-        << "The sigma for gauss-adaption in ES" << '\n'
-        << "(or the sigma of the left peak of a double gaussian)";
-    gpb.registerFileParameter<double>("sigma_sigma1", c.sigma_sigma1, GEEI_DEF_SIGMASIGMA1)
-        << "Influences the self-adaption of gauss-mutation in ES";
-    gpb.registerFileParameter<double>("min_sigma1", c.min_sigma1, GEEI_DEF_MINSIGMA1)
-        << "The minimum value of sigma1";
-    gpb.registerFileParameter<double>("max_sigma1", c.max_sigma1, GEEI_DEF_MAXSIGMA1)
-        << "The maximum value of sigma1";
-    gpb.registerFileParameter<double>("sigma2", c.sigma2, GEEI_DEF_SIGMA2)
-        << "The sigma of the right peak of a double gaussian (if any)";
-    gpb.registerFileParameter<double>("sigma_sigma2", c.sigma_sigma2, GEEI_DEF_SIGMASIGMA2)
-        << "Influences the self-adaption of gauss-mutation in ES";
-    gpb.registerFileParameter<double>("min_sigma2", c.min_sigma2, GEEI_DEF_MINSIGMA2)
-        << "The minimum value of sigma2";
-    gpb.registerFileParameter<double>("max_sigma2", c.max_sigma2, GEEI_DEF_MAXSIGMA2)
-        << "The maximum value of sigma2";
-    gpb.registerFileParameter<double>("delta", c.delta, GEEI_DEF_DELTA)
-        << "The start distance between both peaks used for bi-gaussian mutations in ES";
-    gpb.registerFileParameter<double>("sigma_delta", c.sigma_delta, GEEI_DEF_SIGMADELTA)
-        << "The width of the gaussian used for mutations of the delta parameter";
-    gpb.registerFileParameter<double>("min_delta", c.min_delta, GEEI_DEF_MINDELTA)
-        << "The minimum allowed value of delta";
-    gpb.registerFileParameter<double>("max_delta", c.max_delta, GEEI_DEF_MAXDELTA)
-        << "The maximum allowed value of delta";
-    gpb.registerFileParameter<std::string>("program_name", c.program_name, GEEI_DEF_PROGNAME)
-        << "The name of the external evaluation program";
-    gpb.registerFileParameter<std::string>(
-        "custom_options",
-        c.custom_options,
-        GEEI_DEF_CUSTOMOPTIONS
-    ) << "Any custom options you wish to pass to the external evaluator,"
-      << '\n'
-      << "split at whitespace into separate arguments (no shell, no quoting)";
-    gpb.registerFileParameter<std::string>(
-        "parameter_file",
-        c.parameter_file_base_name,
-        GEEI_DEF_PARFILEBASENAME
-    ) << "The name (without .json) of the parameter file"
-      << '\n'
-      << "in the run directory of each evaluation";
-    gpb.registerFileParameter<std::string>("init_values", c.init_values, GEEI_DEF_STARTMODE)
-        << "Indicates, whether individuals should be initialized randomly (random)," << '\n'
-        << "with the lower (min) or upper (max) boundary of their value ranges";
-    gpb.registerFileParameter<bool>(
-        "remove_exec_temporaries",
-        c.remove_exec_temporaries,
-        GEEI_DEF_REMOVETEMPORARIES
-    ) << "Indicates, whether the run directory of each exchange with the external program"
-      << '\n'
-      << "should be removed afterwards";
-    gpb.registerFileParameter<std::uint32_t>(
-        "evaluation_time_limit",
-        c.evaluation_time_limit,
-        GEEI_DEF_EVALUATIONTIMELIMIT
-    ) << "The time in seconds after which an evaluation is ended and counts as failed;"
-      << '\n'
-      << "0: none";
-}
 
 /******************************************************************************/
 /**
@@ -847,7 +762,7 @@ void GExternalEvaluatorIndividual::applyConfig(GExternalEvaluatorIndividual &ind
     ind.setCustomOptions(c.custom_options);
     ind.setNExpectedResults(c.n_results_expected);
     ind.setRemoveExecTemporaries(c.remove_exec_temporaries);
-    ind.setEvaluationTimeLimit(std::chrono::seconds(c.evaluation_time_limit));
+    ind.setEvaluationTimeLimit(c.evaluation_time_limit);
     ind.setRunId(c.run_id);
     if(c.random_start) {
         ind.randomInit(activityMode::ACTIVEONLY);

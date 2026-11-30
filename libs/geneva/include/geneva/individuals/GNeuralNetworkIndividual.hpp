@@ -60,6 +60,7 @@
 #include "common/GGlobalOptionsT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GMemberReflectionT.hpp"
+#include "common/GSettings.hpp"
 #include "common/GSingletonT.hpp"
 #include "dietrich/plotting/GPlotDesigner.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -1009,12 +1010,60 @@ public:
         double min_var = GNN_DEF_MINVAR;
         double max_var = GNN_DEF_MAXVAR;
         transferFunction t_f = GNN_DEF_TRANSFER;
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "ad_prob",
+                    &Config::ad_prob,
+                    "The probability for random adaptions of values in evolutionary algorithms;"
+                ),
+                setting(
+                    "adapt_ad_prob",
+                    &Config::adapt_ad_prob,
+                    "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this "
+                    "feature;"
+                ),
+                setting(
+                    "min_ad_prob",
+                    &Config::min_ad_prob,
+                    "The lower allowed boundary for ad_prob-variation;"
+                ),
+                setting(
+                    "max_ad_prob",
+                    &Config::max_ad_prob,
+                    "The upper allowed boundary for ad_prob-variation;"
+                ),
+                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES;"),
+                setting(
+                    "sigma_sigma",
+                    &Config::sigma_sigma,
+                    "Influences the self-adaption of gauss-mutation in ES;"
+                ),
+                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma;"),
+                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma;"),
+                setting(
+                    "min_var",
+                    &Config::min_var,
+                    "The lower boundary of the initialization range for parameters;"
+                ),
+                setting(
+                    "max_var",
+                    &Config::max_var,
+                    "The upper boundary of the initialization range for parameters;"
+                ),
+                setting(
+                    "transfer_function",
+                    &Config::t_f,
+                    "The transfer function: SIGMOID or RBF (radial basis function);"
+                )
+            );
+        }
     };
 
-    /**
-     * @brief Registers the config-file options, binding them to the passed Config.
-     */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /**
      * @brief Builds the flat weight genome (structure only) for the geometry in the global data store.
      */
@@ -1091,7 +1140,7 @@ private:
 /******************************************************************************/
 /**
  * A factory for GNeuralNetworkIndividual objects: an alias for the generic, config-driven
- * GIndividualFactory, for which GNeuralNetworkIndividual supplies the static describeConfig /
+ * GIndividualFactory, for which GNeuralNetworkIndividual supplies Config::settings() and the static
  * buildGenome / buildAdaptionConfig / applyConfig hooks. Call sites use ctor(path),
  * get_as<>(), getAdaptionConfig() and registerContentCreator().
  */

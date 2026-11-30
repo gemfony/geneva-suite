@@ -88,24 +88,6 @@ GLineFitIndividual::getAdaptionConfig() const {
 
 /******************************************************************************/
 /**
- * @brief Registers the config-file options: the path of the (x,y) data-point file.
- *
- * @param gpb The GParserBuilder the configurable values are registered on
- * @param c The Config instance whose members are bound to the parser (written on parse)
- */
-void GLineFitIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c) {
-    gpb.registerFileParameter<std::string>(
-        "data_file",
-        c.data_file,
-        std::string{},
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The path of a whitespace-separated \"x y\" data-point file (one point per line, '#' "
-        "comments);"
-    );
-}
-
-/******************************************************************************/
-/**
  * @brief Builds the flat genome structure: two unbounded double parameters (the line's offset a and slope
  * b), each its own Gauss group, with a default unbounded init range of [0, 1]. The Gauss adaptor settings
  * live on the OA-owned config (see buildAdaptionConfig()), not the genome layout. Data-independent.

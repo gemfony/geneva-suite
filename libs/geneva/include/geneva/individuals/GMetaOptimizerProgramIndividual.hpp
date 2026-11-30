@@ -41,11 +41,12 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 // Geneva header files go here
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactory.hpp"
@@ -131,10 +132,53 @@ public:
         double sub_run_start_time = 0.;      ///< seconds a run may take beyond its budget's share
         double sub_run_time_per_iteration = 0.;    ///< seconds per iteration of the budget; 0: none
         std::string run_directory = "./meta-runs"; ///< where the run directories are made
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "tuning_file",
+                    &Config::tuning_file,
+                    "The tuning description: the program, its configuration files, the knobs and "
+                    "the budget"
+                ),
+                setting(
+                    "n_runs_per_optimization",
+                    &Config::n_runs_per_optimization,
+                    "The runs of the program per candidate, one after the other; their mean is its "
+                    "fitness"
+                ),
+                setting(
+                    "max_concurrent_runs",
+                    &Config::max_concurrent_runs,
+                    "The candidates evaluated at once (each run sees every device of the host)"
+                ),
+                setting(
+                    "sub_run_start_time",
+                    &Config::sub_run_start_time,
+                    "The seconds a run may take beyond sub_run_time_per_iteration times its budget "
+                    "(the start "
+                    "of "
+                    "the program)"
+                ),
+                setting(
+                    "sub_run_time_per_iteration",
+                    &Config::sub_run_time_per_iteration,
+                    "The seconds a run may take per iteration of its budget; a run that takes "
+                    "longer is ended "
+                    "and fails (0: no limit)"
+                ),
+                setting(
+                    "run_directory",
+                    &Config::run_directory,
+                    "The directory in which every run gets a directory of its own"
+                )
+            );
+        }
     };
 
-    /** @brief Registers the options of the configuration file */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /** @brief One labelled group per knob of the tuning description */
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief A Gauss adaptor per knob, addressed by its label */

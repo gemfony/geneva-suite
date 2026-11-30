@@ -82,7 +82,9 @@ int main(int argc, char **argv) {
             // builds individuals directly through the static hooks (buildGenome / applyConfig / buildAdaptionConfig)
             // rather than through the factory (whose par_dim comes fixed from the config file).
             Individuals::GFunctionIndividual::Config gfiCfg =
-                Individuals::GFunctionIndividual::readConfig("./config/GFunctionIndividual.json");
+                Gem::Common::readSettings<Individuals::GFunctionIndividual::Config>(
+                    "./config/GFunctionIndividual.json"
+                );
 
             for(it = dimVec.begin(); it != dimVec.end(); ++it) {
                 // Individual test results go here
