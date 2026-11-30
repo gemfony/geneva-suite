@@ -48,13 +48,12 @@
 // are computed ONCE into SHARED memory cooperatively by the block's threads, so all pixel-threads of the
 // item read them -- this is what lets each item carry ~1000 triangles (a per-thread corner array of that
 // size, 24-48 KB/thread, would be infeasible). A general (any-geometry) fallback computes each triangle's
-// corners inline per pixel with no cache and no cap.
-
-// Maximum triangles whose corners are cached in shared memory (fast path). The cap is the example's
-// maximum triangle count (the genome's n_triangles range is [1,1000]), kept identical to the FLOAT
-// kernel so both personalities behave the same. For DOUBLE a cached corner pair costs 6 doubles = 48 B,
-// so 1000 triangles need 1000*6*8 = 48000 B -- just under the 48 KB (49152 B) static-shared limit.
-#define MONALISA_MAXTRI 1000
+// corners inline per pixel with no cache.
+//
+// The cache is DYNAMIC shared memory (extern __shared__), sized at launch for the item's triangles
+// (6 doubles per triangle, GMonaLisaGPUMarshaller::sharedMemoryPerBlock()) rather than for the most
+// triangles an individual may have, so that more blocks fit on a multiprocessor. A launch whose
+// cache is too small for the item's triangles takes the fallback, so no triangle is ever dropped.
 
 extern "C" __global__ void evaluate(
     const double *params,
@@ -79,26 +78,27 @@ extern "C" __global__ void evaluate(
     const long long nPixels = (long long)W * H;
     const int NT_full = (dim - 3) / 10;
 
-    // Fast path: one block == one item (blockDim.x == threads_per_item). Cache this item's triangle
-    // corners once into shared memory, then every pixel-thread of the block reads them.
-    if(blockDim.x == (unsigned)threads_per_item) {
+    // The bytes of dynamic shared memory this launch gave each block (the PTX special register)
+    unsigned int cache_bytes = 0;
+    asm("mov.u32 %0, %%dynamic_smem_size;" : "=r"(cache_bytes));
+    const bool cache_fits = (long long)NT_full * 6 * sizeof(double) <= (long long)cache_bytes;
+
+    // Fast path: one block == one item (blockDim.x == threads_per_item), and the cache holds the
+    // item's triangles. Cache this item's triangle corners once into shared memory, then every
+    // pixel-thread of the block reads them.
+    if(blockDim.x == (unsigned)threads_per_item && cache_fits) {
         const int item = blockIdx.x;
         if(item >= n_items) {
             return;
         }
         const int stripe = threadIdx.x;
         const double *p = params + (long long)item * dim;
-        // NT is clamped to MONALISA_MAXTRI so the shared array can never overflow. With the cap at 1000
-        // this covers the example-14 1000-triangle workload; any triangles beyond the cap are ignored.
-        int NT = NT_full;
-        if(NT > MONALISA_MAXTRI) {
-            NT = MONALISA_MAXTRI;
-        }
-        const double bgR = p[10 * NT_full + 0];
-        const double bgG = p[10 * NT_full + 1];
-        const double bgB = p[10 * NT_full + 2];
+        const int NT = NT_full;
+        const double bgR = p[10 * NT + 0];
+        const double bgG = p[10 * NT + 1];
+        const double bgB = p[10 * NT + 2];
 
-        __shared__ double s_corners[MONALISA_MAXTRI * 6];
+        extern __shared__ double s_corners[]; // 6 per triangle
         // Cooperatively compute the three corners of every triangle once.
         for(int t = threadIdx.x; t < NT; t += blockDim.x) {
             const double *tri = p + t * 10;
@@ -157,9 +157,9 @@ extern "C" __global__ void evaluate(
         return;
     }
 
-    // Fallback path: arbitrary launch geometry (a block may span multiple items). No corner cache and no
-    // triangle cap -- corners are recomputed inline per pixel. Slower, but correct for any geometry. Not
-    // used by the default config.
+    // Fallback path: arbitrary launch geometry (a block may span multiple items), or a cache too small
+    // for the item's triangles. No corner cache -- corners are recomputed inline per pixel. Slower, but
+    // correct for any geometry. Not used by the default config.
     const long long gid = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     const int item = (int)(gid / threads_per_item);
     const int stripe = (int)(gid % threads_per_item);

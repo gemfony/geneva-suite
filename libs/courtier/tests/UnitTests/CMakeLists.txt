@@ -240,8 +240,12 @@ ENDIF()
 
 # The GPU consumer's own logic, exercised against a stand-in backend: no device is needed, but the
 # consumer's backend factory is, and that is compiled into the library only with the GPU consumer.
+# The cases tagged [cuda] run the CUDA backend on a device: registered only where this host has one.
 IF(GEM_GPU_CONSUMER_ENABLED)
-	gem_courtier_test(GCourtierGpuConsumerTests S  GCourtierGpuConsumerTests.cpp)
+	gem_courtier_test(GCourtierGpuConsumerTests S  GCourtierGpuConsumerTests.cpp SPEC "~[cuda]")
+	IF(GEM_CUDA_DEVICE_FOUND)
+		gem_courtier_test_entry(GCourtierCudaBackendTests GCourtierGpuConsumerTests S "[cuda]")
+	ENDIF()
 ENDIF()
 
 # The fatal reconciliation paths exit the process cleanly with a non-zero status (via GEM_LOGEXIT, no

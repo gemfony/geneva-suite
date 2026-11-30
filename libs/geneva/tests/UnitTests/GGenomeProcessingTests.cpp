@@ -818,7 +818,8 @@ public:
         const std::byte * /*pconst*/,
         std::size_t /*pconst_size*/,
         double *fitness_out,
-        int /*threads_per_item*/
+        int /*threads_per_item*/,
+        std::size_t /*shared_memory_per_block*/
     ) override {
         suppliedEvaluationLog.order.emplace_back("device");
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -872,7 +873,8 @@ public:
         const std::byte * /*pconst*/,
         std::size_t /*pconst_size*/,
         double * /*fitness_out*/,
-        int /*threads_per_item*/
+        int /*threads_per_item*/,
+        std::size_t /*shared_memory_per_block*/
     ) override {
         throw std::runtime_error("device failed");
     }

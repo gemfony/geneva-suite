@@ -2,5 +2,5 @@
     "n_runs_per_optimization": { "value": 2 },
     "max_concurrent_runs": { "value": 1 },
     "sub_run_start_time": { "value": 120 },
-    "sub_run_time_per_iteration": { "value": 0.1 }
+    "sub_run_time_per_iteration": { "value": 0.0004 }
 }
