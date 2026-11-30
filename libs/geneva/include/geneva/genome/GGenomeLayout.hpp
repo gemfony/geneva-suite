@@ -301,6 +301,15 @@ struct GroupSpec {
     // Flip adaptor (int32 / bool groups only).
     bool has_flip = false; ///< whether a flip adaptor is configured (int / bool groups only)
     FlipConfig flip{};     ///< the static flip configuration (valid iff has_flip)
+
+    // The self-adaption rates left automatic when the adaptor was authored: the adapting algorithm
+    // writes their numbers into gauss / bigauss when it adopts the configuration
+    // (GAdaptionConfigBase::resolveAutomaticRates()); a given rate is used as written.
+    bool sigma_sigma_automatic =
+        false; ///< gauss.sigma_sigma (Gauss and integer Gauss) is automatic
+    bool sigma_sigma1_automatic = false; ///< bigauss.sigma_sigma1 is automatic
+    bool sigma_sigma2_automatic = false; ///< bigauss.sigma_sigma2 is automatic
+    bool sigma_delta_automatic = false;  ///< bigauss.sigma_delta is automatic
 };
 
 /******************************************************************************/

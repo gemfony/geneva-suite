@@ -80,6 +80,7 @@ class variables_map;
 #include "common/GExceptions.hpp"
 #include "common/GHmsDuration.hpp"
 #include "common/GLogger.hpp"
+#include "common/GNumberOrAuto.hpp"
 
 namespace Gem::Common {
 
@@ -100,7 +101,8 @@ struct GCLCallBackOptionT; // below
  * "value": ... }`; scalars are stored natively (arithmetic types as JSON numbers, an enumeration
  * as the JSON string of its name (enum_names_v), booleans as JSON bools, strings as JSON strings,
  * a duration with an integral count (IntegralDuration) as the JSON number of its count, in its
- * unit, and other custom types as strings via Gem::Common::to_string), and vectors / arrays
+ * unit, a GNumberOrAuto as a JSON number or the string "auto", and other custom types as strings
+ * via Gem::Common::to_string), and vectors / arrays
  * store their elements as JSON arrays under the "default"/"value" keys. A number or a boolean in
  * quotes is refused (cfgScalarFromJson()); an enumeration is read by its name or by its number
  * without quotes. Comments are write-only decoration (regenerated from each proxy's registered
@@ -168,6 +170,9 @@ std::string cfgExpectedValue() {
     else if constexpr(std::is_same_v<T, GHmsDuration>) {
         return "a time limit \"hh:mm:ss\" (or \"mm:ss\" or \"ss\", whole numbers)";
     }
+    else if constexpr(std::is_same_v<T, GNumberOrAuto>) {
+        return "a number or \"auto\"";
+    }
     else {
         return "a value of its type";
     }
@@ -233,6 +238,10 @@ boost::json::value cfgScalarToJson(T const &v) {
     }
     else if constexpr(IntegralDuration<T>) {
         return boost::json::value(v.count()); // the count, in the duration's unit
+    }
+    else if constexpr(std::is_same_v<T, GNumberOrAuto>) {
+        return v.isAutomatic() ? boost::json::value(GNumberOrAuto::AUTO_TEXT)
+                               : boost::json::value(*v.number());
     }
     else {
         return boost::json::value(cfgScalarToString(v));
@@ -420,6 +429,25 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
             v.is_string() ? ": a number is written without quotes" : ""
         );
         return checkedDuration<T>(key, *count);
+    }
+    else if constexpr(std::is_same_v<T, GNumberOrAuto>) {
+        // A JSON number, or the string "auto"; a number in quotes is refused as for every number
+        if(v.is_string() && v.get_string() == GNumberOrAuto::AUTO_TEXT) {
+            return automatic;
+        }
+        checkThat(
+            v.is_number(),
+            "The configuration entry \"",
+            key,
+            "\" has the value ",
+            boost::json::serialize(v),
+            ", which is not ",
+            cfgExpectedValue<T>(),
+            v.is_string() && parseWhole<double>(cfgValueToString(v))
+                ? ": a number is written without quotes"
+                : ""
+        );
+        return GNumberOrAuto(v.to_number<double>());
     }
     else {
         if constexpr(std::is_arithmetic_v<T>) {
@@ -2231,6 +2259,7 @@ extern template struct GCLCallBackOptionT<std::chrono::seconds>;
 extern template struct GCLCallBackOptionT<std::chrono::minutes>;
 extern template struct GCLCallBackOptionT<std::chrono::hours>;
 extern template struct GCLCallBackOptionT<GHmsDuration>;
+extern template struct GCLCallBackOptionT<GNumberOrAuto>;
 } /* namespace Detail */
 
 /******************************************************************************/

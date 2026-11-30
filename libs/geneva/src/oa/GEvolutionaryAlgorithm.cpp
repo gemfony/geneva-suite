@@ -56,14 +56,17 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <format>
 #include <future>
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <ostream>
 #include <ranges>
 #include <span>
 #include <sstream>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -502,9 +505,66 @@ void GType::initRunState_() {
 
 /******************************************************************************/
 /**
+ * @brief Writes the numbers of the automatic self-adaption rates into the run's configuration: under
+ * SELF_ADAPT_SCALED the dimension-scaled rate with learning_rate_c, under SELF_ADAPT the unscaled one
+ * (GParChild); a given rate is used as written. Under ONE_FIFTH and CSA the global step width replaces
+ * the rates of the floating-point groups: the log counts the given ones it does not use, and a bi-Gauss
+ * group, which the global step width does not reach, is refused.
+ *
+ * @param cfg The configuration of the run
+ */
+void GType::adoptAdaptionRates_(GAdaptionConfigBase &cfg) const {
+    const stepControl sc = settings_.step_control;
+    if(sc == stepControl::ONE_FIFTH or sc == stepControl::CSA) {
+        // One global step width replaces the per-group self-adaption of the floating-point groups
+        const AdaptionRateCounts counts = cfg.resolveAutomaticRates();
+        const std::string mode = Gem::Common::enumName(sc);
+        checkThat(
+            counts.bigauss == 0,
+            "Algorithm \"",
+            getAlgorithmMnemonic(),
+            "\": step_control ",
+            mode,
+            " steers one global step width of the Gauss groups, but the adaption configuration "
+            "has ",
+            counts.bigauss,
+            " bi-Gauss group(s), which would neither self-adapt nor follow it. Choose step_control "
+            "SELF_ADAPT or SELF_ADAPT_SCALED, or give these groups a Gauss adaptor."
+        );
+        if(counts.given_fp > 0) {
+            GEM_LOGGER
+                << "Algorithm \"" << getAlgorithmMnemonic() << "\": step_control " << mode
+                << " steers one global step width, so the sigma_sigma given on " << counts.given_fp
+                << " floating-point group(s) is not used. Leave it automatic (OA::automatic, "
+                   "\"auto\" in a file), or choose step_control SELF_ADAPT or "
+                   "SELF_ADAPT_SCALED to use it."
+                << '\n'
+                << GEM_LOGGING;
+        }
+        logAutomaticRates_({.automatic_int = counts.automatic_int}, cfg, std::nullopt, "");
+        return;
+    }
+    if(sc == stepControl::SELF_ADAPT) {
+        GParChild::adoptAdaptionRates_(cfg);
+        return;
+    }
+    const double c = settings_.learning_rate_c;
+    logAutomaticRates_(
+        cfg.resolveAutomaticRates(c),
+        cfg,
+        c,
+        std::format(
+            " (step_control SELF_ADAPT_SCALED: learning_rate_c {} over {} adapted values)",
+            c,
+            cfg.adaptedDimension()
+        )
+    );
+}
+
+/******************************************************************************/
+/**
  * @brief Installs the chosen step controller onto the OA-owned adaption config (which adjustPopulation_()
- * adopted). For SELF_ADAPT_SCALED the per-group sigma_sigma is rescaled to the textbook dimension-aware
- * value; for ONE_FIFTH / CSA the per-group log-normal self-adaption is suppressed (the global controller
+ * adopted). The self-adaptive modes use the per-group rates adoptAdaptionRates_() resolved; for ONE_FIFTH / CSA the per-group log-normal self-adaption is suppressed (the global controller
  * owns sigma) and the global sigma -- seeded by initRunState_() or held by the checkpoint of a resumed
  * run -- is pushed into every slot.
  */
@@ -514,17 +574,12 @@ void GType::installStepController() {
         return; // a non-adapting / non-flat individual: nothing to install
     }
 
-    cfg->setStepControl(settings_.step_control);
-    cfg->setLearningRateConstant(settings_.learning_rate_c);
     controller_dim_ = cfg->adaptedDimension();
 
     switch(settings_.step_control) {
     case stepControl::SELF_ADAPT:
-        // Classic behaviour -- leave the config exactly as authored.
-        break;
-
     case stepControl::SELF_ADAPT_SCALED:
-        cfg->applyScaledSelfAdaptionRate();
+        // Per-group self-adaption with the rates adoptAdaptionRates_() resolved
         break;
 
     case stepControl::ONE_FIFTH:

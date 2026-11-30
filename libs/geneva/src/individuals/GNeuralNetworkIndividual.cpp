@@ -496,7 +496,7 @@ GNeuralNetworkIndividual::GNeuralNetworkIndividual()
  * @param min The lower boundary of the initialization range for the weight parameters
  * @param max The upper boundary of the initialization range for the weight parameters
  * @param sigma The sigma (step width) for the Gauss adaptor
- * @param sigma_sigma Influences the self-adaption of sigma
+ * @param sigma_sigma The self-adaption rate of sigma: a number, or automatic
  * @param min_sigma The lower allowed boundary for sigma
  * @param max_sigma The upper allowed boundary for sigma
  * @param ad_prob The probability for random adaptions of weight values
@@ -509,7 +509,7 @@ GNeuralNetworkIndividual::GNeuralNetworkIndividual(
     const double &min,
     const double &max,
     const double &sigma,
-    const double &sigma_sigma,
+    const Gem::Common::GNumberOrAuto &sigma_sigma,
     const double &min_sigma,
     const double &max_sigma,
     const double &ad_prob,
@@ -544,7 +544,7 @@ GNeuralNetworkIndividual::GNeuralNetworkIndividual(
  * @param min The lower boundary of the initialization range for the weight parameters
  * @param max The upper boundary of the initialization range for the weight parameters
  * @param sigma The sigma (step width) for the Gauss adaptor
- * @param sigma_sigma Influences the self-adaption of sigma
+ * @param sigma_sigma The self-adaption rate of sigma: a number, or automatic
  * @param min_sigma The lower allowed boundary for sigma
  * @param max_sigma The upper allowed boundary for sigma
  * @param ad_prob The probability for random adaptions of weight values
@@ -557,7 +557,7 @@ void GNeuralNetworkIndividual::init(
     const double &min,
     const double &max,
     const double &sigma,
-    const double &sigma_sigma,
+    const Gem::Common::GNumberOrAuto &sigma_sigma,
     const double &min_sigma,
     const double &max_sigma,
     const double &ad_prob,

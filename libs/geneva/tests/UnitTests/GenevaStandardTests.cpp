@@ -121,7 +121,7 @@ makeTestObject<Individuals::GNeuralNetworkIndividual>() {
         Individuals::GNN_DEF_MINVAR,
         Individuals::GNN_DEF_MAXVAR,
         Individuals::GNN_DEF_SIGMA,
-        Individuals::GNN_DEF_SIGMASIGMA,
+        Gem::Common::automatic,
         Individuals::GNN_DEF_MINSIGMA,
         Individuals::GNN_DEF_MAXSIGMA,
         Individuals::GNN_DEF_ADPROB,

@@ -35,16 +35,19 @@
  * n because its sigma self-adaption rate is fixed (not scaled by n).
  */
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -56,6 +59,7 @@
 
 #include "GTestIndividual1.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExit.hpp"
@@ -79,6 +83,7 @@
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
+using Catch::Matchers::ContainsSubstring;
 using Gem::Geneva::activityMode;
 using OA::stepControl;
 
@@ -106,13 +111,16 @@ public:
     }
     HighDimSphere(const HighDimSphere &) = default;
 
-    /** @brief A Gauss config with the CLASSIC fixed sigma_sigma=0.8 (what the stock EA uses). */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
+    /** @brief A Gauss config, by default with the CLASSIC fixed sigma_sigma=0.8 (what the stock EA
+     *  uses); OA::automatic leaves the rate to the step control
+     *  @param sigma_sigma The rate @return The config */
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase>
+    buildAdaptionConfig(OA::GNumberOrAuto sigma_sigma = 0.8) const {
         auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
         // sigma, sigma_sigma, min_sigma, max_sigma, ad_prob. The shared step per dimension is
         // range * N(0, sigma) with range = 10 (the [-5,5) span), so a modest sigma keeps the per-dim
         // step sane at high n. sigma_sigma = 0.8 is the classic Geneva default (too hot at large n).
-        cfg->groupDouble(0).gauss(0.02, 0.8, 1e-9, 5., 1.);
+        cfg->groupDouble(0).gauss(0.02, sigma_sigma, 1e-9, 5., 1.);
         return cfg;
     }
 
@@ -167,7 +175,11 @@ double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iteration
     p->settings().step_control = sc;
     HighDimSphere<N> const src;
     p->push_back(src.clone());
-    p->setAdaptionConfig(src.buildAdaptionConfig()); // SAME config the stock EA gets (fixed 0.8)
+    // SELF_ADAPT with the classic fixed rate (the stock EA), the other modes with the rate left to
+    // them (a given 0.8 would be used as written by SELF_ADAPT_SCALED too)
+    p->setAdaptionConfig(src.buildAdaptionConfig(
+        sc == stepControl::SELF_ADAPT ? OA::GNumberOrAuto(0.8) : OA::automatic
+    ));
     p->optimize();
     auto best = p->template getBestGlobalIndividual<HighDimSphere<N>>();
     REQUIRE(best);
@@ -200,7 +212,10 @@ double runEAmode(
     p->settings().sorting_mode = sm;
     HighDimSphere<N> const src;
     p->push_back(src.clone());
-    p->setAdaptionConfig(src.buildAdaptionConfig());
+    // SELF_ADAPT with the classic fixed rate, the other modes with the rate left to them
+    p->setAdaptionConfig(src.buildAdaptionConfig(
+        sc == stepControl::SELF_ADAPT ? OA::GNumberOrAuto(0.8) : OA::automatic
+    ));
     p->optimize();
     auto best = p->template getBestGlobalIndividual<HighDimSphere<N>>();
     REQUIRE(best);
@@ -873,4 +888,306 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
             "MUNU1PRETAIN_SINGLEEVAL, MUPLUSNU_PARETO or MUCOMMANU_PARETO"
         )
     );
+}
+
+/******************************************************************************/
+// A given sigma_sigma is used, an automatic one is chosen by the algorithm
+/******************************************************************************/
+namespace {
+
+/**
+ * Three doubles a, b, c with a Gauss group each, one group of four doubles sharing one sigma, and one
+ * int32: the kinds of group whose automatic self-adaption rate differs.
+ */
+class RateGroups : public Genome::GGenomeT<RateGroups> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "RateGroupsModes";
+
+    RateGroups() {
+        Genome::GGenomeBuilder b;
+        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(4.).separateGroups();
+        b.addDoubles(4, Genome::Bounds{-10., 10.}).init(4.);
+        b.addInt32s(1, Genome::Bounds{0, 9}).init(4);
+        this->setGenome(b.build());
+    }
+    RateGroups(const RateGroups &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        double s = 0.;
+        for(double const x : this->template parameterValues<double>()) {
+            s += x * x;
+        }
+        return {s};
+    }
+};
+
+/** @brief The configuration of RateGroups: Gauss adaptors with the given rates (a, b, c, the group
+ *  of four), an integer Gauss adaptor with the rate of the int32 */
+std::shared_ptr<OA::GAdaptionConfigBase> rateConfig(
+    const RateGroups &src,
+    std::array<OA::GNumberOrAuto, 4> const &fp,
+    OA::GNumberOrAuto const &integer
+) {
+    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+    for(std::size_t i = 0; i < 4; ++i) {
+        cfg->groupDouble(i).gauss(0.1, fp[i], 1e-3, 1., 1.);
+    }
+    cfg->groupInt32(0).intGauss(0.1, integer, 1e-3, 1., 1.);
+    return cfg;
+}
+
+/** @brief Runs one iteration of @p p on RateGroups with @p cfg and returns the rates the run used:
+ *  the four double groups, then the int32 group */
+std::array<double, 5>
+usedRates(OA::GParChild &p, const std::shared_ptr<OA::GAdaptionConfigBase> &cfg) {
+    p.settings().default_population_size = 4;
+    p.settings().n_parents = 1;
+    p.settings().max_iteration = 1;
+    p.settings().max_stall_iteration = 0;
+    p.settings().report_iteration = 0;
+    p.push_back(RateGroups().clone());
+    p.setAdaptionConfig(cfg);
+    p.optimize();
+    auto const used = p.getAdaptionConfig();
+    REQUIRE(used);
+    std::array<double, 5> rates{};
+    for(std::size_t i = 0; i < 4; ++i) {
+        rates[i] = used->doubleGroups()[i].gauss.sigma_sigma;
+    }
+    rates[4] = used->int32Groups()[0].gauss.sigma_sigma;
+    return rates;
+}
+
+/** @brief The EA with the given step control */
+std::shared_ptr<OA::GEvolutionaryAlgorithm> eaWith(stepControl sc, double c = 1.) {
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().step_control = sc;
+    ea->settings().learning_rate_c = c;
+    return ea;
+}
+
+} // namespace
+
+// R230 F8: the EA's default step control replaced every given rate by one computed rate. The three
+// rates of the example (a, b, c) and the group of four are used as written, in both self-adaptive
+// modes of the EA and in simulated annealing.
+TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", "[ea][sa][oa]") {
+    RateGroups const src;
+    auto const cfg = rateConfig(src, {0.2, 0.5, 0.9, 0.3}, 0.7);
+    std::array<double, 5> const given{0.2, 0.5, 0.9, 0.3, 0.7};
+
+    SECTION("ea, SELF_ADAPT_SCALED (the default)") {
+        auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        REQUIRE(ea->settings().step_control == stepControl::SELF_ADAPT_SCALED);
+        CHECK(usedRates(*ea, cfg) == given);
+    }
+    SECTION("ea, SELF_ADAPT") {
+        auto ea = eaWith(stepControl::SELF_ADAPT);
+        CHECK(usedRates(*ea, cfg) == given);
+    }
+    SECTION("sa") {
+        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        CHECK(usedRates(*sa, cfg) == given);
+    }
+    // The user's object is not changed by a run
+    CHECK(cfg->doubleGroups()[1].gauss.sigma_sigma == 0.5);
+}
+
+// An automatic rate is the number each algorithm used before rates could be left automatic: the
+// EA's dimension-scaled rate under SELF_ADAPT_SCALED, 0.2 (DEFAULTSIGMASIGMA) under SELF_ADAPT and
+// in simulated annealing, 0.2 on an int32 group always, 0 where a global step control owns sigma.
+TEST_CASE("an automatic sigma_sigma is the number each algorithm chooses", "[ea][sa][oa]") {
+    RateGroups const src;
+    auto const cfg = rateConfig(
+        src,
+        {OA::automatic, OA::automatic, OA::automatic, OA::automatic},
+        OA::automatic
+    );
+    double const n = 7.; // the adapted floating-point values
+    double const single = 1. / std::sqrt(2. * std::sqrt(n));
+    double const shared = 1. / std::sqrt(2. * n);
+    double const d = Gem::Geneva::DEFAULTSIGMASIGMA;
+    REQUIRE(d == 0.2);
+
+    SECTION("ea, SELF_ADAPT_SCALED: the dimension-scaled rate") {
+        auto const rates = usedRates(*eaWith(stepControl::SELF_ADAPT_SCALED), cfg);
+        CHECK(rates[0] == Catch::Approx(single));
+        CHECK(rates[2] == Catch::Approx(single));
+        CHECK(rates[3] == Catch::Approx(shared));
+        CHECK(rates[4] == d);
+    }
+    SECTION("ea, SELF_ADAPT_SCALED with learning_rate_c 2") {
+        auto const rates = usedRates(*eaWith(stepControl::SELF_ADAPT_SCALED, 2.), cfg);
+        CHECK(rates[1] == Catch::Approx(2. * single));
+        CHECK(rates[3] == Catch::Approx(2. * shared));
+        CHECK(rates[4] == d);
+    }
+    SECTION("ea, SELF_ADAPT") {
+        CHECK(usedRates(*eaWith(stepControl::SELF_ADAPT), cfg) == std::array{d, d, d, d, d});
+    }
+    SECTION("sa") {
+        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        CHECK(usedRates(*sa, cfg) == std::array{d, d, d, d, d});
+    }
+    SECTION("ea, CSA and ONE_FIFTH: the global controller owns sigma") {
+        for(stepControl const sc : {stepControl::CSA, stepControl::ONE_FIFTH}) {
+            CHECK(usedRates(*eaWith(sc), cfg) == std::array{0., 0., 0., 0., d});
+        }
+    }
+    // The configuration derived from the genome leaves its rates automatic
+    CHECK(OA::defaultAdaptionConfig(src)->doubleGroups()[0].sigma_sigma_automatic);
+}
+
+// Given and automatic rates in one run: each group keeps its own kind
+TEST_CASE("given and automatic rates mix in one run", "[ea][oa]") {
+    RateGroups const src;
+    auto const cfg = rateConfig(src, {0.5, OA::automatic, 0.9, OA::automatic}, 0.7);
+    auto const rates = usedRates(*eaWith(stepControl::SELF_ADAPT_SCALED), cfg);
+    CHECK(rates[0] == 0.5);
+    CHECK(rates[1] == Catch::Approx(1. / std::sqrt(2. * std::sqrt(7.))));
+    CHECK(rates[2] == 0.9);
+    CHECK(rates[3] == Catch::Approx(1. / std::sqrt(14.)));
+    CHECK(rates[4] == 0.7);
+}
+
+namespace {
+
+/** A log target that keeps the messages containing a text */
+class KeptLines final : public Gem::Common::GBaseLogTarget {
+public:
+    explicit KeptLines(std::string text)
+      : text_(std::move(text)) { /* nothing */
+    }
+    void log(std::string const &message) const override {
+        if(message.contains(text_)) {
+            std::scoped_lock const lock(mutex_);
+            lines_.push_back(message);
+        }
+    }
+    void
+    logWithSource(std::string const &message, std::string const & /*extension*/) const override {
+        this->log(message);
+    }
+    /** @brief The messages kept so far @return Them */
+    std::vector<std::string> lines() const {
+        std::scoped_lock const lock(mutex_);
+        return lines_;
+    }
+
+private:
+    std::string text_;
+    mutable std::mutex mutex_;
+    mutable std::vector<std::string> lines_;
+};
+
+/** @brief The lines containing @p text that one iteration of @p p on RateGroups with @p cfg logs */
+std::vector<std::string> loggedLines(
+    OA::GParChild &p,
+    const std::shared_ptr<OA::GAdaptionConfigBase> &cfg,
+    std::string const &text
+) {
+    auto const log = std::make_shared<KeptLines>(text);
+    GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExit reset([] { GEM_LOGGER.resetLogTargets(); });
+    (void)usedRates(p, cfg);
+    return log->lines();
+}
+
+} // namespace
+
+// The start of a run states the automatic rates it chose (finding 11 of the review: counts, and at
+// most one number per kind of group), and a global step control counts the given rates it does not
+// use
+TEST_CASE("the start of a run states the automatic rates and the unused given ones", "[ea][oa]") {
+    RateGroups const src;
+    auto const mixed = rateConfig(src, {0.5, OA::automatic, 0.9, OA::automatic}, OA::automatic);
+
+    SECTION("SELF_ADAPT_SCALED: one number per kind of group") {
+        auto const lines =
+            loggedLines(*eaWith(stepControl::SELF_ADAPT_SCALED), mixed, "automatic sigma_sigma");
+        REQUIRE(lines.size() == 1);
+        CHECK(
+            lines.front() ==
+            "Algorithm \"ea\": the automatic sigma_sigma is 0.4347 on 1 floating-point group(s) of "
+            "one value, 0.2673 on 1 longer group(s) and 0.2 on 1 int32 group(s) (step_control "
+            "SELF_ADAPT_SCALED: learning_rate_c 1 over 7 adapted values). A number given in the "
+            "adaption configuration is used as written.\n"
+        );
+    }
+    SECTION("sa: the unscaled rate") {
+        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const lines = loggedLines(*sa, mixed, "automatic sigma_sigma");
+        REQUIRE(lines.size() == 1);
+        CHECK(lines.front().starts_with(
+            "Algorithm \"sa\": the automatic sigma_sigma is 0.2 on 3 group(s)."
+        ));
+    }
+    SECTION("no automatic rate, no line") {
+        auto const given = rateConfig(src, {0.5, 0.5, 0.5, 0.5}, 0.5);
+        CHECK(loggedLines(*eaWith(stepControl::SELF_ADAPT_SCALED), given, "sigma_sigma").empty());
+    }
+    SECTION("CSA and ONE_FIFTH: the given rates not used are counted, once per run") {
+        for(stepControl const sc : {stepControl::CSA, stepControl::ONE_FIFTH}) {
+            auto const lines = loggedLines(*eaWith(sc), mixed, "is not used");
+            REQUIRE(lines.size() == 1);
+            CHECK_THAT(
+                lines.front(),
+                ContainsSubstring(
+                    std::string("step_control ") + std::string(Gem::Common::enumName(sc))
+                ) &&
+                    ContainsSubstring(
+                        "the sigma_sigma given on 2 floating-point group(s) is not used"
+                    )
+            );
+            // The automatic rate of the int32 group, which keeps self-adapting, is stated
+            auto const automatic_lines = loggedLines(*eaWith(sc), mixed, "automatic sigma_sigma");
+            REQUIRE(automatic_lines.size() == 1);
+            CHECK_THAT(automatic_lines.front(), ContainsSubstring("is 0.2 on 1 group(s)"));
+        }
+    }
+}
+
+// R230 F8 review finding 4: under ONE_FIFTH and CSA a bi-Gauss group neither self-adapted (its rates
+// were set to 0) nor followed the global step width (writeGlobalSigma() writes the Gauss groups
+// only): it ran with its start widths for the whole run, and nothing said so. The configuration is
+// refused at the start instead; the self-adaptive modes run it as before.
+TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
+    RateGroups const src;
+    auto const cfg = rateConfig(src, {0.5, 0.5, 0.5, 0.5}, 0.5);
+    cfg->groupDouble(3).biGauss(0.1, 0.3, 1e-3, 1., 0.1, 0.3, 1e-3, 1., 0.5, 0.3, 1e-3, 1., 1.);
+    for(stepControl const sc : {stepControl::CSA, stepControl::ONE_FIFTH}) {
+        auto ea = eaWith(sc);
+        CHECK_THROWS_WITH(
+            usedRates(*ea, cfg),
+            ContainsSubstring("1 bi-Gauss group(s)") &&
+                ContainsSubstring("would neither self-adapt nor follow it")
+        );
+    }
+    for(stepControl const sc : {stepControl::SELF_ADAPT, stepControl::SELF_ADAPT_SCALED}) {
+        auto ea = eaWith(sc);
+        auto const rates = usedRates(*ea, cfg);
+        CHECK(ea->getAdaptionConfig()->doubleGroups()[3].bigauss.sigma_sigma1 == 0.3);
+        CHECK(rates[0] == 0.5);
+    }
+}
+
+// applyScaledSelfAdaptionRate(c) writes the rates SELF_ADAPT_SCALED chooses for automatic ones as given
+// numbers, which every mode then uses as written
+TEST_CASE("applyScaledSelfAdaptionRate writes the scaled rates as given numbers", "[ea][oa]") {
+    RateGroups const src;
+    auto const cfg = rateConfig(src, {0.5, OA::automatic, 0.9, 0.5}, 0.7);
+    cfg->applyScaledSelfAdaptionRate(2.);
+    double const single = 2. / std::sqrt(2. * std::sqrt(7.));
+    double const shared = 2. / std::sqrt(14.);
+    for(std::size_t i = 0; i < 3; ++i) {
+        CHECK(cfg->doubleGroups()[i].gauss.sigma_sigma == Catch::Approx(single));
+        CHECK_FALSE(cfg->doubleGroups()[i].sigma_sigma_automatic);
+    }
+    CHECK(cfg->doubleGroups()[3].gauss.sigma_sigma == Catch::Approx(shared));
+    CHECK(cfg->int32Groups()[0].gauss.sigma_sigma == 0.7); // int32 groups are not scaled
+    auto const rates = usedRates(*eaWith(stepControl::SELF_ADAPT), cfg);
+    CHECK(rates[1] == Catch::Approx(single));
+    CHECK(rates[3] == Catch::Approx(shared));
 }

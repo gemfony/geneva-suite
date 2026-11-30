@@ -452,7 +452,7 @@ public:
         cfg->forLabel(OA::ea_tunable::n_parents).flip(1.);
         cfg->forLabel(OA::ea_tunable::n_children).intGauss(0.025, 0.2, 0.001, 0.5, 1.);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(0.025, 0.2, 0.001, 0.5, 1.);
+            cfg->groupDouble(i).gauss(0.025, OA::automatic, 0.001, 0.5, 1.);
         }
         return cfg;
     }

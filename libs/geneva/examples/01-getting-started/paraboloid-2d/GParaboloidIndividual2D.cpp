@@ -83,7 +83,7 @@ GParaboloidIndividual2D::buildAdaptionConfig(const Genome::GGenome &sample) {
     for(std::size_t npar = 0; npar < 2; npar++) {
         cfg->groupDouble(npar).gauss(
             DEFAULTSIGMA,
-            DEFAULTSIGMASIGMA,
+            OptimizationAlgorithms::automatic,
             DEFAULTMINSIGMA,
             DEFAULTMAXSIGMA,
             DEFAULTADPROB

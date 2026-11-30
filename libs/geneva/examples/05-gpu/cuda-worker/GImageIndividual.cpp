@@ -117,7 +117,7 @@ void GImageIndividual::Config::check() const {
     auto const gauss = [&range](
                            std::string const &prefix,
                            double sigma,
-                           double sigma_sigma,
+                           Gem::Common::GNumberOrAuto const &sigma_sigma,
                            double min_sigma,
                            double max_sigma,
                            double ad_prob,
@@ -128,7 +128,16 @@ void GImageIndividual::Config::check() const {
         range(sigma, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, prefix + "sigma");
         range(min_sigma, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, prefix + "min_sigma");
         range(max_sigma, min_sigma, 1., GFPLOWEROPEN, GFPUPPEROPEN, prefix + "max_sigma");
-        range(sigma_sigma, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, prefix + "sigma_sigma");
+        if(not sigma_sigma.isAutomatic()) { // "auto" is chosen by the algorithm
+            range(
+                *sigma_sigma.number(),
+                0.,
+                1.,
+                GFPLOWERCLOSED,
+                GFPUPPERCLOSED,
+                prefix + "sigma_sigma"
+            );
+        }
         range(adapt_ad_prob, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, prefix + "adapt_ad_prob");
         range(min_ad_prob, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, prefix + "min_ad_prob");
         range(max_ad_prob, min_ad_prob, 1., GFPLOWEROPEN, GFPUPPERCLOSED, prefix + "max_ad_prob");

@@ -78,7 +78,7 @@ GLineFitIndividual::GLineFitIndividual(const std::vector<std::tuple<double, doub
  * Gauss group, configured with the settings below.
  *
  * @return A shared pointer to a freshly built adaption config whose double groups each carry the Gauss
- *         adaptor settings (sigma 0.025, sigma_sigma 0.1, min_sigma 0.0001, max_sigma 0.4, ad_prob 1.0)
+ *         adaptor settings (sigma 0.025, sigma_sigma automatic, min_sigma 0.0001, max_sigma 0.4, ad_prob 1.0)
  */
 std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
 GLineFitIndividual::getAdaptionConfig() const {
@@ -111,7 +111,7 @@ Genome::GenomeData GLineFitIndividual::buildGenome([[maybe_unused]] const Config
  * @param sample A sample flat genome whose group structure the config mirrors
  * @param c The configuration (unused; the Gauss settings are the individual's fixed defaults)
  * @return A shared pointer to a freshly built adaption config whose double groups each carry the Gauss
- *         adaptor settings (sigma 0.025, sigma_sigma 0.1, min_sigma 0.0001, max_sigma 0.4, ad_prob 1.0)
+ *         adaptor settings (sigma 0.025, sigma_sigma automatic, min_sigma 0.0001, max_sigma 0.4, ad_prob 1.0)
  */
 std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
 GLineFitIndividual::buildAdaptionConfig(
@@ -123,8 +123,8 @@ GLineFitIndividual::buildAdaptionConfig(
             sample
         );
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        // sigma, sigma_sigma, min_sigma, max_sigma, ad_prob
-        cfg->groupDouble(i).gauss(0.025, 0.1, 0.0001, 0.4, 1.);
+        // sigma, sigma_sigma (chosen by the algorithm), min_sigma, max_sigma, ad_prob
+        cfg->groupDouble(i).gauss(0.025, OptimizationAlgorithms::automatic, 0.0001, 0.4, 1.);
     }
     return cfg;
 }

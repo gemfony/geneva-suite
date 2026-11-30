@@ -38,6 +38,7 @@
 #include <cstdint>
 #include <istream>
 #include <iterator>
+#include <optional>
 #include <ostream>
 #include <ranges>
 #include <string>
@@ -48,6 +49,7 @@
 // Geneva headers go here
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GNumberOrAuto.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GAdaptionAuxKeys.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
@@ -71,28 +73,41 @@ using Gem::Geneva::Genome::GroupRef;
 using Gem::Geneva::Genome::GroupSpec;
 using Gem::Geneva::Genome::GroupStructure;
 
+/** A self-adaption rate is a number, or automatic (Gem::Common::GNumberOrAuto) */
+using Gem::Common::GNumberOrAuto;
+/**
+ * Written in place of a self-adaption rate (sigma_sigma, sigma_sigma1, sigma_sigma2, sigma_delta) of
+ * gauss(), biGauss() or intGauss(): the adapting algorithm chooses the rate when it adopts the
+ * configuration (GAdaptionConfigBase::resolveAutomaticRates()). A configuration file writes it
+ * "auto".
+ */
+using Gem::Common::automatic;
+
 /******************************************************************************/
 /**
- * The step-size control strategy an adapting algorithm applies on top of the per-group Gauss adaptors.
- * It is a property of the OA-owned adaption config so the same genome can be driven by different
- * controllers without touching the structure-only layout. The default reproduces the classic Geneva
- * behaviour bit-for-bit; the other modes are used by GEvolutionaryAlgorithm ("ea").
+ * The step-size control of the evolutionary algorithm ("ea"), a setting of the EA
+ * (GEvolutionaryAlgorithmSettings::step_control), applied to the per-group Gauss adaptors of the
+ * configuration it adopts. A self-adaption rate (sigma_sigma) given as a number is used as written by
+ * the two self-adaptive modes; one left automatic (OA::automatic, "auto" in a file) is chosen by the
+ * mode (GAdaptionConfigBase::resolveAutomaticRates()).
  *
  * - SELF_ADAPT        : classic mutative self-adaptive isotropic Gaussian (σSA). Each group's sigma
- *                       self-adapts log-normally with whatever sigma_sigma the user authored. This is
- *                       the default of every config; GEvolutionaryAlgorithm ("ea") sets its own
- *                       step_control on the config, SELF_ADAPT_SCALED by default.
- * - SELF_ADAPT_SCALED : as SELF_ADAPT, but the σ self-adaption learning rate is rescaled by the
- *                       parameter count n: a shared-σ group gets sigma_sigma = c/sqrt(2n), a
- *                       per-coordinate (length-1) group gets sigma_sigma = c/sqrt(2*sqrt(n)). This is
- *                       the textbook τ that the fixed Geneva default (0.8) lacks; at large n the fixed
- *                       rate is ~100x too hot and the σ random-walks instead of settling.
+ *                       self-adapts log-normally with its rate; an automatic rate is 0.2
+ *                       (DEFAULTSIGMASIGMA).
+ * - SELF_ADAPT_SCALED : as SELF_ADAPT, but an automatic rate is scaled by the adapted dimension n: a
+ *                       shared-σ group gets c/sqrt(2n), a per-coordinate (length-1) group
+ *                       c/sqrt(2*sqrt(n)), c = learning_rate_c. This is the textbook τ that a fixed
+ *                       rate lacks; at large n a fixed rate is ~100x too hot and the σ random-walks
+ *                       instead of settling. The default of the EA.
  * - ONE_FIFTH         : a single GLOBAL sigma driven by the Rechenberg 1/5 success rule. Per-group
- *                       log-normal self-adaption is suppressed; the OA pushes the global sigma into
- *                       every group's state each generation. O(1) controller state.
+ *                       log-normal self-adaption of the floating-point groups is suppressed (a given
+ *                       rate is not used, the log says how many); the OA pushes the global sigma into
+ *                       every Gauss group's state each generation. A bi-Gauss group is refused. O(1)
+ *                       controller state.
  * - CSA               : a single GLOBAL sigma driven by cumulative step-size adaptation (an evolution
- *                       path p_sigma). Per-group log-normal self-adaption is suppressed; the OA pushes
- *                       the global sigma into every group's state each generation. O(n) controller state.
+ *                       path p_sigma), otherwise as ONE_FIFTH. O(n) controller state.
+ *
+ * An int32 group self-adapts with its own rate in every mode (automatic: 0.2).
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class stepControl : std::uint8_t {
@@ -162,7 +177,8 @@ public:
      * @brief Attaches a Gauss adaptor to the spanned group(s) (FP channels only).
      *
      * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation
+     * @param sigma_sigma The self-adaption strength applied to sigma each generation: a number,
+     *        which every algorithm uses as written, or OA::automatic (see resolveAutomaticRates())
      * @param min_sigma The lower clamp for sigma during self-adaption
      * @param max_sigma The upper clamp for sigma during self-adaption
      * @param ad_prob The probability that a given parameter is adapted
@@ -176,7 +192,7 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat field-assignment sweep whose parameter list deliberately mirrors GGenomeBuilder's ParamHandle::gauss() one-for-one; splitting would just relocate the same assignment list without shrinking the mirrored interface
     GroupConfigHandle &gauss(
         adfp sigma,
-        adfp sigma_sigma,
+        GNumberOrAuto sigma_sigma,
         adfp min_sigma,
         adfp max_sigma,
         adfp ad_prob,
@@ -194,7 +210,7 @@ public:
             g->has_gauss = true;
             g->start_sigma = sigma;
             g->start_ad_prob = ad_prob;
-            g->gauss.sigma_sigma = sigma_sigma;
+            setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, sigma_sigma);
             g->gauss.min_sigma = min_sigma;
             g->gauss.max_sigma = max_sigma;
             g->gauss.min_ad_prob = min_ad_prob;
@@ -210,15 +226,15 @@ public:
      * @brief Attaches a bi-gaussian adaptor to the spanned group(s) (FP channels only).
      *
      * @param sigma1 The initial step width of the first Gaussian
-     * @param sigma_sigma1 The self-adaption strength applied to sigma1
+     * @param sigma_sigma1 The self-adaption strength applied to sigma1 (a number, or OA::automatic)
      * @param min_sigma1 The lower clamp for sigma1
      * @param max_sigma1 The upper clamp for sigma1
      * @param sigma2 The initial step width of the second Gaussian
-     * @param sigma_sigma2 The self-adaption strength applied to sigma2
+     * @param sigma_sigma2 The self-adaption strength applied to sigma2 (a number, or OA::automatic)
      * @param min_sigma2 The lower clamp for sigma2
      * @param max_sigma2 The upper clamp for sigma2
      * @param delta The initial distance between the two Gaussian peaks
-     * @param sigma_delta The self-adaption strength applied to delta
+     * @param sigma_delta The self-adaption strength applied to delta (a number, or OA::automatic)
      * @param min_delta The lower clamp for delta
      * @param max_delta The upper clamp for delta
      * @param ad_prob The probability that a given parameter is adapted
@@ -233,15 +249,15 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat field-assignment sweep whose parameter list deliberately mirrors GGenomeBuilder's ParamHandle::biGauss() one-for-one; splitting would just relocate the same assignment list without shrinking the mirrored interface
     GroupConfigHandle &biGauss(
         adfp sigma1,
-        adfp sigma_sigma1,
+        GNumberOrAuto sigma_sigma1,
         adfp min_sigma1,
         adfp max_sigma1,
         adfp sigma2,
-        adfp sigma_sigma2,
+        GNumberOrAuto sigma_sigma2,
         adfp min_sigma2,
         adfp max_sigma2,
         adfp delta,
-        adfp sigma_delta,
+        GNumberOrAuto sigma_delta,
         adfp min_delta,
         adfp max_delta,
         adfp ad_prob,
@@ -262,9 +278,9 @@ public:
             g->start_sigma2 = sigma2;
             g->start_delta = delta;
             g->start_ad_prob = ad_prob;
-            g->bigauss.sigma_sigma1 = sigma_sigma1;
-            g->bigauss.sigma_sigma2 = sigma_sigma2;
-            g->bigauss.sigma_delta = sigma_delta;
+            setRate(g->bigauss.sigma_sigma1, g->sigma_sigma1_automatic, sigma_sigma1);
+            setRate(g->bigauss.sigma_sigma2, g->sigma_sigma2_automatic, sigma_sigma2);
+            setRate(g->bigauss.sigma_delta, g->sigma_delta_automatic, sigma_delta);
             g->bigauss.min_sigma1 = min_sigma1;
             g->bigauss.max_sigma1 = max_sigma1;
             g->bigauss.min_sigma2 = min_sigma2;
@@ -287,7 +303,8 @@ public:
      * The Gaussian is drawn in double precision and cast to int32; sigma is therefore a double.
      *
      * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation
+     * @param sigma_sigma The self-adaption strength applied to sigma each generation: a number, or
+     *        OA::automatic (DEFAULTSIGMASIGMA in every algorithm and step control)
      * @param min_sigma The lower clamp for sigma during self-adaption
      * @param max_sigma The upper clamp for sigma during self-adaption
      * @param ad_prob The probability that a given parameter is adapted
@@ -301,7 +318,7 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat field-assignment sweep whose parameter list deliberately mirrors GGenomeBuilder's ParamHandle::intGauss() one-for-one; splitting would just relocate the same assignment list without shrinking the mirrored interface
     GroupConfigHandle &intGauss(
         double sigma,
-        double sigma_sigma,
+        GNumberOrAuto sigma_sigma,
         double min_sigma,
         double max_sigma,
         double ad_prob,
@@ -319,7 +336,7 @@ public:
             g->has_gauss = true;
             g->start_sigma = sigma;
             g->start_ad_prob = ad_prob;
-            g->gauss.sigma_sigma = sigma_sigma;
+            setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, sigma_sigma);
             g->gauss.min_sigma = min_sigma;
             g->gauss.max_sigma = max_sigma;
             g->gauss.min_ad_prob = min_ad_prob;
@@ -389,6 +406,18 @@ public:
     }
 
 private:
+    /**
+     * @brief Stores one self-adaption rate of a group: a given number as written, an automatic one
+     * as the unscaled automatic rate until the algorithm resolves it (resolveAutomaticRates())
+     * @param field The rate of the group's adaptor configuration
+     * @param is_automatic The group's mark for that rate
+     * @param rate The rate as authored
+     */
+    static void setRate(adfp &field, bool &is_automatic, GNumberOrAuto rate) {
+        is_automatic = rate.isAutomatic();
+        field = static_cast<adfp>(rate.valueOr(DEFAULTSIGMASIGMA));
+    }
+
     std::vector<GroupSpec<T> *> groups_;
 };
 
@@ -426,7 +455,8 @@ public:
      * @brief Applies a Gauss adaptor to the labelled FP groups (passed in double width; the float groups are narrowed).
      *
      * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation
+     * @param sigma_sigma The self-adaption strength applied to sigma each generation (a number, or
+     *        OA::automatic)
      * @param min_sigma The lower clamp for sigma during self-adaption
      * @param max_sigma The upper clamp for sigma during self-adaption
      * @param ad_prob The probability that a given parameter is adapted
@@ -440,7 +470,7 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat forwarding sweep over the labelled FP channels (double + float), whose parameter list mirrors GroupConfigHandle::gauss() one-for-one; splitting would just relocate the same forwarding list
     GLabelConfigHandle &gauss(
         double sigma,
-        double sigma_sigma,
+        GNumberOrAuto sigma_sigma,
         double min_sigma,
         double max_sigma,
         double ad_prob,
@@ -467,7 +497,7 @@ public:
         if(f_.size() > 0) {
             f_.gauss(
                 static_cast<float>(sigma),
-                static_cast<float>(sigma_sigma),
+                sigma_sigma,
                 static_cast<float>(min_sigma),
                 static_cast<float>(max_sigma),
                 static_cast<float>(ad_prob),
@@ -486,15 +516,15 @@ public:
      * mirroring the per-index handle's biGauss() so a labelled bi-Gauss group is authorable by name.
      *
      * @param sigma1 The initial step width of the first Gaussian
-     * @param sigma_sigma1 The self-adaption strength applied to sigma1
+     * @param sigma_sigma1 The self-adaption strength applied to sigma1 (a number, or OA::automatic)
      * @param min_sigma1 The lower clamp for sigma1
      * @param max_sigma1 The upper clamp for sigma1
      * @param sigma2 The initial step width of the second Gaussian
-     * @param sigma_sigma2 The self-adaption strength applied to sigma2
+     * @param sigma_sigma2 The self-adaption strength applied to sigma2 (a number, or OA::automatic)
      * @param min_sigma2 The lower clamp for sigma2
      * @param max_sigma2 The upper clamp for sigma2
      * @param delta The initial distance between the two Gaussian peaks
-     * @param sigma_delta The self-adaption strength applied to delta
+     * @param sigma_delta The self-adaption strength applied to delta (a number, or OA::automatic)
      * @param min_delta The lower clamp for delta
      * @param max_delta The upper clamp for delta
      * @param ad_prob The probability that a given parameter is adapted
@@ -509,15 +539,15 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat forwarding sweep over the labelled FP channels (double + float), whose parameter list mirrors GroupConfigHandle::biGauss() one-for-one; splitting would just relocate the same forwarding list
     GLabelConfigHandle &biGauss(
         double sigma1,
-        double sigma_sigma1,
+        GNumberOrAuto sigma_sigma1,
         double min_sigma1,
         double max_sigma1,
         double sigma2,
-        double sigma_sigma2,
+        GNumberOrAuto sigma_sigma2,
         double min_sigma2,
         double max_sigma2,
         double delta,
-        double sigma_delta,
+        GNumberOrAuto sigma_delta,
         double min_delta,
         double max_delta,
         double ad_prob,
@@ -554,15 +584,15 @@ public:
         if(f_.size() > 0) {
             f_.biGauss(
                 static_cast<float>(sigma1),
-                static_cast<float>(sigma_sigma1),
+                sigma_sigma1,
                 static_cast<float>(min_sigma1),
                 static_cast<float>(max_sigma1),
                 static_cast<float>(sigma2),
-                static_cast<float>(sigma_sigma2),
+                sigma_sigma2,
                 static_cast<float>(min_sigma2),
                 static_cast<float>(max_sigma2),
                 static_cast<float>(delta),
-                static_cast<float>(sigma_delta),
+                sigma_delta,
                 static_cast<float>(min_delta),
                 static_cast<float>(max_delta),
                 static_cast<float>(ad_prob),
@@ -581,7 +611,8 @@ public:
      * @brief Applies an integer Gauss adaptor to the labelled int32 groups.
      *
      * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation
+     * @param sigma_sigma The self-adaption strength applied to sigma each generation (a number, or
+     *        OA::automatic)
      * @param min_sigma The lower clamp for sigma during self-adaption
      * @param max_sigma The upper clamp for sigma during self-adaption
      * @param ad_prob The probability that a given parameter is adapted
@@ -595,7 +626,7 @@ public:
     // NOLINTNEXTLINE(readability-function-size) -- flat forwarding sweep to the labelled int32 channel, whose parameter list mirrors GroupConfigHandle::intGauss() one-for-one; splitting would just relocate the same forwarding list
     GLabelConfigHandle &intGauss(
         double sigma,
-        double sigma_sigma,
+        GNumberOrAuto sigma_sigma,
         double min_sigma,
         double max_sigma,
         double ad_prob,
@@ -675,6 +706,20 @@ private:
     GroupConfigHandle<float> f_;
     GroupConfigHandle<std::int32_t> i_;
     GroupConfigHandle<bool> b_;
+};
+
+/******************************************************************************/
+/**
+ * @brief The groups whose self-adaption rates resolveAutomaticRates() saw, by kind: the
+ * algorithm's start states the automatic rates it chose, and a global step control the given
+ * rates it does not use
+ */
+struct AdaptionRateCounts {
+    std::size_t automatic_single = 0; ///< FP groups of one value with an automatic rate
+    std::size_t automatic_shared = 0; ///< longer FP groups with an automatic rate
+    std::size_t automatic_int = 0;    ///< int32 groups with an automatic rate
+    std::size_t given_fp = 0;         ///< FP groups with a given rate
+    std::size_t bigauss = 0;          ///< active FP groups with a bi-Gauss adaptor
 };
 
 /******************************************************************************/
@@ -981,30 +1026,71 @@ public:
     }
 
     /***************************************************************************/
-    // Step-size-control strategy (used by GEvolutionaryAlgorithm; default reproduces the
-    // classic σSA behaviour, so the stock EA is unaffected).
+    // Self-adaption rates: the automatic ones and the step controls of the EA
 
-    /** @brief Selects the step-size-control strategy applied on top of the per-group Gauss adaptors.
-     *  @param sc The strategy (SELF_ADAPT, SELF_ADAPT_SCALED, ONE_FIFTH or CSA)
-     *  @return A reference to this config, for chaining */
-    GAdaptionConfigBase &setStepControl(stepControl sc) {
-        step_control_ = sc;
-        return *this;
-    }
-    /** @brief The configured step-size-control strategy. @return The strategy currently in effect. */
-    [[nodiscard]] stepControl getStepControl() const {
-        return step_control_;
+    /**
+     * @brief Writes the number of every automatic self-adaption rate (one left OA::automatic, or
+     * "auto" in a file) into its group; a given rate stays as written. An automatic rate of a
+     * floating-point group is the dimension-scaled rate (scaledSelfAdaptionRate()) when
+     * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULTSIGMASIGMA otherwise; an automatic
+     * rate of an int32 group is always DEFAULTSIGMASIGMA. Each adapting algorithm calls it when it
+     * adopts the configuration; the mark stays, so a later call with another constant is correct.
+     *
+     * @param scaled_c The constant c of the dimension-scaled rate, or nothing for the unscaled one
+     * @return The groups by kind, active groups with an adaptor only
+     */
+    AdaptionRateCounts resolveAutomaticRates(std::optional<double> scaled_c = std::nullopt) {
+        AdaptionRateCounts counts;
+        const auto resolve = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
+            for(GroupSpec<T> &g : groups) {
+                const double rate = scaled_c and std::is_floating_point_v<T>
+                                      ? scaledSelfAdaptionRate(*scaled_c, g.len)
+                                      : DEFAULTSIGMASIGMA;
+                const auto set = [&](adaption_fp_t<T> &field, bool is_automatic) {
+                    if(is_automatic) {
+                        field = static_cast<adaption_fp_t<T>>(rate);
+                    }
+                };
+                set(g.gauss.sigma_sigma, g.has_gauss and g.sigma_sigma_automatic);
+                set(g.bigauss.sigma_sigma1, g.has_bigauss and g.sigma_sigma1_automatic);
+                set(g.bigauss.sigma_sigma2, g.has_bigauss and g.sigma_sigma2_automatic);
+                set(g.bigauss.sigma_delta, g.has_bigauss and g.sigma_delta_automatic);
+                if(not g.active or not(g.has_gauss or g.has_bigauss)) {
+                    continue;
+                }
+                const bool any_automatic =
+                    (g.has_gauss and g.sigma_sigma_automatic) or
+                    (g.has_bigauss and (g.sigma_sigma1_automatic or g.sigma_sigma2_automatic or
+                                        g.sigma_delta_automatic));
+                if constexpr(std::is_floating_point_v<T>) {
+                    counts.bigauss += g.has_bigauss ? 1 : 0;
+                    counts.given_fp += (g.has_gauss and not g.sigma_sigma_automatic) ? 1 : 0;
+                    if(any_automatic) {
+                        ++(g.len == 1 ? counts.automatic_single : counts.automatic_shared);
+                    }
+                }
+                else {
+                    counts.automatic_int += any_automatic ? 1 : 0;
+                }
+            }
+        };
+        resolve(d_);
+        resolve(f_);
+        resolve(i_);
+        return counts;
     }
 
-    /** @brief Sets the learning-rate constant c used by SELF_ADAPT_SCALED (τ = c/sqrt(2n)).
-     *  @param c The constant (≈1 by convention). @return A reference to this config, for chaining. */
-    GAdaptionConfigBase &setLearningRateConstant(double c) {
-        learning_rate_c_ = c;
-        return *this;
-    }
-    /** @brief The learning-rate constant c. @return The constant used by the scaled self-adaption rate. */
-    [[nodiscard]] double getLearningRateConstant() const {
-        return learning_rate_c_;
+    /**
+     * @brief The dimension-scaled self-adaption rate of a floating-point group: c/sqrt(2n) for a
+     * group that shares one sigma among several values, c/sqrt(2*sqrt(n)) for a group of one value,
+     * n the adapted dimension (adaptedDimension(); at least 1)
+     * @param c The constant (learning_rate_c of the EA, 1 by convention)
+     * @param len The number of values of the group
+     * @return The rate
+     */
+    [[nodiscard]] double scaledSelfAdaptionRate(double c, std::uint32_t len) const {
+        const auto n = static_cast<double>(std::max<std::size_t>(adaptedDimension(), 1));
+        return len == 1 ? c / std::sqrt(2. * std::sqrt(n)) : c / std::sqrt(2. * n);
     }
 
     /**
@@ -1030,32 +1116,28 @@ public:
     }
 
     /**
-     * @brief Applies the SELF_ADAPT_SCALED transformation: rewrites every Gauss / bi-Gauss group's
-     * σ self-adaption rate (sigma_sigma) to the dimension-scaled textbook value. A shared-σ group (len
-     * > 1, one σ for the whole group) uses the global rate c/sqrt(2n); a per-coordinate group (len == 1)
-     * uses c/sqrt(2*sqrt(n)). A no-op when there are no adapted FP parameters. Idempotent enough for
-     * setup use (the OA calls it once at init()).
+     * @brief Writes the dimension-scaled rate (scaledSelfAdaptionRate()) into every self-adaption rate
+     * of the Gauss and bi-Gauss groups, given or automatic, as given numbers: the rates
+     * SELF_ADAPT_SCALED chooses for automatic ones, for a configuration whose rates were given as
+     * numbers. A no-op when there are no adapted floating-point parameters.
+     *
+     * @param c The constant of the rate (1 by convention)
      */
-    void applyScaledSelfAdaptionRate() {
-        const std::size_t n = adaptedDimension();
-        if(n == 0) {
+    void applyScaledSelfAdaptionRate(double c) {
+        if(adaptedDimension() == 0) {
             return;
         }
-        const double c = learning_rate_c_;
-        const double tau_global = c / std::sqrt(2. * static_cast<double>(n));
-        const double tau_coord = c / std::sqrt(2. * std::sqrt(static_cast<double>(n)));
         const auto rescale = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
             for(GroupSpec<T> &g : groups) {
-                const auto rate =
-                    static_cast<adaption_fp_t<T>>(g.len == 1 ? tau_coord : tau_global);
-                if(g.has_gauss) {
-                    g.gauss.sigma_sigma = rate;
-                }
-                if(g.has_bigauss) {
-                    g.bigauss.sigma_sigma1 = rate;
-                    g.bigauss.sigma_sigma2 = rate;
-                    g.bigauss.sigma_delta = rate;
-                }
+                const auto rate = static_cast<adaption_fp_t<T>>(scaledSelfAdaptionRate(c, g.len));
+                g.gauss.sigma_sigma = rate;
+                g.bigauss.sigma_sigma1 = rate;
+                g.bigauss.sigma_sigma2 = rate;
+                g.bigauss.sigma_delta = rate;
+                g.sigma_sigma_automatic = false;
+                g.sigma_sigma1_automatic = false;
+                g.sigma_sigma2_automatic = false;
+                g.sigma_delta_automatic = false;
             }
         };
         rescale(d_);
@@ -1373,12 +1455,6 @@ private:
         DEFMAXUNSUCCESSFULADAPTIONS; ///< Max consecutive unsuccessful adaptions per adaption (0 disables)
     std::size_t max_retries_until_valid_ = Gem::Geneva::
         DEFMAXRETRIESUNTILVALID; ///< Max adaption retries until a valid solution is found (0 disables)
-
-    /***************************************************************************/
-    // Step-size-control strategy + its tunables. The default reproduces the classic σSA behaviour, so
-    // a config used by the stock EA is byte-identical to before.
-    stepControl step_control_ = stepControl::SELF_ADAPT; ///< the step-size-control strategy
-    double learning_rate_c_ = 1.; ///< the τ = c/sqrt(2n) constant for SELF_ADAPT_SCALED
 };
 
 /******************************************************************************/

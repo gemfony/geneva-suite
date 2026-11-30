@@ -65,6 +65,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 // The OA-owned adaption configuration, built from the population's shared genome layout.
 class GAdaptionConfigBase;
+struct AdaptionRateCounts;
 
 /******************************************************************************/
 /**
@@ -281,6 +282,25 @@ protected:
         });
         return {static_cast<std::size_t>(first_due - this->begin()), this->size()};
     }
+
+    /** @brief Writes the numbers of the automatic self-adaption rates into the configuration this
+     *  run adopted (GAdaptionConfigBase::resolveAutomaticRates()) and states them in the log. The
+     *  default is the unscaled rate; an algorithm with a step control of its own (the EA) overrides
+     *  it. Called once per run, by adjustPopulation_().
+     *  @param cfg The configuration of the run */
+    virtual void adoptAdaptionRates_(GAdaptionConfigBase &cfg) const;
+    /** @brief States in the log the automatic self-adaption rates resolveAutomaticRates() chose, if
+     *  there are any: one line, a number per kind of group
+     *  @param counts The groups by kind, as resolveAutomaticRates() returned them
+     *  @param cfg The configuration of the run
+     *  @param scaled_c The constant of the dimension-scaled rate, or nothing for the unscaled one
+     *  @param rule Names the rule behind the rates, for the log ("" for the unscaled rate) */
+    void logAutomaticRates_(
+        const AdaptionRateCounts &counts,
+        const GAdaptionConfigBase &cfg,
+        std::optional<double> scaled_c,
+        std::string_view rule
+    ) const;
 
 private:
     /** @brief The function checks that the population size meets the requirements and resizes the population to the appropriate size, if required. */

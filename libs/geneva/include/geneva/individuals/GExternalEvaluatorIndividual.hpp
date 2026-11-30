@@ -51,6 +51,7 @@
 // Geneva header files go here
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GNumberOrAuto.hpp"
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -75,15 +76,12 @@ constexpr double GEEI_DEF_MAXADPROB = 1.;
 constexpr std::uint32_t GEEI_DEF_ADAPTIONTHRESHOLD = 1;
 constexpr bool GEEI_DEF_USEBIGAUSSIAN = false;
 constexpr double GEEI_DEF_SIGMA1 = 0.025;
-constexpr double GEEI_DEF_SIGMASIGMA1 = 0.2;
 constexpr double GEEI_DEF_MINSIGMA1 = 0.001;
 constexpr double GEEI_DEF_MAXSIGMA1 = 1;
 constexpr double GEEI_DEF_SIGMA2 = 0.025;
-constexpr double GEEI_DEF_SIGMASIGMA2 = 0.2;
 constexpr double GEEI_DEF_MINSIGMA2 = 0.001;
 constexpr double GEEI_DEF_MAXSIGMA2 = 1;
 constexpr double GEEI_DEF_DELTA = 0.2;
-constexpr double GEEI_DEF_SIGMADELTA = 0.2;
 constexpr double GEEI_DEF_MINDELTA = 0.001;
 constexpr double GEEI_DEF_MAXDELTA = 1.;
 constexpr std::size_t GEEI_DEF_PARDIM = 2;
@@ -246,15 +244,15 @@ public:
         std::uint32_t adaption_threshold = GEEI_DEF_ADAPTIONTHRESHOLD;
         bool use_bi_gaussian = GEEI_DEF_USEBIGAUSSIAN;
         double sigma1 = GEEI_DEF_SIGMA1;
-        double sigma_sigma1 = GEEI_DEF_SIGMASIGMA1;
+        Gem::Common::GNumberOrAuto sigma_sigma1 = Gem::Common::automatic;
         double min_sigma1 = GEEI_DEF_MINSIGMA1;
         double max_sigma1 = GEEI_DEF_MAXSIGMA1;
         double sigma2 = GEEI_DEF_SIGMA2;
-        double sigma_sigma2 = GEEI_DEF_SIGMASIGMA2;
+        Gem::Common::GNumberOrAuto sigma_sigma2 = Gem::Common::automatic;
         double min_sigma2 = GEEI_DEF_MINSIGMA2;
         double max_sigma2 = GEEI_DEF_MAXSIGMA2;
         double delta = GEEI_DEF_DELTA;
-        double sigma_delta = GEEI_DEF_SIGMADELTA;
+        Gem::Common::GNumberOrAuto sigma_delta = Gem::Common::automatic;
         double min_delta = GEEI_DEF_MINDELTA;
         double max_delta = GEEI_DEF_MAXDELTA;
         std::string program_name = GEEI_DEF_PROGNAME;
@@ -313,7 +311,10 @@ public:
                 setting(
                     "sigma_sigma1",
                     &Config::sigma_sigma1,
-                    "Influences the self-adaption of gauss-mutation in ES"
+                    "The self-adaption rate of sigma1: "
+                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
+                    "algorithm and stated at the start of a run\n(the EA's SELF_ADAPT_SCALED: the "
+                    "dimension-scaled rate, otherwise 0.2)"
                 ),
                 setting("min_sigma1", &Config::min_sigma1, "The minimum value of sigma1"),
                 setting("max_sigma1", &Config::max_sigma1, "The maximum value of sigma1"),
@@ -325,7 +326,10 @@ public:
                 setting(
                     "sigma_sigma2",
                     &Config::sigma_sigma2,
-                    "Influences the self-adaption of gauss-mutation in ES"
+                    "The self-adaption rate of sigma2: "
+                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
+                    "algorithm and stated at the start of a run\n(the EA's SELF_ADAPT_SCALED: the "
+                    "dimension-scaled rate, otherwise 0.2)"
                 ),
                 setting("min_sigma2", &Config::min_sigma2, "The minimum value of sigma2"),
                 setting("max_sigma2", &Config::max_sigma2, "The maximum value of sigma2"),
@@ -337,7 +341,10 @@ public:
                 setting(
                     "sigma_delta",
                     &Config::sigma_delta,
-                    "The width of the gaussian used for mutations of the delta parameter"
+                    "The self-adaption rate of delta: "
+                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
+                    "algorithm and stated at the start of a run\n(the EA's SELF_ADAPT_SCALED: the "
+                    "dimension-scaled rate, otherwise 0.2)"
                 ),
                 setting("min_delta", &Config::min_delta, "The minimum allowed value of delta"),
                 setting("max_delta", &Config::max_delta, "The maximum allowed value of delta"),

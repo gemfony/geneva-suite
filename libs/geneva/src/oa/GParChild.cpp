@@ -45,10 +45,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <format>
 #include <future>
 #include <memory>
+#include <optional>
 #include <random>
 #include <ranges>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -824,7 +828,66 @@ void GParChild::adjustPopulation_() {
                 << '\n'
                 << GEM_LOGGING;
         }
+        adoptAdaptionRates_(*adaption_config_);
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief Writes the unscaled number (DEFAULTSIGMASIGMA) into every automatic self-adaption rate of
+ * the configuration and states it in the log; a given rate is used as written.
+ *
+ * @param cfg The configuration of the run
+ */
+void GParChild::adoptAdaptionRates_(GAdaptionConfigBase &cfg) const {
+    logAutomaticRates_(cfg.resolveAutomaticRates(), cfg, std::nullopt, "");
+}
+
+/******************************************************************************/
+/**
+ * @brief States the automatic self-adaption rates of a run in one line: the number of groups of each
+ * kind and the rate each kind got. Nothing is written when no rate is automatic.
+ *
+ * @param counts The groups by kind, as resolveAutomaticRates() returned them
+ * @param cfg The configuration of the run
+ * @param scaled_c The constant of the dimension-scaled rate, or nothing for the unscaled one
+ * @param rule Names the rule behind the rates, for the log ("" for the unscaled rate)
+ */
+void GParChild::logAutomaticRates_(
+    const AdaptionRateCounts &counts,
+    const GAdaptionConfigBase &cfg,
+    std::optional<double> scaled_c,
+    std::string_view rule
+) const {
+    std::vector<std::string> parts;
+    const auto add = [&parts](double rate, std::size_t n_groups, std::string_view groups) {
+        if(n_groups > 0) {
+            parts.push_back(std::format("{:.4g} on {} {}", rate, n_groups, groups));
+        }
+    };
+    if(scaled_c) {
+        add(cfg.scaledSelfAdaptionRate(*scaled_c, 1),
+            counts.automatic_single,
+            "floating-point group(s) of one value");
+        add(cfg.scaledSelfAdaptionRate(*scaled_c, 2), counts.automatic_shared, "longer group(s)");
+        add(DEFAULTSIGMASIGMA, counts.automatic_int, "int32 group(s)");
+    }
+    else {
+        add(DEFAULTSIGMASIGMA,
+            counts.automatic_single + counts.automatic_shared + counts.automatic_int,
+            "group(s)");
+    }
+    if(parts.empty()) {
+        return;
+    }
+    std::string list = parts.front();
+    for(std::size_t k = 1; k < parts.size(); ++k) {
+        list += (k + 1 == parts.size() ? " and " : ", ") + parts[k];
+    }
+    GEM_LOGGER << "Algorithm \"" << getAlgorithmMnemonic() << "\": the automatic sigma_sigma is "
+               << list << rule
+               << ". A number given in the adaption configuration is used as written." << '\n'
+               << GEM_LOGGING;
 }
 
 /******************************************************************************/
