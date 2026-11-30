@@ -1518,6 +1518,58 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE(
+    "each algorithm of a GOptimizer chain adapts with its own copy of the registered configuration",
+    "[oa][goptimizer]"
+) {
+    // GOptimizer hands one registered adaption configuration to every algorithm of a chain. An EA
+    // installs its step control on the configuration it works with (CSA sets every sigma_sigma to
+    // 0). Regression: the EA worked on the registered object itself, so the user's object was
+    // rewritten and the SA after it ran with the EA's step control and never adapted its sigma.
+    const SphereOA src;
+    auto const registered = src.buildAdaptionConfig();
+    auto const authored = src.buildAdaptionConfig(); // the same, untouched
+    Gem::Geneva::GOptimizer go;
+    go.push_back(src.clone());
+    go.registerAdaptionConfig(registered);
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().default_population_size = 4;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iteration = 2;
+    ea->settings().report_iteration = 0;
+    ea->settings().step_control = OA::stepControl::CSA;
+    auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+    sa->settings().default_population_size = 4;
+    sa->settings().n_parents = 2;
+    sa->settings().max_iteration = 2;
+    sa->settings().report_iteration = 0;
+    go & ea & sa;
+    REQUIRE_NOTHROW(go.optimize());
+
+    // The EA ran with CSA on a configuration of its own
+    REQUIRE(ea->getAdaptionConfig());
+    CHECK(ea->getAdaptionConfig() != registered);
+    CHECK(ea->getAdaptionConfig()->getStepControl() == OA::stepControl::CSA);
+    CHECK(ea->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma == 0.);
+
+    // The user's object is as it was authored
+    CHECK(registered->getStepControl() == authored->getStepControl());
+    CHECK(
+        registered->doubleGroups()[0].gauss.sigma_sigma ==
+        authored->doubleGroups()[0].gauss.sigma_sigma
+    );
+
+    // The SA after the EA adapts with the authored sigma_sigma
+    REQUIRE(sa->getAdaptionConfig());
+    CHECK(sa->getAdaptionConfig()->getStepControl() == authored->getStepControl());
+    CHECK(
+        sa->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma ==
+        authored->doubleGroups()[0].gauss.sigma_sigma
+    );
+}
+
+/******************************************************************************/
+
 namespace {
 /**
  * A comma-selection EA for SphereOA (see largeFixedStep()): its last iteration is often worse
