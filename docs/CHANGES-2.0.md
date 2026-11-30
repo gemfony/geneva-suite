@@ -219,10 +219,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   memory of 0, no swarm neighborhood, fewer than two neighborhood members, which the setters raised,
   are refused now. It runs after the factory read the file and at the start of every run. A
   default-constructed algorithm has the defaults of its configuration file (an EA or SA now has 42
-  individuals with 2 parents, not 100 with 1). The factory's command-line limits
-  (`--<mnemonic>MaxIterations`, `MaxStallIterations`, `MaxSeconds`, `MaxEvaluations`) are
-  `GOACommandLineSettings` (`commandLineSettings()`), set only when given; -1 is no longer "not
-  given" and is refused, as is any negative number for an unsigned option of a command line.
+  individuals with 2 parents, not 100 with 1). A negative number for an unsigned option of a
+  command line is refused.
   The constructors that took a value are gone as well (`GAntColonyOptimization(archive_size)`,
   `GStandardPSO2011(swarm_size)`, `GSwarmAlgorithm(n_neighborhoods, n_members)`,
   `GGeneralizedSimulatedAnnealing(n_chains)`, `GNelderMead(n_simplices)`,
@@ -253,8 +251,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   launcher honor it too: `Gem::Common::finishConfigEmission()` logs the end of the pass and the
   program's `main()` returns after it; a GOptimizer program ends inside `optimize()`).
 - **A run can end after a number of evaluations: `max_evaluations`** (every algorithm's
-  configuration file, `--<mnemonic>MaxEvaluations` on the command line,
-  `settings().max_evaluations`; 0, the default, means no limit). A run uses at most this many
+  configuration file, `settings().max_evaluations`; 0, the default, means no limit). A run uses at most this many
   evaluations, often fewer, because an iteration is never cut: before it
   starts, the algorithm states the evaluations it will request (exactly, or an upper bound for
   gradient descent's line searches), and the run ends instead if they would exceed the limit --
@@ -309,6 +306,20 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   it in code). A malformed entry, an unknown mnemonic or a missing file ends the program at the
   start with a message that names the entry. `GOptimizationDescription::algorithms()` returns
   `GAlgorithmEntry`s (mnemonic, settings file); `parseAlgorithmList()` reads a value of `-a`.
+- **The command line carries what differs from one start of a program to the next** (a breaking
+  change): the role (`--client`), the consumer and its connection options, the client limits,
+  `--recordDir`, the modules, the individual, the checkpoint (`--cp_file`), `--update-configs`, the
+  help, and the chain (`-a`). The 40 limit options of the algorithms are removed,
+  `--<mnemonic>MaxIterations`, `--<mnemonic>MaxStallIterations`, `--<mnemonic>MaxSeconds` and
+  `--<mnemonic>MaxEvaluations` for every mnemonic (`--eaMaxIterations`, ...): the same limits are the
+  keys `max_iteration`, `max_stall_iteration`, `max_duration` ("hh:mm:ss") and `max_evaluations` of
+  each algorithm's file -- the standard one, or one named with `-a "ea(file)"`. `--parameterSpec` is
+  removed too: the scan's parameters are the key `parameter_options` of the parameter scan's file.
+  In code they are `settings()` members. With them go `GOACommandLineSettings` and
+  `GOAFactoryT::commandLineSettings()`, `GParameterScanFactory` (its `setCLParameterSpecs()`,
+  `getCLParameterSpecs()`, `resetCLParameterSpecs()`; the scan's factory is the scaffold
+  `GOptimizationAlgorithmFactoryT<GParameterScan>`) and the hook that registered an algorithm's
+  options, `GProviderT::addCLOptions()`.
 - **A Geneva program ends on an error nobody handles with a message and the exit code 1**, not
   with an abort and a core dump: the constructor of Geneva's description
   (`GOptimizationDescription`, built by `runOptimization()`) makes
@@ -363,9 +374,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `addConfigurationOptions()` and `getNProducerThreads()`; `GOptimizer()` and
   `GOptimizer(const GOptimizationDescription &)` remain. The keys of `GOptimizer.json` are unchanged
   (`consumer` and `module_paths` are the launcher's, the others Geneva's). A program's own options register into
-  the launcher's `GParserBuilder` (`userOptions`), not into a `boost::program_options` group; the
-  algorithms' options do the same (`GProviderT::addCLOptions(GParserBuilder &)`, hidden ones listed
-  by `--showAll`).
+  the launcher's `GParserBuilder` (`userOptions`), not into a `boost::program_options` group.
 - **One consumer per process.** A process uses a single consumer held in a process-global
   `GConsumerRegistry`; an algorithm submits to it and gets back a fully-evaluated
   population, transport-agnostic. The former per-algorithm broker/executor injection —
@@ -770,12 +779,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   loaded from a module (via `oaManifest<>` and the module loader).
   Consequences for existing code: the per-algorithm factory types and their headers
   (`GEvolutionaryAlgorithmFactory`, `GSwarmAlgorithmFactory`, … and `geneva/oa/G*Factory.hpp`) are
-  **gone**. For every algorithm but one the factory added nothing to the scaffold, so the factory
-  *is* the scaffold: write `GOptimizationAlgorithmFactoryT<GTheAlgorithm>` where the old type name
-  stood, and include the
-  algorithm's header and `geneva/oa/GOptimizationAlgorithmFactoryT.hpp`. `GParameterScanFactory` is
-  the exception and remains a class of its own — it adds the parameter-spec command-line option; a
-  user-written factory that derived from one of the removed types derives from the instantiation
+  **gone**, `GParameterScanFactory` among them. The factory added nothing to the scaffold, so the
+  factory *is* the scaffold: write `GOptimizationAlgorithmFactoryT<GTheAlgorithm>` where the old type
+  name stood, and include the algorithm's header and `geneva/oa/GOptimizationAlgorithmFactoryT.hpp`;
+  a user-written factory that derived from one of the removed types derives from the instantiation
   instead. `GOAFactoryT` gains `provide()` and a `final` `getName()` (the provider-interface
   spelling of `getAlgorithmName()`).
 - **An algorithm states its identity once, on itself.** Next to `class_name` and

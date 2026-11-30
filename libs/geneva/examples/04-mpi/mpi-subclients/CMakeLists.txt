@@ -52,6 +52,10 @@ TARGET_LINK_LIBRARIES(${EXECUTABLENAME}
 
 # config/config-overrides.json: a small population, so that a run is short (Inv 22)
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+# The test's EA: the population of config-overrides.json, one iteration
+SET ( _test_ea ${CMAKE_CURRENT_BINARY_DIR}/test-settings/ea-1-iteration.json )
+FILE ( WRITE ${_test_ea}
+	"{ \"max_iteration\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 8 } } }\n" )
 
 # Run under the detected mpirun with 9 processes: the submitter and two groups of four (a lead and
 # three members; sub_client_group_size is 4 in config/GMPICascade.json). One iteration of a small
@@ -60,7 +64,7 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # none with 0 rounds, a time limit).
 GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME} TIMEOUT 180
 	COMMAND ${CMAKE_COMMAND}
-		"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};9;${MPIEXEC_PREFLAGS};$<TARGET_FILE:${EXECUTABLENAME}>;${MPIEXEC_POSTFLAGS};--consumer;mpi;--eaMaxIterations;1"
+		"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};9;${MPIEXEC_PREFLAGS};$<TARGET_FILE:${EXECUTABLENAME}>;${MPIEXEC_POSTFLAGS};--consumer;mpi;-a;ea(${_test_ea})"
 		-DEXPECT_EXIT=zero
 		"-DEXPECT=Optimization finished;member 1 served;member 2 served;member 3 served"
 		"-DREFUSE=served 0 rounds"

@@ -60,7 +60,6 @@ SET ( OPTIMIZATIONSOURCES
     oa/GConjugateGradientDescent.cpp
     oa/GNelderMead.cpp
     oa/GParameterScan.cpp
-    oa/GParameterScanFactory.cpp
 	GModuleLoader.cpp
 	genome/GParameterPropertyParser.cpp
 	genome/GIndividualProcessingResult.cpp

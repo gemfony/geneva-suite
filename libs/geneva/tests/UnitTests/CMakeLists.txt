@@ -351,7 +351,9 @@ GEM_USER_MISTAKE(MissingAlgorithmSettingsFile none
 GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none
-	"the argument ('x') for option '--eaMaxIterations' is not a whole number" --eaMaxIterations x)
+	"the argument ('x') for option '--waitForClients' is not a whole number" --waitForClients x)
+GEM_USER_MISTAKE(RemovedLimitOption none
+	"unrecognised option '--eaMaxIterations'" --eaMaxIterations 2)
 SET(_malformed_dir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/MalformedConfigFile)
 FILE(WRITE ${_malformed_dir}/config/GOptimizer.json "{ \"consumer\": { \"value\": \"stc\" ")
 GEM_USER_MISTAKE(MalformedConfigFile none

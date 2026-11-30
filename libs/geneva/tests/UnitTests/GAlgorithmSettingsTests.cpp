@@ -48,7 +48,6 @@
 #include <vector>
 
 #include "common/GCommandLineParser.hpp"
-#include "common/GParserBuilder.hpp"
 #include "common/GSettings.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
@@ -60,7 +59,6 @@
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "geneva/oa/GParameterScan.hpp"
-#include "geneva/oa/GParameterScanFactory.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
@@ -324,7 +322,10 @@ TEST_CASE(
     };
     {
         const auto path = scratch("factory-ps");
-        auto ps = check_factory(OA::GParameterScanFactory(path), OA::GParameterScan().settings());
+        auto ps = check_factory(
+            OA::GOptimizationAlgorithmFactoryT<OA::GParameterScan>(path),
+            OA::GParameterScan().settings()
+        );
         CHECK(ps->settings().max_stall_iteration == Gem::Geneva::DEFAULTMAXPARSCANSTALLIT);
         const auto read = Gem::Common::readSettings<OA::GParameterScanSettings>(path);
         CHECK(read == OA::GParameterScan().settings());
@@ -343,72 +344,6 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-
-namespace {
-
-/** Parses @p args with the command-line options of an EA factory */
-OA::GOACommandLineSettings parsedLimits(
-    OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> &factory,
-    std::vector<std::string> args
-) {
-    Gem::Common::GParserBuilder gpb;
-    factory.addCLOptions(gpb);
-    args.insert(args.begin(), "prog");
-    std::vector<char *> argv;
-    for(auto &arg : args) {
-        argv.push_back(arg.data());
-    }
-    static_cast<void>(gpb.parseCommandLine(static_cast<int>(argv.size()), argv.data(), false));
-    return factory.commandLineSettings();
-}
-
-} // namespace
-
-TEST_CASE("The factory's command-line limits are set only when given", "[oa][settings][factory]") {
-    const auto path = scratch("factory-cl");
-    using EAFactory = OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>;
-
-    SECTION("not given: none is set, the algorithm keeps its file's settings") {
-        EAFactory factory(path);
-        const auto limits = parsedLimits(factory, {});
-        CHECK(limits == OA::GOACommandLineSettings{});
-        CHECK(factory.get()->settings().max_iteration == Gem::Geneva::DEFAULTMAXIT);
-    }
-    SECTION("given: each overrides its setting, 0 included") {
-        EAFactory factory(path);
-        const auto limits = parsedLimits(
-            factory,
-            {"--eaMaxIterations",
-             "0",
-             "--eaMaxStallIterations",
-             "3",
-             "--eaMaxSeconds",
-             "90",
-             "--eaMaxEvaluations",
-             "500"}
-        );
-        CHECK(limits.max_iteration == 0U);
-        CHECK(limits.max_seconds == std::chrono::seconds(90));
-        const auto ea = factory.get();
-        CHECK(ea->settings().max_iteration == 0);
-        CHECK(ea->settings().max_stall_iteration == 3);
-        CHECK(ea->settings().max_duration == GHmsDuration{std::chrono::seconds(90)});
-        CHECK(ea->settings().max_evaluations == 500);
-    }
-    SECTION("-1 is no longer \"not given\": the unsigned options refuse it") {
-        EAFactory factory(path);
-        CHECK_THROWS(parsedLimits(factory, {"--eaMaxSeconds", "-1"}));
-        EAFactory other(path);
-        CHECK_THROWS(parsedLimits(other, {"--eaMaxIterations", "-1"}));
-    }
-    SECTION("a copy of the factory keeps every limit (the evaluations were not copied)") {
-        EAFactory factory(path);
-        factory.commandLineSettings().max_evaluations = 5;
-        factory.commandLineSettings().max_seconds = std::chrono::seconds(2);
-        const EAFactory copy(factory);
-        CHECK(copy.commandLineSettings() == factory.commandLineSettings());
-    }
-}
 
 /******************************************************************************/
 

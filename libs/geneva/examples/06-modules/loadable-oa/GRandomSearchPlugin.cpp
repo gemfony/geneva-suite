@@ -73,9 +73,8 @@ extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     // algorithm, spelled right here -- it generates the config path, getMnemonic(),
     // getAlgorithmName(), getObject_() and the constructors, and a factory IS the
     // provider the algorithm store holds, so nothing wraps it. An algorithm that needs
-    // more from its factory -- extra command-line options, a postProcess_() step --
-    // derives a class from this instantiation instead (see GParameterScanFactory in the
-    // Geneva library).
+    // more from its factory -- a postProcess_() step, say -- derives a class from this
+    // instantiation instead.
     return Gem::Geneva::oaManifest<
         Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmFactoryT<
             Gem::Geneva::OptimizationAlgorithms::GRandomSearch>,

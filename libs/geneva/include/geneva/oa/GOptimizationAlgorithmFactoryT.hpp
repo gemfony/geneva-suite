@@ -60,9 +60,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  *
  *   GOptimizationAlgorithmFactoryT<GFoo>
  *
- * in src/oa/GBuiltinAlgorithms.cpp. An algorithm that needs more -- extra command-line options, a
- * postProcess_() step -- derives from the instantiation instead (GParameterScanFactory is the one
- * in-tree example):
+ * in src/oa/GBuiltinAlgorithms.cpp. An algorithm that needs more -- a postProcess_() step, say --
+ * derives from the instantiation instead:
  *
  *   class GFooFactory : public GOptimizationAlgorithmFactoryT<GFoo> { ... };
  *

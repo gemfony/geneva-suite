@@ -3035,9 +3035,6 @@ public:
     [[nodiscard]] std::string getName() const override {
         return "ProbeOAProvider";
     }
-    /** @brief Registers no options */
-    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
-    }
 };
 
 /** @brief A store other than the program's, as a module without the program's symbols sees it */
@@ -3057,9 +3054,6 @@ public:
     /** @brief A name for listings @return "UnsharedOAProvider" */
     [[nodiscard]] std::string getName() const override {
         return "UnsharedOAProvider";
-    }
-    /** @brief Registers no options */
-    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
     }
     /** @brief Another store than the program's @return Its address */
     [[nodiscard]] const void *storeWitness() const override {
@@ -3081,9 +3075,6 @@ public:
     /** @brief A name for listings @return "UnsharedMarshallerProvider" */
     [[nodiscard]] std::string getName() const override {
         return "UnsharedMarshallerProvider";
-    }
-    /** @brief Registers no options */
-    void addCLOptions(Gem::Common::GParserBuilder & /*gpb*/) override {
     }
     /** @brief The GPU consumer's configuration file @return An empty path */
     [[nodiscard]] const std::string &gpuConfigFile() const override {

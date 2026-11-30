@@ -1705,8 +1705,7 @@ TEST_CASE(
         "Global algorithm- and consumer-options",
         "Hidden algorithm- and consumer-options"
     );
-    gpb.registerCLParameter<int>("eaMaxIterations", max_iterations, 0, "the iterations")
-        .setHidden();
+    gpb.registerCLParameter<int>("hiddenLimit", max_iterations, 0, "the iterations").setHidden();
     gpb.registerCLParameter<int>("port", port, 10000, "the port");
 
     // GOptimizer's construction (GOptimizer::parseCommandLine(),
@@ -1722,7 +1721,7 @@ TEST_CASE(
     po::options_description visible("Global algorithm- and consumer-options");
     visible.add_options()("port", po::value<int>()->default_value(10000), "the port");
     po::options_description hidden("Hidden algorithm- and consumer-options");
-    hidden.add_options()("eaMaxIterations", po::value<int>()->default_value(0), "the iterations");
+    hidden.add_options()("hiddenLimit", po::value<int>()->default_value(0), "the iterations");
     general.add(basic).add(user).add(visible).add(hidden);
     po::options_description selected("Usage: prog [options]");
     selected.add(basic).add(user).add(visible);
@@ -1736,7 +1735,7 @@ TEST_CASE(
         Argv help({"--help"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_help.str());
-        CHECK_THAT(capture.text(), !ContainsSubstring("eaMaxIterations"));
+        CHECK_THAT(capture.text(), !ContainsSubstring("hiddenLimit"));
     }
     {
         CoutCapture capture;
@@ -1746,7 +1745,7 @@ TEST_CASE(
     }
 
     // A hidden option is read like any other
-    Argv given({"--eaMaxIterations=7", "-n", "3"});
+    Argv given({"--hiddenLimit=7", "-n", "3"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(max_iterations == 7);
     CHECK(items == 3);

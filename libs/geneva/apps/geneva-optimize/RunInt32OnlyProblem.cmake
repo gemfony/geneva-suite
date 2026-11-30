@@ -43,10 +43,10 @@ FOREACH(_var PROGRAM MODULE WORKDIR)
 ENDFOREACH()
 
 FILE(REMOVE_RECURSE "${WORKDIR}")
-FILE(MAKE_DIRECTORY "${WORKDIR}")
+FILE(WRITE "${WORKDIR}/config/GEvolutionaryAlgorithm.json" "{ \"max_iteration\": { \"value\": 1 } }\n")
 
 EXECUTE_PROCESS(
-	COMMAND "${PROGRAM}" --individual "${MODULE}" -a ea --eaMaxIterations 1
+	COMMAND "${PROGRAM}" --individual "${MODULE}" -a ea
 	WORKING_DIRECTORY "${WORKDIR}"
 	OUTPUT_VARIABLE _out ERROR_VARIABLE _out
 	RESULT_VARIABLE _rc

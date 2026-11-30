@@ -42,8 +42,6 @@
 
 namespace Gem::Common {
 
-class GParserBuilder;
-
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
@@ -58,9 +56,8 @@ class GParserBuilder;
  *  - a provider that wraps a single prototype instance returns that same instance
  *    on every call (one instance per run, used in place).
  *
- * The remaining methods (getMnemonic / getName / addCLOptions) expose metadata
- * and command-line options without producing an object, which is what the help
- * output and option parsing need.
+ * The remaining methods (getMnemonic / getName) expose metadata without producing
+ * an object, which is what the help output needs.
  *
  * @tparam T The type of object handed out by provide()
  */
@@ -87,12 +84,6 @@ public:
      * @return The provider's descriptive name
      */
     [[nodiscard]] virtual std::string getName() const = 0;
-    /**
-     * @brief Registers the provided object's command-line options (produces no object); an option
-     * that only --showAll lists is hidden (GCLParsableI::setHidden())
-     * @param gpb The parser of the program's command line
-     */
-    virtual void addCLOptions(GParserBuilder &gpb) = 0;
     /**
      * @brief The store of this provider's kind (GProviderStoreT<T>) as the provider's own code sees
      * it. A module whose code sees another store than the program (the program is not linked with

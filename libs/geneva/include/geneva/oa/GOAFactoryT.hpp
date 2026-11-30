@@ -38,83 +38,24 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
-#include <chrono>
-#include <cstdint>
+#include <cstddef>
 #include <filesystem>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 
 // Boost header files go here
 
 // Geneva headers go here
-#include "common/GCommandLineParser.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
-#include "common/GSettings.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-
-/******************************************************************************/
-/**
- * @brief The limits of a run that the command line of a program gives the algorithms of one kind
- * (GOAFactoryT): each is set only when its option is given, and then overrides the algorithm's
- * setting of the same meaning. The options are named after the algorithm's mnemonic,
- * "<mnemonic>MaxIterations" and so on (registerCLSettings() with the mnemonic as prefix).
- */
-struct GOACommandLineSettings {
-    std::optional<std::uint32_t> max_iteration; ///< The maximum number of iterations (0: none)
-    std::optional<std::uint32_t> max_stall_iteration; ///< The maximum number of stalls (0: none)
-    std::optional<std::chrono::seconds> max_seconds;  ///< The maximum duration (0: none)
-    std::optional<std::uint64_t> max_evaluations; ///< The maximum number of evaluations (0: none)
-
-    /**
-     * @brief The description of the options; their help texts name the mnemonic, so the
-     * description is built for it
-     * @param mn The mnemonic of the algorithm
-     * @return The description
-     */
-    static Gem::Common::GSettingsListT<GOACommandLineSettings> settings(const std::string &mn) {
-        using S = GOACommandLineSettings;
-        using Gem::Common::setting;
-        const std::string tag = "\t[FactoryT / " + mn + "] ";
-        Gem::Common::GSettingsListT<S> list;
-        list.add(setting(
-                     "MaxIterations",
-                     &S::max_iteration,
-                     tag + "The maximum allowed number of iterations or 0 to disable limit"
-        )
-                     .hidden());
-        list.add(setting(
-                     "MaxStallIterations",
-                     &S::max_stall_iteration,
-                     tag + "The maximum allowed number of stalled iterations or 0 to disable limit"
-        )
-                     .hidden());
-        list.add(setting(
-                     "MaxSeconds",
-                     &S::max_seconds,
-                     tag + "The maximum allowed duration in seconds or 0 to disable limit"
-        )
-                     .hidden());
-        list.add(setting(
-                     "MaxEvaluations",
-                     &S::max_evaluations,
-                     tag + "The maximum allowed number of evaluations or 0 to disable limit"
-        )
-                     .hidden());
-        return list;
-    }
-
-    /** @brief Compares two sets of options @return Whether they are equal */
-    bool operator==(const GOACommandLineSettings &) const = default;
-};
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -201,22 +142,6 @@ public:
 	  * The destructor
 	  */
     ~GOAFactoryT() override = default;
-
-    /***************************************************************************/
-    /**
-	  * Registers local command line options with the program's parser. These are options
-	  * common to all implemented algorithms. The command line parameter, however, needs to be
-	  * specific to a given algorithm, so we can select which algorithm should receive which
-	  * option. This happens with the help of the small mnemonic assigned to each algorithm
-	  * (e.g. "ea" for evolutionary algorithms). In order not to "clutter" the output, the options
-	  * are hidden and listed only by --showAll.
-	  *
-	  * @param gpb The parser of the program's command line
-	  */
-    void addCLOptions(Gem::Common::GParserBuilder &gpb) override {
-        const std::string mn = this->getMnemonic();
-        Gem::Common::registerCLSettings(gpb, cl_, GOACommandLineSettings::settings(mn), mn);
-    }
 
     /***************************************************************************/
     /**
@@ -336,26 +261,6 @@ public:
         return copy->get();
     }
 
-    /***************************************************************************/
-    /**
-	  * The limits of a run given on the command line (or set in code, as the command line would):
-	  * each one set overrides the setting of the same meaning of every algorithm this factory
-	  * produces.
-	  *
-	  * @return The limits
-	  */
-    [[nodiscard]] GOACommandLineSettings &commandLineSettings() {
-        return cl_;
-    }
-    /**
-	  * The limits of a run given on the command line (see the non-const overload)
-	  *
-	  * @return The limits
-	  */
-    [[nodiscard]] const GOACommandLineSettings &commandLineSettings() const {
-        return cl_;
-    }
-
 protected:
     /***************************************************************************/
     /**
@@ -404,26 +309,11 @@ protected:
 
     /***************************************************************************/
     /**
-	  * Allows to act on the configuration options received from the configuration file or from the command line
+	  * Checks the settings the algorithm read from its configuration file
 	  *
-	  * @param p The freshly produced algorithm onto which the command-line limits are applied
+	  * @param p The freshly produced algorithm
 	  */
     void postProcess_(std::unique_ptr<oa_type> &p) override {
-        auto &settings = p->settings();
-        if(cl_.max_iteration) {
-            settings.max_iteration = *cl_.max_iteration;
-        }
-        if(cl_.max_stall_iteration) {
-            settings.max_stall_iteration = *cl_.max_stall_iteration;
-        }
-        if(cl_.max_seconds) {
-            settings.max_duration = Gem::Common::GHmsDuration{*cl_.max_seconds};
-        }
-        if(cl_.max_evaluations) {
-            settings.max_evaluations = *cl_.max_evaluations;
-        }
-
-        // The settings read from the configuration file, with the limits of the command line
         p->checkSettings();
     }
 
@@ -445,7 +335,6 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("cl_", self.cl_),
             Gem::Common::make_cloneable_member("pluggable_om_", self.pluggable_om_)
         );
     }
@@ -469,10 +358,6 @@ private:
      * @return A freshly created algorithm object
      */
     std::unique_ptr<oa_type> getObject_(Gem::Common::GParserBuilder &) override = 0;
-
-    /***************************************************************************/
-
-    GOACommandLineSettings cl_; ///< The limits of a run given on the command line
 };
 
 /******************************************************************************/

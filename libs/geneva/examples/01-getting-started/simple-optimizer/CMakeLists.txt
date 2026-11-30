@@ -72,7 +72,7 @@ FOREACH ( _record IN ITEMS false true )
 		SET ( _check "test ! -e records/best_fitness.csv" )
 	ENDIF ()
 	ADD_TEST ( NAME ${EXECUTABLENAME}RecordBestFitness-${_record}
-		COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cd \"$d\" && mkdir config && printf '{ \"record_best_fitness\": { \"value\": ${_record} } }\\n' > config/GOptimizer.json && \"$1\" --eaMaxIterations 3 > run.log 2>&1 && ${_check} && cd .. && rm -r \"$d\""
+		COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cd \"$d\" && mkdir config && printf '{ \"record_best_fitness\": { \"value\": ${_record} } }\\n' > config/GOptimizer.json && printf '{ \"max_iteration\": { \"value\": 3 } }\\n' > config/GEvolutionaryAlgorithm.json && \"$1\" > run.log 2>&1 && ${_check} && cd .. && rm -r \"$d\""
 			sh $<TARGET_FILE:${EXECUTABLENAME}>
 		WORKING_DIRECTORY ${BEST_FITNESS_WORKDIR} )
 	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}RecordBestFitness-${_record} PROPERTIES

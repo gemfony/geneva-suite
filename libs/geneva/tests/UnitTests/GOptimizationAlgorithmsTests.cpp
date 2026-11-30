@@ -4681,23 +4681,6 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
 
 /******************************************************************************/
 
-TEST_CASE("the command line sets an algorithm's limit on evaluations", "[oa][factory]") {
-    const auto dir = std::filesystem::temp_directory_path() / "geneva-evaluations-cl-test";
-    std::filesystem::create_directories(dir);
-    std::filesystem::remove(dir / "GEvolutionaryAlgorithm.json");
-    EAFactory factory(dir / "GEvolutionaryAlgorithm.json");
-    Gem::Common::GParserBuilder gpb;
-    factory.addCLOptions(gpb);
-    std::string prog = "prog";
-    std::string opt = "--eaMaxEvaluations";
-    std::string val = "777";
-    std::array<char *, 3> argv{prog.data(), opt.data(), val.data()};
-    REQUIRE_NOTHROW(gpb.parseCommandLine(3, argv.data(), false));
-    CHECK(factory.commandLineSettings().max_evaluations == 777U);
-    CHECK(factory.get()->settings().max_evaluations == 777);
-    std::filesystem::remove_all(dir);
-}
-
 /******************************************************************************/
 
 TEST_CASE(

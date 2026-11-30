@@ -283,7 +283,7 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
     for(const auto &key : keys) {
         listing += std::format("{}:  {}\n", key, oaFactoryStore()->at(key)->getName());
     }
-    gpb.beginCLSection("Optimization options", "Options of the optimization algorithms");
+    gpb.beginCLSection("Optimization options");
     gpb.registerCLParameter<std::string>(
         "optimizationAlgorithms,a",
         cl_algorithms_,
@@ -306,8 +306,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         std::string("empty"),
         "A file (including its path) holding a checkpoint for the first optimization algorithm. "
         "The run continues from the state it holds, with the settings of this job: halt criteria, "
-        "checkpoint settings, threads and report interval come from this job's configuration and "
-        "command line, and only the optimization monitors registered by this job observe the run"
+        "checkpoint settings, threads and report interval come from this job's configuration, and "
+        "only the optimization monitors registered by this job observe the run"
     );
     // The configuration file has been read: its value is the default of the option
     gpb.registerCLParameter<bool>(
@@ -320,9 +320,6 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         Gem::Common::GCL_IMPLICIT_ALLOWED,
         true
     );
-    for(const auto &factory : oaFactoryStore()->values()) {
-        factory->addCLOptions(gpb);
-    }
 }
 
 /******************************************************************************/

@@ -99,7 +99,7 @@ struct GAlgorithmEntry {
  *    read before modules are loaded;
  *  - what Geneva takes from a module (an individual, optimization algorithms, GPU marshallers)
  *    and the module of the individual; the consumer modules of GGenome (consumerModules());
- *  - the options -a, --cp_file, --gpu_random_numbers and those of the optimization algorithms;
+ *  - the options -a, --cp_file and --gpu_random_numbers;
  *  - once the role of the process is known: the random number factory, GPU random numbers on the
  *    submitter if they are chosen, and the check that every polymorphic type is archivable.
  *
@@ -124,8 +124,7 @@ public:
     /** @brief Geneva's consumer modules @return consumerModules() */
     [[nodiscard]] std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override;
     /**
-     * @brief -a, --cp_file, --gpu_random_numbers and the options of the optimization algorithms
-     * (listed by --showAll)
+     * @brief -a, --cp_file and --gpu_random_numbers
      * @param gpb The launcher's parser
      * @throws gem_exception if the module named by --individual carries no individual
      */
