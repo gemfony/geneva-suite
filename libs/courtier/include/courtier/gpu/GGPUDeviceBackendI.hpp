@@ -79,7 +79,9 @@ public:
      *  @param pconst Pointer to the opaque problem-constant blob (may be ignored by a kernel)
      *  @param pconst_size Size in bytes of the problem-constant blob
      *  @param results_out Output buffer receiving n_items result values
-     *  @param threads_per_item Requested intra-item parallelism (1 == one thread per item) */
+     *  @param threads_per_item Requested intra-item parallelism (1 == one thread per item)
+     *  @param shared_memory_per_block The dynamic shared memory of each block, in bytes (0 == none;
+     *         GGPUEvaluableI::sharedMemoryPerBlock()) */
     virtual void evaluate(
         const scalar_type *params,
         int n_items,
@@ -87,7 +89,8 @@ public:
         const std::byte *pconst,
         std::size_t pconst_size,
         scalar_type *results_out,
-        int threads_per_item
+        int threads_per_item,
+        std::size_t shared_memory_per_block
     ) = 0;
 
     /** @brief A short human-readable backend name (for logging).

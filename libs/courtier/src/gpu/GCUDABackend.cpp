@@ -311,6 +311,8 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
  * @param results_out Host output buffer receiving one result value per item (size n_items)
  * @param threads_per_item GPU threads cooperating on one item (intra-item parallelism, clamped to
  *   a minimum of 1); >1 launches n_items*threads_per_item threads with atomic accumulation
+ * @param shared_memory_per_block The dynamic shared memory of each block of the launch, in bytes
+ *   (0 for a kernel without `extern __shared__` memory)
  */
 template <typename scalar_type>
 void GCUDABackend<scalar_type>::evaluate(
@@ -320,7 +322,8 @@ void GCUDABackend<scalar_type>::evaluate(
     const std::byte *pconst,
     std::size_t pconst_size,
     scalar_type *results_out,
-    int threads_per_item
+    int threads_per_item,
+    std::size_t shared_memory_per_block
 ) {
     if(n_items <= 0) {
         return;
@@ -373,7 +376,19 @@ void GCUDABackend<scalar_type>::evaluate(
     const auto gx = static_cast<unsigned int>((total_threads + bx - 1) / bx);
 
     cuCheck(
-        drv.launchKernel(p_->kernel, gx, 1, 1, bx, 1, 1, 0, nullptr, args, nullptr),
+        drv.launchKernel(
+            p_->kernel,
+            gx,
+            1,
+            1,
+            bx,
+            1,
+            1,
+            static_cast<unsigned int>(shared_memory_per_block),
+            nullptr,
+            args,
+            nullptr
+        ),
         "cuLaunchKernel"
     );
     cuCheck(drv.ctxSynchronize(), "cuCtxSynchronize");

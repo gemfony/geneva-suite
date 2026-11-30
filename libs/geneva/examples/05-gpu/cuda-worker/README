@@ -22,7 +22,11 @@ The kernel (kernels/monalisa_eval_{double,float}.cu) is compiled at RUN TIME (NV
   * the kernel is chosen in config/GGPUConsumer.json, so you can switch it without recompiling.
 
 The kernel is pixel-parallel (256 threads cooperate on each candidate and atomic-accumulate its
-fitness), so even a modest population fills the GPU. The SAME render+score math is also implemented on
+fitness), so even a modest population fills the GPU. Each candidate's triangles are cached in shared
+memory sized for the triangles it has (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()): the fewer
+triangles, the more candidates are evaluated at once. At 300 triangles the float kernel evaluates six
+candidates at once on each multiprocessor (768 on an RTX 4090, the size of one "wave"), at 1000
+triangles two. The SAME render+score math is also implemented on
 the CPU (GImageIndividual::evaluate() and the shared host renderer in GMonaLisaProblem.hpp), so a CPU
 run cross-checks the GPU result (see the parity-check mode below).
 
@@ -97,8 +101,15 @@ example's build directory, and an installation into the installed example's dire
 Every run writes no images and no checkpoints and does not end on a stall: storing the best picture
 of every iteration would produce a great deal of data and makes sense only for a real, long run. The
 triangles (300), the alpha channel (not mutated) and the start radii (random) are fixed. A run's
-budget is GCUDAWorker's number of iterations: 1000 in the first meta-iteration, 1.4 times more in
-each further one, at most 20000; every candidate of a meta-iteration gets the same budget.
+budget is GCUDAWorker's number of evaluations (max_evaluations of GEvolutionaryAlgorithm.json):
+250,000 in the first meta-iteration, 1.4 times more in each further one, at most 5,000,000; every
+candidate of a meta-iteration gets the same budget. The budget counts evaluations, not iterations,
+because the population size is one of the knobs: with a budget of iterations a candidate with a
+larger population would get more evaluations, and so a better picture, for that reason alone, and
+the meta-optimization would drift towards the largest population. max_iteration is fixed at
+1,000,000, so that it never ends a run first. The population size is searched in [72, 768]: up to
+768 candidates are evaluated at once (see "What is new"), so every generation of a candidate takes
+one wave of the GPU.
 
 Start it in a directory of its own (the runs take place in its meta-runs/ and are removed after):
 
@@ -110,11 +121,14 @@ where <GMetaOptimizer> is libs/geneva/examples/03-controlling-runs/meta-optimize
 build tree, examples/GMetaOptimizer/GMetaOptimizer in an installation. Nothing else should use the GPU
 meanwhile.
 
-How long it takes is an estimate, not yet measured: about 8-30 ms per GCUDAWorker iteration with
-about 250 children, so about 5-20 hours for the 12 meta-iterations (the first takes minutes, the last
-ones about two hours each). The meta level ends before a meta-iteration that would no longer fit
-into its 20 hours. The budget, the time limits and this estimate are PROVISIONAL: a calibration run
-sets them.
+How long it takes comes from a calibration on an RTX 4090 (Release build): one evaluation costs
+about 0.15 ms whatever the population size, once the variation runs on 8 threads (the GPU kernel is
+then the limit; with the default 2 threads it was 0.2 ms). A run of the start settings improves
+quickly for about 1000 iterations and stops improving after about 2.5 million evaluations, which is
+the budget's cap. The 12 meta-iterations with 24 runs each come to about 4.5e8 evaluations, about
+19 hours (the first meta-iteration about 15 minutes, the last ones about 2.5 hours each). The meta
+level ends before a meta-iteration that would no longer fit into its 20 hours. Random numbers stay on
+the CPU: drawing them on the GPU made no difference.
 
 The records: records/meta_optimization.csv holds, for every meta-iteration, the fitness and the knobs
 of the best candidates (GMetaOptimizationMonitor); records/meta_optimization.C draws them. To resume

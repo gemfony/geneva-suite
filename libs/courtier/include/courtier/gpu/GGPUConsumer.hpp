@@ -256,7 +256,8 @@ private:
             pconst_.data(),
             pconst_.size(),
             results_.data(),
-            marshaller_->parallelWorkPerItem()
+            marshaller_->parallelWorkPerItem(),
+            marshaller_->sharedMemoryPerBlock(dim_sz)
         );
         const double evaluation_time = evaluation.elapsedSeconds();
 
