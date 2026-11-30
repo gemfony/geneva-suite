@@ -191,7 +191,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(beast.port == 0);
     CHECK(beast.serializationMode == Gem::Common::serializationMode::GEM_BINARY);
     CHECK(beast.nThreads == Gem::Courtier::GCONSUMERLISTENERTHREADS);
-    CHECK(beast.pingInterval == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
+    CHECK(beast.pingInterval.count() == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
     CHECK_FALSE(beast.verboseControlFrames);
     CHECK(beast.clientPrefetchDepth == 1);
     CHECK(beast.ip == Gem::Courtier::GCONSUMERDEFAULTSERVER);

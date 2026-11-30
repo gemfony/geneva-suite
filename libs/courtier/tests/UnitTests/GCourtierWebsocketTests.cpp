@@ -331,7 +331,7 @@ TEST_CASE(
             .ip = "127.0.0.1",
             .port = port,
             .serializationMode = BIN,
-            .clientReconnectLimit = 2
+            .clientReconnectLimit = std::chrono::seconds(2)
         });
     std::atomic<bool> returned{false};
     std::jthread const client_thread([client, &returned] {

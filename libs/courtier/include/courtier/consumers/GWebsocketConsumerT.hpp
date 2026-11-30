@@ -97,7 +97,7 @@ public:
                     .name = "GWebsocketConsumerT<> session",
                     .mode = config.serializationMode,
                     .verboseControlFrames = config.verboseControlFrames,
-                    .pingInterval = std::chrono::seconds(config.pingInterval)
+                    .pingInterval = config.pingInterval
                 },
                 config.nThreads,
                 stop_grace

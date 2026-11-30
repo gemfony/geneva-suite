@@ -30,6 +30,7 @@
 # The work items of the tests, the manual tests and the documentation program (not part of the library)
 ADD_SUBDIRECTORY ( support )
 ADD_SUBDIRECTORY ( UnitTests )
+ADD_SUBDIRECTORY ( CompileFail )
 ADD_SUBDIRECTORY ( ManualTests )
 
 # courtier builds on common only: neither the library nor courtier's MPI library needs a library of

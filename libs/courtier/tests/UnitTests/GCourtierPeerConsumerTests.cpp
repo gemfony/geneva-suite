@@ -765,7 +765,7 @@ TEST_CASE(
     IoThreads clients;
     Shell shell{listener, 2};
     Gem::Courtier::GNetworkedTimeoutConfig config;
-    config.reclaim_lease_ms = LEASE_MS;
+    config.reclaim_lease = std::chrono::milliseconds(LEASE_MS);
     shell.applyTimeoutConfig(config);
     shell.startServer();
 

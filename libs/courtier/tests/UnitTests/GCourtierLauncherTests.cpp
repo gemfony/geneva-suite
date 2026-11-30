@@ -789,6 +789,49 @@ TEST_CASE("The websocket consumer's options default to its configuration", "[lau
 
 // --beast_listenAddress sets the address the server listens on; --beast_ip, the server's address
 // for its clients, is another option and stays as it was.
+// The websocket consumer's options are its configuration's description (common/GSettings.hpp):
+// the names, the defaults the help text shows and which of them --help leaves out are those the
+// provider registered one by one before; a command-line option is a contract with the user's
+// scripts (CODING-STYLE 4.4). A duration is given as its count in seconds.
+TEST_CASE(
+    "The websocket consumer's options keep their names and defaults and listing",
+    "[launcher][options]"
+) {
+    GWebsocketProvider provider;
+    std::string help;
+    std::string all;
+    (void)parsedConfig<GWebsocketConfig>(provider, {"--help"}, &help);
+    (void)parsedConfig<GWebsocketConfig>(provider, {"--showAll"}, &all);
+    for(const std::string listed :
+        {"--beast_ip arg (=localhost)",
+         "--beast_port arg (=10000)",
+         "--beast_listenAddress arg (=0.0.0.0)"}) {
+        INFO(listed);
+        CHECK(mentions(help, listed));
+        CHECK(mentions(all, listed));
+    }
+    for(const std::string hidden :
+        {"--beast_serializationMode arg (=GEM_BINARY)",
+         "--beast_nListenerThreads arg (=",
+         "--beast_pingInterval arg (=15)",
+         "--beast_verboseControlFrames [=arg(=1)] (=0)",
+         "--beast_prefetchDepth arg (=1)",
+         "--beast_parallelEvaluations arg (=1)",
+         "--beast_firstContactLimit arg (=0)",
+         "--beast_reconnectLimit arg (=600)"}) {
+        INFO(hidden);
+        CHECK_FALSE(mentions(help, hidden));
+        CHECK(mentions(all, hidden));
+    }
+    const auto beast = parsedConfig<GWebsocketConfig>(
+        provider,
+        {"--beast_pingInterval", "3", "--beast_reconnectLimit", "0"}
+    );
+    CHECK(beast.pingInterval == std::chrono::seconds(3));
+    CHECK(beast.clientReconnectLimit == std::chrono::seconds(0));
+    CHECK_THROWS(parsedConfig<GWebsocketConfig>(provider, {"--beast_pingInterval", "-1"}));
+}
+
 TEST_CASE("The option --beast_listenAddress sets listenAddress", "[launcher][options]") {
     GWebsocketProvider provider;
     const auto beast =

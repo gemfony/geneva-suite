@@ -555,7 +555,7 @@ TEST_CASE(
     SimNetConsumer consumer;
     // Long enough for the caller to park and to complete Y before the item of X is due
     c2::GNetworkedTimeoutConfig limits;
-    limits.reclaim_lease_ms = 500;
+    limits.reclaim_lease = 500ms;
     consumer.applyTimeoutConfig(limits);
 
     auto batch_x = make_tagged_batch(0, 1);
@@ -609,8 +609,8 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
     SimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
     c2::GNetworkedTimeoutConfig limits;
-    limits.reclaim_lease_ms = 20;
-    limits.give_up_window_ms = 200;
+    limits.reclaim_lease = 20ms;
+    limits.give_up_window = 200ms;
     consumer.applyTimeoutConfig(limits);
 
     // Only the return of a slot that had not returned when its batch ended is kept, so a batch of

@@ -2,7 +2,9 @@ This folder contains the CMake modules and scripts of the Geneva build: the
 shared functionality of the build (CommonGemBuild.cmake and the modules it
 includes), the helpers of the test suite (the Check*.cmake drivers, the
 registration of tests that start MPI jobs with GemMpiTest.cmake and its
-runner GemRunMpiTest.sh, the size labels, the best-of-N runs), and the
+runner GemRunMpiTest.sh, of tests that a mistake does not compile with
+GemCompileFailTest.cmake and its runner GemRunCompileFail.cmake, the size
+labels, the best-of-N runs), and the
 templates of what an installation carries. Each file says at its top what it
 is for.
 

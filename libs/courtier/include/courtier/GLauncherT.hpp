@@ -125,9 +125,9 @@ namespace Detail {
 template <ProcessableItem processable_type>
 void applyNetworkedTimeouts(GBaseConsumerT<processable_type> &consumer) {
     if(auto *networked = dynamic_cast<GNetworkedConsumerT<processable_type> *>(&consumer)) {
-        GNetworkedTimeoutConfig timeout_config;
-        timeout_config.load("./config/GNetworkedConsumer.json");
-        networked->applyTimeoutConfig(timeout_config);
+        networked->applyTimeoutConfig(
+            Gem::Common::readSettings<GNetworkedTimeoutConfig>("./config/GNetworkedConsumer.json")
+        );
     }
 }
 
@@ -778,8 +778,9 @@ int GLauncherT<processable_type>::runSubmitter_(
     Program &program
 ) {
     if(refresh_) { // the files of the consumers, which are not built under --update-configs
-        GNetworkedTimeoutConfig timeout_config;
-        timeout_config.load("./config/GNetworkedConsumer.json");
+        (void)Gem::Common::readSettings<GNetworkedTimeoutConfig>(
+            "./config/GNetworkedConsumer.json"
+        );
         for(const auto &p : consumerCatalog<processable_type>()->values()) {
             p->materializeConfigFiles();
         }

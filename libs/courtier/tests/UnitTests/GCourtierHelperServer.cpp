@@ -33,6 +33,7 @@
 //
 // Usage: GCourtierHelperServer <stored number of the item>
 
+#include <chrono>
 #include <iostream>
 #include <memory>
 #include <span>
@@ -62,7 +63,7 @@ int main(int argc, char **argv) {
                 .nThreads = 2,
                 // No keep-alive: the test cuts at the next byte its client sends, which must be
                 // the result, not a pong
-                .pingInterval = 0
+                .pingInterval = std::chrono::seconds(0)
             }
         );
     consumer->startServer();

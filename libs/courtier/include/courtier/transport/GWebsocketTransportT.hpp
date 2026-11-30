@@ -88,7 +88,7 @@ public:
                     .name = "GWebsocketClientT<> client",
                     .mode = config.serializationMode,
                     .verboseControlFrames = config.verboseControlFrames,
-                    .pingInterval = std::chrono::seconds(config.pingInterval)
+                    .pingInterval = config.pingInterval
                 }
             ),
             GPeerClientOptions{
@@ -96,8 +96,8 @@ public:
                 .mode = config.serializationMode,
                 .prefetchDepth = config.clientPrefetchDepth,
                 .parallelEvaluations = config.clientParallelEvaluations,
-                .firstContactLimit = std::chrono::seconds(config.clientFirstContactLimit),
-                .reconnectLimit = std::chrono::seconds(config.clientReconnectLimit)
+                .firstContactLimit = config.clientFirstContactLimit,
+                .reconnectLimit = config.clientReconnectLimit
             }
         ) { /* nothing */
     }

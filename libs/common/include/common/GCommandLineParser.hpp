@@ -197,6 +197,22 @@ private:
 
     /***************************************************************************/
     /**
+	  * The text of a value of an enumeration or a duration, as the command line takes it
+	  *
+	  * @param value The value
+	  * @return The name of an enumeration's value, the count of a duration
+	  */
+    static std::string valueText(parameter_type const &value) {
+        if constexpr(named_enum<parameter_type>) {
+            return enumName(value);
+        }
+        else {
+            return std::to_string(value.count());
+        }
+    }
+
+    /***************************************************************************/
+    /**
 	  * Registers this option with a Boost.ProgramOptions options description
 	  *
 	  * @param desc The options description to which this option is added
@@ -204,12 +220,12 @@ private:
     void save_to(boost::program_options::options_description &desc) const override {
         namespace ProgramOptions = boost::program_options;
         auto *value = ProgramOptions::value<parameter_type>(&stored_reference_);
-        if constexpr(named_enum<parameter_type>) {
-            // An enumeration is read by its name (or its number, see validate() below), and the
-            // help text shows the name of its default
-            value->default_value(def_val_, enumName(def_val_));
+        if constexpr(named_enum<parameter_type> || IntegralDuration<parameter_type>) {
+            // An enumeration is read by its name (or its number), a duration as its count (see
+            // validate() below), and the help text shows the default in that form
+            value->default_value(def_val_, valueText(def_val_));
             if(GCL_IMPLICIT_ALLOWED == implicit_allowed_) {
-                value->implicit_value(impl_val_, enumName(impl_val_));
+                value->implicit_value(impl_val_, valueText(impl_val_));
             }
         }
         else {
@@ -229,9 +245,9 @@ private:
 	  */
     [[nodiscard]] std::string content() const override {
         std::ostringstream result;
-        if constexpr(named_enum<parameter_type>) {
-            result << this->optionName() << " :\t" << enumName(stored_reference_) << "\t"
-                   << ((stored_reference_ != def_val_) ? "default: " + enumName(def_val_)
+        if constexpr(named_enum<parameter_type> || IntegralDuration<parameter_type>) {
+            result << this->optionName() << " :\t" << valueText(stored_reference_) << "\t"
+                   << ((stored_reference_ != def_val_) ? "default: " + valueText(def_val_)
                                                        : std::string());
         }
         else {
@@ -337,6 +353,54 @@ GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
 }
 
 /******************************************************************************/
+/**
+ * Adds an option without a default to the command line parameters: @p parameter receives the value
+ * only if the option is given (Boost.ProgramOptions calls the notifier of a value without default
+ * only then), and is left as it was otherwise. It takes the place of a reserved value that means
+ * "not given".
+ *
+ * @tparam parameter_type The type of the value
+ * @param option_name The name of the option
+ * @param parameter The optional that receives the value
+ * @param comment A comment to be shown in the command-line help
+ * @return A reference to the registered parameter proxy, to allow further configuration
+ */
+template <typename parameter_type>
+GCLParsableI &GParserBuilder::registerCLParameter(
+    std::string const &option_name,
+    std::optional<parameter_type> &parameter,
+    std::string const &comment
+) {
+    checkNotRegistered_(option_name, cl_parameter_proxies_);
+    namespace ProgramOptions = boost::program_options;
+    return addCLProxy_(
+        std::make_shared<GCLSemanticParsableParameter>(
+            option_name,
+            comment,
+            [&parameter] {
+                return ProgramOptions::value<parameter_type>()->notifier(
+                    [&parameter](parameter_type const &value) { parameter = value; }
+                );
+            },
+            [&parameter] {
+                if(not parameter) {
+                    return std::string("(not given)");
+                }
+                if constexpr(named_enum<parameter_type>) {
+                    return enumName(*parameter);
+                }
+                else if constexpr(IntegralDuration<parameter_type>) {
+                    return std::to_string(parameter->count());
+                }
+                else {
+                    return Gem::Common::to_string(*parameter);
+                }
+            }
+        )
+    );
+}
+
+/******************************************************************************/
 
 } /* namespace Gem::Common */
 
@@ -387,6 +451,45 @@ void validate(
         "the argument ('%value%') for option '%canonical_option%' is not one of the names " +
         Gem::Common::enumNameList<enum_type>() + " (or the number of one)" +
         (nearest ? "; did you mean " + *nearest + "?" : std::string())
+    );
+    error.set_substitute("value", text);
+    throw error;
+}
+
+/******************************************************************************/
+/**
+ * Reads the value of a command-line option that is a duration with an integral count (see
+ * Gem::Common::IntegralDuration): the count, in the duration's unit, as a configuration file holds
+ * it. A count that is no time limit (negative, or too large for a deadline, see
+ * Gem::Common::checkedDuration()) is refused. Found as the overload for enumerations above is; the
+ * standard gives a duration no operator>> that the library's generic one could use.
+ *
+ * @tparam duration_type The duration
+ * @param v Receives the value
+ * @param values The texts given for the option (one)
+ * @throws boost::program_options::error_with_option_name if the text is not such a count
+ */
+template <Gem::Common::IntegralDuration duration_type>
+// NOLINTNEXTLINE(readability-identifier-naming): the name Boost.ProgramOptions looks for
+void validate(
+    boost::any &v,
+    std::vector<std::string> const &values,
+    duration_type * /* type tag */,
+    int
+) {
+    namespace ProgramOptions = boost::program_options;
+    ProgramOptions::validators::check_first_occurrence(v);
+    std::string const &text = ProgramOptions::validators::get_single_string(values);
+    if(auto const count = Gem::Common::parseWhole<typename duration_type::rep>(text)) {
+        if(Gem::Common::Detail::isTimeLimit<duration_type>(*count)) {
+            v = boost::any(duration_type(*count));
+            return;
+        }
+    }
+    ProgramOptions::error_with_option_name error(
+        "the argument ('%value%') for option '%canonical_option%' is not a time limit: it must "
+        "be " +
+        Gem::Common::Detail::durationRule<duration_type>()
     );
     error.set_substitute("value", text);
     throw error;

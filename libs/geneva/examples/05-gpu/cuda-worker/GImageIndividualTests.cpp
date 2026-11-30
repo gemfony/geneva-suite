@@ -30,7 +30,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -39,8 +42,11 @@
 
 #include <boost/json.hpp>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
+#include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 
 // The class to be tested
 #include "GImageIndividual.hpp"
@@ -227,4 +233,110 @@ TEST_CASE("checkIndividual -- GImageIndividual", "[examples][monalisa]") {
              return ind;
          }}
     );
+}
+
+/******************************************************************************/
+/**
+ * @brief The value a configuration file holds for a key.
+ * @param doc The file, in the form GParserBuilder writes
+ * @param key The path of the key, a/b
+ * @return The "value" member of the key, or null if the file does not hold the key
+ */
+static boost::json::value valueAt(boost::json::value const &doc, std::string const &key) {
+    boost::json::value const *v = &doc;
+    for(auto const &part : Gem::Common::splitString(key, "/")) {
+        v = v->is_object() ? v->as_object().if_contains(part) : nullptr;
+        if(v == nullptr) {
+            return nullptr;
+        }
+    }
+    auto const *value = v->is_object() ? v->as_object().if_contains("value") : nullptr;
+    return value != nullptr ? *value : boost::json::value(nullptr);
+}
+
+// The meta-optimization's tuning description (meta-optimization/, README "Meta-optimization"),
+// as the build writes it for the build tree: what every sub-run of it would be given. A knob key
+// the program does not know, or a combination of knob values GImageIndividual refuses, would
+// otherwise only show at the first run on the GPU.
+TEST_CASE(
+    "The meta-optimization's sub-runs write no images and no checkpoints and every knob reaches "
+    "the program",
+    "[examples][monalisa]"
+) {
+    namespace fs = std::filesystem;
+    Gem::Common::GRunDirectory const dir(fs::current_path(), "meta-tuning-test");
+    {
+        std::ofstream out(dir.path() / "GMetaOptimizerProgramIndividual.json");
+        out << R"({ "tuning_file": { "value": ")" << GIMAGE_TEST_TUNING
+            << R"(" }, "run_directory": { "value": ")" << (dir.path() / "runs").string()
+            << R"(" } })";
+    }
+    Individuals::GMetaOptimizerProgramIndividualFactory factory(
+        dir.path() / "GMetaOptimizerProgramIndividual.json"
+    );
+    auto const tuning = Gem::Common::parseJsonFile(GIMAGE_TEST_TUNING);
+    auto const &budget = tuning.as_object().at("budget").as_object();
+    OA::GMetaBudget const schedule{
+        .start = budget.at("start").to_number<double>(),
+        .factor = budget.at("factor").to_number<double>(),
+        .cap = budget.at("cap").to_number<std::uint32_t>()
+    };
+
+    // A floor (min_X) lies below every value its knob X may take, also at the corners of the ranges,
+    // which random candidates rarely reach
+    std::map<std::string, std::pair<double, double>> ranges;
+    for(auto const &knob : tuning.as_object().at("knobs").as_array()) {
+        ranges[std::string(knob.at("key").as_string())] = {
+            knob.at("lower").to_number<double>(),
+            knob.at("upper").to_number<double>()
+        };
+    }
+    for(auto const &[key, range] : ranges) {
+        if(auto const pos = key.find("min_"); pos != std::string::npos) {
+            std::string bounded = key;
+            bounded.erase(pos, 4);
+            INFO(key << " bounds " << bounded);
+            REQUIRE(ranges.contains(bounded));
+            CHECK(range.second <= ranges[bounded].first);
+        }
+    }
+
+    for(int candidate = 0; candidate < 10; ++candidate) {
+        auto const ind = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
+        if(candidate > 0) { // the first one holds the start values
+            ind->randomInit(activityMode::ALLPARAMETERS);
+        }
+        for(std::uint32_t const g : {0U, 4U, 11U, 30U}) {
+            INFO("candidate " << candidate << ", meta-iteration " << g << ":\n" << ind->print());
+            std::map<std::string, boost::json::value> files;
+            fs::path const config =
+                dir.path() / ("c" + std::to_string(candidate) + "-" + std::to_string(g)) / "config";
+            fs::create_directories(config);
+            for(auto const &[path, content] : ind->configFiles(g)) {
+                files[path.filename().string()] = Gem::Common::parseJsonString(content);
+                std::ofstream(config / path.filename()) << content;
+            }
+
+            auto const &ea = files["GEvolutionaryAlgorithm.json"];
+            CHECK(valueAt(files["GImageGeneral.json"], "log_images") == boost::json::value(false));
+            CHECK(valueAt(ea, "cp_interval").to_number<std::int64_t>() == 0);
+            CHECK(valueAt(ea, "max_stall_iteration").to_number<std::int64_t>() == 0);
+            CHECK(valueAt(ea, "max_iteration").to_number<std::int64_t>() == schedule.iterations(g));
+            for(auto const &[label, value] : ind->knobs()) {
+                auto const colon = label.find(':');
+                auto const held = valueAt(files[label.substr(0, colon)], label.substr(colon + 1));
+                INFO(label);
+                REQUIRE(held.is_number());
+                CHECK(std::abs(held.to_number<double>() - value) <= 1e-9 * std::abs(value));
+            }
+            // n_children within one GPU wave
+            CHECK(
+                valueAt(ea, "population/size").to_number<std::int64_t>() -
+                    valueAt(ea, "population/n_parents").to_number<std::int64_t>() <=
+                254
+            );
+            // GImageIndividual accepts the combination (ad_prob within its floor, ...)
+            CHECK_NOTHROW(GImageIndividualFactory(config / "GImageIndividual.json").get());
+        }
+    }
 }
