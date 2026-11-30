@@ -28,5 +28,6 @@
 ################################################################################
 
 ADD_SUBDIRECTORY ( UnitTests )
+ADD_SUBDIRECTORY ( CompileFail )
 
 GEM_AGGREGATE_TARGET( "tests-weft" )

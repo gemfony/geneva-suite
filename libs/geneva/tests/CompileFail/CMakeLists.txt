@@ -1,0 +1,71 @@
+################################################################################
+#
+# This file is part of the Geneva library collection. The following license
+# applies to this file:
+#
+# ------------------------------------------------------------------------------
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ------------------------------------------------------------------------------
+#
+# Note that other files in the Geneva library collection may use a different
+# license. Please see the licensing information in each file.
+#
+################################################################################
+#
+# See the NOTICE file in the top-level directory of the Geneva library
+# collection for a list of contributors and copyright information.
+#
+################################################################################
+
+# Mistakes in the use of geneva that must not compile, each with the message that names it
+# (CMakeModules/GemCompileFailTest.cmake). The first comment of a file says what it guards.
+
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BestIndividualOfAnotherType SOURCE BestIndividualOfAnotherType.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "derived_from<Result, Genome::GGenome>|GGenome[^ ]* is not a base of [^ ]*Result")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BiGaussOnInt32Group SOURCE BiGaussOnInt32Group.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT ": biGauss\\(\\) is only available for floating point groups")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BoundsForBool SOURCE BoundsForBool.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "'bool' does not satisfy 'RangedParameter'|requires +RangedParameter<T> struct Gem::Geneva::Genome::Bounds")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BoundsOfAnotherType SOURCE BoundsOfAnotherType.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "ParameterSpec<Gem::Geneva::Genome::Bounds<double>, float>' evaluated to false|satisfaction of [^\n]*ParameterSpec<auto:[0-9]+, float>[^\n]*= Gem::Geneva::Genome::Bounds<double>")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsFloatingPoint SOURCE CountIsFloatingPoint.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "does not satisfy 'integral'|is_integral_v<_Tp> \\[with _Tp = double\\]")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CriteriaCountIsFloatingPoint SOURCE CriteriaCountIsFloatingPoint.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "deleted constructor of 'GGenomeT<Problem>'|use of deleted function[^\n]*GGenomeT\\(const double&\\)")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FlipOnDoubleGroup SOURCE FlipOnDoubleGroup.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT ": flip\\(\\) is only available for integer / boolean groups")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-GaussOnInt32Group SOURCE GaussOnInt32Group.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT ": gauss\\(\\) is only available for floating point groups")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-IntGaussOnDoubleGroup SOURCE IntGaussOnDoubleGroup.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT ": intGauss\\(\\) is only available for int32 groups")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-OAManifestOfAlgorithm SOURCE OAManifestOfAlgorithm.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "oaManifest\\(\\): factory_type must derive from GOAFactoryT")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemMemberNotSerializable SOURCE ProblemMemberNotSerializable.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "static assertion failed[^\n]*GIArchiveT: type is neither a supported")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutClassName SOURCE ProblemWithoutClassName.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "static assertion failed[^\n]*declares a class_name of its own")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutMemberList SOURCE ProblemWithoutMemberList.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "static assertion failed[^\n]*derived_type must declare its own localMembers_\\(\\)")
