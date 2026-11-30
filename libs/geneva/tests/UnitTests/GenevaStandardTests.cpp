@@ -518,7 +518,7 @@ TEST_CASE(
 // serialised class for all optimization algorithms (checkpoints + network
 // transport). Its split save()/load() was collapsed into a single serialize()
 // after std::filesystem::path gained a free serialization. This test sets several
-// OA::GOptimizationAlgorithmBase members -- in particular cp_directory_path_ (the path that forced the
+// OA::GOptimizationAlgorithmBase settings -- in particular settings().cp_directory (once a path that forced the
 // former split) -- to NON-DEFAULT values and verifies they survive a round-trip in
 // both modes, guarding against silently dropping a member.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent serialization sweep (BINARY/JSON) for OA::GOptimizationAlgorithmBase's members
@@ -531,7 +531,7 @@ TEST_CASE(
 
     for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         OA::GEvolutionaryAlgorithm original;
-        // Set several OA::GOptimizationAlgorithmBase members to non-default values via public setters.
+        // Set several OA::GOptimizationAlgorithmBase settings to non-default values through settings().
         // "." is an always-existing directory, so the checkpoint location creates nothing.
         original.settings().cp_directory = ".";
         original.settings().cp_base_name = "custom_checkpoint_base";

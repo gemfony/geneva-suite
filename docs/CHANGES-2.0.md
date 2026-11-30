@@ -613,7 +613,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **0 threads means the hardware threads assigned to the process.** `getNHardwareThreads()`
   counts the hardware threads the process may run on -- on Linux its affinity mask, so a job that
   a batch system or `taskset` gives 4 cores of a 64-core node gets 4 -- and every request for 0
-  threads uses it: a `GThreadPool` (it started 2), an algorithm's `setNThreads(0)` and
+  threads uses it: a `GThreadPool` (it started 2), an algorithm's `settings().n_threads` 0 and
   `n_adaption_threads` 0 (they set 2 with a warning; the 0 is now kept and resolved on the
   machine of the run), the meta-EA's orchestration pool, the thread-pool consumer, the session
   and I/O threads of the networked consumers and hap's producer threads (they counted all
@@ -1394,8 +1394,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `Gem::Common::tribool`, `indeterminate()` | `std::optional<bool>` (no value: indeterminate) |
   | `time_point_to_milliseconds(tp)` | `std::chrono::duration_cast<std::chrono::milliseconds>(tp.time_since_epoch()).count()` |
   | `milliseconds_to_time_point(ms)` | `clock::time_point(std::chrono::milliseconds(ms))` |
-  | `double getQualityThreshold(bool &has_quality_threshold)` | `std::optional<double> getQualityThreshold()` (no value: not active) |
-  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `std::optional<std::string> getTerminationFile()` (no value: the touched halt is not active) |
+  | `double getQualityThreshold(bool &has_quality_threshold)` | `settings().quality_threshold` and `settings().has_quality_threshold` |
+  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `settings().termination_file` and `settings().terminate_on_file_modification` |
   | `bool GGenomeFixedSizePriorityQueue::allClean(std::size_t &pos)` | `std::optional<std::size_t> firstDirtyPosition()` (no value: all clean) |
 - **common: `getMinMax()` answers a vector of one element.** Its one element (for a vector of
   tuples, its one entry) is both the minimum and the maximum; before, a vector of fewer than two
@@ -1475,8 +1475,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `--max_client_duration` and the time limit of `runExternalCommand()` use it; the first two were
   measured on the system clock, so a step of the system time ended a run early or let it run on.
   As before, the limit of an algorithm counts from the start of `optimize()`, also when a run
-  resumes from a checkpoint. A negative `setMaxTime()` of an algorithm now means no limit (it
-  ended the run at its first halt check).
+  resumes from a checkpoint. A `max_duration` below `min_duration` is refused by the settings'
+  check(); `00:00:00` means no limit.
 - **common: small types and functions that several libraries wrote for themselves.**
   `GScopeExit` (`common/GScopeExit.hpp`): runs a callable when its scope is left, also by an
   exception, unless `release()` was called; an exception of the callable is logged as a warning,

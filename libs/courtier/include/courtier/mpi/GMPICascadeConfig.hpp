@@ -85,7 +85,8 @@ namespace Gem::Courtier {
 /**
  * @brief The configuration of a cascade (GMPICascade). An aggregate, as the consumers'
  * configuration structs: a program may fill it itself or read the group size and the poll
- * pauses from the cascade's configuration file with load().
+ * pauses from the cascade's configuration file with Gem::Common::readSettings(), which checks the
+ * values (check()) on rank 0 when it reads them; every rank checks them again after the broadcast.
  *
  * Only rank 0 of the base communicator provides it; the cascade broadcasts rank 0's values to every
  * rank and checks them there (check()), so that every rank refuses a bad configuration alike.

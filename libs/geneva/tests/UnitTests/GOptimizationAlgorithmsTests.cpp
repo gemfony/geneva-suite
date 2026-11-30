@@ -3598,8 +3598,8 @@ TEST_CASE(
 
 /******************************************************************************/
 
-TEST_CASE("OA setNThreads(0) means the assigned hardware threads", "[flat][oa]") {
-    // Regression: setNThreads(0) replaced the 0 by 2 (DEFAULTNSTDTHREADS) with a warning, although
+TEST_CASE("OA settings().n_threads 0 means the assigned hardware threads", "[flat][oa]") {
+    // Regression: an n_threads of 0 was replaced the 0 by 2 (DEFAULTNSTDTHREADS) with a warning, although
     // the option says "0 means automatic". The 0 is now kept; init() builds the pool with as many
     // threads as the process has hardware threads assigned (GThreadPool's rule for 0).
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -3617,7 +3617,7 @@ TEST_CASE(
 
     // Regression (2026-07-18): the hand-written member-by-member copy constructor of
     // GOptimizationAlgorithmBase had drifted from the localMembers_() single source -- clones silently
-    // lost n_threads_, late_return_ttl_ and late_return_cap_factor_ (e.g. a GOptimizer-configured
+    // lost n_threads, late_return_ttl and late_return_cap_factor (e.g. a GOptimizer-configured
     // algorithm cloned into a run reverted those knobs to defaults). The ctor now copies THROUGH
     // localMembers_(), so any future member joins the copy automatically. Pin non-default values
     // across a copy.
