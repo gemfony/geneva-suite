@@ -1570,11 +1570,9 @@ TEST_CASE(
     // The EA ran with CSA on a configuration of its own
     REQUIRE(ea->getAdaptionConfig());
     CHECK(ea->getAdaptionConfig() != registered);
-    CHECK(ea->getAdaptionConfig()->getStepControl() == OA::stepControl::CSA);
     CHECK(ea->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma == 0.);
 
     // The user's object is as it was authored
-    CHECK(registered->getStepControl() == authored->getStepControl());
     CHECK(
         registered->doubleGroups()[0].gauss.sigma_sigma ==
         authored->doubleGroups()[0].gauss.sigma_sigma
@@ -1582,7 +1580,6 @@ TEST_CASE(
 
     // The SA after the EA adapts with the authored sigma_sigma
     REQUIRE(sa->getAdaptionConfig());
-    CHECK(sa->getAdaptionConfig()->getStepControl() == authored->getStepControl());
     CHECK(
         sa->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma ==
         authored->doubleGroups()[0].gauss.sigma_sigma

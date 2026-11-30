@@ -574,8 +574,6 @@ void GType::installStepController() {
         return; // a non-adapting / non-flat individual: nothing to install
     }
 
-    cfg->setStepControl(settings_.step_control);
-    cfg->setLearningRateConstant(settings_.learning_rate_c);
     controller_dim_ = cfg->adaptedDimension();
 
     switch(settings_.step_control) {

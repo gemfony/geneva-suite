@@ -85,26 +85,29 @@ using Gem::Common::automatic;
 
 /******************************************************************************/
 /**
- * The step-size control strategy an adapting algorithm applies on top of the per-group Gauss adaptors.
- * It is a property of the OA-owned adaption config so the same genome can be driven by different
- * controllers without touching the structure-only layout. The default reproduces the classic Geneva
- * behaviour bit-for-bit; the other modes are used by GEvolutionaryAlgorithm ("ea").
+ * The step-size control of the evolutionary algorithm ("ea"), a setting of the EA
+ * (GEvolutionaryAlgorithmSettings::step_control), applied to the per-group Gauss adaptors of the
+ * configuration it adopts. A self-adaption rate (sigma_sigma) given as a number is used as written by
+ * the two self-adaptive modes; one left automatic (OA::automatic, "auto" in a file) is chosen by the
+ * mode (GAdaptionConfigBase::resolveAutomaticRates()).
  *
  * - SELF_ADAPT        : classic mutative self-adaptive isotropic Gaussian (σSA). Each group's sigma
- *                       self-adapts log-normally with whatever sigma_sigma the user authored. This is
- *                       the default of every config; GEvolutionaryAlgorithm ("ea") sets its own
- *                       step_control on the config, SELF_ADAPT_SCALED by default.
- * - SELF_ADAPT_SCALED : as SELF_ADAPT, but the σ self-adaption learning rate is rescaled by the
- *                       parameter count n: a shared-σ group gets sigma_sigma = c/sqrt(2n), a
- *                       per-coordinate (length-1) group gets sigma_sigma = c/sqrt(2*sqrt(n)). This is
- *                       the textbook τ that the fixed Geneva default (0.8) lacks; at large n the fixed
- *                       rate is ~100x too hot and the σ random-walks instead of settling.
+ *                       self-adapts log-normally with its rate; an automatic rate is 0.2
+ *                       (DEFAULTSIGMASIGMA).
+ * - SELF_ADAPT_SCALED : as SELF_ADAPT, but an automatic rate is scaled by the adapted dimension n: a
+ *                       shared-σ group gets c/sqrt(2n), a per-coordinate (length-1) group
+ *                       c/sqrt(2*sqrt(n)), c = learning_rate_c. This is the textbook τ that a fixed
+ *                       rate lacks; at large n a fixed rate is ~100x too hot and the σ random-walks
+ *                       instead of settling. The default of the EA.
  * - ONE_FIFTH         : a single GLOBAL sigma driven by the Rechenberg 1/5 success rule. Per-group
- *                       log-normal self-adaption is suppressed; the OA pushes the global sigma into
- *                       every group's state each generation. O(1) controller state.
+ *                       log-normal self-adaption of the floating-point groups is suppressed (a given
+ *                       rate is not used, the log says how many); the OA pushes the global sigma into
+ *                       every Gauss group's state each generation. A bi-Gauss group is refused. O(1)
+ *                       controller state.
  * - CSA               : a single GLOBAL sigma driven by cumulative step-size adaptation (an evolution
- *                       path p_sigma). Per-group log-normal self-adaption is suppressed; the OA pushes
- *                       the global sigma into every group's state each generation. O(n) controller state.
+ *                       path p_sigma), otherwise as ONE_FIFTH. O(n) controller state.
+ *
+ * An int32 group self-adapts with its own rate in every mode (automatic: 0.2).
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class stepControl : std::uint8_t {
@@ -1023,31 +1026,7 @@ public:
     }
 
     /***************************************************************************/
-    // Step-size-control strategy (used by GEvolutionaryAlgorithm; default reproduces the
-    // classic σSA behaviour, so the stock EA is unaffected).
-
-    /** @brief Selects the step-size-control strategy applied on top of the per-group Gauss adaptors.
-     *  @param sc The strategy (SELF_ADAPT, SELF_ADAPT_SCALED, ONE_FIFTH or CSA)
-     *  @return A reference to this config, for chaining */
-    GAdaptionConfigBase &setStepControl(stepControl sc) {
-        step_control_ = sc;
-        return *this;
-    }
-    /** @brief The configured step-size-control strategy. @return The strategy currently in effect. */
-    [[nodiscard]] stepControl getStepControl() const {
-        return step_control_;
-    }
-
-    /** @brief Sets the learning-rate constant c used by SELF_ADAPT_SCALED (τ = c/sqrt(2n)).
-     *  @param c The constant (≈1 by convention). @return A reference to this config, for chaining. */
-    GAdaptionConfigBase &setLearningRateConstant(double c) {
-        learning_rate_c_ = c;
-        return *this;
-    }
-    /** @brief The learning-rate constant c. @return The constant used by the scaled self-adaption rate. */
-    [[nodiscard]] double getLearningRateConstant() const {
-        return learning_rate_c_;
-    }
+    // Self-adaption rates: the automatic ones and the step controls of the EA
 
     /**
      * @brief Writes the number of every automatic self-adaption rate (one left OA::automatic, or
@@ -1137,32 +1116,28 @@ public:
     }
 
     /**
-     * @brief Applies the SELF_ADAPT_SCALED transformation: rewrites every Gauss / bi-Gauss group's
-     * σ self-adaption rate (sigma_sigma) to the dimension-scaled textbook value. A shared-σ group (len
-     * > 1, one σ for the whole group) uses the global rate c/sqrt(2n); a per-coordinate group (len == 1)
-     * uses c/sqrt(2*sqrt(n)). A no-op when there are no adapted FP parameters. Idempotent enough for
-     * setup use (the OA calls it once at init()).
+     * @brief Writes the dimension-scaled rate (scaledSelfAdaptionRate()) into every self-adaption rate
+     * of the Gauss and bi-Gauss groups, given or automatic, as given numbers: the rates
+     * SELF_ADAPT_SCALED chooses for automatic ones, for a configuration whose rates were given as
+     * numbers. A no-op when there are no adapted floating-point parameters.
+     *
+     * @param c The constant of the rate (1 by convention)
      */
-    void applyScaledSelfAdaptionRate() {
-        const std::size_t n = adaptedDimension();
-        if(n == 0) {
+    void applyScaledSelfAdaptionRate(double c) {
+        if(adaptedDimension() == 0) {
             return;
         }
-        const double c = learning_rate_c_;
-        const double tau_global = c / std::sqrt(2. * static_cast<double>(n));
-        const double tau_coord = c / std::sqrt(2. * std::sqrt(static_cast<double>(n)));
         const auto rescale = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
             for(GroupSpec<T> &g : groups) {
-                const auto rate =
-                    static_cast<adaption_fp_t<T>>(g.len == 1 ? tau_coord : tau_global);
-                if(g.has_gauss) {
-                    g.gauss.sigma_sigma = rate;
-                }
-                if(g.has_bigauss) {
-                    g.bigauss.sigma_sigma1 = rate;
-                    g.bigauss.sigma_sigma2 = rate;
-                    g.bigauss.sigma_delta = rate;
-                }
+                const auto rate = static_cast<adaption_fp_t<T>>(scaledSelfAdaptionRate(c, g.len));
+                g.gauss.sigma_sigma = rate;
+                g.bigauss.sigma_sigma1 = rate;
+                g.bigauss.sigma_sigma2 = rate;
+                g.bigauss.sigma_delta = rate;
+                g.sigma_sigma_automatic = false;
+                g.sigma_sigma1_automatic = false;
+                g.sigma_sigma2_automatic = false;
+                g.sigma_delta_automatic = false;
             }
         };
         rescale(d_);
@@ -1480,12 +1455,6 @@ private:
         DEFMAXUNSUCCESSFULADAPTIONS; ///< Max consecutive unsuccessful adaptions per adaption (0 disables)
     std::size_t max_retries_until_valid_ = Gem::Geneva::
         DEFMAXRETRIESUNTILVALID; ///< Max adaption retries until a valid solution is found (0 disables)
-
-    /***************************************************************************/
-    // Step-size-control strategy + its tunables. The default reproduces the classic σSA behaviour, so
-    // a config used by the stock EA is byte-identical to before.
-    stepControl step_control_ = stepControl::SELF_ADAPT; ///< the step-size-control strategy
-    double learning_rate_c_ = 1.; ///< the τ = c/sqrt(2n) constant for SELF_ADAPT_SCALED
 };
 
 /******************************************************************************/

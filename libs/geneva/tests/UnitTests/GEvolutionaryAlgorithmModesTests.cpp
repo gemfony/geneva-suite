@@ -1172,3 +1172,22 @@ TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
         CHECK(rates[0] == 0.5);
     }
 }
+
+// applyScaledSelfAdaptionRate(c) writes the rates SELF_ADAPT_SCALED chooses for automatic ones as given
+// numbers, which every mode then uses as written
+TEST_CASE("applyScaledSelfAdaptionRate writes the scaled rates as given numbers", "[ea][oa]") {
+    RateGroups const src;
+    auto const cfg = rateConfig(src, {0.5, OA::automatic, 0.9, 0.5}, 0.7);
+    cfg->applyScaledSelfAdaptionRate(2.);
+    double const single = 2. / std::sqrt(2. * std::sqrt(7.));
+    double const shared = 2. / std::sqrt(14.);
+    for(std::size_t i = 0; i < 3; ++i) {
+        CHECK(cfg->doubleGroups()[i].gauss.sigma_sigma == Catch::Approx(single));
+        CHECK_FALSE(cfg->doubleGroups()[i].sigma_sigma_automatic);
+    }
+    CHECK(cfg->doubleGroups()[3].gauss.sigma_sigma == Catch::Approx(shared));
+    CHECK(cfg->int32Groups()[0].gauss.sigma_sigma == 0.7); // int32 groups are not scaled
+    auto const rates = usedRates(*eaWith(stepControl::SELF_ADAPT), cfg);
+    CHECK(rates[1] == Catch::Approx(single));
+    CHECK(rates[3] == Catch::Approx(shared));
+}

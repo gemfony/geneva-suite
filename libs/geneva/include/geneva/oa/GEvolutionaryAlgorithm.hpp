@@ -63,10 +63,10 @@ constexpr auto DEFAULTEASORTINGMODE = sortingMode::MUCOMMANU_SINGLEEVAL;
  */
 struct GEvolutionaryAlgorithmSettings : GParChildSettings {
     sortingMode sorting_mode = DEFAULTEASORTINGMODE; ///< The sorting scheme
-    /// The step-size-control strategy applied to the adaption config
+    /// The step-size-control strategy (stepControl)
     stepControl step_control = stepControl::SELF_ADAPT_SCALED;
-    double learning_rate_c =
-        1.; ///< The learning-rate constant c for SELF_ADAPT_SCALED (tau = c/sqrt(2n))
+    /// The constant c of an automatic rate under SELF_ADAPT_SCALED (tau = c/sqrt(2n))
+    double learning_rate_c = 1.;
     bool recombine_sigma = true; ///< Whether the parents' sigmas are averaged into the children's
 
     /** @brief The description of the settings: GParChild's and this struct's
@@ -95,15 +95,19 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
                     "step_control",
                     &S::step_control,
                     "The step-size control strategy. Options\n"
-                    "SELF_ADAPT: classic mutative sigma self-adaption, the legacy \"ea\"\n"
-                    "SELF_ADAPT_SCALED: dimension-scaled tau = c/sqrt(2n) [default]\n"
+                    "SELF_ADAPT: per-group sigma self-adaption, an automatic sigma_sigma is 0.2\n"
+                    "SELF_ADAPT_SCALED: as SELF_ADAPT, an automatic sigma_sigma is the\n"
+                    "   dimension-scaled tau = c/sqrt(2n) [default]\n"
                     "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma\n"
-                    "CSA: cumulative step-size adaptation on a single global sigma"
+                    "CSA: cumulative step-size adaptation on a single global sigma\n"
+                    "A sigma_sigma given as a number is used as written by the two\n"
+                    "SELF_ADAPT modes, ONE_FIFTH and CSA do not use it and refuse bi-Gauss groups"
                 ),
                 setting(
                     "learning_rate_c",
                     &S::learning_rate_c,
-                    "The learning-rate constant c used by SELF_ADAPT_SCALED (tau = c/sqrt(2n))"
+                    "The constant c of an automatic sigma_sigma under SELF_ADAPT_SCALED\n"
+                    "(tau = c/sqrt(2n)), a given sigma_sigma does not use it"
                 ),
                 setting(
                     "recombine_sigma",
@@ -137,7 +141,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  *
  * @details
  * This is the canonical Geneva EA. It evolves a population through the standard generational loop on the
- * GParChild spine and adds a @c stepControl strategy (read from the OA-owned GAdaptionConfig) selecting
+ * GParChild spine and adds a @c stepControl strategy (the setting @c step_control) selecting
  * @e how the mutation step size \f$\sigma\f$ is controlled. The classic mutative self-adaption is the
  * \c SELF_ADAPT mode; the other controllers are opt-in improvements.
  *
@@ -175,7 +179,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * @par Mutation and classic step-size self-adaption (σSA)
  * Each coordinate \f$x_j\f$ of a child is perturbed, with per-group probability \f$p_{\mathrm{ad}}\f$, by
  * an isotropic Gaussian scaled by that parameter's range \f$r\f$, and \f$\sigma\f$ itself self-adapts
- * log-normally with learning rate \f$\tau\f$ (the config's @c sigma_sigma):
+ * log-normally with learning rate \f$\tau\f$ (the group's @c sigma_sigma):
  * \f[
  *   x_j \leftarrow x_j + r\,\sigma\,\mathcal{N}(0,1),
  *   \qquad
@@ -183,7 +187,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * \f]
  *
  * @par Why a controller is needed (motivation)
- * Classic σSA uses a @e fixed \f$\tau\f$ (default 0.8) never scaled by the dimension \f$n\f$, whereas
+ * Classic σSA uses a @e fixed \f$\tau\f$ (e.g. 0.8) never scaled by the dimension \f$n\f$, whereas
  * self-adaptive-ES theory prescribes \f$\tau\propto 1/\sqrt{2n}\f$:
  * \f[
  *   \begin{array}{c|ccc}
@@ -195,10 +199,13 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * At \f$n=10^{4}\f$ the fixed rate is \f$\sim\!100\times\f$ too large, so near the optimum the over-hot
  * log-normal update random-walks \f$\sigma\f$ instead of letting it settle and fine convergence stalls.
  *
- * @par Step-control modes (selected on the GAdaptionConfig)
+ * @par Step-control modes (the setting step_control)
  * The default is @b SELF_ADAPT_SCALED: the textbook dimension-scaled per-parameter self-adaption, which
  * converges cleanly across sorting modes and dimensions. @b SELF_ADAPT is the classic, unscaled
- * self-adaption. @b ONE_FIFTH and @b CSA are the single-global-\f$\sigma\f$ controllers; they are sound when
+ * self-adaption. Both self-adaptive modes use a @c sigma_sigma given as a number as written; the mode
+ * chooses only an automatic one (OA::automatic, "auto" in a file): 0.2 under SELF_ADAPT, the scaled
+ * rate below under SELF_ADAPT_SCALED, and the start of a run states it.
+ * @b ONE_FIFTH and @b CSA are the single-global-\f$\sigma\f$ controllers; they are sound when
  * their success signal is the textbook Rechenberg quantity (below) and remain available for problems where
  * one robustly-controlled global step size is preferable to per-coordinate self-adaption.
  *
@@ -215,13 +222,15 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * reliable and useful. (Robust @e derandomized per-coordinate scaling is what GSepCmaEvolutionStrategy's
  * diagonal covariance provides, which is why it outperforms both.)
  * - @b SELF_ADAPT — the classic σSA above.
- * - @b SELF_ADAPT_SCALED — the same log-normal rule with the textbook dimension-scaled rate
+ * - @b SELF_ADAPT_SCALED — the same log-normal rule; an automatic rate is the textbook dimension-scaled
  *   \f[
  *     \tau=\frac{c}{\sqrt{2n}}\ \text{(one shared }\sigma\text{)},
  *     \qquad
  *     \tau'=\frac{c}{\sqrt{2\sqrt{n}}}\ \text{(per-coordinate }\sigma\text{)},
  *   \f]
  *   for the user constant \f$c=\,\f$@c learning_rate_c (default 1). (Schwefel 1981; Beyer & Schwefel 2002.)
+ *   A given rate of a group may also be set to these values with
+ *   GAdaptionConfigBase::applyScaledSelfAdaptionRate().
  * - @b ONE_FIFTH — Rechenberg's \f$1/5\f$ success rule on a single global \f$\sigma\f$. With
  *   \f$p_{\mathrm{succ}}\f$ the fraction of the offspring that improved on THEIR OWN PARENT (the textbook
  *   per-offspring success rate, measured before selection reorders the population), and damping
