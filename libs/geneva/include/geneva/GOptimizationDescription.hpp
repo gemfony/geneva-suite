@@ -65,6 +65,32 @@ class GOptimizer;
 
 /******************************************************************************/
 /**
+ * @brief One entry of the option -a: an algorithm by its mnemonic, with the settings file named
+ * for it in parentheses. GOptimizer adds it as addAlgorithm(mnemonic, settings_file) does, or as
+ * addAlgorithm(mnemonic) does when no file is named.
+ */
+struct GAlgorithmEntry {
+    std::string mnemonic;                ///< The mnemonic of the algorithm, e.g. "ea"
+    std::filesystem::path settings_file; ///< The file named for it; empty: its standard file
+
+    /** @brief Compares two entries @return Whether they are equal */
+    bool operator==(const GAlgorithmEntry &) const = default;
+};
+
+/**
+ * @brief Reads the value of -a, e.g. "ea(/some/dir1/ea1.json),nm,ea(/some/dir2/ea2.json),cgd":
+ * entries separated by commas, each a mnemonic, optionally followed by a settings file in
+ * parentheses
+ * @param value The value of -a; an empty one names no algorithm
+ * @return The entries, in their order
+ * @throws gem_exception naming the entry: an empty entry or mnemonic, an unbalanced parenthesis,
+ * a path that contains a comma or a parenthesis, text after the closing parenthesis, empty
+ * parentheses, a mnemonic no available algorithm has, a settings file that does not exist
+ */
+[[nodiscard]] std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value);
+
+/******************************************************************************/
+/**
  * @brief What Geneva, the producer of optimization work, says about itself to courtier's launcher
  * (Gem::Courtier::GLauncherT<GGenome>), in every process of a program:
  *  - the keys of the configuration file (n_producer_threads, copy_best_individuals_only,
@@ -103,11 +129,19 @@ public:
      * @throws gem_exception if the module named by --individual carries no individual
      */
     void addOptions(Gem::Common::GParserBuilder &gpb) override;
-    /** @brief Random numbers and the archive check, by role @param role The role of the process */
+    /**
+     * @brief Random numbers and the archive check, by role; on the submitter the check of -a
+     * @param role The role of the process
+     * @throws gem_exception for a malformed entry of -a
+     */
     void configure(Gem::Courtier::processRole role) override;
 
-    /** @brief The algorithms named with -a, in their order @return Them; empty if -a is not given */
-    [[nodiscard]] std::vector<std::string> algorithms() const;
+    /**
+     * @brief The algorithms named with -a, in their order (parseAlgorithmList())
+     * @return Them; empty if -a is not given
+     * @throws gem_exception for a malformed entry
+     */
+    [[nodiscard]] std::vector<GAlgorithmEntry> algorithms() const;
     /** @brief The checkpoint named with --cp_file @return Its path; "empty" if none is named */
     [[nodiscard]] const std::string &checkpointFile() const;
     /** @brief Whether only the best individuals pass from one algorithm to the next

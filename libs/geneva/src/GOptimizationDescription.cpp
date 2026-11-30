@@ -30,6 +30,7 @@
 #include "geneva/GOptimizationDescription.hpp"
 
 // Standard header files go here
+#include <algorithm>
 #include <filesystem>
 #include <format>
 #include <mutex>
@@ -90,6 +91,96 @@ std::filesystem::path individualModule(const std::string &named) {
     return shipped;
 }
 } // namespace
+
+/******************************************************************************/
+/**
+ * The entries are separated by the commas outside parentheses, so that a comma inside them is
+ * seen as a part of a path and refused as such. Every entry is checked before the first algorithm
+ * is made: the run does not start with a part of its chain.
+ */
+std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
+    if(Gem::Common::trimWhitespace(value).empty()) {
+        return {};
+    }
+
+    std::vector<std::string> texts(1);
+    int depth = 0;
+    for(const char c : value) {
+        if(c == ',' and depth == 0) {
+            texts.emplace_back();
+            continue;
+        }
+        depth += c == '(' ? 1 : (c == ')' ? -1 : 0);
+        depth = std::max(depth, 0);
+        texts.back() += c;
+    }
+
+    std::vector<GAlgorithmEntry> entries;
+    for(const std::string &raw : texts) {
+        const std::string text = Gem::Common::trimWhitespace(raw);
+        const auto refuse = [&](const std::string &why) {
+            return Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "-a \"" << value << "\": the entry \"" << text << "\" " << why << '\n'
+                << "An entry is a mnemonic, optionally followed by a settings file in parentheses, "
+                   "e.g. -a \"ea(/some/dir/ea1.json),nm\"."
+                << '\n'
+            );
+        };
+        if(text.empty()) {
+            throw refuse("is empty (two commas in a row, or one at the start or the end).");
+        }
+        const auto open = text.find('(');
+        if(std::ranges::count(text, '(') != std::ranges::count(text, ')')) {
+            throw refuse("has an unbalanced parenthesis.");
+        }
+        GAlgorithmEntry entry{
+            .mnemonic = Gem::Common::trimWhitespace(text.substr(0, open)),
+            .settings_file = {}
+        };
+        if(open != std::string::npos) {
+            const auto close = text.find(')', open);
+            const std::string path = text.substr(open + 1, close - open - 1);
+            if(path.find(',') != std::string::npos) {
+                throw refuse(
+                    "names a path that contains a comma, which -a cannot carry. Use a path "
+                    "without a comma, or addAlgorithm(mnemonic, settings_file) in code."
+                );
+            }
+            if(path.find('(') != std::string::npos or close + 1 != text.size()) {
+                throw refuse(
+                    "names a path that contains a parenthesis, or has text after the closing "
+                    "parenthesis. -a cannot carry a path with a parenthesis: use one without, "
+                    "or addAlgorithm(mnemonic, settings_file) in code."
+                );
+            }
+            if(Gem::Common::trimWhitespace(path).empty()) {
+                throw refuse("names no file in its parentheses.");
+            }
+            entry.settings_file = Gem::Common::trimWhitespace(path);
+        }
+        else if(text.find(')') != std::string::npos) {
+            throw refuse("has an unbalanced parenthesis.");
+        }
+        if(entry.mnemonic.empty()) {
+            throw refuse("names no algorithm before its parenthesis.");
+        }
+        if(std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
+           not oaFactoryStore()->get(entry.mnemonic, p)) {
+            throw refuse("names no available algorithm.\n" + availableAlgorithms());
+        }
+        if(not entry.settings_file.empty() and
+           not std::filesystem::is_regular_file(entry.settings_file)) {
+            throw refuse(
+                "names the settings file " + entry.settings_file.string() +
+                ", which does not exist. -a reads a settings file and does not write one; a copy "
+                "of the algorithm's standard file (--update-configs writes it) is a start."
+            );
+        }
+        entries.push_back(std::move(entry));
+    }
+    return entries;
+}
 
 /**
  * The consumer modules lie in the directory of this library; the build names their prefix
@@ -227,8 +318,13 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         cl_algorithms_,
         std::string(),
         std::format(
-            "A comma-separated list of optimization algorithms, e.g. \"arg1,arg2\". {} algorithms "
-            "have been registered: \n{}",
+            "The chain of algorithms of this run, e.g. "
+            "\"ea(/some/dir/ea1.json),nm,ea(/some/dir/ea2.json),cgd\" (quoted in the shell): a "
+            "mnemonic per entry, optionally with a settings file in parentheses (without one, the "
+            "algorithm's standard file); a path with a comma or a parenthesis cannot be given. "
+            "-a replaces every algorithm the program set in code (addAlgorithm(), operator&, "
+            "setAlgorithmChain(), registerDefaultAlgorithm()), an algorithm object included; a "
+            "log line names what it replaced.\n{} algorithms have been registered:\n{}",
             keys.size(),
             listing
         )
@@ -271,6 +367,10 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
     if(role == Gem::Courtier::processRole::SUBMITTER && gpu_random_numbers_) {
         Gem::Hap::setUseGpuRandomNumbers(true);
     }
+    // A malformed entry of -a is refused at the start, not when the chain is made
+    if(role == Gem::Courtier::processRole::SUBMITTER) {
+        (void)this->algorithms();
+    }
     static std::once_flag archive_check;
     std::call_once(archive_check, [] {
         Gem::Weft::verifyArchiveRegistrations();
@@ -286,9 +386,8 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
 }
 
 /******************************************************************************/
-std::vector<std::string> GOptimizationDescription::algorithms() const {
-    return cl_algorithms_.empty() ? std::vector<std::string>{}
-                                  : Gem::Common::splitString(cl_algorithms_, ",");
+std::vector<GAlgorithmEntry> GOptimizationDescription::algorithms() const {
+    return parseAlgorithmList(cl_algorithms_);
 }
 
 const std::string &GOptimizationDescription::checkpointFile() const {

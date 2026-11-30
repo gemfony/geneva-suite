@@ -76,7 +76,7 @@ GOptimizer::GOptimizer() = default;
 GOptimizer::GOptimizer(const GOptimizationDescription &description)
   : copy_best_individuals_only_(description.copyBestIndividualsOnly())
   , cp_file_(description.checkpointFile())
-  , cl_algorithm_mnemonics_(description.algorithms()) {
+  , cl_algorithms_(description.algorithms()) {
     if(const auto individual = description.loadedIndividual()) {
         this->claimContentCreator_(individual, individualSource::LOADED);
     }
@@ -432,7 +432,8 @@ void GOptimizer::claimContentCreator_(
  * object (either on the command line or by passing a mnemonic or smart pointer),
  * a default algorithm will be used. Check the @c \#define @c DEFAULTOPTALG for information
  * on the type of algorithm being used. The default algorithm may also be altered
- * by the user.
+ * by the user. A chain given with -a replaces every algorithm set in code, the default
+ * algorithm included (takeCommandLineChain_()).
  *
  * @param offset An iteration offset at which the first algorithm should start
  *               (e.g. for checkpoint resume); subsequent algorithms in the chain
@@ -440,13 +441,15 @@ void GOptimizer::claimContentCreator_(
  * @return This object (after the optimization has run), as GOptimizerIT requires
  */
 GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
-    // The algorithm chain of -a (it wins) or of setAlgorithmChain(), once
+    // The algorithm chain of -a (it replaces the one set in code) or of setAlgorithmChain(), once
     if(not chain_resolved_) {
         chain_resolved_ = true;
-        this->resolveAlgorithmChain_(
-            cl_algorithm_mnemonics_.empty() ? programmatic_algorithm_mnemonics_
-                                            : cl_algorithm_mnemonics_
-        );
+        if(cl_algorithms_.empty()) {
+            this->resolveAlgorithmChain_(programmatic_algorithm_mnemonics_);
+        }
+        else {
+            this->takeCommandLineChain_();
+        }
     }
     this->checkAdaptionConfigMnemonics_();
 
@@ -871,24 +874,10 @@ GOptimizer::provider_(std::string const &mnemonic) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "Got invalid algorithm mnemonic \"" << mnemonic << "\"." << '\n'
-            << availableAlgorithms_()
+            << availableAlgorithms()
         );
     }
     return p;
-}
-
-/******************************************************************************/
-/**
- * @brief The text that lists the mnemonics of the available algorithms, for a refusal
- *
- * @return "The available algorithms are: ..." and where those of a module come from, two lines
- */
-std::string GOptimizer::availableAlgorithms_() {
-    std::vector<std::string> available = oaFactoryStore()->keys();
-    std::ranges::sort(available);
-    return "The available algorithms are: " +
-           (available | std::views::join_with(std::string(", ")) | std::ranges::to<std::string>()) +
-           "\n(an algorithm of a module is available once the module is given with --module).\n";
 }
 
 /******************************************************************************/
@@ -905,7 +894,7 @@ void GOptimizer::checkAdaptionConfigMnemonics_() const {
                 << "An adaption configuration was registered with registerAdaptionConfig() for "
                    "the algorithm \""
                 << mnemonic << "\", which no algorithm has." << '\n'
-                << availableAlgorithms_()
+                << availableAlgorithms()
             );
         }
     }
@@ -1046,6 +1035,54 @@ std::string GOptimizer::getAlgorithmName_() const {
 void GOptimizer::resolveAlgorithmChain_(std::vector<std::string> const &mnemonics) {
     for(const auto &alg_str : mnemonics) {
         algorithms_cnt_.push_back(provider_(alg_str)->provide());
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Makes the chain of -a the chain of the run.
+ *
+ * -a names the whole chain: an algorithm added in code (by mnemonic or as an object), the
+ * mnemonics of setAlgorithmChain() and the default algorithm are dropped, and a log line names
+ * them. Individuals an added algorithm object carried were moved to this object when it was added
+ * and stay.
+ */
+void GOptimizer::takeCommandLineChain_() {
+    const auto as_text = [](GAlgorithmEntry const &e) {
+        return e.settings_file.empty() ? e.mnemonic
+                                       : e.mnemonic + "(" + e.settings_file.string() + ")";
+    };
+    std::vector<std::string> replaced;
+    for(auto const &alg : algorithms_cnt_) {
+        replaced.push_back(alg->getAlgorithmMnemonic());
+    }
+    replaced.insert(
+        replaced.end(),
+        programmatic_algorithm_mnemonics_.begin(),
+        programmatic_algorithm_mnemonics_.end()
+    );
+    if(default_algorithm_) {
+        replaced.push_back("the default algorithm " + default_algorithm_->getAlgorithmMnemonic());
+    }
+    if(not replaced.empty()) {
+        GEM_LOGGER << "-a names the chain of this run ("
+                   << (cl_algorithms_ | std::views::transform(as_text) |
+                       std::views::join_with(std::string(", ")) | std::ranges::to<std::string>())
+                   << "); it replaces the algorithms set in code: "
+                   << (replaced | std::views::join_with(std::string(", ")) |
+                       std::ranges::to<std::string>())
+                   << '\n'
+                   << GEM_LOGGING;
+    }
+
+    algorithms_cnt_.clear();
+    for(auto const &entry : cl_algorithms_) {
+        if(entry.settings_file.empty()) {
+            this->addAlgorithm(entry.mnemonic);
+        }
+        else {
+            this->addAlgorithm(entry.mnemonic, entry.settings_file);
+        }
     }
 }
 

@@ -343,7 +343,7 @@ GEM_USER_MISTAKE(WrongAdaptionGroup wrong_group
 # (GOptimizationAlgorithmsTests); a missing adaption configuration and a missing class_name are no runtime
 # mistakes any more (a default is derived; the class does not compile).
 GEM_USER_MISTAKE(UnknownAlgorithm none
-	"Got invalid algorithm mnemonic \"foo\";The available algorithms are: acor, cgd," -a foo)
+	"the entry \"foo\" names no available algorithm;The available algorithms are: acor, cgd," -a foo)
 GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none
