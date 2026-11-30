@@ -92,8 +92,8 @@ example's build directory, and an installation into the installed example's dire
                              the installation from GMetaOptimizerTuning.json.in); the settings fixed for
                              every run; the knobs (mutation probabilities and their floors, the step
                              widths and their floors, the adaption rates of the step widths
-                             (sigma_sigma, loc_sigma_sigma; step_control is fixed to SELF_ADAPT, so
-                             that they are used as given), n_parents, the amalgamation likelihood;
+                             (sigma_sigma, loc_sigma_sigma, given numbers; step_control is fixed to
+                             SELF_ADAPT, so that no sub-run depends on a stale file), n_parents, the amalgamation likelihood;
                              probabilities, step widths and rates searched in decades); the budget
   GEvolutionaryAlgorithm.json  the meta level: 3 parents, 12 children, comma selection, 12
                              meta-iterations, at most 20 hours, a checkpoint after every meta-iteration

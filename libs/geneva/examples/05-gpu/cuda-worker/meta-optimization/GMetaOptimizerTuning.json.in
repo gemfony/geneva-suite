@@ -36,8 +36,9 @@
     },
     // The floors (min_ad_prob, min_sigma) lie below the starts they bound, so that no candidate is
     // refused by GImageIndividual (ad_prob >= min_ad_prob). The adaption rates of the step widths
-    // (sigma_sigma, loc_sigma_sigma) are searched as given numbers: step_control SELF_ADAPT (fixed
-    // above) uses them as written, where SELF_ADAPT_SCALED would replace them by its computed rate.
+    // (sigma_sigma, loc_sigma_sigma) are searched as given numbers, which both self-adaptive step
+    // controls use as written; step_control is fixed above so that no sub-run depends on the EA's
+    // default or on a stale GEvolutionaryAlgorithm.json (ONE_FIFTH or CSA would not use the rates).
     "knobs": [
         { "file": "GImageIndividual.json", "key": "ad_prob", "type": "double", "scale": "log",
           "lower": 0.0005, "upper": 0.025, "init": 0.003 },

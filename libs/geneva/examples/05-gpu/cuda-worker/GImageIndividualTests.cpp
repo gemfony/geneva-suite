@@ -340,7 +340,7 @@ TEST_CASE(
             // ends a run before it
             CHECK(valueAt(ea, "max_iteration").to_number<std::int64_t>() == schedule.iterations(g));
             CHECK(valueAt(ea, "max_evaluations").to_number<std::int64_t>() == 0);
-            // A sub-run uses the searched rates as given: SELF_ADAPT_SCALED would replace them
+            // Every sub-run has the same step control, whatever its base file says
             CHECK(valueAt(ea, "step_control") == boost::json::value("SELF_ADAPT"));
             for(auto const &[label, value] : ind->knobs()) {
                 auto const colon = label.find(':');
