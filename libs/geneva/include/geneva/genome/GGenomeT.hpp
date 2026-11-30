@@ -139,6 +139,13 @@ public:
             "problem classes of a program: static constexpr std::string_view class_name = "
             "\"MyProblem\"; (a class template: Gem::Common::templateClassName<\"MyProblem\", N>())"
         );
+        static_assert(
+            requires(derived_type &d) { Gem::Common::GReflectiveInterfaceAccess::members(d); },
+            "A class derived from GGenomeT says what it adds to the genome: using genome_only = "
+            "void; if the genome is all its state, or a localMembers_() of its own that lists its "
+            "members (if that function is private, with friend struct "
+            "Gem::Common::GReflectiveInterfaceAccess;)"
+        );
         static_cast<void>(archive_registration_);
     }
 

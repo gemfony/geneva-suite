@@ -251,6 +251,33 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
             [](auto &s) { s.n_starting_points = 0; },
             "starting points"
         );
+        // The EA's population against its parents: the message names the keys and the rule
+        // (it was "Requested size of population is too small :1 5", and only at the start of a run)
+        refused_size(
+            OA::GEvolutionaryAlgorithm{},
+            [](auto &s) {
+                s.default_population_size = 1;
+                s.n_parents = 5;
+                s.sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
+            },
+            "population size 1 (key population.size) is below 2 * n_parents = 10 (key "
+            "population.n_parents), which sorting_method MUCOMMANU_SINGLEEVAL needs"
+        );
+        refused_size(
+            OA::GEvolutionaryAlgorithm{},
+            [](auto &s) {
+                s.default_population_size = 5;
+                s.n_parents = 5;
+                s.sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
+            },
+            "population size 5 (key population.size) is not above n_parents = 5 (key "
+            "population.n_parents), which sorting_method MUPLUSNU_SINGLEEVAL needs"
+        );
+        refused_size(
+            OA::GEvolutionaryAlgorithm{},
+            [](auto &s) { s.n_parents = 0; },
+            "n_parents = 0 (key population.n_parents)"
+        );
     }
 
     SECTION("a derived struct checks its base's part first") {

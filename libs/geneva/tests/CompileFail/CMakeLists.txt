@@ -79,4 +79,4 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutDefaultConstructor
 	EXPECT "static assertion failed[^\n]*a class registered for archives needs a default constructor")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ProblemWithoutMemberList SOURCE ProblemWithoutMemberList.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
-	EXPECT "static assertion failed[^\n]*derived_type must declare its own localMembers_\\(\\)")
+	EXPECT "static assertion failed[^\n]*using genome_only = void; if the genome is all its state")
