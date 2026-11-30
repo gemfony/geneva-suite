@@ -306,6 +306,10 @@ TEST_CASE(
         }
     }
 
+    // The most children a candidate may have, the largest population with the fewest parents,
+    // fit one GPU wave (768 candidates at 300 triangles, README)
+    CHECK(ranges.at("population/size").second - ranges.at("population/n_parents").first <= 768);
+
     for(int candidate = 0; candidate < 10; ++candidate) {
         auto const ind = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
         if(candidate > 0) { // the first one holds the start values
@@ -326,7 +330,13 @@ TEST_CASE(
             CHECK(valueAt(files["GImageGeneral.json"], "log_images") == boost::json::value(false));
             CHECK(valueAt(ea, "cp_interval").to_number<std::int64_t>() == 0);
             CHECK(valueAt(ea, "max_stall_iteration").to_number<std::int64_t>() == 0);
-            CHECK(valueAt(ea, "max_iteration").to_number<std::int64_t>() == schedule.iterations(g));
+            // The budget is in evaluations; max_iteration does not end a run before it, even with
+            // the fewest children a candidate may have
+            auto const evaluations = valueAt(ea, "max_evaluations").to_number<std::int64_t>();
+            CHECK(evaluations == schedule.iterations(g));
+            auto const children = valueAt(ea, "population/size").to_number<std::int64_t>() -
+                                  valueAt(ea, "population/n_parents").to_number<std::int64_t>();
+            CHECK(valueAt(ea, "max_iteration").to_number<std::int64_t>() * children >= evaluations);
             for(auto const &[label, value] : ind->knobs()) {
                 auto const colon = label.find(':');
                 auto const held = valueAt(files[label.substr(0, colon)], label.substr(colon + 1));
@@ -334,12 +344,8 @@ TEST_CASE(
                 REQUIRE(held.is_number());
                 CHECK(std::abs(held.to_number<double>() - value) <= 1e-9 * std::abs(value));
             }
-            // n_children within one GPU wave
-            CHECK(
-                valueAt(ea, "population/size").to_number<std::int64_t>() -
-                    valueAt(ea, "population/n_parents").to_number<std::int64_t>() <=
-                254
-            );
+            // n_children within one GPU wave (768 candidates at 300 triangles, README)
+            CHECK(children <= 768);
             // GImageIndividual accepts the combination (ad_prob within its floor, ...)
             CHECK_NOTHROW(GImageIndividualFactory(config / "GImageIndividual.json").get());
         }
