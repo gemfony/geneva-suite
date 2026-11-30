@@ -33,6 +33,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 #include <vector>
 
@@ -410,6 +411,27 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
             ContainsSubstring("inverted")
         );
         CHECK_NOTHROW(b.addDouble(Genome::Bounds{4., 4.})); // equal: a fixed parameter
+    }
+
+    SECTION("a floating-point range that is not finite, or whose width is not") {
+        // The widest bounds of a user who means "any value": upper - lower overflows, and the
+        // parameters became NaN. The message names the way to say "no bounds".
+        constexpr double max = std::numeric_limits<double>::max();
+        constexpr double inf = std::numeric_limits<double>::infinity();
+        constexpr float nan = std::numeric_limits<float>::quiet_NaN();
+        auto const names_unbounded = ContainsSubstring("Genome::Unbounded{.init_range = {lo, hi}}");
+        CHECK_THROWS_WITH(b.addDoubles(2, Genome::Bounds{-max, max}), names_unbounded);
+        CHECK_THROWS_WITH(b.addDouble(Genome::Bounds{-inf, inf}), names_unbounded);
+        CHECK_THROWS_WITH(b.addDouble(Genome::Bounds{0., inf}), names_unbounded);
+        CHECK_THROWS_WITH(b.addFloats(2, Genome::Bounds{nan, 1.f}), names_unbounded);
+        CHECK_THROWS_WITH(b.addFloat(Genome::Bounds{-1.f, nan}), names_unbounded);
+        CHECK_THROWS_WITH(
+            b.addDouble(Genome::Unbounded{.init_range = {-inf, 0.}}),
+            names_unbounded
+        );
+        CHECK(b.build().layout->d.groups.empty()); // nothing was added
+        CHECK(b.build().layout->f.groups.empty());
+        CHECK_NOTHROW(b.addDouble(Genome::Bounds{-max / 2., max / 2.})); // wide, but finite
     }
 
     SECTION("a start vector of another size") {

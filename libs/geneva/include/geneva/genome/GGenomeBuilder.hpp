@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -523,7 +524,8 @@ private:
      * extending its per-value arrays; every parameter starts at `lower`.
      * @tparam T The type of the parameters (double, float, std::int32_t or bool).
      * @param n The number of parameters; 0 or a negative number throws.
-     * @param lower The lower end of the range; a range with lower > upper throws.
+     * @param lower The lower end of the range; a range with lower > upper throws, and so does a
+     * floating-point range whose ends or width are not finite.
      * @param upper The upper end of the range.
      * @param fold Whether the parameters fold into the range (bounded) or roam freely (unbounded).
      * @return A handle to the new group.
@@ -544,6 +546,18 @@ private:
             upper,
             "] of an add call is inverted (the lower end comes first)"
         );
+        if constexpr(std::floating_point<T>) {
+            Gem::Common::checkThat(
+                std::isfinite(lower) and std::isfinite(upper) and std::isfinite(upper - lower),
+                "GGenomeBuilder: the range [",
+                lower,
+                ", ",
+                upper,
+                "] of an add call is not finite, or its width is not. For parameters that may take "
+                "any value write Genome::Unbounded{.init_range = {lo, hi}}, with a finite range "
+                "{lo, hi} of the random start"
+            );
+        }
         // The channel of T and its start values: the member of each row that has the type asked for
         auto &ch =
             std::get<ChannelLayout<T> &>(std::tie(layout_.d, layout_.f, layout_.i, layout_.b));
