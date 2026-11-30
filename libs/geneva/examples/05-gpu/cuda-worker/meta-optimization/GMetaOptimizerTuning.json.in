@@ -26,6 +26,7 @@
         "GEvolutionaryAlgorithm.json": {
             "cp_interval": 0,
             "max_iteration": 1000000,
+            "n_adaption_threads": 8,
             "max_stall_iteration": 0,
             "touched_termination": { "touched_termination_active": false },
             "report_iteration": 500
@@ -63,8 +64,9 @@
           "lower": 0.0, "upper": 0.5, "init": 0.0 }
     ],
     // GCUDAWorker's evaluations per sub-run: 250000 in the first meta-iteration, 1.4 times more in
-    // each further one, at most 5000000 (provisional). In evaluations, not iterations, because the
+    // each further one, at most 2500000 -- from the calibration (README): a run of the start settings
+    // stops improving after about 2.5 million evaluations. In evaluations, not iterations, because the
     // population size is a knob (README). max_iteration (fixed above) never ends a run first.
     "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_evaluations",
-                "start": 250000, "factor": 1.4, "cap": 5000000 }
+                "start": 250000, "factor": 1.4, "cap": 2500000 }
 }
