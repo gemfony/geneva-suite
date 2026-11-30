@@ -77,16 +77,6 @@ void GNelderMeadSettings::check() const {
 
 /******************************************************************************/
 /**
- * @brief Initialization with the number of simplices
- *
- * @param n_simplices The number of simultaneous simplices
- */
-GNelderMead::GNelderMead(const std::size_t &n_simplices) {
-    settings_.n_simplices = n_simplices;
-}
-
-/******************************************************************************/
-/**
  * @brief Number of population slots used per simplex (vertices + trial slots).
  *
  * @return The block size, i.e. (n_fp_parms_first_ + 1) vertices plus NM_NTRIALS trial slots

@@ -363,8 +363,6 @@ private:
 public:
     /** @brief The default constructor */
     GAntColonyOptimization() = default;
-    /** @brief Initialization with the archive size */
-    explicit GAntColonyOptimization(std::size_t archive_size);
     /** @brief A standard copy constructor */
     GAntColonyOptimization(const GAntColonyOptimization &) = default;
     /** @brief The destructor */

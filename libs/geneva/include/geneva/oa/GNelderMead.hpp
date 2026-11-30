@@ -243,10 +243,6 @@ public:
     /** @brief The default constructor */
     GNelderMead() = default;
     /**
-     * @brief Initialization with the number of simultaneous simplices.
-     */
-    explicit GNelderMead(const std::size_t &n_simplices);
-    /**
      * @brief A standard copy constructor.
      * @param cp Another GNelderMead object whose state is copied
      */

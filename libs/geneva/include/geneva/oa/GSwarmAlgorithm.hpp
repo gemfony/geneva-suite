@@ -238,14 +238,7 @@ private:
 
 public:
     /** @brief The default constructor */
-    GSwarmAlgorithm();
-    /**
-     * @brief Initialization with neighborhood sizes and amount of individuals in each neighborhood.
-     */
-    GSwarmAlgorithm(
-        const std::size_t &n_neighborhoods,
-        const std::size_t &default_n_neighborhood_members
-    );
+    GSwarmAlgorithm() = default;
     /**
      * @brief A standard copy constructor
      */

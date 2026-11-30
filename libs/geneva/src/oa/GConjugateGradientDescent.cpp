@@ -111,24 +111,6 @@ void GConjugateGradientDescentSettings::check() const {
 
 /******************************************************************************/
 /**
- * @brief Initialization with the number of starting points and step parameters
- *
- * @param n_starting_points The number of simultaneous, independent conjugate gradient descents
- * @param finite_step The size of the difference-quotient step (in per mill of the parameter value range)
- * @param step_size The multiplicative factor for the (initial trial) step along the search direction
- */
-GConjugateGradientDescent::GConjugateGradientDescent(
-    const std::size_t &n_starting_points,
-    const double &finite_step,
-    const double &step_size
-) {
-    settings_.n_starting_points = n_starting_points;
-    settings_.finite_step = finite_step;
-    settings_.step_size = step_size;
-}
-
-/******************************************************************************/
-/**
  * @brief Retrieves the most recent convergence error estimate.
  *
  * @return The error estimate produced by the last finalize() pass (its validity flags indicate whether it is usable)
