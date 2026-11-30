@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <random>
@@ -3556,15 +3557,98 @@ TEST_CASE(
 ) {
     Sphere p_test(3);
 
-    CHECK_NOTHROW(p_test.setMaxMode(maxMode::MAXIMIZE));
-    CHECK(p_test.getMaxMode() == maxMode::MAXIMIZE);
-    CHECK_NOTHROW(p_test.setMaxMode(maxMode::MINIMIZE));
-    CHECK(p_test.getMaxMode() == maxMode::MINIMIZE);
+    p_test.settings().max_mode = maxMode::MAXIMIZE;
+    CHECK(p_test.settings().max_mode == maxMode::MAXIMIZE);
+    p_test.settings().max_mode = maxMode::MINIMIZE;
+    CHECK(p_test.settings().max_mode == maxMode::MINIMIZE);
 
     for(std::uint32_t i = 1; i < 10; i++) {
         CHECK_NOTHROW(p_test.setAssignedIteration(i));
         CHECK(p_test.getAssignedIteration() == i);
     }
+}
+
+TEST_CASE(
+    "GGenome: the settings round-trip through their file and the individual's serialization",
+    "[flat][settings]"
+) {
+    GGenomeSettings values;
+    values.eval_policy = evaluationPolicy::USESIGMOID;
+    values.steepness = 2.5;
+    values.barrier = 123.;
+    values.max_mode = maxMode::MAXIMIZE;
+    REQUIRE(not(values == GGenomeSettings{}));
+
+    SECTION("through the configuration file") {
+        namespace fs = std::filesystem;
+        const fs::path base = fs::temp_directory_path() / "geneva_flat_settings_tests";
+        fs::create_directories(base);
+        const fs::path path = base / "GGenomeSettings.json";
+        fs::remove(path);
+        Gem::Common::writeSettings(path, values);
+        CHECK(Gem::Common::readSettings<GGenomeSettings>(path) == values);
+
+        // The individual's own options are the same keys
+        Sphere ind(3);
+        ind.readConfigFile(path);
+        CHECK(ind.settings() == values);
+        fs::remove(path);
+    }
+
+    SECTION("through the serialization of the individual") {
+        Sphere ind(3);
+        ind.setSettings(values);
+        for(const auto mode :
+            {Gem::Common::serializationMode::GEM_BINARY,
+             Gem::Common::serializationMode::GEM_JSON}) {
+            Sphere restored;
+            restored.fromString(ind.toString(mode), mode);
+            CHECK(restored.settings() == values);
+        }
+    }
+}
+
+TEST_CASE(
+    "GGenome: check() and setSettings() and the start of a run refuse settings that do not fit",
+    "[flat][settings]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    Sphere ind(3);
+    const auto refused = [&ind](auto change, const char *what) {
+        GGenomeSettings s = ind.settings();
+        change(s);
+        CHECK_THROWS_WITH(s.check(), ContainsSubstring(what));
+        CHECK_THROWS_WITH(ind.setSettings(s), ContainsSubstring(what));
+        CHECK(ind.settings() == GGenomeSettings{}); // nothing was taken over, nothing corrected
+    };
+    refused([](auto &s) { s.steepness = 0.; }, "steepness");
+    refused([](auto &s) { s.steepness = -1.; }, "steepness");
+    refused([](auto &s) { s.barrier = 0.; }, "barrier");
+    refused([](auto &s) { s.barrier = -5.; }, "barrier");
+
+    // A value written into settings() directly is refused when a run starts
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().max_iteration = 1;
+    for(int i = 0; i < 4; ++i) {
+        ea->push_back(ind.clone());
+    }
+    ea->at(0)->settings().barrier = -1.; // the policy is shared: every individual has it
+    CHECK(ea->at(3)->settings().barrier == -1.);
+    CHECK_THROWS_WITH(ea->optimize(), ContainsSubstring("barrier"));
+}
+
+TEST_CASE("GIndividualFactory: a genome setting that does not fit is refused", "[flat][factory]") {
+    namespace fs = std::filesystem;
+    const fs::path base = fs::temp_directory_path() / "geneva_flat_factory_tests";
+    fs::create_directories(base);
+    const fs::path cfg = base / "FactorySphereBadSteepness.json";
+    {
+        std::ofstream out(cfg);
+        out << R"({ "steepness": { "value": -2.0 } })";
+    }
+    GIndividualFactory<FactorySphere> f(cfg);
+    CHECK_THROWS_WITH(f.get_as<FactorySphere>(), Catch::Matchers::ContainsSubstring("steepness"));
+    fs::remove(cfg);
 }
 
 TEST_CASE("GGenome::modifyForTest changes the genome", "[flat]") {

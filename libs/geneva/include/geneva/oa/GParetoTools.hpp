@@ -66,7 +66,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 inline bool
 paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome::GGenome &b) {
     const std::size_t n_crit = a.getNStoredResults();
-    const maxMode m = a.getMaxMode();
+    const maxMode m = a.settings().max_mode;
 
     bool strictly_better_somewhere = false;
     for(std::size_t c = 0; c < n_crit; ++c) {

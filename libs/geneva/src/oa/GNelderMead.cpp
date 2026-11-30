@@ -172,7 +172,7 @@ std::tuple<double, double> GNelderMead::cycleLogic_() {
     std::tuple<double, double> fitness_candidate =
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
-    const auto m = this->at(0)->getMaxMode();
+    const auto m = this->at(0)->settings().max_mode;
     for(std::size_t s = 0; s < settings_.n_simplices; s++) {
         for(std::size_t v = 0; v <= n_fp_parms_first_; v++) {
             auto &ind = this->at(vertexPos(s, v));

@@ -431,7 +431,7 @@ void GStandardPSO2011::updatePositions() {
  * class's best-extraction (slot 0) picks it up.
  */
 std::tuple<double, double> GStandardPSO2011::updateBests() {
-    const auto m = this->at(0)->getMaxMode();
+    const auto m = this->at(0)->settings().max_mode;
 
     global_best_improved_ = false;
 

@@ -462,6 +462,7 @@ GFunctionIndividual::buildConfigured(const Config &c, std::filesystem::path cons
     );                                 // bind the genome-shaping keys (no unknown-key noise)
     ind->addConfigurationOptions(gpb); // bind the base GGenome options to this individual
     gpb.parseConfigFile(config_file);
+    ind->settings().check();
 
     ind->setGenome(buildGenome(c));
     applyConfig(*ind, c);

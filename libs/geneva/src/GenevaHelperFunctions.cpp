@@ -60,7 +60,7 @@ double minOnly_transformed_fitness(
     const std::size_t id // NOLINT(misc-unused-parameters)
 ) {
     const double f = item.transformed_fitness(id); // NOLINT(cppcoreguidelines-init-variables)
-    const maxMode m = item.getMaxMode();           // NOLINT(cppcoreguidelines-init-variables)
+    const maxMode m = item.settings().max_mode;    // NOLINT(cppcoreguidelines-init-variables)
 
     if(maxMode::MINIMIZE == m) {
         return f;
@@ -92,11 +92,11 @@ bool isBetter(
     const std::shared_ptr<Genome::GGenome> &y_ptr
 ) {
     Gem::Common::checkThat(
-        x_ptr->getMaxMode() == y_ptr->getMaxMode(),
+        x_ptr->settings().max_mode == y_ptr->settings().max_mode,
         "Got different maxMode-settings: ",
-        x_ptr->getMaxMode(),
+        x_ptr->settings().max_mode,
         " / ",
-        y_ptr->getMaxMode()
+        y_ptr->settings().max_mode
     );
 
     // We assume that both items have the same maxMode and simply compare the "minOnly-Fitness"

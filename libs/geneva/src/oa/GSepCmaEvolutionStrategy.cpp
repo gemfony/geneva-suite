@@ -393,7 +393,7 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
     std::vector<std::size_t> idx(sz);
     std::ranges::iota(idx, 0);
 
-    const bool maximize = (this->at(0)->getMaxMode() == maxMode::MAXIMIZE);
+    const bool maximize = (this->at(0)->settings().max_mode == maxMode::MAXIMIZE);
     std::ranges::stable_sort(idx, [this, maximize](std::size_t a, std::size_t b) -> bool {
         double const fa = this->at(a)->transformed_fitness();
         double const fb = this->at(b)->transformed_fitness();

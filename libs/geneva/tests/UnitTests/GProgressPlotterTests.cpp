@@ -437,7 +437,7 @@ TEST_CASE(
     p->settings().max_iteration = 2;
     p->settings().report_iteration = 1;
     Sphere3 src;
-    src.setEvaluationPolicy(Gem::Geneva::evaluationPolicy::USESIGMOID);
+    src.settings().eval_policy = Gem::Geneva::evaluationPolicy::USESIGMOID;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
     p->registerPluggableOM(raw);

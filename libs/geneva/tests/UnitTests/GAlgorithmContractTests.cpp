@@ -71,7 +71,7 @@ public:
         Genome::GGenomeBuilder builder;
         builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
         this->setGenome(builder.build());
-        this->setMaxMode(mode);
+        this->settings().max_mode = mode;
     }
     ContractBowl(const ContractBowl &) = default;
 

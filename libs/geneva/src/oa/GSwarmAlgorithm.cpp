@@ -272,8 +272,9 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
         "ind_ptr is unprocessed or has errors"
     );
 
-    const auto m =
-        this->at(0)->getMaxMode(); // We assume that the maxMode is the same for all individuals
+    // We assume that the maxMode is the same for all individuals
+    const auto m = this->at(0)->settings().max_mode;
+
     // Update personal best only when the current position is better than the stored best. By design
     // this swarm is single-objective: it compares on transformed_fitness(0) (the master criterion).
     // init() warns once if the individuals expose multiple criteria; the others are not considered here.
@@ -884,8 +885,8 @@ void GSwarmAlgorithm::evaluatePopulation_() {
  * @return A tuple holding the best raw and transformed fitness values found
  */
 std::tuple<double, double> GSwarmAlgorithm::findBests() {
-    auto const mode =
-        this->at(0)->getMaxMode(); // We assume that the maxMode is the same for all individuals
+    // We assume that the maxMode is the same for all individuals
+    auto const mode = this->at(0)->settings().max_mode;
 
     GEM_DEBUG_CHECK(
         std::ranges::none_of(

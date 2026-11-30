@@ -88,7 +88,7 @@ std::tuple<double, double> GRandomSearch::cycleLogic_() {
     // Report this iteration's best; the base class tracks the best-ever across iterations.
     std::tuple<double, double> best_fitness =
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-    const maxMode m = this->at(0)->getMaxMode(); // uniform across the population
+    const maxMode m = this->at(0)->settings().max_mode; // uniform across the population
     for(auto it = this->begin(); it != this->end(); ++it) {
         const std::tuple<double, double> new_eval = (*it)->getFitnessTuple();
         if(isBetter(

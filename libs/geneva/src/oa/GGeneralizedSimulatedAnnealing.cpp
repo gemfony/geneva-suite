@@ -478,8 +478,8 @@ std::tuple<double, double> GGeneralizedSimulatedAnnealing::cycleLogic_() {
     evaluatePopulation_();
 
     // Report the best (raw, transformed) fitness among all evaluated individuals this
-    // iteration, using the standard EA/ES ranking helpers (isBetter / getMaxMode).
-    const auto m = this->at(0)->getMaxMode();
+    // iteration, using the standard EA/ES ranking helpers (isBetter / settings().max_mode).
+    const auto m = this->at(0)->settings().max_mode;
 
     std::tuple<double, double> best_fitness = std::make_tuple(
         this->at(0)->getWorstCase(),

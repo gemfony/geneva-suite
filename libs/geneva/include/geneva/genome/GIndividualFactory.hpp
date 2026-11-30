@@ -293,6 +293,9 @@ protected:
         }
         fg->setGenome(genome);
 
+        // The genome's settings just read (eval_policy, steepness, ...) are refused if they do not fit
+        fg->settings().check();
+
         // Optional per-object configuration hook: lets a derived_type individual apply its own non-genome
         // settings parsed into config_ (e.g. a transfer function) beyond building the genome. It is the
         // symmetric companion to buildAdaptionConfig(): an individual without the hook is simply left unconfigured.

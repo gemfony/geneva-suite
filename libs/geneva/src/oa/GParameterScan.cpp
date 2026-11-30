@@ -301,8 +301,8 @@ std::tuple<double, double> GParameterScan::cycleLogic_() {
     // Retrieve information about the best fitness found and disallow re-evaluation
     GParameterScan::iterator it;
     std::tuple<double, double> new_eval = std::make_tuple(0., 0.);
-    const auto m =
-        this->at(0)->getMaxMode(); // We assume that the maxMode is the same for all individuals
+    // We assume that the maxMode is the same for all individuals
+    const auto m = this->at(0)->settings().max_mode;
     for(it = this->begin(); it != this->end(); ++it) {
         checkThat((*it)->is_processed(), "individual ", it - this->begin(), " is not processed");
 

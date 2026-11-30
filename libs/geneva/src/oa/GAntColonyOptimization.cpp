@@ -451,8 +451,8 @@ std::tuple<double, double> GAntColonyOptimization::cycleLogic_() {
     }
 
     // Report the best (raw, transformed) fitness among the individuals actually evaluated this iteration,
-    // using the standard EA/ES ranking helpers (isBetter / getMaxMode).
-    const auto m = this->at(0)->getMaxMode();
+    // using the standard EA/ES ranking helpers (isBetter / settings().max_mode).
+    const auto m = this->at(0)->settings().max_mode;
 
     std::tuple<double, double> best_fitness =
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());

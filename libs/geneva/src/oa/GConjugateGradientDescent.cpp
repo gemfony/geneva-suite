@@ -180,7 +180,7 @@ std::tuple<double, double> GConjugateGradientDescent::cycleLogic_() {
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
     GConjugateGradientDescent::iterator it;
-    const auto m = this->at(0)->getMaxMode(); // All individuals share the same max mode
+    const auto m = this->at(0)->settings().max_mode; // All individuals share the same max mode
     for(it = this->begin(); it != this->begin() + this->settings().n_starting_points; ++it) {
         std::get<G_RAW_FITNESS>(fitness_candidate) = (*it)->raw_fitness(0);
         std::get<G_TRANSFORMED_FITNESS>(fitness_candidate) = (*it)->transformed_fitness(0);

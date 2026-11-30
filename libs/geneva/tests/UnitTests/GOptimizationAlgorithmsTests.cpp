@@ -761,8 +761,8 @@ TEST_CASE(
         pop->push_back(proto.clone());
     }
     REQUIRE(pop->size() == 4);
-    pop->at(0)->setMaxMode(Gem::Geneva::maxMode::MAXIMIZE);
-    pop->at(0)->setSteepness(2.5);
+    pop->at(0)->settings().max_mode = Gem::Geneva::maxMode::MAXIMIZE;
+    pop->at(0)->settings().steepness = 2.5;
     for(auto const &ind : *pop) {
         REQUIRE(ind->getPolicy() == pop->at(0)->getPolicy()); // shared before the checkpoint
     }
@@ -778,14 +778,18 @@ TEST_CASE(
     REQUIRE(resumed->size() == pop->size());
     auto const shared = resumed->at(0)->getPolicy();
     for(auto const &ind : *resumed) {
-        CHECK(ind->getPolicy() == shared);                          // one object again
-        CHECK(ind->getMaxMode() == Gem::Geneva::maxMode::MAXIMIZE); // the saved settings survived
-        CHECK(ind->getSteepness() == 2.5);
+        CHECK(ind->getPolicy() == shared); // one object again
+        CHECK(
+            ind->settings().max_mode == Gem::Geneva::maxMode::MAXIMIZE
+        ); // the saved settings survived
+        CHECK(ind->settings().steepness == 2.5);
     }
 
-    resumed->at(3)->setMaxMode(Gem::Geneva::maxMode::MINIMIZE);
+    resumed->at(3)->settings().max_mode = Gem::Geneva::maxMode::MINIMIZE;
     for(auto const &ind : *resumed) {
-        CHECK(ind->getMaxMode() == Gem::Geneva::maxMode::MINIMIZE); // a setter on one reaches all
+        CHECK(
+            ind->settings().max_mode == Gem::Geneva::maxMode::MINIMIZE
+        ); // a change on one reaches all
     }
 }
 

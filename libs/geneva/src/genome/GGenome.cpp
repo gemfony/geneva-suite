@@ -363,7 +363,7 @@ boost::json::object GGenome::toJSON() const {
     emit(b_data, "bool");
     body["vars"] = std::move(vars);
 
-    body["transformationPolicy"] = Gem::Common::enumName(this->getEvaluationPolicy());
+    body["transformationPolicy"] = Gem::Common::enumName(this->settings().eval_policy);
 
     body["n_results"] = this->getNStoredResults();
     Json::array results;
@@ -670,7 +670,7 @@ void GGenome::runEvaluation_(
 ) {
     // Find out whether this is a valid solution (must be called first, to fill validity_level_).
     if(this->fulfillsConstraints(validity_level_) ||
-       evaluationPolicy::USESIMPLEEVALUATION == this->getEvaluationPolicy()) {
+       evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
         this->finalizeFeasibleEvaluation_(res_vec, evaluation);
     }
     else {
@@ -705,7 +705,7 @@ void GGenome::finalizeFeasibleEvaluation_(
     }
 
     for(std::size_t i = 0; i < this->getNStoredResults(); i++) {
-        if(evaluationPolicy::USESIGMOID == this->getEvaluationPolicy()) {
+        if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
             this->modifyStoredResult(i).setTransformedFitnessWith([this](const double raw_value) {
                 return policy_->sigmoidTransform(raw_value);
             });
@@ -732,7 +732,7 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
     );
 
     if(this->fulfillsConstraints(validity_level_) ||
-       evaluationPolicy::USESIMPLEEVALUATION == this->getEvaluationPolicy()) {
+       evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
         std::vector<individual_processing_result> processing_results(
             f_cnt.size(),
             individual_processing_result()
@@ -741,7 +741,7 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
         for(auto &&[p, f] : std::views::zip(processing_results, f_cnt)) {
             p.reset(f);
 
-            if(evaluationPolicy::USESIGMOID == this->getEvaluationPolicy()) {
+            if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
                 p.setTransformedFitnessWith([this](const double raw_value) {
                     return policy_->sigmoidTransform(raw_value);
                 });
@@ -765,13 +765,13 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
  * from the validity level (USESIGMOID). Shared by runEvaluation_() and setFitness_().
  */
 void GGenome::applyInvalidityPolicy_() {
-    if(evaluationPolicy::USEWORSTCASEFORINVALID == this->getEvaluationPolicy()) {
+    if(evaluationPolicy::USEWORSTCASEFORINVALID == this->settings().eval_policy) {
         this->setAllFitnessTo(this->getWorstCase());
     }
-    else if(evaluationPolicy::USESIGMOID == this->getEvaluationPolicy()) {
+    else if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
         double uniform_fitness_value = 0.;
-        const double barrier = this->getBarrier();
-        if(maxMode::MAXIMIZE == this->getMaxMode()) {
+        const double barrier = this->settings().barrier;
+        if(maxMode::MAXIMIZE == this->settings().max_mode) {
             uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
                                       ? this->getWorstCase()
                                       : -validity_level_ * barrier;
@@ -829,7 +829,7 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) {
         "Trying to compare fitness values of an unprocessed individual"
     );
 
-    if(maxMode::MAXIMIZE == this->getMaxMode()) {
+    if(maxMode::MAXIMIZE == this->settings().max_mode) {
         for(std::size_t i = 0; i < boundaries.size(); i++) {
             if(this->raw_fitness(i) < boundaries.at(i)) {
                 return false;
@@ -974,55 +974,16 @@ double GGenome::weighedSquaredSumCombiner(std::vector<double> const &weights) co
 
 /******************************************************************************/
 /**
- * @brief Adds local configuration options (eval policy, sigmoid, max mode, adaption limits).
+ * @brief Adds local configuration options: the settings (GGenomeSettings).
  * @param gpb The parser builder the configuration options are registered with
  */
 void GGenome::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
     // Call our CRTP base class's function (the category root has no parent above it).
     Gem::Common::GCommonInterfaceT<GGenome>::addConfigurationOptions_(gpb);
 
-    gpb.registerFileParameter<evaluationPolicy>(
-        "eval_policy",
-        Gem::Geneva::evaluationPolicy::USESIMPLEEVALUATION,
-        [this](const evaluationPolicy ep) { this->setEvaluationPolicy(ep); }
-    ) << "Specifies which strategy should be used to calculate the evaluation:"
-      << '\n'
-      << "USESIMPLEEVALUATION: Always call the evaluation function, even for invalid "
-         "solutions"
-      << '\n'
-      << "USEWORSTCASEFORINVALID: Assign the worst possible value to our fitness and "
-         "evaluate only valid solutions"
-      << '\n'
-      << "USESIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to "
-         "invalid solutions, apply a sigmoid function to valid evaluations"
-      << '\n';
-
-    gpb.registerFileParameter<double>(
-        "steepness",
-        Gem::Geneva::FITNESSSIGMOIDSTEEPNESS,
-        [this](const double ss) { this->setSteepness(ss); }
-    ) << "When using a sigmoid function to transform the individual's fitness,"
-      << '\n'
-      << "this parameter influences the steepness of the function at the center of the sigmoid."
-      << '\n'
-      << "The parameter must have a value > 0.";
-
-    gpb.registerFileParameter<double>(
-        "barrier",
-        Gem::Geneva::WORSTALLOWEDVALIDFITNESS,
-        [this](const double barrier) { this->setBarrier(barrier); }
-    ) << "When using a sigmoid function to transform the individual's fitness,"
-      << '\n'
-      << "this parameter sets the upper/lower boundary of the sigmoid." << '\n'
-      << "The parameter must have a value > 0.;";
-
-    gpb.registerFileParameter<maxMode>(
-        "maxmode",
-        maxMode::MINIMIZE,
-        [this](const maxMode mm) { this->setMaxMode(mm); }
-    ) << "Specifies whether the individual should be maximized (MAXIMIZE) or minimized (MINIMIZE)"
-      << '\n'
-      << "Note that minimization is the by far most common option.";
+    // The settings live in the shared problem policy; they are checked after the parse by the
+    // factory and when a run starts
+    Gem::Common::registerFileSettings(gpb, this->settings());
 }
 
 /******************************************************************************/

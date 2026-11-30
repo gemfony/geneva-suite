@@ -498,6 +498,11 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // This function will also check that individuals have indeed been registered
     adjustPopulation_();
 
+    // The individuals' settings, too, may have been changed through settings() since they were read
+    for(auto const &ind : *this) {
+        ind->settings().check();
+    }
+
     // A checkpoint holds the individuals, so their classes must be registered for archives. Say so
     // now (tagOf() names the missing line), not after the first iteration at the first checkpoint.
     if(this->settings().cp_interval != 0) {
@@ -1418,7 +1423,8 @@ void GOptimizationAlgorithmBase::markIndividualPositions() {
  * @param best_eval The best raw and transformed fitness tuple found in the current iteration; the transformed value is compared against the best known so far
  */
 void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, double> &best_eval) {
-    const auto m = this->at(0)->getMaxMode(); // We assume the same maxMode for all individuals
+    // We assume the same maxMode for all individuals
+    const auto m = this->at(0)->settings().max_mode;
     if(isBetter(
            std::get<G_TRANSFORMED_FITNESS>(best_eval),
            std::get<G_TRANSFORMED_FITNESS>(best_known_primary_fitness_),
@@ -1474,7 +1480,8 @@ bool GOptimizationAlgorithmBase::minTimePassed() const {
  * @return A boolean indicating whether the quality is above or below a given threshold
  */
 bool GOptimizationAlgorithmBase::qualityHalt() const {
-    const auto m = this->at(0)->getMaxMode(); // We assume the same maxMode for all individuals
+    // We assume the same maxMode for all individuals
+    const auto m = this->at(0)->settings().max_mode;
     if(isBetter(
            std::get<G_RAW_FITNESS>(
                best_known_primary_fitness_

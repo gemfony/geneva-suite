@@ -582,7 +582,7 @@ TEST_CASE(
     auto make_original = []() {
         Individuals::GTestIndividual1 ind;
         ind.setAssignedIteration(7);
-        ind.setMaxMode(maxMode::MAXIMIZE);
+        ind.settings().max_mode = maxMode::MAXIMIZE;
         return ind;
     };
 
@@ -594,7 +594,7 @@ TEST_CASE(
         REQUIRE_NOTHROW(restored.load(original));
 
         CHECK(restored.getAssignedIteration() == 7);
-        CHECK(restored.getMaxMode() == maxMode::MAXIMIZE);
+        CHECK(restored.settings().max_mode == maxMode::MAXIMIZE);
 
         GEqualityPrinter const gep(
             "GGenome-load-roundtrip",
@@ -612,7 +612,7 @@ TEST_CASE(
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
 
         CHECK(restored.getAssignedIteration() == 7);
-        CHECK(restored.getMaxMode() == maxMode::MAXIMIZE);
+        CHECK(restored.settings().max_mode == maxMode::MAXIMIZE);
 
         GEqualityPrinter const gep("GGenome-roundtrip", pow(10, -7), Gem::Common::CE_WITH_MESSAGES);
         CHECK(gep.isSimilar(restored, original));

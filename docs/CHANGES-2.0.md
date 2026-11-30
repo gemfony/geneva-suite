@@ -211,6 +211,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`--<mnemonic>MaxIterations`, `MaxStallIterations`, `MaxSeconds`, `MaxEvaluations`) are
   `GOACommandLineSettings` (`commandLineSettings()`), set only when given; -1 is no longer "not
   given" and is refused, as is any negative number for an unsigned option of a command line.
+- **An individual's own settings are a struct too** (a breaking change): `GGenomeSettings`
+  (`eval_policy`, `steepness`, `barrier`, `maxmode`; members `eval_policy`, `steepness`, `barrier`,
+  `max_mode`) lives in the problem policy a population shares; `ind.settings().max_mode =
+  maxMode::MAXIMIZE;` sets a value, `ind.setSettings(s)` checks a whole struct.
+  `setMaxMode()`/`getMaxMode()`, `setEvaluationPolicy()`, `setSteepness()`, `setBarrier()` and their
+  getters are gone. `check()` refuses a steepness or barrier that is not positive, after the factory
+  read the file and at the start of every run.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
   evaluation live in a run directory of its own (next entry on the external evaluator) instead of
