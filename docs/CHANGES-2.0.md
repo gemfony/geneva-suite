@@ -198,7 +198,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
   evaluation live in a run directory of its own (next entry on the external evaluator) instead of
   files named by the individual's address, so clients that share a working directory no longer
-  write to the same files.
+  write to the same files. A variable of the setup document has the type `"double"`, as in the
+  parameter document; the old word `"GConstrainedDoubleObject"` is refused with that hint.
 - A generated **configuration reference** lives in `docs/config-reference/`. Programs can
   materialize/refresh their config files with `--update-configs` (programs without Geneva's
   launcher honor it too: `Gem::Common::finishConfigEmission()` logs the end of the pass and the

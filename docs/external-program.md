@@ -66,9 +66,9 @@ that starts further programs passes the signal on to them or replaces itself wit
     "nVars": 2,
     "n_results": 1,
     "vars": [
-      { "name": "x0", "type": "GConstrainedDoubleObject", "values": [1.0],
+      { "name": "x0", "type": "double", "values": [1.0],
         "lowerBoundary": -5.0, "upperBoundary": 5.0, "initRandom": true },
-      { "name": "x1", "type": "GConstrainedDoubleObject", "values": [1.0],
+      { "name": "x1", "type": "double", "values": [1.0],
         "lowerBoundary": -5.0, "upperBoundary": 5.0, "initRandom": true }
     ]
   } ]
@@ -79,7 +79,7 @@ that starts further programs passes the signal on to them or replaces itself wit
 - `nVars` is the number of entries of `vars`; a setup whose two differ is refused.
 - `n_results` is the number of results every evaluation returns (more than one: several criteria).
 - Each variable is a floating-point parameter between `lowerBoundary` and `upperBoundary`, starting at
-  `values[0]`. `"GConstrainedDoubleObject"` is the current name of that type and the only one accepted. A
+  `values[0]`. Its `type` is `"double"`, the only type, as in the parameter document. A
   variable whose two bounds are equal is kept at its start value.
 - `initRandom` (optional): the variables start at random values within their bounds. All variables
   start alike; without the key, `init_values` decides (`random`). `name` is not read.

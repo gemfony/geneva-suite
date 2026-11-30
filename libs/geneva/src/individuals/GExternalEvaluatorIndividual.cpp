@@ -699,7 +699,7 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
         for(Json::value const &var : var_set_node) {
             Json::object const &var_subtree = var.as_object();
             const auto var_type = Json::value_to<std::string>(var_subtree.at("type"));
-            if("GConstrainedDoubleObject" == var_type) {
+            if("double" == var_type) {
                 const auto min_var = var_subtree.at("lowerBoundary").to_number<double>();
                 const auto max_var = var_subtree.at("upperBoundary").to_number<double>();
                 const auto init_value =
@@ -721,8 +721,9 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
             else {
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
-                    << var_type << " provided as type name." << '\n'
-                    << "Currently only GConstrainedDoubleObject is supported." << '\n'
+                    << "The setup document names the type \"" << var_type << "\" for a variable."
+                    << '\n'
+                    << "The only type is a floating-point parameter: write \"double\"." << '\n'
                 );
             }
         }
