@@ -223,25 +223,29 @@ public:
 
     /**
      * @brief Registers the entry as a parameter of the configuration file, bound to its member of
-     * @p settings, whose current value is the default (see registerFileSettings())
+     * @p settings; the default is the member of @p defaults (see registerFileSettings())
      * @tparam target_type The struct (struct_type or one derived from it)
      * @param gpb The parser
      * @param settings The struct
+     * @param defaults The struct whose member is the default (@p settings itself, or a fresh one)
      */
     template <typename target_type>
-    void registerFile(GParserBuilder &gpb, target_type &settings) const {
+    void
+    registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
         auto &member = settings.*member_;
+        const auto &def_val = defaults.*member_;
         if constexpr(Detail::is_optional_v<value_type>) {
             // A std::optional member is a command-line option only (written when it is given); a
             // file entry always has a value, so the file has no entry for it
             (void)gpb;
             (void)member;
+            (void)def_val;
         }
         else if constexpr(Detail::is_vector_v<value_type>) {
             gpb.registerFileParameter<typename value_type::value_type>(
                 key_,
                 member,
-                member,
+                def_val,
                 essential_,
                 comment_
             );
@@ -249,10 +253,10 @@ public:
         else if constexpr(Detail::is_array_v<value_type>) {
             gpb.registerFileParameter<
                 typename value_type::value_type,
-                std::tuple_size_v<value_type>>(key_, member, member, essential_, comment_);
+                std::tuple_size_v<value_type>>(key_, member, def_val, essential_, comment_);
         }
         else {
-            gpb.registerFileParameter<value_type>(key_, member, member, essential_, comment_);
+            gpb.registerFileParameter<value_type>(key_, member, def_val, essential_, comment_);
         }
     }
 
@@ -417,16 +421,18 @@ public:
     }
 
     /** @brief Registers both members as one combined parameter of the file
-     *  @param gpb The parser @param settings The struct */
+     *  @param gpb The parser @param settings The struct @param defaults The struct whose members
+     *  are the defaults */
     template <typename target_type>
-    void registerFile(GParserBuilder &gpb, target_type &settings) const {
+    void
+    registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
         using value1_type = typename first_type::member_type;
         using value2_type = typename second_type::member_type;
         gpb.registerFileParameter<value1_type, value2_type>(
             first_.key(),
             second_.key(),
-            settings.*first_.member(),
-            settings.*second_.member(),
+            defaults.*first_.member(),
+            defaults.*second_.member(),
             [&settings,
              m1 = first_.member(),
              m2 = second_.member()](value1_type v1, value2_type v2) {
@@ -513,8 +519,8 @@ public:
             Entry{
                 .key = entry.key(),
                 .file =
-                    [entry](GParserBuilder &gpb, struct_type &s) {
-                        entry.registerFile(gpb, s); // nothing for a std::optional member
+                    [entry](GParserBuilder &gpb, struct_type &s, const struct_type &defaults) {
+                        entry.registerFile(gpb, s, defaults); // nothing for a std::optional member
                     },
                 .command_line =
                     [entry](GParserBuilder &gpb, struct_type &s, const std::string &prefix) {
@@ -550,10 +556,13 @@ public:
             Entry{
                 .key = key,
                 .file =
-                    [key, comment, get, set](GParserBuilder &gpb, struct_type &s) {
+                    [key,
+                     comment,
+                     get,
+                     set](GParserBuilder &gpb, struct_type &s, const struct_type &defaults) {
                         gpb.registerFileParameter<value_type>(
                             key,
-                            get(s),
+                            get(defaults),
                             [&s, set](value_type v) { set(s, std::move(v)); },
                             VAR_IS_ESSENTIAL,
                             comment
@@ -605,7 +614,7 @@ private:
     struct Entry {
         std::string key; ///< The key (the group key of a pair)
         /// Registers the file parameter
-        std::function<void(GParserBuilder &, struct_type &)> file;
+        std::function<void(GParserBuilder &, struct_type &, const struct_type &)> file;
         /// Registers the command-line option
         std::function<void(GParserBuilder &, struct_type &, const std::string &)> command_line;
         /// Copies the value if it was given
@@ -614,8 +623,8 @@ private:
             given;
 
         /** @brief See GSettingT::registerFile() @param gpb The parser @param s The struct */
-        void registerFile(GParserBuilder &gpb, struct_type &s) const {
-            file(gpb, s);
+        void registerFile(GParserBuilder &gpb, struct_type &s, const struct_type &defaults) const {
+            file(gpb, s, defaults);
         }
         /** @brief See GSettingT::registerCL() @param gpb The parser @param s The struct
          *  @param prefix Put before the key */
@@ -684,28 +693,55 @@ void checkSettings(const settings_type &settings) {
 /******************************************************************************/
 /**
  * @brief Registers every entry of @p description as a parameter of the configuration file, bound
- * to its member of @p settings. The member's value at this call is the entry's default.
+ * to its member of @p settings, whose default is the member of @p defaults. A key the file leaves
+ * out takes that default, so @p settings ends up with no value of an earlier read.
  *
  * @param gpb The parser the parameters are registered on
  * @param settings The struct the values are read into; it must outlive the parse
- * @param description The description (the struct's settings() by default, or a GSettingsListT)
+ * @param description The description (the struct's settings(), or a GSettingsListT)
+ * @param defaults The values written as the defaults (a fresh struct, for a struct that is read
+ *        more than once); the values are copied at this call
  */
+template <typename settings_type, SettingsDescription description_type>
+void registerFileSettings(
+    GParserBuilder &gpb,
+    settings_type &settings,
+    const description_type &description,
+    const settings_type &defaults
+) {
+    Detail::forEachSetting(description, [&gpb, &settings, &defaults](const auto &entry) {
+        entry.registerFile(gpb, settings, defaults);
+    });
+}
+
+/** @brief See registerFileSettings(); the defaults are the members' values at this call
+ *  @param gpb The parser @param settings The struct @param description The description */
 template <typename settings_type, SettingsDescription description_type>
 void registerFileSettings(
     GParserBuilder &gpb,
     settings_type &settings,
     const description_type &description
 ) {
-    Detail::forEachSetting(description, [&gpb, &settings](const auto &entry) {
-        entry.registerFile(gpb, settings);
-    });
+    const settings_type defaults = settings;
+    registerFileSettings(gpb, settings, description, defaults);
 }
 
-/** @brief See registerFileSettings(); the description is the struct's settings()
- *  @param gpb The parser @param settings The struct */
+/** @brief See registerFileSettings(); the description is the struct's settings(), the defaults
+ *  are the members' values at this call @param gpb The parser @param settings The struct */
 template <DescribedSettings settings_type>
 void registerFileSettings(GParserBuilder &gpb, settings_type &settings) {
     registerFileSettings(gpb, settings, settings_type::settings());
+}
+
+/** @brief See registerFileSettings(); the description is the struct's settings()
+ *  @param gpb The parser @param settings The struct @param defaults The defaults */
+template <DescribedSettings settings_type>
+void registerFileSettings(
+    GParserBuilder &gpb,
+    settings_type &settings,
+    const settings_type &defaults
+) {
+    registerFileSettings(gpb, settings, settings_type::settings(), defaults);
 }
 
 /******************************************************************************/
@@ -866,7 +902,11 @@ void writeSettings(
  */
 template <typename archive_type, DescribedSettings settings_type>
 void serializeSettings(archive_type &ar, settings_type &settings) {
-    Detail::forEachSetting(settings_type::settings(), [&ar, &settings](const auto &entry) {
+    // The description is built once per struct type (keys and comments are strings): a struct that
+    // travels with every work item must not allocate them on every send. The initialization of a
+    // function-local static is thread-safe, and the description is not changed after it.
+    static const auto description = settings_type::settings();
+    Detail::forEachSetting(description, [&ar, &settings](const auto &entry) {
         entry.serialize(ar, settings);
     });
 }

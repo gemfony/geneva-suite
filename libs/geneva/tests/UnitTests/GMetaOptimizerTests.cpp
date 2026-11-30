@@ -693,3 +693,37 @@ TEST_CASE(
     CHECK(Gem::Common::stopRequested());
     CHECK(go.empty());
 }
+
+/******************************************************************************/
+// A re-keyed meta factory registers the knobs' defaults from the manifest, not the values of the
+// file it read before
+TEST_CASE(
+    "Meta-optimizer: a re-keyed factory takes the knobs' defaults from the manifest",
+    "[geneva][meta]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-rekey");
+    auto umbrella = inProcessUmbrella(dir.path(), R"({ "max_iteration": { "value": 1 } })");
+    REQUIRE(umbrella);
+    // inProcessUmbrella() read init_n_children 5; a factory re-keyed to an absent file writes it
+    // with the manifest's start value
+    double manifest_children = -1.;
+    for(const auto &knob : OptimizationAlgorithms::GEvolutionaryAlgorithm::tunableManifest()) {
+        if(knob.configKey() == "n_children") {
+            manifest_children = knob.init;
+        }
+    }
+    REQUIRE(manifest_children != 5.);
+    auto sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
+        dir.path() / "GFunctionIndividual.json"
+    );
+    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
+        dir.path() / "GMetaOptimizerIndividual.json"
+    );
+    factory.registerIndividualFactory(sub_factory);
+    (void)factory.get_as<meta_type>();
+    const auto fresh = dir.path() / "GMetaOptimizerIndividual-fresh.json";
+    factory.setConfigFile(fresh.string());
+    (void)factory.get_as<meta_type>();
+    const auto doc = Gem::Common::parseJsonFile(fresh);
+    CHECK(doc.at("init_n_children").at("default").to_number<double>() == manifest_children);
+}

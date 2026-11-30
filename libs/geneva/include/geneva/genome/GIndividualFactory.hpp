@@ -94,7 +94,7 @@ concept HasApplyConfigHook =
  *  - a nested @c Config type (a plain, copyable struct holding the configurable values, e.g. par_dim,
  *    bounds, sigma) that describes its keys: @c static @c auto @c settings(), a tuple of
  *    Gem::Common::setting() entries (common/GSettings.hpp; registered once per produced object on a
- *    fresh parser, the Config's current values as the defaults), and optionally a
+ *    fresh parser and a fresh Config, whose initializers are the defaults), and optionally a
  *    @c void @c check() @c const that refuses values that do not fit (run after every read);
  *  - @c static GenomeData buildGenome(const Config&) -- builds the value arrays + the shared, immutable
  *    GGenomeLayout from the parsed config (typically via a GGenomeBuilder).
@@ -247,7 +247,9 @@ protected:
      * @param gpb The parser builder the config-file options are registered on
      */
     void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
-        Gem::Common::registerFileSettings(gpb, config_);
+        // The defaults are a fresh Config's, never the values of a file read before (a re-keyed
+        // factory, a copy, a refused file): what the file leaves out takes the Config's default
+        Gem::Common::registerFileSettings(gpb, config_, typename derived_type::Config{});
     }
 
     /***************************************************************************/

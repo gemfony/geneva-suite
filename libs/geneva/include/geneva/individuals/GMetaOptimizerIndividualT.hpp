@@ -1029,12 +1029,10 @@ protected:
      * @param gpb The GParserBuilder object to which configuration options should be added
      */
     void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
-        // The start value and the search range of every knob the evolutionary algorithm publishes
-        Gem::Common::registerFileSettings(
-            gpb,
-            knobs_,
-            tunableSettings(OA::GEvolutionaryAlgorithm::tunableManifest())
-        );
+        // The start value and the search range of every knob the evolutionary algorithm publishes;
+        // the defaults are the manifest's, never the values of a file read before
+        const auto manifest = OA::GEvolutionaryAlgorithm::tunableManifest();
+        Gem::Common::registerFileSettings(gpb, knobs_, tunableSettings(manifest), manifest);
 
         // Allow our parent class to describe its options
         Gem::Common::GFactoryT<Genome::GGenome>::describeLocalOptions_(gpb);

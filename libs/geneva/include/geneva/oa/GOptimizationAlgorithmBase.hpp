@@ -286,9 +286,6 @@ struct GOptimizationAlgorithmSettings {
         );
     }
 
-    /** @brief Refuses settings that do not fit (it never corrects them) */
-    void check() const;
-
     /** @brief Compares two settings @return Whether they are equal */
     bool operator==(const GOptimizationAlgorithmSettings &) const = default;
 
@@ -297,6 +294,15 @@ struct GOptimizationAlgorithmSettings {
     void serialize(archive_type &ar, unsigned int /* version */) {
         Gem::Common::serializeSettings(ar, *this);
     }
+
+protected:
+    /**
+     * @brief Refuses settings that do not fit (it never corrects them). Protected: an algorithm is
+     * reached through a base reference, where this check would see only the base's part; the one
+     * public check of an algorithm's settings is GOptimizationAlgorithmBase::checkSettings(), which
+     * runs the most derived struct's check(). A derived struct's check() calls this one first.
+     */
+    void check() const;
 };
 
 /******************************************************************************/

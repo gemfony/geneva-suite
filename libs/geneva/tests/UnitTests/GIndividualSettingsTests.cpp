@@ -40,6 +40,7 @@
 #include <fstream>
 #include <string>
 
+#include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
 #include "geneva/individuals/GDelayIndividual.hpp"
 #include "geneva/individuals/GExternalEvaluatorIndividual.hpp"
@@ -132,4 +133,38 @@ TEST_CASE(
     std::ifstream in(path);
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     CHECK(text.contains("\"throw_behaviour\""));
+}
+
+TEST_CASE(
+    "A re-keyed individual factory takes its defaults from a fresh Config",
+    "[geneva][settings]"
+) {
+    // The first file sets par_dim; the second file has no par_dim, the third does not exist: both
+    // must give the Config's own default, not the first file's value
+    const auto first = scratch("rekey-first");
+    const auto second = scratch("rekey-second");
+    const auto third = scratch("rekey-third");
+    std::ofstream(first) << R"({ "par_dim": { "value": 7 } })";
+    std::ofstream(second) << R"({ "min_var": { "value": -5.0 } })";
+    const std::size_t def_dim = Individuals::GFunctionIndividual::Config{}.par_dim;
+    REQUIRE(def_dim != 7);
+
+    Individuals::GFunctionIndividualFactory factory(first);
+    CHECK(
+        factory.get_as<Individuals::GFunctionIndividual>()->parameterValues<double>().size() == 7
+    );
+
+    factory.setConfigFile(second.string());
+    CHECK(
+        factory.get_as<Individuals::GFunctionIndividual>()->parameterValues<double>().size() ==
+        def_dim
+    );
+
+    factory.setConfigFile(third.string());
+    CHECK(
+        factory.get_as<Individuals::GFunctionIndividual>()->parameterValues<double>().size() ==
+        def_dim
+    );
+    const auto doc = Gem::Common::parseJsonFile(third);
+    CHECK(doc.at("par_dim").at("default").to_number<std::size_t>() == def_dim);
 }

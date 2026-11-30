@@ -135,9 +135,6 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
         );
     }
 
-    /** @brief Refuses settings that do not fit (the base's check() first) */
-    void check() const;
-
     /** @brief Compares two settings @return Whether they are equal */
     bool operator==(const GParChildSettings &) const = default;
 
@@ -146,6 +143,12 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
     void serialize(archive_type &ar, unsigned int /* version */) {
         Gem::Common::serializeSettings(ar, *this);
     }
+
+protected:
+    /** @brief Refuses settings that do not fit (the base's check() first). Protected for the
+     *  reason GOptimizationAlgorithmSettings::check() is: the one public check of an algorithm's
+     *  settings is GOptimizationAlgorithmBase::checkSettings(). */
+    void check() const;
 };
 
 /******************************************************************************/

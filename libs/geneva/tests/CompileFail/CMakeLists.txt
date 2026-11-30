@@ -30,6 +30,10 @@
 # Mistakes in the use of geneva that must not compile, each with the message that names it
 # (CMakeModules/GemCompileFailTest.cmake). The first comment of a file says what it guards.
 
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-AlgorithmSettingsCheckedThroughBase
+	SOURCE AlgorithmSettingsCheckedThroughBase.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "'check' is a protected member|check\\(\\) const' is protected")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BestIndividualOfAnotherType SOURCE BestIndividualOfAnotherType.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "derived_from<Result, Genome::GGenome>|GGenome[^ ]* is not a base of [^ ]*Result")

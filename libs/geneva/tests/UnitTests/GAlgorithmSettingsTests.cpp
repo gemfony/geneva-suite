@@ -374,3 +374,15 @@ TEST_CASE(
     CHECK(sa.getT() <= 5.);
     CHECK(sa.getT() >= 5. * 0.5 * 0.5 * 0.5);
 }
+
+TEST_CASE(
+    "An algorithm's settings are checked whole through a base reference",
+    "[geneva][settings]"
+) {
+    // A value of the most derived struct (SA's alpha) is refused through the one public check an
+    // algorithm offers, also where only a base reference is at hand
+    OA::GSimulatedAnnealing sa;
+    sa.settings().alpha = 1.5;
+    const OA::GOptimizationAlgorithmBase &base = sa;
+    CHECK_THROWS_WITH(base.checkSettings(), ContainsSubstring("alpha"));
+}
