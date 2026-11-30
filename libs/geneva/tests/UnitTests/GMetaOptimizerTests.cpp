@@ -229,10 +229,11 @@ TEST_CASE(
 TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.meta-stop-meta-ea]") {
     Gem::Common::installStopHandlers();
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->setPopulationSizes(4, 2);
-    meta->setMaxIteration(10);
-    meta->setReportIteration(0);
-    meta->setSortingScheme(sortingMode::MUCOMMANU_SINGLEEVAL);
+    meta->settings().default_population_size = 4;
+    meta->settings().n_parents = 2;
+    meta->settings().max_iteration = 10;
+    meta->settings().report_iteration = 0;
+    meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
     GStopInSecondIteration const src;
     meta->push_back(src.clone());
     meta->setAdaptionConfig(src.buildAdaptionConfig());
@@ -320,9 +321,10 @@ std::unique_ptr<Individuals::GMetaOptimizerProgramIndividualFactory> programFact
 std::shared_ptr<OA::GMetaEvolutionaryAlgorithm>
 programMetaEA(Individuals::GMetaOptimizerProgramIndividualFactory &factory) {
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->setPopulationSizes(4, 2);
-    meta->setReportIteration(0);
-    meta->setSortingScheme(sortingMode::MUCOMMANU_SINGLEEVAL);
+    meta->settings().default_population_size = 4;
+    meta->settings().n_parents = 2;
+    meta->settings().report_iteration = 0;
+    meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
     auto const umbrella = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
     meta->push_back(umbrella->clone());
     meta->setAdaptionConfig(factory.getAdaptionConfig(*umbrella));
@@ -357,7 +359,7 @@ TEST_CASE(
     Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-budget");
     auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
     auto meta = programMetaEA(*factory);
-    meta->setMaxIteration(3);
+    meta->settings().max_iteration = 3;
     meta->optimize();
 
     // The budget of meta-iteration g is 2^g, for all its candidates: four runs with 1 (the parents
@@ -392,8 +394,8 @@ TEST_CASE(
         2
     );
     auto meta = programMetaEA(*factory);
-    meta->setMaxIteration(10);
-    meta->setMaxTime(std::chrono::seconds(2));
+    meta->settings().max_iteration = 10;
+    meta->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
     meta->optimize();
 
     // The first meta-iteration takes four runs of 0.2 s; the second would take about twice that
@@ -506,8 +508,8 @@ TEST_CASE(
     Gem::Common::Record::recorder().setDirectory(dir.path() / "records");
     auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
     auto meta = programMetaEA(*factory);
-    meta->setMaxIteration(2);
-    meta->setReportIteration(1);
+    meta->settings().max_iteration = 2;
+    meta->settings().report_iteration = 1;
     meta->registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
     meta->optimize();
     Gem::Common::Record::recorder().closeAll();
@@ -545,11 +547,13 @@ TEST_CASE(
     Gem::Common::installStopHandlers();
     g_stop_from = 0;
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->setPopulationSizes(4, 2);
-    meta->setMaxIteration(10);
-    meta->setReportIteration(1);
-    meta->setCheckpointInterval(1);
-    meta->setCheckpointBaseName((dir.path() / "checkpoints").string(), "meta.cp");
+    meta->settings().default_population_size = 4;
+    meta->settings().n_parents = 2;
+    meta->settings().max_iteration = 10;
+    meta->settings().report_iteration = 1;
+    meta->settings().cp_interval = 1;
+    meta->settings().cp_directory = (dir.path() / "checkpoints").string();
+    meta->settings().cp_base_name = "meta.cp";
     // The monitor finds no best candidates in the dropped iteration and records none
     Gem::Common::Record::recorder().setDirectory(dir.path() / "records");
     meta->registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
@@ -574,9 +578,10 @@ TEST_CASE(
 ) {
     Gem::Common::installStopHandlers();
     auto algorithm = std::make_shared<GStopsBeforeEvaluating>();
-    algorithm->setPopulationSizes(4, 2);
-    algorithm->setMaxIteration(10);
-    algorithm->setReportIteration(0);
+    algorithm->settings().default_population_size = 4;
+    algorithm->settings().n_parents = 2;
+    algorithm->settings().max_iteration = 10;
+    algorithm->settings().report_iteration = 0;
     GStopInSecondIteration const src;
     algorithm->setAdaptionConfig(src.buildAdaptionConfig());
 

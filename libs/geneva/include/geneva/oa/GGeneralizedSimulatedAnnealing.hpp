@@ -73,6 +73,71 @@ constexpr std::size_t GSA_CURRENT = 0;
 constexpr std::size_t GSA_PROPOSAL = 1;
 
 /******************************************************************************/
+/**
+ * @brief The settings of generalized simulated annealing: the base's, the chains and the Tsallis
+ * parameters of visiting, acceptance and cooling.
+ */
+struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
+    std::size_t n_chains = DEFAULTGSANCHAINS; ///< The number of independent Markov chains (> 0)
+    double qv = DEFAULTGSAQV; ///< The visiting (distribution) parameter q_v, in ]1,3[
+    double qa = DEFAULTGSAQA; ///< The acceptance parameter q_a (!= 1)
+    double t0 = DEFAULTGSAT0; ///< The initial visiting temperature (0: derived from the ranges)
+    /// The per-chain stall steps before a cooling-clock restart (0: none)
+    std::uint32_t reannealing_steps = DEFAULTGSAREANNEAL;
+    /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
+    double cooling_timescale = DEFAULTGSACOOLING;
+
+    /** @brief The description of the settings: the base's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GGeneralizedSimulatedAnnealingSettings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::settings(),
+            std::make_tuple(
+                setting("n_chains", &S::n_chains, "The number of independent Markov chains"),
+                setting(
+                    "qv",
+                    &S::qv,
+                    "The Tsallis visiting (distribution) parameter q_v (in ]1,3[)"
+                ),
+                setting("qa", &S::qa, "The generalized acceptance parameter q_a (!= 1)"),
+                setting(
+                    "t0",
+                    &S::t0,
+                    "The initial visiting temperature T_qv(1)\n"
+                    "(0 => derive from the parameter ranges)"
+                ),
+                setting(
+                    "reannealing_steps",
+                    &S::reannealing_steps,
+                    "Per-chain stall steps before a cooling-clock restart (0 = disabled)"
+                ),
+                setting(
+                    "cooling_timescale",
+                    &S::cooling_timescale,
+                    "Cooling timescale stretching the schedule (1 = strict Tsallis; larger = "
+                    "slower "
+                    "cooling, better for long high-dimensional runs)"
+                )
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit (the base's check() first) */
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GGeneralizedSimulatedAnnealingSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
@@ -247,12 +312,7 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("n_chains_", self.n_chains_),
-            Gem::Common::make_member("qv_", self.qv_),
-            Gem::Common::make_member("qa_", self.qa_),
-            Gem::Common::make_member("t0_", self.t0_),
-            Gem::Common::make_member("reannealing_steps_", self.reannealing_steps_),
-            Gem::Common::make_member("cooling_timescale_", self.cooling_timescale_),
+            Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_member("chain_step_", self.chain_step_),
             Gem::Common::make_member("chain_best_energy_", self.chain_best_energy_),
             Gem::Common::make_member("chain_stall_", self.chain_stall_)
@@ -265,7 +325,7 @@ private:
 
 public:
     /** @brief The default constructor */
-    GGeneralizedSimulatedAnnealing();
+    GGeneralizedSimulatedAnnealing() = default;
     /** @brief Initialization with the number of chains */
     explicit GGeneralizedSimulatedAnnealing(std::size_t n_chains);
     /** @brief A standard copy constructor */
@@ -273,35 +333,23 @@ public:
     /** @brief The destructor */
     ~GGeneralizedSimulatedAnnealing() override = default;
 
-    /** @brief Retrieves the number of independent Markov chains */
-    std::size_t getNChains() const;
-    /** @brief Allows to set the number of independent Markov chains */
-    void setNChains(std::size_t n_chains);
-
-    /** @brief Sets the visiting (distribution) parameter q_v (in ]1,3[) */
-    void setQv(double qv);
-    /** @brief Retrieves the visiting (distribution) parameter q_v */
-    double getQv() const;
-
-    /** @brief Sets the acceptance parameter q_a (!= 1) */
-    void setQa(double qa);
-    /** @brief Retrieves the acceptance parameter q_a */
-    double getQa() const;
-
-    /** @brief Sets the initial visiting temperature (0 => derive from ranges) */
-    void setT0(double t0);
-    /** @brief Retrieves the initial visiting temperature */
-    double getT0() const;
-
-    /** @brief Sets the per-chain reannealing stall threshold (0 = disabled) */
-    void setReannealingSteps(std::uint32_t reannealing_steps);
-    /** @brief Retrieves the per-chain reannealing stall threshold */
-    std::uint32_t getReannealingSteps() const;
-
-    /** @brief Sets the cooling timescale (stretches the schedule; 1 = strict/faithful, larger = slower cooling) */
-    void setCoolingTimescale(double cooling_timescale);
-    /** @brief Retrieves the cooling timescale */
-    double getCoolingTimescale() const;
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GGeneralizedSimulatedAnnealingSettings;
+    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     *  which checks them @return The settings */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+    /** @brief Checks settings (settings_type::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const settings_type &settings) {
+        settings.check();
+        settings_ = settings;
+    }
 
     /** @brief Changes this algorithm for the standard tests: the base's change and its visiting parameter q_v.
      *  @return Whether the algorithm was changed (always true) */
@@ -355,6 +403,8 @@ private:
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
+    /** @brief The nominal size of the population: two slots per chain @return It */
+    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
 
     /***************************************************************************/
     // Algorithm-internal helpers
@@ -377,22 +427,13 @@ private:
     /***************************************************************************/
     // User-facing strategy parameters (configured by the user / factory)
 
-    std::size_t n_chains_ = DEFAULTGSANCHAINS; ///< The number of independent Markov chains
-    double qv_ = DEFAULTGSAQV;                 ///< Visiting (distribution) parameter q_v
-    double qa_ = DEFAULTGSAQA;                 ///< Acceptance parameter q_a
-    double t0_ = DEFAULTGSAT0; ///< Initial visiting temperature (0 => derived in init())
-    std::uint32_t reannealing_steps_ =
-        DEFAULTGSAREANNEAL; ///< Per-chain stall steps before a cooling-clock restart (0 = disabled)
-    double cooling_timescale_ =
-        DEFAULTGSACOOLING; ///< Divides the step counter in the schedule (1 = strict; larger slows cooling)
-
     /***************************************************************************/
     // The per-chain run state: built by initRunState_() for a new run, held by a resumed run's checkpoint
 
     /// transient: the number of active floating point parameters, derived from the genome in init()
     std::size_t n_fp_parms_ = 0;
 
-    /// transient: the visiting temperature actually used (== t0_ or derived), derived in init()
+    /// transient: the visiting temperature actually used (== settings_.t0 or derived), derived in init()
     double t0_effective_ = 0.;
 
     /// Per chain: the cooling-clock step index t (reset on reanneal)
@@ -401,6 +442,14 @@ private:
     std::vector<double> chain_best_energy_;
     /// Per chain: the steps since the last improvement
     std::vector<std::uint32_t> chain_stall_;
+
+private:
+    /** @brief Checks the settings (settings_type::check()) */
+    void checkSettings_() const override {
+        settings_.check();
+    }
+
+    settings_type settings_; ///< The settings of this algorithm
 };
 
 /******************************************************************************/

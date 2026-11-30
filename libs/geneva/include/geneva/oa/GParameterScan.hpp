@@ -655,7 +655,62 @@ struct parSet {
 std::ostream &operator<<(std::ostream &os, const parSet &p_s);
 
 /******************************************************************************/
-/** @brief The default number of "best" individuals to be kept during the algorithm run */
+/******************************************************************************/
+/**
+ * @brief The settings of the parameter scan: the base's, the population size and what is scanned how.
+ * A parameter scan needs no stall iterations: its maximum is DEFAULTMAXPARSCANSTALLIT.
+ */
+struct GParameterScanSettings : GOptimizationAlgorithmSettings {
+    std::size_t default_population_size = DEFAULTPOPULATIONSIZE; ///< The size of the population
+    /// The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
+    /// to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters
+    std::string parameter_options = "d(0, -10., 10., 100), d(1, -10., 10., 100)";
+    bool scan_randomly = true; ///< Whether the parameters are scanned randomly (or on a grid)
+    /// How often a failed evaluation is evaluated again before the run ends
+    std::size_t max_failed_retries = 0;
+
+    /** @brief The description of the settings: the base's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GParameterScanSettings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::settings(),
+            std::make_tuple(
+                setting("size", &S::default_population_size, "The total size of the population"),
+                setting(
+                    "parameter_options",
+                    &S::parameter_options,
+                    "Specification of the parameters to be used in the parameter scan\n"
+                ),
+                setting(
+                    "scan_randomly",
+                    &S::scan_randomly,
+                    "Indicates whether scans of individual variables should be done randomly\n"
+                    "(1) or on a grid (0)"
+                ),
+                setting(
+                    "max_failed_retries",
+                    &S::max_failed_retries,
+                    "How often a failed evaluation is evaluated again before the run ends\n"
+                    "(0: the first failure ends the run)"
+                )
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit (the base's check() first) */
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GParameterScanSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
 
 /******************************************************************************/
 /**
@@ -691,7 +746,7 @@ std::ostream &operator<<(std::ostream &os, const parSet &p_s);
  * sample points throughout the chosen subspace.
  *
  * @par Simple scan
- * In simple-scan mode (setNSimpleScans(N)) the per-parameter specification is ignored: the @e whole
+ * In simple-scan mode (the specification "s(N)" of the setting parameter_options) the per-parameter specification is ignored: the @e whole
  * individual is randomly (re-)initialized \f$ N \f$ times, sampling the entire active parameter space.
  *
  * In every mode the work is spread across iterations of the configured population size, the best result
@@ -731,11 +786,10 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("scan_randomly_", self.scan_randomly_),
+            Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_member("simple_scan_items_", self.simple_scan_items_),
             Gem::Common::make_member("scans_performed_", self.scans_performed_),
             Gem::Common::make_member("cycle_logic_halt_", self.cycle_logic_halt_),
-            Gem::Common::make_member("max_failed_retries_", self.max_failed_retries_),
             Gem::Common::make_cloneable_container_member("b_cnt_", self.b_cnt_),
             Gem::Common::make_cloneable_container_member("int32_cnt_", self.int32_cnt_),
             Gem::Common::make_cloneable_container_member("d_cnt_", self.d_cnt_),
@@ -749,32 +803,35 @@ private:
 
 public:
     /** @brief The default constructor */
-    GParameterScan() = default;
+    GParameterScan();
     /** @brief A standard copy constructor */
     GParameterScan(const GParameterScan &cp);
     /** @brief The destructor */
     ~GParameterScan() override = default;
 
-    /** @brief Fills the parameter vectors from a textual parameter specification */
-    void setParameterSpecs(const std::string &par_str);
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GParameterScanSettings;
+    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     *  which checks them @return The settings */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+    /** @brief Checks settings (settings_type::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const settings_type &settings) {
+        settings.check();
+        settings_ = settings;
+    }
 
-    /** @brief Puts the class in "simple scan" mode */
-    void setNSimpleScans(std::size_t simple_scan_items);
-    /** @brief Retrieves the number of simple scans (or 0, if disabled) */
+    /** @brief Retrieves the number of simple scans of the run (or 0, if disabled): an "s(N)" of the
+     *  setting parameter_options, read at the start of a new run */
     std::size_t getNSimpleScans() const;
     /** @brief Retrieves the number of scans performed so far */
     std::size_t getNScansPerformed() const;
-
-    /** @brief Allows to specify whether the parameter space should be scanned randomly or on a grid
-     *  (rebuilding the scan parameters already specified) */
-    void setScanRandomly(bool scan_randomly);
-    /** @brief Allows to check whether the parameter space should be scanned randomly or on a grid */
-    bool getScanRandomly() const;
-
-    /** @brief Sets how often a failed evaluation is evaluated again before the run ends */
-    void setMaxFailedRetries(std::size_t max_failed_retries);
-    /** @brief Retrieves how often a failed evaluation is evaluated again before the run ends */
-    [[nodiscard]] std::size_t getMaxFailedRetries() const;
 
 protected:
     /***************************************************************************/
@@ -783,11 +840,11 @@ protected:
 private:
     /** @brief Need-all algorithm: a missing or failed evaluation cannot be tolerated, so it submits
      *  through courtier under full-success-or-fatal, a failed evaluation evaluated again up to
-     *  getMaxFailedRetries() times.
+     *  max_failed_retries times (a setting).
      *  @return The full-success-or-fatal submission policy */
     Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
         auto policy = Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
-        policy.max_failed_retries = max_failed_retries_;
+        policy.max_failed_retries = settings_.max_failed_retries;
         return policy;
     }
 
@@ -802,7 +859,8 @@ protected:
 
     /** @brief Does some preparatory work before the optimization starts */
     void init() override;
-    /** @brief Builds the run state of a new run: the count of random scans */
+    /** @brief Builds the run state of a new run: the parameters to be scanned and the count of
+     *  random scans */
     void initRunState_() override;
     /** @brief Does any necessary finalization work */
     void finalize() override;
@@ -826,6 +884,8 @@ private:
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
+    /** @brief The nominal size of the population: the setting default_population_size @return It */
+    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
@@ -858,6 +918,8 @@ private:
     }
 
     /***************************************************************************/
+    /** @brief Builds the parameters to be scanned from the setting parameter_options */
+    void buildScanParameters_();
     /** @brief Resets all parameter objects */
     void resetParameterObjects();
 
@@ -881,8 +943,6 @@ private:
 
     bool cycle_logic_halt_ =
         false; ///< Temporary flag used to specify that the optimization should be halted
-    bool scan_randomly_ =
-        true; ///< Determines whether the algorithm should scan the parameter space randomly or on a grid
 
     std::vector<std::shared_ptr<GBScanPar>> b_cnt_; ///< Holds boolean parameters to be scanned
     std::vector<std::shared_ptr<GInt32ScanPar>>
@@ -893,14 +953,21 @@ private:
     /// transient: pointers to all parameter objects of a run, filled from the four lists above
     std::vector<std::shared_ptr<GScanParInterface>> all_par_cnt_;
 
-    std::size_t simple_scan_items_ =
-        0; ///< When set to a value > 0, a random scan of the entire parameter space will be made instead of individual parameters -- set through the configuration file
+    /// The number of random scans of the entire parameter space of this run, an "s(N)" of the
+    /// setting parameter_options (0: the parameters are scanned individually)
+    std::size_t simple_scan_items_ = 0;
     std::size_t scans_performed_ =
         0; ///< Holds the number of processed items so far while a simple scan is performed
-    std::size_t max_failed_retries_ =
-        0; ///< How often a failed evaluation is evaluated again before the run ends
 
     /***************************************************************************/
+
+private:
+    /** @brief Checks the settings (settings_type::check()) */
+    void checkSettings_() const override {
+        settings_.check();
+    }
+
+    settings_type settings_; ///< The settings of this algorithm
 };
 
 } /* namespace Gem::Geneva::OptimizationAlgorithms */

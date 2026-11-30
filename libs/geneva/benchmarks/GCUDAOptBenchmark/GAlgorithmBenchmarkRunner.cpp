@@ -230,7 +230,7 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
                      .get<OA::GOptimizationAlgorithmBase>();
         if(entry.mnemonic == "gd") {
             if(auto *cgd = dynamic_cast<OA::GConjugateGradientDescent *>(p.get())) {
-                cgd->setGradientMethod(OA::gradientMethod::STEEPEST_DESCENT);
+                cgd->settings().gradient_method = OA::gradientMethod::STEEPEST_DESCENT;
             }
         }
         return p;

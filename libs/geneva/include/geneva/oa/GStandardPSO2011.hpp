@@ -59,6 +59,52 @@ constexpr std::size_t DEFAULTSPSOSWARMSIZE = 40; ///< The default number of part
 constexpr std::size_t DEFAULTSPSOK = 3; ///< The default number of particles each particle informs
 
 /******************************************************************************/
+/**
+ * @brief The settings of the standard particle swarm optimization 2011: the base's, the swarm and its
+ * informants.
+ */
+struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
+    /// The number of particles (at least 2): the population size
+    std::size_t swarm_size = DEFAULTSPSOSWARMSIZE;
+    std::size_t n_informants =
+        DEFAULTSPSOK; ///< The number of particles each particle informs (> 0)
+
+    /** @brief The description of the settings: the base's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GStandardPSO2011Settings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::settings(),
+            std::make_tuple(
+                setting(
+                    "swarm_size",
+                    &S::swarm_size,
+                    "The number of particles in the swarm (at least 2)."
+                ),
+                setting(
+                    "n_informants",
+                    &S::n_informants,
+                    "The number of particles each particle informs (K, default 3)."
+                )
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit (the base's check() first) */
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GStandardPSO2011Settings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
@@ -189,8 +235,7 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("swarm_size_", self.swarm_size_),
-            Gem::Common::make_member("n_informants_", self.n_informants_),
+            Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_member("velocities_", self.velocities_),
             Gem::Common::make_member("personal_bests_", self.personal_bests_),
             Gem::Common::make_member("personal_best_fitness_", self.personal_best_fitness_),
@@ -205,7 +250,7 @@ private:
 
 public:
     /** @brief The default constructor */
-    GStandardPSO2011();
+    GStandardPSO2011() = default;
     /** @brief Initialization with the swarm size */
     explicit GStandardPSO2011(std::size_t swarm_size);
     /** @brief A standard copy constructor */
@@ -213,15 +258,23 @@ public:
     /** @brief The destructor */
     ~GStandardPSO2011() override = default;
 
-    /** @brief Retrieves the number of particles in the swarm */
-    std::size_t getSwarmSize() const;
-    /** @brief Allows to set the number of particles in the swarm (at least 2) */
-    void setSwarmSize(std::size_t swarm_size);
-
-    /** @brief Retrieves the number of particles each particle informs (K) */
-    std::size_t getNInformants() const;
-    /** @brief Allows to set the number of particles each particle informs (K, at least 1) */
-    void setNInformants(std::size_t n_informants);
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GStandardPSO2011Settings;
+    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     *  which checks them @return The settings */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+    /** @brief Checks settings (settings_type::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const settings_type &settings) {
+        settings.check();
+        settings_ = settings;
+    }
 
     /** @brief Changes this algorithm for the standard tests: the base's change and its number of informants.
      *  @return Whether the algorithm was changed (always true) */
@@ -270,6 +323,8 @@ private:
 
     /** @brief Resizes the population to the swarm size, counts the floating point parameters, checks */
     void adjustPopulation_() override;
+    /** @brief The nominal size of the population: the swarm size @return It */
+    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
 
     /***************************************************************************/
     // Algorithm-internal helpers
@@ -285,9 +340,6 @@ private:
 
     /***************************************************************************/
     // User-facing strategy parameters (configured by the user / factory)
-
-    std::size_t swarm_size_ = DEFAULTSPSOSWARMSIZE; ///< The number of particles in the swarm
-    std::size_t n_informants_ = DEFAULTSPSOK; ///< The number of particles each particle informs (K)
 
     /***************************************************************************/
     // The swarm's run state: built by initRunState_() for a new run, held by a resumed run's checkpoint
@@ -315,6 +367,14 @@ private:
     /// rebuild of the next one. init() clears it, so the first iteration of every job builds the
     /// topology
     bool global_best_improved_ = true;
+
+private:
+    /** @brief Checks the settings (settings_type::check()) */
+    void checkSettings_() const override {
+        settings_.check();
+    }
+
+    settings_type settings_; ///< The settings of this algorithm
 };
 
 /******************************************************************************/

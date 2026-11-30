@@ -532,28 +532,29 @@ TEST_CASE(
     for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         OA::GEvolutionaryAlgorithm original;
         // Set several OA::GOptimizationAlgorithmBase members to non-default values via public setters.
-        // "." is an always-existing directory, so setCheckpointBaseName creates nothing.
-        original.setCheckpointBaseName(".", "custom_checkpoint_base");
-        original.setCheckpointInterval(7);
-        original.setMaxIteration(4242);
-        original.setReportIteration(13);
-        original.setMaxStallIteration(99);
+        // "." is an always-existing directory, so the checkpoint location creates nothing.
+        original.settings().cp_directory = ".";
+        original.settings().cp_base_name = "custom_checkpoint_base";
+        original.settings().cp_interval = 7;
+        original.settings().max_iteration = 4242;
+        original.settings().report_iteration = 13;
+        original.settings().max_stall_iteration = 99;
 
         OA::GEvolutionaryAlgorithm restored;
         // Deliberately different starting values, so the round-trip has to overwrite them.
-        restored.setMaxIteration(1);
-        restored.setReportIteration(1);
+        restored.settings().max_iteration = 1;
+        restored.settings().report_iteration = 1;
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
 
         // Explicit getter checks: these would catch a dropped member that the
         // structural compare might otherwise tolerate.
-        CHECK(restored.getCheckpointDirectory() == original.getCheckpointDirectory());
-        CHECK(restored.getCheckpointBaseName() == original.getCheckpointBaseName());
-        CHECK(restored.getCheckpointInterval() == 7);
-        CHECK(restored.getMaxIteration() == 4242);
-        CHECK(restored.getReportIteration() == 13);
-        CHECK(restored.getMaxStallIteration() == 99);
+        CHECK(restored.settings().cp_directory == original.settings().cp_directory);
+        CHECK(restored.settings().cp_base_name == original.settings().cp_base_name);
+        CHECK(restored.settings().cp_interval == 7);
+        CHECK(restored.settings().max_iteration == 4242);
+        CHECK(restored.settings().report_iteration == 13);
+        CHECK(restored.settings().max_stall_iteration == 99);
 
         GEqualityPrinter const gep(
             "OA::GOptimizationAlgorithmBase-roundtrip",
@@ -634,25 +635,25 @@ TEST_CASE(
     auto makeOriginal = []() {
         OA::GSwarmAlgorithm a;
         // Non-default values for several of the localMembers()-tied members.
-        a.setCPersonal(1.75);
-        a.setCNeighborhood(2.25);
-        a.setCGlobal(3.5);
-        a.setCVelocity(0.875);
-        a.setVelocityRangePercentage(0.42);
-        a.setUpdateRule(updateRule::SWARM_UPDATERULE_LINEAR);
-        a.setRepulsionThreshold(17);
-        a.setNeighborhoodsRandomFillUp(false);
+        a.settings().c_personal = 1.75;
+        a.settings().c_neighborhood = 2.25;
+        a.settings().c_global = 3.5;
+        a.settings().c_velocity = 0.875;
+        a.settings().velocity_range_percentage = 0.42;
+        a.settings().update_rule = updateRule::SWARM_UPDATERULE_LINEAR;
+        a.settings().repulsion_threshold = 17;
+        a.settings().random_fill_up = false;
         return a;
     };
 
     auto checkGetters = [](const OA::GSwarmAlgorithm &restored) {
-        CHECK(restored.getCPersonal() == 1.75);
-        CHECK(restored.getCNeighborhood() == 2.25);
-        CHECK(restored.getCGlobal() == 3.5);
-        CHECK(restored.getCVelocity() == 0.875);
-        CHECK(restored.getVelocityRangePercentage() == 0.42);
-        CHECK(restored.getUpdateRule() == updateRule::SWARM_UPDATERULE_LINEAR);
-        CHECK(restored.getRepulsionThreshold() == 17);
+        CHECK(restored.settings().c_personal == 1.75);
+        CHECK(restored.settings().c_neighborhood == 2.25);
+        CHECK(restored.settings().c_global == 3.5);
+        CHECK(restored.settings().c_velocity == 0.875);
+        CHECK(restored.settings().velocity_range_percentage == 0.42);
+        CHECK(restored.settings().update_rule == updateRule::SWARM_UPDATERULE_LINEAR);
+        CHECK(restored.settings().repulsion_threshold == 17);
         CHECK(restored.neighborhoodsFilledUpRandomly() == false);
     };
 
@@ -660,8 +661,8 @@ TEST_CASE(
     {
         OA::GSwarmAlgorithm const original = makeOriginal();
         OA::GSwarmAlgorithm restored;
-        restored.setCPersonal(0.1);
-        restored.setNeighborhoodsRandomFillUp(true);
+        restored.settings().c_personal = 0.1;
+        restored.settings().random_fill_up = true;
 
         REQUIRE_NOTHROW(restored.load(original));
         checkGetters(restored);
@@ -678,8 +679,8 @@ TEST_CASE(
     for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         OA::GSwarmAlgorithm const original = makeOriginal();
         OA::GSwarmAlgorithm restored;
-        restored.setCPersonal(0.1);
-        restored.setNeighborhoodsRandomFillUp(true);
+        restored.settings().c_personal = 0.1;
+        restored.settings().random_fill_up = true;
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
         checkGetters(restored);
@@ -708,21 +709,21 @@ TEST_CASE(
     auto makeOriginal = []() {
         OA::GParameterScan a;
         // Non-default values for the localMembers()-tied plain members.
-        a.setScanRandomly(false); // default is true
-        a.setNSimpleScans(7);     // sets simple_scan_items_ (default 0)
+        a.settings().scan_randomly = false;      // default is true
+        a.settings().parameter_options = "s(7)"; // seven random scans of all parameters
         return a;
     };
 
     auto checkGetters = [](const OA::GParameterScan &restored) {
-        CHECK(restored.getScanRandomly() == false);
-        CHECK(restored.getNSimpleScans() == 7);
+        CHECK(restored.settings().scan_randomly == false);
+        CHECK(restored.settings().parameter_options == "s(7)");
     };
 
     // --- in-memory load() (clone path) ---
     {
         OA::GParameterScan const original = makeOriginal();
         OA::GParameterScan restored;
-        restored.setScanRandomly(true);
+        restored.settings().scan_randomly = true;
 
         REQUIRE_NOTHROW(restored.load(original));
         checkGetters(restored);
@@ -739,7 +740,7 @@ TEST_CASE(
     for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         OA::GParameterScan const original = makeOriginal();
         OA::GParameterScan restored;
-        restored.setScanRandomly(true);
+        restored.settings().scan_randomly = true;
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
         checkGetters(restored);
@@ -768,11 +769,10 @@ TEST_CASE(
 
     auto makeOriginal = []() {
         OA::GParameterScan a;
-        a.setScanRandomly(
-            false
-        ); // GRID scan -> each leaf pre-computes a data grid that must survive too
+        a.settings().scan_randomly =
+            false; // GRID scan -> each leaf pre-computes a data grid that must survive too
         // One parameter of every supported leaf type: double, float, int32 and bool.
-        a.setParameterSpecs("d(0, -5., 5., 3), f(1, -5., 5., 3), i(2, -5, 5, 3), b(3)");
+        a.settings().parameter_options = "d(0, -5., 5., 3), f(1, -5., 5., 3), i(2, -5, 5, 3), b(3)";
         return a;
     };
 

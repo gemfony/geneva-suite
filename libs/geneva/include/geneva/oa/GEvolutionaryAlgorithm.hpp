@@ -57,6 +57,77 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 constexpr auto DEFAULTEASORTINGMODE = sortingMode::MUCOMMANU_SINGLEEVAL;
 
 /******************************************************************************/
+/**
+ * @brief The settings of the evolutionary algorithm: those of GParChild, the sorting scheme and the
+ * step-size control. GMetaEvolutionaryAlgorithm has the same.
+ */
+struct GEvolutionaryAlgorithmSettings : GParChildSettings {
+    sortingMode sorting_mode = DEFAULTEASORTINGMODE; ///< The sorting scheme
+    /// The step-size-control strategy applied to the adaption config
+    stepControl step_control = stepControl::SELF_ADAPT_SCALED;
+    double learning_rate_c =
+        1.; ///< The learning-rate constant c for SELF_ADAPT_SCALED (tau = c/sqrt(2n))
+    bool recombine_sigma = true; ///< Whether the parents' sigmas are averaged into the children's
+
+    /** @brief The description of the settings: GParChild's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GEvolutionaryAlgorithmSettings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            GParChildSettings::settings(),
+            std::make_tuple(
+                setting(
+                    "sorting_method",
+                    &S::sorting_mode,
+                    "The sorting scheme. Options\n"
+                    "MUPLUSNU_SINGLEEVAL: MUPLUSNU mode with a single evaluation criterion\n"
+                    "MUCOMMANU_SINGLEEVAL: MUCOMMANU mode with a single evaluation criterion\n"
+                    "MUNU1PRETAIN_SINGLEEVAL: MUCOMMANU mode with single evaluation criterion,\n"
+                    "   the best parent of the last iteration is retained\n"
+                    "   unless a better individual has been found\n"
+                    "MUPLUSNU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto "
+                    "selection\n"
+                    "MUCOMMANU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto "
+                    "selection"
+                ),
+                setting(
+                    "step_control",
+                    &S::step_control,
+                    "The step-size control strategy. Options\n"
+                    "SELF_ADAPT: classic mutative sigma self-adaption, the legacy \"ea\"\n"
+                    "SELF_ADAPT_SCALED: dimension-scaled tau = c/sqrt(2n) [default]\n"
+                    "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma\n"
+                    "CSA: cumulative step-size adaptation on a single global sigma"
+                ),
+                setting(
+                    "learning_rate_c",
+                    &S::learning_rate_c,
+                    "The learning-rate constant c used by SELF_ADAPT_SCALED (tau = c/sqrt(2n))"
+                ),
+                setting(
+                    "recombine_sigma",
+                    &S::recombine_sigma,
+                    "Whether to average the parents' sigmas into the children's, per Gauss group"
+                )
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit (GParChild's check()) */
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GEvolutionaryAlgorithmSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
@@ -228,10 +299,7 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("sorting_mode_", self.sorting_mode_),
-            Gem::Common::make_member("step_control_", self.step_control_),
-            Gem::Common::make_member("learning_rate_c_", self.learning_rate_c_),
-            Gem::Common::make_member("recombine_sigma_", self.recombine_sigma_),
+            Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_member("global_sigma_", self.global_sigma_),
             Gem::Common::make_member("p_sigma_", self.p_sigma_)
         );
@@ -245,22 +313,29 @@ private:
 public:
     /***************************************************************************/
     /** @brief The default constructor */
-    GEvolutionaryAlgorithm();
+    GEvolutionaryAlgorithm() = default;
     /** @brief A standard copy constructor. */
     GEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &) = default;
     /** @brief The standard destructor */
     ~GEvolutionaryAlgorithm() override = default;
 
-    /** @brief Sets the sorting scheme. @param smode The selection/sorting scheme to use */
-    void setSortingScheme(sortingMode smode);
-    /** @brief Retrieves the current sorting scheme. @return The currently configured sorting scheme */
-    sortingMode getSortingScheme() const;
-
-    /** @brief Sets the step-size-control strategy. The default is SELF_ADAPT_SCALED.
-     *  @param sc The strategy (SELF_ADAPT, SELF_ADAPT_SCALED, ONE_FIFTH or CSA) */
-    void setStepControl(stepControl sc);
-    /** @brief Retrieves the step-size-control strategy. @return The configured strategy. */
-    stepControl getStepControl() const;
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GEvolutionaryAlgorithmSettings;
+    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     *  which checks them @return The settings */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+    /** @brief Checks settings (settings_type::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const settings_type &settings) {
+        settings.check();
+        settings_ = settings;
+    }
 
     /** @brief The current global step size of the ONE_FIFTH / CSA controllers (run state; a new
      *  run seeds it at init from the slots' representative sigma, a resumed run keeps it; updated
@@ -270,19 +345,6 @@ public:
     double getGlobalSigma() const noexcept {
         return global_sigma_;
     }
-
-    /** @brief Sets the learning-rate constant c for SELF_ADAPT_SCALED (tau = c/sqrt(2n)).
-     *  @param c The constant (≈1 by convention). */
-    void setLearningRateConstant(double c);
-    /** @brief Retrieves the learning-rate constant c. @return The configured constant. */
-    double getLearningRateConstant() const;
-
-    /** @brief Enables/disables intermediate recombination of the per-individual sigma.
-     *  @param r true to average the parents' sigma of each Gauss group into the children's sigma of
-     *         that group after recombination. */
-    void setSigmaRecombination(bool r);
-    /** @brief Whether intermediate sigma-recombination is enabled. @return true if enabled. */
-    bool getSigmaRecombination() const;
 
     /** @brief Extracts all individuals on the pareto front.
      *  @param pareto_inds Output vector filled with freshly cloned copies of the individuals
@@ -388,15 +450,6 @@ private:
     /***************************************************************************/
     // Local data
 
-    sortingMode sorting_mode_ = DEFAULTEASORTINGMODE; ///< The chosen sorting scheme
-
-    /** @brief The step-size-control strategy applied to the adaption config (default SELF_ADAPT_SCALED). */
-    stepControl step_control_ = stepControl::SELF_ADAPT_SCALED;
-    /** @brief The learning-rate constant c for SELF_ADAPT_SCALED (tau = c/sqrt(2n)). */
-    double learning_rate_c_ = 1.;
-    /** @brief Whether to average the parents' sigmas into the children's, per Gauss group. */
-    bool recombine_sigma_ = true;
-
     /** @brief transient: evaluate the population inline -- a choice of the program that nests this
      *  EA (the post-optimizer), not of the run's state. */
     bool inline_evaluation_ = false;
@@ -414,6 +467,14 @@ private:
     std::size_t controller_dim_ = 0;
 
     /***************************************************************************/
+
+private:
+    /** @brief Checks the settings (settings_type::check()) */
+    void checkSettings_() const override {
+        settings_.check();
+    }
+
+    settings_type settings_; ///< The settings of this algorithm
 };
 
 /******************************************************************************/

@@ -63,85 +63,38 @@ constexpr double ACOR_SIGMA_FLOOR_FRACTION = 1.e-4;
 
 /******************************************************************************/
 /**
- * The default constructor.
+ * Refuses settings that do not fit: the base's, an archive of fewer than two solutions, no ants, and
+ * a q or xi that is not positive.
  */
-GAntColonyOptimization::GAntColonyOptimization() {
-    this->setDefaultPopulationSize(archive_size_);
+void GAntColonyOptimizationSettings::check() const {
+    GOptimizationAlgorithmSettings::check();
+    Gem::Common::checkThat(
+        archive_size >= 2,
+        "Got invalid archive size ",
+        archive_size,
+        " (need at least 2)."
+    );
+    Gem::Common::checkThat(n_ants > 0, "Got invalid number of ants (0).");
+    Gem::Common::checkThat(q > 0., "q must be > 0, got ", q);
+    Gem::Common::checkThat(xi > 0., "xi must be > 0, got ", xi);
 }
 
 /******************************************************************************/
 /**
- * Initialization with the archive size.
+ * Initialization with the archive size (a size below 2 is replaced by the default one).
  */
-GAntColonyOptimization::GAntColonyOptimization(std::size_t archive_size)
-  : archive_size_((archive_size >= 2) ? archive_size : DEFAULTACORARCHIVESIZE) {
-    this->setDefaultPopulationSize(archive_size_);
+GAntColonyOptimization::GAntColonyOptimization(std::size_t archive_size) {
+    settings_.archive_size = (archive_size >= 2) ? archive_size : DEFAULTACORARCHIVESIZE;
 }
 
 /******************************************************************************/
-/** Sets the archive size k (the pheromone model size; at least 2). */
-void GAntColonyOptimization::setArchiveSize(std::size_t archive_size) {
-    if(archive_size < 2) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Got invalid archive size " << archive_size << " (need at least 2)." << '\n'
-        );
-    }
-    archive_size_ = archive_size;
-    this->setDefaultPopulationSize(archive_size_);
-}
-
-/******************************************************************************/
-std::size_t GAntColonyOptimization::getArchiveSize() const {
-    return archive_size_;
-}
-
-/******************************************************************************/
-/** Sets the number of ants m constructed per iteration. */
-void GAntColonyOptimization::setNAnts(std::size_t n_ants) {
-    if(n_ants == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Got invalid number of ants (0)." << '\n'
-        );
-    }
-    n_ants_ = n_ants;
-}
-
-/******************************************************************************/
-std::size_t GAntColonyOptimization::getNAnts() const {
-    return n_ants_;
-}
-
-/******************************************************************************/
-/** Sets the locality / intensification parameter q (> 0). */
-void GAntColonyOptimization::setQ(double q) {
-    if(q <= 0.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "q must be > 0, got " << q << '\n'
-        );
-    }
-    q_ = q;
-}
-
-/******************************************************************************/
-double GAntColonyOptimization::getQ() const {
-    return q_;
-}
-
-/******************************************************************************/
-/** Sets the evaporation / convergence-speed parameter xi (> 0). */
-void GAntColonyOptimization::setXi(double xi) {
-    if(xi <= 0.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "xi must be > 0, got " << xi << '\n'
-        );
-    }
-    xi_ = xi;
-}
-
-/******************************************************************************/
-double GAntColonyOptimization::getXi() const {
-    return xi_;
+/**
+ * The nominal size of the population: the archive size k.
+ *
+ * @return The archive size
+ */
+std::size_t GAntColonyOptimization::defaultPopulationSize_() const {
+    return settings_.archive_size;
 }
 
 /******************************************************************************/
@@ -149,24 +102,8 @@ double GAntColonyOptimization::getXi() const {
  * Adds local configuration options to a GParserBuilder object.
  */
 void GAntColonyOptimization::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
     GOptimizationAlgorithmT<GAntColonyOptimization>::addConfigurationOptions_(gpb);
-
-    gpb.registerFileParameter<std::size_t>(
-        "archive_size",
-        DEFAULTACORARCHIVESIZE,
-        [this](std::size_t k) { this->setArchiveSize(k); }
-    ) << "The size k of the ACOR solution archive (the continuous pheromone model; at least 2)";
-
-    gpb.registerFileParameter<std::size_t>("n_ants", DEFAULTACORNANTS, [this](std::size_t m) {
-        this->setNAnts(m);
-    }) << "The number of ants m constructed (and evaluated) per iteration";
-
-    gpb.registerFileParameter<double>("q", DEFAULTACORQ, [this](double q) { this->setQ(q); })
-        << "The ACOR locality / intensification parameter q (> 0; small = strong intensification)";
-
-    gpb.registerFileParameter<double>("xi", DEFAULTACORXI, [this](double xi) { this->setXi(xi); })
-        << "The ACOR evaporation / convergence-speed parameter xi (> 0)";
+    Gem::Common::registerFileSettings(gpb, settings_);
 }
 
 /******************************************************************************/
@@ -197,21 +134,20 @@ void GAntColonyOptimization::adjustPopulation_() {
         );
     }
 
-    if(n_ants_ > archive_size_) {
+    if(settings_.n_ants > settings_.archive_size) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "The number of ants (" << n_ants_ << ") exceeds the archive size (" << archive_size_
-            << ")." << '\n'
+            << "The number of ants (" << settings_.n_ants << ") exceeds the archive size ("
+            << settings_.archive_size << ")." << '\n'
         );
     }
 
-    while(this->size() < archive_size_) {
+    while(this->size() < settings_.archive_size) {
         this->push_back(this->at(0)->clone());
     }
-    if(this->size() > archive_size_) {
-        this->resize(archive_size_);
+    if(this->size() > settings_.archive_size) {
+        this->resize(settings_.archive_size);
     }
-    this->setDefaultPopulationSize(archive_size_);
 }
 
 /******************************************************************************/
@@ -241,13 +177,13 @@ void GAntColonyOptimization::init() {
     computeSelectionProbabilities();
     Gem::Common::checkThat(
         archive_.empty() ||
-            (archive_.size() == archive_size_ &&
+            (archive_.size() == settings_.archive_size &&
              std::ranges::all_of(
                  archive_,
                  [this](ACOSolution const &sol) { return sol.parms.size() == n_fp_parms_; }
              )),
         "The archive does not fit the population: expected ",
-        archive_size_,
+        settings_.archive_size,
         " solutions with ",
         n_fp_parms_,
         " floating point parameters, found ",
@@ -276,11 +212,11 @@ void GAntColonyOptimization::initRunState_() {
  */
 void GAntColonyOptimization::seedInitialArchive() {
     archive_.clear();
-    archive_.setMaxSize(archive_size_);
+    archive_.setMaxSize(settings_.archive_size);
 
     // Members 1..k-1: random restarts within the bounds (reuses the genome's randomInit channel).
     // Member 0 is the (user-supplied) start individual and stays untouched.
-    for(std::size_t l = 1; l < archive_size_; ++l) {
+    for(std::size_t l = 1; l < settings_.archive_size; ++l) {
         this->at(l)->randomInit(activityMode::ACTIVEONLY);
     }
 }
@@ -316,7 +252,7 @@ void GAntColonyOptimization::finalize() {
  * and in every iteration of a resumed run, only the m newly constructed ants are evaluated.
  */
 std::size_t GAntColonyOptimization::getNProcessableItems_() const {
-    return archive_.empty() ? archive_size_ : n_ants_;
+    return archive_.empty() ? settings_.archive_size : settings_.n_ants;
 }
 
 /******************************************************************************/
@@ -349,13 +285,13 @@ std::shared_ptr<GPersonalityTraits> GAntColonyOptimization::getPersonalityTraits
  * factor needs to be evaluated.
  */
 void GAntColonyOptimization::computeSelectionProbabilities() {
-    selection_probabilities_.assign(archive_size_, 0.);
+    selection_probabilities_.assign(settings_.archive_size, 0.);
 
-    const double qk = q_ * static_cast<double>(archive_size_);
+    const double qk = settings_.q * static_cast<double>(settings_.archive_size);
     const double denom_exp = 2. * qk * qk; // 2 q^2 k^2
 
     double sum = 0.;
-    for(std::size_t l = 0; l < archive_size_; ++l) {
+    for(std::size_t l = 0; l < settings_.archive_size; ++l) {
         // rank is l+1, so (rank-1) == l
         const auto rank_minus_one = static_cast<double>(l);
         const double w = std::exp(-(rank_minus_one * rank_minus_one) / denom_exp);
@@ -370,7 +306,7 @@ void GAntColonyOptimization::computeSelectionProbabilities() {
     }
     else {
         // Degenerate fallback (should not happen for q,k > 0): uniform.
-        const double uni = 1. / static_cast<double>(archive_size_);
+        const double uni = 1. / static_cast<double>(settings_.archive_size);
         std::ranges::fill(selection_probabilities_, uni);
     }
 }
@@ -407,7 +343,7 @@ std::size_t GAntColonyOptimization::rouletteSelect() {
 // clang-format off
 //! [acor-construct-ants]
 void GAntColonyOptimization::constructAnts() {
-    for(std::size_t a = 0; a < n_ants_; ++a) {
+    for(std::size_t a = 0; a < settings_.n_ants; ++a) {
         std::vector<double> x_new(n_fp_parms_, 0.);
 
         for(std::size_t i = 0; i < n_fp_parms_; ++i) {
@@ -418,7 +354,7 @@ void GAntColonyOptimization::constructAnts() {
 
             // 2. xi-scaled average distance of member l to all others in dim i.
             double sum_dist = 0.;
-            for(std::size_t e = 0; e < archive_size_; ++e) {
+            for(std::size_t e = 0; e < settings_.archive_size; ++e) {
                 if(e == l) {
                     continue;
                 }
@@ -428,7 +364,7 @@ void GAntColonyOptimization::constructAnts() {
             // the (normalized) range so a collapsed archive cannot drive sigma to zero
             // and stall the search prematurely.
             const double sigma = std::max(
-                xi_ * sum_dist / static_cast<double>(archive_size_ - 1),
+                settings_.xi * sum_dist / static_cast<double>(settings_.archive_size - 1),
                 ACOR_SIGMA_FLOOR_FRACTION
             );
 
@@ -455,8 +391,8 @@ void GAntColonyOptimization::constructAnts() {
  */
 void GAntColonyOptimization::updateArchive() {
     std::vector<ACOSolution> new_ants;
-    new_ants.reserve(n_ants_);
-    for(std::size_t a = 0; a < n_ants_; ++a) {
+    new_ants.reserve(settings_.n_ants);
+    for(std::size_t a = 0; a < settings_.n_ants; ++a) {
         new_ants.push_back(solutionFromSlot(a));
     }
 
@@ -507,8 +443,8 @@ std::tuple<double, double> GAntColonyOptimization::cycleLogic_() {
         evaluatePopulation_();
 
         std::vector<ACOSolution> seeds;
-        seeds.reserve(archive_size_);
-        for(std::size_t l = 0; l < archive_size_; ++l) {
+        seeds.reserve(settings_.archive_size);
+        for(std::size_t l = 0; l < settings_.archive_size; ++l) {
             seeds.push_back(solutionFromSlot(l));
         }
         archive_.add(std::move(seeds), /* replace = */ true);
@@ -539,7 +475,7 @@ std::tuple<double, double> GAntColonyOptimization::cycleLogic_() {
  */
 bool GAntColonyOptimization::modifyForTest() {
     GOptimizationAlgorithmBase::modifyForTest();
-    this->setArchiveSize(this->getArchiveSize() + 1);
+    settings_.archive_size = settings_.archive_size + 1;
     return true;
 }
 

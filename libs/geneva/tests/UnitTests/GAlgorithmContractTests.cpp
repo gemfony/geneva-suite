@@ -106,7 +106,7 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode m
     Gem::Geneva::GOptimizer go;
     go.push_back(std::make_shared<ContractBowl>(mode));
     go.addAlgorithm(mnemonic, settings);
-    go.getRegisteredAlgorithms().at(0)->setMaxIteration(200);
+    go.getRegisteredAlgorithms().at(0)->settings().max_iteration = 200;
 
     auto const best = go.optimize().getBestGlobalIndividual<ContractBowl>();
     REQUIRE(best);

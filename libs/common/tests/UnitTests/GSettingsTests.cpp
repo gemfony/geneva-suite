@@ -325,6 +325,12 @@ TEST_CASE("A described struct is read from the command line", "[common][settings
         CHECK(read.ping == 3s);
         CHECK(read.port == 4711);
     }
+    SECTION("an unsigned number is refused when negative (it was read as the largest value)") {
+        CHECK_THROWS_AS(parsedSample({"--count", "-1"}), GCommandLineError);
+        CHECK_THROWS_WITH(parsedSample({"--port", "-1"}), ContainsSubstring("port"));
+        CHECK_THROWS_AS(parsedSample({"--port", "70000"}), GCommandLineError);
+        CHECK(parsedSample({"--count", "+4"}).count == 4);
+    }
     SECTION("a duration that is no limit is refused, naming the option") {
         CHECK_THROWS_AS(parsedSample({"--lease_ms", "-1"}), GCommandLineError);
         CHECK_THROWS_WITH(parsedSample({"--ping", "1s"}), ContainsSubstring("ping"));
@@ -715,4 +721,21 @@ TEST_CASE("A described struct serializes each member under its key", "[common][s
         CHECK_THAT(json, ContainsSubstring(std::string("\"") + key + "\""));
     }
     CHECK_THAT(json, not ContainsSubstring("\"termination\""));
+}
+
+TEST_CASE(
+    "A run-time description with an option that is only written when given",
+    "[common][settings]"
+) {
+    // The entry is a command-line option only: the command line takes it, a file refuses it
+    GSettingsListT<WithOptional> list;
+    list.add(setting("maxIterations", &WithOptional::max_iterations, "The iterations"));
+    GParserBuilder gpb;
+    WithOptional bound;
+    registerCLSettings(gpb, bound, list, "ea");
+    Argv argv({"--eamaxIterations", "4"});
+    (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+    CHECK(bound.max_iterations == 4U);
+    GParserBuilder file;
+    CHECK_THROWS_WITH(registerFileSettings(file, bound, list), ContainsSubstring("command-line"));
 }

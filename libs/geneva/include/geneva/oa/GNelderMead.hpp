@@ -76,6 +76,75 @@ constexpr std::size_t NM_OCONTRACT = 3; ///< outside contraction
 
 /******************************************************************************/
 /**
+ * @brief The settings of Nelder-Mead: the base's, the simplices, their coefficients and restarts.
+ */
+struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
+    std::size_t n_simplices = DEFAULTNMSIMPLICES; ///< The number of simultaneous simplices (> 0)
+    double alpha = DEFAULTNMALPHA;                ///< The reflection coefficient (> 0)
+    double gamma = DEFAULTNMGAMMA;                ///< The expansion coefficient (> 1)
+    double rho = DEFAULTNMRHO;                    ///< The contraction coefficient, in ]0,1[
+    double sigma = DEFAULTNMSIGMA;                ///< The shrink coefficient, in ]0,1[
+    /// The relative size of the initial simplex, a fraction of each value range (> 0)
+    double initial_edge = DEFAULTNMINITIALEDGE;
+    /// The stall count after which the simplices are restarted (0: never)
+    std::uint32_t restart_threshold = DEFAULTNMRESTARTTHRESHOLD;
+    /// How often a failed evaluation is evaluated again before the run ends
+    std::size_t max_failed_retries = 0;
+
+    /** @brief The description of the settings: the base's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GNelderMeadSettings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::settings(),
+            std::make_tuple(
+                setting(
+                    "n_simplices",
+                    &S::n_simplices,
+                    "The number of simultaneous Nelder-Mead simplices"
+                ),
+                setting("alpha", &S::alpha, "The Nelder-Mead reflection coefficient (> 0)"),
+                setting("gamma", &S::gamma, "The Nelder-Mead expansion coefficient (> 1)"),
+                setting("rho", &S::rho, "The Nelder-Mead contraction coefficient (in ]0,1[)"),
+                setting("sigma", &S::sigma, "The Nelder-Mead shrink coefficient (in ]0,1[)"),
+                setting(
+                    "initial_edge",
+                    &S::initial_edge,
+                    "Relative size of the initial simplex,\n"
+                    "as a fraction of each parameter's value range"
+                ),
+                setting(
+                    "restart_threshold",
+                    &S::restart_threshold,
+                    "Stall count after which the simplices are restarted (oriented, around\n"
+                    "the best vertex) to escape a degenerate collapse. 0 disables restarts"
+                ),
+                setting(
+                    "max_failed_retries",
+                    &S::max_failed_retries,
+                    "How often a failed evaluation is evaluated again before the run ends\n"
+                    "(0: the first failure ends the run)"
+                )
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit (the base's check() first) */
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GNelderMeadSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
+/**
  * @brief The n-dimensional downhill simplex method of Nelder and Mead (1965): a derivative-free local
  * optimizer for non-differentiable (and moderately noisy) objectives where a (conjugate) gradient
  * descent is inappropriate.
@@ -133,7 +202,7 @@ constexpr std::size_t NM_OCONTRACT = 3; ///< outside contraction
  * (analogous to the multiple starting points of the gradient descents).
  *
  * @par Oriented restart
- * An optional oriented restart (setRestartThreshold(), config "restart_threshold") rebuilds every
+ * An optional oriented restart (the setting restart_threshold) rebuilds every
  * simplex around its best vertex, with the edges oriented down the local descent direction, after the run
  * has stalled for that many iterations. It escapes a degenerate simplex collapse (where the vertices
  * become near-coplanar and progress stops); at a genuine optimum it simply re-converges.
@@ -159,15 +228,8 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("n_simplices_", self.n_simplices_),
+            Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_member("n_fp_parms_first_", self.n_fp_parms_first_),
-            Gem::Common::make_member("alpha_", self.alpha_),
-            Gem::Common::make_member("gamma_", self.gamma_),
-            Gem::Common::make_member("rho_", self.rho_),
-            Gem::Common::make_member("sigma_", self.sigma_),
-            Gem::Common::make_member("initial_edge_", self.initial_edge_),
-            Gem::Common::make_member("restart_threshold_", self.restart_threshold_),
-            Gem::Common::make_member("max_failed_retries_", self.max_failed_retries_),
             Gem::Common::make_member("trials_pending_", self.trials_pending_)
         );
     }
@@ -179,7 +241,7 @@ private:
 
 public:
     /** @brief The default constructor */
-    GNelderMead();
+    GNelderMead() = default;
     /**
      * @brief Initialization with the number of simultaneous simplices.
      */
@@ -192,68 +254,23 @@ public:
     /** @brief The destructor */
     ~GNelderMead() override = default;
 
-    /**
-     * @brief Retrieves the number of simultaneous simplices.
-     */
-    std::size_t getNSimplices() const;
-    /**
-     * @brief Allows to set the number of simultaneous simplices.
-     */
-    void setNSimplices(std::size_t n_simplices);
-
-    /**
-     * @brief Sets the reflection coefficient (alpha).
-     */
-    void setAlpha(double alpha);
-    /**
-     * @brief Retrieves the reflection coefficient (alpha).
-     */
-    double getAlpha() const;
-    /**
-     * @brief Sets the expansion coefficient (gamma).
-     */
-    void setGamma(double gamma);
-    /**
-     * @brief Retrieves the expansion coefficient (gamma).
-     */
-    double getGamma() const;
-    /**
-     * @brief Sets the contraction coefficient (rho).
-     */
-    void setRho(double rho);
-    /**
-     * @brief Retrieves the contraction coefficient (rho).
-     */
-    double getRho() const;
-    /**
-     * @brief Sets the shrink coefficient (sigma).
-     */
-    void setSigma(double sigma);
-    /**
-     * @brief Retrieves the shrink coefficient (sigma).
-     */
-    double getSigma() const;
-    /**
-     * @brief Sets the relative size of the initial simplex.
-     */
-    void setInitialEdge(double initial_edge);
-    /**
-     * @brief Retrieves the relative size of the initial simplex.
-     */
-    double getInitialEdge() const;
-    /**
-     * @brief Sets the stall count after which an oriented restart is performed.
-     */
-    void setRestartThreshold(std::uint32_t restart_threshold);
-    /**
-     * @brief Retrieves the oriented-restart stall threshold.
-     */
-    std::uint32_t getRestartThreshold() const;
-
-    /** @brief Sets how often a failed evaluation is evaluated again before the run ends */
-    void setMaxFailedRetries(std::size_t max_failed_retries);
-    /** @brief Retrieves how often a failed evaluation is evaluated again before the run ends */
-    [[nodiscard]] std::size_t getMaxFailedRetries() const;
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GNelderMeadSettings;
+    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     *  which checks them @return The settings */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+    /** @brief Checks settings (settings_type::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const settings_type &settings) {
+        settings.check();
+        settings_ = settings;
+    }
 
 protected:
     /***************************************************************************/
@@ -263,12 +280,12 @@ private:
     /**
      * @brief Need-all algorithm: a missing or failed evaluation cannot be tolerated, so it submits
      *  through courtier under full-success-or-fatal, a failed evaluation evaluated again up to
-     *  getMaxFailedRetries() times.
+     *  max_failed_retries times (a setting).
      * @return The full-success-or-fatal submission policy
      */
     Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
         auto policy = Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
-        policy.max_failed_retries = max_failed_retries_;
+        policy.max_failed_retries = settings_.max_failed_retries;
         return policy;
     }
 
@@ -353,23 +370,20 @@ private:
     /***************************************************************************/
     // Data
 
-    std::size_t n_simplices_ = DEFAULTNMSIMPLICES; ///< The number of simultaneous simplices
     std::size_t n_fp_parms_first_ =
         0; ///< The amount of active floating point values per individual
-
-    double alpha_ = DEFAULTNMALPHA;              ///< Reflection coefficient
-    double gamma_ = DEFAULTNMGAMMA;              ///< Expansion coefficient
-    double rho_ = DEFAULTNMRHO;                  ///< Contraction coefficient
-    double sigma_ = DEFAULTNMSIGMA;              ///< Shrink coefficient
-    double initial_edge_ = DEFAULTNMINITIALEDGE; ///< Initial simplex edge (fraction of range)
-    std::uint32_t restart_threshold_ =
-        DEFAULTNMRESTARTTHRESHOLD; ///< Stall count triggering an oriented restart (0 = disabled)
-    std::size_t max_failed_retries_ =
-        0; ///< How often a failed evaluation is evaluated again before the run ends
 
     /// Whether the trial slots hold trial points proposed in the previous iteration (gates the
     /// decision); initRunState_() clears it for a new run
     bool trials_pending_ = false;
+
+private:
+    /** @brief Checks the settings (settings_type::check()) */
+    void checkSettings_() const override {
+        settings_.check();
+    }
+
+    settings_type settings_; ///< The settings of this algorithm
 };
 
 /******************************************************************************/

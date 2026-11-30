@@ -223,6 +223,25 @@ std::ostream &operator<<(std::ostream &os, const parSet &p_s) {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
+ * @brief The default constructor. A parameter scan needs no stall iterations: its maximum number of
+ * them is DEFAULTMAXPARSCANSTALLIT (the default of its configuration file as well).
+ */
+GParameterScan::GParameterScan() {
+    settings_.max_stall_iteration = DEFAULTMAXPARSCANSTALLIT;
+}
+
+/******************************************************************************/
+/**
+ * @brief The nominal size of the population: the setting default_population_size.
+ *
+ * @return The nominal size of the population
+ */
+std::size_t GParameterScan::defaultPopulationSize_() const {
+    return settings_.default_population_size;
+}
+
+/******************************************************************************/
+/**
  * @brief A standard copy constructor.
  *
  * @param cp A constant reference to another GParameterScan object to be copied
@@ -514,8 +533,8 @@ void GParameterScan::resetParameterObjects() {
     for(const auto &p : d_cnt_) {
         p->resetPosition();
     }
-    // simple_scan_items_ is NOT reset here: it is set by the user via setNSimpleScans()
-    // and must survive across resetParameterObjects() calls within a single optimize() run.
+    // simple_scan_items_ is NOT reset here: it is read from the setting parameter_options at the
+    // start of a new run and must survive across resetParameterObjects() calls within that run.
 }
 
 /******************************************************************************/
@@ -635,44 +654,8 @@ bool GParameterScan::customHalt_() const {
  * @param gpb The GParserBuilder object to which configuration options should be added
  */
 void GParameterScan::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
     GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-
-    gpb.registerFileParameter<std::size_t>(
-        "size" // The name of the first variable
-        ,
-        DEFAULTPOPULATIONSIZE,
-        [this](std::size_t dps) { this->setDefaultPopulationSize(dps); }
-    ) << "The total size of the population";
-
-    gpb.registerFileParameter<std::string>(
-        "parameter_options",
-        std::string("d(0, -10., 10., 100), d(1, -10., 10., 100)"),
-        [this](const std::string &par_specs) { this->setParameterSpecs(par_specs); }
-    ) << "Specification of the parameters to be used in the parameter scan"
-      << '\n';
-
-    gpb.registerFileParameter<bool>(
-        "scan_randomly" // The name of the variable
-        ,
-        true // The default value
-        ,
-        [this](bool sr) { this->setScanRandomly(sr); }
-    ) << "Indicates whether scans of individual variables should be done randomly"
-      << '\n'
-      << "(1) or on a grid (0)";
-
-    gpb.registerFileParameter<std::size_t>(
-        "max_failed_retries",
-        0,
-        [this](std::size_t r) { this->setMaxFailedRetries(r); }
-    ) << "How often a failed evaluation is evaluated again before the run ends"
-      << '\n'
-      << "(0: the first failure ends the run)";
-
-    // Override the default value of max_stall_iteration, as the parent
-    // default does not make sense for us (we do not need stall iterations)
-    gpb.resetFileParameterDefaults("max_stall_iteration", DEFAULTMAXPARSCANSTALLIT);
+    Gem::Common::registerFileSettings(gpb, settings_);
 }
 
 /******************************************************************************/
@@ -702,20 +685,27 @@ void GParameterScan::evaluatePopulation_() {
 
 /******************************************************************************/
 /**
- * @brief Analyzes the parameters to be scanned. Note that this function will clear any
- * existing parameter definitions, as par_str represents a new set of parameters
- * to be scanned.
- *
- * @param par_str A specification string describing the parameters to scan (e.g. "d(0, -10., 10., 100)"),
- *                or a simple-scan request; must not be empty
+ * @brief Refuses settings that do not fit: the base's, and a parameter specification that is empty
+ * or cannot be parsed.
  */
-void GParameterScan::setParameterSpecs(const std::string &par_str) {
-    // Check that the parameter string isn't empty
-    if(par_str.empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Parameter string " << par_str << " is empty" << '\n'
-        );
-    }
+void GParameterScanSettings::check() const {
+    GOptimizationAlgorithmSettings::check();
+    checkThat(
+        not parameter_options.empty(),
+        "The parameter specification parameter_options is empty"
+    );
+    // Throws if the specification cannot be parsed
+    static_cast<void>(Genome::GParameterPropertyParser(parameter_options));
+}
+
+/******************************************************************************/
+/**
+ * @brief Builds the parameters to be scanned from the setting parameter_options, scanned randomly
+ * or on a grid as the setting scan_randomly says: the run state of a new run. Any existing parameter
+ * definitions are cleared.
+ */
+void GParameterScan::buildScanParameters_() {
+    const std::string &par_str = settings_.parameter_options;
 
     //---------------------------------------------------------------------------
     // Clear the parameter vectors
@@ -743,7 +733,7 @@ void GParameterScan::setParameterSpecs(const std::string &par_str) {
         const auto d_end = std::get<1>(t_d);
         for(; d_cit != d_end;
             ++d_cit) { // Note: d_cit is already set to the begin of the double parameter arrays
-            d_cnt_.push_back(std::make_shared<GDScanPar>(*d_cit, scan_randomly_));
+            d_cnt_.push_back(std::make_shared<GDScanPar>(*d_cit, settings_.scan_randomly));
         }
 
         // Retrieve float parameters
@@ -756,7 +746,7 @@ void GParameterScan::setParameterSpecs(const std::string &par_str) {
         const auto f_end = std::get<1>(t_f);
         for(; f_cit != f_end;
             ++f_cit) { // Note: f_cit is already set to the begin of the float parameter arrays
-            f_cnt_.push_back(std::make_shared<GFScanPar>(*f_cit, scan_randomly_));
+            f_cnt_.push_back(std::make_shared<GFScanPar>(*f_cit, settings_.scan_randomly));
         }
 
         // Retrieve integer parameters
@@ -769,7 +759,7 @@ void GParameterScan::setParameterSpecs(const std::string &par_str) {
         const auto i_end = std::get<1>(t_i);
         for(; i_cit != i_end;
             ++i_cit) { // Note: i_cit is already set to the begin of the double parameter arrays
-            int32_cnt_.push_back(std::make_shared<GInt32ScanPar>(*i_cit, scan_randomly_));
+            int32_cnt_.push_back(std::make_shared<GInt32ScanPar>(*i_cit, settings_.scan_randomly));
         }
 
         // Retrieve boolean parameters
@@ -782,21 +772,11 @@ void GParameterScan::setParameterSpecs(const std::string &par_str) {
         const auto b_end = std::get<1>(t_b);
         for(; b_cit != b_end;
             ++b_cit) { // Note: b_cit is already set to the begin of the double parameter arrays
-            b_cnt_.push_back(std::make_shared<GBScanPar>(*b_cit, scan_randomly_));
+            b_cnt_.push_back(std::make_shared<GBScanPar>(*b_cit, settings_.scan_randomly));
         }
     }
 
     //---------------------------------------------------------------------------
-}
-
-/******************************************************************************/
-/**
- * @brief Specifies the number of simple scans and puts the class in "simple scan" mode.
- *
- * @param simple_scan_items The number of random samples of the whole parameter space to take (0 disables simple-scan mode)
- */
-void GParameterScan::setNSimpleScans(std::size_t simple_scan_items) {
-    simple_scan_items_ = simple_scan_items;
 }
 
 /******************************************************************************/
@@ -817,75 +797,6 @@ std::size_t GParameterScan::getNSimpleScans() const {
  */
 std::size_t GParameterScan::getNScansPerformed() const {
     return scans_performed_;
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to specify whether the parameter space should be scanned randomly
- * or on a grid. The scan parameters already specified are rebuilt for the new mode (and start
- * from their first position), so it does not matter whether this is called before or after
- * setParameterSpecs().
- *
- * @param scan_randomly true to scan individual variables randomly, false to scan on a grid
- */
-void GParameterScan::setScanRandomly(bool scan_randomly) {
-    if(scan_randomly == scan_randomly_) {
-        return;
-    }
-    scan_randomly_ = scan_randomly;
-
-    // The scan parameters already specified were built for the other mode (setParameterSpecs()
-    // builds them at once, and a configuration file applies parameter_options before
-    // scan_randomly): rebuild them, so the order of the two settings does not matter.
-    const auto rebuild =
-        [this]<typename scan_par_type>(std::vector<std::shared_ptr<scan_par_type>> &scan_par_cnt) {
-            for(auto &scan_par : scan_par_cnt) {
-                scan_par = std::make_shared<scan_par_type>(scan_par->getSpec(), scan_randomly_);
-            }
-        };
-    rebuild(b_cnt_);
-    rebuild(int32_cnt_);
-    rebuild(f_cnt_);
-    rebuild(d_cnt_);
-
-    // A run in progress holds the parameter objects in all_par_cnt_ as well
-    if(not all_par_cnt_.empty()) {
-        this->clearAllParVec();
-        this->fillAllParVec();
-    }
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to check whether the parameter space should be scanned randomly
- * or on a grid.
- *
- * @return true if variables are scanned randomly, false if scanned on a grid
- */
-bool GParameterScan::getScanRandomly() const {
-    return scan_randomly_;
-}
-
-/******************************************************************************/
-/**
- * @brief Sets how often a failed evaluation is evaluated again before the run ends. A transient
- * failure (an external program that fails now and then) is ridden out so; a deterministic one fails
- * again. The default 0 ends the run at the first failure.
- *
- * @param max_failed_retries The number of further evaluations of an item whose evaluation failed
- */
-void GParameterScan::setMaxFailedRetries(std::size_t max_failed_retries) {
-    max_failed_retries_ = max_failed_retries;
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves how often a failed evaluation is evaluated again before the run ends.
- *
- * @return The number of further evaluations of an item whose evaluation failed (0: none)
- */
-std::size_t GParameterScan::getMaxFailedRetries() const {
-    return max_failed_retries_;
 }
 
 /******************************************************************************/
@@ -914,6 +825,7 @@ void GParameterScan::init() {
  */
 void GParameterScan::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
+    this->buildScanParameters_();
     scans_performed_ = 0;
 }
 

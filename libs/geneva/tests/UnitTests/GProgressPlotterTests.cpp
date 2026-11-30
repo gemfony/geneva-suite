@@ -157,10 +157,11 @@ void runUnder(
     Gem::Geneva::sortingMode sorting = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL
 ) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->setPopulationSizes(population, parents);
-    p->setMaxIteration(4);
-    p->setReportIteration(1);
-    p->setSortingScheme(sorting);
+    p->settings().default_population_size = population;
+    p->settings().n_parents = parents;
+    p->settings().max_iteration = 4;
+    p->settings().report_iteration = 1;
+    p->settings().sorting_mode = sorting;
     Sphere3 const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
@@ -431,9 +432,10 @@ TEST_CASE(
     CHECK(transformed->getFitnessOnly());
 
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->setPopulationSizes(8, 2);
-    p->setMaxIteration(2);
-    p->setReportIteration(1);
+    p->settings().default_population_size = 8;
+    p->settings().n_parents = 2;
+    p->settings().max_iteration = 2;
+    p->settings().report_iteration = 1;
     Sphere3 src;
     src.setEvaluationPolicy(Gem::Geneva::evaluationPolicy::USESIGMOID);
     p->push_back(src.clone());
@@ -456,9 +458,10 @@ TEST_CASE(
 TEST_CASE("Two monitors of one class need different stream names", "[monitor][oa]") {
     RecordDirectory const dir("twice");
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->setPopulationSizes(8, 2);
-    p->setMaxIteration(2);
-    p->setReportIteration(1);
+    p->settings().default_population_size = 8;
+    p->settings().n_parents = 2;
+    p->settings().max_iteration = 2;
+    p->settings().report_iteration = 1;
     Sphere3 const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());

@@ -54,6 +54,48 @@ class GParserBuilder;
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
+/** @brief The default population size of the random search */
+inline constexpr std::size_t GRSEARCH_DEF_POPSIZE = 100;
+
+/******************************************************************************/
+/**
+ * @brief The settings of the random search: those of every algorithm, and the size of the population
+ * (the number of random samples drawn per iteration).
+ */
+struct GRandomSearchSettings : GOptimizationAlgorithmSettings {
+    std::size_t population_size = GRSEARCH_DEF_POPSIZE; ///< The size of the population
+
+    /** @brief The description of the settings: the base's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::settings(),
+            std::make_tuple(
+                Gem::Common::setting(
+                    "size",
+                    &GRandomSearchSettings::population_size,
+                    "The size of the population (the number of random samples drawn per iteration)"
+                )
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit: the base's, and an empty population */
+    void check() const {
+        GOptimizationAlgorithmSettings::check();
+        Gem::Common::checkThat(population_size > 0, "The population size is 0");
+    }
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GRandomSearchSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
@@ -71,21 +113,18 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * structure), which generates @c clone_() / @c name_() / @c getAlgorithmName_() / @c getAlgorithmMnemonic_()
  * from the @c oa_* identifiers below; @c oa_mnemonic is what users type,
  * and its individuals carry the library's @c GPositionPersonalityTraits. The only state it adds beyond
- * the base is the population size (kept in the base via @c setDefaultPopulationSize()), so it carries no
- * local serialized data of its own.
+ * the base is its settings (GRandomSearchSettings: the population size).
  */
 class GRandomSearch // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GRandomSearch> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief This algorithm carries no local data of its own; the explicit empty member list lets the
-     *  Gem::Common::GReflectiveInterfaceT base generate serialize()/load_()/compare_()/name_()/clone_() (the base
-     *  slice carries the population, its size and the halt criteria). */
+    /** @brief The member list: the settings; the Gem::Common::GReflectiveInterfaceT base generates
+     *  serialize()/load_()/compare_()/name_()/clone_() from it (the base slice carries the population). */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        (void)self;
-        return std::make_tuple();
+        return std::make_tuple(Gem::Common::make_member("settings_", self.settings_));
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -99,13 +138,30 @@ public:
      *  know its position in the population. */
     using personality_traits_type = GPositionPersonalityTraits;
 
-    /** @brief The default constructor; sets a default population size. */
-    GRandomSearch();
+    /** @brief The default constructor */
+    GRandomSearch() = default;
     /** @brief The copy constructor (no local data beyond the base).
      *  @param cp Another GRandomSearch object to be copied */
     GRandomSearch(const GRandomSearch &cp) = default;
     /** @brief The destructor */
     ~GRandomSearch() override = default;
+
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GRandomSearchSettings;
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+    /** @brief Checks settings (settings_type::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const settings_type &settings) {
+        settings.check();
+        settings_ = settings;
+    }
 
 protected:
     /** @brief Adds local configuration options to a GParserBuilder object (the population size).
@@ -139,6 +195,17 @@ private:
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
         return static_cast<std::uint64_t>(this->size());
     }
+
+    /** @brief The nominal size of the population: the setting population_size @return It */
+    [[nodiscard]] std::size_t defaultPopulationSize_() const override {
+        return settings_.population_size;
+    }
+    /** @brief Checks the settings (settings_type::check()) */
+    void checkSettings_() const override {
+        settings_.check();
+    }
+
+    settings_type settings_; ///< The settings of this algorithm
 };
 
 /******************************************************************************/

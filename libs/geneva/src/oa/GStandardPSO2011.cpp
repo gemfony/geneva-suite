@@ -64,74 +64,53 @@ constexpr double SPSO_VMAX_FACTOR =
 
 /******************************************************************************/
 /**
- * The default constructor.
+ * Refuses settings that do not fit: the base's, a swarm of fewer than two particles and no
+ * informants.
  */
-GStandardPSO2011::GStandardPSO2011() {
-    this->setDefaultPopulationSize(swarm_size_);
+void GStandardPSO2011Settings::check() const {
+    GOptimizationAlgorithmSettings::check();
+    Gem::Common::checkThat(
+        swarm_size >= 2,
+        "Got invalid swarm size ",
+        swarm_size,
+        " (need at least 2)."
+    );
+    Gem::Common::checkThat(n_informants > 0, "Got invalid number of informants (0).");
 }
 
 /******************************************************************************/
 /**
- * Initialization with the swarm size.
+ * Initialization with the swarm size (a size below 2 is replaced by the default one).
  */
-GStandardPSO2011::GStandardPSO2011(std::size_t swarm_size)
-  : swarm_size_((swarm_size >= 2) ? swarm_size : DEFAULTSPSOSWARMSIZE) {
-    this->setDefaultPopulationSize(swarm_size_);
+GStandardPSO2011::GStandardPSO2011(std::size_t swarm_size) {
+    settings_.swarm_size = (swarm_size >= 2) ? swarm_size : DEFAULTSPSOSWARMSIZE;
+}
+
+/******************************************************************************/
+/**
+ * The nominal size of the population: the swarm size.
+ *
+ * @return The swarm size
+ */
+std::size_t GStandardPSO2011::defaultPopulationSize_() const {
+    return settings_.swarm_size;
 }
 
 /******************************************************************************/
 
-std::size_t GStandardPSO2011::getSwarmSize() const {
-    return swarm_size_;
-}
+/******************************************************************************/
 
 /******************************************************************************/
 
-void GStandardPSO2011::setSwarmSize(std::size_t swarm_size) {
-    if(swarm_size < 2) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Got invalid swarm size " << swarm_size << " (need at least 2)." << '\n'
-        );
-    }
-    swarm_size_ = swarm_size;
-    this->setDefaultPopulationSize(swarm_size_);
-}
-
 /******************************************************************************/
-
-std::size_t GStandardPSO2011::getNInformants() const {
-    return n_informants_;
-}
-
-/******************************************************************************/
-
-void GStandardPSO2011::setNInformants(std::size_t n_informants) {
-    if(n_informants == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Got invalid number of informants (0)." << '\n'
-        );
-    }
-    n_informants_ = n_informants;
-}
 
 /******************************************************************************/
 /**
  * Adds local configuration options to a GParserBuilder object.
  */
 void GStandardPSO2011::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
     GOptimizationAlgorithmT<GStandardPSO2011>::addConfigurationOptions_(gpb);
-
-    gpb.registerFileParameter<std::size_t>(
-        "swarm_size",
-        DEFAULTSPSOSWARMSIZE,
-        [this](std::size_t s) { this->setSwarmSize(s); }
-    ) << "The number of particles in the swarm (at least 2).";
-
-    gpb.registerFileParameter<std::size_t>("n_informants", DEFAULTSPSOK, [this](std::size_t k) {
-        this->setNInformants(k);
-    }) << "The number of particles each particle informs (K, default 3).";
+    Gem::Common::registerFileSettings(gpb, settings_);
 }
 
 /******************************************************************************/
@@ -167,14 +146,12 @@ void GStandardPSO2011::adjustPopulation_() {
         );
     }
 
-    while(this->size() < swarm_size_) {
+    while(this->size() < settings_.swarm_size) {
         this->push_back(this->at(0)->clone());
     }
-    if(this->size() > swarm_size_) {
-        this->resize(swarm_size_);
+    if(this->size() > settings_.swarm_size) {
+        this->resize(settings_.swarm_size);
     }
-    this->setDefaultPopulationSize(swarm_size_);
-
     // The swarm works in the normalized internal coordinate (boundary-agnostic): a bounded parameter
     // occupies the unit interval [-0.5, 0.5) and an unbounded one its perimeter image, so no per-parameter
     // bounds are needed -- only the count of active floating point parameters.
@@ -199,24 +176,26 @@ void GStandardPSO2011::init() {
     GOptimizationAlgorithmT<GStandardPSO2011>::init();
 
     // The topology is transient: the first iteration of every job, a resumed one as well, builds it
-    informs_.assign(swarm_size_, std::vector<bool>(swarm_size_, false));
+    informs_.assign(settings_.swarm_size, std::vector<bool>(settings_.swarm_size, false));
     global_best_improved_ = false;
 
     // Particle index bookkeeping.
-    for(std::size_t i = 0; i < swarm_size_; ++i) {
+    for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         this->at(i)->getPersonalityTraits<GPositionPersonalityTraits>()->setPopulationPosition(i);
     }
 
     auto const fits = [this](std::vector<std::vector<double>> const &rows) {
-        return rows.size() == swarm_size_ && std::ranges::all_of(rows, [this](auto const &row) {
+        return rows.size() == settings_.swarm_size &&
+               std::ranges::all_of(rows, [this](auto const &row) {
                    return row.size() == n_fp_parms_;
                });
     };
     Gem::Common::checkThat(
         fits(velocities_) && fits(personal_bests_) &&
-            personal_best_fitness_.size() == swarm_size_ && global_best_.size() == n_fp_parms_,
+            personal_best_fitness_.size() == settings_.swarm_size &&
+            global_best_.size() == n_fp_parms_,
         "The swarm state does not fit the population: expected ",
-        swarm_size_,
+        settings_.swarm_size,
         " particles with ",
         n_fp_parms_,
         " floating point parameters, found ",
@@ -236,13 +215,13 @@ void GStandardPSO2011::init() {
 void GStandardPSO2011::initRunState_() {
     GOptimizationAlgorithmT<GStandardPSO2011>::initRunState_();
 
-    velocities_.assign(swarm_size_, std::vector<double>(n_fp_parms_, 0.));
-    personal_bests_.assign(swarm_size_, std::vector<double>(n_fp_parms_, 0.));
-    personal_best_fitness_.assign(swarm_size_, std::numeric_limits<double>::max());
+    velocities_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
+    personal_bests_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
+    personal_best_fitness_.assign(settings_.swarm_size, std::numeric_limits<double>::max());
     global_best_.assign(n_fp_parms_, 0.);
     global_best_fitness_ = std::numeric_limits<double>::max();
 
-    for(std::size_t i = 0; i < swarm_size_; ++i) {
+    for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         auto pos = this->at(i)->internalFPValues(activityMode::ACTIVEONLY);
 
         // Particle 0 keeps the registered start individual; all others are randomized uniformly within the
@@ -307,20 +286,21 @@ void GStandardPSO2011::buildTopology() {
         std::ranges::fill(row, false);
     }
 
-    for(std::size_t i = 0; i < swarm_size_; ++i) {
+    for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         informs_[i][i] = true; // a particle always informs itself
-        for(std::size_t k = 0; k < n_informants_; ++k) {
-            // Draw a target uniformly at random in [0, swarm_size_) (with replacement).
+        for(std::size_t k = 0; k < settings_.n_informants; ++k) {
+            // Draw a target uniformly at random in [0, settings_.swarm_size) (with replacement).
             const double u = uniform_real_distribution_(
                 gr_,
                 std::uniform_real_distribution<double>::param_type(
                     0.,
-                    static_cast<double>(swarm_size_)
+                    static_cast<double>(settings_.swarm_size)
                 )
             );
             auto target = static_cast<std::size_t>(u);
-            if(target >= swarm_size_) {
-                target = swarm_size_ - 1; // guard against u == swarm_size_ (degenerate rounding)
+            if(target >= settings_.swarm_size) {
+                target = settings_.swarm_size -
+                         1; // guard against u == settings_.swarm_size (degenerate rounding)
             }
             informs_[i][target] = true;
         }
@@ -337,7 +317,7 @@ std::vector<double> GStandardPSO2011::localBest(std::size_t particle) const {
     double best_fit = std::numeric_limits<double>::max();
     bool found = false;
 
-    for(std::size_t j = 0; j < swarm_size_; ++j) {
+    for(std::size_t j = 0; j < settings_.swarm_size; ++j) {
         // particle j informs 'particle'
         if(informs_[j][particle] && (not found || personal_best_fitness_[j] < best_fit)) {
             best = j;
@@ -358,7 +338,7 @@ std::vector<double> GStandardPSO2011::localBest(std::size_t particle) const {
 void GStandardPSO2011::updatePositions() {
     std::normal_distribution<double> gauss(0., 1.);
 
-    for(std::size_t i = 0; i < swarm_size_; ++i) {
+    for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         auto x = this->at(i)->internalFPValues(activityMode::ACTIVEONLY);
 
         const std::vector<double> &p = personal_bests_[i];
@@ -459,7 +439,7 @@ std::tuple<double, double> GStandardPSO2011::updateBests() {
     std::tuple<double, double> best_iteration_fitness =
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
-    for(std::size_t i = 0; i < swarm_size_; ++i) {
+    for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         const auto &ind = (*this->at(i));
         const double fit = minOnly_transformed_fitness(ind);
 
@@ -547,7 +527,7 @@ std::tuple<double, double> GStandardPSO2011::cycleLogic_() {
  */
 bool GStandardPSO2011::modifyForTest() {
     GOptimizationAlgorithmBase::modifyForTest();
-    this->setNInformants(this->getNInformants() + 1);
+    settings_.n_informants = settings_.n_informants + 1;
     return true;
 }
 

@@ -208,7 +208,7 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
                        << "saved, and a new run starts from the beginning" << '\n'
                        << GEM_LOGGING;
             first_iteration_dropped_ = true;
-            this->setCheckpointInterval(0);
+            this->settings().cp_interval = 0;
             double const worst = this->at(0)->getWorstCase();
             best = std::make_tuple(worst, worst);
         }
@@ -256,7 +256,7 @@ void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
  * @return Whether the run ends
  */
 bool GMetaEvolutionaryAlgorithm::customHalt_() const {
-    std::chrono::duration<double> const max_duration = this->getMaxTime();
+    std::chrono::duration<double> const max_duration = this->settings().max_duration.value;
     std::uint32_t const next = this->getIteration();
     if(max_duration.count() <= 0. or last_iteration_.count() <= 0. or next == 0 or this->empty()) {
         return false;

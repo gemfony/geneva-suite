@@ -60,14 +60,6 @@ enum class maxMode : Gem::Common::ENUMBASETYPE {
 
 /******************************************************************************/
 /**
- * Default population sizes -- 100 by default (parents + children)
- */
-constexpr std::size_t DEFPARCHILDNPARENTS = 1;
-constexpr std::size_t DEFPARCHILDNCHILDREN = 99;
-const std::size_t DEFPARCHILDPOPSIZE = DEFPARCHILDNPARENTS + DEFPARCHILDNCHILDREN;
-
-/******************************************************************************/
-/**
  * The default number of individuals to be monitored by GFitnessMonitorT<>
  */
 constexpr std::size_t DEFNMONITORINDS = 1;
@@ -281,24 +273,6 @@ constexpr std::uint32_t DEFAULTMAXPARSCANSTALLIT = 0;
  * The default maximization mode
  */
 constexpr bool DEFAULTMAXMODE = false; // means: "minimization"
-
-/******************************************************************************/
-/**
- * A 0 time period . timedHalt will not trigger if this duration is set
- */
-const std::string EMPTYDURATION = "00:00:00"; // 0 - no duration
-
-/******************************************************************************/
-/**
- * The default maximum duration of the calculation.
- */
-const std::string DEFAULTDURATION = EMPTYDURATION;
-
-/******************************************************************************/
-/**
- * The default minimum duration of the duration
- */
-const std::string DEFAULTMINDURATION = EMPTYDURATION;
 
 /******************************************************************************/
 /**

@@ -194,6 +194,23 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   default in force with only a warning among the start-up notes. A program started with
   `--ignore-unknown-keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update-configs` drops stale keys as before.
+- **Every optimization algorithm has a settings struct, and it is the API** (a breaking change):
+  `GOptimizationAlgorithmSettings` (the keys every algorithm has), `GParChildSettings` derived from
+  it, and one struct per algorithm derived from one of the two (`GEvolutionaryAlgorithmSettings`,
+  ..., the meta-EA has the EA's). `alg.settings().max_iteration = 100;` sets a value,
+  `alg.setSettings(s)` checks a whole struct and takes it over; the single setters and getters of
+  configured values are gone (`setMaxIteration()`, `setPopulationSizes()`, `setCheckpointBaseName()`,
+  `setMaxTime()`, the parameter scan's `setParameterSpecs()` and `setNSimpleScans()` -- a simple
+  scan is `parameter_options: "s(N)"` --, ...). A member is named after its former member, the key
+  is unchanged (`max_duration` is a `Gem::Common::GHmsDuration`, `cp_directory` a string). A struct's
+  `check()` refuses what does not fit and corrects nothing: a cooling timescale below 1, an L-BFGS
+  memory of 0, no swarm neighborhood, fewer than two neighborhood members, which the setters raised,
+  are refused now. It runs after the factory read the file and at the start of every run. A
+  default-constructed algorithm has the defaults of its configuration file (an EA or SA now has 42
+  individuals with 2 parents, not 100 with 1). The factory's command-line limits
+  (`--<mnemonic>MaxIterations`, `MaxStallIterations`, `MaxSeconds`, `MaxEvaluations`) are
+  `GOACommandLineSettings` (`commandLineSettings()`), set only when given; -1 is no longer "not
+  given" and is refused, as is any negative number for an unsigned option of a command line.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
   evaluation live in a run directory of its own (next entry on the external evaluator) instead of
@@ -206,7 +223,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   program's `main()` returns after it; a GOptimizer program ends inside `optimize()`).
 - **A run can end after a number of evaluations: `max_evaluations`** (every algorithm's
   configuration file, `--<mnemonic>MaxEvaluations` on the command line,
-  `setMaxEvaluations()`; 0, the default, means no limit). An iteration is never cut: before it
+  `settings().max_evaluations`; 0, the default, means no limit). An iteration is never cut: before it
   starts, the algorithm states the evaluations it will request (exactly, or an upper bound for
   gradient descent's line searches), and the run ends instead if they would exceed the limit --
   with 2 parents, 20 children and a limit of 123 after 6 iterations and 122 evaluations. The
@@ -532,7 +549,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `discardUnusableItems_()` in simulated annealing, sep-CMA-ES and the swarm (it stays for the
   meta-EA, which evaluates on a pool of its own), and the failed-vertex case of Nelder-Mead.
   Nelder-Mead, CGD and the parameter scan, whose policy ends the run at a failed evaluation, have a
-  setting `max_failed_retries` (`setMaxFailedRetries()`, default 0 as before): a failed evaluation
+  setting `max_failed_retries` (`settings().max_failed_retries`, default 0 as before): a failed evaluation
   is evaluated again up to that many times before the run ends.
 - **Several submitters may use the GPU consumer at once**; their batches are queued to one device
   thread.
@@ -874,8 +891,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   iteration, as in the other algorithms and the Pareto modes.
 - **`n_record_best_individuals` sets the capacity of both archives** (behaviour change): the
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
-  well. `setNRecordBestIndividuals()` / `getNRecordBestIndividuals()` are public, as the setters of
-  the other keys are.
+  well. In code it is `settings().n_recordbest_global_individuals`.
 - **The archives of best individuals hold each candidate once** (behaviour change):
   `GGenomeFixedSizePriorityQueue` treats individuals with equal parameter values as one entry.
   Under plus selection a surviving parent was recorded again in every iteration, so
@@ -1488,7 +1504,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 ## 8. Checkpointing
 
 - **The checkpoint directory is created lazily**, at the first actual checkpoint write;
-  merely configuring an algorithm (`setCheckpointBaseName`) no longer touches the
+  merely configuring an algorithm (`settings().cp_directory`) no longer touches the
   filesystem.
 - **A checkpoint names its algorithm inside the file**: the algorithm's mnemonic is its first
   field, and `loadCheckpoint()` / `cp_mnemonic_fits()` read it from there. The file name

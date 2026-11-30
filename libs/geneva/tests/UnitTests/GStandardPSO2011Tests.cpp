@@ -103,10 +103,11 @@ double bestSphere(const SpherePSO<N_DIM> &best) {
 
 TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
     auto pop = std::make_shared<OA::GStandardPSO2011>();
-    pop->setSwarmSize(40);
-    pop->setMaxIteration(300);
-    pop->setMaxStallIteration(0); // 0 == disabled: run the full budget so the swarm fully converges
-    pop->setReportIteration(100000);
+    pop->settings().swarm_size = 40;
+    pop->settings().max_iteration = 300;
+    pop->settings().max_stall_iteration =
+        0; // 0 == disabled: run the full budget so the swarm fully converges
+    pop->settings().report_iteration = 100000;
     pop->push_back(SpherePSO<5>().clone());
     pop->optimize();
 
@@ -119,10 +120,11 @@ TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
 
 TEST_CASE("Standard PSO 2011 optimizes a 10-dim flat sphere", "[spso2011]") {
     auto pop = std::make_shared<OA::GStandardPSO2011>();
-    pop->setSwarmSize(40);
-    pop->setMaxIteration(600);
-    pop->setMaxStallIteration(0); // 0 == disabled: run the full budget so the swarm fully converges
-    pop->setReportIteration(100000);
+    pop->settings().swarm_size = 40;
+    pop->settings().max_iteration = 600;
+    pop->settings().max_stall_iteration =
+        0; // 0 == disabled: run the full budget so the swarm fully converges
+    pop->settings().report_iteration = 100000;
     pop->push_back(SpherePSO<10>().clone());
     pop->optimize();
 
@@ -136,13 +138,20 @@ TEST_CASE("Standard PSO 2011 optimizes a 10-dim flat sphere", "[spso2011]") {
 TEST_CASE("Standard PSO 2011 parameter validation", "[spso2011]") {
     auto pso = std::make_shared<OA::GStandardPSO2011>();
 
-    pso->setSwarmSize(25);
-    CHECK(pso->getSwarmSize() == 25);
-    pso->setNInformants(5);
-    CHECK(pso->getNInformants() == 5);
+    pso->settings().swarm_size = 25;
+    CHECK(pso->settings().swarm_size == 25);
+    pso->settings().n_informants = 5;
+    CHECK(pso->settings().n_informants == 5);
 
-    CHECK_THROWS(pso->setSwarmSize(1));   // need at least 2 particles
-    CHECK_THROWS(pso->setNInformants(0)); // need at least 1 informant
+    // setSettings() refuses values that do not fit, and keeps the settings as they were
+    const auto refused = [&pso](auto change) {
+        auto s = pso->settings();
+        change(s);
+        CHECK_THROWS(pso->setSettings(s));
+        CHECK(pso->settings().swarm_size == 25);
+    };
+    refused([](auto &s) { s.swarm_size = 1; });   // need at least 2 particles
+    refused([](auto &s) { s.n_informants = 0; }); // need at least 1 informant
 }
 
 /******************************************************************************/

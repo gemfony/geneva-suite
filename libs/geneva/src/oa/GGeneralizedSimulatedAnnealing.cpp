@@ -59,116 +59,41 @@ using Gem::Geneva::activityMode;
 
 /******************************************************************************/
 /**
- * The default constructor.
+ * Refuses settings that do not fit: the base's, no chains, a q_v outside ]1,3[, a q_a of 1, a negative
+ * start temperature and a cooling timescale below 1.
  */
-GGeneralizedSimulatedAnnealing::GGeneralizedSimulatedAnnealing() {
-    this->setDefaultPopulationSize(n_chains_ * GSA_SLOTS_PER_CHAIN);
-}
-
-/******************************************************************************/
-/**
- * Initialization with the number of chains.
- */
-GGeneralizedSimulatedAnnealing::GGeneralizedSimulatedAnnealing(std::size_t n_chains)
-  : n_chains_((n_chains >= 1) ? n_chains : DEFAULTGSANCHAINS) {
-    this->setDefaultPopulationSize(n_chains_ * GSA_SLOTS_PER_CHAIN);
-}
-
-/******************************************************************************/
-/** Retrieves the number of independent Markov chains. */
-std::size_t GGeneralizedSimulatedAnnealing::getNChains() const {
-    return n_chains_;
-}
-
-/******************************************************************************/
-/** Allows to set the number of independent Markov chains. */
-void GGeneralizedSimulatedAnnealing::setNChains(std::size_t n_chains) {
-    if(n_chains == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Got invalid number of chains (0)." << '\n'
-        );
-    }
-    n_chains_ = n_chains;
-    this->setDefaultPopulationSize(n_chains_ * GSA_SLOTS_PER_CHAIN);
-}
-
-/******************************************************************************/
-/** Sets the visiting (distribution) parameter q_v (in ]1,3[). */
-void GGeneralizedSimulatedAnnealing::setQv(double qv) {
+void GGeneralizedSimulatedAnnealingSettings::check() const {
+    using Gem::Common::checkThat;
+    GOptimizationAlgorithmSettings::check();
+    checkThat(n_chains > 0, "Got invalid number of chains (0).");
     // The Tsallis visiting form is defined for 1 < q_v < 3
-    if(qv <= 1. || qv >= 3.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "q_v must be in ]1,3[, got " << qv << '\n'
-        );
-    }
-    qv_ = qv;
-}
-
-/******************************************************************************/
-double GGeneralizedSimulatedAnnealing::getQv() const {
-    return qv_;
-}
-
-/******************************************************************************/
-/** Sets the acceptance parameter q_a (!= 1). */
-void GGeneralizedSimulatedAnnealing::setQa(double qa) {
-    // The generalized acceptance form requires q_a != 1 (q_a == 1 is the
-    // classical exponential limit and is intentionally excluded here).
-    if(qa == 1.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "q_a must not be exactly 1 (the classical exponential limit)." << '\n'
-        );
-    }
-    qa_ = qa;
-}
-
-/******************************************************************************/
-double GGeneralizedSimulatedAnnealing::getQa() const {
-    return qa_;
-}
-
-/******************************************************************************/
-/** Sets the initial visiting temperature (0 => derive from ranges). */
-void GGeneralizedSimulatedAnnealing::setT0(double t0) {
-    if(t0 < 0.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "t0 must be >= 0 (0 means derive from parameter ranges), got " << t0 << '\n'
-        );
-    }
-    t0_ = t0;
-}
-
-/******************************************************************************/
-double GGeneralizedSimulatedAnnealing::getT0() const {
-    return t0_;
-}
-
-/******************************************************************************/
-/** Sets the per-chain reannealing stall threshold (0 = disabled). */
-void GGeneralizedSimulatedAnnealing::setReannealingSteps(std::uint32_t reannealing_steps) {
-    reannealing_steps_ = reannealing_steps;
-}
-
-/******************************************************************************/
-std::uint32_t GGeneralizedSimulatedAnnealing::getReannealingSteps() const {
-    return reannealing_steps_;
+    checkThat(qv > 1. && qv < 3., "q_v must be in ]1,3[, got ", qv);
+    // q_a == 1 is the classical exponential limit, intentionally excluded here
+    checkThat(qa != 1., "q_a must not be exactly 1 (the classical exponential limit).");
+    checkThat(t0 >= 0., "t0 must be >= 0 (0 means derive from parameter ranges), got ", t0);
+    checkThat(
+        cooling_timescale >= 1.,
+        "The cooling timescale must be >= 1 (1: the strict Tsallis schedule), got ",
+        cooling_timescale
+    );
 }
 
 /******************************************************************************/
 /**
- * Sets the cooling timescale. The schedule's step counter is divided by this value, so a larger
- * timescale stretches the cooling over proportionally more steps. The strict Tsallis schedule (the
- * faithful default) corresponds to a timescale of 1. Values below 1 are clamped to 1.
+ * Initialization with the number of chains (0 is replaced by the default number).
  */
-void GGeneralizedSimulatedAnnealing::setCoolingTimescale(double cooling_timescale) {
-    cooling_timescale_ = (cooling_timescale >= 1.) ? cooling_timescale : 1.;
+GGeneralizedSimulatedAnnealing::GGeneralizedSimulatedAnnealing(std::size_t n_chains) {
+    settings_.n_chains = (n_chains >= 1) ? n_chains : DEFAULTGSANCHAINS;
 }
 
 /******************************************************************************/
-double GGeneralizedSimulatedAnnealing::getCoolingTimescale() const {
-    return cooling_timescale_;
+/**
+ * The nominal size of the population: two slots per chain.
+ *
+ * @return The nominal size of the population
+ */
+std::size_t GGeneralizedSimulatedAnnealing::defaultPopulationSize_() const {
+    return settings_.n_chains * GSA_SLOTS_PER_CHAIN;
 }
 
 /******************************************************************************/
@@ -188,35 +113,8 @@ std::size_t GGeneralizedSimulatedAnnealing::proposalPos(std::size_t c) {
  * Adds local configuration options to a GParserBuilder object.
  */
 void GGeneralizedSimulatedAnnealing::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
     GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>::addConfigurationOptions_(gpb);
-
-    gpb.registerFileParameter<std::size_t>("n_chains", DEFAULTGSANCHAINS, [this](std::size_t nc) {
-        this->setNChains(nc);
-    }) << "The number of independent Markov chains";
-
-    gpb.registerFileParameter<double>("qv", DEFAULTGSAQV, [this](double q) { this->setQv(q); })
-        << "The Tsallis visiting (distribution) parameter q_v (in ]1,3[)";
-
-    gpb.registerFileParameter<double>("qa", DEFAULTGSAQA, [this](double q) { this->setQa(q); })
-        << "The generalized acceptance parameter q_a (!= 1)";
-
-    gpb.registerFileParameter<double>("t0", DEFAULTGSAT0, [this](double t) { this->setT0(t); })
-        << "The initial visiting temperature T_qv(1)" << '\n'
-        << "(0 => derive from the parameter ranges)";
-
-    gpb.registerFileParameter<std::uint32_t>(
-        "reannealing_steps",
-        DEFAULTGSAREANNEAL,
-        [this](std::uint32_t r) { this->setReannealingSteps(r); }
-    ) << "Per-chain stall steps before a cooling-clock restart (0 = disabled)";
-
-    gpb.registerFileParameter<double>(
-        "cooling_timescale",
-        DEFAULTGSACOOLING,
-        [this](double c) { this->setCoolingTimescale(c); }
-    ) << "Cooling timescale stretching the schedule (1 = strict Tsallis; larger = slower cooling, "
-         "better for long high-dimensional runs)";
+    Gem::Common::registerFileSettings(gpb, settings_);
 }
 
 /******************************************************************************/
@@ -235,7 +133,7 @@ void GGeneralizedSimulatedAnnealing::resetToOptimizationStart_() {
 
 /******************************************************************************/
 /**
- * Sizes the population to 2 * n_chains_ (each chain occupies two consecutive slots:
+ * Sizes the population to 2 * settings_.n_chains (each chain occupies two consecutive slots:
  * [current | proposal]) and does error checks. Runs at setup, BEFORE setIndividualPersonalities() and
  * init(), so every slot (including the freshly cloned ones) receives a personality.
  *
@@ -252,7 +150,7 @@ void GGeneralizedSimulatedAnnealing::adjustPopulation_() {
         );
     }
 
-    const std::size_t total_size = n_chains_ * GSA_SLOTS_PER_CHAIN;
+    const std::size_t total_size = settings_.n_chains * GSA_SLOTS_PER_CHAIN;
 
     while(this->size() < total_size) {
         this->push_back(this->at(0)->clone());
@@ -260,7 +158,6 @@ void GGeneralizedSimulatedAnnealing::adjustPopulation_() {
     if(this->size() > total_size) {
         this->resize(total_size);
     }
-    this->setDefaultPopulationSize(total_size);
 }
 
 /******************************************************************************/
@@ -284,7 +181,7 @@ void GGeneralizedSimulatedAnnealing::init() {
         );
     }
 
-    // Derive the effective initial visiting temperature. If the user supplied a positive t0_, use it
+    // Derive the effective initial visiting temperature. If the user supplied a positive settings_.t0, use it
     // directly; otherwise the initial visiting *jump* scale is one normalized parameter range.
     //
     // The jump scale tracks the visiting temperature linearly: tau(t) = L * T_qv(t) / T_qv(1) (see
@@ -294,13 +191,14 @@ void GGeneralizedSimulatedAnnealing::init() {
     // per-parameter span averaging. Tying the scale to T_qv(t) (rather than to the strictly faithful
     // Tsallis exponent T^{1/(3-qv)}, which collapses far too fast) is what keeps the step schedule
     // practical over a finite iteration budget -- broad early exploration, fine late refinement.
-    t0_effective_ = (t0_ > 0.) ? t0_ : 1.;
+    t0_effective_ = (settings_.t0 > 0.) ? settings_.t0 : 1.;
 
     Gem::Common::checkThat(
-        chain_step_.size() == n_chains_ && chain_best_energy_.size() == n_chains_ &&
-            chain_stall_.size() == n_chains_,
+        chain_step_.size() == settings_.n_chains &&
+            chain_best_energy_.size() == settings_.n_chains &&
+            chain_stall_.size() == settings_.n_chains,
         "The chain state does not fit the population: expected ",
-        n_chains_,
+        settings_.n_chains,
         " chains, found ",
         chain_step_.size()
     );
@@ -319,17 +217,17 @@ void GGeneralizedSimulatedAnnealing::initRunState_() {
     // Seed the chains. Chain 0's current slot keeps the registered start individual unchanged; the other
     // chains' current slots are randomized uniformly inside the box. Each proposal slot is initialized
     // from its chain's current slot.
-    for(std::size_t c = 1; c < n_chains_; ++c) {
+    for(std::size_t c = 1; c < settings_.n_chains; ++c) {
         this->at(currentPos(c))->randomInit(activityMode::ACTIVEONLY);
     }
-    for(std::size_t c = 0; c < n_chains_; ++c) {
+    for(std::size_t c = 0; c < settings_.n_chains; ++c) {
         this->at(proposalPos(c))->load((*this->at(currentPos(c))));
     }
 
     // Initialize the per-chain cooling clocks and stall trackers.
-    chain_step_.assign(n_chains_, 1u);
-    chain_best_energy_.assign(n_chains_, std::numeric_limits<double>::max());
-    chain_stall_.assign(n_chains_, 0u);
+    chain_step_.assign(settings_.n_chains, 1u);
+    chain_best_energy_.assign(settings_.n_chains, std::numeric_limits<double>::max());
+    chain_stall_.assign(settings_.n_chains, 0u);
 }
 
 /******************************************************************************/
@@ -354,16 +252,16 @@ std::shared_ptr<GPersonalityTraits> GGeneralizedSimulatedAnnealing::getPersonali
  *
  *   T_qv(t) = T_qv(1) * (2^{qv-1} - 1) / ((1 + t_eff)^{qv-1} - 1),
  *
- * where t_eff = 1 + (t - 1) / cooling_timescale_ stretches the schedule. With the faithful default
+ * where t_eff = 1 + (t - 1) / settings_.cooling_timescale stretches the schedule. With the faithful default
  * timescale of 1, t_eff == t and the strict Tsallis schedule is recovered.
  */
 double GGeneralizedSimulatedAnnealing::effectiveTime(std::uint32_t t) const {
-    return 1. + ((static_cast<double>(t) - 1.) / cooling_timescale_);
+    return 1. + ((static_cast<double>(t) - 1.) / settings_.cooling_timescale);
 }
 
 /******************************************************************************/
 double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) const {
-    const double exponent = qv_ - 1.;
+    const double exponent = settings_.qv - 1.;
     const double numerator = std::pow(2., exponent) - 1.;
     const double denominator = std::pow(1. + this->effectiveTime(t), exponent) - 1.;
 
@@ -403,7 +301,7 @@ std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv)
     constexpr double EPS = 1.e-12;
     double z = std::fabs(gauss(gr_));
     z = std::max(z, EPS);
-    const double tail = std::pow(z, (qv_ - 1.) / 2.); // |z|^{(qv-1)/2}
+    const double tail = std::pow(z, (settings_.qv - 1.) / 2.); // |z|^{(qv-1)/2}
 
     std::vector<double> dx(n_fp_parms_);
     for(std::size_t k = 0; k < n_fp_parms_; ++k) {
@@ -433,7 +331,7 @@ double GGeneralizedSimulatedAnnealing::acceptanceProbability(
         return 0.; // zero temperature => never accept an uphill move
     }
 
-    const double one_minus_qa = 1. - qa_;
+    const double one_minus_qa = 1. - settings_.qa;
     const double bracket = 1. - (one_minus_qa * (delta_e / tqa));
 
     if(bracket <= 0.) {
@@ -462,7 +360,7 @@ double GGeneralizedSimulatedAnnealing::acceptanceProbability(
  * channel, which folds a bounded parameter's overshooting jump back into the canonical [-0.5, 0.5).
  */
 void GGeneralizedSimulatedAnnealing::proposeMoves() {
-    for(std::size_t c = 0; c < n_chains_; ++c) {
+    for(std::size_t c = 0; c < settings_.n_chains; ++c) {
         const double tqv = this->visitingTemperature(chain_step_[c]);
 
         auto const x = this->at(currentPos(c))->internalFPValues(activityMode::ACTIVEONLY);
@@ -485,10 +383,10 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
  * chain: a downhill proposal is always accepted; an uphill proposal is accepted with probability
  * P_qa(delta_e, T_qa(t)). On acceptance the proposal is loaded into the current slot (carrying its
  * already known fitness with it). The chain's cooling clock then advances; a chain that has not improved
- * its own best energy for reannealing_steps_ steps has its clock reset toward T_qv(1).
+ * its own best energy for settings_.reannealing_steps steps has its clock reset toward T_qv(1).
  */
 void GGeneralizedSimulatedAnnealing::applyAcceptance() {
-    for(std::size_t c = 0; c < n_chains_; ++c) {
+    for(std::size_t c = 0; c < settings_.n_chains; ++c) {
         const double e_cur = minOnly_transformed_fitness((*this->at(currentPos(c))));
         const double e_new = minOnly_transformed_fitness((*this->at(proposalPos(c))));
         const double delta_e = e_new - e_cur;
@@ -535,7 +433,7 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
         ++chain_step_[c];
 
         // Reannealing: restart the cooling clock if the chain has stalled.
-        if(reannealing_steps_ > 0 && chain_stall_[c] >= reannealing_steps_) {
+        if(settings_.reannealing_steps > 0 && chain_stall_[c] >= settings_.reannealing_steps) {
             chain_step_[c] = 1;
             chain_stall_[c] = 0;
         }
@@ -612,7 +510,7 @@ std::tuple<double, double> GGeneralizedSimulatedAnnealing::cycleLogic_() {
  */
 bool GGeneralizedSimulatedAnnealing::modifyForTest() {
     GOptimizationAlgorithmBase::modifyForTest();
-    this->setQv(this->getQv() + 0.01);
+    settings_.qv = settings_.qv + 0.01;
     return true;
 }
 

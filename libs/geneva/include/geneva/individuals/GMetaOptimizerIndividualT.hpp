@@ -663,7 +663,7 @@ protected:
         configureSubEAStopCriteria(*ea_ptr);
 
         // Make sure the optimization is quiet, then run it.
-        ea_ptr->setReportIteration(0);
+        ea_ptr->settings().report_iteration = 0;
         ea_ptr->optimize();
 
         // A stop request ends the sub-run after its current iteration: its result is not scored
@@ -696,7 +696,8 @@ protected:
         double amalgamation_likelihood
     ) {
         //! [meta.populatesubea]
-        ea.setPopulationSizes(pop_size, n_parents);
+        ea.settings().default_population_size = pop_size;
+        ea.settings().n_parents = n_parents;
         for(std::size_t ind = 0; ind < pop_size; ind++) {
             std::unique_ptr<Genome::GGenome> const gi_ptr = ind_factory_->get();
             ea.push_back(gi_ptr->clone());
@@ -705,7 +706,7 @@ protected:
         // likelihood for work items to be produced through cross-over rather than
         // mutation alone.
         ea.setAdaptionConfig(sub_adaption_config);
-        ea.setAmalgamationLikelihood(amalgamation_likelihood);
+        ea.settings().amalgamation_likelihood = amalgamation_likelihood;
         //! [meta.populatesubea]
     }
 
@@ -716,9 +717,10 @@ protected:
      * It emits no termination reason.
      */
     void configureSubEAStopCriteria(OA::GEvolutionaryAlgorithm &ea) const {
-        ea.setEmitTerminationReason(false);
+        ea.settings().emit_termination_reason = false;
         if(metaOptimizationTarget::MINSOLVERCALLS == mo_target_) {
-            ea.setQualityThreshold(fitness_target_, true);
+            ea.settings().quality_threshold = fitness_target_;
+            ea.settings().has_quality_threshold = true;
         }
     }
 

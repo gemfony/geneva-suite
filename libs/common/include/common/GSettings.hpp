@@ -129,6 +129,15 @@ inline constexpr bool is_array_v = false;
 template <typename T, std::size_t N>
 inline constexpr bool is_array_v<std::array<T, N>> = true;
 
+/** @brief Whether an entry binds a std::optional member (a command-line option only) */
+template <typename entry_type>
+inline constexpr bool is_optional_member_v = false;
+/** @brief Whether an entry binds a std::optional member: an entry of one member decides */
+template <typename entry_type>
+    requires requires { typename entry_type::member_type; }
+inline constexpr bool is_optional_member_v<entry_type> =
+    is_optional_v<typename entry_type::member_type>;
+
 } /* namespace Detail */
 
 /******************************************************************************/
@@ -512,7 +521,21 @@ public:
             Entry{
                 .key = entry.key(),
                 .file =
-                    [entry](GParserBuilder &gpb, struct_type &s) { entry.registerFile(gpb, s); },
+                    [entry](GParserBuilder &gpb, struct_type &s) {
+                        if constexpr(Detail::is_optional_member_v<entry_type>) {
+                            // A std::optional member is a command-line option only
+                            checkThat(
+                                false,
+                                "The setting ",
+                                entry.key(),
+                                " is a command-line option only; a configuration file cannot "
+                                "hold it"
+                            );
+                        }
+                        else {
+                            entry.registerFile(gpb, s);
+                        }
+                    },
                 .command_line =
                     [entry](GParserBuilder &gpb, struct_type &s, const std::string &prefix) {
                         entry.registerCL(gpb, s, prefix);

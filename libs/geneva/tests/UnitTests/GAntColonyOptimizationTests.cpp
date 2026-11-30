@@ -104,13 +104,12 @@ double bestSphere(const SphereACOR<N_DIM> &best) {
 
 TEST_CASE("Ant Colony Optimization optimizes a 5-dim flat sphere", "[acor]") {
     auto pop = std::make_shared<OA::GAntColonyOptimization>();
-    pop->setArchiveSize(50);
-    pop->setNAnts(2);
-    pop->setMaxIteration(2000);
-    pop->setMaxStallIteration(
-        0
-    ); // 0 == disabled: run the full budget so the archive fully converges
-    pop->setReportIteration(100000);
+    pop->settings().archive_size = 50;
+    pop->settings().n_ants = 2;
+    pop->settings().max_iteration = 2000;
+    pop->settings().max_stall_iteration =
+        0; // 0 == disabled: run the full budget so the archive fully converges
+    pop->settings().report_iteration = 100000;
     pop->push_back(SphereACOR<5>().clone());
     pop->optimize();
 
@@ -123,13 +122,12 @@ TEST_CASE("Ant Colony Optimization optimizes a 5-dim flat sphere", "[acor]") {
 
 TEST_CASE("Ant Colony Optimization optimizes a 10-dim flat sphere", "[acor]") {
     auto pop = std::make_shared<OA::GAntColonyOptimization>();
-    pop->setArchiveSize(50);
-    pop->setNAnts(2);
-    pop->setMaxIteration(3000);
-    pop->setMaxStallIteration(
-        0
-    ); // 0 == disabled: run the full budget so the archive fully converges
-    pop->setReportIteration(100000);
+    pop->settings().archive_size = 50;
+    pop->settings().n_ants = 2;
+    pop->settings().max_iteration = 3000;
+    pop->settings().max_stall_iteration =
+        0; // 0 == disabled: run the full budget so the archive fully converges
+    pop->settings().report_iteration = 100000;
     pop->push_back(SphereACOR<10>().clone());
     pop->optimize();
 
@@ -143,19 +141,26 @@ TEST_CASE("Ant Colony Optimization optimizes a 10-dim flat sphere", "[acor]") {
 TEST_CASE("Ant Colony Optimization parameter validation", "[acor]") {
     auto acor = std::make_shared<OA::GAntColonyOptimization>();
 
-    acor->setArchiveSize(25);
-    CHECK(acor->getArchiveSize() == 25);
-    acor->setNAnts(4);
-    CHECK(acor->getNAnts() == 4);
-    acor->setQ(0.5);
-    CHECK(acor->getQ() == 0.5);
-    acor->setXi(0.7);
-    CHECK(acor->getXi() == 0.7);
+    acor->settings().archive_size = 25;
+    CHECK(acor->settings().archive_size == 25);
+    acor->settings().n_ants = 4;
+    CHECK(acor->settings().n_ants == 4);
+    acor->settings().q = 0.5;
+    CHECK(acor->settings().q == 0.5);
+    acor->settings().xi = 0.7;
+    CHECK(acor->settings().xi == 0.7);
 
-    CHECK_THROWS(acor->setArchiveSize(1)); // need at least 2 archive members
-    CHECK_THROWS(acor->setNAnts(0));       // need at least 1 ant
-    CHECK_THROWS(acor->setQ(0.));          // q must be > 0
-    CHECK_THROWS(acor->setXi(-1.));        // xi must be > 0
+    // setSettings() refuses values that do not fit, and keeps the settings as they were
+    const auto refused = [&acor](auto change) {
+        auto s = acor->settings();
+        change(s);
+        CHECK_THROWS(acor->setSettings(s));
+        CHECK(acor->settings().archive_size == 25);
+    };
+    refused([](auto &s) { s.archive_size = 1; }); // need at least 2 archive members
+    refused([](auto &s) { s.n_ants = 0; });       // need at least 1 ant
+    refused([](auto &s) { s.q = 0.; });           // q must be > 0
+    refused([](auto &s) { s.xi = -1.; });         // xi must be > 0
 }
 
 /******************************************************************************/

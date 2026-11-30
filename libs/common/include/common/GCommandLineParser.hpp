@@ -33,8 +33,10 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <concepts>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -557,6 +559,41 @@ void validate(
         "the argument ('%value%') for option '%canonical_option%' is not a time limit: it must "
         "be " +
         Gem::Common::Detail::durationRule<duration_type>()
+    );
+    error.set_substitute("value", text);
+    throw error;
+}
+/******************************************************************************/
+/**
+ * Reads the value of a command-line option of an unsigned integral type: a whole number in the
+ * type's range. A negative number is refused; the library's generic reading (lexical_cast) would
+ * take "-1" as the type's largest value. Found as the overload for enumerations above is.
+ *
+ * @tparam unsigned_type The unsigned integral type
+ * @param v Receives the value
+ * @param values The texts given for the option (one)
+ * @throws boost::program_options::error_with_option_name if the text is no such number
+ */
+template <std::unsigned_integral unsigned_type>
+    requires (not std::is_same_v<unsigned_type, bool>)
+// NOLINTNEXTLINE(readability-identifier-naming): the name Boost.ProgramOptions looks for
+void validate(
+    boost::any &v,
+    std::vector<std::string> const &values,
+    unsigned_type * /* type tag */,
+    int
+) {
+    namespace ProgramOptions = boost::program_options;
+    ProgramOptions::validators::check_first_occurrence(v);
+    std::string const &text = ProgramOptions::validators::get_single_string(values);
+    if(auto const number = Gem::Common::parseWhole<unsigned_type>(text)) {
+        v = boost::any(*number);
+        return;
+    }
+    ProgramOptions::error_with_option_name error(
+        "the argument ('%value%') for option '%canonical_option%' is not a whole number from 0 "
+        "to " +
+        std::to_string(std::numeric_limits<unsigned_type>::max())
     );
     error.set_substitute("value", text);
     throw error;

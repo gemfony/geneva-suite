@@ -32,6 +32,7 @@ SET ( EXECUTABLENAME GenevaStandardTests )
 SET ( ${EXECUTABLENAME}_SRCS
 	GenevaStandardTests.cpp
 	GAlgorithmContractTests.cpp
+	GAlgorithmSettingsTests.cpp
 	GLineSearchTests.cpp
 	GHesseErrorTests.cpp
 	GAuxiliaryStoreTests.cpp
@@ -337,7 +338,7 @@ GEM_USER_MISTAKE(UnknownAlgorithm none
 GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none
-	"the argument ('x') for option '--eaMaxIterations' is invalid" --eaMaxIterations x)
+	"the argument ('x') for option '--eaMaxIterations' is not a whole number" --eaMaxIterations x)
 SET(_malformed_dir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/MalformedConfigFile)
 FILE(WRITE ${_malformed_dir}/config/GOptimizer.json "{ \"consumer\": { \"value\": \"stc\" ")
 GEM_USER_MISTAKE(MalformedConfigFile none

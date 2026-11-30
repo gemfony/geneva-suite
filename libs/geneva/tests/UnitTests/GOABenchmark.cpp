@@ -30,7 +30,7 @@
 /**
  * A heavy, TIME-BUDGETED comparison of all optimization algorithms on high-dimensional synthetic
  * problems. Every algorithm is given the SAME wall-clock budget (the timed halt criterion,
- * setMaxTime()) with the iteration / stall caps disabled, so the table answers "how far does each
+ * the setting max_duration) with the iteration / stall caps disabled, so the table answers "how far does each
  * algorithm get in T seconds" -- which folds in each algorithm's real per-iteration overhead, not just
  * its sample efficiency. Large populations / swarms / archives / chains are used throughout.
  *
@@ -190,10 +190,12 @@ bool want(const char *tag) {
 /** @brief Sets the timed halt + disables the iteration/stall caps, times optimize(), returns wall-seconds. */
 template <typename oa_type>
 double timedRun(std::shared_ptr<oa_type> &pop, double budget_s, std::size_t &iterations_out) {
-    pop->setMaxIteration(1000000000); // effectively unlimited; the timed halt governs
-    pop->setMaxStallIteration(0);     // disabled
-    pop->setReportIteration(1000000000);
-    pop->setMaxTime(std::chrono::duration<double>(budget_s));
+    pop->settings().max_iteration = 1000000000; // effectively unlimited; the timed halt governs
+    pop->settings().max_stall_iteration = 0;    // disabled
+    pop->settings().report_iteration = 1000000000;
+    // The time limit is whole seconds (hh:mm:ss), at least one
+    pop->settings().max_duration =
+        Gem::Common::GHmsDuration{std::chrono::seconds(std::max(1L, std::lround(budget_s)))};
     const auto t0 = std::chrono::steady_clock::now();
     pop->optimize();
     const auto t1 = std::chrono::steady_clock::now();
@@ -223,7 +225,8 @@ void runMatrix(double budget_s) {
     // --- Existing algorithms ---
     if(want("ea")) {
         auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        pop->setPopulationSizes(256, 64); // (total, nParents)
+        pop->settings().default_population_size = 256;
+        pop->settings().n_parents = 64; // (total, nParents)
         pop->push_back(proto.clone());
         pop->setAdaptionConfig(proto.buildAdaptionConfig());
         record("EA", pop);
@@ -236,13 +239,15 @@ void runMatrix(double budget_s) {
     }
     if(want("swarm")) {
         auto pop = std::make_shared<OA::GSwarmAlgorithm>();
-        pop->setSwarmSizes(8, 32); // 8 neighborhoods x 32 members
+        pop->settings().n_neighborhoods = 8;
+        pop->settings().default_n_neighborhood_members = 32; // 8 neighborhoods x 32 members
         pop->push_back(proto.clone());
         record("swarm (classic)", pop);
     }
     if(want("sa")) {
         auto pop = std::make_shared<OA::GSimulatedAnnealing>();
-        pop->setPopulationSizes(256, 64); // (total, nParents)
+        pop->settings().default_population_size = 256;
+        pop->settings().n_parents = 64; // (total, nParents)
         pop->push_back(proto.clone());
         pop->setAdaptionConfig(proto.buildAdaptionConfig());
         record("SA (classic)", pop);
@@ -250,23 +255,23 @@ void runMatrix(double budget_s) {
     // --- New clean-room algorithms ---
     if(want("spso")) {
         auto pop = std::make_shared<OA::GStandardPSO2011>();
-        pop->setSwarmSize(128);
+        pop->settings().swarm_size = 128;
         pop->push_back(proto.clone());
         record("SPSO-2011", pop);
     }
     if(want("acor")) {
         auto pop = std::make_shared<OA::GAntColonyOptimization>();
-        pop->setArchiveSize(100);
-        pop->setNAnts(20);
+        pop->settings().archive_size = 100;
+        pop->settings().n_ants = 20;
         pop->push_back(proto.clone());
         record("ACOR", pop);
     }
     if(want("gsa")) {
         auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
-        pop->setNChains(64);
+        pop->settings().n_chains = 64;
         // Stretch the Tsallis cooling so the chains keep making useful moves across a long,
         // high-dimensional, time-bounded run instead of freezing within the first ~100 steps.
-        pop->setCoolingTimescale(300.);
+        pop->settings().cooling_timescale = 300.;
         pop->push_back(proto.clone());
         record("Generalized-SA", pop);
     }

@@ -108,7 +108,7 @@ void GParameterScanFactory::postProcess_(std::unique_ptr<GOptimizationAlgorithmB
         GParameterScan *const p =
             Gem::Common::g_ptr_conversion<GOptimizationAlgorithmBase, GParameterScan>(p_base.get());
 
-        p->setParameterSpecs(parameter_spec_cl_);
+        p->settings().parameter_options = parameter_spec_cl_;
     }
 
     // Call our parent class'es function

@@ -284,11 +284,11 @@ TEST_CASE("sep-CMA-ES keeps its lambda offspring when evaluations fail", "[fault
     GFaultInjectorRegistry::set(std::make_unique<EveryNthInjector>(3));
 
     auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
-    pop->setLambda(12);
-    pop->setMaxIteration(15);
-    pop->setMaxStallIteration(0);
-    pop->setReportIteration(100000);
-    pop->setEmitTerminationReason(false);
+    pop->settings().lambda = 12;
+    pop->settings().max_iteration = 15;
+    pop->settings().max_stall_iteration = 0;
+    pop->settings().report_iteration = 100000;
+    pop->settings().emit_termination_reason = false;
     pop->push_back(FISphere().clone());
     CHECK_NOTHROW(pop->optimize());
     GFaultInjectorRegistry::clear();
@@ -313,11 +313,12 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         GFaultInjectorRegistry::set(std::move(injector));
 
         auto pop = std::make_shared<OA::GSwarmAlgorithm>();
-        pop->setSwarmSizes(3, 4); // 3 neighborhoods x 4 members
-        pop->setMaxIteration(6);
-        pop->setMaxStallIteration(0);
-        pop->setReportIteration(100000);
-        pop->setEmitTerminationReason(false);
+        pop->settings().n_neighborhoods = 3;
+        pop->settings().default_n_neighborhood_members = 4; // 3 neighborhoods x 4 members
+        pop->settings().max_iteration = 6;
+        pop->settings().max_stall_iteration = 0;
+        pop->settings().report_iteration = 100000;
+        pop->settings().emit_termination_reason = false;
         pop->push_back(FISphere().clone());
         CHECK_NOTHROW(pop->optimize());
         CHECK(watch->nFailed() == 4); // the case was really met
@@ -333,10 +334,11 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         GFaultInjectorRegistry::set(std::make_unique<NeighborhoodInjector>(2, 0));
 
         auto pop = std::make_shared<OA::GSwarmAlgorithm>();
-        pop->setSwarmSizes(3, 4);
-        pop->setMaxIteration(3);
-        pop->setReportIteration(100000);
-        pop->setEmitTerminationReason(false);
+        pop->settings().n_neighborhoods = 3;
+        pop->settings().default_n_neighborhood_members = 4;
+        pop->settings().max_iteration = 3;
+        pop->settings().report_iteration = 100000;
+        pop->settings().emit_termination_reason = false;
         pop->push_back(FISphere().clone());
         CHECK_THROWS_WITH(
             pop->optimize(),
@@ -356,11 +358,12 @@ TEST_CASE("the EA forbids a substitute for its parents only", "[faultinj][oa]") 
     GFaultInjectorRegistry::set(std::move(injector));
 
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->setPopulationSizes(8, 2);
-    pop->setMaxIteration(2); // iterations 0 and 1
-    pop->setMaxStallIteration(0);
-    pop->setReportIteration(100000);
-    pop->setEmitTerminationReason(false);
+    pop->settings().default_population_size = 8;
+    pop->settings().n_parents = 2;
+    pop->settings().max_iteration = 2; // iterations 0 and 1
+    pop->settings().max_stall_iteration = 0;
+    pop->settings().report_iteration = 100000;
+    pop->settings().emit_termination_reason = false;
     FISphere const src;
     pop->push_back(src.clone());
     auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);

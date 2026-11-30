@@ -429,14 +429,14 @@ int main(int argc, char **argv) {
 
     //! [swarm-direct-setup#2]
     // Specify some general population settings
-    pop_ptr->setMaxIteration(maxIterations);
-    pop_ptr->setMaxTime(std::chrono::minutes(maxMinutes));
-    pop_ptr->setReportIteration(reportIteration);
-    pop_ptr->setCPersonal(cPersonal);
-    pop_ptr->setCGlobal(cGlobal);
-    pop_ptr->setCNeighborhood(cNeighborhood);
-    pop_ptr->setCVelocity(cVelocity);
-    pop_ptr->setUpdateRule(ur);
+    pop_ptr->settings().max_iteration = maxIterations;
+    pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(maxMinutes)};
+    pop_ptr->settings().report_iteration = reportIteration;
+    pop_ptr->settings().c_personal = cPersonal;
+    pop_ptr->settings().c_global = cGlobal;
+    pop_ptr->settings().c_neighborhood = cNeighborhood;
+    pop_ptr->settings().c_velocity = cVelocity;
+    pop_ptr->settings().update_rule = ur;
     //! [swarm-direct-setup#2]
 
     //! [swarm-direct-setup#3]

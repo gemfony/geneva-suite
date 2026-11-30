@@ -89,14 +89,42 @@ GSwarmAlgorithm::GSwarmAlgorithm()
 GSwarmAlgorithm::GSwarmAlgorithm(
     const std::size_t &n_neighborhoods,
     const std::size_t &default_n_neighborhood_members
-)
-  : n_neighborhoods_((n_neighborhoods >= 1) ? n_neighborhoods : 1)
-  , default_n_neighborhood_members_(
-        (default_n_neighborhood_members >= 2) ? default_n_neighborhood_members : 2
-    ) {
-    GOptimizationAlgorithmBase::setDefaultPopulationSize(
-        n_neighborhoods_ * default_n_neighborhood_members_
+) {
+    settings_.n_neighborhoods = (n_neighborhoods >= 1) ? n_neighborhoods : 1;
+    settings_.default_n_neighborhood_members =
+        (default_n_neighborhood_members >= 2) ? default_n_neighborhood_members : 2;
+}
+
+/******************************************************************************/
+/**
+ * Refuses settings that do not fit: the base's, no neighborhood, fewer than two members in a
+ * neighborhood and a velocity-range percentage outside ]0, 1].
+ */
+void GSwarmAlgorithmSettings::check() const {
+    GOptimizationAlgorithmSettings::check();
+    checkThat(n_neighborhoods >= 1, "The number of neighborhoods is 0 (it must be at least 1)");
+    checkThat(
+        default_n_neighborhood_members >= 2,
+        "The number of members in each neighborhood is ",
+        default_n_neighborhood_members,
+        " (it must be at least 2)"
     );
+    checkThat(
+        velocity_range_percentage > 0. && velocity_range_percentage <= 1.,
+        "Invalid velocity_range_percentage: ",
+        velocity_range_percentage
+    );
+}
+
+/******************************************************************************/
+/**
+ * The nominal size of the population: the number of neighborhoods times the number of their
+ * members.
+ *
+ * @return The nominal size of the population
+ */
+std::size_t GSwarmAlgorithm::defaultPopulationSize_() const {
+    return settings_.n_neighborhoods * settings_.default_n_neighborhood_members;
 }
 
 /******************************************************************************/
@@ -111,16 +139,6 @@ GSwarmAlgorithm::GSwarmAlgorithm(const GSwarmAlgorithm &cp)
     // (empty slots stay empty). vel_max_ and n_fp_parms_ are not in the list: init() recomputes them at
     // the start of every run, so a copy starts with them fresh.
     Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
-
-    // Not a member of the list: the base's default population size follows the neighborhood geometry.
-    // Note that this setting might differ from nCPIndividuals, as it is not guaranteed
-    // that cp has, at the time of copying, all individuals present in each neighborhood.
-    // Differences might e.g. occur if not all individuals return from their remote
-    // evaluation. adjustPopulation will take care to resize the population appropriately
-    // inside of the "optimize()" call.
-    GOptimizationAlgorithmBase::setDefaultPopulationSize(
-        n_neighborhoods_ * default_n_neighborhood_members_
-    );
 }
 
 /******************************************************************************/
@@ -130,14 +148,14 @@ GSwarmAlgorithm::GSwarmAlgorithm(const GSwarmAlgorithm &cp)
  */
 void GSwarmAlgorithm::resetToOptimizationStart_() {
     n_neighborhood_members_cnt_ = std::vector<std::size_t>(
-        n_neighborhoods_,
+        settings_.n_neighborhoods,
         0
     ); // The current number of individuals belonging to each neighborhood
 
     global_best_ptr_.reset(); // The globally best individual
 
     neighborhood_bests_cnt_ = std::vector<std::shared_ptr<Genome::GGenome>>(
-        n_neighborhoods_
+        settings_.n_neighborhoods
     ); // The collection of best individuals from each neighborhood
 
     vel_max_ = 0.;   // The dimensionless maximum velocity (recomputed in init())
@@ -148,48 +166,6 @@ void GSwarmAlgorithm::resetToOptimizationStart_() {
     // There is no more work to be done here, so we simply call the
     // function of the parent class
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
-}
-
-/******************************************************************************/
-/**
- * Sets the number of neighborhoods and the default number of members in them. All work is done inside of
- * the adjustPopulation function, inside of the GOptimizationAlgorithmBase::optimize() function.
- *
- * @param n_neighborhoods The number of neighborhoods
- * @param default_n_neighborhood_members The default number of individuals in each neighborhood
- */
-void GSwarmAlgorithm::setSwarmSizes(
-    std::size_t n_neighborhoods,
-    std::size_t default_n_neighborhood_members
-) {
-    // Enforce useful settings
-    if(n_neighborhoods == 0) {
-        GEM_LOGGER << "Requested number of neighborhoods is 0. Setting to 1." << '\n'
-                   << GEM_WARNING;
-    }
-
-    if(default_n_neighborhood_members <= 1) {
-        GEM_LOGGER << "Requested number of members in each neighborhood is too small. Setting to 2."
-                   << '\n'
-                   << GEM_WARNING;
-    }
-
-    n_neighborhoods_ = (n_neighborhoods >= 1) ? n_neighborhoods : 1;
-    default_n_neighborhood_members_ =
-        (default_n_neighborhood_members >= 2) ? default_n_neighborhood_members : 2;
-
-    // Keep the per-neighborhood bookkeeping vectors in lockstep with n_neighborhoods_. setSwarmSizes()
-    // can GROW n_neighborhoods_ beyond the value the vectors were sized to at construction, and
-    // adjustPopulation_() -> fillUpNeighborhood1() indexes n_neighborhood_members_cnt_ by neighborhood
-    // BEFORE init()/resetToOptimizationStart_() would resize it -- a heap-buffer-overflow otherwise
-    // (e.g. default-constructed swarm with 5 neighborhoods, then setSwarmSizes(8, ...)).
-    n_neighborhood_members_cnt_.resize(n_neighborhoods_, default_n_neighborhood_members_);
-    neighborhood_bests_cnt_.resize(n_neighborhoods_);
-
-    // Update our parent class'es values
-    GOptimizationAlgorithmBase::setDefaultPopulationSize(
-        n_neighborhoods_ * default_n_neighborhood_members_
-    );
 }
 
 /******************************************************************************/
@@ -223,7 +199,7 @@ std::size_t GSwarmAlgorithm::getFirstNIPosVec(
     // The summation below reads vec[0 .. neighborhood-1], so the size vector must cover every
     // neighborhood up to (and including) the requested one. The callers pass one entry per
     // neighborhood, so this also catches the id of a non-existing neighborhood. (This is a static
-    // function, so the check is expressed through the argument, not the n_neighborhoods_ member.)
+    // function, so the check is expressed through the argument, not the settings_.n_neighborhoods member.)
     checkThat(neighborhood < vec.size(), "no neighborhood ", neighborhood, " among ", vec.size());
 
     if(neighborhood == 0) {
@@ -250,11 +226,11 @@ std::size_t GSwarmAlgorithm::getFirstNIPosVec(
  */
 std::size_t GSwarmAlgorithm::getLastNIPos(const std::size_t &neighborhood) const {
     checkThat(
-        neighborhood < n_neighborhoods_,
+        neighborhood < settings_.n_neighborhoods,
         "no neighborhood ",
         neighborhood,
         " among ",
-        n_neighborhoods_
+        settings_.n_neighborhoods
     );
 
     return getFirstNIPos(neighborhood) + n_neighborhood_members_cnt_[neighborhood];
@@ -322,94 +298,8 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
  * @param gpb The GParserBuilder object to which configuration options should be added
  */
 void GSwarmAlgorithm::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
     GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-
-    // Add local data
-    gpb.registerFileParameter<std::size_t, std::size_t>(
-        "n_neighborhoods" // The name of the first variable
-        ,
-        "n_neighborhood_members" // The name of the second variable
-        ,
-        DEFAULTNNEIGHBORHOODS // The default value for the first variable
-        ,
-        DEFAULTNNEIGHBORHOODMEMBERS // The default value for the second variable
-        ,
-        [this](std::size_t nh, std::size_t nhm) { this->setSwarmSizes(nh, nhm); },
-        "swarm_size"
-    ) << "The desired number of neighborhoods in the population"
-      << Gem::Common::nextComment() << "The desired number of members in each neighborhood";
-
-    gpb.registerFileParameter<double>(
-        "c_personal" // The name of the variable
-        ,
-        DEFAULTCPERSONAL // The default value
-        ,
-        [this](double cp) { this->setCPersonal(cp); }
-    ) << "A constant to be multiplied with the personal direction vector";
-
-    gpb.registerFileParameter<double>(
-        "c_neighborhood" // The name of the variable
-        ,
-        DEFAULTCNEIGHBORHOOD // The default value
-        ,
-        [this](double cn) { this->setCNeighborhood(cn); }
-    ) << "A constant to be multiplied with the neighborhood direction vector";
-
-    gpb.registerFileParameter<double>(
-        "c_global" // The name of the variable
-        ,
-        DEFAULTCGLOBAL // The default value
-        ,
-        [this](double cg) { this->setCGlobal(cg); }
-    ) << "A constant to be multiplied with the global direction vector";
-
-    gpb.registerFileParameter<double>(
-        "c_velocity" // The name of the variable
-        ,
-        DEFAULTCVELOCITY // The default value
-        ,
-        [this](double cv) { this->setCVelocity(cv); }
-    ) << "A constant to be multiplied with the old velocity vector";
-
-    gpb.registerFileParameter<double>(
-        "velocity_range_percentage" // The name of the variable
-        ,
-        DEFAULTVELOCITYRANGEPERCENTAGE // The default value
-        ,
-        [this](double vrp) { this->setVelocityRangePercentage(vrp); }
-    ) << "Sets the velocity-range percentage";
-
-    gpb.registerFileParameter<updateRule>(
-        "update_rule" // The name of the variable
-        ,
-        DEFAULTUPDATERULE // The default value
-        ,
-        [this](updateRule ur) { this->setUpdateRule(ur); }
-    ) << "Specifies whether a linear (SWARM_UPDATERULE_LINEAR) or classical"
-      << '\n'
-      << "(SWARM_UPDATERULE_CLASSIC)" << '\n'
-      << "update rule should be used";
-
-    gpb.registerFileParameter<bool>(
-        "random_fill_up" // The name of the variable
-        ,
-        true // The default value
-        ,
-        [this](bool nhrf) { this->setNeighborhoodsRandomFillUp(nhrf); }
-    ) << "Specifies whether neighborhoods should be filled up"
-      << '\n'
-      << "randomly (true) or start with equal values (false)";
-
-    gpb.registerFileParameter<std::uint32_t>(
-        "repulsion_threshold" // The name of the variable
-        ,
-        DEFREPULSIONTHRESHOLD // The default value
-        ,
-        [this](std::uint32_t rt) { this->setRepulsionThreshold(rt); }
-    ) << "The number of stalls as of which the algorithm switches to repulsive mode"
-      << '\n'
-      << "Set this to 0 in order to disable this feature";
+    Gem::Common::registerFileSettings(gpb, settings_);
 }
 
 /******************************************************************************/
@@ -428,7 +318,7 @@ void GSwarmAlgorithm::init() {
     // The maximum velocity is a single dimensionless fraction of the normalized unit interval (the same
     // for every parameter), used to stabilize the velocities (pruneVelocity); positions are contained by
     // the genome's write-fold, not by clamping here.
-    vel_max_ = getVelocityRangePercentage();
+    vel_max_ = settings_.velocity_range_percentage;
 
     // Each particle's velocity is a per-slot POD double block (one double per active floating-point
     // parameter) installed + randomised lazily by updatePositions() (which guarantees every slot --
@@ -439,10 +329,13 @@ void GSwarmAlgorithm::init() {
     // Make sure neighborhood_bests_cnt_ has the correct size
     // It will only hold empty smart pointers. However, new ones
     // will be assigned in findBests()
-    neighborhood_bests_cnt_.resize(n_neighborhoods_);
+    neighborhood_bests_cnt_.resize(settings_.n_neighborhoods);
 
     // Make sure the n_neighborhood_members_cnt_ vector has the correct size
-    n_neighborhood_members_cnt_.resize(n_neighborhoods_, default_n_neighborhood_members_);
+    n_neighborhood_members_cnt_.resize(
+        settings_.n_neighborhoods,
+        settings_.default_n_neighborhood_members
+    );
 
     // This swarm is a SINGLE-objective optimizer: personal-, neighborhood- and global-best are all
     // compared on transformed_fitness(0) (the master criterion). Multi-objective PSO (Pareto archive /
@@ -530,12 +423,13 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
 
     // Check that last_iteration_individuals_cnt_ has the desired size in iterations other than the first
     checkThat(
-        not afterFirstIteration() || last_iteration_individuals_cnt_.size() ==
-                                         default_n_neighborhood_members_ * n_neighborhoods_,
+        not afterFirstIteration() ||
+            last_iteration_individuals_cnt_.size() ==
+                settings_.default_n_neighborhood_members * settings_.n_neighborhoods,
         "last_iteration_individuals_cnt_ has size ",
         last_iteration_individuals_cnt_.size(),
         ", expected ",
-        default_n_neighborhood_members_ * n_neighborhoods_
+        settings_.default_n_neighborhood_members * settings_.n_neighborhoods
     );
 
     // Add missing items to neighborhoods that are too small. We use stored copies from the
@@ -543,40 +437,42 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
     // Neighborhoods with too many items are pruned. findBests() has sorted each neighborhood
     // according to its fitness, so we know that the best items are in the front position of each
     // neighborhood. We thus simply remove items at the end of neighborhoods that are too large.
-    for(std::size_t n = 0; n < n_neighborhoods_; n++) { // Loop over all neighborhoods
+    for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) { // Loop over all neighborhoods
         // Calculate the desired position of our own first individual in this neighborhood
         // As we start with the first neighborhood and add or remove surplus or missing items,
         // getFirstNIPos() will return a valid position.
         first_ni_pos = getFirstNIPos(n);
 
-        if(n_neighborhood_members_cnt_[n] == default_n_neighborhood_members_) {
+        if(n_neighborhood_members_cnt_[n] == settings_.default_n_neighborhood_members) {
             continue;
         }
         if(
-            n_neighborhood_members_cnt_[n] > default_n_neighborhood_members_
+            n_neighborhood_members_cnt_[n] > settings_.default_n_neighborhood_members
         ) { // Remove surplus items from the end of the neighborhood
             // Find out, how many surplus items there are
             std::size_t const n_surplus =
                 n_neighborhood_members_cnt_[n] -
-                default_n_neighborhood_members_; // NOLINT(cppcoreguidelines-init-variables)
+                settings_
+                    .default_n_neighborhood_members; // NOLINT(cppcoreguidelines-init-variables)
 
-            // Remove n_surplus items from the position (n+1)*default_n_neighborhood_members_
+            // Remove n_surplus items from the position (n+1)*settings_.default_n_neighborhood_members
             data_cnt_.erase(
-                data_cnt_.begin() + (n + 1) * default_n_neighborhood_members_,
-                data_cnt_.begin() + (((n + 1) * default_n_neighborhood_members_) + n_surplus)
+                data_cnt_.begin() + (n + 1) * settings_.default_n_neighborhood_members,
+                data_cnt_.begin() +
+                    (((n + 1) * settings_.default_n_neighborhood_members) + n_surplus)
             );
         }
-        else { // n_neighborhood_members_cnt_[n] < default_n_neighborhood_members_
+        else { // n_neighborhood_members_cnt_[n] < settings_.default_n_neighborhood_members
             // The number of missing items. This covers an entirely empty neighborhood
             // (n_neighborhood_members_cnt_[n] == 0, when the evaluation of every member of this
             // neighborhood failed or went missing and the consumer refilled the slots with
-            // substitutes from other neighborhoods): n_missing == default_n_neighborhood_members_, and
+            // substitutes from other neighborhoods): n_missing == settings_.default_n_neighborhood_members, and
             // the backfill below restores the whole neighborhood. Because the preceding neighborhoods
-            // were already repaired to the default size, first_ni_pos == n * default_n_neighborhood_members_,
+            // were already repaired to the default size, first_ni_pos == n * settings_.default_n_neighborhood_members,
             // which aligns with neighborhood n in the (full, default-sized) last-iteration snapshot, so
             // the [first_ni_pos + i] reads are correctly aligned and in bounds (i < n_missing <= default).
             std::size_t const n_missing =
-                default_n_neighborhood_members_ -
+                settings_.default_n_neighborhood_members -
                 n_neighborhood_members_cnt_[n]; // NOLINT(cppcoreguidelines-init-variables)
 
             if(afterFirstIteration()) { // The most likely case
@@ -618,15 +514,15 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
         }
 
         // Finally adjust the number of entries in this neighborhood
-        n_neighborhood_members_cnt_[n] = default_n_neighborhood_members_;
+        n_neighborhood_members_cnt_[n] = settings_.default_n_neighborhood_members;
     }
 
     checkThat(
-        this->size() == n_neighborhoods_ * default_n_neighborhood_members_,
+        this->size() == settings_.n_neighborhoods * settings_.default_n_neighborhood_members,
         "The population has size ",
         this->size(),
         ", expected ",
-        n_neighborhoods_ * default_n_neighborhood_members_
+        settings_.n_neighborhoods * settings_.default_n_neighborhood_members
     );
 
     last_iteration_individuals_cnt_.clear(); // Get rid of the copies
@@ -639,8 +535,8 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
  * @return true if every neighborhood currently holds its nominal (default) number of members, false otherwise
  */
 bool GSwarmAlgorithm::neighborhoodsHaveNominalValues() const {
-    for(std::size_t n = 0; n < n_neighborhoods_; n++) {
-        if(n_neighborhood_members_cnt_[n] != default_n_neighborhood_members_) {
+    for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
+        if(n_neighborhood_members_cnt_[n] != settings_.default_n_neighborhood_members) {
             return false;
         }
     }
@@ -694,11 +590,11 @@ void GSwarmAlgorithm::updatePositions() {
 
     // Cross-check that we have the nominal amount of individuals
     checkThat(
-        this->size() == n_neighborhoods_ * default_n_neighborhood_members_,
+        this->size() == settings_.n_neighborhoods * settings_.default_n_neighborhood_members,
         "The population has size ",
         this->size(),
         ", expected ",
-        n_neighborhoods_ * default_n_neighborhood_members_
+        settings_.n_neighborhoods * settings_.default_n_neighborhood_members
     );
     checkThat(
         not afterFirstIteration() || nullptr != global_best_ptr_,
@@ -706,7 +602,7 @@ void GSwarmAlgorithm::updatePositions() {
     );
 
     // First update all positions
-    for(std::size_t n = 0; n < n_neighborhoods_; n++) {
+    for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
         checkThat(
             not afterFirstIteration() || nullptr != neighborhood_bests_cnt_[n],
             "neighborhood_bests_cnt_[",
@@ -714,7 +610,7 @@ void GSwarmAlgorithm::updatePositions() {
             "] is empty"
         );
         checkThat(
-            n_neighborhood_members_cnt_[n] == default_n_neighborhood_members_,
+            n_neighborhood_members_cnt_[n] == settings_.default_n_neighborhood_members,
             "neighborhood ",
             n,
             " has ",
@@ -742,10 +638,10 @@ void GSwarmAlgorithm::updatePositions() {
                     neighborhood_bests_cnt_[n],
                     global_best_ptr_,
                     std::make_tuple(
-                        getCPersonal(),
-                        getCNeighborhood(),
-                        getCGlobal(),
-                        getCVelocity()
+                        settings_.c_personal,
+                        settings_.c_neighborhood,
+                        settings_.c_global,
+                        settings_.c_velocity
                     )
                 );
             }
@@ -809,7 +705,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     Gem::Common::subtractVec<double>(nbh_best_vec, ind_vec);
     Gem::Common::subtractVec<double>(glb_best_vec, ind_vec);
 
-    switch(update_rule_) {
+    switch(settings_.update_rule) {
     case updateRule::SWARM_UPDATERULE_CLASSIC:
         // Multiply each floating point value with a random fp number in the range [0,1[, times a constant
         for(std::size_t i = 0; i < personal_best_vec.size(); i++) {
@@ -866,7 +762,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
 
     // Adding a velocity component towards the global best only
     // makes sense if there is more than one neighborhood
-    if(getNNeighborhoods() > 1) {
+    if(settings_.n_neighborhoods > 1) {
         Gem::Common::addVec<double>(vel_vec, glb_best_vec);
     }
 
@@ -875,9 +771,10 @@ void GSwarmAlgorithm::updateIndividualPositions(
     pruneVelocity(vel_vec);
 
     // Add or subtract the velocity parameters to the individual's parameters, depending on
-    // the number of stalls and the value of the repulsion_threshold_ variable. This allows
-    // the algorithm to escape local optima, if repulsion_threshold_ is > 0.
-    if(0 < repulsion_threshold_ && this->getStallCounter() >= repulsion_threshold_) {
+    // the number of stalls and the value of the settings_.repulsion_threshold variable. This allows
+    // the algorithm to escape local optima, if settings_.repulsion_threshold is > 0.
+    if(0 < settings_.repulsion_threshold &&
+       this->getStallCounter() >= settings_.repulsion_threshold) {
         Gem::Common::subtractVec<double>(
             ind_vec,
             vel_vec
@@ -1034,7 +931,7 @@ void GSwarmAlgorithm::updateAllPersonalBests() {
  * @param mode The optimization mode (shared by all individuals)
  */
 void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
-    for(std::size_t n = 0; n < n_neighborhoods_; n++) {
+    for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
         // identify the first and last id of the individuals in the current neighborhood
         std::size_t const first_counter = getFirstNIPos(n);
         std::size_t const last_counter = getLastNIPos(n);
@@ -1096,7 +993,7 @@ void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
     // Identify the best individuals among all neighborhood bests
-    for(std::size_t n = 0; n < n_neighborhoods_; n++) {
+    for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
         if(isBetter(
                neighborhood_bests_cnt_.at(n)->transformed_fitness(0),
                std::get<G_TRANSFORMED_FITNESS>(best_local_fitness),
@@ -1156,7 +1053,12 @@ std::tuple<double, double> GSwarmAlgorithm::bestIterationFitness(maxMode mode) c
 void GSwarmAlgorithm::adjustPopulation_() {
     const std::size_t current_size = this->size();
     const std::size_t default_pop_size = getDefaultPopulationSize();
-    const std::size_t n_neighborhoods = getNNeighborhoods();
+    const std::size_t n_neighborhoods = settings_.n_neighborhoods;
+
+    // The per-neighborhood bookkeeping follows the number of neighborhoods of the settings, which
+    // may have changed since construction: fillUpNeighborhood1() below indexes it by neighborhood
+    n_neighborhood_members_cnt_.resize(n_neighborhoods, settings_.default_n_neighborhood_members);
+    neighborhood_bests_cnt_.resize(n_neighborhoods);
 
     if(current_size == 0) {
         throw Gem::Common::gem_exception(
@@ -1168,7 +1070,7 @@ void GSwarmAlgorithm::adjustPopulation_() {
     }
     if(current_size == 1) {
         // Fill up with random items to the number of neighborhoods
-        for(std::size_t i = 1; i < n_neighborhoods_; i++) {
+        for(std::size_t i = 1; i < settings_.n_neighborhoods; i++) {
             this->push_back(this->front()->clone());
             this->back()->randomInit(activityMode::ACTIVEONLY);
         }
@@ -1184,25 +1086,25 @@ void GSwarmAlgorithm::adjustPopulation_() {
     }
     else if(current_size == default_pop_size) {
         // Update the number of individuals in each neighborhood
-        for(std::size_t n = 0; n < n_neighborhoods_; n++) {
-            n_neighborhood_members_cnt_[n] = default_n_neighborhood_members_;
+        for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
+            n_neighborhood_members_cnt_[n] = settings_.default_n_neighborhood_members;
         }
     }
     else {
-        if(current_size < n_neighborhoods_) {
+        if(current_size < settings_.n_neighborhoods) {
             // First fill up the neighborhoods, if required
-            for(std::size_t m = 0; m < (n_neighborhoods_ - current_size); m++) {
+            for(std::size_t m = 0; m < (settings_.n_neighborhoods - current_size); m++) {
                 this->push_back(this->front()->clone());
                 this->back()->randomInit(activityMode::ACTIVEONLY);
             }
 
-            // Now follow the procedure used for the "n_neighborhoods_" case
+            // Now follow the procedure used for the "settings_.n_neighborhoods" case
             fillUpNeighborhood1();
         }
-        else { // current_size > n_neighborhoods_ and != default_pop_size
-            // The user supplied more than n_neighborhoods_ start individuals but not exactly the default
+        else { // current_size > settings_.n_neighborhoods and != default_pop_size
+            // The user supplied more than settings_.n_neighborhoods start individuals but not exactly the default
             // population size. Normalise to EXACTLY default_pop_size without discarding usable individuals
-            // or corrupting the neighborhood topology. (The old code either resized down to n_neighborhoods_
+            // or corrupting the neighborhood topology. (The old code either resized down to settings_.n_neighborhoods
             // -- silently dropping the user's extra individuals -- or dumped ALL surplus into the last
             // neighborhood, leaving the others short. Both were marked "MUST FIX".)
             //
@@ -1215,20 +1117,20 @@ void GSwarmAlgorithm::adjustPopulation_() {
                 this->resize(default_pop_size);
             }
             else {
-                // n_neighborhoods_ < current_size < default_pop_size: clone-fill up to capacity, cycling
+                // settings_.n_neighborhoods < current_size < default_pop_size: clone-fill up to capacity, cycling
                 // round-robin over the user's individuals so their diversity is spread rather than a single
                 // one being duplicated.
                 for(std::size_t k = current_size; k < default_pop_size; k++) {
                     this->push_back((*(this->begin() + (k % current_size)))->clone());
-                    if(random_fill_up_) {
+                    if(settings_.random_fill_up) {
                         this->back()->randomInit(activityMode::ACTIVEONLY);
                     }
                 }
             }
 
             // Every neighborhood now holds exactly its default member count.
-            for(std::size_t n = 0; n < n_neighborhoods_; n++) {
-                n_neighborhood_members_cnt_[n] = default_n_neighborhood_members_;
+            for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
+                n_neighborhood_members_cnt_[n] = settings_.default_n_neighborhood_members;
             }
         }
     }
@@ -1262,27 +1164,29 @@ void GSwarmAlgorithm::adjustPopulation_() {
  */
 void GSwarmAlgorithm::fillUpNeighborhood1() {
     // Do some error checking
-    if(this->size() != n_neighborhoods_) {
+    if(this->size() != settings_.n_neighborhoods) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "Invalid size: " << this->size() << " Expected " << n_neighborhoods_ << '\n'
+            << "Invalid size: " << this->size() << " Expected " << settings_.n_neighborhoods << '\n'
         );
     }
 
-    if(default_n_neighborhood_members_ == 1) {
+    if(settings_.default_n_neighborhood_members == 1) {
         return; // nothing to do
     }
 
     // Starting with the last item, loop over all neighborhoods
-    for(std::size_t i = 0; i < n_neighborhoods_; i++) {
-        std::size_t const n = n_neighborhoods_ - 1 - i; // Calculate the correct neighborhood
+    for(std::size_t i = 0; i < settings_.n_neighborhoods; i++) {
+        std::size_t const n =
+            settings_.n_neighborhoods - 1 - i; // Calculate the correct neighborhood
 
         // Insert the required number of clones after the existing individual
-        for(std::size_t m = 1; m < default_n_neighborhood_members_; m++) { // m stands for "missing"
+        for(std::size_t m = 1; m < settings_.default_n_neighborhood_members;
+            m++) { // m stands for "missing"
             // Add a clone of the first individual in the neighborhood to the next position
             this->insert(this->begin() + n, (*(this->begin() + n))->clone());
             // Make sure it has a unique value, if requested
-            if(random_fill_up_) {
+            if(settings_.random_fill_up) {
                 checkThat(nullptr != *(this->begin() + n + 1), "Found empty position ", n);
 
                 (*(this->begin() + n + 1))->randomInit(activityMode::ACTIVEONLY);
@@ -1290,136 +1194,8 @@ void GSwarmAlgorithm::fillUpNeighborhood1() {
         }
 
         // Update the number of individuals in each neighborhood
-        n_neighborhood_members_cnt_[n] = default_n_neighborhood_members_;
+        n_neighborhood_members_cnt_[n] = settings_.default_n_neighborhood_members;
     }
-}
-
-/******************************************************************************/
-/**
- * Allows to set a static multiplier for personal distances.
- *
- * @param c_personal A static multiplier for personal distances
- */
-void GSwarmAlgorithm::setCPersonal(double c_personal) {
-    c_personal_ = c_personal;
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the static multiplier for personal distances
- *
- * @return The static multiplier for personal distances
- */
-double GSwarmAlgorithm::getCPersonal() const {
-    return c_personal_;
-}
-
-/******************************************************************************/
-/**
- * Allows to set a static multiplier for neighborhood distances.
- *
- * @param c_neighborhood A static multiplier for neighborhood distances
- */
-void GSwarmAlgorithm::setCNeighborhood(double c_neighborhood) {
-    c_neighborhood_ = c_neighborhood;
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the static multiplier for neighborhood distances
- *
- * @return A static multiplier for neighborhood distances
- */
-double GSwarmAlgorithm::getCNeighborhood() const {
-    return c_neighborhood_;
-}
-
-/******************************************************************************/
-/**
- * Allows to set a static multiplier for global distances
- *
- * @param c_global A static multiplier for global distances
- */
-void GSwarmAlgorithm::setCGlobal(double c_global) {
-    c_global_ = c_global;
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the static multiplier for global distances
- *
- * @return The static multiplier for global distances
- */
-double GSwarmAlgorithm::getCGlobal() const {
-    return c_global_;
-}
-
-/******************************************************************************/
-/**
- * Allows to set a static multiplier for velocities
- *
- * @param c_velocity A static multiplier for velocities
- */
-void GSwarmAlgorithm::setCVelocity(double c_velocity) {
-    c_velocity_ = c_velocity;
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the static multiplier for velocities
- *
- * @return The static multiplier for velocities
- */
-double GSwarmAlgorithm::getCVelocity() const {
-    return c_velocity_;
-}
-
-/******************************************************************************/
-/**
- * Allows to set the velocity range percentage
- *
- * @param velocity_range_percentage The velocity range percentage
- */
-void GSwarmAlgorithm::setVelocityRangePercentage(double velocity_range_percentage) {
-    // Do some error checking
-    if(velocity_range_percentage <= 0. || velocity_range_percentage > 1.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Invalid velocity_range_percentage: " << velocity_range_percentage << '\n'
-        );
-    }
-
-    velocity_range_percentage_ = velocity_range_percentage;
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the velocity range percentage
- *
- * @return The velocity range percentage
- */
-double GSwarmAlgorithm::getVelocityRangePercentage() const {
-    return velocity_range_percentage_;
-}
-
-/******************************************************************************/
-/**
- * Retrieves the number of neighborhoods
- *
- * @return The number of neighborhoods in the population (n_neighborhoods_)
- */
-std::size_t GSwarmAlgorithm::getNNeighborhoods() const {
-    return n_neighborhoods_;
-}
-
-/******************************************************************************/
-/**
- * Retrieves the default number of individuals in each neighborhood
- *
- * @return The default number of individuals in each neighborhood
- */
-std::size_t GSwarmAlgorithm::getDefaultNNeighborhoodMembers() const {
-    return default_n_neighborhood_members_;
 }
 
 /******************************************************************************/
@@ -1435,72 +1211,12 @@ std::size_t GSwarmAlgorithm::getCurrentNNeighborhoodMembers(const std::size_t &n
 
 /******************************************************************************/
 /**
- * Allows to specify the update rule to be used by the swarm.
- *
- * @param ur The desired update rule
- */
-void GSwarmAlgorithm::setUpdateRule(updateRule ur) {
-    update_rule_ = ur;
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the update rule currently used by the swarm.
- *
- * @return The current update rule
- */
-updateRule GSwarmAlgorithm::getUpdateRule() const {
-    return update_rule_;
-}
-
-/******************************************************************************/
-/**
- * Allows to specify the number of stalls as of which the algorithm switches to
- * repulsive mode. Set this value to 0 in order to disable repulsive mode.
- *
- * @param repulsion_threshold The threshold as of which the algorithm switches to repulsive mode
- */
-void GSwarmAlgorithm::setRepulsionThreshold(std::uint32_t repulsion_threshold) {
-    repulsion_threshold_ = repulsion_threshold;
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the number of stalls as of which the algorithm switches
- * to repulsive mode.
- *
- * @return The value of the repulsionThreshold_ variable
- */
-std::uint32_t GSwarmAlgorithm::getRepulsionThreshold() const {
-    return repulsion_threshold_;
-}
-
-/******************************************************************************/
-/**
- * All individuals automatically added to a neighborhood will have equal value
- */
-void GSwarmAlgorithm::setNeighborhoodsEqualFillUp() {
-    random_fill_up_ = false;
-}
-
-/******************************************************************************/
-/**
- * All individuals automatically added to a neighborhood will have a random value
- *
- * @param random_fill_up Whether random fill-up should be enabled (defaults to true)
- */
-void GSwarmAlgorithm::setNeighborhoodsRandomFillUp(bool random_fill_up) {
-    random_fill_up_ = random_fill_up;
-}
-
-/******************************************************************************/
-/**
  * Allows to check whether neighborhoods are filled up with random individuals
  *
  * @return A boolean indicating whether neighborhoods are filled up with random values
  */
 bool GSwarmAlgorithm::neighborhoodsFilledUpRandomly() const {
-    return random_fill_up_;
+    return settings_.random_fill_up;
 }
 
 /******************************************************************************/

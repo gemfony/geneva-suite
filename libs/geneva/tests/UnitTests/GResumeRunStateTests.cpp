@@ -101,7 +101,7 @@ private:
  */
 template <typename oa_type>
 oa_type setupOf(GSetupProbe<oa_type> &probe, std::uint32_t offset) {
-    probe.setReportIteration(0);
+    probe.settings().report_iteration = 0;
     REQUIRE_THROWS_AS(probe.optimize(offset), setup_done);
     REQUIRE(probe.afterSetup);
     return *probe.afterSetup;
@@ -230,11 +230,12 @@ fs::path runToCheckpoint(oa_type &alg) {
     fs::path const cp_dir = fs::temp_directory_path() /
                             ("geneva-resume-test-" + std::to_string(std::random_device{}()));
     alg.push_back(lineFit().clone());
-    alg.setMaxIteration(4);
-    alg.setMaxStallIteration(0);
-    alg.setReportIteration(0);
-    alg.setCheckpointInterval(1000); // the first iteration and the final one
-    alg.setCheckpointBaseName(cp_dir.string(), "resume.cp");
+    alg.settings().max_iteration = 4;
+    alg.settings().max_stall_iteration = 0;
+    alg.settings().report_iteration = 0;
+    alg.settings().cp_interval = 1000; // the first iteration and the final one
+    alg.settings().cp_directory = cp_dir.string();
+    alg.settings().cp_base_name = "resume.cp";
     alg.optimize();
 
     for(auto const &entry : fs::directory_iterator(cp_dir)) {
@@ -359,9 +360,9 @@ oa_type oneMoreIteration(
     oa_type alg;
     alg.loadCheckpoint(cp);
     configure(alg);
-    alg.setCheckpointInterval(0);
-    alg.setReportIteration(0);
-    alg.setMaxIteration(alg.getIteration() + 2); // one iteration
+    alg.settings().cp_interval = 0;
+    alg.settings().report_iteration = 0;
+    alg.settings().max_iteration = alg.getIteration() + 2; // one iteration
     GCountingScope const counting;
     alg.optimize(alg.getIteration() + 1);
     evaluations = GCountingScope::count();
@@ -410,7 +411,7 @@ protected:
 
 TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "[oa][resume]") {
     OA::GStandardPSO2011 run;
-    run.setSwarmSize(5);
+    run.settings().swarm_size = 5;
     auto const cp = runToCheckpoint(run);
 
     auto const resumed = resumedSetupOf<OA::GStandardPSO2011>(cp);
@@ -431,7 +432,7 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
     OA::GStandardPSO2011 other_size;
     other_size.loadCheckpoint(cp);
     fs::remove_all(cp.parent_path());
-    other_size.setSwarmSize(6);
+    other_size.settings().swarm_size = 6;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
@@ -451,7 +452,7 @@ TEST_CASE(
     "[oa][resume]"
 ) {
     OA::GGeneralizedSimulatedAnnealing run;
-    run.setNChains(3);
+    run.settings().n_chains = 3;
     auto const cp = runToCheckpoint(run);
 
     auto const resumed = resumedSetupOf<OA::GGeneralizedSimulatedAnnealing>(cp);
@@ -465,7 +466,7 @@ TEST_CASE(
     OA::GGeneralizedSimulatedAnnealing other_size;
     other_size.loadCheckpoint(cp);
     fs::remove_all(cp.parent_path());
-    other_size.setNChains(4);
+    other_size.settings().n_chains = 4;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
@@ -482,8 +483,8 @@ TEST_CASE(
 
 TEST_CASE("A resumed ant colony optimization goes on with its archive", "[oa][resume]") {
     OA::GAntColonyOptimization run;
-    run.setArchiveSize(5);
-    run.setNAnts(2);
+    run.settings().archive_size = 5;
+    run.settings().n_ants = 2;
     auto const cp = runToCheckpoint(run);
     auto const saved = numbersNamed(run, "archive_", "fitness");
     REQUIRE(saved.size() == 5);
@@ -508,7 +509,7 @@ TEST_CASE("A resumed ant colony optimization goes on with its archive", "[oa][re
     OA::GAntColonyOptimization other_size;
     other_size.loadCheckpoint(cp);
     fs::remove_all(cp.parent_path());
-    other_size.setArchiveSize(6);
+    other_size.settings().archive_size = 6;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
@@ -530,8 +531,9 @@ TEST_CASE(
         alg.setAdaptionConfig(adaption_config);
     };
     OA::GEvolutionaryAlgorithm run;
-    run.setPopulationSizes(8, 2);
-    run.setStepControl(OA::stepControl::CSA);
+    run.settings().default_population_size = 8;
+    run.settings().n_parents = 2;
+    run.settings().step_control = OA::stepControl::CSA;
     configure(run);
     auto const cp = runToCheckpoint(run);
     REQUIRE(numbers(run, "p_sigma_") != std::vector<double>{0.}); // the controller has moved
@@ -544,8 +546,9 @@ TEST_CASE(
 
     // A new run starts from the seed sigma of the adaption config, as a new algorithm does
     OA::GEvolutionaryAlgorithm brand_new;
-    brand_new.setPopulationSizes(8, 2);
-    brand_new.setStepControl(OA::stepControl::CSA);
+    brand_new.settings().default_population_size = 8;
+    brand_new.settings().n_parents = 2;
+    brand_new.settings().step_control = OA::stepControl::CSA;
     brand_new.push_back(lineFit().clone());
     auto const started = newSetupOf(run, configure);
     CHECK(numbers(started, "p_sigma_") == std::vector<double>{0.});
@@ -563,7 +566,8 @@ TEST_CASE(
         alg.setAdaptionConfig(adaption_config);
     };
     OA::GEvolutionaryAlgorithm run;
-    run.setPopulationSizes(8, 2);
+    run.settings().default_population_size = 8;
+    run.settings().n_parents = 2;
     configure(run);
     auto const cp = runToCheckpoint(run);
 
@@ -578,7 +582,8 @@ TEST_CASE(
 
 TEST_CASE("A resumed swarm goes on with its neighborhood bests", "[oa][resume]") {
     OA::GSwarmAlgorithm run;
-    run.setSwarmSizes(2, 3);
+    run.settings().n_neighborhoods = 2;
+    run.settings().default_n_neighborhood_members = 3;
     auto const cp = runToCheckpoint(run);
     OA::GSwarmAlgorithm saved;
     saved.loadCheckpoint(cp);
@@ -613,7 +618,7 @@ TEST_CASE(
     "[oa][resume]"
 ) {
     OA::GConjugateGradientDescent run;
-    run.setNStartingPoints(1);
+    run.settings().n_starting_points = 1;
     auto const cp = runToCheckpoint(run);
     OA::GConjugateGradientDescent saved;
     saved.loadCheckpoint(cp);
@@ -626,7 +631,7 @@ TEST_CASE(
     OA::GConjugateGradientDescent other_size;
     other_size.loadCheckpoint(cp);
     fs::remove_all(cp.parent_path());
-    other_size.setNStartingPoints(2);
+    other_size.settings().n_starting_points = 2;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
@@ -637,7 +642,7 @@ TEST_CASE(
 
 TEST_CASE("A resumed Nelder-Mead goes on with its simplices", "[oa][resume]") {
     OA::GNelderMead run;
-    run.setNSimplices(2);
+    run.settings().n_simplices = 2;
     auto const cp = runToCheckpoint(run);
     OA::GNelderMead saved;
     saved.loadCheckpoint(cp);
@@ -653,7 +658,7 @@ TEST_CASE("A resumed Nelder-Mead goes on with its simplices", "[oa][resume]") {
     OA::GNelderMead other_size;
     other_size.loadCheckpoint(cp);
     fs::remove_all(cp.parent_path());
-    other_size.setNSimplices(3);
+    other_size.settings().n_simplices = 3;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
@@ -669,7 +674,7 @@ TEST_CASE("A resumed Nelder-Mead goes on with its simplices", "[oa][resume]") {
 
 TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume]") {
     OA::GParameterScan run;
-    run.setNSimpleScans(1000);
+    run.settings().parameter_options = "s(1000)";
     auto const cp = runToCheckpoint(run);
     REQUIRE(run.getNScansPerformed() > 0);
 
@@ -686,29 +691,29 @@ TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume
 TEST_CASE("The setup builds the run state of a new run and not of a resumed one", "[oa][resume]") {
     // A new run builds it (the counting algorithm writes no checkpoint: its type is not registered)
     GRunStateCounter<OA::GStandardPSO2011> fresh;
-    fresh.setSwarmSize(5);
+    fresh.settings().swarm_size = 5;
     fresh.push_back(lineFit().clone());
-    fresh.setMaxIteration(2);
-    fresh.setReportIteration(0);
-    fresh.setCheckpointInterval(0);
+    fresh.settings().max_iteration = 2;
+    fresh.settings().report_iteration = 0;
+    fresh.settings().cp_interval = 0;
     fresh.optimize();
     CHECK(fresh.fresh_starts == 1);
 
     // A resumed run goes on with the run state of its checkpoint
     OA::GStandardPSO2011 run;
-    run.setSwarmSize(5);
+    run.settings().swarm_size = 5;
     auto const cp = runToCheckpoint(run);
     GRunStateCounter<OA::GStandardPSO2011> resumed;
     resumed.loadCheckpoint(cp);
     fs::remove_all(cp.parent_path());
-    resumed.setCheckpointInterval(0);
-    resumed.setReportIteration(0);
-    resumed.setMaxIteration(resumed.getIteration() + 2); // one iteration
+    resumed.settings().cp_interval = 0;
+    resumed.settings().report_iteration = 0;
+    resumed.settings().max_iteration = resumed.getIteration() + 2; // one iteration
     resumed.optimize(resumed.getIteration() + 1);
     CHECK(resumed.fresh_starts == 0);
 
     // The next run of the same algorithm is a new one
-    resumed.setMaxIteration(2);
+    resumed.settings().max_iteration = 2;
     resumed.optimize();
     CHECK(resumed.fresh_starts == 1);
 }

@@ -141,13 +141,16 @@ private:
 
         // stallHalt() and stallHaltSet() are private; replicate with public API:
         // max_stall_iteration_ != 0 guards whether the criterion is active
-        const bool stallExceeded = (goa->getMaxStallIteration() != 0u) &&
-                                   (goa->getStallCounter() > goa->getMaxStallIteration());
+        const bool stallExceeded = (goa->settings().max_stall_iteration != 0u) &&
+                                   (goa->getStallCounter() > goa->settings().max_stall_iteration);
 
         if(stallExceeded) {
             terminationReason = TerminationReason::StallThreshold;
         }
-        else if(goa->hasQualityThreshold() && goa->getIteration() < goa->getMaxIteration()) {
+        else if(
+            goa->settings().has_quality_threshold &&
+            goa->getIteration() < goa->settings().max_iteration
+        ) {
             // Ended early with quality threshold active → target was reached
             terminationReason = TerminationReason::QualityThreshold;
             targetReached = true;

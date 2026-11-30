@@ -163,12 +163,14 @@ TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint
     auto config = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(GSelfRegisteredProblem{});
     config->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     alg.setAdaptionConfig(config);
-    alg.setPopulationSizes(4, 2);
-    alg.setMaxIteration(2);
-    alg.setMaxStallIteration(0);
-    alg.setReportIteration(0);
-    alg.setCheckpointInterval(1000); // the first iteration and the final one
-    alg.setCheckpointBaseName(cp_dir.string(), "selfreg.cp");
+    alg.settings().default_population_size = 4;
+    alg.settings().n_parents = 2;
+    alg.settings().max_iteration = 2;
+    alg.settings().max_stall_iteration = 0;
+    alg.settings().report_iteration = 0;
+    alg.settings().cp_interval = 1000; // the first iteration and the final one
+    alg.settings().cp_directory = cp_dir.string();
+    alg.settings().cp_base_name = "selfreg.cp";
     alg.optimize();
 
     fs::path final_cp;
@@ -277,12 +279,14 @@ TEST_CASE(
         first.push_back(std::make_shared<GSelfRegisteredProblem>());
     }
     first.setAdaptionConfig(config_of());
-    first.setPopulationSizes(6, 2);
-    first.setMaxIteration(2);
-    first.setMaxStallIteration(0);
-    first.setReportIteration(0);
-    first.setCheckpointInterval(1000); // the first iteration and the final one
-    first.setCheckpointBaseName(cp_dir.string(), "selfreg-net.cp");
+    first.settings().default_population_size = 6;
+    first.settings().n_parents = 2;
+    first.settings().max_iteration = 2;
+    first.settings().max_stall_iteration = 0;
+    first.settings().report_iteration = 0;
+    first.settings().cp_interval = 1000; // the first iteration and the final one
+    first.settings().cp_directory = cp_dir.string();
+    first.settings().cp_base_name = "selfreg-net.cp";
     first.optimize();
 
     fs::path final_cp;
@@ -298,9 +302,9 @@ TEST_CASE(
     if(not final_cp.empty()) {
         resumed.loadCheckpoint(final_cp);
         resumed.setAdaptionConfig(config_of());
-        resumed.setCheckpointInterval(0);
-        resumed.setReportIteration(0);
-        resumed.setMaxIteration(resumed.getIteration() + 2);
+        resumed.settings().cp_interval = 0;
+        resumed.settings().report_iteration = 0;
+        resumed.settings().max_iteration = resumed.getIteration() + 2;
         resumed.optimize(resumed.getIteration() + 1);
         resumed_ok = true;
     }
