@@ -1279,8 +1279,9 @@ TEST_CASE(
 }
 
 // ============================================================================
-// The options of a tunable manifest come from its knobs alone: every knob of a test manifest,
-// including one added to it, is registered with its default and range and is set from a file.
+// The options of a tunable manifest come from its knobs alone (tunableSettings()): every knob of a
+// test manifest, including one added to it, is registered with its default and range and is set
+// from a file; an integer knob refuses a value with a fraction.
 // ============================================================================
 
 TEST_CASE(
@@ -1297,10 +1298,12 @@ TEST_CASE(
     manifest.push_back({"weight", false, 2., 1., 4., "weight of things", "", false});
 
     // The defaults: the file written from the registered options
+    const auto description = Individuals::tunableSettings(manifest);
+    CHECK(description.size() == 3 + 3 + 1 + 3);
     {
         auto knobs = manifest;
         Gem::Common::GParserBuilder gpb;
-        Individuals::registerTunableOptions(gpb, manifest, knobs);
+        Gem::Common::registerFileSettings(gpb, knobs, description);
         CHECK(gpb.numberOfFileOptions() == 3 + 3 + 1 + 3);
         gpb.writeConfigFile(dir / "defaults.json");
     }
@@ -1341,7 +1344,7 @@ TEST_CASE(
     std::vector<OA::TunableParam> knobs = manifest;
     {
         Gem::Common::GParserBuilder gpb;
-        Individuals::registerTunableOptions(gpb, manifest, knobs);
+        Gem::Common::registerFileSettings(gpb, knobs, description);
         gpb.parseConfigFile(dir / "values.json");
     }
     const std::vector<std::array<double, 3>>
@@ -1353,6 +1356,17 @@ TEST_CASE(
         CHECK(std::abs(knobs[i].lower - expected[i][1]) < 1e-12);
         CHECK(std::abs(knobs[i].upper - expected[i][2]) < 1e-12);
     }
+
+    // An integer knob is refused a value with a fraction
+    {
+        std::ofstream out(dir / "fraction.json");
+        out << R"({ "init_count": { "value": 2.5 } })";
+    }
+    std::vector<OA::TunableParam> refused = manifest;
+    Gem::Common::GParserBuilder gpb;
+    Gem::Common::registerFileSettings(gpb, refused, description);
+    CHECK_THROWS(gpb.parseConfigFile(dir / "fraction.json"));
+    CHECK(refused[0].init == 3.); // the knob keeps its value
 }
 
 // ============================================================================

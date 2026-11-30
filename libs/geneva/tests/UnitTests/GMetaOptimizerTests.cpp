@@ -57,6 +57,7 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GSettings.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/record/GRecorder.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -205,6 +206,104 @@ TEST_CASE("Meta-optimizer: the sub-EA stops as its configuration file says", "[g
     );
     umbrella->process();
     CHECK(umbrella->raw_fitness(0) == 21.);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer: the settings round-trip through their file and the serialization",
+    "[geneva][meta][settings]"
+) {
+    Individuals::GMetaOptimizerSettings values;
+    values.n_runs_per_optimization = 3;
+    values.fitness_target = -1.5;
+    values.mo_target = Individuals::metaOptimizationTarget::MINSOLVERCALLS;
+    values.sub_ea_config = "./elsewhere/GSubEA.json";
+    REQUIRE(not(values == Individuals::GMetaOptimizerSettings{}));
+
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-settings");
+    SECTION("through the configuration file") {
+        Gem::Common::writeSettings(dir.path() / "settings.json", values);
+        CHECK(
+            Gem::Common::readSettings<Individuals::GMetaOptimizerSettings>(
+                dir.path() / "settings.json"
+            ) == values
+        );
+    }
+
+    SECTION("through the factory, which reads the individual's file") {
+        auto umbrella = inProcessUmbrella(dir.path(), "{}");
+        CHECK(umbrella->metaSettings().n_runs_per_optimization == 1);
+        CHECK(umbrella->metaSettings().fitness_target == -1.);
+        CHECK(
+            umbrella->metaSettings().mo_target ==
+            Individuals::metaOptimizationTarget::MINSOLVERCALLS
+        );
+        CHECK(
+            umbrella->metaSettings().sub_ea_config ==
+            (dir.path() / "GSubEvolutionaryAlgorithm.json").string()
+        );
+    }
+
+    SECTION("through the serialization of the individual") {
+        meta_type meta;
+        meta.setMetaSettings(values);
+        meta.settings().max_mode = Gem::Geneva::maxMode::MAXIMIZE; // the genome's settings, too
+        for(const auto mode :
+            {Gem::Common::serializationMode::GEM_BINARY,
+             Gem::Common::serializationMode::GEM_JSON}) {
+            meta_type restored;
+            restored.fromString(meta.toString(mode), mode);
+            CHECK(restored.metaSettings() == values);
+            CHECK(restored.settings().max_mode == Gem::Geneva::maxMode::MAXIMIZE);
+        }
+    }
+}
+
+TEST_CASE(
+    "Meta-optimizer: check() refuses settings that do not fit; the target sets the results",
+    "[geneva][meta][settings]"
+) {
+    meta_type meta;
+    Individuals::GMetaOptimizerSettings bad;
+    bad.n_runs_per_optimization = 0;
+    CHECK_THROWS_WITH(bad.check(), ContainsSubstring("sub-optimizations is 0"));
+    CHECK_THROWS_WITH(meta.setMetaSettings(bad), ContainsSubstring("sub-optimizations is 0"));
+    CHECK(meta.metaSettings() == Individuals::GMetaOptimizerSettings{}); // nothing taken over
+
+    // The multi-criterion target has two results, the others one
+    Individuals::GMetaOptimizerSettings mc;
+    mc.mo_target = Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS;
+    meta.setMetaSettings(mc);
+    CHECK(meta.getNStoredResults() == 2);
+    meta.setMetaSettings(Individuals::GMetaOptimizerSettings{});
+    CHECK(meta.getNStoredResults() == 1);
+
+    // A file with a value that does not fit is refused by the factory
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-bad-settings");
+    writeFile(
+        dir.path() / "GMetaOptimizerIndividual.json",
+        R"({ "n_runs_per_optimization": { "value": 0 } })"
+    );
+    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
+        dir.path() / "GMetaOptimizerIndividual.json"
+    );
+    factory.registerIndividualFactory(
+        std::make_shared<Individuals::GFunctionIndividualFactory>(
+            dir.path() / "GFunctionIndividual.json"
+        )
+    );
+    CHECK_THROWS_WITH(factory.get_as<meta_type>(), ContainsSubstring("sub-optimizations is 0"));
+
+    // A target changed through metaSettings() alone is refused when the individual is evaluated,
+    // and so is a value that does not fit
+    auto umbrella = inProcessUmbrella(dir.path(), "{}");
+    umbrella->metaSettings().mo_target =
+        Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS;
+    CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("setMetaSettings()"));
+    auto second = inProcessUmbrella(dir.path(), "{}");
+    second->metaSettings().n_runs_per_optimization = 0;
+    CHECK_THROWS_WITH(second->process(), ContainsSubstring("sub-optimizations is 0"));
 }
 
 /******************************************************************************/

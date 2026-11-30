@@ -218,6 +218,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `setMaxMode()`/`getMaxMode()`, `setEvaluationPolicy()`, `setSteepness()`, `setBarrier()` and their
   getters are gone. `check()` refuses a steepness or barrier that is not positive, after the factory
   read the file and at the start of every run.
+  The meta-optimizer individual's own keys are `GMetaOptimizerSettings` (`metaSettings()`,
+  `setMetaSettings()`, which also sets the number of results the target needs; members
+  `n_runs_per_optimization`, `fitness_target`, `mo_target`, `sub_ea_config`); its setters and
+  getters are gone. The generated keys of its factory (`init_KEY`, `KEY_lb`, `KEY_ub`) are a
+  run-time description, `tunableSettings(manifest)`, in place of `registerTunableOptions()`.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
   evaluation live in a run directory of its own (next entry on the external evaluator) instead of

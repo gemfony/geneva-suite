@@ -52,6 +52,7 @@
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GTemplateClassName.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -120,6 +121,78 @@ const std::string GMETAOPT_DEF_SUBEACONFIG =
 
 /******************************************************************************/
 /**
+ * @brief The settings of a meta-optimizer individual (GMetaOptimizerIndividualT::metaSettings()):
+ * how many sub-optimizations it runs per evaluation, what it optimizes for, and the configuration
+ * file of the sub-EA. The settings of its genome (GGenome::settings()) are separate.
+ */
+struct GMetaOptimizerSettings {
+    /// The number of sub-optimizations per evaluation (> 0)
+    std::size_t n_runs_per_optimization = GMETAOPT_DEF_NRUNSPEROPT;
+    /// The fitness below which a sub-optimization stops (the target MINSOLVERCALLS)
+    double fitness_target = GMETAOPT_DEF_FITNESSTARGET;
+    /// The target of the meta-optimization; MC_MINSOLVER_BESTFITNESS has two results
+    metaOptimizationTarget mo_target = GMETAOPT_DEF_MOTARGET;
+    /// Path and name of the configuration file of the (sub-)evolutionary algorithm
+    std::string sub_ea_config = GMETAOPT_DEF_SUBEACONFIG;
+
+    /** @brief The description of the settings (the keys of the configuration file)
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GMetaOptimizerSettings;
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting(
+                "n_runs_per_optimization",
+                &S::n_runs_per_optimization,
+                "Specifies the number of optimizations performed"
+            ),
+            setting(
+                "fitness_target",
+                &S::fitness_target,
+                "The fitness below which optimization should stop"
+            ),
+            setting(
+                "meta_optimization_target",
+                &S::mo_target,
+                "The target for the meta-optimization, one of these names:\n"
+                "best fitness\n"
+                "minimum number of solver calls\n"
+                "multi-criterion target with best fitness, minimum number of solver calls"
+            ),
+            setting(
+                "sub_ea_config",
+                &S::sub_ea_config,
+                "Path and name of the configuration file used for the (sub-)evolutionary algorithm"
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit: at least one sub-optimization per evaluation */
+    void check() const {
+        Gem::Common::checkThat(
+            0 != n_runs_per_optimization,
+            "Requested number of sub-optimizations is 0"
+        );
+    }
+
+    /** @brief The number of results an evaluation has under these settings @return 2 for the
+     *  multi-criterion target, else 1 */
+    [[nodiscard]] std::size_t nResults() const {
+        return metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == mo_target ? 2 : 1;
+    }
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GMetaOptimizerSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
+/**
  * This individual performs "meta optimization" in the sense that parameters of
  * an optimization algorithm are optimized alongside a given "sub-"individual.
  * The individual is meant for tuning the parameters of Evolutionary Algorithms,
@@ -166,7 +239,6 @@ public:
      */
     GMetaOptimizerIndividualT()
       : Genome::GGenomeT<GMetaOptimizerIndividualT<ind_type>>()
-      , sub_ea_config_(GMETAOPT_DEF_SUBEACONFIG)
       , ind_factory_() { /* nothing */
     }
 
@@ -198,94 +270,30 @@ public:
 
     /***************************************************************************/
     /**
-     * Allows to specify the path and name of a configuration file passed to
-     * the (sub-)evolutionary algorithm
+     * The settings of this meta-optimizer (those of its genome are settings()). A change through
+     * this reference is checked when the individual is evaluated; a change of the target
+     * (mo_target) must go through setMetaSettings(), which sets the number of results an
+     * evaluation has.
      *
-     * @param sub_ea_config The path and name of the (sub-)EA configuration file
+     * @return The settings
      */
-    void setSubEAConfig(std::string sub_ea_config) {
-        sub_ea_config_ = std::move(sub_ea_config);
+    [[nodiscard]] GMetaOptimizerSettings &metaSettings() {
+        return meta_settings_;
     }
-
-    /***************************************************************************/
-    /**
-     * Allows to retrieve the path and name of a configuration file passed to
-     * the (sub-)evolutionary algorithm
-     *
-     * @return The path and name of the (sub-)EA configuration file
-     */
-    [[nodiscard]] std::string getSubEAConfig() const {
-        return sub_ea_config_;
+    /** @brief The settings of this meta-optimizer @return The settings */
+    [[nodiscard]] const GMetaOptimizerSettings &metaSettings() const {
+        return meta_settings_;
     }
-
-    /***************************************************************************/
     /**
-     * Allows to specify how many optimizations should be performed for each (sub-)optimization
+     * Checks settings (GMetaOptimizerSettings::check()) and takes them over; the number of results
+     * an evaluation has follows the target (two for the multi-criterion target)
      *
-     * @param n_runs_per_optimization The number of optimization runs per sub-optimization (must be > 0)
+     * @param settings The settings
      */
-    void setNRunsPerOptimization(std::size_t n_runs_per_optimization) {
-        Gem::Common::checkThat(
-            0 != n_runs_per_optimization,
-            "Requested number of sub-optimizations is 0"
-        );
-
-        n_runs_per_optimization_ = n_runs_per_optimization;
-    }
-
-    /***************************************************************************/
-    /**
-     * Allows to retrieve the number of optimizations to be performed for each (sub-)optimization
-     *
-     * @return The number of optimization runs per sub-optimization
-     */
-    [[nodiscard]] std::size_t getNRunsPerOptimization() const {
-        return n_runs_per_optimization_;
-    }
-
-    /***************************************************************************/
-    /**
-     * Allows to set the fitness target for each optimization
-     *
-     * @param fitness_target The fitness value below which a sub-optimization may stop
-     */
-    void setFitnessTarget(double fitness_target) {
-        fitness_target_ = fitness_target;
-    }
-
-    /***************************************************************************/
-    /**
-     * Retrieves the fitness target for each optimization
-     *
-     * @return The fitness target for each sub-optimization
-     */
-    [[nodiscard]] double getFitnessTarget() const {
-        return fitness_target_;
-    }
-
-    /***************************************************************************/
-    /**
-     * Allows to set the desired target of the meta-optimization
-     *
-     * @param mo_target The optimization target (best fitness, fewest solver calls, or multi-criterion)
-     */
-    void setMetaOptimizationTarget(metaOptimizationTarget mo_target) {
-        mo_target_ = mo_target;
-
-        // multi-criterion optimization. We need to set the number of fitness criteria
-        if(metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == mo_target_) {
-            this->setNStoredResults(2);
-        }
-    }
-
-    /***************************************************************************/
-    /**
-     * Allows to retrieve the current target of the meta-optimization
-     *
-     * @return The current meta-optimization target
-     */
-    [[nodiscard]] metaOptimizationTarget getMetaOptimizationTarget() const {
-        return mo_target_;
+    void setMetaSettings(const GMetaOptimizerSettings &settings) {
+        settings.check();
+        meta_settings_ = settings;
+        this->setNStoredResults(meta_settings_.nResults());
     }
 
     /***************************************************************************/
@@ -488,7 +496,8 @@ public:
                    << (unprocessed ? " // unprocessed or error" : "") << '\n';
         }
 
-        result << "Optimization target: \"" << Gem::Common::enumName(mo_target_) << "\"" << '\n'
+        result << "Optimization target: \"" << Gem::Common::enumName(meta_settings_.mo_target)
+               << "\"" << '\n'
                << '\n'
                << "population::population size = " << npar + nch << '\n'
                << "population::n_parents = " << npar << '\n'
@@ -566,42 +575,8 @@ protected:
         // Call our parent class'es function
         Genome::GGenome::addConfigurationOptions_(gpb);
 
-        // Add local data
-        gpb.registerFileParameter<std::size_t>(
-            "n_runs_per_optimization" // The name of the variable
-            ,
-            GMETAOPT_DEF_NRUNSPEROPT // The default value
-            ,
-            [this](std::size_t nrpo) { this->setNRunsPerOptimization(nrpo); }
-        ) << "Specifies the number of optimizations performed";
-
-        gpb.registerFileParameter<double>(
-            "fitness_target" // The name of the variable
-            ,
-            GMETAOPT_DEF_FITNESSTARGET // The default value
-            ,
-            [this](double ft) { this->setFitnessTarget(ft); }
-        ) << "The fitness below which optimization should stop";
-
-        gpb.registerFileParameter<metaOptimizationTarget>(
-            "meta_optimization_target" // The name of the variable
-            ,
-            GMETAOPT_DEF_MOTARGET // The default value
-            ,
-            [this](metaOptimizationTarget mot) { this->setMetaOptimizationTarget(mot); }
-        ) << "The target for the meta-optimization, one of these names:"
-          << '\n'
-          << "best fitness" << '\n'
-          << "minimum number of solver calls" << '\n'
-          << "multi-criterion target with best fitness, minimum number of solver calls";
-
-        gpb.registerFileParameter<std::string>(
-            "sub_ea_config" // The name of the variable
-            ,
-            GMETAOPT_DEF_SUBEACONFIG // The default value
-            ,
-            [this](std::string seac) { this->setSubEAConfig(std::move(seac)); }
-        ) << "Path and name of the configuration file used for the (sub-)evolutionary algorithm";
+        // The settings of the meta-optimizer; the factory checks them after the parse
+        Gem::Common::registerFileSettings(gpb, meta_settings_);
     }
 
     /***************************************************************************/
@@ -615,12 +590,7 @@ protected:
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(
-            Gem::Common::make_member("n_runs_per_optimization_", self.n_runs_per_optimization_),
-            Gem::Common::make_member("fitness_target_", self.fitness_target_),
-            Gem::Common::make_member("mo_target_", self.mo_target_),
-            Gem::Common::make_member("sub_ea_config_", self.sub_ea_config_)
-        );
+        return std::make_tuple(Gem::Common::make_member("meta_settings_", self.meta_settings_));
     }
 
     /***************************************************************************/
@@ -718,13 +688,22 @@ protected:
      */
     void configureSubEAStopCriteria(OA::GEvolutionaryAlgorithm &ea) const {
         ea.settings().emit_termination_reason = false;
-        if(metaOptimizationTarget::MINSOLVERCALLS == mo_target_) {
-            ea.settings().quality_threshold = fitness_target_;
+        if(metaOptimizationTarget::MINSOLVERCALLS == meta_settings_.mo_target) {
+            ea.settings().quality_threshold = meta_settings_.fitness_target;
             ea.settings().has_quality_threshold = true;
         }
     }
 
     std::vector<double> evaluate() override {
+        // A setting changed through metaSettings() is checked now; a target changed there has not
+        // set the number of results
+        meta_settings_.check();
+        Gem::Common::checkThat(
+            this->getNStoredResults() == meta_settings_.nResults(),
+            "GMetaOptimizerIndividualT: the target was changed through metaSettings(); ",
+            "setMetaSettings() sets the number of results it needs"
+        );
+
         // Retrieve the parameters from the flat genome by name (see readTuned()).
         namespace Knob = OA::ea_tunable;
         const auto v = readTuned();
@@ -743,7 +722,9 @@ protected:
         const auto sub_adaption_config = buildSubAdaptionConfig(v);
 
         // Set up a population factory for serial execution
-        OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea(sub_ea_config_);
+        OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea(
+            meta_settings_.sub_ea_config
+        );
 
         // Run the required number of optimizations
         auto n_children = static_cast<std::uint32_t>(v.at(Knob::n_children));
@@ -753,9 +734,9 @@ protected:
 
         SubRunMeasurements measurements;
 
-        for(std::size_t opt = 0; opt < n_runs_per_optimization_; opt++) {
-            std::cout << "Starting measurement " << opt + 1 << " / " << n_runs_per_optimization_
-                      << '\n';
+        for(std::size_t opt = 0; opt < meta_settings_.n_runs_per_optimization; opt++) {
+            std::cout << "Starting measurement " << opt + 1 << " / "
+                      << meta_settings_.n_runs_per_optimization << '\n';
             runOneSubOptimization(
                 ea,
                 pop_size,
@@ -836,12 +817,12 @@ protected:
             Gem::Common::GStandardDeviation(measurements.best_evaluations);
 
         double evaluation = 0.;
-        if(metaOptimizationTarget::MINSOLVERCALLS == mo_target_) {
+        if(metaOptimizationTarget::MINSOLVERCALLS == meta_settings_.mo_target) {
             evaluation = std::get<0>(sd);
         }
         else if(
-            metaOptimizationTarget::BESTFITNESS == mo_target_ ||
-            metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == mo_target_
+            metaOptimizationTarget::BESTFITNESS == meta_settings_.mo_target ||
+            metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == meta_settings_.mo_target
         ) {
             // MC_MINSOLVER_BESTFITNESS adds the solver calls as its second criterion below
             evaluation = std::get<0>(best_mean);
@@ -854,13 +835,14 @@ protected:
                   << '\n'
                   << "and a best evaluation of " << std::get<0>(best_mean) << " +/- "
                   << std::get<1>(best_mean) << '\n'
-                  << "out of " << n_runs_per_optimization_ << " consecutive runs" << '\n'
+                  << "out of " << meta_settings_.n_runs_per_optimization << " consecutive runs"
+                  << '\n'
                   << "evaluate() will return the value " << evaluation << '\n'
                   << this->print(false)
                   << '\n' // print without fitness -- not defined at this stage
                   << '\n';
 
-        if(metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == mo_target_) {
+        if(metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == meta_settings_.mo_target) {
             return {evaluation, std::get<0>(sd)};
         }
         return {evaluation};
@@ -898,13 +880,7 @@ private:
 
     /***************************************************************************/
 
-    std::size_t n_runs_per_optimization_ =
-        GMETAOPT_DEF_NRUNSPEROPT; ///< The number of runs performed for each (sub-)optimization
-    double fitness_target_ = GMETAOPT_DEF_FITNESSTARGET; ///< The quality target to be reached by
-    metaOptimizationTarget mo_target_ =
-        GMETAOPT_DEF_MOTARGET; ///< The target used for the meta-optimization
-    std::string
-        sub_ea_config_; ///< Path and name of the configuration file needed for (sub-)evolutionary algorithms
+    GMetaOptimizerSettings meta_settings_; ///< The settings of this meta-optimizer
 
     std::shared_ptr<typename ind_type::FACTORYTYPE>
         ind_factory_; ///< Holds a factory for our individuals
@@ -931,77 +907,63 @@ std::ostream &operator<<(std::ostream &stream, const GMetaOptimizerIndividualT<i
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * Registers the configuration options of a tunable manifest, as the meta-optimizer's factory reads
+ * The description of a tunable manifest's configuration keys, as the meta-optimizer's factory reads
  * them: per knob "init_KEY" for its start value and, unless its range is fixed, "KEY_lb" and
- * "KEY_ub" for its search range, where KEY is OA::TunableParam::configKey(). The defaults are the
- * values of @p manifest, the comments come from its descriptions, and integer knobs are read as
- * integers. A value read from the configuration goes to the knob at the same position in @p knobs.
+ * "KEY_ub" for its search range, where KEY is OA::TunableParam::configKey(). The keys are known
+ * only at run time (from the manifest), so the description is a run-time one; it reads into a
+ * vector of knobs of the manifest's size and order, whose values at the registration are the
+ * defaults. The comments come from the knobs' descriptions, and integer knobs are read as
+ * integers (a value like 2.5 is refused).
  *
- * @param gpb The GParserBuilder object to which the options are added
- * @param manifest The knobs, with their default start values and ranges
- * @param knobs Receives the configured values; same size and order as @p manifest, and it must
- *        outlive the parsing through @p gpb
+ * @param manifest The knobs
+ * @return The description, for Gem::Common::registerFileSettings(gpb, knobs, description)
  */
-inline void registerTunableOptions(
-    Gem::Common::GParserBuilder &gpb,
-    std::vector<OA::TunableParam> const &manifest,
-    std::vector<OA::TunableParam> &knobs
-) {
-    Gem::Common::checkThat(
-        manifest.size() == knobs.size(),
-        "registerTunableOptions(): the manifest and the configured knobs differ in size"
-    );
-
+inline Gem::Common::GSettingsListT<std::vector<OA::TunableParam>>
+tunableSettings(std::vector<OA::TunableParam> const &manifest) {
+    using knobs_type = std::vector<OA::TunableParam>;
+    Gem::Common::GSettingsListT<knobs_type> description;
     for(std::size_t i = 0; i < manifest.size(); ++i) {
         OA::TunableParam const &knob = manifest[i];
-        const auto add_option = [&gpb, &knob](
-                                    std::string const &key,
-                                    double default_value,
-                                    double &value,
-                                    std::string const &comment
-                                ) {
-            if(knob.is_integer) {
-                gpb.registerFileParameter<std::int32_t>(
-                    key,
-                    static_cast<std::int32_t>(default_value),
-                    [&value](std::int32_t v) { value = static_cast<double>(v); },
-                    Gem::Common::VAR_IS_ESSENTIAL,
-                    comment
-                );
-            }
-            else {
-                gpb.registerFileParameter<double>(
-                    key,
-                    value,
-                    default_value,
-                    Gem::Common::VAR_IS_ESSENTIAL,
-                    comment
-                );
-            }
-        };
+        const auto add =
+            [&description,
+             &knob,
+             i](std::string key, double OA::TunableParam::*member, std::string comment) {
+                if(knob.is_integer) {
+                    description.add<std::int32_t>(
+                        std::move(key),
+                        std::move(comment),
+                        [i, member](const knobs_type &knobs) {
+                            return static_cast<std::int32_t>(knobs.at(i).*member);
+                        },
+                        [i, member](knobs_type &knobs, std::int32_t v) {
+                            knobs.at(i).*member = static_cast<double>(v);
+                        }
+                    );
+                }
+                else {
+                    description.add<double>(
+                        std::move(key),
+                        std::move(comment),
+                        [i, member](const knobs_type &knobs) { return knobs.at(i).*member; },
+                        [i, member](knobs_type &knobs, double v) { knobs.at(i).*member = v; }
+                    );
+                }
+            };
 
         std::string const &key = knob.configKey();
-        add_option(
-            "init_" + key,
-            knob.init,
-            knobs[i].init,
-            "The initial value of the " + knob.description + ";"
-        );
+        add("init_" + key,
+            &OA::TunableParam::init,
+            "The initial value of the " + knob.description + ";");
         if(not knob.fixed_range) {
-            add_option(
-                key + "_lb",
-                knob.lower,
-                knobs[i].lower,
-                "The lower boundary for the variation of the " + knob.description + ";"
-            );
-            add_option(
-                key + "_ub",
-                knob.upper,
-                knobs[i].upper,
-                "The upper boundary for the variation of the " + knob.description + ";"
-            );
+            add(key + "_lb",
+                &OA::TunableParam::lower,
+                "The lower boundary for the variation of the " + knob.description + ";");
+            add(key + "_ub",
+                &OA::TunableParam::upper,
+                "The upper boundary for the variation of the " + knob.description + ";");
         }
     }
+    return description;
 }
 
 /******************************************************************************/
@@ -1068,7 +1030,11 @@ protected:
      */
     void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
         // The start value and the search range of every knob the evolutionary algorithm publishes
-        registerTunableOptions(gpb, OA::GEvolutionaryAlgorithm::tunableManifest(), knobs_);
+        Gem::Common::registerFileSettings(
+            gpb,
+            knobs_,
+            tunableSettings(OA::GEvolutionaryAlgorithm::tunableManifest())
+        );
 
         // Allow our parent class to describe its options
         Gem::Common::GFactoryT<Genome::GGenome>::describeLocalOptions_(gpb);
@@ -1089,6 +1055,11 @@ protected:
             Gem::Common::g_ptr_conversion<Genome::GGenome, GMetaOptimizerIndividualT<ind_type>>(
                 p_base.get()
             );
+
+        // The settings just read are refused if they do not fit; the target sets the number of
+        // results
+        p->settings().check();
+        p->setMetaSettings(p->metaSettings());
 
         // Build the search genome from the EA's tunable manifest, with the start values and search
         // ranges read from the configuration file (see describeLocalOptions_())
