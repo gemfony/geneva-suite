@@ -34,6 +34,7 @@
 #include <filesystem>
 #include <format>
 #include <mutex>
+#include <regex>
 
 // Boost header files go here
 
@@ -94,15 +95,11 @@ std::filesystem::path individualModule(const std::string &named) {
 
 /******************************************************************************/
 /**
- * The entries are separated by the commas outside parentheses, so that a comma inside them is
- * seen as a part of a path and refused as such. Every entry is checked before the first algorithm
- * is made: the run does not start with a part of its chain.
+ * The entries are separated by the commas outside parentheses, so that a comma inside them stays
+ * in its entry and is refused as a part of a path. Every entry is checked before the first
+ * algorithm is made: a run does not start with a part of its chain.
  */
 std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
-    if(Gem::Common::trimWhitespace(value).empty()) {
-        return {};
-    }
-
     std::vector<std::string> texts(1);
     int depth = 0;
     for(const char c : value) {
@@ -110,61 +107,34 @@ std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
             texts.emplace_back();
             continue;
         }
-        depth += c == '(' ? 1 : (c == ')' ? -1 : 0);
-        depth = std::max(depth, 0);
+        depth = std::max(0, depth + static_cast<int>(c == '(') - static_cast<int>(c == ')'));
         texts.back() += c;
     }
+    if(texts.size() == 1 and Gem::Common::trimWhitespace(texts.front()).empty()) {
+        return {};
+    }
 
+    // A mnemonic, optionally a path in parentheses; neither holds a comma or a parenthesis
+    static const std::regex ENTRY(R"(\s*([^(),\s]+)\s*(?:\(\s*([^(),]*[^(),\s])\s*\))?\s*)");
     std::vector<GAlgorithmEntry> entries;
-    for(const std::string &raw : texts) {
-        const std::string text = Gem::Common::trimWhitespace(raw);
+    for(const std::string &text : texts) {
         const auto refuse = [&](const std::string &why) {
             return Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
-                << "-a \"" << value << "\": the entry \"" << text << "\" " << why << '\n'
-                << "An entry is a mnemonic, optionally followed by a settings file in parentheses, "
-                   "e.g. -a \"ea(/some/dir/ea1.json),nm\"."
-                << '\n'
+                << "-a \"" << value << "\": the entry \"" << Gem::Common::trimWhitespace(text)
+                << "\" " << why << '\n'
             );
         };
-        if(text.empty()) {
-            throw refuse("is empty (two commas in a row, or one at the start or the end).");
+        std::smatch match;
+        if(not std::regex_match(text, match, ENTRY)) {
+            throw refuse(
+                "is not a mnemonic, optionally followed by a settings file in parentheses, e.g. "
+                "-a \"ea(/some/dir/ea1.json),nm\" (an empty entry, an unbalanced parenthesis, text "
+                "after it, empty parentheses). A path that contains a comma or a parenthesis "
+                "cannot be given with -a; addAlgorithm(mnemonic, settings_file) in code takes it."
+            );
         }
-        const auto open = text.find('(');
-        if(std::ranges::count(text, '(') != std::ranges::count(text, ')')) {
-            throw refuse("has an unbalanced parenthesis.");
-        }
-        GAlgorithmEntry entry{
-            .mnemonic = Gem::Common::trimWhitespace(text.substr(0, open)),
-            .settings_file = {}
-        };
-        if(open != std::string::npos) {
-            const auto close = text.find(')', open);
-            const std::string path = text.substr(open + 1, close - open - 1);
-            if(path.find(',') != std::string::npos) {
-                throw refuse(
-                    "names a path that contains a comma, which -a cannot carry. Use a path "
-                    "without a comma, or addAlgorithm(mnemonic, settings_file) in code."
-                );
-            }
-            if(path.find('(') != std::string::npos or close + 1 != text.size()) {
-                throw refuse(
-                    "names a path that contains a parenthesis, or has text after the closing "
-                    "parenthesis. -a cannot carry a path with a parenthesis: use one without, "
-                    "or addAlgorithm(mnemonic, settings_file) in code."
-                );
-            }
-            if(Gem::Common::trimWhitespace(path).empty()) {
-                throw refuse("names no file in its parentheses.");
-            }
-            entry.settings_file = Gem::Common::trimWhitespace(path);
-        }
-        else if(text.find(')') != std::string::npos) {
-            throw refuse("has an unbalanced parenthesis.");
-        }
-        if(entry.mnemonic.empty()) {
-            throw refuse("names no algorithm before its parenthesis.");
-        }
+        GAlgorithmEntry entry{.mnemonic = match[1].str(), .settings_file = match[2].str()};
         if(std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
            not oaFactoryStore()->get(entry.mnemonic, p)) {
             throw refuse("names no available algorithm.\n" + availableAlgorithms());
@@ -173,8 +143,9 @@ std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
            not std::filesystem::is_regular_file(entry.settings_file)) {
             throw refuse(
                 "names the settings file " + entry.settings_file.string() +
-                ", which does not exist. -a reads a settings file and does not write one; a copy "
-                "of the algorithm's standard file (--update-configs writes it) is a start."
+                ", which does not exist or is not a file. -a reads a settings file and does not "
+                "write one; a copy of the algorithm's standard file (--update-configs writes it) "
+                "is a start."
             );
         }
         entries.push_back(std::move(entry));
@@ -361,15 +332,16 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
  * deserialization.
  */
 void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
+    // A malformed entry of -a is refused at the start, not when the chain is
+    // made, and before anything of the process is configured
+    if(role == Gem::Courtier::processRole::SUBMITTER) {
+        (void)this->algorithms();
+    }
     // Only the submitter takes GPU random numbers when they are chosen, before its first draw. A
     // client only evaluates and draws few random numbers; on the GPU each client would pay for a CUDA
     // context, and many clients on one machine exhaust the device's memory.
     if(role == Gem::Courtier::processRole::SUBMITTER && gpu_random_numbers_) {
         Gem::Hap::setUseGpuRandomNumbers(true);
-    }
-    // A malformed entry of -a is refused at the start, not when the chain is made
-    if(role == Gem::Courtier::processRole::SUBMITTER) {
-        (void)this->algorithms();
     }
     static std::once_flag archive_check;
     std::call_once(archive_check, [] {

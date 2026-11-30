@@ -344,6 +344,10 @@ GEM_USER_MISTAKE(WrongAdaptionGroup wrong_group
 # mistakes any more (a default is derived; the class does not compile).
 GEM_USER_MISTAKE(UnknownAlgorithm none
 	"the entry \"foo\" names no available algorithm;The available algorithms are: acor, cgd," -a foo)
+GEM_USER_MISTAKE(MalformedAlgorithmList none
+	"-a \"ea,nm(x.json\": the entry \"nm(x.json\" is not a mnemonic;A path that contains a comma" -a "ea,nm(x.json")
+GEM_USER_MISTAKE(MissingAlgorithmSettingsFile none
+	"the entry \"ea(no-such-file.json)\" names the settings file no-such-file.json, which does not exist" -a "ea(no-such-file.json)")
 GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none

@@ -15,8 +15,9 @@ o The option "-a <algorithm-mnemonic>". It lets you choose from the registered o
   algorithms; --help lists them all (e.g. "ea" for evolutionary algorithms, "swarm" for
   particle swarm optimization, "sa" for simulated annealing, "cgd" for conjugate gradient
   descent, "ps" for parameter scans). A comma-separated list such as -a "ea,cgd" chains
-  the algorithms: the same set of individuals is optimized by each of them in turn.
-  By default, the executable uses an evolutionary algorithm.
+  the algorithms: the same set of individuals is optimized by each of them in turn. An
+  entry may name a settings file of its own in parentheses, -a "ea(./my-ea.json),cgd"
+  (the file must exist). By default, the executable uses an evolutionary algorithm.
 o The option "-c <consumer-mnemonic>" selects where the evaluations run. The default,
   "stc", uses all cores of the local machine ("--nWorkerThreads 1" makes it serial).
   "beast" distributes the work over the network (websocket), "mpi" over an MPI job, and

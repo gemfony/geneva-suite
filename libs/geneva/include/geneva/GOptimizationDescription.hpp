@@ -83,9 +83,10 @@ struct GAlgorithmEntry {
  * parentheses
  * @param value The value of -a; an empty one names no algorithm
  * @return The entries, in their order
- * @throws gem_exception naming the entry: an empty entry or mnemonic, an unbalanced parenthesis,
- * a path that contains a comma or a parenthesis, text after the closing parenthesis, empty
- * parentheses, a mnemonic no available algorithm has, a settings file that does not exist
+ * @throws gem_exception naming the entry: one that is not a mnemonic with an optional settings
+ * file in parentheses (an empty entry, an unbalanced parenthesis, text after it, empty
+ * parentheses, a path that contains a comma or a parenthesis), a mnemonic no available algorithm
+ * has, a settings file that does not exist
  */
 [[nodiscard]] std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value);
 

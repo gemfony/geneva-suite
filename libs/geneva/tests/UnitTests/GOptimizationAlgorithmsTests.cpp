@@ -73,6 +73,7 @@
 
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFactoryT.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GTemplateClassName.hpp"
@@ -4154,6 +4155,34 @@ void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_i
     std::ofstream(file) << boost::json::serialize(doc);
 }
 
+/** @brief A log target that keeps the messages that contain a text */
+class GLogLines final : public Gem::Common::GBaseLogTarget {
+public:
+    explicit GLogLines(std::string text)
+      : text_(std::move(text)) { /* nothing */
+    }
+    void log(std::string const &message) const override {
+        if(message.contains(text_)) {
+            std::scoped_lock const lock(mutex_);
+            lines_.push_back(message);
+        }
+    }
+    void
+    logWithSource(std::string const &message, std::string const & /*extension*/) const override {
+        this->log(message);
+    }
+    /** @brief The messages kept so far @return Them */
+    std::vector<std::string> lines() const {
+        std::scoped_lock const lock(mutex_);
+        return lines_;
+    }
+
+private:
+    std::string text_;
+    mutable std::mutex mutex_;
+    mutable std::vector<std::string> lines_;
+};
+
 /** @brief The mnemonics of the chain of @p go, in their order */
 std::vector<std::string> chainOf(Gem::Geneva::GOptimizer &go) {
     std::vector<std::string> mnemonics;
@@ -4202,24 +4231,50 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     writeShortEASettings(dir / "ea.json", 1);
     const std::string chain = "ea(" + (dir / "ea.json").string() + ")";
 
-    // Each way of setting a chain in code, alone: -a gives the run its own chain only
-    std::vector<std::function<void(Gem::Geneva::GOptimizer &)>> const in_code{
-        [](Gem::Geneva::GOptimizer &go) { go.addAlgorithm("sa"); },
-        [](Gem::Geneva::GOptimizer &go) { go & "sa" & "nm"; },
-        [](Gem::Geneva::GOptimizer &go) { go.addAlgorithm(shortSA()); },
-        [](Gem::Geneva::GOptimizer &go) { go.setAlgorithmChain({"sa", "cgd"}); },
-        [](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm("sa"); },
-        [](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm(shortSA()); },
+    // Each way of setting a chain in code, alone and all together: -a gives the run its own chain
+    // only, and the log line names what it replaced (none, when nothing was set in code)
+    using set_chain_type = std::function<void(Gem::Geneva::GOptimizer &)>;
+    std::vector<std::pair<set_chain_type, std::string>> const in_code{
+        {[](Gem::Geneva::GOptimizer &) {}, ""},
+        {[](Gem::Geneva::GOptimizer &go) { go.addAlgorithm("sa"); }, "sa"},
+        {[](Gem::Geneva::GOptimizer &go) { go & "sa" & "nm"; }, "sa, nm"},
+        {[](Gem::Geneva::GOptimizer &go) { go.addAlgorithm(shortSA()); }, "sa"},
+        {[](Gem::Geneva::GOptimizer &go) { go.setAlgorithmChain({"sa", "cgd"}); }, "sa, cgd"},
+        {[](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm("sa"); },
+         "the default algorithm sa"},
+        {[](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm(shortSA()); },
+         "the default algorithm sa"},
+        {[](Gem::Geneva::GOptimizer &go) {
+             go.setAlgorithmChain({"cgd"});
+             go &shortSA() & "nm";
+             go.registerDefaultAlgorithm("swarm");
+         },
+         "sa, nm, cgd, the default algorithm swarm"},
     };
-    for(auto const &[i, set_chain] : in_code | std::views::enumerate) {
+    for(auto const &[i, set_chain_and_log] : in_code | std::views::enumerate) {
+        auto const &[set_chain, replaced] = set_chain_and_log;
         CAPTURE(i);
         const GParsedDescription parsed({"unit-test", "-a", chain});
         Gem::Geneva::GOptimizer go(parsed.geneva);
         go.push_back(SphereOA().clone());
         set_chain(go);
-        REQUIRE_NOTHROW(go.optimize());
+        auto const log = std::make_shared<GLogLines>("-a names the chain of this run");
+        GEM_LOGGER.addLogTarget(log);
+        CHECK_NOTHROW(go.optimize());
+        GEM_LOGGER.resetLogTargets();
         CHECK(chainOf(go) == std::vector<std::string>{"ea"});
         CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iteration == 1);
+        if(replaced.empty()) {
+            CHECK(log->lines().empty());
+        }
+        else {
+            REQUIRE(log->lines().size() == 1);
+            CHECK(
+                log->lines().front() ==
+                "-a names the chain of this run (" + chain +
+                    "); it replaces the algorithms set in code: " + replaced + "\n"
+            );
+        }
     }
 
     // Without -a, the chain set in code runs: the algorithms added first, then setAlgorithmChain()
@@ -4241,10 +4296,89 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
 }
 
 TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimizer][config]") {
-    CHECK_THROWS_WITH(
-        Gem::Geneva::parseAlgorithmList("ea,(x.json)"),
-        Catch::Matchers::ContainsSubstring("the entry \"(x.json)\" names no algorithm")
-    );
+    namespace fs = std::filesystem;
+    using Catch::Matchers::ContainsSubstring;
+    using Gem::Geneva::GAlgorithmEntry;
+    using Gem::Geneva::parseAlgorithmList;
+    const fs::path dir = fs::temp_directory_path() / "geneva-c232-refusals";
+    fs::create_directories(dir);
+    const fs::path file = dir / "my ea.json"; // a blank inside a path is allowed
+    std::ofstream(file) << "{}\n";
+
+    SECTION("well-formed lists") {
+        CHECK(parseAlgorithmList("").empty());
+        CHECK(parseAlgorithmList("  ").empty());
+        CHECK(
+            parseAlgorithmList(" ea , nm( " + file.string() + " ),ea") ==
+            std::vector<GAlgorithmEntry>{
+                {.mnemonic = "ea", .settings_file = {}},
+                {.mnemonic = "nm", .settings_file = file},
+                {.mnemonic = "ea", .settings_file = {}}
+            }
+        );
+    }
+
+    SECTION("each malformed entry is named, and the message gives the form") {
+        const std::string form = "is not a mnemonic, optionally followed by a settings file";
+        const std::string no_path = "A path that contains a comma or a parenthesis cannot be given";
+        for(auto const &[list, entry] : std::vector<std::pair<std::string, std::string>>{
+                {"ea,,nm", ""},                          // an empty entry
+                {"ea,", ""},                             // a comma at the end
+                {",ea", ""},                             // a comma at the start
+                {"(x.json)", "(x.json)"},                // no mnemonic
+                {"ea(x.json", "ea(x.json"},              // no closing parenthesis
+                {"ea)x.json", "ea)x.json"},              // no opening parenthesis
+                {"ea(x.json)y", "ea(x.json)y"},          // text after the parenthesis
+                {"ea()", "ea()"},                        // no file
+                {"ea( )", "ea( )"},                      // no file
+                {"e a", "e a"},                          // a blank in the mnemonic
+                {"ea(/a,b.json),nm", "ea(/a,b.json)"},   // a comma in the path
+                {"ea(/a(1).json),nm", "ea(/a(1).json)"}, // a parenthesis in the path
+                {"ea(/a)1.json),nm", "ea(/a)1.json)"},   // an unbalanced one in the path
+            }) {
+            CAPTURE(list);
+            CHECK_THROWS_WITH(
+                parseAlgorithmList(list),
+                ContainsSubstring("-a \"" + list + "\": the entry \"" + entry + "\" " + form) and
+                    ContainsSubstring(no_path)
+            );
+        }
+    }
+
+    SECTION("an unknown mnemonic is named, with the available ones") {
+        CHECK_THROWS_WITH(
+            parseAlgorithmList("ea,foo(" + file.string() + ")"),
+            ContainsSubstring(
+                "the entry \"foo(" + file.string() + ")\" names no available algorithm"
+            ) and
+                ContainsSubstring("The available algorithms are: ")
+        );
+    }
+
+    SECTION("a settings file that does not exist is named") {
+        const fs::path missing = dir / "missing.json";
+        CHECK_THROWS_WITH(
+            parseAlgorithmList("ea(" + missing.string() + ")"),
+            ContainsSubstring(
+                "names the settings file " + missing.string() + ", which does not exist"
+            )
+        );
+        CHECK_THROWS_WITH(
+            parseAlgorithmList("ea(" + dir.string() + ")"),
+            ContainsSubstring("is not a file")
+        );
+    }
+
+    SECTION("the description refuses it when the submitter starts") {
+        GParsedDescription parsed({"unit-test", "-a", "ea(x.json"});
+        CHECK_THROWS_WITH(parsed.geneva.algorithms(), ContainsSubstring("the entry \"ea(x.json\""));
+        // Before the configuration of the random numbers: the refusal leaves the process as it was
+        CHECK_THROWS_WITH(
+            parsed.geneva.configure(Gem::Courtier::processRole::SUBMITTER),
+            ContainsSubstring("the entry \"ea(x.json\"")
+        );
+    }
+    fs::remove_all(dir);
 }
 
 /******************************************************************************/

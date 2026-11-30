@@ -295,6 +295,20 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   value). It used to print the error and the usage and end the process. The exception carries the
   help text (`usage()`); a program that does not catch it ends through the fatal report with the
   message and the exit code 1.
+- **`-a` names the whole chain of a run, with a settings file per entry** (a behaviour change):
+  `-a "ea(/some/dir1/ea1.json),nm,ea(/some/dir2/ea2.json),cgd"`. Each entry is a mnemonic,
+  optionally followed by a settings file in parentheses, which is read and must exist; without one
+  the algorithm's standard file applies. Each entry is added as
+  `GOptimizer::addAlgorithm(mnemonic, settings_file)` (or `addAlgorithm(mnemonic)`) adds it, so two
+  entries of one mnemonic with different files are two algorithms with different settings. Given,
+  `-a` replaces every algorithm the program set in code -- by mnemonic or as an object
+  (`addAlgorithm()`, `operator&`), `setAlgorithmChain()`, `registerDefaultAlgorithm()` -- and a log
+  line names what it replaced; before, `-a` was appended to the algorithms of `addAlgorithm()` and
+  `operator&` and replaced the others. The value is quoted in the shell; a path that contains a
+  comma or a parenthesis cannot be given with `-a` (`addAlgorithm(mnemonic, settings_file)` takes
+  it in code). A malformed entry, an unknown mnemonic or a missing file ends the program at the
+  start with a message that names the entry. `GOptimizationDescription::algorithms()` returns
+  `GAlgorithmEntry`s (mnemonic, settings file); `parseAlgorithmList()` reads a value of `-a`.
 - **A Geneva program ends on an error nobody handles with a message and the exit code 1**, not
   with an abort and a core dump: the constructor of Geneva's description
   (`GOptimizationDescription`, built by `runOptimization()`) makes
