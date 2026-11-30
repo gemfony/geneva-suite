@@ -149,6 +149,60 @@ protected:
 };
 
 /******************************************************************************/
+/**
+ * @brief The settings of ant colony optimization (ACOR): the base's, the archive and the ants.
+ */
+struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
+    /// The archive size k (the continuous pheromone model, at least 2): the population size
+    std::size_t archive_size = DEFAULTACORARCHIVESIZE;
+    std::size_t n_ants = DEFAULTACORNANTS; ///< The number of ants m constructed per iteration (> 0)
+    double q = DEFAULTACORQ;               ///< The locality / intensification parameter (> 0)
+    double xi = DEFAULTACORXI;             ///< The evaporation / convergence-speed parameter (> 0)
+
+    /** @brief The description of the settings: the base's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GAntColonyOptimizationSettings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::settings(),
+            std::make_tuple(
+                setting(
+                    "archive_size",
+                    &S::archive_size,
+                    "The size k of the ACOR solution archive (the continuous pheromone model; at "
+                    "least 2)"
+                ),
+                setting(
+                    "n_ants",
+                    &S::n_ants,
+                    "The number of ants m constructed (and evaluated) per iteration"
+                ),
+                setting(
+                    "q",
+                    &S::q,
+                    "The ACOR locality / intensification parameter q (> 0; small = strong "
+                    "intensification)"
+                ),
+                setting("xi", &S::xi, "The ACOR evaporation / convergence-speed parameter xi (> 0)")
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit (the base's check() first) */
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GAntColonyOptimizationSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
@@ -252,7 +306,7 @@ protected:
  * <ul>
  *   <li>the solution archive is conceptually the EA's ranked parent set;
  *       ranking uses the same min-only transformed fitness helper
- *       (Gem::Geneva::minOnly_transformed_fitness) and isBetter()/getMaxMode()
+ *       (Gem::Geneva::minOnly_transformed_fitness) and isBetter()/settings().max_mode
  *       so that maximisation problems are handled transparently;</li>
  *   <li>the per-dimension Gaussian kernel sampling is an ES-style mutation; it
  *       reuses the algorithm's inherited random-number generator
@@ -297,10 +351,7 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("archive_size_", self.archive_size_),
-            Gem::Common::make_member("n_ants_", self.n_ants_),
-            Gem::Common::make_member("q_", self.q_),
-            Gem::Common::make_member("xi_", self.xi_),
+            Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_member("archive_", self.archive_)
         );
     }
@@ -311,7 +362,7 @@ private:
 
 public:
     /** @brief The default constructor */
-    GAntColonyOptimization();
+    GAntColonyOptimization() = default;
     /** @brief Initialization with the archive size */
     explicit GAntColonyOptimization(std::size_t archive_size);
     /** @brief A standard copy constructor */
@@ -319,25 +370,23 @@ public:
     /** @brief The destructor */
     ~GAntColonyOptimization() override = default;
 
-    /** @brief Sets the archive size k (the pheromone model size; at least 2) */
-    void setArchiveSize(std::size_t archive_size);
-    /** @brief Retrieves the archive size k */
-    std::size_t getArchiveSize() const;
-
-    /** @brief Sets the number of ants m constructed per iteration */
-    void setNAnts(std::size_t n_ants);
-    /** @brief Retrieves the number of ants m */
-    std::size_t getNAnts() const;
-
-    /** @brief Sets the locality / intensification parameter q (> 0) */
-    void setQ(double q);
-    /** @brief Retrieves the locality / intensification parameter q */
-    double getQ() const;
-
-    /** @brief Sets the evaporation / convergence-speed parameter xi (> 0) */
-    void setXi(double xi);
-    /** @brief Retrieves the evaporation / convergence-speed parameter xi */
-    double getXi() const;
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GAntColonyOptimizationSettings;
+    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     *  which checks them @return The settings */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+    /** @brief Checks settings (settings_type::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const settings_type &settings) {
+        settings.check();
+        settings_ = settings;
+    }
 
     /** @brief Changes this algorithm for the standard tests: the base's change and its archive size.
      *  @return Whether the algorithm was changed (always true) */
@@ -393,6 +442,8 @@ private:
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
+    /** @brief The nominal size of the population: the archive size @return It */
+    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
 
     /***************************************************************************/
     // Algorithm-internal helpers
@@ -407,15 +458,6 @@ private:
     std::size_t rouletteSelect();
 
     /***************************************************************************/
-    // User-facing strategy parameters (configured by the user / factory)
-
-    std::size_t archive_size_ =
-        DEFAULTACORARCHIVESIZE;             ///< Archive size k (the continuous pheromone model)
-    std::size_t n_ants_ = DEFAULTACORNANTS; ///< Number of ants m constructed per iteration
-    double q_ = DEFAULTACORQ;               ///< Locality / intensification parameter
-    double xi_ = DEFAULTACORXI;             ///< Evaporation / convergence-speed parameter
-
-    /***************************************************************************/
     // The archive: built by initRunState_() for a new run, held by a resumed run's checkpoint
 
     /// transient: the number of active floating point parameters, derived from the genome in init()
@@ -427,6 +469,14 @@ private:
 
     /// transient: the cached roulette-wheel probabilities p_l, computed from k and q in init()
     std::vector<double> selection_probabilities_;
+
+private:
+    /** @brief Checks the settings (settings_type::check()) */
+    void checkSettings_() const override {
+        settings_.check();
+    }
+
+    settings_type settings_; ///< The settings of this algorithm
 };
 
 /******************************************************************************/

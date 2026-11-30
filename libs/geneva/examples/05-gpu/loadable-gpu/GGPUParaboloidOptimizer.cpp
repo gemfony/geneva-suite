@@ -72,8 +72,9 @@ int main(int argc, char **argv) {
             // config-overrides.json then sets the kernel path). No device is touched. go.optimize()
             // below then refreshes GOptimizer's own and the loaded individual's configs, and exits.
             if(Gem::Common::GParserBuilder::updateInPlace()) {
-                Gem::Courtier::GPU::GGPUConsumerConfig gpu_cfg;
-                gpu_cfg.load("./config/GGPUConsumer.json");
+                (void)Gem::Common::readSettings<Gem::Courtier::GPU::GGPUConsumerConfig>(
+                    "./config/GGPUConsumer.json"
+                );
                 go.optimize();
             }
 

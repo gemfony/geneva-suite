@@ -59,6 +59,68 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 constexpr std::size_t DEFAULTSEPCMALAMBDA = 0;
 
 /******************************************************************************/
+/**
+ * @brief The settings of the separable CMA evolution strategy: the base's, the numbers of offspring
+ * and parents, the covariance adaptation, the selection and the initial step size.
+ */
+struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
+    /// The number of offspring per generation (0: the textbook default 4 + floor(3 ln n))
+    std::size_t lambda = DEFAULTSEPCMALAMBDA;
+    std::size_t mu = 0;           ///< The number of selected parents (0: lambda/2)
+    bool use_diagonal_cma = true; ///< Whether to run the diagonal covariance update
+    bool pareto_mode = false;     ///< Whether to use NSGA-II-style multi-objective selection
+    double initial_sigma = 0.3;   ///< The initial global step size, a fraction of the range (> 0)
+
+    /** @brief The description of the settings: the base's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GSepCmaEvolutionStrategySettings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::settings(),
+            std::make_tuple(
+                setting(
+                    "lambda",
+                    &S::lambda,
+                    "The number of offspring sampled per generation (lambda).\n"
+                    "A value of 0 selects the textbook default 4 + floor(3*ln(n))."
+                ),
+                setting("mu", &S::mu, "The number of selected parents (mu). 0 means lambda/2."),
+                setting(
+                    "useDiagonalCMA",
+                    &S::use_diagonal_cma,
+                    "Whether to run the separable (diagonal) covariance adaptation.\n"
+                    "If false, the algorithm is a pure CSA-ES (step-size control only)."
+                ),
+                setting(
+                    "paretoMode",
+                    &S::pareto_mode,
+                    "Whether to use NSGA-II-style multi-objective selection (non-dominated\n"
+                    "sort + crowding distance) as the recombination ranking key."
+                ),
+                setting(
+                    "initialSigma",
+                    &S::initial_sigma,
+                    "The initial global step size sigma, as a fraction of the parameter range."
+                )
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit (the base's check() first) */
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GSepCmaEvolutionStrategySettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
@@ -178,11 +240,9 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
+            Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_member("lambda_", self.lambda_),
             Gem::Common::make_member("mu_", self.mu_),
-            Gem::Common::make_member("use_diagonal_cma_", self.use_diagonal_cma_),
-            Gem::Common::make_member("pareto_mode_", self.pareto_mode_),
-            Gem::Common::make_member("initial_sigma_", self.initial_sigma_),
             Gem::Common::make_member("n_", self.n_),
             Gem::Common::make_member("sigma_", self.sigma_),
             Gem::Common::make_member("m_", self.m_),
@@ -213,45 +273,23 @@ public:
     /** @brief The standard destructor */
     ~GSepCmaEvolutionStrategy() override = default;
 
-    /**
-     * @brief Sets the number of offspring sampled per generation (lambda); 0 selects the textbook default.
-     * @param lambda The number of offspring per generation (0 == 4 + floor(3*ln(n)))
-     */
-    void setLambda(std::size_t lambda);
-    /** @brief Retrieves the number of offspring sampled per generation (lambda). @return lambda */
-    std::size_t getLambda() const;
-
-    /**
-     * @brief Sets the number of selected parents (mu); 0 means lambda/2.
-     * @param mu The number of recombination parents (0 == lambda/2)
-     */
-    void setMu(std::size_t mu);
-    /** @brief Retrieves the number of selected parents (mu). @return mu */
-    std::size_t getMu() const;
-
-    /**
-     * @brief Enables / disables the diagonal (sep-CMA) covariance update.
-     * @param use_diagonal_cma true to run the diagonal covariance adaptation; false for pure CSA-ES
-     */
-    void setUseDiagonalCMA(bool use_diagonal_cma);
-    /** @brief Checks whether the diagonal (sep-CMA) covariance update is active. @return the flag */
-    bool getUseDiagonalCMA() const;
-
-    /**
-     * @brief Enables / disables NSGA-II-style multi-objective selection.
-     * @param pareto_mode true to rank offspring by non-dominated sort + crowding distance
-     */
-    void setParetoMode(bool pareto_mode);
-    /** @brief Checks whether NSGA-II-style multi-objective selection is active. @return the flag */
-    bool getParetoMode() const;
-
-    /**
-     * @brief Sets the initial global step size (sigma) as a fraction of the parameter range.
-     * @param initial_sigma The initial sigma fraction (must be > 0)
-     */
-    void setInitialSigma(double initial_sigma);
-    /** @brief Retrieves the initial global step size fraction. @return initial_sigma */
-    double getInitialSigma() const;
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GSepCmaEvolutionStrategySettings;
+    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     *  which checks them @return The settings */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+    /** @brief Checks settings (settings_type::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const settings_type &settings) {
+        settings.check();
+        settings_ = settings;
+    }
 
     /** @brief Retrieves the current global step size (sigma). @return the current sigma */
     double getSigma() const;
@@ -323,11 +361,9 @@ private:
     /***************************************************************************/
     // User-facing strategy parameters (configured by the user / factory)
 
-    std::size_t lambda_ = DEFAULTSEPCMALAMBDA; ///< Number of offspring per generation (0 = auto)
-    std::size_t mu_ = 0;                       ///< Number of selected parents (0 = lambda/2)
-    bool use_diagonal_cma_ = true;             ///< Whether to run the diagonal covariance update
-    bool pareto_mode_ = false;                 ///< Whether to use NSGA-II-style MO selection
-    double initial_sigma_ = 0.3; ///< Initial global step size as a fraction of the parameter range
+    /// The number of offspring per generation of this run (from the setting lambda)
+    std::size_t lambda_ = DEFAULTSEPCMALAMBDA;
+    std::size_t mu_ = 0; ///< The number of selected parents of this run (from the setting mu)
 
     /***************************************************************************/
     // Internal distribution state (initialized at setup, evolves each cycle)
@@ -351,6 +387,14 @@ private:
     double c_mu_ = 0.;            ///< Rank-mu covariance learning rate
     double chi_n_ = 0.;           ///< Expectation of ||N(0,I)||
     std::vector<double> weights_; ///< Positive recombination weights (length mu)
+
+private:
+    /** @brief Checks the settings (settings_type::check()) */
+    void checkSettings_() const override {
+        settings_.check();
+    }
+
+    settings_type settings_; ///< The settings of this algorithm
 };
 
 /******************************************************************************/

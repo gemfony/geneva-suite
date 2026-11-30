@@ -48,7 +48,7 @@
 // Geneva header files go here
 #include "common/GChecks.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -179,7 +179,7 @@ public:
 
     //---------------------------------------------------------------------------
     // GIndividualFactory<GStarterIndividual> hooks. The individual supplies the static hooks the
-    // generic factory needs: describeConfig (the configurable values,
+    // generic factory needs: Config::settings() (the configurable values,
     // including the target function), buildGenome (one constrained double per start value), applyConfig
     // (the per-object, non-genome target function) and buildAdaptionConfig (the OA-owned Gauss adaption
     // config, authored from the Config -- NOT stored on the individual). The full ctor + addContent()
@@ -197,12 +197,92 @@ public:
         std::vector<double> lower_boundaries{0., 0., 0.};
         std::vector<double> upper_boundaries{2., 2., 2.};
         targetFunction target_function = GO_DEF_TARGETFUNCTION;
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "ad_prob",
+                    &Config::ad_prob,
+                    "The probability for random adaptions of values in evolutionary algorithms"
+                ),
+                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES"),
+                setting(
+                    "sigma_sigma",
+                    &Config::sigma_sigma,
+                    "Influences the self-adaption of gauss-mutation in ES"
+                ),
+                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma"),
+                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma"),
+                setting(
+                    "start_values",
+                    &Config::start_values,
+                    "The start values for all parameters\n"
+                    "Note that the number of entries also determines\n"
+                    "The number of parameter used in the optimization\n"
+                    "The number of entries in the vector may be changed\n"
+                    "in the configuration file."
+                ),
+                setting(
+                    "lower_boundaries",
+                    &Config::lower_boundaries,
+                    "The lower boundaries for all parameters\n"
+                    "Note that as many entries are needed as\n"
+                    "There are entries in the startValues vector"
+                ),
+                setting(
+                    "upper_boundaries",
+                    &Config::upper_boundaries,
+                    "The upper boundaries for all parameters\n"
+                    "Note that as many entries are needed as\n"
+                    "There are entries in the startValues vector"
+                ),
+                setting(
+                    "target_function",
+                    &Config::target_function,
+                    "Specifies which target function should be used:\n"
+                    "PARABOLA: a parabola\n"
+                    "NOISYPARABOLA: a parabola with superimposed noise"
+                )
+            );
+        }
+
+        /** @brief Refuses boundaries that do not fit the start values: one lower and one upper
+         *  boundary per start value, and lower <= start <= upper for each
+         *  @throws gem_exception naming what is wrong */
+        void check() const {
+            Gem::Common::checkThat(
+                not start_values.empty() && lower_boundaries.size() == start_values.size() &&
+                    upper_boundaries.size() == start_values.size(),
+                "GStarterIndividual: ",
+                start_values.size(),
+                " start values, but ",
+                lower_boundaries.size(),
+                " lower and ",
+                upper_boundaries.size(),
+                " upper boundaries"
+            );
+            for(std::size_t i = 0; i < start_values.size(); ++i) {
+                Gem::Common::checkThat(
+                    lower_boundaries[i] <= start_values[i] &&
+                        start_values[i] <= upper_boundaries[i],
+                    "GStarterIndividual: the start value ",
+                    start_values[i],
+                    " of parameter ",
+                    i,
+                    " lies outside [",
+                    lower_boundaries[i],
+                    ", ",
+                    upper_boundaries[i],
+                    "]"
+                );
+            }
+        }
     };
     //! [problem-factory-hooks#1]
 
-    //! [problem-factory-hooks#2]
-    /** @brief Registers the config-file options, binding them to the passed Config */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /** @brief Builds the flat genome's structure: one constrained double per start value */
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: stamps the (non-genome) target function */
@@ -298,7 +378,7 @@ std::ostream &operator<<(std::ostream &, const std::unique_ptr<GStarterIndividua
 /******************************************************************************/
 /**
  * A factory for GStarterIndividual objects: an alias for the generic, config-driven
- * GIndividualFactory, for which GStarterIndividual supplies the static describeConfig /
+ * GIndividualFactory, for which GStarterIndividual supplies Config::settings() and the static
  * buildGenome / applyConfig / buildAdaptionConfig hooks. Call sites use ctor(path), get_as<>(),
  * registerContentCreator() and the factory's getAdaptionConfig(sample).
  */

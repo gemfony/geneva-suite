@@ -241,7 +241,7 @@ GFunctionIndividual::GFunctionIndividual(const solverFunction &d_f)
  */
 void GFunctionIndividual::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
     // Call our parent class'es function. The demo_function option (and all other configurable values)
-    // is registered by the static describeConfig() hook and applied via applyConfig(), so the generic
+    // is registered by Config::settings() and applied via applyConfig(), so the generic
     // GIndividualFactory<GFunctionIndividual> handles all of this individual's configuration.
     Genome::GGenome::addConfigurationOptions_(gpb);
 }
@@ -298,262 +298,6 @@ std::vector<double> GFunctionIndividual::evaluate() {
         par_vec.data(),
         static_cast<int>(par_vec.size())
     )};
-}
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * @brief Registers the config-file options, binding them to the passed Config.
- *
- * Registers the parameter-dimension / bounds / adaptor options plus the demo_function option, binding
- * each to a field of the passed Config (filled on parse).
- *
- * @param gpb The GParserBuilder object with which the configuration file options are registered
- * @param c The Config struct whose fields are bound to the registered options (filled on parse)
- */
-// NOLINTNEXTLINE(readability-function-size) -- one coherent config-registration sweep binding every GFunctionIndividual::Config field; splitting would scatter the option list
-void GFunctionIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c) {
-    std::string comment;
-
-    comment = "";
-    comment += "The probability for random adaption of values in evolutionary algorithms;";
-    gpb.registerFileParameter<double>(
-        "ad_prob",
-        c.ad_prob,
-        GFI_DEF_ADPROB,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment +=
-        "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this feature;";
-    gpb.registerFileParameter<double>(
-        "adapt_ad_prob",
-        c.adapt_ad_prob,
-        GFI_DEF_ADAPTADPROB,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The lower allowed boundary for ad_prob-variation;";
-    gpb.registerFileParameter<double>(
-        "min_ad_prob",
-        c.min_ad_prob,
-        GFI_DEF_MINADPROB,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The upper allowed boundary for ad_prob-variation;";
-    gpb.registerFileParameter<double>(
-        "max_ad_prob",
-        c.max_ad_prob,
-        GFI_DEF_MAXADPROB,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The number of successful calls to an adaptor after which adaption;";
-    comment += "of mutation parameters takes place (e.g sigma-variation in gauss mutation);";
-    gpb.registerFileParameter<std::uint32_t>(
-        "adaption_threshold",
-        c.adaption_threshold,
-        GFI_DEF_ADAPTIONTHRESHOLD,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "Whether to use a double gaussion for the adaption of parmeters in ES;";
-    gpb.registerFileParameter<bool>(
-        "use_bi_gaussian",
-        c.use_bi_gaussian,
-        GFI_DEF_USEBIGAUSSIAN,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment +=
-        "The sigma for gauss-adaption in ES;(or the sigma of the left peak of a double gaussian);";
-    gpb.registerFileParameter<double>(
-        "sigma1",
-        c.sigma1,
-        GFI_DEF_SIGMA1,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "Influences the self-adaption of gauss-mutation in ES;";
-    gpb.registerFileParameter<double>(
-        "sigma_sigma1",
-        c.sigma_sigma1,
-        GFI_DEF_SIGMASIGMA1,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The minimum value of sigma1;";
-    gpb.registerFileParameter<double>(
-        "min_sigma1",
-        c.min_sigma1,
-        GFI_DEF_MINSIGMA1,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The maximum value of sigma1;";
-    gpb.registerFileParameter<double>(
-        "max_sigma1",
-        c.max_sigma1,
-        GFI_DEF_MAXSIGMA1,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The sigma of the right peak of a double gaussian (if any);";
-    gpb.registerFileParameter<double>(
-        "sigma2",
-        c.sigma2,
-        GFI_DEF_SIGMA2,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "Influences the self-adaption of gauss-mutation in ES;";
-    gpb.registerFileParameter<double>(
-        "sigma_sigma2",
-        c.sigma_sigma2,
-        GFI_DEF_SIGMASIGMA2,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The minimum value of sigma2;";
-    gpb.registerFileParameter<double>(
-        "min_sigma2",
-        c.min_sigma2,
-        GFI_DEF_MINSIGMA2,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The maximum value of sigma2;";
-    gpb.registerFileParameter<double>(
-        "max_sigma2",
-        c.max_sigma2,
-        GFI_DEF_MAXSIGMA2,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The start distance between both peaks used for bi-gaussian mutations in ES;";
-    gpb.registerFileParameter<double>(
-        "delta",
-        c.delta,
-        GFI_DEF_DELTA,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The width of the gaussian used for mutations of the delta parameter;";
-    gpb.registerFileParameter<double>(
-        "sigma_delta",
-        c.sigma_delta,
-        GFI_DEF_SIGMADELTA,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The minimum allowed value of delta;";
-    gpb.registerFileParameter<double>(
-        "min_delta",
-        c.min_delta,
-        GFI_DEF_MINDELTA,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The maximum allowed value of delta;";
-    gpb.registerFileParameter<double>(
-        "max_delta",
-        c.max_delta,
-        GFI_DEF_MAXDELTA,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The number of dimensions used for the demo function;";
-    gpb.registerFileParameter<std::size_t>(
-        "par_dim",
-        c.par_dim,
-        GFI_DEF_PARDIM,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The lower boundary of the initialization range for parameters;";
-    gpb.registerFileParameter<double>(
-        "min_var",
-        c.min_var,
-        GFI_DEF_MINVAR,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment += "The upper boundary of the initialization range for parameters;";
-    gpb.registerFileParameter<double>(
-        "max_var",
-        c.max_var,
-        GFI_DEF_MAXVAR,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment +=
-        "Selects the flat-genome structure, along two axes -- bounded-vs-unbounded and "
-        "shared-vs-per-"
-        "parameter adaptor group;UNBOUNDED_SHARED: unbounded, one shared group;BOUNDED_SHARED: "
-        "bounded, one shared group;UNBOUNDED_PER_PARAMETER: unbounded, one group per "
-        "parameter;BOUNDED_PER_PARAMETER: bounded, one group per parameter;";
-    gpb.registerFileParameter<parameterType>(
-        "parameter_type",
-        c.p_t,
-        GFI_DEF_PARAMETERTYPE,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
-
-    comment = "";
-    comment +=
-        "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by its name;";
-    gpb.registerFileParameter<solverFunction>(
-        "demo_function",
-        c.demo_function,
-        GO_DEF_EVALFUNCTION,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        comment
-    );
 }
 
 /******************************************************************************/
@@ -693,28 +437,6 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
 
 /******************************************************************************/
 /**
- * @brief Reads a GFunctionIndividual config file into a Config.
- *
- * Used by callers that build individuals directly rather than through the factory (e.g. the
- * dimension-sweeping GOptimizationBenchmark / CUDA benchmark, which need a different genome dimension
- * per measurement row).
- *
- * @param config_file The path to the configuration file to read
- * @return A Config struct populated from the configuration file
- */
-GFunctionIndividual::Config
-GFunctionIndividual::readConfig(std::filesystem::path const &config_file) {
-    Config c;
-    Gem::Common::GParserBuilder gpb;
-    describeConfig(gpb, c);
-
-    gpb.parseConfigFile(config_file);
-
-    return c;
-}
-
-/******************************************************************************/
-/**
  * @brief Builds an individual fully configured the way the factory's get_as<>() would, but with a caller-supplied genome dimension.
  *
  * The genome dimension is taken from @p c (which the caller may have overridden) rather than from the
@@ -734,9 +456,13 @@ GFunctionIndividual::buildConfigured(const Config &c, std::filesystem::path cons
 
     Gem::Common::GParserBuilder gpb;
     Config sink;
-    describeConfig(gpb, sink); // bind the genome-shaping keys (suppresses unknown-key noise)
+    Gem::Common::registerFileSettings(
+        gpb,
+        sink
+    );                                 // bind the genome-shaping keys (no unknown-key noise)
     ind->addConfigurationOptions(gpb); // bind the base GGenome options to this individual
     gpb.parseConfigFile(config_file);
+    ind->settings().check();
 
     ind->setGenome(buildGenome(c));
     applyConfig(*ind, c);

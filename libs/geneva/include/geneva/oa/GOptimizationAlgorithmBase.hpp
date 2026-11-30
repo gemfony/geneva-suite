@@ -57,8 +57,10 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GContainerT.hpp"
+#include "common/GHmsDuration.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
+#include "common/GSettings.hpp"
 #include "common/GStopwatch.hpp" // GTimeLimit, the run's time limit
 #include "common/concurrency/GThreadPool.hpp"
 #include "courtier/GCourtierEnums.hpp"     // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
@@ -91,6 +93,217 @@ using Gem::Common::operator>>;
 
 // Forward declaration
 class GAdaptionConfigBase;
+
+/******************************************************************************/
+/**
+ * @brief The settings every optimization algorithm has: its halt criteria, its checkpoints, its
+ * reports and the threads of its organizational work. The settings struct of each algorithm derives
+ * from it and joins its description (settings()); the algorithm holds the most derived struct and
+ * hands it out through GOptimizationAlgorithmBase::settings().
+ *
+ * The values are the defaults of the configuration file as well (the description registers each
+ * member's current value). check() refuses values that do not fit; it never corrects them.
+ */
+struct GOptimizationAlgorithmSettings {
+    /// The number of threads used for parallel organizational work (adaption, recombination, ...);
+    /// 0: one per hardware thread assigned to the process
+    std::uint16_t n_threads = Gem::Common::DEFAULTNHARDWARETHREADS;
+    std::uint32_t max_iteration = DEFAULTMAXIT; ///< The maximum number of iterations (0: none)
+    std::uint32_t min_iteration = DEFAULTMINIT; ///< The minimum number of iterations
+    /// The maximum number of iterations without improvement, after which the run stops (0: none)
+    std::uint32_t max_stall_iteration = DEFAULTMAXSTALLIT;
+    /// The maximum number of evaluations of the run (0: no limit); an iteration is never cut
+    std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
+    /// A file which, when modified after the start of the run, ends it (terminate_on_file_modification)
+    std::string termination_file = DEFAULTTERMINATIONFILE;
+    bool terminate_on_file_modification =
+        false; ///< Whether a change of termination_file ends the run
+    /// The number of iterations without improvement after which the individuals are asked to update
+    /// their internal data structures (0: never)
+    std::uint32_t stall_counter_threshold = DEFAULTSTALLCOUNTERTHRESHOLD;
+    /// The time-to-live (in dispatch rounds) of an entry of a networked consumer's late-return buffer
+    std::uint64_t late_return_ttl = DEFAULTLATERETURNTTL;
+    /// The capacity of a networked consumer's late-return buffer, as a multiple of the population
+    /// size (0: no late-return buffering)
+    double late_return_cap_factor = DEFAULTLATERETURNCAPFACTOR;
+    /// The number of iterations after which a report is issued (0: none)
+    std::uint32_t report_iteration = DEFAULTREPORTITER;
+    /// The number of best individuals recorded: the capacity of the global and of the iteration archive
+    std::size_t n_recordbest_global_individuals = DEFNRECORDBESTINDIVIDUALS;
+    /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
+    std::int32_t cp_interval = DEFAULTCHECKPOINTIT;
+    /// The directory of the checkpoint files, created when the first one is written
+    std::string cp_directory = DEFAULTCPDIR;
+    std::string cp_base_name =
+        DEFAULTCPBASENAME; ///< The significant part of a checkpoint's file name
+    bool cp_remove = true; ///< Whether a new checkpoint file replaces the last one
+    /// The format of the checkpoint files
+    Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE;
+    /// A quality beyond which the run stops (has_quality_threshold)
+    double quality_threshold = DEFAULTQUALITYTHRESHOLD;
+    bool has_quality_threshold = false;       ///< Whether quality_threshold ends the run
+    Gem::Common::GHmsDuration max_duration{}; ///< The maximum duration of the run (0: none)
+    Gem::Common::GHmsDuration min_duration{}; ///< The minimum duration of the run
+    /// Whether the reason for the end of a run is emitted
+    bool emit_termination_reason = DEFAULTEMITTERMINATIONREASON;
+
+    /** @brief The description of the settings (the keys of the configuration file)
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GOptimizationAlgorithmSettings;
+        using Gem::Common::setting;
+        using Gem::Common::settingPair;
+        return std::make_tuple(
+            setting(
+                "n_adaption_threads",
+                &S::n_threads,
+                "The number of threads used to simultaneously adapt and recombine individuals\n"
+                "0 means one per hardware thread assigned to the process"
+            ),
+            setting("max_iteration", &S::max_iteration, "The maximum allowed number of iterations"),
+            setting("min_iteration", &S::min_iteration, "The minimum allowed number of iterations"),
+            setting(
+                "max_stall_iteration",
+                &S::max_stall_iteration,
+                "The maximum allowed number of iterations without improvement\n"
+                "0 means: no constraint."
+            ),
+            setting(
+                "max_evaluations",
+                &S::max_evaluations,
+                "The maximum number of evaluations of the run. It ends after the last\n"
+                "iteration that keeps within it. An iteration is never cut.\n"
+                "0 means: no limit."
+            ),
+            settingPair(
+                "touched_termination",
+                setting(
+                    "termination_file",
+                    &S::termination_file,
+                    "The name of a file which, when modified after the start of an\n"
+                    "optimization run, instructs Geneva to terminate optimitation.\n"
+                    "This can be used to \"touch a file\" after the start of an optimization\n"
+                    "run, which will lead to the termination of the run after the current "
+                    "iteration."
+                ),
+                setting(
+                    "touched_termination_active",
+                    &S::terminate_on_file_modification,
+                    "Activates (1) or de-activates (0) the \"touched termination\""
+                )
+            ),
+            setting(
+                "individual_update_stall_counter_threshold",
+                &S::stall_counter_threshold,
+                "The number of iterations without improvement after which\n"
+                "individuals are asked to update their internal data structures\n"
+                "through the actOnStalls() function. A value of 0 disables this check"
+            ),
+            setting(
+                "late_return_ttl",
+                &S::late_return_ttl,
+                "Time-to-live (in dispatch rounds) of a networked consumer's late-return\n"
+                "buffer entry. A late return not reaped within this many rounds is evicted."
+            ),
+            setting(
+                "late_return_cap_factor",
+                &S::late_return_cap_factor,
+                "Capacity of a networked consumer's late-return buffer, as a multiple of\n"
+                "the population size. 0 disables late-return buffering entirely."
+            ),
+            setting(
+                "report_iteration",
+                &S::report_iteration,
+                "The number of iterations after which a report should be issued"
+            ),
+            setting(
+                "n_record_best_individuals",
+                &S::n_recordbest_global_individuals,
+                "Indicates how many \"best\" individuals should be recorded in each iteration"
+            ),
+            setting(
+                "cp_interval",
+                &S::cp_interval,
+                "The number of iterations after which a checkpoint should be written.\n"
+                "-1 means: Write a checkpoint file whenever an improvement was encountered\n"
+                " 0 means: Never emit checkpoint files."
+            ),
+            settingPair(
+                "checkpoint_location",
+                setting(
+                    "cp_directory",
+                    &S::cp_directory,
+                    "The directory where checkpoint files should be stored."
+                ),
+                setting(
+                    "cp_base_name",
+                    &S::cp_base_name,
+                    "The significant part of the checkpoint file name."
+                )
+            ),
+            setting(
+                "cp_overwrite",
+                &S::cp_remove,
+                "When set to \"true\", old checkpoint files will not be kept"
+            ),
+            setting(
+                "cp_ser_mode",
+                &S::cp_serialization_mode,
+                "The format of checkpoint files:\nGEM_BINARY or GEM_JSON"
+            ),
+            settingPair(
+                "quality_termination",
+                setting(
+                    "threshold",
+                    &S::quality_threshold,
+                    "A threshold beyond which optimization is expected to stop\n"
+                    "Note that in order to activate this threshold, you also need to\n"
+                    "set \"hasQualityThreshold\" to 1."
+                ),
+                setting(
+                    "threshold_active",
+                    &S::has_quality_threshold,
+                    "Activates (1) or de-activates (0) the quality threshold"
+                )
+            ),
+            setting(
+                "max_duration",
+                &S::max_duration,
+                "The maximum allowed time-frame for the optimization\n"
+                "in the format hours:minutes:seconds"
+            ),
+            setting(
+                "min_duration",
+                &S::min_duration,
+                "The minimum required time-frame for the optimization\n"
+                "in the format hours:minutes:seconds"
+            ),
+            setting(
+                "emit_termination_reason",
+                &S::emit_termination_reason,
+                "Triggers emission (1) or omission (0) of information about reasons for termination"
+            )
+        );
+    }
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GOptimizationAlgorithmSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+
+protected:
+    /**
+     * @brief Refuses settings that do not fit (it never corrects them). Protected: an algorithm is
+     * reached through a base reference, where this check would see only the base's part; the one
+     * public check of an algorithm's settings is GOptimizationAlgorithmBase::checkSettings(), which
+     * runs the most derived struct's check(). A derived struct's check() calls this one first.
+     */
+    void check() const;
+};
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -131,9 +344,8 @@ private:
      *    persisted, yet two live algorithms are only equal if they agree on it, so it uses
      *    make_transient_member() (skipped by serialize, copied on load, still compared).
      *
-     * cp_directory_path_ (std::filesystem::path) is a plain member: it serialises via the
-     * free serialization in GStdFilesystemPathSerialization.hpp and is plain-assignable in
-     * memory, so it needs no special handling.
+     * The settings are not in this list: the most derived class holds them (settings()) and
+     * lists them as one member of its own.
      */
     // The member list is written ONCE, in the static template helper below; the two localMembers()
     // overloads are trivial forwarders. self_type is deduced as the (const) class type.
@@ -145,16 +357,7 @@ private:
             Gem::Common::make_member("iteration_", self.iteration_),
             Gem::Common::make_member("offset_", self.offset_),
             Gem::Common::make_member("chain_offset_", self.chain_offset_),
-            Gem::Common::make_member("max_iteration_", self.max_iteration_),
-            Gem::Common::make_member("min_iteration_", self.min_iteration_),
-            Gem::Common::make_member("max_stall_iteration_", self.max_stall_iteration_),
-            Gem::Common::make_member("max_evaluations_", self.max_evaluations_),
             Gem::Common::make_member("n_evaluations_", self.n_evaluations_),
-            Gem::Common::make_member("report_iteration_", self.report_iteration_),
-            Gem::Common::make_member(
-                "n_recordbest_global_individuals_",
-                self.n_recordbest_global_individuals_
-            ),
             Gem::Common::make_member(
                 "best_global_individuals_pq_",
                 self.best_global_individuals_pq_
@@ -169,27 +372,8 @@ private:
                 self.best_current_primary_fitness_
             ),
             Gem::Common::make_member("stall_counter_", self.stall_counter_),
-            Gem::Common::make_member("stall_counter_threshold_", self.stall_counter_threshold_),
-            Gem::Common::make_member("late_return_ttl_", self.late_return_ttl_),
-            Gem::Common::make_member("late_return_cap_factor_", self.late_return_cap_factor_),
-            Gem::Common::make_member("cp_interval_", self.cp_interval_),
-            Gem::Common::make_member("cp_base_name_", self.cp_base_name_),
-            Gem::Common::make_member("cp_directory_path_", self.cp_directory_path_),
             Gem::Common::make_member("cp_last_", self.cp_last_),
-            Gem::Common::make_member("cp_remove_", self.cp_remove_),
-            Gem::Common::make_member("cp_serialization_mode_", self.cp_serialization_mode_),
-            Gem::Common::make_member("quality_threshold_", self.quality_threshold_),
-            Gem::Common::make_member("has_quality_threshold_", self.has_quality_threshold_),
-            Gem::Common::make_member("max_duration_", self.max_duration_),
-            Gem::Common::make_member("min_duration_", self.min_duration_),
-            Gem::Common::make_member("termination_file_", self.termination_file_),
-            Gem::Common::make_member(
-                "terminate_on_file_modification_",
-                self.terminate_on_file_modification_
-            ),
-            Gem::Common::make_member("emit_termination_reason_", self.emit_termination_reason_),
             Gem::Common::make_member("worst_known_valids_cnt_", self.worst_known_valids_cnt_),
-            Gem::Common::make_member("n_threads_", self.n_threads_),
             Gem::Common::make_atomic_member("halted_", self.halted_),
             Gem::Common::make_cloneable_container_member(
                 "pluggable_monitors_cnt_",
@@ -224,26 +408,27 @@ private:
      */
     template <typename self_type>
     auto jobSettings_(this self_type &self) {
+        auto &settings = self.settings();
         return std::tie(
-            self.max_iteration_,
-            self.min_iteration_,
-            self.max_stall_iteration_,
-            self.max_evaluations_,
-            self.max_duration_,
-            self.min_duration_,
-            self.quality_threshold_,
-            self.has_quality_threshold_,
-            self.termination_file_,
-            self.terminate_on_file_modification_,
-            self.cp_interval_,
-            self.cp_base_name_,
-            self.cp_directory_path_,
+            settings.max_iteration,
+            settings.min_iteration,
+            settings.max_stall_iteration,
+            settings.max_evaluations,
+            settings.max_duration,
+            settings.min_duration,
+            settings.quality_threshold,
+            settings.has_quality_threshold,
+            settings.termination_file,
+            settings.terminate_on_file_modification,
+            settings.cp_interval,
+            settings.cp_base_name,
+            settings.cp_directory,
             self.cp_last_,
-            self.cp_remove_,
-            self.cp_serialization_mode_,
-            self.n_threads_,
-            self.report_iteration_,
-            self.emit_termination_reason_,
+            settings.cp_remove,
+            settings.cp_serialization_mode,
+            settings.n_threads,
+            settings.report_iteration,
+            settings.emit_termination_reason,
             self.pluggable_monitors_cnt_
         );
     }
@@ -261,7 +446,7 @@ private:
         Gem::Common::serialize_members(ar, this->localMembers_());
         if constexpr(not archive_type::is_saving) {
             // The transient iteration archive is not in the archive: it takes the loaded capacity
-            best_iteration_individuals_pq_.setMaxSize(n_recordbest_global_individuals_);
+            best_iteration_individuals_pq_.setMaxSize(best_global_individuals_pq_.getMaxSize());
         }
     }
 
@@ -361,68 +546,27 @@ public:
     }
 
     /**
+     * @brief The settings of this algorithm: its most derived settings struct, of which this is
+     * the part every algorithm has. A change takes effect at the start of the next run, which
+     * checks them (checkSettings()).
+     * @return The settings
+     */
+    [[nodiscard]] virtual GOptimizationAlgorithmSettings &settings() = 0;
+    /** @brief The settings of this algorithm (see the non-const overload) @return The settings */
+    [[nodiscard]] virtual const GOptimizationAlgorithmSettings &settings() const = 0;
+    /**
+     * @brief Refuses settings that do not fit: the check() of the most derived settings struct.
+     * The factory runs it after reading the configuration file, a run at its start.
+     */
+    void checkSettings() const;
+
+    /**
      * @brief Checks whether the optimization process has been halted.
      */
     bool halted() const;
 
-    /**
-     * @brief Allows to set the number of generations after which a checkpoint should be written.
-     */
-    void setCheckpointInterval(std::int32_t cp_interval);
-    /**
-     * @brief Allows to retrieve the number of generations after which a checkpoint should be written.
-     */
-    std::int32_t getCheckpointInterval() const;
-
-    /**
-     * @brief Allows to set the base name of the checkpoint file and the directory where it should be stored.
-     * A missing directory is created lazily when the first checkpoint is written; configuring has no
-     * filesystem side effects (an existing path must be a directory, though).
-     */
-    void setCheckpointBaseName(const std::string &cp_directory, const std::string &cp_base_name);
-    /**
-     * @brief Allows to retrieve the base name of the checkpoint file.
-     */
-    std::string getCheckpointBaseName() const;
-    /**
-     * @brief Allows to retrieve the directory where checkpoint files should be stored.
-     */
-    std::string getCheckpointDirectory() const;
-    /**
-     * @brief Allows to retrieve the directory where checkpoint files should be stored.
-     */
-    std::filesystem::path getCheckpointDirectoryPath() const;
-    /**
-     * @brief Determines whether checkpoints are written in the binary or the JSON mode.
-     */
-    void setCheckpointSerializationMode(Gem::Common::serializationMode cp_ser_mode);
-    /**
-     * @brief Retrieves the current checkpointing serialization mode.
-     */
-    Gem::Common::serializationMode getCheckpointSerializationMode() const;
-    /**
-     * @brief Allows to set the cp_remove_ flag.
-     */
-    void setRemoveCheckpointFiles(bool cp_remove);
-    /**
-     * @brief Allows to check whether checkpoint files will be removed.
-     */
-    bool checkpointFilesAreRemoved() const;
-
     /** @brief Resets the class to the state before the optimize call. */
     void resetToOptimizationStart();
-
-    /******************************************************************************/
-    /**
-     * @brief Sets the number of threads used for parallel organizational work (adaption,
-     *  recombination, ...). 0 means the hardware threads assigned to the process.
-     */
-    void setNThreads(std::uint16_t n_threads);
-    /**
-     * @brief Retrieves the number of threads used for parallel organizational work (0: the
-     *  hardware threads assigned to the process).
-     */
-    [[nodiscard]] std::uint16_t getNThreads() const;
 
     /******************************************************************************/
 
@@ -448,7 +592,8 @@ public:
     bool hasPluggableOptimizationMonitors() const;
 
     /**
-     * @brief Retrieves the default population size.
+     * @brief Retrieves the default population size: the size the settings of the algorithm ask
+     * for (or, for an algorithm whose size follows from the genome, the one its last run had).
      */
     std::size_t getDefaultPopulationSize() const;
     /**
@@ -457,98 +602,9 @@ public:
     std::size_t getPopulationSize() const;
 
     /**
-     * @brief Set the number of iterations after which the optimization should be stopped.
-     */
-    void setMaxIteration(std::uint32_t max_iteration);
-    /**
-     * @brief Retrieve the number of iterations after which optimization should be stopped.
-     */
-    std::uint32_t getMaxIteration() const;
-
-    /**
-     * @brief Sets the minimum number of iterations.
-     */
-    void setMinIteration(std::uint32_t min_iteration);
-    /**
-     * @brief Retrieves the currently set minimum number of iterations.
-     */
-    std::uint32_t getMinIteration() const;
-
-    /**
-     * @brief Sets the number of best individuals recorded: the capacity of the global and of the
-     * iteration archive (the key n_record_best_individuals).
-     */
-    void setNRecordBestIndividuals(std::size_t n_record_best_individuals);
-    /**
-     * @brief Retrieves the number of best individuals recorded in each archive.
-     */
-    std::size_t getNRecordBestIndividuals() const;
-
-    /**
-     * @brief Sets the maximum number of iterations allowed without improvement of the best individual.
-     */
-    void setMaxStallIteration(std::uint32_t max_stall_iteration);
-    /**
-     * @brief Retrieves the maximum number of generations allowed in an optimization run without improvement of the best individual.
-     */
-    std::uint32_t getMaxStallIteration() const;
-
-    /**
-     * @brief Sets the maximum number of evaluations of the run (0: no limit); an iteration is never
-     * cut.
-     */
-    void setMaxEvaluations(std::uint64_t max_evaluations);
-    /**
-     * @brief Retrieves the maximum number of evaluations of the run (0: no limit).
-     */
-    [[nodiscard]] std::uint64_t getMaxEvaluations() const;
-    /**
      * @brief Retrieves the number of evaluations this run has requested so far.
      */
     [[nodiscard]] std::uint64_t getNEvaluations() const;
-
-    /**
-     * @brief Sets the maximum allowed processing time.
-     */
-    void setMaxTime(std::chrono::duration<double> max_duration);
-    /**
-     * @brief Retrieves the value of the max_duration_ parameter.
-     */
-    std::chrono::duration<double> getMaxTime() const;
-
-    /**
-     * @brief Sets the minimum required processing time.
-     */
-    void setMinTime(std::chrono::duration<double> min_duration);
-    /**
-     * @brief Retrieves the value of the min_duration_ parameter.
-     */
-    std::chrono::duration<double> getMinTime() const;
-
-    /**
-     * @brief Sets a quality threshold beyond which optimization is expected to stop.
-     */
-    void setQualityThreshold(double quality_threshold, bool has_quality_threshold);
-    /**
-     * @brief Retrieves the quality threshold if it is active.
-     */
-    [[nodiscard]] std::optional<double> getQualityThreshold() const;
-
-    /**
-     * @brief Sets the name of a "termination file".
-     */
-    void setTerminationFile(std::string termination_file, bool terminate_on_file_modification);
-    /**
-     * @brief Retrieves the name of the termination file if the "touched halt" is active.
-     */
-    [[nodiscard]] std::optional<std::string> getTerminationFile() const;
-
-    /** @brief Removes the quality threshold */
-    void resetQualityThreshold();
-    /**
-     * @brief Checks whether a quality threshold has been set.
-     */
-    bool hasQualityThreshold() const;
 
     /**
      * @brief Returns the current offset used to calculate the current iteration.
@@ -561,50 +617,9 @@ public:
     [[nodiscard]] std::uint32_t getChainOffset() const;
 
     /**
-     * @brief Sets the number of iterations after which the algorithm should report about its inner state.
-     */
-    void setReportIteration(std::uint32_t iter);
-    /**
-     * @brief Returns the number of iterations after which the algorithm should report about its inner state.
-     */
-    std::uint32_t getReportIteration() const;
-
-    /**
      * @brief Retrieves the current number of failed optimization attempts.
      */
     std::uint32_t getStallCounter() const;
-
-    /**
-     * @brief Allows to set the number of iterations without improvement, after which individuals are asked to update their internal data structures.
-     */
-    void setStallCounterThreshold(std::uint32_t stall_counter_threshold);
-    /**
-     * @brief Allows to retrieve the number of iterations without improvement, after which individuals are asked to update their internal data structures.
-     */
-    std::uint32_t getStallCounterThreshold() const;
-
-    /**
-     * @brief Sets the time-to-live (in dispatch rounds) of a networked consumer's late-return buffer
-     * entry. A buffered late return that is not reaped within this many rounds is evicted (the drop is
-     * counted and warned). Applied to the consumer on the next submission.
-     */
-    void setLateReturnTTL(std::uint64_t ttl_rounds);
-    /**
-     * @brief @return The late-return buffer TTL (in dispatch rounds)
-     */
-    std::uint64_t getLateReturnTTL() const;
-
-    /**
-     * @brief Sets the capacity of a networked consumer's late-return buffer as a MULTIPLE of the
-     * population size (the absolute cap is recomputed from the live population on each submission, so it
-     * is independent of how a generation is split into submission batches). 0.0 disables late-return
-     * buffering entirely.
-     */
-    void setLateReturnCapFactor(double cap_factor);
-    /**
-     * @brief @return The late-return buffer capacity factor (multiple of the population size)
-     */
-    double getLateReturnCapFactor() const;
 
     /**
      * @brief The pure validity + lineage-dedup filter behind getOldWorkItems(), exposed (and static) so
@@ -626,15 +641,6 @@ public:
      * @brief Retrieves the best value found in the current iteration.
      */
     std::tuple<double, double> getBestCurrentPrimaryFitness() const;
-
-    /**
-     * @brief Specifies whether information about termination reasons should be emitted.
-     */
-    void setEmitTerminationReason(bool emit_termination_reason = true);
-    /**
-     * @brief Retrieves information on whether information about termination reasons should be emitted.
-     */
-    bool getEmitTerminationReason() const;
 
     /******************************************************************************/
     /**
@@ -730,10 +736,6 @@ protected:
      */
     std::size_t requireFloatingPointGenome_(const std::string &algorithm_name) const;
 
-    /**
-     * @brief Adds local configuration options to a GParserBuilder object.
-     */
-    void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override;
     // load_(), compare_() and name_() are generated by the Gem::Common::GReflectiveInterfaceBaseT base from
     // class_name and the single localMembers_() declaration (which ties in the container base'es
     // population as data_cnt_ and the transient best_iteration_individuals_pq_). clone_() stays pure
@@ -765,12 +767,10 @@ protected:
     /**
      * transient: a thread pool shared by all optimization algorithms for parallel per-individual
      * "organizational" work (e.g. EA adaption and recombination, SA adaption). It is
-     * created in init() (sized by n_threads_) and released in finalize(), so it only
+     * created in init() (sized by the setting n_threads) and released in finalize(), so it only
      * lives for the duration of a run and is neither serialized nor cloned.
      */
     std::unique_ptr<Gem::Common::Concurrency::GThreadPool> tp_ptr_;
-    /** @brief The number of threads used for parallel organizational work. */
-    std::uint16_t n_threads_ = Gem::Common::DEFAULTNHARDWARETHREADS;
 
     /***************************************************************************/
 
@@ -991,6 +991,20 @@ private:
     virtual void adjustPopulation_() = 0;
 
     /**
+     * @brief The nominal size of the population (getDefaultPopulationSize()). An algorithm whose
+     * size follows from its settings computes it from them; the default returns the size an
+     * algorithm whose size follows from the genome set at the start of its run
+     * (setDefaultPopulationSize()).
+     * @return The nominal size of the population
+     */
+    [[nodiscard]] virtual std::size_t defaultPopulationSize_() const {
+        return default_population_size_;
+    }
+
+    /** @brief The check() of the most derived settings struct (checkSettings()) */
+    virtual void checkSettings_() const = 0;
+
+    /**
      * @brief Gives derived classes an opportunity to update their internal structures
      * when the optimization has stalled for the configured number of iterations.
      *
@@ -1003,7 +1017,7 @@ private:
 
     /**
      * @brief The number of evaluations the next iteration will request, or an upper bound of it;
-     * the look-ahead of the limit on evaluations (setMaxEvaluations()).
+     * the look-ahead of the limit on evaluations (the setting max_evaluations).
      *
      * Called before every iteration while a limit is set: the run ends instead of starting an
      * iteration that could take it beyond the limit, so an iteration is never cut. An iteration
@@ -1122,28 +1136,19 @@ private:
     std::uint32_t iteration_ = 0; ///< The current iteration
     std::uint32_t offset_ =
         DEFAULTOFFSET; ///< An iteration offset which can be used, if the optimization starts from a checkpoint file
-    std::uint32_t chain_offset_ = 0; ///< The iterations of a chain before it (getChainOffset())
-    std::uint32_t min_iteration_ = DEFAULTMINIT; ///< The minimum number of iterations
-    std::uint32_t max_iteration_ = DEFAULTMAXIT; ///< The maximum number of iterations
-    std::uint32_t max_stall_iteration_ =
-        DEFAULTMAXSTALLIT; ///< The maximum number of generations without improvement, after which optimization is stopped
-    std::uint32_t report_iteration_ =
-        DEFAULTREPORTITER; ///< The number of generations after which a report should be issued
-    std::uint64_t max_evaluations_ =
-        DEFAULTMAXEVALUATIONS; ///< The maximum number of evaluations of the run (0: no limit)
+    std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (getChainOffset())
     std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far
 
-    std::size_t n_recordbest_global_individuals_ =
-        DEFNRECORDBESTINDIVIDUALS; ///< Indicates the number of best individuals to be recorded/updated in each iteration
-    Genome::GGenomeFixedSizePriorityQueue best_global_individuals_pq_{
-        n_recordbest_global_individuals_
-    }; ///< A priority queue with the best individuals found so far
-    Genome::GGenomeFixedSizePriorityQueue best_iteration_individuals_pq_{
-        n_recordbest_global_individuals_
-    }; ///< A priority queue with the best individuals of a given iteration; capped at n_recordbest_global_individuals_ (same capacity as the global-best queue)
+    /// A priority queue with the best individuals found so far; a run sizes it to the setting
+    /// n_recordbest_global_individuals at its start
+    Genome::GGenomeFixedSizePriorityQueue best_global_individuals_pq_{DEFNRECORDBESTINDIVIDUALS};
+    /// A priority queue with the best individuals of a given iteration, of the same capacity as the
+    /// global one
+    Genome::GGenomeFixedSizePriorityQueue best_iteration_individuals_pq_{DEFNRECORDBESTINDIVIDUALS};
 
-    std::size_t default_population_size_ =
-        DEFAULTPOPULATIONSIZE; ///< The nominal size of the population
+    /// The nominal size of the population of an algorithm whose size follows from the genome, set
+    /// by its run (see defaultPopulationSize_())
+    std::size_t default_population_size_ = DEFAULTPOPULATIONSIZE;
     std::tuple<double, double> best_known_primary_fitness_ =
         std::tuple<double, double>(0., 0.); ///< Records the best primary fitness found so far
     std::tuple<double, double> best_current_primary_fitness_ = std::tuple<double, double>(
@@ -1152,44 +1157,15 @@ private:
     ); ///< Records the best fitness found in the current iteration
 
     std::uint32_t stall_counter_ = 0; ///< Counts the number of iterations without improvement
-    std::uint32_t stall_counter_threshold_ =
-        DEFAULTSTALLCOUNTERTHRESHOLD; ///< The number of stalls after which individuals are asked to update their internal data structures
 
-    std::uint64_t late_return_ttl_ =
-        DEFAULTLATERETURNTTL; ///< TTL (in dispatch rounds) of a networked consumer's late-return buffer entry
-    double late_return_cap_factor_ =
-        DEFAULTLATERETURNCAPFACTOR; ///< Late-return buffer capacity as a multiple of the population size (0 disables buffering)
-
-    std::int32_t cp_interval_ =
-        DEFAULTCHECKPOINTIT; ///< Number of iterations after which a checkpoint should be written. -1 means: Write whenever an improvement was encountered
-    std::string cp_base_name_ = DEFAULTCPBASENAME; ///< The base name of the checkpoint file
-    std::filesystem::path cp_directory_path_ =
-        std::filesystem::path(DEFAULTCPDIR); ///< Path object to store the directory
-    mutable std::string cp_last_ = "empty";  ///< The name of the last saved checkpoint
-    bool cp_remove_ = true; ///< Whether checkpoint files should be overwritten or kept
-    Gem::Common::serializationMode cp_serialization_mode_ =
-        DEFAULTCPSERMODE; ///< Whether checkpoints are written in the binary or the JSON mode
-    double quality_threshold_ =
-        DEFAULTQUALITYTHRESHOLD; ///< A threshold beyond which optimization is expected to stop
-    bool has_quality_threshold_ = false; ///< Specifies whether a quality_threshold has been set
-    std::chrono::duration<double> max_duration_ = Gem::Common::duration_from_string(
-        DEFAULTDURATION
-    ); ///< Maximum time-frame for the optimization
-    std::chrono::duration<double> min_duration_ = Gem::Common::duration_from_string(
-        DEFAULTMINDURATION
-    ); ///< Minimum time-frame for the optimization
-    /// transient: the time limit of this run (max_duration_ from the start of optimize()), on the
+    mutable std::string cp_last_ = "empty"; ///< The name of the last saved checkpoint
+    /// transient: the time limit of this run (max_duration from the start of optimize()), on the
     /// steady clock, which a step of the system time does not move; not checkpointed, so a resumed
     /// run measures from its own start
     Gem::Common::GTimeLimit run_time_limit_;
     /// transient: the start time of this run for the touchHalt feature, on the clock of the
     /// file system, against which the termination file's modification time is compared
     mutable std::filesystem::file_time_type file_start_time_;
-    std::string termination_file_ =
-        DEFAULTTERMINATIONFILE; ///< The name of a file which, when modified after the start of the optimization run, will cause termination of the run
-    bool terminate_on_file_modification_ = false;
-    bool emit_termination_reason_ =
-        DEFAULTEMITTERMINATIONREASON; ///< Specifies whether information about reasons for termination should be emitted
     std::atomic<bool> halted_{true}; ///< Set to true when halt() has returned "true"
     std::vector<std::tuple<double, double>>
         worst_known_valids_cnt_; ///< Stores the worst known valid evaluations up to the current iteration (first entry: raw, second: tranformed)

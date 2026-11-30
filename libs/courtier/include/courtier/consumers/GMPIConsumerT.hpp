@@ -137,7 +137,7 @@ public:
                 std::make_shared<Consumers::GMPICalls>(requireSubmitter_(environment)),
                 Consumers::GMPIPeerOptions{
                     .name = CONSUMER_NAME,
-                    .poll = {.keepAlive = std::chrono::seconds(config.pingInterval)}
+                    .poll = {.keepAlive = config.pingInterval}
                 }
             ),
             config.nHandlerThreads,

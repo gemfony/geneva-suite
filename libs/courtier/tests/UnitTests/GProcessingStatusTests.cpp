@@ -284,7 +284,7 @@ TEST_CASE("The GPU consumer's configuration names its backend", "[courtier][gpu]
             out << R"({ "backend": { "value": ")" << backend << R"(" } })" << '\n';
         }
         Gem::Courtier::GPU::GGPUConsumerConfig config;
-        config.load(file.string());
+        config = Gem::Common::readSettings(file.string(), config);
         return config.backendKind();
     };
     CHECK(read("cuda") == BackendKind::CUDA);

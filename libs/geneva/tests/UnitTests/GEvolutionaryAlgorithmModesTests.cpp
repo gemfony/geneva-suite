@@ -133,11 +133,13 @@ protected:
 template <std::size_t N>
 double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->setPopulationSizes(pop, parents);
-    p->setMaxIteration(iterations);
-    p->setMaxStallIteration(0);
-    p->setReportIteration(100000);
-    p->setStepControl(stepControl::SELF_ADAPT); // legacy fixed-sigma-self-adaption behaviour
+    p->settings().default_population_size = pop;
+    p->settings().n_parents = parents;
+    p->settings().max_iteration = iterations;
+    p->settings().max_stall_iteration = 0;
+    p->settings().report_iteration = 100000;
+    p->settings().step_control =
+        stepControl::SELF_ADAPT; // legacy fixed-sigma-self-adaption behaviour
     HighDimSphere<N> const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
@@ -157,11 +159,12 @@ double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) 
 template <std::size_t N>
 double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iterations, stepControl sc) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->setPopulationSizes(pop, parents);
-    p->setMaxIteration(iterations);
-    p->setMaxStallIteration(0);
-    p->setReportIteration(100000);
-    p->setStepControl(sc);
+    p->settings().default_population_size = pop;
+    p->settings().n_parents = parents;
+    p->settings().max_iteration = iterations;
+    p->settings().max_stall_iteration = 0;
+    p->settings().report_iteration = 100000;
+    p->settings().step_control = sc;
     HighDimSphere<N> const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig()); // SAME config the stock EA gets (fixed 0.8)
@@ -187,14 +190,14 @@ double runEAmode(
     Gem::Geneva::sortingMode sm
 ) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->setPopulationSizes(pop, parents);
-    p->setMaxIteration(iterations);
-    p->setMaxStallIteration(
-        0
-    ); // run the full budget so a stalled/erratic controller cannot "pass" early
-    p->setReportIteration(100000);
-    p->setStepControl(sc);
-    p->setSortingScheme(sm);
+    p->settings().default_population_size = pop;
+    p->settings().n_parents = parents;
+    p->settings().max_iteration = iterations;
+    p->settings().max_stall_iteration =
+        0; // run the full budget so a stalled/erratic controller cannot "pass" early
+    p->settings().report_iteration = 100000;
+    p->settings().step_control = sc;
+    p->settings().sorting_mode = sm;
     HighDimSphere<N> const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
@@ -307,11 +310,12 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     // averaged one representative sigma (the first group's) and wrote it into every group, so
     // "main" got the "loc" value 0.02, below its band [0.05, 0.5].
     auto p = std::make_shared<SigmaRecombinationProbe>();
-    p->setPopulationSizes(8, 3);
-    p->setMaxIteration(1);
-    p->setMaxStallIteration(0);
-    p->setReportIteration(0);
-    p->setEmitTerminationReason(false);
+    p->settings().default_population_size = 8;
+    p->settings().n_parents = 3;
+    p->settings().max_iteration = 1;
+    p->settings().max_stall_iteration = 0;
+    p->settings().report_iteration = 0;
+    p->settings().emit_termination_reason = false;
     TwoBandGenome const src;
     p->push_back(src.clone());
     auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
@@ -319,7 +323,7 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     cfg->forLabel("main").gauss(0.2, 0.8, 0.05, 0.5, 1.);
     p->setAdaptionConfig(cfg);
     p->parent_sigmas = {{0.01, 0.1}, {0.02, 0.2}, {0.03, 0.3}};
-    REQUIRE(p->getSigmaRecombination());
+    REQUIRE(p->settings().recombine_sigma);
     p->optimize();
 
     REQUIRE(p->child_sigmas.size() == 5);
@@ -354,10 +358,11 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
         else {
             p = std::make_shared<OA::GSimulatedAnnealing>();
         }
-        p->setPopulationSizes(8, 2);
-        p->setMaxIteration(3);
-        p->setMaxStallIteration(0);
-        p->setReportIteration(100000);
+        p->settings().default_population_size = 8;
+        p->settings().n_parents = 2;
+        p->settings().max_iteration = 3;
+        p->settings().max_stall_iteration = 0;
+        p->settings().report_iteration = 100000;
         p->push_back(src.clone());
         p->setAdaptionConfig(cfg);
         CHECK_NOTHROW(p->optimize());
@@ -379,7 +384,7 @@ TEST_CASE("ea default step control is SELF_ADAPT_SCALED", "[ea][oa]") {
     // sorting mode. (The global-sigma controllers CSA / ONE_FIFTH remain selectable but are no longer
     // the default -- their success signal is only sound once measured per-offspring-vs-own-parent.)
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    CHECK(p->getStepControl() == stepControl::SELF_ADAPT_SCALED);
+    CHECK(p->settings().step_control == stepControl::SELF_ADAPT_SCALED);
 }
 
 /******************************************************************************/
@@ -426,10 +431,11 @@ TEST_CASE("ea Pareto modes still work on a single-objective problem", "[ea][oa][
     for(auto mode :
         {Gem::Geneva::sortingMode::MUPLUSNU_PARETO, Gem::Geneva::sortingMode::MUCOMMANU_PARETO}) {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        p->setPopulationSizes(18, 6);
-        p->setMaxIteration(120);
-        p->setReportIteration(100000);
-        p->setSortingScheme(mode);
+        p->settings().default_population_size = 18;
+        p->settings().n_parents = 6;
+        p->settings().max_iteration = 120;
+        p->settings().report_iteration = 100000;
+        p->settings().sorting_mode = mode;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
         p->setAdaptionConfig(src.buildAdaptionConfig());
@@ -595,9 +601,10 @@ TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[e
     // Regression: GParChild consumed the futures of its pool tasks inside catch blocks that rewrapped
     // every exception into a plain gem_exception string, so a typed error lost its type and its state.
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->setPopulationSizes(6, 2);
-    p->setMaxIteration(2);
-    p->setReportIteration(100000);
+    p->settings().default_population_size = 6;
+    p->settings().n_parents = 2;
+    p->settings().max_iteration = 2;
+    p->settings().report_iteration = 100000;
     HighDimSphere<2> src;
     src.registerConstraint(std::make_shared<ThrowingConstraint>());
     p->push_back(src.clone());
@@ -660,12 +667,13 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
     // real best with the rest.
     best_of_iteration.clear();
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->setPopulationSizes(40, 15);
-    p->setMaxIteration(80);
-    p->setMaxStallIteration(0);
-    p->setReportIteration(1);
-    p->setEmitTerminationReason(false);
-    p->setSortingScheme(Gem::Geneva::sortingMode::MUNU1PRETAIN_SINGLEEVAL);
+    p->settings().default_population_size = 40;
+    p->settings().n_parents = 15;
+    p->settings().max_iteration = 80;
+    p->settings().max_stall_iteration = 0;
+    p->settings().report_iteration = 1;
+    p->settings().emit_termination_reason = false;
+    p->settings().sorting_mode = Gem::Geneva::sortingMode::MUNU1PRETAIN_SINGLEEVAL;
     p->registerPluggableOM(std::make_shared<GBestOfIterationMonitor>());
     HighDimSphere<5> const src;
     p->push_back(src.clone());
@@ -693,11 +701,12 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
     std::size_t n_lost = 0; // runs whose last iteration was worse than the best found
     for(std::size_t run = 0; run < 20; ++run) {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        p->setPopulationSizes(5, 1);
-        p->setMaxIteration(6);
-        p->setMaxStallIteration(0);
-        p->setReportIteration(0);
-        p->setSortingScheme(Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL);
+        p->settings().default_population_size = 5;
+        p->settings().n_parents = 1;
+        p->settings().max_iteration = 6;
+        p->settings().max_stall_iteration = 0;
+        p->settings().report_iteration = 0;
+        p->settings().sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
         auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
@@ -731,11 +740,12 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
     // and getBestGlobalIndividuals() returned it several times (e.g. 4 + 5 of 10 entries).
     for(std::size_t run = 0; run < 5; ++run) {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        p->setPopulationSizes(5, 1);
-        p->setMaxIteration(30);
-        p->setMaxStallIteration(0);
-        p->setReportIteration(0);
-        p->setSortingScheme(Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL);
+        p->settings().default_population_size = 5;
+        p->settings().n_parents = 1;
+        p->settings().max_iteration = 30;
+        p->settings().max_stall_iteration = 0;
+        p->settings().report_iteration = 0;
+        p->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
         auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
@@ -776,7 +786,8 @@ TEST_CASE(
     for(std::size_t n_children = 5; n_children < 10; n_children++) {
         for(std::size_t n_parents = 1; n_parents < n_children; n_parents++) {
             fill(n_parents + n_children);
-            CHECK_NOTHROW(ea.setPopulationSizes(n_parents + n_children, n_parents));
+            ea.settings().default_population_size = n_parents + n_children;
+            ea.settings().n_parents = n_parents;
             CHECK(ea.getNParents() == n_parents);
             CHECK(ea.getNChildren() == n_children);
         }
@@ -809,10 +820,11 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
     {
         const Gem::Common::GScopeExit restore([previous] { std::cout.rdbuf(previous); });
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        p->setPopulationSizes(6, 2);
-        p->setMaxIteration(3);
-        p->setMaxStallIteration(0);
-        p->setReportIteration(1);
+        p->settings().default_population_size = 6;
+        p->settings().n_parents = 2;
+        p->settings().max_iteration = 3;
+        p->settings().max_stall_iteration = 0;
+        p->settings().report_iteration = 1;
         HighDimSphere<2> const src;
         p->push_back(src.clone());
         p->setAdaptionConfig(src.buildAdaptionConfig());
@@ -849,9 +861,9 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
     gpb.loadFromDocument(
         boost::json::parse(R"({ "sorting_method": { "value": "MUPLUSNU_PARETO" } })")
     );
-    CHECK(ea->getSortingScheme() == sortingMode::MUPLUSNU_PARETO);
+    CHECK(ea->settings().sorting_mode == sortingMode::MUPLUSNU_PARETO);
     gpb.loadFromDocument(boost::json::parse(R"({ "sorting_method": { "value": 0 } })"));
-    CHECK(ea->getSortingScheme() == sortingMode::MUPLUSNU_SINGLEEVAL);
+    CHECK(ea->settings().sorting_mode == sortingMode::MUPLUSNU_SINGLEEVAL);
     CHECK_THROWS_WITH(
         gpb.loadFromDocument(
             boost::json::parse(R"({ "sorting_method": { "value": "MUPLUSNU" } })")

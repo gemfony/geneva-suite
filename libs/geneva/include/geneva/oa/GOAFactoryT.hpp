@@ -39,8 +39,10 @@
 
 // Standard header files go here
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -52,11 +54,67 @@
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
+#include "common/GSettings.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+/**
+ * @brief The limits of a run that the command line of a program gives the algorithms of one kind
+ * (GOAFactoryT): each is set only when its option is given, and then overrides the algorithm's
+ * setting of the same meaning. The options are named after the algorithm's mnemonic,
+ * "<mnemonic>MaxIterations" and so on (registerCLSettings() with the mnemonic as prefix).
+ */
+struct GOACommandLineSettings {
+    std::optional<std::uint32_t> max_iteration; ///< The maximum number of iterations (0: none)
+    std::optional<std::uint32_t> max_stall_iteration; ///< The maximum number of stalls (0: none)
+    std::optional<std::chrono::seconds> max_seconds;  ///< The maximum duration (0: none)
+    std::optional<std::uint64_t> max_evaluations; ///< The maximum number of evaluations (0: none)
+
+    /**
+     * @brief The description of the options; their help texts name the mnemonic, so the
+     * description is built for it
+     * @param mn The mnemonic of the algorithm
+     * @return The description
+     */
+    static Gem::Common::GSettingsListT<GOACommandLineSettings> settings(const std::string &mn) {
+        using S = GOACommandLineSettings;
+        using Gem::Common::setting;
+        const std::string tag = "\t[FactoryT / " + mn + "] ";
+        Gem::Common::GSettingsListT<S> list;
+        list.add(setting(
+                     "MaxIterations",
+                     &S::max_iteration,
+                     tag + "The maximum allowed number of iterations or 0 to disable limit"
+        )
+                     .hidden());
+        list.add(setting(
+                     "MaxStallIterations",
+                     &S::max_stall_iteration,
+                     tag + "The maximum allowed number of stalled iterations or 0 to disable limit"
+        )
+                     .hidden());
+        list.add(setting(
+                     "MaxSeconds",
+                     &S::max_seconds,
+                     tag + "The maximum allowed duration in seconds or 0 to disable limit"
+        )
+                     .hidden());
+        list.add(setting(
+                     "MaxEvaluations",
+                     &S::max_evaluations,
+                     tag + "The maximum allowed number of evaluations or 0 to disable limit"
+        )
+                     .hidden());
+        return list;
+    }
+
+    /** @brief Compares two sets of options @return Whether they are equal */
+    bool operator==(const GOACommandLineSettings &) const = default;
+};
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -157,38 +215,7 @@ public:
 	  */
     void addCLOptions(Gem::Common::GParserBuilder &gpb) override {
         const std::string mn = this->getMnemonic();
-        gpb.registerCLParameter<std::int32_t>(
-               mn + "MaxIterations",
-               max_iteration_cl_,
-               CL_UNSET,
-               "\t[FactoryT / " + mn +
-                   "] The maximum allowed number of iterations or 0 to disable limit"
-        )
-            .setHidden();
-        gpb.registerCLParameter<std::int32_t>(
-               mn + "MaxStallIterations",
-               max_stall_iteration_cl_,
-               CL_UNSET,
-               "\t[FactoryT / " + mn +
-                   "] The maximum allowed number of stalled iterations or 0 to disable limit"
-        )
-            .setHidden();
-        gpb.registerCLParameter<std::int32_t>(
-               mn + "MaxSeconds",
-               max_seconds_cl_,
-               CL_UNSET,
-               "\t[FactoryT / " + mn +
-                   "] The maximum allowed duration in seconds or 0 to disable limit"
-        )
-            .setHidden();
-        gpb.registerCLParameter<std::int64_t>(
-               mn + "MaxEvaluations",
-               max_evaluations_cl_,
-               CL_UNSET,
-               "\t[FactoryT / " + mn +
-                   "] The maximum allowed number of evaluations or 0 to disable limit"
-        )
-            .setHidden();
+        Gem::Common::registerCLSettings(gpb, cl_, GOACommandLineSettings::settings(mn), mn);
     }
 
     /***************************************************************************/
@@ -311,155 +338,22 @@ public:
 
     /***************************************************************************/
     /**
-	  * Allows to manually set the maximum number of iterations as is usually specified on the command line
+	  * The limits of a run given on the command line (or set in code, as the command line would):
+	  * each one set overrides the setting of the same meaning of every algorithm this factory
+	  * produces.
 	  *
-	  * @param max_iteration_cl The maximum allowed number of iterations
+	  * @return The limits
 	  */
-    void setMaxIterationCL(std::uint32_t max_iteration_cl) {
-        max_iteration_cl_ = Gem::Common::narrow<std::int32_t>(max_iteration_cl);
+    [[nodiscard]] GOACommandLineSettings &commandLineSettings() {
+        return cl_;
     }
-
-    /***************************************************************************/
     /**
-	  * Allows to check whether the maximum number of iterations was set on the command line or using the manual function
+	  * The limits of a run given on the command line (see the non-const overload)
 	  *
-	  * @return true if a maximum number of iterations was set, false otherwise
+	  * @return The limits
 	  */
-    [[nodiscard]] bool maxIterationsCLSet() const {
-        return max_iteration_cl_ != CL_UNSET;
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to retrieve the maximum number of iterations as set on the command line
-	  *
-	  * @return The maximum number of iterations set on the command line (throws if it was never set)
-	  */
-    [[nodiscard]] std::uint32_t getMaxIterationCL() const {
-        if(max_iteration_cl_ != CL_UNSET) {
-            return Gem::Common::narrow<std::uint32_t>(max_iteration_cl_);
-        }
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "max_iteration_cl_ wasn't set" << '\n'
-        );
-
-        // Make the compiler happy
-        return static_cast<std::uint32_t>(0);
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to manually set the maximum number of stall iterations as is usually specified on the command line
-	  *
-	  * @param max_stall_iteration_cl The maximum allowed number of stalled (improvement-free) iterations
-	  */
-    void setMaxStallIterationCL(std::uint32_t max_stall_iteration_cl) {
-        max_stall_iteration_cl_ = Gem::Common::narrow<std::int32_t>(max_stall_iteration_cl);
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to check whether the maximum number of stall iterations was set on the command line or using the manual function
-	  *
-	  * @return true if a maximum number of stall iterations was set, false otherwise
-	  */
-    [[nodiscard]] bool maxStallIterationsCLSet() const {
-        return max_stall_iteration_cl_ != CL_UNSET;
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to retrieve the maximum number of stall iterations as set on the command line
-	  *
-	  * @return The maximum number of stall iterations set on the command line (throws if it was never set)
-	  */
-    [[nodiscard]] std::uint32_t getMaxStallIterationCL() const {
-        if(max_stall_iteration_cl_ != CL_UNSET) {
-            return Gem::Common::narrow<std::uint32_t>(max_stall_iteration_cl_);
-        }
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "max_stall_iteration_cl_ wasn't set" << '\n'
-        );
-
-        // Make the compiler happy
-        return static_cast<std::uint32_t>(0);
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to manually set the maximum number of evaluations of a run, as is usually specified
-	  * on the command line
-	  *
-	  * @param max_evaluations_cl The maximum allowed number of evaluations of a run
-	  */
-    void setMaxEvaluationsCL(std::uint64_t max_evaluations_cl) {
-        max_evaluations_cl_ = Gem::Common::narrow<std::int64_t>(max_evaluations_cl);
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to check whether the maximum number of evaluations was set on the command line or
-	  * with setMaxEvaluationsCL()
-	  *
-	  * @return true if a maximum number of evaluations was set, false otherwise
-	  */
-    [[nodiscard]] bool maxEvaluationsCLSet() const {
-        return max_evaluations_cl_ != CL_UNSET;
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to retrieve the maximum number of evaluations as set on the command line
-	  *
-	  * @return The maximum number of evaluations set on the command line (throws if it was never set)
-	  */
-    [[nodiscard]] std::uint64_t getMaxEvaluationsCL() const {
-        if(max_evaluations_cl_ != CL_UNSET) {
-            return Gem::Common::narrow<std::uint64_t>(max_evaluations_cl_);
-        }
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "max_evaluations_cl_ wasn't set" << '\n'
-        );
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to manually set the maximum number of seconds for a run as is usually specified on the command line
-	  *
-	  * @param max_seconds_cl The maximum allowed run duration, in seconds
-	  */
-    void setMaxSecondsCL(std::uint32_t max_seconds_cl) {
-        max_seconds_cl_ = Gem::Common::narrow<std::int32_t>(max_seconds_cl);
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to check whether the maximum number of seconds was set on the command line or using the manual function
-	  *
-	  * @return true if a maximum run duration was set, false otherwise
-	  */
-    [[nodiscard]] bool maxSecondsCLSet() const {
-        return max_seconds_cl_ != CL_UNSET;
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to retrieve the maximum number of seconds as set on the command line
-	  *
-	  * @return The maximum run duration set on the command line, as a duration (throws if it was never set)
-	  */
-    [[nodiscard]] std::chrono::duration<double> getMaxTimeCL() const {
-        if(max_seconds_cl_ != CL_UNSET) {
-            std::chrono::duration<double> const max_duration =
-                std::chrono::seconds(Gem::Common::narrow<long>(max_seconds_cl_));
-            return max_duration;
-        }
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "max_seconds_cl_ wasn't set" << '\n'
-        );
-
-        // Make the compiler happy
-        return std::chrono::seconds(0);
+    [[nodiscard]] const GOACommandLineSettings &commandLineSettings() const {
+        return cl_;
     }
 
 protected:
@@ -515,27 +409,22 @@ protected:
 	  * @param p The freshly produced algorithm onto which the command-line limits are applied
 	  */
     void postProcess_(std::unique_ptr<oa_type> &p) override {
-        // Set local options
-
-        // The maximum allowed number of iterations
-        if(this->maxIterationsCLSet()) {
-            p->oa_type::setMaxIteration(this->getMaxIterationCL());
+        auto &settings = p->settings();
+        if(cl_.max_iteration) {
+            settings.max_iteration = *cl_.max_iteration;
+        }
+        if(cl_.max_stall_iteration) {
+            settings.max_stall_iteration = *cl_.max_stall_iteration;
+        }
+        if(cl_.max_seconds) {
+            settings.max_duration = Gem::Common::GHmsDuration{*cl_.max_seconds};
+        }
+        if(cl_.max_evaluations) {
+            settings.max_evaluations = *cl_.max_evaluations;
         }
 
-        // The maximum number of stalls until operation stops
-        if(this->maxStallIterationsCLSet()) {
-            p->oa_type::setMaxStallIteration(this->getMaxStallIterationCL());
-        }
-
-        // The maximum amount of time until operation stops
-        if(this->maxSecondsCLSet()) {
-            p->oa_type::setMaxTime(this->getMaxTimeCL());
-        }
-
-        // The maximum number of evaluations until operation stops
-        if(this->maxEvaluationsCLSet()) {
-            p->oa_type::setMaxEvaluations(this->getMaxEvaluationsCL());
-        }
+        // The settings read from the configuration file, with the limits of the command line
+        p->checkSettings();
     }
 
     /***************************************************************************/
@@ -556,9 +445,7 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("max_iteration_cl_", self.max_iteration_cl_),
-            Gem::Common::make_member("max_stall_iteration_cl_", self.max_stall_iteration_cl_),
-            Gem::Common::make_member("max_seconds_cl_", self.max_seconds_cl_),
+            Gem::Common::make_member("cl_", self.cl_),
             Gem::Common::make_cloneable_member("pluggable_om_", self.pluggable_om_)
         );
     }
@@ -585,20 +472,7 @@ private:
 
     /***************************************************************************/
 
-    /// Sentinel for "not set on the command line". These are bound directly to a command-line option
-    /// of the program's parser (which needs a concrete arithmetic type, so std::optional cannot be used), hence a signed
-    /// type with a negative "unset" marker; the *CLSet() / get*() accessors present the optional-style
-    /// "has value / get-or-throw" interface on top of it.
-    static constexpr std::int32_t CL_UNSET = -1;
-
-    std::int32_t max_iteration_cl_ =
-        CL_UNSET; ///< The maximum number of iterations (CL_UNSET == not set)
-    std::int32_t max_stall_iteration_cl_ =
-        CL_UNSET; ///< Max improvement-free generations before stopping (CL_UNSET == not set)
-    std::int32_t max_seconds_cl_ =
-        CL_UNSET; ///< The maximum run duration in seconds (CL_UNSET == not set)
-    std::int64_t max_evaluations_cl_ =
-        CL_UNSET; ///< The maximum number of evaluations of a run (CL_UNSET == not set)
+    GOACommandLineSettings cl_; ///< The limits of a run given on the command line
 };
 
 /******************************************************************************/

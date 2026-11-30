@@ -44,8 +44,8 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GParserBuilder.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -150,7 +150,7 @@ public:
 
     //---------------------------------------------------------------------------
     // GIndividualFactory<GFMinIndividual> hooks. The individual supplies the static hooks the generic
-    // factory needs: describeConfig (the configurable values, including the
+    // factory needs: Config::settings() (the configurable values, including the
     // target function), buildGenome (one shared constrained-double group), buildAdaptionConfig (the
     // OA-owned Gauss adaptor for that group) and applyConfig (the target function + the seed sigma stamped
     // for the getAverageSigma() telemetry hook -- per-object, non-genome settings).
@@ -166,10 +166,50 @@ public:
         double min_var = GFI_DEF_MINVAR;
         double max_var = GFI_DEF_MAXVAR;
         targetFunction target_function = GO_DEF_TARGETFUNCTION;
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "ad_prob",
+                    &Config::ad_prob,
+                    "The probability for random adaptions of values in evolutionary algorithms;"
+                ),
+                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES;"),
+                setting(
+                    "sigma_sigma",
+                    &Config::sigma_sigma,
+                    "Influences the self-adaption of gauss-mutation in ES;"
+                ),
+                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma;"),
+                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma;"),
+                setting(
+                    "par_dim",
+                    &Config::par_dim,
+                    "The number of dimensions used for the demo function;"
+                ),
+                setting(
+                    "min_var",
+                    &Config::min_var,
+                    "The lower boundary of the initialization range for parameters;"
+                ),
+                setting(
+                    "max_var",
+                    &Config::max_var,
+                    "The upper boundary of the initialization range for parameters;"
+                ),
+                setting(
+                    "target_function",
+                    &Config::target_function,
+                    "Specifies which target function should be used:;GFM_PARABOLA: a parabola;"
+                    "GFM_NOISYPARABOLA: a parabola with superimposed noise;"
+                )
+            );
+        }
     };
 
-    /** @brief Registers the config-file options, binding them to the passed Config */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /** @brief Builds the flat genome's structure: one shared constrained-double group of par_dim values */
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief The OA-owned adaption config: the shared double group gets the configured Gauss adaptor */
@@ -207,7 +247,7 @@ private:
 /******************************************************************************/
 /**
  * A factory for GFMinIndividual objects: an alias for the generic, config-driven GIndividualFactory,
- * for which GFMinIndividual supplies the static describeConfig / buildGenome / buildAdaptionConfig /
+ * for which GFMinIndividual supplies Config::settings() and the static buildGenome / buildAdaptionConfig /
  * applyConfig hooks. Call sites use ctor(path), operator(), get_as<>() and getAdaptionConfig().
  */
 using GFMinIndividualFactory = Gem::Geneva::Genome::GIndividualFactory<GFMinIndividual>;

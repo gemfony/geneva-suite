@@ -57,7 +57,7 @@
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GGlobalOptionsT.hpp"
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "common/GSingletonT.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -173,7 +173,7 @@ public:
 
     //---------------------------------------------------------------------------
     // GIndividualFactory<GImageIndividual> hooks. The individual supplies the static hooks the generic
-    // factory needs: describeConfig (the configurable values), buildGenome
+    // factory needs: Config::settings() (the configurable values), buildGenome
     // (the labelled triangle + background genome structure), applyConfig (the per-object members + the
     // random init) and buildAdaptionConfig (the OA-owned main/location Gauss adaption config, authored
     // from the labelled genome layout -- NOT stored on the individual).
@@ -209,12 +209,191 @@ public:
         double loc_min_ad_prob = GII_DEF_LOC_MINADPROB;
         double loc_max_ad_prob = GII_DEF_LOC_MAXADPROB;
 
-        /** @brief Checks the parsed values against the ranges describeConfig() documents */
+        /** @brief Checks the parsed values against the ranges settings() documents (after every read) */
         void check() const;
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "min_size",
+                    &Config::min_size,
+                    "The minimum size of the triangle in percent of the canvas;"
+                    "The allowed value range is [0,maxSize[;"
+                ),
+                setting(
+                    "max_size",
+                    &Config::max_size,
+                    "The maximum size of the triangle in percent of the canvas;"
+                    "The allowed value range is ]minSize,1];"
+                ),
+                setting(
+                    "start_size",
+                    &Config::start_size,
+                    "The size every triangle starts with, in percent of the canvas;"
+                    "The allowed value range is [min_size,max_size[;"
+                    "A value < 0 (the default) draws each size at random in [min_size,max_size[;"
+                ),
+                setting(
+                    "min_opaqueness",
+                    &Config::min_opaqueness,
+                    "The minimum allowed opaqueness of triangles;"
+                    "The allowed value range is [0,maxOpaqueness[;"
+                ),
+                setting(
+                    "max_opaqueness",
+                    &Config::max_opaqueness,
+                    "The maximum allowed opaqueness of triangles;"
+                    "The allowed value range is ]minOpaqueness,1];"
+                ),
+                setting(
+                    "adapt_ad_prob",
+                    &Config::adapt_ad_prob,
+                    "Determines the rate of adaption of adProb. Set to 0, if you do not need this "
+                    "feature;"
+                ),
+                setting(
+                    "loc_adapt_ad_prob",
+                    &Config::loc_adapt_ad_prob,
+                    "Determines the rate of adaption of location-adProb. Set to 0, if you do not "
+                    "need "
+                    "this feature;"
+                ),
+                setting(
+                    "min_ad_prob",
+                    &Config::min_ad_prob,
+                    "The lower allowed boundary for adProb-variation;"
+                ),
+                setting(
+                    "max_ad_prob",
+                    &Config::max_ad_prob,
+                    "The upper allowed boundary for adProb-variation;"
+                ),
+                setting(
+                    "loc_min_ad_prob",
+                    &Config::loc_min_ad_prob,
+                    "The lower allowed boundary for loc_adProb-variation;"
+                ),
+                setting(
+                    "loc_max_ad_prob",
+                    &Config::loc_max_ad_prob,
+                    "The upper allowed boundary for loc_adProb-variation;"
+                ),
+                setting(
+                    "ad_prob",
+                    &Config::ad_prob,
+                    "The probability for random adaptions of values in evolutionary algorithms;"
+                    "The allowed value range is [0,1];"
+                ),
+                setting(
+                    "loc_ad_prob",
+                    &Config::loc_ad_prob,
+                    "The probability for random adaptions of location parameters of values in "
+                    "evolutionary algorithms;"
+                    "The allowed value range is [0,1];"
+                ),
+                setting(
+                    "sigma",
+                    &Config::sigma,
+                    "The sigma for gauss-adaption in ES;"
+                    "sigma must be positive;"
+                    "Recommended value range [0,1];"
+                ),
+                setting(
+                    "min_sigma",
+                    &Config::min_sigma,
+                    "The minimum value of sigma;"
+                    "minSigma must be positive and smaller than maxSigma;"
+                ),
+                setting(
+                    "max_sigma",
+                    &Config::max_sigma,
+                    "The maximum value of sigma;"
+                    "maxSigma must be positive and larger than minSigma;"
+                ),
+                setting(
+                    "sigma_sigma",
+                    &Config::sigma_sigma,
+                    "Influences the self-adaption of gauss-mutation in ES;"
+                    "sigmaSigma must be positive;"
+                    "The allowed value range is [0,1];"
+                ),
+                setting(
+                    "loc_sigma",
+                    &Config::loc_sigma,
+                    "The sigma for gauss-adaption of location parameters in ES;"
+                    "loc_sigma must be positive;"
+                    "Recommended value range [0,1];"
+                ),
+                setting(
+                    "loc_min_sigma",
+                    &Config::loc_min_sigma,
+                    "The minimum value of sigma for location parameters;"
+                    "loc_minSigma must be positive and smaller than loc_maxSigma;"
+                ),
+                setting(
+                    "loc_max_sigma",
+                    &Config::loc_max_sigma,
+                    "The maximum value of sigma for location parameters;"
+                    "loc_maxSigma must be positive and larger than loc_minSigma;"
+                ),
+                setting(
+                    "loc_sigma_sigma",
+                    &Config::loc_sigma_sigma,
+                    "Influences the self-adaption of gauss-mutation in ES for location parameters;"
+                    "loc_sigmaSigma must be positive;"
+                    "The allowed value range is [0,1];"
+                ),
+                setting(
+                    "bg_red",
+                    &Config::bg_red,
+                    "The initial background color (red channel);"
+                    "Negative values mean random initialization;"
+                    "Otherwise the allowed value range is [0.,1.];"
+                ),
+                setting(
+                    "bg_green",
+                    &Config::bg_green,
+                    "The initial background color (green channel);"
+                    "Negative values mean random initialization;"
+                    "Otherwise the allowed value range is [0.,1.];"
+                ),
+                setting(
+                    "bg_blue",
+                    &Config::bg_blue,
+                    "The initial background color (blue channel);"
+                    "Negative values mean random initialization;"
+                    "Otherwise the allowed value range is [0.,1.];"
+                ),
+                setting(
+                    "n_triangles",
+                    &Config::n_triangles,
+                    "The number of triangles that will constitute;"
+                    "each candidate image;"
+                    "Allowed value range [1,1000]"
+                ),
+                setting(
+                    "alpha_sort",
+                    &Config::alpha_sort,
+                    "Whether triangles should be sorted according;"
+                    "to their alpha channel;"
+                ),
+                setting(
+                    "mutate_alpha_channel",
+                    &Config::mutate_alpha_channel,
+                    "Whether the alpha channel shall be mutated;"
+                ),
+                setting(
+                    "change_bg_color",
+                    &Config::change_bg_color,
+                    "Whether the background color shall be mutated;"
+                )
+            );
+        }
     };
 
-    /** @brief Registers the config-file options, binding them to the passed Config */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /** @brief Builds the flat genome's labelled structure (per triangle: cx,cy,radius,3 angles,r,g,b,a,
      *  then 3 background colours), after checking the Config (Config::check()) */
     static Genome::GenomeData buildGenome(const Config &c);
@@ -288,7 +467,7 @@ protected:
 /******************************************************************************/
 /**
      * A factory for GImageIndividual objects: an alias for the generic, config-driven
-     * GIndividualFactory, for which GImageIndividual supplies the static describeConfig /
+     * GIndividualFactory, for which GImageIndividual supplies Config::settings() and the static
      * buildGenome / applyConfig / buildAdaptionConfig hooks. Call sites use ctor(path), get_as<>()
      * and the factory's getAdaptionConfig(sample).
      */

@@ -39,13 +39,14 @@
 #include <memory>
 #include <ranges>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 // Boost headers
 
 // Geneva headers
 #include "common/GArchiveNamed.hpp"
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig()
@@ -65,7 +66,7 @@
  * marshaller flattens the batch and the device kernel evaluates it.
  *
  * It follows the config-driven flat-individual pattern GIndividualFactory<Derived> drives (a @c Config of
- * tunables, @c describeConfig / @c buildGenome / @c buildAdaptionConfig / @c evaluate; its serialize() is
+ * tunables, @c Config::settings() / @c buildGenome / @c buildAdaptionConfig / @c evaluate; its serialize() is
  * generated from the @c genome_only marker).
  */
 class GGPUParaboloid : public Gem::Geneva::Genome::GGenomeT<GGPUParaboloid> {
@@ -85,39 +86,19 @@ public:
         double min = -10.;       ///< the lower boundary of each parameter
         double max = 10.;        ///< the upper boundary of each parameter
         double sigma = 0.5;      ///< the initial Gauss mutation width (a fraction of the range)
-    };
 
-    /** @brief Registers this problem's config-file options, binding them to @p c. */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c) {
-        gpb.registerFileParameter<std::size_t>(
-            "par_dim",
-            c.par_dim,
-            c.par_dim,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Number of parameters"
-        );
-        gpb.registerFileParameter<double>(
-            "min",
-            c.min,
-            c.min,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Lower bound"
-        );
-        gpb.registerFileParameter<double>(
-            "max",
-            c.max,
-            c.max,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Upper bound"
-        );
-        gpb.registerFileParameter<double>(
-            "sigma",
-            c.sigma,
-            c.sigma,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Initial Gauss sigma"
-        );
-    }
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting("par_dim", &Config::par_dim, "Number of parameters"),
+                setting("min", &Config::min, "Lower bound"),
+                setting("max", &Config::max, "Upper bound"),
+                setting("sigma", &Config::sigma, "Initial Gauss sigma")
+            );
+        }
+    };
 
     /** @brief Builds the (structure-only) genome + its shared, immutable layout from the parsed config. */
     static Gem::Geneva::Genome::GenomeData buildGenome(const Config &c) {

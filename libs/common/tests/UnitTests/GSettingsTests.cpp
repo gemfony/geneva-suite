@@ -31,6 +31,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +49,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GSettings.hpp"
 
 using namespace Gem::Common;
@@ -323,6 +325,12 @@ TEST_CASE("A described struct is read from the command line", "[common][settings
         CHECK(read.ping == 3s);
         CHECK(read.port == 4711);
     }
+    SECTION("an unsigned number is refused when negative (it was read as the largest value)") {
+        CHECK_THROWS_AS(parsedSample({"--count", "-1"}), GCommandLineError);
+        CHECK_THROWS_WITH(parsedSample({"--port", "-1"}), ContainsSubstring("port"));
+        CHECK_THROWS_AS(parsedSample({"--port", "70000"}), GCommandLineError);
+        CHECK(parsedSample({"--count", "+4"}).count == 4);
+    }
     SECTION("a duration that is no limit is refused, naming the option") {
         CHECK_THROWS_AS(parsedSample({"--lease_ms", "-1"}), GCommandLineError);
         CHECK_THROWS_WITH(parsedSample({"--ping", "1s"}), ContainsSubstring("ping"));
@@ -360,4 +368,381 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     CHECK(given.max_iterations == 0U);
     CHECK(given.max_seconds == 30s);
     CHECK_THROWS_AS(parse({"--maxSeconds", "-1"}), GCommandLineError);
+    // In a file a std::optional member has no entry
+    GParserBuilder file;
+    WithOptional values{.max_iterations = 7};
+    registerFileSettings(file, values);
+    CHECK(file.numberOfFileOptions() == 0);
+    CHECK(values.max_iterations == 7U);
+}
+
+/******************************************************************************/
+// Lists, pairs, the command line's own forms, prefixes, derived structs, the run-time form
+
+namespace {
+
+/** A struct with the containers and the pair a description holds */
+struct Lists {
+    std::vector<double> start{1., 2.};
+    std::vector<serializationMode> modes{serializationMode::GEM_BINARY};
+    std::array<std::int32_t, 3> block{1, 2, 3};
+    bool may_throw = false;
+    double likelihood = 0.25;
+    std::uint32_t level = 0;
+    std::string log_images = "none";
+
+    static auto settings() {
+        return std::make_tuple(
+            setting("start", &Lists::start, "The start values"),
+            setting("modes", &Lists::modes, "The modes"),
+            setting("block", &Lists::block, "The block"),
+            settingPair(
+                "throw_behaviour",
+                setting("may_throw", &Lists::may_throw, "Whether it may throw"),
+                setting("throw_likelihood", &Lists::likelihood, "How likely")
+            ),
+            setting("level", &Lists::level, "The level").implicitValue(3),
+            setting("log_images", &Lists::log_images, "Rarely needed").secondary()
+        );
+    }
+};
+
+/** Parses @p args with the options of a Lists */
+Lists parsedLists(std::vector<std::string> args, const std::string &prefix = "") {
+    GParserBuilder gpb;
+    Lists bound;
+    registerCLSettings(gpb, bound, prefix);
+    Argv argv(std::move(args));
+    (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+    return bound;
+}
+
+/** A base struct and one derived from it, which joins the base's description */
+struct BaseSettings {
+    std::uint32_t max_iteration = 1000;
+    GHmsDuration max_duration{};
+
+    static auto settings() {
+        return std::make_tuple(
+            setting("max_iteration", &BaseSettings::max_iteration, "The iterations"),
+            setting("max_duration", &BaseSettings::max_duration, "The time limit")
+        );
+    }
+    bool operator==(const BaseSettings &) const = default;
+};
+struct DerivedSettings : BaseSettings {
+    std::size_t population = 100;
+
+    static auto settings() {
+        return std::tuple_cat(
+            BaseSettings::settings(),
+            std::make_tuple(setting("population", &DerivedSettings::population, "The size"))
+        );
+    }
+};
+static_assert(DescribedSettings<DerivedSettings>);
+static_assert(std::is_aggregate_v<DerivedSettings>);
+
+/** The struct of a run-time description: values with generated keys */
+struct Knobs {
+    std::vector<double> values{0.5, 7.};
+    std::string name = "knobs";
+};
+
+/** A run-time description of Knobs: one key per value, the integer one read as an integer */
+GSettingsListT<Knobs> knobList() {
+    GSettingsListT<Knobs> list;
+    list.add(setting("name", &Knobs::name, "The name"));
+    list.add<double>(
+        "init_rate",
+        "The rate",
+        [](const Knobs &k) { return k.values.at(0); },
+        [](Knobs &k, double v) { k.values.at(0) = v; }
+    );
+    list.add<std::int32_t>(
+        "init_count",
+        "The count",
+        [](const Knobs &k) { return static_cast<std::int32_t>(k.values.at(1)); },
+        [](Knobs &k, std::int32_t v) { k.values.at(1) = v; }
+    );
+    return list;
+}
+
+} // namespace
+
+TEST_CASE("Lists and pairs of a described struct in its file", "[common][settings]") {
+    const auto path = scratch("lists");
+    SECTION("a vector, an array and a pair round-trip; the pair under its group key") {
+        writeSettings(
+            path,
+            Lists{
+                .start = {},
+                .modes = {serializationMode::GEM_JSON, serializationMode::GEM_BINARY},
+                .block = {4, 5, 6},
+                .may_throw = true,
+                .likelihood = 0.5
+            }
+        );
+        const auto doc = parseJsonFile(path);
+        CHECK(doc.at("start").at("value").as_array().empty());
+        CHECK(doc.at("modes").at("value").as_array().at(0).as_string() == "GEM_JSON");
+        CHECK(doc.at("throw_behaviour").as_object().contains("throw_likelihood"));
+        const auto read = readSettings<Lists>(path);
+        CHECK(read.start.empty());
+        CHECK(
+            read.modes == std::vector{serializationMode::GEM_JSON, serializationMode::GEM_BINARY}
+        );
+        CHECK(read.block == std::array<std::int32_t, 3>{4, 5, 6});
+        CHECK(read.may_throw);
+        CHECK(read.likelihood == 0.5);
+    }
+    SECTION("an array of the wrong length is refused") {
+        writeText(path, R"({ "block": { "value": [ 1, 2 ] } })");
+        CHECK_THROWS(readSettings<Lists>(path));
+    }
+    SECTION("a vector of enumerations is read by name, an unknown name refused") {
+        writeText(path, R"({ "modes": { "value": [ "GEM_JSON" ] } })");
+        CHECK(readSettings<Lists>(path).modes == std::vector{serializationMode::GEM_JSON});
+        writeText(path, R"({ "modes": { "value": [ "GEM_XML" ] } })");
+        CHECK_THROWS_WITH(readSettings<Lists>(path), ContainsSubstring("GEM_XML"));
+    }
+    SECTION("a secondary entry is left out of a file that holds the essential ones only") {
+        GParserBuilder gpb;
+        Lists values;
+        registerFileSettings(gpb, values);
+        gpb.writeConfigFile(path, "", false);
+        const auto keys = keysOf(path);
+        CHECK(std::ranges::find(keys, "log_images") == keys.end());
+        CHECK(std::ranges::find(keys, "level") != keys.end());
+    }
+}
+
+TEST_CASE("Lists and pairs of a described struct on the command line", "[common][settings]") {
+    SECTION("not given: the members' values") {
+        const auto read = parsedLists({});
+        CHECK(read.start == std::vector{1., 2.});
+        CHECK(read.block == std::array<std::int32_t, 3>{1, 2, 3});
+        CHECK(read.level == 0);
+    }
+    SECTION("a vector and an array by repeating the option, a pair's members by their keys") {
+        const auto read = parsedLists(
+            {"--start",
+             "3",
+             "--start",
+             "4.5",
+             "--modes",
+             "GEM_JSON",
+             "--block",
+             "7",
+             "--block",
+             "8",
+             "--block",
+             "9",
+             "--may_throw",
+             "--throw_likelihood",
+             "0.75"}
+        );
+        CHECK(read.start == std::vector{3., 4.5});
+        CHECK(read.modes == std::vector{serializationMode::GEM_JSON});
+        CHECK(read.block == std::array<std::int32_t, 3>{7, 8, 9});
+        CHECK(read.may_throw);
+        CHECK(read.likelihood == 0.75);
+    }
+    SECTION("an array given with the wrong number of values is refused") {
+        CHECK_THROWS_WITH(parsedLists({"--block", "1"}), ContainsSubstring("needs 3 values"));
+    }
+    SECTION("an option with an implicit value") {
+        CHECK(parsedLists({"--level"}).level == 3);
+        CHECK(parsedLists({"--level", "5"}).level == 5);
+    }
+    SECTION("a prefix names the options of one instance") {
+        CHECK(parsedLists({"--ealevel", "2"}, "ea").level == 2);
+        CHECK_THROWS_AS(parsedLists({"--level", "2"}, "ea"), GCommandLineError);
+    }
+    SECTION("two instances of one struct on one command line, merged by their prefixes") {
+        GParserBuilder gpb;
+        Lists first;
+        Lists second;
+        registerCLSettings(gpb, first, "a_");
+        registerCLSettings(gpb, second, "b_");
+        Argv argv({"--a_level", "1", "--b_level", "2"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        Lists chosen{.level = 9};
+        mergeGivenSettings(gpb, second, chosen, "b_");
+        CHECK(first.level == 1);
+        CHECK(chosen.level == 2);
+        CHECK(chosen.start == std::vector{1., 2.});
+    }
+}
+
+TEST_CASE("GHmsDuration reads and writes hh:mm:ss", "[common][settings]") {
+    const auto read = [](const std::string &text) { return parseWhole<GHmsDuration>(text); };
+    CHECK(read("00:00:00") == GHmsDuration{});
+    CHECK(read("90")->value == std::chrono::seconds(90));
+    CHECK(read("1:30")->value == std::chrono::seconds(90));
+    CHECK(read("01:00:05")->value == std::chrono::seconds(3605));
+    CHECK_FALSE(read("1:2:3:4").has_value());
+    CHECK_FALSE(read("ten").has_value());
+    CHECK_FALSE(read("-1").has_value());
+    CHECK(Gem::Common::to_string(GHmsDuration{std::chrono::seconds(3605)}) == "01:00:05");
+    CHECK(Gem::Common::to_string(GHmsDuration{std::chrono::hours(120)}) == "120:00:00");
+}
+
+TEST_CASE("A derived struct joins its base's description", "[common][settings]") {
+    const auto path = scratch("derived");
+    SECTION("an instance's own values are the defaults of the file it writes") {
+        DerivedSettings own;
+        own.max_iteration = 20; // a derived class's own default
+        own.max_duration = GHmsDuration{std::chrono::minutes(2)};
+        const auto read = readSettings(path, own);
+        CHECK(read.max_iteration == 20);
+        const auto doc = parseJsonFile(path);
+        CHECK(doc.at("max_iteration").at("default").as_int64() == 20);
+        CHECK(doc.at("max_duration").at("value").as_string() == "00:02:00");
+        CHECK(doc.at("population").at("value").as_int64() == 100);
+    }
+    SECTION("a duration text that is no time limit is refused") {
+        writeText(path, R"({ "max_duration": { "value": "1:x" } })");
+        CHECK_THROWS_WITH(readSettings<DerivedSettings>(path), ContainsSubstring("hh:mm:ss"));
+    }
+    SECTION("on the command line") {
+        GParserBuilder gpb;
+        DerivedSettings bound;
+        registerCLSettings(gpb, bound);
+        Argv argv({"--max_duration", "0:10", "--population", "7"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        CHECK(bound.max_duration.value == std::chrono::seconds(10));
+        CHECK(bound.population == 7);
+        CHECK(bound.max_iteration == 1000);
+    }
+}
+
+TEST_CASE("A description built at run time", "[common][settings]") {
+    const auto path = scratch("runtime");
+    const auto list = knobList();
+    CHECK(list.size() == 3);
+    SECTION("its file: generated keys, the integer read as an integer") {
+        const auto written = readSettings(path, Knobs{}, list);
+        CHECK(written.values == std::vector{0.5, 7.});
+        CHECK(
+            keysOf(path) == std::vector<std::string>{"header", "init_count", "init_rate", "name"}
+        );
+        writeText(path, R"({ "init_rate": { "value": 0.125 }, "init_count": { "value": 3 } })");
+        const auto read = readSettings(path, Knobs{}, list);
+        CHECK(read.values == std::vector{0.125, 3.});
+        writeText(path, R"({ "init_count": { "value": 2.5 } })");
+        CHECK_THROWS(readSettings(path, Knobs{}, list));
+    }
+    SECTION("its command line, merged into a choice") {
+        GParserBuilder gpb;
+        Knobs bound;
+        registerCLSettings(gpb, bound, list, "meta_");
+        Argv argv({"--meta_init_count", "11"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        CHECK(bound.values == std::vector{0.5, 11.});
+        Knobs chosen{.values = {9., 9.}, .name = "chosen"};
+        mergeGivenSettings(gpb, bound, chosen, list, "meta_");
+        CHECK(chosen.values == std::vector{9., 11.});
+        CHECK(chosen.name == "chosen");
+    }
+}
+
+TEST_CASE(
+    "A command-line option with a call-back and a repeatable one with a default",
+    "[common][settings]"
+) {
+    GParserBuilder gpb;
+    double seen = -1.;
+    std::vector<std::string> modules;
+    gpb.registerCLParameter<double>("rate", 0.5, [&seen](double v) { seen = v; }, "A rate");
+    gpb.registerCLRepeatableParameter<std::string>("module", modules, "A module", {"a", "b"});
+    SECTION("not given: the defaults") {
+        Argv argv({});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        CHECK(seen == 0.5);
+        CHECK(modules == std::vector<std::string>{"a", "b"});
+    }
+    SECTION("given") {
+        Argv argv({"--rate", "2", "--module", "c"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        CHECK(seen == 2.);
+        CHECK(modules == std::vector<std::string>{"c"});
+        CHECK(gpb.givenExplicitly("rate"));
+    }
+}
+
+/******************************************************************************/
+// Serialization through the description
+
+namespace {
+
+/** A derived struct that serializes itself through its description, a pair included */
+struct Archived : BaseSettings {
+    std::string file = "none";
+    bool active = false;
+    serializationMode mode = serializationMode::GEM_BINARY;
+    std::vector<double> start{1., 2.};
+
+    static auto settings() {
+        return std::tuple_cat(
+            BaseSettings::settings(),
+            std::make_tuple(
+                settingPair(
+                    "termination",
+                    setting("file", &Archived::file, "The file"),
+                    setting("active", &Archived::active, "Whether it is used")
+                ),
+                setting("mode", &Archived::mode, "A mode"),
+                setting("start", &Archived::start, "The start values")
+            )
+        );
+    }
+    bool operator==(const Archived &) const = default;
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int) {
+        serializeSettings(ar, *this);
+    }
+};
+
+} // namespace
+
+TEST_CASE("A described struct serializes each member under its key", "[common][settings]") {
+    const Archived values{
+        {.max_iteration = 7, .max_duration = GHmsDuration{std::chrono::seconds(3605)}},
+        "stop.txt",
+        true,
+        serializationMode::GEM_JSON,
+        {0.5}
+    };
+    for(const auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+        const std::string text = archiveToString("settings", values, mode);
+        Archived read;
+        archiveFromString("settings", read, text, mode);
+        CHECK(read == values);
+        CHECK(read.max_duration.value == std::chrono::seconds(3605));
+    }
+    // The keys of the description, a pair's members by their own keys, are the archive's names
+    const std::string json = archiveToString("settings", values, serializationMode::GEM_JSON);
+    for(const char *key : {"max_iteration", "max_duration", "file", "active", "mode", "start"}) {
+        CHECK_THAT(json, ContainsSubstring(std::string("\"") + key + "\""));
+    }
+    CHECK_THAT(json, not ContainsSubstring("\"termination\""));
+}
+
+TEST_CASE(
+    "A run-time description with an option that is only written when given",
+    "[common][settings]"
+) {
+    // The entry is a command-line option only: the command line takes it, a file has no entry
+    GSettingsListT<WithOptional> list;
+    list.add(setting("maxIterations", &WithOptional::max_iterations, "The iterations"));
+    GParserBuilder gpb;
+    WithOptional bound;
+    registerCLSettings(gpb, bound, list, "ea");
+    Argv argv({"--eamaxIterations", "4"});
+    (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+    CHECK(bound.max_iterations == 4U);
+    GParserBuilder file;
+    registerFileSettings(file, bound, list);
+    CHECK(file.numberOfFileOptions() == 0);
 }

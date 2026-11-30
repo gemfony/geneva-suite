@@ -48,7 +48,7 @@
 #include <vector>
 
 // Geneva header files go here
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 
@@ -91,12 +91,62 @@ public:
         std::uint32_t n_measurements = 3;                        ///< Measurements per time
         std::uint32_t inter_measurement_delay = 1;               ///< Seconds between two times
         bool split_evaluation = true; ///< The group shares the time (or each sleeps all of it)
-        /// The shortest pause between two looks [us]; courtier's default for the waits of MPI
-        std::uint32_t poll_pause_min =
-            static_cast<std::uint32_t>(Gem::Courtier::GMPIPEERPOLLPAUSEMIN.count());
-        /// The longest pause between two looks [us]; courtier's default for the waits of MPI
-        std::uint32_t poll_pause_max =
-            static_cast<std::uint32_t>(Gem::Courtier::GMPIPEERPOLLPAUSEMAX.count());
+        /// The shortest pause between two looks; courtier's default for the waits of MPI
+        std::chrono::microseconds poll_pause_min = Gem::Courtier::GMPIPEERPOLLPAUSEMIN;
+        /// The longest pause between two looks; courtier's default for the waits of MPI
+        std::chrono::microseconds poll_pause_max = Gem::Courtier::GMPIPEERPOLLPAUSEMAX;
+
+        /** @brief The keys of the configuration file (common/GSettings.hpp) @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "n_variables",
+                    &Config::n_variables,
+                    "The number of (ballast) double parameters of the genome"
+                ),
+                setting(
+                    "delays",
+                    &Config::delays,
+                    "The evaluation times the benchmark cycles through, as (seconds,milliseconds), "
+                    "..."
+                ),
+                setting("result_file", &Config::result_file, "The plot script of the results"),
+                setting(
+                    "short_result_file",
+                    &Config::short_result_file,
+                    "The table of the results"
+                ),
+                setting(
+                    "n_measurements",
+                    &Config::n_measurements,
+                    "The number of measurements of each evaluation time"
+                ),
+                setting(
+                    "inter_measurement_delay",
+                    &Config::inter_measurement_delay,
+                    "The seconds to wait after the measurements of an evaluation time"
+                ),
+                setting(
+                    "split_evaluation",
+                    &Config::split_evaluation,
+                    "Whether the processes of a group share an evaluation time (or each sleeps all "
+                    "of it)"
+                ),
+                setting(
+                    "poll_pause_min",
+                    &Config::poll_pause_min,
+                    "Microseconds: the first pause of a process that looks for a message and finds "
+                    "none;"
+                    " the pause doubles up to poll_pause_max"
+                ),
+                setting(
+                    "poll_pause_max",
+                    &Config::poll_pause_max,
+                    "Microseconds: the longest pause between two looks for a message"
+                )
+            );
+        }
     };
 
     /** @brief The default constructor (for the archive) */
@@ -106,8 +156,6 @@ public:
     /** @brief The destructor */
     ~GSleepGroupIndividual() override = default;
 
-    /** @brief Reads the configuration file, writing it with defaults if it is not there */
-    static Config readConfig(const std::filesystem::path &);
     /** @brief The evaluation times of a configuration */
     static std::vector<std::chrono::duration<double>> evaluationTimes(const Config &);
     /** @brief An individual of the given evaluation time */

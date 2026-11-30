@@ -75,19 +75,6 @@ public:
     [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &) const override {
         return nullptr;
     }
-
-protected:
-    /** @brief --nWorkerThreads, listed under --showAll @param gpb The launcher's parser */
-    void addOptions_(Gem::Common::GParserBuilder &gpb) override {
-        this->option(
-                gpb,
-                "nWorkerThreads",
-                &GStdThreadConsumerConfig::nThreads,
-                GStdThreadConsumerConfig{}.nThreads,
-                "[stc] The number of worker threads (0: the hardware threads of the process)"
-        )
-            .setHidden();
-    }
 };
 
 /******************************************************************************/

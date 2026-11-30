@@ -319,11 +319,12 @@ int main(int argc, char **argv) {
     auto const pop_ptr = std::make_shared<OA::GSimulatedAnnealing>();
 
     // General settings
-    pop_ptr->setPopulationSizes(populationSize, nParents);
-    pop_ptr->setMaxIteration(maxIterations);
-    pop_ptr->setMaxTime(std::chrono::minutes(maxMinutes));
-    pop_ptr->setReportIteration(reportIteration);
-    pop_ptr->setRecombinationMethod(rScheme);
+    pop_ptr->settings().default_population_size = populationSize;
+    pop_ptr->settings().n_parents = nParents;
+    pop_ptr->settings().max_iteration = maxIterations;
+    pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(maxMinutes)};
+    pop_ptr->settings().report_iteration = reportIteration;
+    pop_ptr->settings().recombination_method = rScheme;
 
     // Add individuals to the population.
     for(auto ind : parentIndividuals) {

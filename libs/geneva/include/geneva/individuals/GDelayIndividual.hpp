@@ -52,6 +52,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -170,16 +171,85 @@ public:
         std::uint32_t inter_measurement_delay = 1; ///< Seconds to wait between two measurements
         bool may_crash = false;                    ///< Whether the fitness function may throw
         double throw_likelihood = 0.001; ///< Likelihood of a throw from the fitness function
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting("n_variables", &Config::n_variables, "The number of variables to act on"),
+                setting(
+                    "delays",
+                    &Config::delays,
+                    "A list of delays through which the benchmark should cycle. Format: "
+                    "seconds:milliseconds"
+                ),
+                setting(
+                    "sleep_randomly",
+                    &Config::sleep_randomly,
+                    "Indicates whether the individual should sleep for a random amount of time\n"
+                    "rather than a fixed amount of time"
+                ),
+                setting(
+                    "lower_rand_sleep_boundary",
+                    &Config::lower_rand_sleep_boundary,
+                    "The lower boundary for random sleep times in the\n"
+                    "fitness function (seconds, double value)"
+                ),
+                setting(
+                    "upper_rand_sleep_boundary",
+                    &Config::upper_rand_sleep_boundary,
+                    "The upper boundary for random sleep times in the\n"
+                    "fitness function (seconds, double value)"
+                ),
+                setting(
+                    "result_file",
+                    &Config::result_file,
+                    "The name of a file to which results should be stored"
+                ),
+                setting(
+                    "short_result_file",
+                    &Config::short_result_file,
+                    "The name of a file to which short results should be stored"
+                ),
+                setting(
+                    "n_measurements",
+                    &Config::n_measurements,
+                    "The number of measurements for each delay"
+                ),
+                setting(
+                    "inter_measurement_delay",
+                    &Config::inter_measurement_delay,
+                    "The amount of seconds to wait between two measurements"
+                ),
+                Gem::Common::settingPair(
+                    "throw_behaviour",
+                    setting(
+                        "may_throw",
+                        &Config::may_crash,
+                        "Indicates whether the fitness function may throw after the sleep time"
+                    ),
+                    setting(
+                        "throw_likelihood",
+                        &Config::throw_likelihood,
+                        "Indicates the likelihood that the fitness function throws"
+                    )
+                )
+            );
+        }
+
+        /** @brief Refuses a throw likelihood outside [0, 1] (it is not corrected)
+         *  @throws gem_exception naming the key and the value */
+        void check() const {
+            Gem::Common::checkThat(
+                throw_likelihood >= 0. && throw_likelihood <= 1.,
+                "The throw_likelihood of GDelayIndividual is ",
+                throw_likelihood,
+                "; it must lie in [0, 1]"
+            );
+        }
     };
 
-    /**
-     * @brief Registers the delay configuration options, binding them to the passed Config
-     */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
-    /**
-     * @brief Reads a delay configuration file (creating it with defaults if it does not exist)
-     */
-    static Config readConfig(std::filesystem::path const &config_file);
     /**
      * @brief Parses the textual "delays" list of a Config into (seconds, milliseconds) tuples
      */

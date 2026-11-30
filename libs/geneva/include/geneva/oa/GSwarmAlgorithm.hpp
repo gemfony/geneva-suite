@@ -51,6 +51,110 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
+ * @brief The settings of the swarm algorithm: the base's, the neighborhoods, the factors of the
+ * velocity update and the repulsion.
+ */
+struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
+    std::size_t n_neighborhoods = DEFAULTNNEIGHBORHOODS; ///< The number of neighborhoods (>= 1)
+    /// The number of individuals in each neighborhood (>= 2)
+    std::size_t default_n_neighborhood_members = DEFAULTNNEIGHBORHOODMEMBERS;
+    double c_personal = DEFAULTCPERSONAL;         ///< The factor of the personal best distances
+    double c_neighborhood = DEFAULTCNEIGHBORHOOD; ///< The factor of the neighborhood best distances
+    double c_global = DEFAULTCGLOBAL;             ///< The factor of the global best distances
+    double c_velocity = DEFAULTCVELOCITY;         ///< The factor of the velocities
+    /// The fraction of a value range used for the initialization of the velocity, in ]0, 1]
+    double velocity_range_percentage = DEFAULTVELOCITYRANGEPERCENTAGE;
+    updateRule update_rule = DEFAULTUPDATERULE; ///< How the parameters are updated
+    /// Whether neighborhoods are filled up randomly (true) or with equal values (false)
+    bool random_fill_up = true;
+    /// The number of stalls as of which the swarm repels instead of attracting (0: never)
+    std::uint32_t repulsion_threshold = DEFREPULSIONTHRESHOLD;
+
+    /** @brief The description of the settings: the base's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GSwarmAlgorithmSettings;
+        using Gem::Common::setting;
+        using Gem::Common::settingPair;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::settings(),
+            std::make_tuple(
+                settingPair(
+                    "swarm_size",
+                    setting(
+                        "n_neighborhoods",
+                        &S::n_neighborhoods,
+                        "The desired number of neighborhoods in the population"
+                    ),
+                    setting(
+                        "n_neighborhood_members",
+                        &S::default_n_neighborhood_members,
+                        "The desired number of members in each neighborhood"
+                    )
+                ),
+                setting(
+                    "c_personal",
+                    &S::c_personal,
+                    "A constant to be multiplied with the personal direction vector"
+                ),
+                setting(
+                    "c_neighborhood",
+                    &S::c_neighborhood,
+                    "A constant to be multiplied with the neighborhood direction vector"
+                ),
+                setting(
+                    "c_global",
+                    &S::c_global,
+                    "A constant to be multiplied with the global direction vector"
+                ),
+                setting(
+                    "c_velocity",
+                    &S::c_velocity,
+                    "A constant to be multiplied with the old velocity vector"
+                ),
+                setting(
+                    "velocity_range_percentage",
+                    &S::velocity_range_percentage,
+                    "Sets the velocity-range percentage"
+                ),
+                setting(
+                    "update_rule",
+                    &S::update_rule,
+                    "Specifies whether a linear (SWARM_UPDATERULE_LINEAR) or classical\n"
+                    "(SWARM_UPDATERULE_CLASSIC)\n"
+                    "update rule should be used"
+                ),
+                setting(
+                    "random_fill_up",
+                    &S::random_fill_up,
+                    "Specifies whether neighborhoods should be filled up\n"
+                    "randomly (true) or start with equal values (false)"
+                ),
+                setting(
+                    "repulsion_threshold",
+                    &S::repulsion_threshold,
+                    "The number of stalls as of which the algorithm switches to repulsive mode\n"
+                    "Set this to 0 in order to disable this feature"
+                )
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit (the base's check() first) */
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GSwarmAlgorithmSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
+/**
  * @brief A particle-swarm optimizer (PSO): a population of candidate solutions ("particles") that move
  * through the parameter space pulled towards the best positions found so far.
  *
@@ -80,12 +184,12 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * @par Velocity clamping
  * After the update each velocity component is clamped (pruneVelocity()) so that it stays within a
  * per-dimension cap proportional to that parameter's value range (a configurable percentage,
- * velocity_range_percentage_); if any component overflows, the whole velocity vector is scaled down by
+ * settings_.velocity_range_percentage); if any component overflows, the whole velocity vector is scaled down by
  * the largest overflow ratio, preserving its direction. A frozen (equal-bound) parameter has a zero
  * range and hence a zero velocity cap, which is handled without dividing by the zero range.
  *
  * @par Repulsion (stall escape)
- * With a non-zero repulsion threshold (setRepulsionThreshold()) the swarm flips the move to
+ * With a non-zero repulsion threshold (the setting repulsion_threshold) the swarm flips the move to
  * \f$ \mathbf{x}_i \leftarrow \mathbf{x}_i - \mathbf{v}_i \f$ once the run has stalled for that many
  * iterations, so particles walk @e away from the known bests to escape a local optimum, reverting to
  * attraction once progress resumes.
@@ -108,7 +212,7 @@ private:
     /** @brief Single declaration of ALL this class's local data members, driving the
      * GReflectiveInterfaceBaseT-generated serialize(), load_(), compare_() and name_() from one source.
      *
-     * The neighborhood bookkeeping (n_neighborhoods_ / n_neighborhood_members_cnt_) is copied by plain
+     * The neighborhood bookkeeping (n_neighborhood_members_cnt_) is copied by plain
      * assignment; the per-neighborhood bests (neighborhood_bests_cnt_) and the global best (global_best_ptr_)
      * are independent clone() SNAPSHOTS (never aliases into the population), so the cloneable-member policies
      * deep-clone them element-wise -- correctly reproducing every iteration state, including iteration 0
@@ -118,19 +222,7 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member(
-                "default_n_neighborhood_members_",
-                self.default_n_neighborhood_members_
-            ),
-            Gem::Common::make_member("c_personal_", self.c_personal_),
-            Gem::Common::make_member("c_neighborhood_", self.c_neighborhood_),
-            Gem::Common::make_member("c_global_", self.c_global_),
-            Gem::Common::make_member("c_velocity_", self.c_velocity_),
-            Gem::Common::make_member("update_rule_", self.update_rule_),
-            Gem::Common::make_member("random_fill_up_", self.random_fill_up_),
-            Gem::Common::make_member("repulsion_threshold_", self.repulsion_threshold_),
-            Gem::Common::make_member("velocity_range_percentage_", self.velocity_range_percentage_),
-            Gem::Common::make_member("n_neighborhoods_", self.n_neighborhoods_),
+            Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_member(
                 "n_neighborhood_members_cnt_",
                 self.n_neighborhood_members_cnt_
@@ -161,93 +253,29 @@ public:
     /** @brief The destructor */
     ~GSwarmAlgorithm() override = default;
 
-    /**
-     * @brief Sets the number of neighborhoods and the number of members in them.
-     */
-    void setSwarmSizes(std::size_t n_neighborhoods, std::size_t default_n_neighborhood_members);
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GSwarmAlgorithmSettings;
+    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     *  which checks them @return The settings */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+    /** @brief Checks settings (settings_type::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const settings_type &settings) {
+        settings.check();
+        settings_ = settings;
+    }
 
-    /**
-     * @brief Allows to set a static multiplier for personal distances.
-     */
-    void setCPersonal(double c_personal);
-    /**
-     * @brief Allows to retrieve the static multiplier for personal distances.
-     */
-    double getCPersonal() const;
-
-    /**
-     * @brief Allows to set a static multiplier for neighborhood distances.
-     */
-    void setCNeighborhood(double c_neighborhood);
-    /**
-     * @brief Allows to retrieve the static multiplier for neighborhood distances.
-     */
-    double getCNeighborhood() const;
-
-    /**
-     * @brief Allows to set a static multiplier for global distances.
-     */
-    void setCGlobal(double c_global);
-    /**
-     * @brief Allows to retrieve the static multiplier for global distances.
-     */
-    double getCGlobal() const;
-
-    /**
-     * @brief Allows to set a static multiplier for velocities.
-     */
-    void setCVelocity(double c_velocity);
-    /**
-     * @brief Allows to retrieve the static multiplier for velocities.
-     */
-    double getCVelocity() const;
-
-    /**
-     * @brief Allows to set the velocity range percentage.
-     */
-    void setVelocityRangePercentage(double velocity_range_percentage);
-    /**
-     * @brief Allows to retrieve the velocity range percentage.
-     */
-    double getVelocityRangePercentage() const;
-
-    /**
-     * @brief Retrieves the number of neighborhoods.
-     */
-    std::size_t getNNeighborhoods() const;
-    /**
-     * @brief Retrieves the default number of individuals in each neighborhood.
-     */
-    std::size_t getDefaultNNeighborhoodMembers() const;
     /**
      * @brief Retrieves the current number of individuals in a given neighborhood.
      */
     std::size_t getCurrentNNeighborhoodMembers(const std::size_t &neighborhood) const;
 
-    /**
-     * @brief Allows to specify the update rule to be used by the swarm.
-     */
-    void setUpdateRule(updateRule ur);
-    /**
-     * @brief Allows to retrieve the update rule currently used by the swarm.
-     */
-    updateRule getUpdateRule() const;
-
-    /**
-     * @brief Allows to specify the number of stalls as of which the algorithm switches to repulsive mode.
-     */
-    void setRepulsionThreshold(std::uint32_t repulsion_threshold);
-    /**
-     * @brief Allows to retrieve the number of stalls as of which the algorithm switches to repulsive mode.
-     */
-    std::uint32_t getRepulsionThreshold() const;
-
-    /** @brief All individuals automatically added to a neighborhood will have equal value */
-    void setNeighborhoodsEqualFillUp();
-    /**
-     * @brief All individuals automatically added to a neighborhood will have a random value.
-     */
-    void setNeighborhoodsRandomFillUp(bool random_fill_up = true);
     /**
      * @brief Allows to check whether neighborhoods are filled up with random individuals.
      */
@@ -270,11 +298,11 @@ public:
         requires std::derived_from<individual_type, Genome::GGenome>
     std::unique_ptr<individual_type> getBestNeighborhoodIndividual(std::size_t neighborhood) {
         Gem::Common::checkThat(
-            neighborhood < n_neighborhoods_,
+            neighborhood < settings_.n_neighborhoods,
             "no neighborhood ",
             neighborhood,
             " among ",
-            n_neighborhoods_
+            settings_.n_neighborhoods
         );
 
         // clone<>() deep-copies and checks the conversion internally (throws on a type mismatch)
@@ -379,49 +407,24 @@ protected:
      */
     void updatePersonalBestIfBetter(const std::unique_ptr<Genome::GGenome> &ind_ptr);
 
-    std::size_t n_neighborhoods_ =
-        (DEFAULTNNEIGHBORHOODS ? DEFAULTNNEIGHBORHOODS
-                               : 1); ///< The number of neighborhoods in the population
-    std::size_t default_n_neighborhood_members_ =
-        ((DEFAULTNNEIGHBORHOODMEMBERS <= 1)
-             ? 2
-             : DEFAULTNNEIGHBORHOODMEMBERS); ///< The desired number of individuals belonging to each neighborhood
-    std::vector<std::size_t> n_neighborhood_members_cnt_ = std::vector<std::size_t>(
-        n_neighborhoods_,
-        0
-    ); ///< The current number of individuals belonging to each neighborhood
+    /// The current number of individuals belonging to each neighborhood (sized to the setting
+    /// n_neighborhoods at the start of a run)
+    std::vector<std::size_t> n_neighborhood_members_cnt_ =
+        std::vector<std::size_t>(DEFAULTNNEIGHBORHOODS, 0);
 
     std::shared_ptr<Genome::GGenome> global_best_ptr_; ///< The globally best individual
 
+    /// The collection of best individuals from each neighborhood
     std::vector<std::shared_ptr<Genome::GGenome>> neighborhood_bests_cnt_ =
-        std::vector<std::shared_ptr<Genome::GGenome>>(
-            n_neighborhoods_
-        ); ///< The collection of best individuals from each neighborhood
+        std::vector<std::shared_ptr<Genome::GGenome>>(DEFAULTNNEIGHBORHOODS);
     // (Per-particle velocities live on each individual's OA scratch as a POD double block --
     //  key AUXKEY_SWARM_VELOCITY in GSwarmAlgorithm.cpp -- not in a parallel vector here.)
-
-    double c_personal_ =
-        DEFAULTCPERSONAL; ///< A factor for multiplication of personal best distances
-    double c_neighborhood_ =
-        DEFAULTCNEIGHBORHOOD; ///< A factor for multiplication of neighborhood best distances
-    double c_global_ = DEFAULTCGLOBAL;     ///< A factor for multiplication of global best distances
-    double c_velocity_ = DEFAULTCVELOCITY; ///< A factor for multiplication of velocities
-
-    updateRule update_rule_ = DEFAULTUPDATERULE; ///< Specifies how the parameters are updated
-    bool random_fill_up_ =
-        true; ///< Specifies whether neighborhoods are filled up with random values
-
-    std::uint32_t repulsion_threshold_ =
-        DEFREPULSIONTHRESHOLD; ///< The number of stalls until the swarm algorithm switches to repulsion instead of attraction
 
     /// transient: the dimensionless velocity cap (a fraction of the normalized unit interval),
     /// recomputed in init()
     double vel_max_ = 0.;
     /// transient: the number of active floating point parameters, recomputed in init()
     std::size_t n_fp_parms_ = 0;
-
-    double velocity_range_percentage_ =
-        DEFAULTVELOCITYRANGEPERCENTAGE; ///< Indicates the percentage of a value range used for the initialization of the velocity
 
     /// transient: a copy of the last iteration's individuals, alive within one iteration
     std::vector<std::shared_ptr<Genome::GGenome>> last_iteration_individuals_cnt_;
@@ -450,11 +453,21 @@ private:
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
+    /** @brief The nominal size of the population: neighborhoods times their members @return It */
+    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
 
     /***************************************************************************/
 
     /** @brief Small helper function that helps to fill up a neighborhood, if there is just one entry in it */
     void fillUpNeighborhood1();
+
+private:
+    /** @brief Checks the settings (settings_type::check()) */
+    void checkSettings_() const override {
+        settings_.check();
+    }
+
+    settings_type settings_; ///< The settings of this algorithm
 };
 
 /******************************************************************************/

@@ -136,24 +136,25 @@ std::shared_ptr<OA::GOptimizationAlgorithmBase>
 makeAlgorithm(const std::string &algorithm, std::size_t retries) {
     if(algorithm == "nm") {
         auto nm = std::make_shared<OA::GNelderMead>();
-        nm->setMaxFailedRetries(retries);
+        nm->settings().max_failed_retries = retries;
         return nm;
     }
     if(algorithm == "cgd") {
         auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
-        cgd->setNStartingPoints(1);
-        cgd->setMaxFailedRetries(retries);
+        cgd->settings().n_starting_points = 1;
+        cgd->settings().max_failed_retries = retries;
         return cgd;
     }
     if(algorithm == "ps") {
         auto ps = std::make_shared<OA::GParameterScan>();
-        ps->setParameterSpecs("d(0, -5., 5., 3), d(1, -5., 5., 3)");
-        ps->setMaxFailedRetries(retries);
+        ps->settings().parameter_options = "d(0, -5., 5., 3), d(1, -5., 5., 3)";
+        ps->settings().max_failed_retries = retries;
         return ps;
     }
     if(algorithm == "ea-parent") {
         auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        ea->setPopulationSizes(8, 2);
+        ea->settings().default_population_size = 8;
+        ea->settings().n_parents = 2;
         auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(FailedEvaluationSphere());
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         ea->setAdaptionConfig(cfg);
@@ -188,10 +189,10 @@ int main(int argc, char **argv) {
         std::cerr << "Unknown or missing --algorithm (nm | cgd | ps | ea-parent)\n";
         return 2;
     }
-    algo->setMaxIteration(2);
-    algo->setMaxStallIteration(0);
-    algo->setReportIteration(100000);
-    algo->setEmitTerminationReason(false);
+    algo->settings().max_iteration = 2;
+    algo->settings().max_stall_iteration = 0;
+    algo->settings().report_iteration = 100000;
+    algo->settings().emit_termination_reason = false;
     algo->push_back(FailedEvaluationSphere().clone());
 
     auto injector = std::make_unique<FailOnce>(algorithm == "ea-parent");

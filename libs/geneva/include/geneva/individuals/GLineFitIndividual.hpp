@@ -49,7 +49,7 @@
 // Geneva header files go here
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -126,12 +126,21 @@ public:
     struct Config {
         /** @brief Path of a whitespace-separated "x y" data-point file (one point per line, '#' comments). */
         std::string data_file;
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(setting(
+                "data_file",
+                &Config::data_file,
+                "The path of a whitespace-separated \"x y\" data-point file (one point per line, "
+                "'#' "
+                "comments);"
+            ));
+        }
     };
 
-    /**
-     * @brief Registers the config-file options, binding them to the passed Config.
-     */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /**
      * @brief Builds the flat genome's structure: two unbounded doubles (the line's offset a and slope b),
      * each its own Gauss group. Independent of the data points.

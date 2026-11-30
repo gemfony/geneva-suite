@@ -166,10 +166,10 @@ TEST_CASE(
     constexpr std::uint32_t ITER = 50;
     auto run = []() {
         auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
-        pop->setNChains(4);
-        pop->setMaxIteration(ITER);
-        pop->setMaxStallIteration(0);
-        pop->setReportIteration(100000);
+        pop->settings().n_chains = 4;
+        pop->settings().max_iteration = ITER;
+        pop->settings().max_stall_iteration = 0;
+        pop->settings().report_iteration = 100000;
         pop->push_back(SphereGSA<5>().clone());
         pop->optimize();
         CHECK(pop->getIteration() <= ITER);
@@ -189,10 +189,11 @@ TEST_CASE(
 
 TEST_CASE("Generalized Simulated Annealing optimizes a 5-dim flat sphere", "[gsa]") {
     auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
-    pop->setNChains(8);
-    pop->setMaxIteration(3000);
-    pop->setMaxStallIteration(0); // 0 == disabled: run the full budget so the chains fully converge
-    pop->setReportIteration(100000);
+    pop->settings().n_chains = 8;
+    pop->settings().max_iteration = 3000;
+    pop->settings().max_stall_iteration =
+        0; // 0 == disabled: run the full budget so the chains fully converge
+    pop->settings().report_iteration = 100000;
     pop->push_back(SphereGSA<5>().clone());
     pop->optimize();
 
@@ -205,10 +206,11 @@ TEST_CASE("Generalized Simulated Annealing optimizes a 5-dim flat sphere", "[gsa
 
 TEST_CASE("Generalized Simulated Annealing optimizes a 10-dim flat sphere", "[gsa]") {
     auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
-    pop->setNChains(10);
-    pop->setMaxIteration(4000);
-    pop->setMaxStallIteration(0); // 0 == disabled: run the full budget so the chains fully converge
-    pop->setReportIteration(100000);
+    pop->settings().n_chains = 10;
+    pop->settings().max_iteration = 4000;
+    pop->settings().max_stall_iteration =
+        0; // 0 == disabled: run the full budget so the chains fully converge
+    pop->settings().report_iteration = 100000;
     pop->push_back(SphereGSA<10>().clone());
     pop->optimize();
 
@@ -232,11 +234,11 @@ TEST_CASE("Generalized Simulated Annealing: cooling timescale rescues a high-dim
 
     auto run = [](double timescale) {
         auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
-        pop->setNChains(16);
-        pop->setCoolingTimescale(timescale);
-        pop->setMaxIteration(ITER);
-        pop->setMaxStallIteration(0); // run the full budget
-        pop->setReportIteration(100000);
+        pop->settings().n_chains = 16;
+        pop->settings().cooling_timescale = timescale;
+        pop->settings().max_iteration = ITER;
+        pop->settings().max_stall_iteration = 0; // run the full budget
+        pop->settings().report_iteration = 100000;
         pop->push_back(SphereGSA<N>().clone());
         pop->optimize();
         return bestSphere<N>(*pop->getBestGlobalIndividual<SphereGSA<N>>());
@@ -261,13 +263,12 @@ TEST_CASE(
     // run should drop well into the low-lying basins, escaping the lattice of local minima. One full run:
     auto run = []() {
         auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
-        pop->setNChains(24);
-        pop->setMaxIteration(12000);
-        pop->setMaxStallIteration(0); // run the full budget
-        pop->setReannealingSteps(
-            400
-        ); // periodically re-open the cooling clock to escape local optima
-        pop->setReportIteration(100000);
+        pop->settings().n_chains = 24;
+        pop->settings().max_iteration = 12000;
+        pop->settings().max_stall_iteration = 0; // run the full budget
+        pop->settings().reannealing_steps =
+            400; // periodically re-open the cooling clock to escape local optima
+        pop->settings().report_iteration = 100000;
         pop->push_back(RastriginGSA<5>().clone());
         pop->optimize();
         auto best = pop->getBestGlobalIndividual<RastriginGSA<5>>();
@@ -293,26 +294,32 @@ TEST_CASE(
 TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-short]") {
     auto gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
 
-    gsa->setNChains(4);
-    CHECK(gsa->getNChains() == 4);
-    gsa->setQv(2.0);
-    CHECK(gsa->getQv() == 2.0);
-    gsa->setQa(-3.0);
-    CHECK(gsa->getQa() == -3.0);
-    gsa->setT0(5.0);
-    CHECK(gsa->getT0() == 5.0);
-    gsa->setReannealingSteps(50);
-    CHECK(gsa->getReannealingSteps() == 50);
-    gsa->setCoolingTimescale(250.);
-    CHECK(gsa->getCoolingTimescale() == 250.);
-    gsa->setCoolingTimescale(0.1); // below 1 is clamped to the strict schedule
-    CHECK(gsa->getCoolingTimescale() == 1.0);
-
-    CHECK_THROWS(gsa->setNChains(0)); // need at least 1 chain
-    CHECK_THROWS(gsa->setQv(1.0));    // q_v must be in ]1,3[
-    CHECK_THROWS(gsa->setQv(3.0));    // q_v must be in ]1,3[
-    CHECK_THROWS(gsa->setQa(1.0));    // q_a must not be exactly 1
-    CHECK_THROWS(gsa->setT0(-1.0));   // t0 must be >= 0
+    gsa->settings().n_chains = 4;
+    CHECK(gsa->settings().n_chains == 4);
+    gsa->settings().qv = 2.0;
+    CHECK(gsa->settings().qv == 2.0);
+    gsa->settings().qa = -3.0;
+    CHECK(gsa->settings().qa == -3.0);
+    gsa->settings().t0 = 5.0;
+    CHECK(gsa->settings().t0 == 5.0);
+    gsa->settings().reannealing_steps = 50;
+    CHECK(gsa->settings().reannealing_steps == 50);
+    gsa->settings().cooling_timescale = 250.;
+    CHECK(gsa->settings().cooling_timescale == 250.);
+    // setSettings() refuses values that do not fit -- a cooling timescale below 1 as well, which
+    // is not clamped to the strict schedule -- and keeps the settings as they were
+    const auto refused = [&gsa](auto change) {
+        auto s = gsa->settings();
+        change(s);
+        CHECK_THROWS(gsa->setSettings(s));
+        CHECK(gsa->settings().cooling_timescale == 250.);
+    };
+    refused([](auto &s) { s.cooling_timescale = 0.1; });
+    refused([](auto &s) { s.n_chains = 0; }); // need at least 1 chain
+    refused([](auto &s) { s.qv = 1.0; });     // q_v must be in ]1,3[
+    refused([](auto &s) { s.qv = 3.0; });     // q_v must be in ]1,3[
+    refused([](auto &s) { s.qa = 1.0; });     // q_a must not be exactly 1
+    refused([](auto &s) { s.t0 = -1.0; });    // t0 must be >= 0
 }
 
 /******************************************************************************/

@@ -33,8 +33,10 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <concepts>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -312,22 +314,50 @@ private:
 };
 
 /******************************************************************************/
+namespace Detail {
+/** @brief The text of a command-line value, for the help text and the parsed options
+ *  @param value The value @return Its name (an enumeration), its count (a duration), the values
+ *  separated by blanks (a vector or an array), else its to_string() */
+template <typename value_type>
+std::string clValueText(value_type const &value) {
+    if constexpr(named_enum<value_type>) {
+        return enumName(value);
+    }
+    else if constexpr(IntegralDuration<value_type>) {
+        return std::to_string(value.count());
+    }
+    else if constexpr(requires { value.begin(); } && not std::is_same_v<value_type, std::string>) {
+        std::string text;
+        for(auto const &element : value) {
+            text += (text.empty() ? "" : " ") + clValueText(element);
+        }
+        return text;
+    }
+    else {
+        return Gem::Common::to_string(value);
+    }
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * Adds an option that may be given several times (--module a --module b) to the command line
- * parameters. @p values receives all values in the order they are given, and is empty if the
+ * parameters. @p values receives all values in the order they are given, and @p def_val if the
  * option is not given.
  *
  * @tparam parameter_type The type of one value
  * @param option_name The name of the option
  * @param values The vector that receives the values
  * @param comment A comment to be shown in the command-line help
+ * @param def_val The values if the option is not given (none by default)
  * @return A reference to the registered parameter proxy, to allow further configuration
  */
 template <typename parameter_type>
 GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
     std::string const &option_name,
     std::vector<parameter_type> &values,
-    std::string const &comment
+    std::string const &comment,
+    std::vector<parameter_type> const &def_val
 ) {
     checkNotRegistered_(option_name, cl_parameter_proxies_);
     namespace ProgramOptions = boost::program_options;
@@ -335,19 +365,58 @@ GCLParsableI &GParserBuilder::registerCLRepeatableParameter(
         std::make_shared<GCLSemanticParsableParameter>(
             option_name,
             comment,
-            [&values] {
+            [&values, def_val] {
                 return ProgramOptions::value<std::vector<parameter_type>>(&values)->default_value(
-                    std::vector<parameter_type>{},
-                    "" // No text for the empty default in the help
+                    def_val,
+                    Detail::clValueText(def_val) // no text for an empty default in the help
                 );
             },
-            [&values] {
-                std::ostringstream text;
-                for(auto const &value : values) {
-                    text << value << ' ';
-                }
-                return text.str();
-            }
+            [&values] { return Detail::clValueText(values); }
+        )
+    );
+}
+
+/******************************************************************************/
+/**
+ * Adds an option whose value is handed to a function after the parse: the value given, or
+ * @p def_val if the option is not given (Boost.ProgramOptions calls the notifier of a value with a
+ * default in either case).
+ *
+ * @tparam parameter_type The type of the value (a std::vector for an option that may be given
+ *         several times)
+ * @param option_name The name of the option
+ * @param def_val The value if the option is not given
+ * @param call_back The function that receives the value
+ * @param comment A comment to be shown in the command-line help
+ * @return A reference to the registered parameter proxy, to allow further configuration
+ */
+template <typename parameter_type>
+GCLParsableI &GParserBuilder::registerCLParameter(
+    std::string const &option_name,
+    parameter_type const &def_val,
+    std::move_only_function<void(parameter_type)> call_back,
+    std::string const &comment
+) {
+    checkNotRegistered_(option_name, cl_parameter_proxies_);
+    checkThat(call_back != nullptr, "Tried to register an empty call-back function");
+    namespace ProgramOptions = boost::program_options;
+    // Boost.ProgramOptions copies its notifier; the call-back is shared, not copied
+    auto const shared_call_back =
+        std::make_shared<std::move_only_function<void(parameter_type)>>(std::move(call_back));
+    auto const last = std::make_shared<parameter_type>(def_val);
+    return addCLProxy_(
+        std::make_shared<GCLSemanticParsableParameter>(
+            option_name,
+            comment,
+            [def_val, shared_call_back, last] {
+                return ProgramOptions::value<parameter_type>()
+                    ->default_value(def_val, Detail::clValueText(def_val))
+                    ->notifier([shared_call_back, last](parameter_type const &value) {
+                        *last = value;
+                        (*shared_call_back)(value);
+                    });
+            },
+            [last] { return Detail::clValueText(*last); }
         )
     );
 }
@@ -490,6 +559,41 @@ void validate(
         "the argument ('%value%') for option '%canonical_option%' is not a time limit: it must "
         "be " +
         Gem::Common::Detail::durationRule<duration_type>()
+    );
+    error.set_substitute("value", text);
+    throw error;
+}
+/******************************************************************************/
+/**
+ * Reads the value of a command-line option of an unsigned integral type: a whole number in the
+ * type's range. A negative number is refused; the library's generic reading (lexical_cast) would
+ * take "-1" as the type's largest value. Found as the overload for enumerations above is.
+ *
+ * @tparam unsigned_type The unsigned integral type
+ * @param v Receives the value
+ * @param values The texts given for the option (one)
+ * @throws boost::program_options::error_with_option_name if the text is no such number
+ */
+template <std::unsigned_integral unsigned_type>
+    requires (not std::is_same_v<unsigned_type, bool>)
+// NOLINTNEXTLINE(readability-identifier-naming): the name Boost.ProgramOptions looks for
+void validate(
+    boost::any &v,
+    std::vector<std::string> const &values,
+    unsigned_type * /* type tag */,
+    int
+) {
+    namespace ProgramOptions = boost::program_options;
+    ProgramOptions::validators::check_first_occurrence(v);
+    std::string const &text = ProgramOptions::validators::get_single_string(values);
+    if(auto const number = Gem::Common::parseWhole<unsigned_type>(text)) {
+        v = boost::any(*number);
+        return;
+    }
+    ProgramOptions::error_with_option_name error(
+        "the argument ('%value%') for option '%canonical_option%' is not a whole number from 0 "
+        "to " +
+        std::to_string(std::numeric_limits<unsigned_type>::max())
     );
     error.set_substitute("value", text);
     throw error;

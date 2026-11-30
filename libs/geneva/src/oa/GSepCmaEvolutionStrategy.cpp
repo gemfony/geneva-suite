@@ -67,69 +67,33 @@ GSepCmaEvolutionStrategy::GSepCmaEvolutionStrategy() {
 }
 
 /******************************************************************************/
-
-void GSepCmaEvolutionStrategy::setLambda(std::size_t lambda) {
-    lambda_ = lambda;
+/**
+ * Refuses settings that do not fit: the base's and an initial step size that is not positive.
+ */
+void GSepCmaEvolutionStrategySettings::check() const {
+    GOptimizationAlgorithmSettings::check();
+    Gem::Common::checkThat(initial_sigma > 0., "Got invalid initial sigma ", initial_sigma);
 }
 
 /******************************************************************************/
 
-std::size_t GSepCmaEvolutionStrategy::getLambda() const {
-    return lambda_;
-}
+/******************************************************************************/
 
 /******************************************************************************/
 
-void GSepCmaEvolutionStrategy::setMu(std::size_t mu) {
-    mu_ = mu;
-}
+/******************************************************************************/
 
 /******************************************************************************/
 
-std::size_t GSepCmaEvolutionStrategy::getMu() const {
-    return mu_;
-}
+/******************************************************************************/
 
 /******************************************************************************/
 
-void GSepCmaEvolutionStrategy::setUseDiagonalCMA(bool use_diagonal_cma) {
-    use_diagonal_cma_ = use_diagonal_cma;
-}
+/******************************************************************************/
 
 /******************************************************************************/
 
-bool GSepCmaEvolutionStrategy::getUseDiagonalCMA() const {
-    return use_diagonal_cma_;
-}
-
 /******************************************************************************/
-
-void GSepCmaEvolutionStrategy::setParetoMode(bool pareto_mode) {
-    pareto_mode_ = pareto_mode;
-}
-
-/******************************************************************************/
-
-bool GSepCmaEvolutionStrategy::getParetoMode() const {
-    return pareto_mode_;
-}
-
-/******************************************************************************/
-
-void GSepCmaEvolutionStrategy::setInitialSigma(double initial_sigma) {
-    if(initial_sigma <= 0.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Got invalid initial sigma " << initial_sigma << '\n'
-        );
-    }
-    initial_sigma_ = initial_sigma;
-}
-
-/******************************************************************************/
-
-double GSepCmaEvolutionStrategy::getInitialSigma() const {
-    return initial_sigma_;
-}
 
 /******************************************************************************/
 
@@ -144,38 +108,8 @@ double GSepCmaEvolutionStrategy::getSigma() const {
  * @param gpb The parser-builder to which this algorithm's configuration options are added
  */
 void GSepCmaEvolutionStrategy::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
     GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>::addConfigurationOptions_(gpb);
-
-    gpb.registerFileParameter<std::size_t>(
-        "lambda",
-        DEFAULTSEPCMALAMBDA,
-        [this](std::size_t l) { this->setLambda(l); }
-    ) << "The number of offspring sampled per generation (lambda)."
-      << '\n'
-      << "A value of 0 selects the textbook default 4 + floor(3*ln(n)).";
-
-    gpb.registerFileParameter<std::size_t>(
-        "mu",
-        static_cast<std::size_t>(0),
-        [this](std::size_t m) { this->setMu(m); }
-    ) << "The number of selected parents (mu). 0 means lambda/2.";
-
-    gpb.registerFileParameter<bool>(
-        "useDiagonalCMA",
-        true,
-        [this](bool b) { this->setUseDiagonalCMA(b); }
-    ) << "Whether to run the separable (diagonal) covariance adaptation."
-      << '\n'
-      << "If false, the algorithm is a pure CSA-ES (step-size control only).";
-
-    gpb.registerFileParameter<bool>("paretoMode", false, [this](bool b) { this->setParetoMode(b); })
-        << "Whether to use NSGA-II-style multi-objective selection (non-dominated" << '\n'
-        << "sort + crowding distance) as the recombination ranking key.";
-
-    gpb.registerFileParameter<double>("initialSigma", 0.3, [this](double s) {
-        this->setInitialSigma(s);
-    }) << "The initial global step size sigma, as a fraction of the parameter range.";
+    Gem::Common::registerFileSettings(gpb, settings_);
 }
 
 /******************************************************************************/
@@ -229,7 +163,7 @@ void GSepCmaEvolutionStrategy::setUpStrategyParameters() {
     const auto n = static_cast<double>(n_);
 
     // --- lambda (population size). Textbook default 4 + floor(3 ln n). -----------
-    std::size_t lambda = lambda_;
+    std::size_t lambda = settings_.lambda;
     if(lambda == 0) {
         lambda = static_cast<std::size_t>(4 + std::floor(3. * std::log(n)));
     }
@@ -237,7 +171,7 @@ void GSepCmaEvolutionStrategy::setUpStrategyParameters() {
     lambda_ = lambda;
 
     // --- mu (parents) and the positive log recombination weights ----------------
-    std::size_t mu = mu_;
+    std::size_t mu = settings_.mu;
     if(mu == 0) {
         mu = lambda_ / 2;
     }
@@ -365,9 +299,9 @@ void GSepCmaEvolutionStrategy::init() {
         m_ = mean; // mean from the registered start individual
 
         // The initial step size is a dimensionless fraction of the parameter range: parameters live in
-        // the normalized internal coordinate (interval width 1), so initial_sigma_ is used directly (no
+        // the normalized internal coordinate (interval width 1), so settings_.initial_sigma is used directly (no
         // per-parameter range scaling -- the physical scale is reapplied by the external transform).
-        sigma_ = initial_sigma_;
+        sigma_ = settings_.initial_sigma;
 
         c_diag_.assign(n_, 1.); // unit diagonal covariance
         p_sigma_.assign(n_, 0.);
@@ -451,7 +385,7 @@ void GSepCmaEvolutionStrategy::evaluatePopulation_() {
  * Returns the indices of the population sorted best-first for selection.
  */
 std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
-    if(pareto_mode_) {
+    if(settings_.pareto_mode) {
         return rankPopulationPareto();
     }
 
@@ -459,7 +393,7 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
     std::vector<std::size_t> idx(sz);
     std::ranges::iota(idx, 0);
 
-    const bool maximize = (this->at(0)->getMaxMode() == maxMode::MAXIMIZE);
+    const bool maximize = (this->at(0)->settings().max_mode == maxMode::MAXIMIZE);
     std::ranges::stable_sort(idx, [this, maximize](std::size_t a, std::size_t b) -> bool {
         double const fa = this->at(a)->transformed_fitness();
         double const fb = this->at(b)->transformed_fitness();
@@ -556,7 +490,7 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
     sigma_ *= std::exp((c_sigma_ / d_sigma_) * (ps_norm / chi_n_ - 1.));
 
     // --- diagonal covariance update (rank-1 + rank-mu) --------------------------
-    if(use_diagonal_cma_) {
+    if(settings_.use_diagonal_cma) {
         // Loss-of-variance compensation when h_sigma == 0.
         double const delta_hsig = (1. - (h_sigma ? 1. : 0.)) * c_c_ * (2. - c_c_);
         for(std::size_t j = 0; j < n_; ++j) {
@@ -577,7 +511,7 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
 
     // Guard sigma against under-/overflow.
     if(not std::isfinite(sigma_) || sigma_ <= 0.) {
-        sigma_ = initial_sigma_;
+        sigma_ = settings_.initial_sigma;
     }
 }
 
@@ -638,8 +572,8 @@ std::shared_ptr<GPersonalityTraits> GSepCmaEvolutionStrategy::getPersonalityTrai
  */
 bool GSepCmaEvolutionStrategy::modifyForTest() {
     GOptimizationAlgorithmBase::modifyForTest();
-    this->setInitialSigma(this->getInitialSigma() + 0.1);
-    this->setUseDiagonalCMA(not this->getUseDiagonalCMA());
+    settings_.initial_sigma = settings_.initial_sigma + 0.1;
+    settings_.use_diagonal_cma = not settings_.use_diagonal_cma;
     return true;
 }
 

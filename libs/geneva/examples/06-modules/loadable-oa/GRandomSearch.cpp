@@ -47,32 +47,16 @@
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-/** @brief The default population size, used unless overridden by the "size" config option. */
-namespace {
-constexpr std::size_t GRSEARCH_DEF_POPSIZE = 100;
-} // namespace
-
 /******************************************************************************/
 /**
- * @brief The default constructor. Establishes a default population size (config-overridable via "size").
- */
-GRandomSearch::GRandomSearch() {
-    this->setDefaultPopulationSize(GRSEARCH_DEF_POPSIZE);
-}
-
-/******************************************************************************/
-/**
- * @brief Adds local configuration options to a GParserBuilder object.
+ * @brief Adds local configuration options to a GParserBuilder object: the settings.
  *
  * @param gpb The parser builder to which the configuration options are added
  */
 void GRandomSearch::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
     // Call our parent class'es function first
     GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-
-    gpb.registerFileParameter<std::size_t>("size", GRSEARCH_DEF_POPSIZE, [this](std::size_t ps) {
-        this->setDefaultPopulationSize(ps);
-    }) << "The size of the population (the number of random samples drawn per iteration)";
+    Gem::Common::registerFileSettings(gpb, settings_);
 }
 
 /******************************************************************************/
@@ -104,7 +88,7 @@ std::tuple<double, double> GRandomSearch::cycleLogic_() {
     // Report this iteration's best; the base class tracks the best-ever across iterations.
     std::tuple<double, double> best_fitness =
         std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-    const maxMode m = this->at(0)->getMaxMode(); // uniform across the population
+    const maxMode m = this->at(0)->settings().max_mode; // uniform across the population
     for(auto it = this->begin(); it != this->end(); ++it) {
         const std::tuple<double, double> new_eval = (*it)->getFitnessTuple();
         if(isBetter(

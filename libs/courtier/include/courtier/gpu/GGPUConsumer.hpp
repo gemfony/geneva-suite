@@ -105,7 +105,7 @@ public:
         std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>> marshaller
     )
       : marshaller_(std::move(marshaller)) {
-        cfg_.load(config_file);
+        cfg_ = Gem::Common::readSettings(config_file, cfg_);
     }
 
     /** @brief Builds the consumer around a device backend the caller supplies, instead of one

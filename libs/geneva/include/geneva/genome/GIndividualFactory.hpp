@@ -94,9 +94,8 @@ concept HasApplyConfigHook =
  *  - a nested @c Config type (a plain, copyable struct holding the configurable values, e.g. par_dim,
  *    bounds, sigma) that describes its keys: @c static @c auto @c settings(), a tuple of
  *    Gem::Common::setting() entries (common/GSettings.hpp; registered once per produced object on a
- *    fresh parser, the Config's current values as the defaults) -- or, the older form, a
- *    @c static void describeConfig(Gem::Common::GParserBuilder&, Config&) of the individual that
- *    registers the config-file options, binding them to the passed Config;
+ *    fresh parser and a fresh Config, whose initializers are the defaults), and optionally a
+ *    @c void @c check() @c const that refuses values that do not fit (run after every read);
  *  - @c static GenomeData buildGenome(const Config&) -- builds the value arrays + the shared, immutable
  *    GGenomeLayout from the parsed config (typically via a GGenomeBuilder).
  *
@@ -243,17 +242,14 @@ protected:
     /***************************************************************************/
     /**
      * Describes the local configuration options, bound to this factory's Config instance: the Config's
-     * description (settings()), or the derived_type's describeConfig() hook.
+     * description (settings()).
      *
      * @param gpb The parser builder the config-file options are registered on
      */
     void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
-        if constexpr(Gem::Common::DescribedSettings<typename derived_type::Config>) {
-            Gem::Common::registerFileSettings(gpb, config_);
-        }
-        else {
-            derived_type::describeConfig(gpb, config_);
-        }
+        // The defaults are a fresh Config's, never the values of a file read before (a re-keyed
+        // factory, a copy, a refused file): what the file leaves out takes the Config's default
+        Gem::Common::registerFileSettings(gpb, config_, typename derived_type::Config{});
     }
 
     /***************************************************************************/
@@ -279,6 +275,12 @@ protected:
      * @param p The freshly produced individual to install the shared genome on (must be a GGenome)
      */
     void postProcess_(std::unique_ptr<GGenome> &p) override {
+        // The values just read must fit together: the Config's check(), if it has one, refuses
+        // them (it does not correct them)
+        if constexpr(requires { config_.check(); }) {
+            config_.check();
+        }
+
         // Build the shared genome exactly once (the cell serialises the first build; later produces read it
         // lock-free) and reuse it for every produced individual.
         const GenomeData &genome =
@@ -292,6 +294,9 @@ protected:
             );
         }
         fg->setGenome(genome);
+
+        // The genome's settings just read (eval_policy, steepness, ...) are refused if they do not fit
+        fg->settings().check();
 
         // Optional per-object configuration hook: lets a derived_type individual apply its own non-genome
         // settings parsed into config_ (e.g. a transfer function) beyond building the genome. It is the

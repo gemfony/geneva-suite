@@ -91,7 +91,7 @@ public:
                     .host = config.ip,
                     .port = config.port,
                     .topic = config.topic,
-                    .keepAlive = std::chrono::seconds(config.pingInterval)
+                    .keepAlive = config.pingInterval
                 },
                 stop_grace
             ),

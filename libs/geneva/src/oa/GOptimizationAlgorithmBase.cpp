@@ -79,6 +79,71 @@ using Gem::Common::checkThat;
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
+ * Refuses settings that do not fit; it never corrects them. The checks are those the setters of the
+ * settings made before they became a struct: the minimum and maximum of the iterations and of the
+ * duration are in order, the late-return buffer factor is not negative, at least one best
+ * individual is recorded, and the checkpoint location names a directory.
+ */
+void GOptimizationAlgorithmSettings::check() const {
+    using Gem::Common::checkThat;
+    // A maximum of 0 means: no limit
+    checkThat(
+        max_iteration == 0 || max_iteration > min_iteration,
+        "The maximum number of iterations ",
+        max_iteration,
+        " is <= the minimum number ",
+        min_iteration
+    );
+    checkThat(
+        max_duration.value.count() == 0 || max_duration >= min_duration,
+        "The maximum duration ",
+        max_duration,
+        " is smaller than the minimum duration ",
+        min_duration
+    );
+    checkThat(
+        late_return_cap_factor >= 0.,
+        "The late-return capacity factor ",
+        late_return_cap_factor,
+        " is negative"
+    );
+    checkThat(
+        n_recordbest_global_individuals > 0,
+        "The number of best individuals to be recorded is 0"
+    );
+    checkThat(
+        not cp_base_name.empty() && cp_base_name != "empty",
+        "Invalid cp_base_name: \"",
+        cp_base_name,
+        "\""
+    );
+    checkThat(
+        not cp_directory.empty() && cp_directory != "empty",
+        "Invalid cp_directory: \"",
+        cp_directory,
+        "\""
+    );
+    // A missing directory is created when the first checkpoint is written; an existing path must
+    // be a directory
+    const std::filesystem::path dir(cp_directory);
+    checkThat(
+        not std::filesystem::exists(dir) || std::filesystem::is_directory(dir),
+        dir.string(),
+        " exists but is no directory"
+    );
+}
+
+/******************************************************************************/
+/**
+ * Refuses settings that do not fit: the check() of the most derived settings struct of this
+ * algorithm.
+ */
+void GOptimizationAlgorithmBase::checkSettings() const {
+    this->checkSettings_();
+}
+
+/******************************************************************************/
+/**
  * The copy constructor. There is no per-algorithm executor or consumer to copy: every
  * algorithm submits to the process-wide consumer held in GConsumerRegistry.
  *
@@ -197,29 +262,30 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
     // Determine a suitable name for the checkpoint file
     std::filesystem::path output_file;
     output_file =
-        getCheckpointDirectoryPath() /
+        std::filesystem::path(this->settings().cp_directory) /
         std::filesystem::path(
             "checkpoint-" + this->getAlgorithmMnemonic() + "-" +
             (this->halted() ? "final" : Gem::Common::to_string(getIteration())) + "-" +
             Gem::Common::to_string(std::get<G_TRANSFORMED_FITNESS>(getBestKnownPrimaryFitness())) +
-            "-" + getCheckpointBaseName()
+            "-" + this->settings().cp_base_name
         );
 
     // Save checkpoints if required by the user: only when a better solution was found (negative
     // interval), in regular intervals (positive interval), and the final result whenever the user
     // enabled checkpointing at all
-    const bool do_save = (cp_interval_ < 0 && is_better) ||
-                         (cp_interval_ > 0 && iteration_ % cp_interval_ == 0) ||
-                         (cp_interval_ != 0 && this->halted());
+    const bool do_save =
+        (this->settings().cp_interval < 0 && is_better) ||
+        (this->settings().cp_interval > 0 && iteration_ % this->settings().cp_interval == 0) ||
+        (this->settings().cp_interval != 0 && this->halted());
 
     if(do_save) {
         // The checkpoint directory is created at the first actual write, by the file's
         // replacement (configuring an algorithm must not touch the filesystem -- see
-        // setCheckpointBaseName()).
+        // GOptimizationAlgorithmSettings::check()).
         saveCheckpoint(output_file);
 
         // Remove the last checkoint file if requested by the user
-        if(cp_remove_ && cp_last_ != "empty" &&
+        if(this->settings().cp_remove && cp_last_ != "empty" &&
            std::filesystem::exists(std::filesystem::path(cp_last_))) {
             std::filesystem::remove(std::filesystem::path(cp_last_));
         }
@@ -242,7 +308,7 @@ void GOptimizationAlgorithmBase::loadCheckpoint(std::filesystem::path const &cp_
     // The algorithm that wrote the file is its first field; the rest is read only if it is ours
     GCheckpointRead cp;
     cp.read_algorithm_of = this->getAlgorithmMnemonic();
-    readCheckpointFile(cp_file, this->getCheckpointSerializationMode(), cp);
+    readCheckpointFile(cp_file, this->settings().cp_serialization_mode, cp);
     if(cp.mnemonic != cp.read_algorithm_of) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
@@ -300,28 +366,6 @@ bool GOptimizationAlgorithmBase::halted() const {
 
 /******************************************************************************/
 /**
- * Allows to set the number of generations after which a checkpoint should be written.
- * A negative value will result in automatic checkpointing, whenever a better solution
- * was found.
- *
- * @param cp_interval The checkpoint interval in iterations (-1 means: write whenever an improvement occurs)
- */
-void GOptimizationAlgorithmBase::setCheckpointInterval(std::int32_t cp_interval) {
-    cp_interval_ = cp_interval;
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the number of generations after which a checkpoint should be written
- *
- * @return The number of generations after which a checkpoint should be written
- */
-std::int32_t GOptimizationAlgorithmBase::getCheckpointInterval() const {
-    return cp_interval_;
-}
-
-/******************************************************************************/
-/**
  * @brief The shared population precondition of the floating-point-only algorithms (CGD, Nelder-Mead):
  * requires a non-empty population whose first individual carries at least one active floating-point
  * parameter, and logs a note when integer/boolean parameters ride along (such an algorithm leaves
@@ -366,124 +410,6 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
     }
 
     return n_fp_parms;
-}
-
-/******************************************************************************/
-/**
- * Allows to set the base name of the checkpoint file and the directory where it
- * should be stored. The directory is only validated here (an existing path must
- * be a directory); a missing directory is created lazily when the first
- * checkpoint is actually written, so merely configuring an algorithm has no
- * filesystem side effects.
- *
- * @param cp_directory The directory where checkpoint files should be stored
- * @param cp_base_name The base name used for the checkpoint files
- */
-void GOptimizationAlgorithmBase::setCheckpointBaseName(
-    const std::string &cp_directory,
-    const std::string &cp_base_name
-) {
-    // Do some basic checks
-    if(cp_base_name == "empty" || cp_base_name.empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Invalid cp_base_name: " << cp_base_name << '\n'
-        );
-    }
-
-    if(cp_directory == "empty" || cp_directory.empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Invalid cp_directory: " << cp_directory << '\n'
-        );
-    }
-
-    cp_base_name_ = cp_base_name;
-
-    // Transform the directory into a path
-    cp_directory_path_ = std::filesystem::path(cp_directory);
-
-    // Validate only -- a missing directory is created lazily by checkpoint() when the first
-    // checkpoint is written, so that a default-constructed / merely-configured algorithm has no
-    // filesystem side effects.
-    if(std::filesystem::exists(cp_directory_path_) &&
-       not std::filesystem::is_directory(cp_directory_path_)) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << cp_directory_path_.string() << " exists but is no directory." << '\n'
-        );
-    }
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the base name of the checkpoint file.
- *
- * @return The base name used for checkpoint files
- */
-std::string GOptimizationAlgorithmBase::getCheckpointBaseName() const {
-    return cp_base_name_;
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the directory where checkpoint files should be stored
- *
- * @return The path (as a string) to the directory where checkpoint files are stored
- */
-std::string GOptimizationAlgorithmBase::getCheckpointDirectory() const {
-    return cp_directory_path_.string();
-}
-
-/******************************************************************************/
-/**
- * Allows to retrieve the directory where checkpoint files should be stored
- *
- * @return The path to the directory where checkpoint files are stored
- */
-std::filesystem::path GOptimizationAlgorithmBase::getCheckpointDirectoryPath() const {
-    return cp_directory_path_;
-}
-
-/******************************************************************************/
-/**
- * Determines whether checkpoints are written in the binary or the JSON mode
- *
- * @param cp_ser_mode The desired new checkpointing serialization mode
- */
-void GOptimizationAlgorithmBase::setCheckpointSerializationMode(
-    Gem::Common::serializationMode cp_ser_mode
-) {
-    cp_serialization_mode_ = cp_ser_mode;
-}
-
-/******************************************************************************/
-/**
- * Retrieves the current checkpointing serialization mode
- *
- * @return The current checkpointing serialization mode
- */
-Gem::Common::serializationMode GOptimizationAlgorithmBase::getCheckpointSerializationMode() const {
-    return cp_serialization_mode_;
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to set the cp_overwrite_ flag (determines whether checkpoint files
- * should be removed or kept)
- *
- * @param cp_remove If true, old checkpoint files are removed; if false, they are kept
- */
-void GOptimizationAlgorithmBase::setRemoveCheckpointFiles(bool cp_remove) {
-    cp_remove_ = cp_remove;
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to check whether checkpoint files will be removed
- *
- * @return A boolean indicating whether old checkpoint files will be removed
- */
-bool GOptimizationAlgorithmBase::checkpointFilesAreRemoved() const {
-    return cp_remove_;
 }
 
 /******************************************************************************/
@@ -547,6 +473,13 @@ void GOptimizationAlgorithmBase::resetToOptimizationStart_() {
  */
 // NOLINTNEXTLINE(readability-function-size) -- the single top-level optimization lifecycle driver (setup, the init/cycle/checkpoint/halt loop, teardown) shared by every optimization algorithm; splitting the sequenced setup->loop->teardown would scatter one coherent control-flow entry point
 GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t offset) {
+    // A setting changed through settings() since the last check is checked now
+    this->checkSettings();
+
+    // The archives hold as many individuals as the settings say
+    best_global_individuals_pq_.setMaxSize(this->settings().n_recordbest_global_individuals);
+    best_iteration_individuals_pq_.setMaxSize(this->settings().n_recordbest_global_individuals);
+
     // Reset the generation counter
     iteration_ = offset;
 
@@ -565,9 +498,14 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // This function will also check that individuals have indeed been registered
     adjustPopulation_();
 
+    // The individuals' settings, too, may have been changed through settings() since they were read
+    for(auto const &ind : *this) {
+        ind->settings().check();
+    }
+
     // A checkpoint holds the individuals, so their classes must be registered for archives. Say so
     // now (tagOf() names the missing line), not after the first iteration at the first checkpoint.
-    if(cp_interval_ != 0) {
+    if(this->settings().cp_interval != 0) {
         for(auto const &ind : *this) {
             static_cast<void>(
                 Gem::Weft::GPolymorphicRegistry<Genome::GGenome::gemfony_common_root_t>::tagOf(*ind)
@@ -590,7 +528,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // Note that this call needs to come after the initialization, so we have the
     // complete set of individuals available.
     //! [monitors:info-cycle#1]
-    if(report_iteration_) {
+    if(this->settings().report_iteration) {
         informationUpdate(infoMode::INFOINIT);
     }
     //! [monitors:info-cycle#1]
@@ -619,7 +557,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     halted_ = false; // general halt criterion
 
     // The time limit of the run starts now
-    run_time_limit_ = Gem::Common::GTimeLimit{max_duration_};
+    run_time_limit_ = Gem::Common::GTimeLimit{this->settings().max_duration.value};
 
     // Initialize a file-clock start time for the touchHalt feature, which compares it against a
     // termination file's last_write_time() (both are std::filesystem::file_time_type). C++20's
@@ -669,7 +607,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
         // Give derived classes an opportunity to act on stalls. NOTE that no action
         // may be taken that affects the "dirty" state of individuals
-        if(stall_counter_threshold_ && stallCounterThresholdExceeded()) {
+        if(this->settings().stall_counter_threshold && stallCounterThresholdExceeded()) {
             actOnStalls_();
         }
 
@@ -677,7 +615,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
         // Set the reportGeneration_ variable to 0 in order not to emit
         // any information at all.
         //! [monitors:info-cycle#2]
-        if(report_iteration_ && (iteration_ % report_iteration_ == 0)) {
+        if(this->settings().report_iteration &&
+           (iteration_ % this->settings().report_iteration == 0)) {
             informationUpdate(infoMode::INFOPROCESSING);
         }
         //! [monitors:info-cycle#2]
@@ -691,7 +630,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // in-loop checkpoint() call, so the in-loop calls never see halted() == true --
     // without this post-loop call the "final" checkpoint (see checkpoint()'s halted()
     // branch and the "final" file-name tag) would never be written at all. checkpoint()
-    // itself gates on the user having enabled checkpointing (cp_interval_ != 0). The
+    // itself gates on the user having enabled checkpointing (cp_interval != 0). The
     // loop has already counted on to the iteration that would come next: the final
     // checkpoint holds the last iteration that ran, as a numbered one does, so that a
     // resume (GOptimizer: the checkpoint's iteration + 1) starts right after it instead of
@@ -706,7 +645,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
     // Finalize the info output
     //! [monitors:info-cycle#3]
-    if(report_iteration_) {
+    if(this->settings().report_iteration) {
         informationUpdate(infoMode::INFOEND);
     }
     //! [monitors:info-cycle#3]
@@ -820,7 +759,7 @@ bool GOptimizationAlgorithmBase::hasPluggableOptimizationMonitors() const {
  * @return The default population size
  */
 std::size_t GOptimizationAlgorithmBase::getDefaultPopulationSize() const {
-    return default_population_size_;
+    return this->defaultPopulationSize_();
 }
 
 /******************************************************************************/
@@ -831,114 +770,6 @@ std::size_t GOptimizationAlgorithmBase::getDefaultPopulationSize() const {
  */
 std::size_t GOptimizationAlgorithmBase::getPopulationSize() const {
     return this->size();
-}
-
-/******************************************************************************/
-/**
- * Set the number of iterations after which the optimization should
- * be stopped
- *
- * @param max_iteration The number of iterations after which the optimization should terminate
- */
-void GOptimizationAlgorithmBase::setMaxIteration(std::uint32_t max_iteration) {
-    // Check that the new maximum is > the current minimum (guard only applies when max != 0)
-    if(max_iteration > 0 && max_iteration <= min_iteration_) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Maximum number of iterations " << max_iteration << " is <= the minimum number "
-            << min_iteration_ << '\n'
-        );
-    }
-
-    max_iteration_ = max_iteration;
-}
-
-/******************************************************************************/
-/**
- * Retrieve the number of iterations after which optimization should
- * be stopped
- *
- * @return The number of iterations after which the optimization should terminate
- */
-std::uint32_t GOptimizationAlgorithmBase::getMaxIteration() const {
-    return max_iteration_;
-}
-
-/******************************************************************************/
-/**
- * @brief Sets the minimal number of iterations to be performed before a halt may occur.
-  * No halt will be performed if this is not the case (with the exception of halts
-  * that are triggered by user-actions, such as a stop request (stopRequestHalt()) and touched halt
-  * (Geneva checks whether a file was modified after Geneva has started). Set the number
-  * of iterations to 0 in order to disable a check for the minimal number of iterations.
-  *
-  * @param min_iteration The minimum number of iterations to perform before a halt criterion may take effect
-*/
-void GOptimizationAlgorithmBase::setMinIteration(std::uint32_t min_iteration) {
-    // Check that the current maximum will remain > the new minimum (guard only applies when max != 0)
-    if(max_iteration_ > 0 && max_iteration_ <= min_iteration) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Maximum number of iterations " << max_iteration_
-                                            << " is <= the minimum number " << min_iteration << '\n'
-        );
-    }
-
-    min_iteration_ = min_iteration;
-}
-
-/******************************************************************************/
-/**
- * @brief This function retrieves the value of the min_iteration_ variable
- *
- * @return The minimum number of iterations to perform before a halt criterion may take effect
- */
-std::uint32_t GOptimizationAlgorithmBase::getMinIteration() const {
-    return min_iteration_;
-}
-
-/******************************************************************************/
-/**
- * Sets the maximum number of generations allowed without improvement of the best
- * individual. Set to 0 in order for this stop criterion to be disabled.
- *
- * @param max_stall_iteration The maximum number of stalled (improvement-free) iterations
- */
-void GOptimizationAlgorithmBase::setMaxStallIteration(std::uint32_t max_stall_iteration) {
-    max_stall_iteration_ = max_stall_iteration;
-}
-
-/******************************************************************************/
-/**
- * Retrieves the maximum number of generations allowed in an optimization run without
- * improvement of the best individual.
- *
- * @return The maximum number of stalled iterations
- */
-std::uint32_t GOptimizationAlgorithmBase::getMaxStallIteration() const {
-    return max_stall_iteration_;
-}
-
-/******************************************************************************/
-/**
- * Sets the maximum number of evaluations of the run. The run ends after the last iteration that
- * keeps within it: before an iteration starts, the evaluations it will request
- * (nextIterationEvaluations_()) are added to those of the run, and if the sum exceeded the limit
- * the run ends instead. An iteration is never cut. 0 disables the limit.
- *
- * @param max_evaluations The maximum number of evaluations of the run (0: no limit)
- */
-void GOptimizationAlgorithmBase::setMaxEvaluations(std::uint64_t max_evaluations) {
-    max_evaluations_ = max_evaluations;
-}
-
-/******************************************************************************/
-/**
- * Retrieves the maximum number of evaluations of the run.
- *
- * @return The maximum number of evaluations of the run (0: no limit)
- */
-std::uint64_t GOptimizationAlgorithmBase::getMaxEvaluations() const {
-    return max_evaluations_;
 }
 
 /******************************************************************************/
@@ -962,140 +793,6 @@ std::uint64_t GOptimizationAlgorithmBase::getNEvaluations() const {
  */
 void GOptimizationAlgorithmBase::countEvaluations_(std::uint64_t n_evaluations) {
     n_evaluations_ += n_evaluations;
-}
-
-/******************************************************************************/
-/**
- * Sets the maximum allowed processing time
- *
- * @param max_duration The maximum allowed processing time
- */
-void GOptimizationAlgorithmBase::setMaxTime(std::chrono::duration<double> max_duration) {
-    if(not Gem::Common::isClose<double>(max_duration.count(), 0.) && max_duration < min_duration_) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Desired max_duration (" << max_duration.count() << " is smaller than min_duration_("
-            << min_duration_.count() << ")" << '\n'
-        );
-    }
-
-    max_duration_ = max_duration;
-}
-
-/******************************************************************************/
-/**
- * Retrieves the value of the max_duration_ parameter.
- *
- * @return The maximum allowed processing time
- */
-std::chrono::duration<double> GOptimizationAlgorithmBase::getMaxTime() const {
-    return max_duration_;
-}
-
-/******************************************************************************/
-/**
-* Sets the minimum required processing time. NOTE: Always set the maximum duration
-* before the minumum duration.
-*
-* @param min_duration The minimum run duration before a halt criterion may take effect
-*/
-void GOptimizationAlgorithmBase::setMinTime(std::chrono::duration<double> min_duration) {
-    if(not Gem::Common::isClose<double>(max_duration_.count(), 0.) &&
-       max_duration_ < min_duration) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Desired max_duration (" << max_duration_.count()
-            << " is smaller than min_duration_(" << min_duration.count() << ")" << '\n'
-        );
-    }
-
-    min_duration_ = min_duration;
-}
-
-/******************************************************************************/
-/**
-* Retrieves the value of the min_duration_ parameter.
-*
-* @return The minimum required processing time
-*/
-std::chrono::duration<double> GOptimizationAlgorithmBase::getMinTime() const {
-    return min_duration_;
-}
-
-/******************************************************************************/
-/**
- *  Sets a quality threshold beyond which optimization is expected to stop
- *
- *  @param quality_threshold A threshold beyond which optimization should stop
- *  @param has_quality_threshold Allows to (de-)activate the quality threshold
- */
-void GOptimizationAlgorithmBase::setQualityThreshold(
-    double quality_threshold,
-    bool has_quality_threshold
-) {
-    quality_threshold_ = quality_threshold;
-    has_quality_threshold_ = has_quality_threshold;
-}
-
-/******************************************************************************/
-/**
- * Retrieves the quality threshold if it is active
- *
- * @return The current value of the quality threshold, or no value if the threshold is not active
- */
-std::optional<double> GOptimizationAlgorithmBase::getQualityThreshold() const {
-    if(not has_quality_threshold_) {
-        return std::nullopt;
-    }
-    return quality_threshold_;
-}
-
-/******************************************************************************/
-/**
- *  Sets the name of a "termination file" (optimization is supposed to
- *  stop when the modification time of this file is more recent than the
- *  start of the optimizatoon rn.
- *
- * @param termination_file The path to a file whose modification triggers termination
- *  @param terminate_on_file_modification Allows to (de-)activate "touched termination"
- */
-void GOptimizationAlgorithmBase::setTerminationFile(
-    std::string termination_file,
-    bool terminate_on_file_modification
-) {
-    termination_file_ = std::move(termination_file);
-    terminate_on_file_modification_ = terminate_on_file_modification;
-}
-
-/******************************************************************************/
-/**
- * Retrieves the name of the termination file if the "touched halt" is active
- *
- * @return The name of the termination file, or no value if the touched halt is not active
- */
-std::optional<std::string> GOptimizationAlgorithmBase::getTerminationFile() const {
-    if(not terminate_on_file_modification_) {
-        return std::nullopt;
-    }
-    return termination_file_;
-}
-
-/******************************************************************************/
-/**
- * Removes the quality threshold
- */
-void GOptimizationAlgorithmBase::resetQualityThreshold() {
-    has_quality_threshold_ = false;
-}
-
-/******************************************************************************/
-/**
- * Checks whether a quality threshold has been set
- *
- * @return A boolean indicating whether a quality threshold has been set
- */
-bool GOptimizationAlgorithmBase::hasQualityThreshold() const {
-    return has_quality_threshold_;
 }
 
 /******************************************************************************/
@@ -1147,102 +844,12 @@ std::uint32_t GOptimizationAlgorithmBase::getChainOffset() const {
 
 /******************************************************************************/
 /**
- * Sets the number of iterations after which the algorithm should
- * report about its inner state.
- *
- * @param iter The number of iterations after which information should be emitted
- */
-void GOptimizationAlgorithmBase::setReportIteration(std::uint32_t iter) {
-    report_iteration_ = iter;
-}
-
-/******************************************************************************/
-/**
- * Returns the number of iterations after which the algorithm should
- * report about its inner state.
- *
- * @return The number of iterations after which information is emitted
- */
-std::uint32_t GOptimizationAlgorithmBase::getReportIteration() const {
-    return report_iteration_;
-}
-
-/******************************************************************************/
-/**
  * Retrieves the current number of failed optimization attempts
  *
  * @return The current stall counter (number of consecutive improvement-free iterations)
  */
 std::uint32_t GOptimizationAlgorithmBase::getStallCounter() const {
     return stall_counter_;
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to set the number of iterations without improvement, after which
- * individuals are asked to update their internal data structures
- *
- * @param stall_counter_threshold The number of stall iterations after which individuals update their internal data structures
- */
-void GOptimizationAlgorithmBase::setStallCounterThreshold(std::uint32_t stall_counter_threshold) {
-    stall_counter_threshold_ = stall_counter_threshold;
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to retrieve the number of iterations without improvement, after which
- * individuals are asked to update their internal data structures
- *
- * @return The number of stall iterations after which individuals update their internal data structures
- */
-std::uint32_t GOptimizationAlgorithmBase::getStallCounterThreshold() const {
-    return stall_counter_threshold_;
-}
-
-/******************************************************************************/
-/**
- * @brief Sets the time-to-live (in dispatch rounds) of a networked consumer's late-return buffer entry.
- *
- * @param ttl_rounds The late-return buffer TTL, in dispatch rounds
- */
-void GOptimizationAlgorithmBase::setLateReturnTTL(std::uint64_t ttl_rounds) {
-    late_return_ttl_ = ttl_rounds;
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves the time-to-live (in dispatch rounds) of a networked consumer's late-return entry.
- *
- * @return The late-return buffer TTL, in dispatch rounds
- */
-std::uint64_t GOptimizationAlgorithmBase::getLateReturnTTL() const {
-    return late_return_ttl_;
-}
-
-/******************************************************************************/
-/**
- * @brief Sets the late-return buffer capacity as a multiple of the population size (0 disables it).
- *
- * @param cap_factor The late-return buffer capacity as a multiple of the population size (>= 0)
- */
-void GOptimizationAlgorithmBase::setLateReturnCapFactor(double cap_factor) {
-    if(cap_factor < 0.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Received a negative capacity factor " << cap_factor << '\n'
-        );
-    }
-    late_return_cap_factor_ = cap_factor;
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves the late-return buffer capacity factor (multiple of the population size).
- *
- * @return The late-return buffer capacity factor
- */
-double GOptimizationAlgorithmBase::getLateReturnCapFactor() const {
-    return late_return_cap_factor_;
 }
 
 /******************************************************************************/
@@ -1272,26 +879,6 @@ std::tuple<double, double> GOptimizationAlgorithmBase::getBestCurrentPrimaryFitn
 
 /******************************************************************************/
 /**
- * Specifies whether information about termination reasons should be emitted
- *
- * @param emit_termination_reason A boolean which specifies whether reasons for the termination of the optimization run should be emitted
- */
-void GOptimizationAlgorithmBase::setEmitTerminationReason(bool emit_termination_reason) {
-    emit_termination_reason_ = emit_termination_reason;
-}
-
-/******************************************************************************/
-/**
- * Retrieves information on whether information about termination reasons should be emitted
- *
- * @return A boolean which specifies whether reasons for the termination of the optimization run will be emitted
- */
-bool GOptimizationAlgorithmBase::getEmitTerminationReason() const {
-    return emit_termination_reason_;
-}
-
-/******************************************************************************/
-/**
  * @brief Retrieve the number of processable items in the current iteration.
  *
  * @return The number of processable items in the current iteration
@@ -1310,227 +897,6 @@ std::size_t GOptimizationAlgorithmBase::getNProcessableItems() const {
  */
 std::size_t GOptimizationAlgorithmBase::getNProcessableItems_() const {
     return this->size();
-}
-
-/******************************************************************************/
-/**
- * Adds local configuration options to a GParserBuilder object
- *
- * @param gpb The GParserBuilder object to which configuration options should be added
- */
-// NOLINTNEXTLINE(readability-function-size) -- one coherent config-registration sweep binding every base-class optimization option (iteration limits, checkpointing, termination file, quality threshold, ...); splitting would scatter the option list
-void GOptimizationAlgorithmBase::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our CRTP base class'es function (the category root has no parent above it)
-    Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::addConfigurationOptions_(gpb);
-
-    // The number of threads used for parallel organizational work (adaption, recombination, ...).
-    // The option keeps its historical name for config-file compatibility.
-    gpb.registerFileParameter<std::uint16_t>(
-        "n_adaption_threads" // The name of the variable
-        ,
-        Gem::Courtier::DEFAULTNSTDTHREADS // The default value
-        ,
-        [this](std::uint16_t nt) { this->setNThreads(nt); }
-    ) << "The number of threads used to simultaneously adapt and recombine individuals"
-      << '\n'
-      << "0 means one per hardware thread assigned to the process";
-
-    // Add local data
-    gpb.registerFileParameter<std::uint32_t>(
-        "max_iteration" // The name of the variable
-        ,
-        DEFAULTMAXIT // The default value
-        ,
-        [this](std::uint32_t max_it) { this->setMaxIteration(max_it); }
-    ) << "The maximum allowed number of iterations";
-
-    gpb.registerFileParameter<std::uint32_t>(
-        "min_iteration" // The name of the variable
-        ,
-        DEFAULTMINIT // The default value
-        ,
-        [this](std::uint32_t min_it) { this->setMinIteration(min_it); }
-    ) << "The minimum allowed number of iterations";
-
-    gpb.registerFileParameter<std::uint32_t>(
-        "max_stall_iteration" // The name of the variable
-        ,
-        DEFAULTMAXSTALLIT // The default value
-        ,
-        [this](std::uint32_t max_stall_it) { this->setMaxStallIteration(max_stall_it); }
-    ) << "The maximum allowed number of iterations without improvement"
-      << '\n'
-      << "0 means: no constraint.";
-
-    gpb.registerFileParameter<std::uint64_t>(
-        "max_evaluations" // The name of the variable
-        ,
-        DEFAULTMAXEVALUATIONS // The default value
-        ,
-        [this](std::uint64_t max_ev) { this->setMaxEvaluations(max_ev); }
-    ) << "The maximum number of evaluations of the run. It ends after the last"
-      << '\n'
-      << "iteration that keeps within it. An iteration is never cut." << '\n'
-      << "0 means: no limit.";
-
-    gpb.registerFileParameter<std::string, bool>(
-        "termination_file" // The name of the variable
-        ,
-        "touched_termination_active",
-        DEFAULTTERMINATIONFILE // The default value
-        ,
-        false,
-        [this](std::string tf, bool tfa) { this->setTerminationFile(std::move(tf), tfa); },
-        "touched_termination"
-    ) << "The name of a file which, when modified after the start of an"
-      << '\n'
-      << "optimization run, instructs Geneva to terminate optimitation." << '\n'
-      << "This can be used to \"touch a file\" after the start of an optimization" << '\n'
-      << "run, which will lead to the termination of the run after the current iteration."
-      << Gem::Common::nextComment()
-      << "Activates (1) or de-activates (0) the \"touched termination\"";
-
-    gpb.registerFileParameter<std::uint32_t>(
-        "individual_update_stall_counter_threshold" // The name of the variable
-        ,
-        DEFAULTSTALLCOUNTERTHRESHOLD // The default value
-        ,
-        [this](std::uint32_t stall_counter_threshold) {
-            this->setStallCounterThreshold(stall_counter_threshold);
-        }
-    ) << "The number of iterations without improvement after which"
-      << '\n'
-      << "individuals are asked to update their internal data structures" << '\n'
-      << "through the actOnStalls() function. A value of 0 disables this check";
-
-    gpb.registerFileParameter<std::uint64_t>(
-        "late_return_ttl" // The name of the variable
-        ,
-        DEFAULTLATERETURNTTL // The default value
-        ,
-        [this](std::uint64_t ttl) { this->setLateReturnTTL(ttl); }
-    ) << "Time-to-live (in dispatch rounds) of a networked consumer's late-return"
-      << '\n'
-      << "buffer entry. A late return not reaped within this many rounds is evicted.";
-
-    gpb.registerFileParameter<double>(
-        "late_return_cap_factor" // The name of the variable
-        ,
-        DEFAULTLATERETURNCAPFACTOR // The default value
-        ,
-        [this](double cap_factor) { this->setLateReturnCapFactor(cap_factor); }
-    ) << "Capacity of a networked consumer's late-return buffer, as a multiple of"
-      << '\n'
-      << "the population size. 0 disables late-return buffering entirely.";
-
-    gpb.registerFileParameter<std::uint32_t>(
-        "report_iteration" // The name of the variable
-        ,
-        DEFAULTREPORTITER // The default value
-        ,
-        [this](std::uint32_t r_i) { this->setReportIteration(r_i); }
-    ) << "The number of iterations after which a report should be issued";
-
-    gpb.registerFileParameter<std::size_t>(
-        "n_record_best_individuals" // The name of the variable
-        ,
-        DEFNRECORDBESTINDIVIDUALS // The default value
-        ,
-        [this](std::size_t n_rec_bi) { this->setNRecordBestIndividuals(n_rec_bi); }
-    ) << "Indicates how many \"best\" individuals should be recorded in each iteration";
-
-    gpb.registerFileParameter<std::int32_t>(
-        "cp_interval" // The name of the variable
-        ,
-        DEFAULTCHECKPOINTIT // The default value
-        ,
-        [this](std::int32_t cp_i) { this->setCheckpointInterval(cp_i); }
-    ) << "The number of iterations after which a checkpoint should be written."
-      << '\n'
-      << "-1 means: Write a checkpoint file whenever an improvement was encountered" << '\n'
-      << " 0 means: Never emit checkpoint files.";
-
-    gpb.registerFileParameter<std::string, std::string>(
-        "cp_directory" // The name of the first variable
-        ,
-        "cp_base_name" // The name of the second variable
-        ,
-        DEFAULTCPDIR // Default value for the first variable
-        ,
-        DEFAULTCPBASENAME // Default value for the second variable
-        ,
-        [this](const std::string &cp_dir, const std::string &cp_bn) {
-            this->setCheckpointBaseName(cp_dir, cp_bn);
-        },
-        "checkpoint_location"
-    ) << "The directory where checkpoint files should be stored."
-      << Gem::Common::nextComment() // comments for the second option follow
-      << "The significant part of the checkpoint file name.";
-
-    gpb.registerFileParameter<bool>(
-        "cp_overwrite" // The name of the variable
-        ,
-        true // The default value -- we always remove old checkpoints
-        ,
-        [this](bool cp_overwrite) { this->setRemoveCheckpointFiles(cp_overwrite); }
-    ) << "When set to \"true\", old checkpoint files will not be kept";
-
-    gpb.registerFileParameter<Gem::Common::serializationMode>(
-        "cp_ser_mode" // The name of the variable
-        ,
-        DEFAULTCPSERMODE // The default value
-        ,
-        [this](Gem::Common::serializationMode s_m) { this->setCheckpointSerializationMode(s_m); }
-    ) << "The format of checkpoint files:"
-      << '\n'
-      << "GEM_BINARY or GEM_JSON";
-
-    gpb.registerFileParameter<double, bool>(
-        "threshold" // The name of the variable
-        ,
-        "threshold_active",
-        DEFAULTQUALITYTHRESHOLD // The default value
-        ,
-        false,
-        [this](double qt, bool ta) { this->setQualityThreshold(qt, ta); },
-        "quality_termination"
-    ) << "A threshold beyond which optimization is expected to stop"
-      << '\n'
-      << "Note that in order to activate this threshold, you also need to" << '\n'
-      << "set \"hasQualityThreshold\" to 1." << Gem::Common::nextComment()
-      << "Activates (1) or de-activates (0) the quality threshold";
-
-    gpb.registerFileParameter<std::string>(
-        "max_duration" // The name of the variable
-        ,
-        DEFAULTDURATION // The default value
-        ,
-        [this](const std::string &mt_str) {
-            this->setMaxTime(Gem::Common::duration_from_string(mt_str));
-        }
-    ) << "The maximum allowed time-frame for the optimization"
-      << '\n'
-      << "in the format hours:minutes:seconds";
-
-    gpb.registerFileParameter<std::string>(
-        "min_duration" // The name of the variable
-        ,
-        DEFAULTMINDURATION // The default value
-        ,
-        [this](const std::string &mt_str) {
-            this->setMinTime(Gem::Common::duration_from_string(mt_str));
-        }
-    ) << "The minimum required time-frame for the optimization"
-      << '\n'
-      << "in the format hours:minutes:seconds";
-
-    gpb.registerFileParameter<bool>(
-        "emit_termination_reason" // The name of the variable
-        ,
-        DEFAULTEMITTERMINATIONREASON // The default value
-        ,
-        [this](bool etr) { this->setEmitTerminationReason(etr); }
-    ) << "Triggers emission (1) or omission (0) of information about reasons for termination";
 }
 
 /******************************************************************************/
@@ -1629,7 +995,7 @@ bool GOptimizationAlgorithmBase::afterFirstIteration() const {
  */
 bool GOptimizationAlgorithmBase::cp_mnemonic_fits(const std::filesystem::path &p) const {
     GCheckpointRead cp; // no read_algorithm_of: the head alone is read
-    readCheckpointFile(p, this->getCheckpointSerializationMode(), cp);
+    readCheckpointFile(p, this->settings().cp_serialization_mode, cp);
     return cp.mnemonic == this->getAlgorithmMnemonic();
 }
 
@@ -1758,13 +1124,15 @@ GOptimizationAlgorithmBase::consumerForSubmission_() {
     // so nothing is retained on its behalf. For a reaper the cap scales with the live population
     // (cap_factor x size) so it is independent of how a generation is chunked into submission batches;
     // cap_factor 0 also disables buffering. TTL and cap_factor are configurable (see
-    // set/getLateReturnTTL / set/getLateReturnCapFactor). Idempotent: re-setting the knobs each
+    // the settings late_return_ttl and late_return_cap_factor). Idempotent: re-setting the knobs each
     // submission is harmless.
     const std::size_t cap =
         this->reapsLateReturns()
-            ? static_cast<std::size_t>(late_return_cap_factor_ * static_cast<double>(this->size()))
+            ? static_cast<std::size_t>(
+                  this->settings().late_return_cap_factor * static_cast<double>(this->size())
+              )
             : 0;
-    consumer->enableLateReturns(cap, late_return_ttl_);
+    consumer->enableLateReturns(cap, this->settings().late_return_ttl);
     return consumer;
 }
 
@@ -1856,7 +1224,7 @@ void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &out
         ),
         .read_algorithm_of = {}
     };
-    Gem::Common::serializationMode const ser_mode = this->getCheckpointSerializationMode();
+    Gem::Common::serializationMode const ser_mode = this->settings().cp_serialization_mode;
     Gem::Common::archiveToFile(output_file, "checkpoint", cp, ser_mode);
 }
 
@@ -1981,36 +1349,6 @@ void GOptimizationAlgorithmBase::setDefaultPopulationSize(std::size_t def_pop_si
 
 /******************************************************************************/
 /**
- * Sets the number of "best" individuals recorded: the capacity of the global archive and of the
- * iteration archive
- *
- * @param n_record_best_individuals The number of "best" individuals to be recorded in each archive
- */
-void GOptimizationAlgorithmBase::setNRecordBestIndividuals(std::size_t n_record_best_individuals) {
-    if(0 == n_record_best_individuals) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Invalid number of individuals to be recorded: " << n_record_best_individuals << '\n'
-        );
-    }
-
-    n_recordbest_global_individuals_ = n_record_best_individuals;
-    best_global_individuals_pq_.setMaxSize(n_recordbest_global_individuals_);
-    best_iteration_individuals_pq_.setMaxSize(n_recordbest_global_individuals_);
-}
-
-/******************************************************************************/
-/**
- * Retrieves the number of best individuals recorded in each archive
- *
- * @return The number of best individuals recorded in each archive
- */
-std::size_t GOptimizationAlgorithmBase::getNRecordBestIndividuals() const {
-    return n_recordbest_global_individuals_;
-}
-
-/******************************************************************************/
-/**
  * @brief Allows derived classes to reset the stall counter.
  */
 void GOptimizationAlgorithmBase::resetStallCounter() {
@@ -2033,7 +1371,7 @@ void GOptimizationAlgorithmBase::init() {
     // recombination, ...). Derived algorithms that call GOptimizationAlgorithmBase::init() first get it for free.
     tp_ptr_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(
         "oa:tp",
-        n_threads_,
+        this->settings().n_threads,
         Gem::Common::Concurrency::ThreadElasticity::Elastic
     );
 }
@@ -2048,29 +1386,6 @@ void GOptimizationAlgorithmBase::finalize() {
     // Release the shared thread pool created in init().
     tp_ptr_.reset();
     // Otherwise nothing to do: courtier needs no executor teardown (the process consumer is released by RAII).
-}
-
-/******************************************************************************/
-/**
- * @brief Sets the number of threads used for parallel organizational work (adaption,
- * recombination, ...). 0 is kept as it is: the pool built in init() then has as many threads as
- * the process has hardware threads assigned (Gem::Common::getNHardwareThreads()), on the machine
- * the run takes place on.
- *
- * @param n_threads The number of threads to use; 0 means the assigned hardware threads
- */
-void GOptimizationAlgorithmBase::setNThreads(std::uint16_t n_threads) {
-    n_threads_ = n_threads;
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves the number of threads used for parallel organizational work.
- *
- * @return The number of threads used for parallel organizational work
- */
-std::uint16_t GOptimizationAlgorithmBase::getNThreads() const {
-    return n_threads_;
 }
 
 /******************************************************************************/
@@ -2108,7 +1423,8 @@ void GOptimizationAlgorithmBase::markIndividualPositions() {
  * @param best_eval The best raw and transformed fitness tuple found in the current iteration; the transformed value is compared against the best known so far
  */
 void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, double> &best_eval) {
-    const auto m = this->at(0)->getMaxMode(); // We assume the same maxMode for all individuals
+    // We assume the same maxMode for all individuals
+    const auto m = this->at(0)->settings().max_mode;
     if(isBetter(
            std::get<G_TRANSFORMED_FITNESS>(best_eval),
            std::get<G_TRANSFORMED_FITNESS>(best_known_primary_fitness_),
@@ -2125,14 +1441,14 @@ void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, dou
 /******************************************************************************/
 /**
  * This function returns true once a given time (set with
- * GOptimizationAlgorithm<GGenome>::setMaxTime()) has passed.
+ * the setting max_duration) has passed.
  * It is used in the GOptimizationAlgorithmBase::halt() function.
  *
  * @return true if the maximum duration has been exceeded, false otherwise
  */
 bool GOptimizationAlgorithmBase::timedHalt() const {
     if(run_time_limit_.expired()) {
-        if(emit_termination_reason_) {
+        if(this->settings().emit_termination_reason) {
             GEM_LOGGER
                 << "Terminating optimization run because maximum time frame has been exceeded."
                 << '\n'
@@ -2151,7 +1467,7 @@ bool GOptimizationAlgorithmBase::timedHalt() const {
  * @return A boolean indicating whether the minimum required processing time has elapsed
  */
 bool GOptimizationAlgorithmBase::minTimePassed() const {
-    return run_time_limit_.elapsed() > min_duration_;
+    return run_time_limit_.elapsed() > this->settings().min_duration.value;
 }
 
 /******************************************************************************/
@@ -2164,19 +1480,20 @@ bool GOptimizationAlgorithmBase::minTimePassed() const {
  * @return A boolean indicating whether the quality is above or below a given threshold
  */
 bool GOptimizationAlgorithmBase::qualityHalt() const {
-    const auto m = this->at(0)->getMaxMode(); // We assume the same maxMode for all individuals
+    // We assume the same maxMode for all individuals
+    const auto m = this->at(0)->settings().max_mode;
     if(isBetter(
            std::get<G_RAW_FITNESS>(
                best_known_primary_fitness_
            ) // note: we use the raw fitness so users do not have to specify "transformed" thresholds
            ,
-           quality_threshold_,
+           this->settings().quality_threshold,
            m
        )) {
-        if(emit_termination_reason_) {
+        if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << "quality threshold " << quality_threshold_ << " has been exceeded."
-                       << '\n'
+                       << "quality threshold " << this->settings().quality_threshold
+                       << " has been exceeded." << '\n'
                        << "Best untransformed quality found was "
                        << std::get<G_RAW_FITNESS>(best_known_primary_fitness_) << '\n'
                        << "with termination in iteration " << iteration_ << '\n'
@@ -2195,10 +1512,10 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
  * @return A boolean indicating whether the optimization has stalled too often in a row
  */
 bool GOptimizationAlgorithmBase::stallHalt() const {
-    if(stall_counter_ >= max_stall_iteration_) {
-        if(emit_termination_reason_) {
+    if(stall_counter_ >= this->settings().max_stall_iteration) {
+        if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << "maximum number of stalls " << max_stall_iteration_
+                       << "maximum number of stalls " << this->settings().max_stall_iteration
                        << " has been exceeded." << '\n'
                        << "This is considered to be a criterion for convergence." << '\n'
                        << GEM_LOGGING;
@@ -2216,10 +1533,11 @@ bool GOptimizationAlgorithmBase::stallHalt() const {
  * @return A boolean indicating whether the maximum number of iterations has been exceeded
  */
 bool GOptimizationAlgorithmBase::iterationHalt() const {
-    if(iteration_ >= max_iteration_) {
-        if(emit_termination_reason_) {
+    if(iteration_ >= this->settings().max_iteration) {
+        if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << "iteration threshold " << max_iteration_ << " has been exceeded." << '\n'
+                       << "iteration threshold " << this->settings().max_iteration
+                       << " has been exceeded." << '\n'
                        << GEM_LOGGING;
         }
 
@@ -2239,12 +1557,12 @@ bool GOptimizationAlgorithmBase::iterationHalt() const {
  */
 bool GOptimizationAlgorithmBase::evaluationHalt() const {
     std::uint64_t const next = announcedEvaluations_(false);
-    if(next > max_evaluations_ - n_evaluations_) {
-        if(emit_termination_reason_) {
+    if(next > this->settings().max_evaluations - n_evaluations_) {
+        if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because the next iteration's " << next
                        << " evaluations" << '\n'
-                       << "would exceed the limit of " << max_evaluations_ << " evaluations ("
-                       << n_evaluations_ << " used)." << '\n'
+                       << "would exceed the limit of " << this->settings().max_evaluations
+                       << " evaluations (" << n_evaluations_ << " used)." << '\n'
                        << GEM_LOGGING;
         }
 
@@ -2269,17 +1587,17 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
             Gem::Common::g_error_streamer()
             << "The algorithm " << this->getAlgorithmMnemonic()
             << " cannot state the evaluations of its iterations," << '\n'
-            << "so it does not support the limit max_evaluations (" << max_evaluations_
-            << "). Set it to 0 for this algorithm." << '\n'
+            << "so it does not support the limit max_evaluations ("
+            << this->settings().max_evaluations << "). Set it to 0 for this algorithm." << '\n'
         );
     }
     // n_evaluations_ may exceed the limit only if the limit was lowered for a resumed run
-    if(first_of_job &&
-       (n_evaluations_ > max_evaluations_ || *next > max_evaluations_ - n_evaluations_)) {
+    if(first_of_job && (n_evaluations_ > this->settings().max_evaluations ||
+                        *next > this->settings().max_evaluations - n_evaluations_)) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "The limit max_evaluations " << max_evaluations_ << " of the algorithm "
-            << this->getAlgorithmMnemonic() << " leaves no room" << '\n'
+            << "The limit max_evaluations " << this->settings().max_evaluations
+            << " of the algorithm " << this->getAlgorithmMnemonic() << " leaves no room" << '\n'
             << "for the " << *next << " evaluations of its first iteration (" << n_evaluations_
             << " used so far)." << '\n'
         );
@@ -2297,9 +1615,9 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
 bool GOptimizationAlgorithmBase::minIterationPassed() const {
     // iteration_ is incremented before halt()/this check is evaluated, so after
     // the N-th cycle iteration_ == N. ">=" makes the minimum pass at exactly
-    // min_iteration_ cycles; ">" would run one extra iteration (and is
+    // min_iteration cycles; ">" would run one extra iteration (and is
     // inconsistent with iterationHalt(), which uses ">=" for the maximum).
-    return iteration_ >= min_iteration_;
+    return iteration_ >= this->settings().min_iteration;
 }
 
 /******************************************************************************/
@@ -2312,7 +1630,7 @@ bool GOptimizationAlgorithmBase::minIterationPassed() const {
  */
 bool GOptimizationAlgorithmBase::stopRequestHalt() const {
     if(Gem::Common::stopRequested()) {
-        if(emit_termination_reason_) {
+        if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because a stop was requested" << '\n'
                        << GEM_LOGGING;
         }
@@ -2334,7 +1652,7 @@ bool GOptimizationAlgorithmBase::stopRequestHalt() const {
  */
 bool GOptimizationAlgorithmBase::touchHalt() const {
     // Create a suitable path object
-    std::filesystem::path const p(termination_file_);
+    std::filesystem::path const p(this->settings().termination_file);
 
     // Return if the file doesn't exist
     if(not std::filesystem::exists(p)) {
@@ -2346,7 +1664,7 @@ bool GOptimizationAlgorithmBase::touchHalt() const {
 
     // Check if the file was modified after the start of the optimization run
     if(mod_time > file_start_time_) {
-        if(emit_termination_reason_) {
+        if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
                        << p << " was modified after the start of the optimization" << '\n'
                        << GEM_LOGGING;
@@ -2365,7 +1683,7 @@ bool GOptimizationAlgorithmBase::touchHalt() const {
  */
 bool GOptimizationAlgorithmBase::customHalt() const {
     if(customHalt_()) {
-        if(emit_termination_reason_) {
+        if(this->settings().emit_termination_reason) {
             GEM_LOGGER
                 << "Terminating optimization run because custom halt criterion has triggered."
                 << '\n'
@@ -2390,7 +1708,7 @@ bool GOptimizationAlgorithmBase::customHalt_() const {
 /******************************************************************************/
 /**
  * This function checks whether a halt criterion has been reached. The most
- * common criterion is the maximum number of iterations. Set the max_iteration_
+ * common criterion is the maximum number of iterations. Set the setting max_iteration
  * counter to 0 if you want to disable this criterion.
  *
  * @return A boolean indicating whether a halt criterion has been reached
@@ -2406,7 +1724,7 @@ bool GOptimizationAlgorithmBase::halt() const {
     }
 
     // Are we supposed to stop when a file was modified after the start of the optimization run ?
-    if(terminate_on_file_modification_ && touchHalt()) {
+    if(this->settings().terminate_on_file_modification && touchHalt()) {
         return true;
     }
 
@@ -2468,7 +1786,7 @@ bool GOptimizationAlgorithmBase::halt() const {
  * @return A boolean indicating whether the "max-iteration halt" has been set
  */
 bool GOptimizationAlgorithmBase::maxIterationHaltset() const {
-    return 0 != max_iteration_;
+    return 0 != this->settings().max_iteration;
 }
 
 /******************************************************************************/
@@ -2478,7 +1796,7 @@ bool GOptimizationAlgorithmBase::maxIterationHaltset() const {
  * @return A boolean indicating whether a halt criterion based on the number of stalls has been set
  */
 bool GOptimizationAlgorithmBase::stallHaltSet() const {
-    return 0 != max_stall_iteration_;
+    return 0 != this->settings().max_stall_iteration;
 }
 
 /******************************************************************************/
@@ -2488,7 +1806,7 @@ bool GOptimizationAlgorithmBase::stallHaltSet() const {
  * @return A boolean indicating whether a maximum number of evaluations has been set
  */
 bool GOptimizationAlgorithmBase::maxEvaluationsHaltSet() const {
-    return 0 != max_evaluations_;
+    return 0 != this->settings().max_evaluations;
 }
 
 /******************************************************************************/
@@ -2498,7 +1816,7 @@ bool GOptimizationAlgorithmBase::maxEvaluationsHaltSet() const {
  * @return A boolean indication whether the max-duration halt criterion has been set
  */
 bool GOptimizationAlgorithmBase::maxDurationHaltSet() const {
-    return 0. != max_duration_.count();
+    return 0 != this->settings().max_duration.value.count();
 }
 
 /******************************************************************************/
@@ -2508,17 +1826,17 @@ bool GOptimizationAlgorithmBase::maxDurationHaltSet() const {
  * @return A boolean indicating whether the quality-threshold halt-criterion has been set
  */
 bool GOptimizationAlgorithmBase::qualityThresholdHaltSet() const {
-    return has_quality_threshold_;
+    return this->settings().has_quality_threshold;
 }
 
 /******************************************************************************/
 /**
- * @brief Indicates whether the stall_counter_threshold_ has been exceeded
+ * @brief Indicates whether the setting stall_counter_threshold has been exceeded
  *
  * @return A boolean indicating whether the current stall counter exceeds the configured threshold
  */
 bool GOptimizationAlgorithmBase::stallCounterThresholdExceeded() const {
-    return (stall_counter_ > stall_counter_threshold_);
+    return (stall_counter_ > this->settings().stall_counter_threshold);
 }
 
 /******************************************************************************/
@@ -2534,7 +1852,7 @@ bool GOptimizationAlgorithmBase::modifyForTest() {
         o_ptr->modifyForTest();
     }
 
-    this->setMaxIteration(this->getMaxIteration() + 1);
+    this->settings().max_iteration = this->settings().max_iteration + 1;
     return true;
 }
 

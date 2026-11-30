@@ -12,3 +12,6 @@ Configuration files use the JSON ("Java Script Object Notation") format.
 There is a complete framework in common (GParserBuilder) for creating parsers for configuration
 files and coupling them to your classes. Have a look at the source code 
 of GConfigFileCreation.cpp and also check out the chapter in our manual.
+For a struct of settings, the recommended way is its description (common/GSettings.hpp): the example
+"settings" beside this one shows it. This example shows the parser underneath, for what no struct of
+settings fits.

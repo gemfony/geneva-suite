@@ -254,7 +254,8 @@ std::vector<Showcase> showcases() {
          ITERATIONS,
          [](Ind const &proto, Cfg const &c) {
              auto oa = std::make_shared<OA::GEvolutionaryAlgorithm>();
-             oa->setPopulationSizes(30, 6);
+             oa->settings().default_population_size = 30;
+             oa->settings().n_parents = 6;
              oa->push_back(proto.clone());
              oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));
              return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
@@ -280,7 +281,8 @@ std::vector<Showcase> showcases() {
          100,
          [](Ind const &proto, Cfg const &c) {
              auto oa = std::make_shared<OA::GSimulatedAnnealing>();
-             oa->setPopulationSizes(30, 6);
+             oa->settings().default_population_size = 30;
+             oa->settings().n_parents = 6;
              oa->push_back(proto.clone());
              oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));
              return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
@@ -294,7 +296,7 @@ std::vector<Showcase> showcases() {
          ITERATIONS,
          [](Ind const &proto, Cfg const &) {
              auto oa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
-             oa->setNChains(8);
+             oa->settings().n_chains = 8;
              oa->push_back(proto.clone());
              return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
          }},
@@ -307,7 +309,8 @@ std::vector<Showcase> showcases() {
          ITERATIONS,
          [](Ind const &proto, Cfg const &) {
              auto oa = std::make_shared<OA::GSwarmAlgorithm>();
-             oa->setSwarmSizes(4, 6); // 4 neighborhoods x 6 members
+             oa->settings().n_neighborhoods = 4;
+             oa->settings().default_n_neighborhood_members = 6; // 4 neighborhoods x 6 members
              oa->push_back(proto.clone());
              return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
          }},
@@ -320,7 +323,7 @@ std::vector<Showcase> showcases() {
          ITERATIONS,
          [](Ind const &proto, Cfg const &) {
              auto oa = std::make_shared<OA::GStandardPSO2011>();
-             oa->setSwarmSize(24);
+             oa->settings().swarm_size = 24;
              oa->push_back(proto.clone());
              return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
          }},
@@ -333,8 +336,8 @@ std::vector<Showcase> showcases() {
          ITERATIONS,
          [](Ind const &proto, Cfg const &) {
              auto oa = std::make_shared<OA::GAntColonyOptimization>();
-             oa->setArchiveSize(20);
-             oa->setNAnts(10);
+             oa->settings().archive_size = 20;
+             oa->settings().n_ants = 10;
              oa->push_back(proto.clone());
              return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
          }},
@@ -347,7 +350,7 @@ std::vector<Showcase> showcases() {
          400,
          [](Ind const &proto, Cfg const &) {
              auto oa = std::make_shared<OA::GConjugateGradientDescent>();
-             oa->setNStartingPoints(1);
+             oa->settings().n_starting_points = 1;
              oa->push_back(proto.clone());
              return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
          }},
@@ -372,12 +375,11 @@ std::vector<Showcase> showcases() {
          ITERATIONS,
          [](Ind const &proto, Cfg const &c) {
              auto oa = std::make_shared<OA::GParameterScan>();
-             oa->setScanRandomly(false); // a regular grid: the scan as a map
-             oa->setParameterSpecs(
-                 "d(0, " + std::to_string(c.min_var) + ", " + std::to_string(c.max_var) +
-                 ", 21), d(1, " + std::to_string(c.min_var) + ", " + std::to_string(c.max_var) +
-                 ", 21)"
-             );
+             oa->settings().scan_randomly = false; // a regular grid: the scan as a map
+             oa->settings().parameter_options = "d(0, " + std::to_string(c.min_var) + ", " +
+                                                std::to_string(c.max_var) + ", 21), d(1, " +
+                                                std::to_string(c.min_var) + ", " +
+                                                std::to_string(c.max_var) + ", 21)";
              oa->push_back(proto.clone());
              return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
          }},
@@ -462,9 +464,10 @@ bool runShowcase(Showcase const &s) {
         proto->assignValueVector<double>({(*s.start)[0], (*s.start)[1]});
     }
     auto oa = s.make(*proto, problem);
-    oa->setMaxIteration(s.iterations);
-    oa->setMaxStallIteration(s.iterations); // the figure wants the whole run, stalls included
-    oa->setReportIteration(1);              // the monitor is only called on reporting iterations
+    oa->settings().max_iteration = s.iterations;
+    oa->settings().max_stall_iteration =
+        s.iterations;                    // the figure wants the whole run, stalls included
+    oa->settings().report_iteration = 1; // the monitor is only called on reporting iterations
     oa->registerPluggableOM(monitor);
     oa->optimize();
 

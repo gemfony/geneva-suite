@@ -67,6 +67,91 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 class GAdaptionConfigBase;
 
 /******************************************************************************/
+/**
+ * @brief The settings of the algorithms with parents and children (GParChild): the base's, the size
+ * of the population and the number of its parents, its growth, and how children are made from
+ * parents.
+ */
+struct GParChildSettings : GOptimizationAlgorithmSettings {
+    /// The likelihood for a child to be created by cross-over rather than by duplication (it may
+    /// be mutated nevertheless), in [0, 1]
+    double amalgamation_likelihood = DEFAULTAMALGAMATIONLIKELIHOOD;
+    /// The size of the population (parents and children); a scheduled growth raises it in a run
+    std::size_t default_population_size = DEFAULTEAPOPULATIONSIZE;
+    std::size_t n_parents = DEFAULTEANPARENTS; ///< The number of parents
+    /// The recombination method
+    duplicationScheme recombination_method = duplicationScheme::DEFAULTDUPLICATIONSCHEME;
+    std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
+    /// The size up to which the population grows, if growth_rate is set
+    std::size_t max_population_size = 0;
+
+    /** @brief The description of the settings: the base's and this struct's
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GParChildSettings;
+        using Gem::Common::setting;
+        using Gem::Common::settingPair;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::settings(),
+            std::make_tuple(
+                setting(
+                    "amalgamation_likelihood",
+                    &S::amalgamation_likelihood,
+                    "The likelihood for parent individuals to be \"fused\" together\n"
+                    "rather than \"just\" being created through duplication schemes"
+                ),
+                settingPair(
+                    "population",
+                    setting(
+                        "size",
+                        &S::default_population_size,
+                        "The total size of the population "
+                    ),
+                    setting("n_parents", &S::n_parents, "The number of parents in the population")
+                ),
+                setting(
+                    "recombination_method",
+                    &S::recombination_method,
+                    "The recombination method. Options\n"
+                    "DEFAULTDUPLICATIONSCHEME: the default\n"
+                    "RANDOMDUPLICATIONSCHEME: random selection from available parents\n"
+                    "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
+                ),
+                settingPair(
+                    "population_growth",
+                    setting(
+                        "growth_rate",
+                        &S::growth_rate,
+                        "Specifies the number of individuals added per iteration"
+                    ),
+                    setting(
+                        "max_population_size",
+                        &S::max_population_size,
+                        "Specifies the maximum amount of individuals in the population\n"
+                        "if growth is enabled"
+                    )
+                )
+            )
+        );
+    }
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GParChildSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+
+protected:
+    /** @brief Refuses settings that do not fit (the base's check() first). Protected for the
+     *  reason GOptimizationAlgorithmSettings::check() is: the one public check of an algorithm's
+     *  settings is GOptimizationAlgorithmBase::checkSettings(). */
+    void check() const;
+};
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
@@ -84,7 +169,7 @@ class GAdaptionConfigBase;
  * function.
  *
  * In order to add parents to an instance of this class use the default constructor,
- * then add at least one GGenome-derivative to it, and call setPopulationSizes().
+ * then add at least one GGenome-derivative to it, and set the sizes in its settings().
  * The population will then be "filled up" with missing individuals as required, before the
  * optimization starts.
  */
@@ -96,15 +181,9 @@ class GParChild // NOLINT(cppcoreguidelines-special-member-functions)
     /** @brief Single declaration of this class'es local data members. Drives the
      *  GReflectiveInterfaceBaseT-generated serialize()/load_()/compare_() from one place. */
     template <typename self_type>
-    auto localMembers_(this self_type &self) {
-        return std::make_tuple(
-            Gem::Common::make_member("n_parents_", self.n_parents_),
-            Gem::Common::make_member("recombination_method_", self.recombination_method_),
-            Gem::Common::make_member("default_n_children_", self.default_n_children_),
-            Gem::Common::make_member("growth_rate_", self.growth_rate_),
-            Gem::Common::make_member("max_population_size_", self.max_population_size_),
-            Gem::Common::make_member("amalgamation_likelihood_", self.amalgamation_likelihood_)
-        );
+    auto localMembers_(this self_type &) {
+        // The settings are held by the most derived class (settings())
+        return std::make_tuple();
     }
     /////////////////////////////////////////////////////////////////////////////
 
@@ -114,40 +193,25 @@ public:
 
     /***************************************************************************/
     /** @brief The default constructor */
-    GParChild();
+    GParChild() = default;
     /** @brief A standard copy constructor
      *  @param cp Another GParChild object to be copied */
     GParChild(const GParChild &cp) = default;
     /** @brief The standard destructor */
     ~GParChild() override = default;
 
-    /** @brief Specifies the default size of the population plus the number of parents */
-    void setPopulationSizes(std::size_t pop_size, std::size_t n_parents);
+    /** @brief The settings of this algorithm (its most derived settings struct)
+     *  @return The settings */
+    [[nodiscard]] GParChildSettings &settings() override = 0;
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const GParChildSettings &settings() const override = 0;
 
     /** @brief Retrieve the number of parents as set by the user */
     std::size_t getNParents() const;
     /** @brief Calculates the current number of children from the number of parents and the size of the vector. */
     std::size_t getNChildren() const;
-    /** @brief Retrieves the default_n_children_ parameter */
+    /** @brief Retrieves the expected number of children (population size less parents) */
     std::size_t getDefaultNChildren() const;
-
-    /** @brief Lets the user set the desired recombination method */
-    void setRecombinationMethod(duplicationScheme recombination_method);
-
-    /** @brief Retrieves the value of the recombination_method_ variable */
-    duplicationScheme getRecombinationMethod() const;
-
-    /** @brief Adds the option to increase the population by a given amount per iteration */
-    void setPopulationGrowth(std::size_t growth_rate, std::size_t max_population_size);
-    /** @brief Allows to retrieve the growth rate of the population */
-    std::size_t getGrowthRate() const;
-    /** @brief Allows to retrieve the maximum population size when growth is enabled */
-    std::size_t getMaxPopulationSize() const;
-
-    /** @brief Allows to set the likelihood for amalgamation of two units to be performed instead of "just" duplication. */
-    void setAmalgamationLikelihood(double amalgamation_likelihood);
-    /** @brief Allows to retrieve the likelihood for amalgamation of two units to be performed instead of "just" duplication. */
-    double getAmalgamationLikelihood() const;
 
     /***************************************************************************/
     /**
@@ -197,9 +261,6 @@ public:
 protected:
     /***************************************************************************/
     // Virtual or overridden protected functions
-
-    /** @brief Adds local configuration options to a GParserBuilder object */
-    void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override;
 
     // load_() and compare_() are generated by the Gem::Common::GReflectiveInterfaceBaseT base.
 
@@ -286,16 +347,6 @@ protected:
 
     /***************************************************************************/
 
-    std::size_t n_parents_ = DEFPARCHILDNPARENTS; ///< The number of parents
-    duplicationScheme recombination_method_ =
-        duplicationScheme::DEFAULTDUPLICATIONSCHEME;        ///< The chosen recombination method
-    std::size_t default_n_children_ = DEFPARCHILDNCHILDREN; ///< Expected number of children
-    std::size_t growth_rate_ = 0; ///< Specifies the amount of individuals added per iteration
-    std::size_t max_population_size_ =
-        0; ///< Specifies the maximum amount of individuals in the population if growth is enabled
-    double amalgamation_likelihood_ =
-        DEFAULTAMALGAMATIONLIKELIHOOD; ///< Likelihood for children to be created by cross-over rather than "just" duplication (note that they may nevertheless be mutated)
-
     /***************************************************************************/
     /**
      * @brief transient: the OA-owned adaption configuration in effect for this run: the
@@ -338,6 +389,10 @@ private:
 
     /** @brief Retrieve the number of processible items in the current iteration. */
     std::size_t getNProcessableItems_() const override;
+
+    /** @brief The nominal size of the population: the setting default_population_size
+     *  @return The nominal size */
+    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
 
     /** @brief Gives individuals an opportunity to update their internal structures */
     void actOnStalls_() override;

@@ -46,25 +46,26 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 TEST_CASE("GSepCmaEvolutionStrategy: strategy parameters can be set and read", "[geneva][sepcma]") {
     OA::GSepCmaEvolutionStrategy p_test;
 
-    CHECK_NOTHROW(p_test.setLambda(20));
-    CHECK(p_test.getLambda() == 20);
-
-    CHECK_NOTHROW(p_test.setMu(7));
-    CHECK(p_test.getMu() == 7);
-
-    CHECK_NOTHROW(p_test.setUseDiagonalCMA(false));
-    CHECK(p_test.getUseDiagonalCMA() == false);
-
-    CHECK_NOTHROW(p_test.setParetoMode(true));
-    CHECK(p_test.getParetoMode() == true);
-
-    CHECK_NOTHROW(p_test.setInitialSigma(0.5));
-    CHECK(std::abs(p_test.getInitialSigma() - 0.5) < 1.e-9);
+    auto s = p_test.settings();
+    s.lambda = 20;
+    s.mu = 7;
+    s.use_diagonal_cma = false;
+    s.pareto_mode = true;
+    s.initial_sigma = 0.5;
+    CHECK_NOTHROW(p_test.setSettings(s));
+    CHECK(p_test.settings().lambda == 20);
+    CHECK(p_test.settings().mu == 7);
+    CHECK(p_test.settings().use_diagonal_cma == false);
+    CHECK(p_test.settings().pareto_mode == true);
+    CHECK(std::abs(p_test.settings().initial_sigma - 0.5) < 1.e-9);
 }
 
 TEST_CASE("GSepCmaEvolutionStrategy: an invalid initial sigma is refused", "[geneva][sepcma]") {
     OA::GSepCmaEvolutionStrategy p_test;
-    CHECK_THROWS(p_test.setInitialSigma(-1.));
+    auto s = p_test.settings();
+    s.initial_sigma = -1.;
+    CHECK_THROWS(p_test.setSettings(s));
+    CHECK(p_test.settings().initial_sigma == 0.3);
 }
 
 /******************************************************************************/

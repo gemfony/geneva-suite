@@ -84,12 +84,15 @@ int main(int argc, char **argv) {
          .produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
              //---------------------------------------------------------------------
              // Read the delay-individual configuration for reference measurements ...
-             auto delay_config_ref = Individuals::GDelayIndividual::readConfig(
-                 "./config/GDelayIndividual-reference.json"
-             );
+             auto delay_config_ref =
+                 Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
+                     "./config/GDelayIndividual-reference.json"
+                 );
              // ... and for parallel measurements
              auto delay_config_par =
-                 Individuals::GDelayIndividual::readConfig("./config/GDelayIndividual.json");
+                 Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
+                     "./config/GDelayIndividual.json"
+                 );
 
              // Add default optimization algorithms to the parallel GOptimizer object
              go.registerDefaultAlgorithm("ea");

@@ -87,15 +87,15 @@ public:
                 .host = config.ip,
                 .port = config.port,
                 .topic = config.topic,
-                .keepAlive = std::chrono::seconds(config.pingInterval)
+                .keepAlive = config.pingInterval
             }),
             GPeerClientOptions{
                 .name = "GMqttClientT<processable_type>",
                 .mode = config.serializationMode,
                 .prefetchDepth = config.clientPrefetchDepth,
                 .parallelEvaluations = config.clientParallelEvaluations,
-                .firstContactLimit = std::chrono::seconds(config.clientFirstContactLimit),
-                .reconnectLimit = std::chrono::seconds(config.clientReconnectLimit)
+                .firstContactLimit = config.clientFirstContactLimit,
+                .reconnectLimit = config.clientReconnectLimit
             }
         ) { /* nothing */
     }

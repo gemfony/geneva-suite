@@ -40,13 +40,14 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 // Boost header files go here
 
 // Geneva header files go here
 #include "common/GCommonHelperFunctions.hpp"
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -90,7 +91,7 @@ public:
 
     //---------------------------------------------------------------------------
     // GIndividualFactory<GMultiCriterionParabolaIndividual> hooks. The individual supplies the static
-    // hooks the generic factory needs: describeConfig (the configurable
+    // hooks the generic factory needs: Config::settings() (the configurable
     // values), buildGenome (one constrained-double Gauss group per minimum), applyConfig (the number of
     // evaluation criteria and the per-criterion minima) and buildAdaptionConfig (the OA-owned Gauss
     // adaption config -- authored from the genome layout, NOT stored on the individual).
@@ -100,10 +101,19 @@ public:
         double par_min = -10.;              ///< The lower boundary of the parabola
         double par_max = 10.;               ///< The upper boundary of the parabola
         std::string minima = "-1., 0., 1."; ///< A list of optima, encoded as a string
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting("par_min", &Config::par_min, "The lower boundary of the parabola;"),
+                setting("par_max", &Config::par_max, "The upper boundary of the parabola;"),
+                setting("minima", &Config::minima, "A list of optima, encoded as a string;")
+            );
+        }
     };
 
-    /** @brief Registers the config-file options, binding them to the passed Config */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /** @brief Builds the flat genome's structure: one constrained double per minimum, in [par_min, par_max] */
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: sets the number of evaluation criteria and loads the minima once
@@ -126,7 +136,7 @@ protected:
 /**
  * A factory for GMultiCriterionParabolaIndividual objects: an alias for the generic, config-driven
  * GIndividualFactory, for which GMultiCriterionParabolaIndividual supplies the static
- * describeConfig / buildGenome / applyConfig hooks. Call sites use ctor(path), get() and
+ * Config::settings() and buildGenome / applyConfig hooks. Call sites use ctor(path), get() and
  * registerContentCreator().
  */
 using GMultiCriterionParabolaIndividualFactory =

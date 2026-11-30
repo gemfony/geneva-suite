@@ -207,8 +207,9 @@ flat individual — it supplies the static hooks `GIndividualFactory<derived_typ
 of `GIndividualFactory.hpp` and the `GFunctionIndividual` / `GLineFitIndividual` examples):
 
 - a public default constructor,
-- a nested `struct Config` holding the configurable values,
-- `static void describeConfig(GParserBuilder&, Config&)` — registers the config-file options,
+- a nested `struct Config` holding the configurable values, whose `static auto settings()` names
+  each key once (`Gem::Common::setting(key, &Config::member, comment)`, common/GSettings.hpp) and
+  whose optional `check()` refuses values that do not fit,
 - `static GenomeData buildGenome(const Config&)` — builds the structure-only genome,
 - optionally `static void applyConfig(derived_type&, const Config&)` and
   `static std::shared_ptr<...GAdaptionConfigBase> buildAdaptionConfig(const GGenome&, const Config&)`.

@@ -60,18 +60,15 @@ using Gem::Common::checkThat;
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief The default constructor. As we do not have any individuals yet, we set the population
- * size, and number of parents to 0. It is the philosophy of this class not
- * to provide constructors for each and every use case. Instead, you should set
- * vital parameters, such as the population size or the parent individuals by hand
- * or do so through the configuration file.
+ * @brief Refuses settings that do not fit: the base's, and a cross-over likelihood outside [0, 1].
  */
-GParChild::GParChild() {
-    // Make sure we start with a valid population size if the user does not supply these values
-    this->setPopulationSizes(
-        DEFPARCHILDPOPSIZE // overall population size
-        ,
-        DEFPARCHILDNPARENTS // number of parents
+void GParChildSettings::check() const {
+    GOptimizationAlgorithmSettings::check();
+    checkThat(
+        amalgamation_likelihood >= 0. && amalgamation_likelihood <= 1.,
+        "Received invalid likelihood ",
+        amalgamation_likelihood,
+        " for amalgamation. Must be in the range [0:1]."
     );
 }
 
@@ -88,27 +85,6 @@ void GParChild::resetToOptimizationStart_() {
 
 /******************************************************************************/
 /**
- * @brief Specifies the default size of the population plus the number of parents.
- * The population will be filled with additional individuals later, as required --
- * see GParChild::adjustPopulation_() . Also, all error checking is done in
- * that function.
- *
- * @param pop_size The desired total size of the population (parents plus children)
- * @param n_parents The desired number of parents
- */
-void GParChild::setPopulationSizes(std::size_t pop_size, std::size_t n_parents) {
-    GOptimizationAlgorithmBase::setDefaultPopulationSize(pop_size);
-    n_parents_ = n_parents;
-    // Keep the expected number of children consistent with the (possibly newly set) sizes. This is
-    // definitionally pop_size - n_parents; failing to update it here is why scheduled population
-    // growth was a no-op -- performScheduledPopulationGrowth() raises pop_size/n_parents via this
-    // function, but selectBest_() resizes to getNParents() + getDefaultNChildren(), which used a
-    // stale default_n_children_ (set once in init()) and shrank the population straight back.
-    default_n_children_ = pop_size - n_parents;
-}
-
-/******************************************************************************/
-/**
  * @brief Retrieve the number of parents as set by the user. This is a fixed parameter and
  * should not be changed after it has first been set. Note that, if the size of the
  * population is smaller than the alleged number of parents, the function will return
@@ -117,7 +93,7 @@ void GParChild::setPopulationSizes(std::size_t pop_size, std::size_t n_parents) 
  * @return The number of parents in the population
  */
 std::size_t GParChild::getNParents() const {
-    return (std::min)(this->size(), n_parents_);
+    return (std::min)(this->size(), this->settings().n_parents);
 }
 
 /******************************************************************************/
@@ -128,25 +104,34 @@ std::size_t GParChild::getNParents() const {
  * @return The number of children in the population
  */
 std::size_t GParChild::getNChildren() const {
-    if(this->size() <= n_parents_) {
+    if(this->size() <= this->settings().n_parents) {
         // This will happen, when only the default population size has been set,
         // but no individuals have been added yet
         return 0;
     }
-    return this->size() - n_parents_;
+    return this->size() - this->settings().n_parents;
 }
 
 /******************************************************************************/
 /**
- * @brief Retrieves the defaultNChildren_ parameter. E.g. in GTransferPopulation::adaptChildren() ,
- * this factor controls when a population is considered to be complete. The corresponding
- * loop which waits for new arrivals will then be stopped, which in turn allows
- * a new generation to start.
+ * @brief The nominal size of the population: the setting default_population_size
  *
- * @return The defaultNChildren_ parameter
+ * @return The nominal size of the population
+ */
+std::size_t GParChild::defaultPopulationSize_() const {
+    return this->settings().default_population_size;
+}
+
+/******************************************************************************/
+/**
+ * @brief Retrieves the expected number of children: the default population size less the number
+ * of parents of the settings. A population that lost individuals (in a networked run some may not
+ * return) is filled up to it.
+ *
+ * @return The expected number of children
  */
 std::size_t GParChild::getDefaultNChildren() const {
-    return default_n_children_;
+    return this->settings().default_population_size - this->settings().n_parents;
 }
 
 /**************************************************************************/
@@ -171,152 +156,6 @@ std::size_t GParChild::getNProcessableItems_() const {
 
 /******************************************************************************/
 /**
- * @brief Lets the user set the desired recombination method. No sanity checks for the
- * values are necessary, as we use an enum.
- *
- * @param recombination_method The desired recombination (duplication) scheme
- */
-void GParChild::setRecombinationMethod(duplicationScheme recombination_method) {
-    recombination_method_ = recombination_method;
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves the value of the recombination_method_ variable
- *
- * @return The currently configured recombination (duplication) scheme
- */
-duplicationScheme GParChild::getRecombinationMethod() const {
-    return recombination_method_;
-}
-
-/******************************************************************************/
-/**
- * @brief Adds the option to increase the population by a given amount per iteration
- *
- * @param growth_rate The number of individuals to be added in each iteration
- * @param max_population_size The maximum allowed size of the population
- */
-void GParChild::setPopulationGrowth(std::size_t growth_rate, std::size_t max_population_size) {
-    growth_rate_ = growth_rate;
-    max_population_size_ = max_population_size;
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to retrieve the growth rate of the population
- *
- * @return The growth rate of the population per iteration
- */
-std::size_t GParChild::getGrowthRate() const {
-    return growth_rate_;
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to retrieve the maximum population size when growth is enabled
- *
- * @return The maximum population size allowed, when growth is enabled
- */
-std::size_t GParChild::getMaxPopulationSize() const {
-    return max_population_size_;
-}
-
-/******************************************************************************/
-/**
- * @brief Adds local configuration options to a GParserBuilder object
- *
- * @param gpb The GParserBuilder object to which configuration options should be added
- */
-void GParChild::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function
-    GOptimizationAlgorithmBase::addConfigurationOptions_(gpb);
-
-    // Add local data
-
-    gpb.registerFileParameter<double>(
-        "amalgamation_likelihood" // The name of the variable
-        ,
-        DEFAULTAMALGAMATIONLIKELIHOOD // The default value
-        ,
-        [this](double al) { this->setAmalgamationLikelihood(al); }
-    ) << "The likelihood for parent individuals to be \"fused\" together"
-      << '\n'
-      << "rather than \"just\" being created through duplication schemes";
-
-    gpb.registerFileParameter<std::size_t, std::size_t>(
-        "size" // The name of the first variable
-        ,
-        "n_parents" // The name of the second variable
-        ,
-        DEFAULTEAPOPULATIONSIZE,
-        DEFAULTEANPARENTS,
-        [this](std::size_t ps, std::size_t np) { this->setPopulationSizes(ps, np); },
-        "population"
-    ) << "The total size of the population "
-      << Gem::Common::nextComment() << "The number of parents in the population";
-
-    gpb.registerFileParameter<duplicationScheme>(
-        "recombination_method" // The name of the variable
-        ,
-        duplicationScheme::DEFAULTDUPLICATIONSCHEME // The default value
-        ,
-        [this](duplicationScheme d) { this->setRecombinationMethod(d); }
-    ) << "The recombination method. Options"
-      << '\n'
-      << "DEFAULTDUPLICATIONSCHEME: the default" << '\n'
-      << "RANDOMDUPLICATIONSCHEME: random selection from available parents" << '\n'
-      << "VALUEDUPLICATIONSCHEME: selection according to the parent's value";
-
-    gpb.registerFileParameter<std::size_t, std::size_t>(
-        "growth_rate" // The name of the variable
-        ,
-        "max_population_size" // The name of the variable
-        ,
-        0 // The default value of the first variable
-        ,
-        0 // The default value of the second variable
-        ,
-        [this](std::size_t gr, std::size_t ms) { this->setPopulationGrowth(gr, ms); },
-        "population_growth"
-    ) << "Specifies the number of individuals added per iteration"
-      << Gem::Common::nextComment()
-      << "Specifies the maximum amount of individuals in the population" << '\n'
-      << "if growth is enabled";
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to set the likelihood for amalgamation of two units to be
- * performed instead of "just" duplication.
- *
- * @param amalgamation_likelihood The probability (in [0,1]) that a child is created by cross-over rather than duplication
- */
-void GParChild::setAmalgamationLikelihood(double amalgamation_likelihood) {
-    if(amalgamation_likelihood < 0. || amalgamation_likelihood > 1.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Received invalid likelihood " << amalgamation_likelihood
-            << " for amalgamation. Must be in the range [0:1]." << '\n'
-        );
-    }
-
-    amalgamation_likelihood_ = amalgamation_likelihood;
-}
-
-/******************************************************************************/
-/**
- * @brief Allows to retrieve the likelihood for amalgamation of two units to be
- * performed instead of "just" duplication.
- *
- * @return The currently configured amalgamation (cross-over) likelihood, in the range [0,1]
- */
-double GParChild::getAmalgamationLikelihood() const {
-    return amalgamation_likelihood_;
-}
-
-/******************************************************************************/
-/**
  * @brief This function assigns a new value to each child individual according to the chosen
  * recombination scheme.
  */
@@ -326,8 +165,9 @@ void GParChild::doRecombine() {
     // Parallel fast path: when no cross-over can occur (amalgamation disabled) and a derived algorithm
     // supplies a thread pool, run only the heavy load() deep-copies in parallel (see recombineParallel()).
     const Gem::Common::Concurrency::GThreadPool *tp = this->tp_ptr_.get();
-    const std::size_t n_children = GOptimizationAlgorithmBase::data_cnt_.size() - n_parents_;
-    if(tp != nullptr && amalgamation_likelihood_ <= 0. && n_children > 1) {
+    const std::size_t n_children =
+        GOptimizationAlgorithmBase::data_cnt_.size() - this->settings().n_parents;
+    if(tp != nullptr && this->settings().amalgamation_likelihood <= 0. && n_children > 1) {
         recombineParallel(threshold);
         return;
     }
@@ -340,20 +180,21 @@ void GParChild::doRecombine() {
 /**
  * @brief doRecombine() helper: builds the value-duplication weight (threshold) vector.
  *
- * The weights depend only on n_parents_ (a fixed population-structure parameter), so the vector is
- * identical on every call; recomputing it once per generation is correct and the O(n_parents_) cost is
+ * The weights depend only on n_parents (a fixed population-structure parameter), so the vector is
+ * identical on every call; recomputing it once per generation is correct and the O(n_parents) cost is
  * negligible against an evaluation cycle, so it is not cached.
  *
  * @return The normalized cumulative threshold vector (empty of meaning unless the value-duplication scheme is active)
  */
 std::vector<double> GParChild::buildRecombinationThresholds() const {
-    std::vector<double> threshold(n_parents_);
+    std::vector<double> threshold(this->settings().n_parents);
     double threshold_sum = 0.;
-    if(duplicationScheme::VALUEDUPLICATIONSCHEME == recombination_method_ && n_parents_ > 1) {
-        for(std::size_t i = 0; i < n_parents_; i++) {
+    if(duplicationScheme::VALUEDUPLICATIONSCHEME == this->settings().recombination_method &&
+       this->settings().n_parents > 1) {
+        for(std::size_t i = 0; i < this->settings().n_parents; i++) {
             threshold_sum += 1. / (static_cast<double>(i) + 2.);
         }
-        for(std::size_t i = 0; i < n_parents_ - 1; i++) {
+        for(std::size_t i = 0; i < this->settings().n_parents - 1; i++) {
             // Normalizing the sum to 1
             threshold[i] = (1. / (static_cast<double>(i) + 2.)) / threshold_sum;
 
@@ -362,7 +203,7 @@ std::vector<double> GParChild::buildRecombinationThresholds() const {
                 threshold[i] += threshold[i - 1];
             }
         }
-        threshold[n_parents_ - 1] = 1.; // Necessary due to rounding errors
+        threshold[this->settings().n_parents - 1] = 1.; // Necessary due to rounding errors
     }
     return threshold;
 }
@@ -377,9 +218,10 @@ std::vector<double> GParChild::buildRecombinationThresholds() const {
  * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
  */
 void GParChild::recombineParallel(const std::vector<double> &threshold) {
-    const std::size_t n_children = GOptimizationAlgorithmBase::data_cnt_.size() - n_parents_;
+    const std::size_t n_children =
+        GOptimizationAlgorithmBase::data_cnt_.size() - this->settings().n_parents;
     const bool value_scheme =
-        (duplicationScheme::VALUEDUPLICATIONSCHEME == recombination_method_) &&
+        (duplicationScheme::VALUEDUPLICATIONSCHEME == this->settings().recombination_method) &&
         not GOptimizationAlgorithmBase::inFirstIteration();
 
     // (1) sequential parent selection on the orchestration thread, then (2) the heavy load() deep-copies
@@ -424,21 +266,22 @@ std::vector<std::size_t> GParChild::selectParentsForChildren(
  */
 std::size_t
 GParChild::selectParentForChild(bool value_scheme, const std::vector<double> &threshold) {
-    if(n_parents_ <= 1) {
+    if(this->settings().n_parents <= 1) {
         return 0;
     }
     if(value_scheme) {
         const double rand_test = GOptimizationAlgorithmBase::uniform_real_distribution_(this->gr_);
-        for(std::size_t par = 0; par < n_parents_; ++par) {
+        for(std::size_t par = 0; par < this->settings().n_parents; ++par) {
             if(rand_test < threshold[par]) {
                 return par;
             }
         }
-        return n_parents_ - 1; // threshold[n_parents_-1] == 1, so a match is guaranteed
+        return this->settings().n_parents -
+               1; // threshold[n_parents-1] == 1, so a match is guaranteed
     }
     return this->uniform_int_distribution_(
         this->gr_,
-        std::uniform_int_distribution<std::size_t>::param_type(0, n_parents_ - 1)
+        std::uniform_int_distribution<std::size_t>::param_type(0, this->settings().n_parents - 1)
     );
 }
 
@@ -455,7 +298,7 @@ void GParChild::copyParentsIntoChildrenParallel(const std::vector<std::size_t> &
     std::vector<std::future<void>> futures_cnt;
     futures_cnt.reserve(n_children);
     for(std::size_t c = 0; c < n_children; ++c) {
-        const std::size_t child_idx = n_parents_ + c;
+        const std::size_t child_idx = this->settings().n_parents + c;
         const std::size_t pp = parent_pos[c];
         futures_cnt.push_back(tp->async_schedule([this, child_idx, pp] {
             std::unique_ptr<Genome::GGenome> &child =
@@ -482,11 +325,11 @@ void GParChild::copyParentsIntoChildrenParallel(const std::vector<std::size_t> &
  */
 void GParChild::recombineSerial(const std::vector<double> &threshold) {
     std::bernoulli_distribution amalgamation_wanted(
-        amalgamation_likelihood_
-    ); // true with a likelihood of amalgamation_likelihood_
+        this->settings().amalgamation_likelihood
+    ); // true with a likelihood of amalgamation_likelihood
 
     std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
-    for(it = GOptimizationAlgorithmBase::data_cnt_.begin() + n_parents_;
+    for(it = GOptimizationAlgorithmBase::data_cnt_.begin() + this->settings().n_parents;
         it != GOptimizationAlgorithmBase::data_cnt_.end();
         ++it) {
         recombineOneSerial(*it, threshold, amalgamation_wanted);
@@ -509,18 +352,20 @@ void GParChild::recombineOneSerial(
 ) {
     // Retrieve a random number so we can decide whether to perform cross-over or duplication
     // If we do perform cross-over, we always cross the best individual with another random parent
-    if(n_parents_ > 1 &&
+    if(this->settings().n_parents > 1 &&
        amalgamation_wanted(this->gr_)) { // Create individuals using a cross-over scheme
         const Genome::GGenome &best_parent = (*this->front());
         const Genome::GGenome &combiner =
-            (n_parents_ > 2)
-                ? (*(*(
-                      this->begin() +
-                      this->uniform_int_distribution_(
-                          this->gr_,
-                          std::uniform_int_distribution<std::size_t>::param_type(1, n_parents_ - 1)
-                      )
-                  )))
+            (this->settings().n_parents > 2)
+                ? (*(
+                      *(this->begin() + this->uniform_int_distribution_(
+                                            this->gr_,
+                                            std::uniform_int_distribution<std::size_t>::param_type(
+                                                1,
+                                                this->settings().n_parents - 1
+                                            )
+                                        ))
+                  ))
                 : (*(*(this->begin() + 1)));
 
         child->load(best_parent.crossOverWith(combiner));
@@ -542,7 +387,7 @@ void GParChild::duplicateForChild(
     const std::unique_ptr<Genome::GGenome> &child,
     const std::vector<double> &threshold
 ) {
-    switch(recombination_method_) {
+    switch(this->settings().recombination_method) {
     case duplicationScheme::
         DEFAULTDUPLICATIONSCHEME: // we want the RANDOMDUPLICATIONSCHEME behavior
     case duplicationScheme::RANDOMDUPLICATIONSCHEME:
@@ -552,7 +397,7 @@ void GParChild::duplicateForChild(
         break;
 
     case duplicationScheme::VALUEDUPLICATIONSCHEME:
-        if(n_parents_ == 1) {
+        if(this->settings().n_parents == 1) {
             // Whole slot (individual + OA adaption scratch) -- see randomRecombine().
             child->load(*GOptimizationAlgorithmBase::data_cnt_.begin());
             child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setParentId(0);
@@ -749,11 +594,11 @@ void GParChild::recombine() {
     // children is present. If individuals can get lost in your setting,
     // you must add mechanisms to "repair" the population.
     checkThat(
-        this->size() - n_parents_ >= default_n_children_,
+        this->size() - this->settings().n_parents >= this->getDefaultNChildren(),
         "Too few children: ",
-        this->size() - n_parents_,
+        this->size() - this->settings().n_parents,
         " < ",
-        default_n_children_
+        this->getDefaultNChildren()
     );
 
     // Do the actual recombination
@@ -773,17 +618,17 @@ void GParChild::recombine() {
  * @return A tuple holding the half-open [start, end) range of population positions to be adapted (children only)
  */
 std::tuple<std::size_t, std::size_t> GParChild::getAdaptionRange() const {
-    return std::tuple<std::size_t, std::size_t>{n_parents_, this->size()};
+    return std::tuple<std::size_t, std::size_t>{this->settings().n_parents, this->size()};
 }
 
 /******************************************************************************/
 /**
- * @brief This helper function marks the first n_parents_ individuals in the population as parents.
+ * @brief This helper function marks the first n_parents individuals in the population as parents.
  */
 void GParChild::markParents() {
     std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
     for(it = GOptimizationAlgorithmBase::data_cnt_.begin();
-        it != GOptimizationAlgorithmBase::data_cnt_.begin() + n_parents_;
+        it != GOptimizationAlgorithmBase::data_cnt_.begin() + this->settings().n_parents;
         ++it) {
         (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setIsParent();
     }
@@ -794,7 +639,8 @@ void GParChild::markParents() {
  * @brief This helper function marks the individuals behind the parents as children
  */
 void GParChild::markChildren() {
-    for(auto const &child : GOptimizationAlgorithmBase::data_cnt_ | std::views::drop(n_parents_)) {
+    for(auto const &child :
+        GOptimizationAlgorithmBase::data_cnt_ | std::views::drop(this->settings().n_parents)) {
         child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setIsChild();
     }
 }
@@ -847,13 +693,6 @@ void GParChild::init() {
 
     // Let parents know they are parents
     markParents();
-    // Let children know they are children
-
-    // Make sure derived classes (such as GTransferPopulation) have a way of finding out
-    // what the desired number of children is. This is particularly important, if, in a
-    // network environment, some individuals might not return and some individuals return
-    // late. The factual size of the population then changes and we need to take action.
-    default_n_children_ = GOptimizationAlgorithmBase::getDefaultPopulationSize() - n_parents_;
 }
 
 /******************************************************************************/
@@ -991,9 +830,10 @@ void GParChild::adjustPopulation_() {
  * @return true if the population grows at the next call of performScheduledPopulationGrowth()
  */
 bool GParChild::populationGrowthDue_() const {
-    return growth_rate_ != 0 &&
-           (this->getDefaultPopulationSize() + growth_rate_ <= max_population_size_) &&
-           (this->size() < max_population_size_);
+    return this->settings().growth_rate != 0 &&
+           (this->getDefaultPopulationSize() + this->settings().growth_rate <=
+            this->settings().max_population_size) &&
+           (this->size() < this->settings().max_population_size);
 }
 
 /******************************************************************************/
@@ -1009,23 +849,25 @@ std::optional<std::uint64_t> GParChild::nextIterationEvaluations_() const {
     auto const [start, end] = this->getEvaluationRange_();
     std::size_t const next_end =
         (this->afterFirstIteration() && this->populationGrowthDue_())
-            ? this->getDefaultPopulationSize() + growth_rate_ // resize_clone() to the grown size
+            ? this->getDefaultPopulationSize() +
+                  this->settings().growth_rate // resize_clone() to the grown size
             : end;
     return static_cast<std::uint64_t>(next_end - start);
 }
 
 /******************************************************************************/
 /**
- * @brief Increases the population size if requested by the user. This will happen until the population size exceeds
- * a predefined value, set with setPopulationGrowth() .
+ * @brief Increases the population size if requested by the user. This will happen until the population
+ * size exceeds a predefined value, the setting max_population_size. The growth changes the setting
+ * default_population_size: the population of the run, and of a run resumed from its checkpoint, is the
+ * grown one.
  */
 void GParChild::performScheduledPopulationGrowth() {
     if(this->populationGrowthDue_()) {
         // Set a new default population size
-        this->setPopulationSizes(
-            this->getDefaultPopulationSize() + growth_rate_,
-            this->getNParents()
-        );
+        auto &settings = this->settings();
+        settings.n_parents = this->getNParents();
+        settings.default_population_size += settings.growth_rate;
 
         // Add missing items as copies of the last individual in the list
         this->resize_clone(
@@ -1045,7 +887,7 @@ void GParChild::performScheduledPopulationGrowth() {
 void GParChild::randomRecombine(const std::unique_ptr<Genome::GGenome> &child) {
     std::size_t parent_pos = 0;
 
-    if(n_parents_ == 1) {
+    if(this->settings().n_parents == 1) {
         parent_pos = 0;
     }
     else {
@@ -1053,10 +895,13 @@ void GParChild::randomRecombine(const std::unique_ptr<Genome::GGenome> &child) {
         // numeric_cast may throw. Exceptions need to be caught in surrounding functions.
         // try/catch blocks would add a non-negligible overhead in this function. uniform_int(max)
         // returns integer values in the range [0,max]. As we want to have values in the range
-        // 0,1, ... n_parents_-1, we need to subtract one from the argument.
+        // 0,1, ... n_parents-1, we need to subtract one from the argument.
         parent_pos = uniform_int_distribution_(
             this->gr_,
-            std::uniform_int_distribution<std::size_t>::param_type(0, n_parents_ - 1)
+            std::uniform_int_distribution<std::size_t>::param_type(
+                0,
+                this->settings().n_parents - 1
+            )
         );
     }
 
@@ -1088,7 +933,7 @@ void GParChild::valueRecombine(
     double const rand_test // get the test value // NOLINT(cppcoreguidelines-init-variables)
         = GOptimizationAlgorithmBase::uniform_real_distribution_(this->gr_);
 
-    for(std::size_t par = 0; par < n_parents_; par++) {
+    for(std::size_t par = 0; par < this->settings().n_parents; par++) {
         if(rand_test < threshold[par]) {
             // Load the chosen parent's WHOLE slot (individual + OA-owned adaption scratch) into the
             // child slot, so the child inherits the parent's evolved adaption state; setParentId records

@@ -269,61 +269,6 @@ double bestFitnessOf(std::string const &csv, fs::path const &dir) {
 
 /******************************************************************************/
 /**
- * Registers the options of the configuration file.
- *
- * @param gpb The parser the options are registered on
- * @param c The values the options are read into
- */
-void GMetaOptimizerProgramIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c) {
-    gpb.registerFileParameter<std::string>(
-        "tuning_file",
-        c.tuning_file,
-        Config{}.tuning_file,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The tuning description: the program, its configuration files, the knobs and the budget"
-    );
-    gpb.registerFileParameter<std::size_t>(
-        "n_runs_per_optimization",
-        c.n_runs_per_optimization,
-        Config{}.n_runs_per_optimization,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The runs of the program per candidate, one after the other; their mean is its fitness"
-    );
-    gpb.registerFileParameter<std::size_t>(
-        "max_concurrent_runs",
-        c.max_concurrent_runs,
-        Config{}.max_concurrent_runs,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The candidates evaluated at once (each run sees every device of the host)"
-    );
-    gpb.registerFileParameter<double>(
-        "sub_run_start_time",
-        c.sub_run_start_time,
-        Config{}.sub_run_start_time,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The seconds a run may take beyond sub_run_time_per_iteration times its budget (the start "
-        "of "
-        "the program)"
-    );
-    gpb.registerFileParameter<double>(
-        "sub_run_time_per_iteration",
-        c.sub_run_time_per_iteration,
-        Config{}.sub_run_time_per_iteration,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The seconds a run may take per iteration of its budget; a run that takes longer is ended "
-        "and fails (0: no limit)"
-    );
-    gpb.registerFileParameter<std::string>(
-        "run_directory",
-        c.run_directory,
-        Config{}.run_directory,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The directory in which every run gets a directory of its own"
-    );
-}
-
-/******************************************************************************/
-/**
  * Builds the genome from the knobs of the tuning description: one labelled group per knob, an int32
  * group for "int", a double group for "double", in the order of the knobs. A knob of the scale "log"
  * is held as log10 of its value, so that the adaption searches each decade of its range alike.

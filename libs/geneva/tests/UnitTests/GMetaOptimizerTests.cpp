@@ -57,6 +57,7 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GSettings.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/record/GRecorder.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -210,6 +211,104 @@ TEST_CASE("Meta-optimizer: the sub-EA stops as its configuration file says", "[g
 /******************************************************************************/
 
 TEST_CASE(
+    "Meta-optimizer: the settings round-trip through their file and the serialization",
+    "[geneva][meta][settings]"
+) {
+    Individuals::GMetaOptimizerSettings values;
+    values.n_runs_per_optimization = 3;
+    values.fitness_target = -1.5;
+    values.mo_target = Individuals::metaOptimizationTarget::MINSOLVERCALLS;
+    values.sub_ea_config = "./elsewhere/GSubEA.json";
+    REQUIRE(not(values == Individuals::GMetaOptimizerSettings{}));
+
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-settings");
+    SECTION("through the configuration file") {
+        Gem::Common::writeSettings(dir.path() / "settings.json", values);
+        CHECK(
+            Gem::Common::readSettings<Individuals::GMetaOptimizerSettings>(
+                dir.path() / "settings.json"
+            ) == values
+        );
+    }
+
+    SECTION("through the factory, which reads the individual's file") {
+        auto umbrella = inProcessUmbrella(dir.path(), "{}");
+        CHECK(umbrella->metaSettings().n_runs_per_optimization == 1);
+        CHECK(umbrella->metaSettings().fitness_target == -1.);
+        CHECK(
+            umbrella->metaSettings().mo_target ==
+            Individuals::metaOptimizationTarget::MINSOLVERCALLS
+        );
+        CHECK(
+            umbrella->metaSettings().sub_ea_config ==
+            (dir.path() / "GSubEvolutionaryAlgorithm.json").string()
+        );
+    }
+
+    SECTION("through the serialization of the individual") {
+        meta_type meta;
+        meta.setMetaSettings(values);
+        meta.settings().max_mode = Gem::Geneva::maxMode::MAXIMIZE; // the genome's settings, too
+        for(const auto mode :
+            {Gem::Common::serializationMode::GEM_BINARY,
+             Gem::Common::serializationMode::GEM_JSON}) {
+            meta_type restored;
+            restored.fromString(meta.toString(mode), mode);
+            CHECK(restored.metaSettings() == values);
+            CHECK(restored.settings().max_mode == Gem::Geneva::maxMode::MAXIMIZE);
+        }
+    }
+}
+
+TEST_CASE(
+    "Meta-optimizer: check() refuses settings that do not fit; the target sets the results",
+    "[geneva][meta][settings]"
+) {
+    meta_type meta;
+    Individuals::GMetaOptimizerSettings bad;
+    bad.n_runs_per_optimization = 0;
+    CHECK_THROWS_WITH(bad.check(), ContainsSubstring("sub-optimizations is 0"));
+    CHECK_THROWS_WITH(meta.setMetaSettings(bad), ContainsSubstring("sub-optimizations is 0"));
+    CHECK(meta.metaSettings() == Individuals::GMetaOptimizerSettings{}); // nothing taken over
+
+    // The multi-criterion target has two results, the others one
+    Individuals::GMetaOptimizerSettings mc;
+    mc.mo_target = Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS;
+    meta.setMetaSettings(mc);
+    CHECK(meta.getNStoredResults() == 2);
+    meta.setMetaSettings(Individuals::GMetaOptimizerSettings{});
+    CHECK(meta.getNStoredResults() == 1);
+
+    // A file with a value that does not fit is refused by the factory
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-bad-settings");
+    writeFile(
+        dir.path() / "GMetaOptimizerIndividual.json",
+        R"({ "n_runs_per_optimization": { "value": 0 } })"
+    );
+    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
+        dir.path() / "GMetaOptimizerIndividual.json"
+    );
+    factory.registerIndividualFactory(
+        std::make_shared<Individuals::GFunctionIndividualFactory>(
+            dir.path() / "GFunctionIndividual.json"
+        )
+    );
+    CHECK_THROWS_WITH(factory.get_as<meta_type>(), ContainsSubstring("sub-optimizations is 0"));
+
+    // A target changed through metaSettings() alone is refused when the individual is evaluated,
+    // and so is a value that does not fit
+    auto umbrella = inProcessUmbrella(dir.path(), "{}");
+    umbrella->metaSettings().mo_target =
+        Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS;
+    CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("setMetaSettings()"));
+    auto second = inProcessUmbrella(dir.path(), "{}");
+    second->metaSettings().n_runs_per_optimization = 0;
+    CHECK_THROWS_WITH(second->process(), ContainsSubstring("sub-optimizations is 0"));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
     "Meta-optimizer: a sub-run cut short by a stop request is not scored",
     "[.meta-stop-in-process]"
 ) {
@@ -229,10 +328,11 @@ TEST_CASE(
 TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.meta-stop-meta-ea]") {
     Gem::Common::installStopHandlers();
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->setPopulationSizes(4, 2);
-    meta->setMaxIteration(10);
-    meta->setReportIteration(0);
-    meta->setSortingScheme(sortingMode::MUCOMMANU_SINGLEEVAL);
+    meta->settings().default_population_size = 4;
+    meta->settings().n_parents = 2;
+    meta->settings().max_iteration = 10;
+    meta->settings().report_iteration = 0;
+    meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
     GStopInSecondIteration const src;
     meta->push_back(src.clone());
     meta->setAdaptionConfig(src.buildAdaptionConfig());
@@ -320,9 +420,10 @@ std::unique_ptr<Individuals::GMetaOptimizerProgramIndividualFactory> programFact
 std::shared_ptr<OA::GMetaEvolutionaryAlgorithm>
 programMetaEA(Individuals::GMetaOptimizerProgramIndividualFactory &factory) {
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->setPopulationSizes(4, 2);
-    meta->setReportIteration(0);
-    meta->setSortingScheme(sortingMode::MUCOMMANU_SINGLEEVAL);
+    meta->settings().default_population_size = 4;
+    meta->settings().n_parents = 2;
+    meta->settings().report_iteration = 0;
+    meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
     auto const umbrella = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
     meta->push_back(umbrella->clone());
     meta->setAdaptionConfig(factory.getAdaptionConfig(*umbrella));
@@ -357,7 +458,7 @@ TEST_CASE(
     Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-budget");
     auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
     auto meta = programMetaEA(*factory);
-    meta->setMaxIteration(3);
+    meta->settings().max_iteration = 3;
     meta->optimize();
 
     // The budget of meta-iteration g is 2^g, for all its candidates: four runs with 1 (the parents
@@ -392,8 +493,8 @@ TEST_CASE(
         2
     );
     auto meta = programMetaEA(*factory);
-    meta->setMaxIteration(10);
-    meta->setMaxTime(std::chrono::seconds(2));
+    meta->settings().max_iteration = 10;
+    meta->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
     meta->optimize();
 
     // The first meta-iteration takes four runs of 0.2 s; the second would take about twice that
@@ -506,8 +607,8 @@ TEST_CASE(
     Gem::Common::Record::recorder().setDirectory(dir.path() / "records");
     auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
     auto meta = programMetaEA(*factory);
-    meta->setMaxIteration(2);
-    meta->setReportIteration(1);
+    meta->settings().max_iteration = 2;
+    meta->settings().report_iteration = 1;
     meta->registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
     meta->optimize();
     Gem::Common::Record::recorder().closeAll();
@@ -545,11 +646,13 @@ TEST_CASE(
     Gem::Common::installStopHandlers();
     g_stop_from = 0;
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->setPopulationSizes(4, 2);
-    meta->setMaxIteration(10);
-    meta->setReportIteration(1);
-    meta->setCheckpointInterval(1);
-    meta->setCheckpointBaseName((dir.path() / "checkpoints").string(), "meta.cp");
+    meta->settings().default_population_size = 4;
+    meta->settings().n_parents = 2;
+    meta->settings().max_iteration = 10;
+    meta->settings().report_iteration = 1;
+    meta->settings().cp_interval = 1;
+    meta->settings().cp_directory = (dir.path() / "checkpoints").string();
+    meta->settings().cp_base_name = "meta.cp";
     // The monitor finds no best candidates in the dropped iteration and records none
     Gem::Common::Record::recorder().setDirectory(dir.path() / "records");
     meta->registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
@@ -574,9 +677,10 @@ TEST_CASE(
 ) {
     Gem::Common::installStopHandlers();
     auto algorithm = std::make_shared<GStopsBeforeEvaluating>();
-    algorithm->setPopulationSizes(4, 2);
-    algorithm->setMaxIteration(10);
-    algorithm->setReportIteration(0);
+    algorithm->settings().default_population_size = 4;
+    algorithm->settings().n_parents = 2;
+    algorithm->settings().max_iteration = 10;
+    algorithm->settings().report_iteration = 0;
     GStopInSecondIteration const src;
     algorithm->setAdaptionConfig(src.buildAdaptionConfig());
 
@@ -588,4 +692,38 @@ TEST_CASE(
     REQUIRE_NOTHROW(go.optimize());
     CHECK(Gem::Common::stopRequested());
     CHECK(go.empty());
+}
+
+/******************************************************************************/
+// A re-keyed meta factory registers the knobs' defaults from the manifest, not the values of the
+// file it read before
+TEST_CASE(
+    "Meta-optimizer: a re-keyed factory takes the knobs' defaults from the manifest",
+    "[geneva][meta]"
+) {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-rekey");
+    auto umbrella = inProcessUmbrella(dir.path(), R"({ "max_iteration": { "value": 1 } })");
+    REQUIRE(umbrella);
+    // inProcessUmbrella() read init_n_children 5; a factory re-keyed to an absent file writes it
+    // with the manifest's start value
+    double manifest_children = -1.;
+    for(const auto &knob : OptimizationAlgorithms::GEvolutionaryAlgorithm::tunableManifest()) {
+        if(knob.configKey() == "n_children") {
+            manifest_children = knob.init;
+        }
+    }
+    REQUIRE(manifest_children != 5.);
+    auto sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
+        dir.path() / "GFunctionIndividual.json"
+    );
+    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
+        dir.path() / "GMetaOptimizerIndividual.json"
+    );
+    factory.registerIndividualFactory(sub_factory);
+    (void)factory.get_as<meta_type>();
+    const auto fresh = dir.path() / "GMetaOptimizerIndividual-fresh.json";
+    factory.setConfigFile(fresh.string());
+    (void)factory.get_as<meta_type>();
+    const auto doc = Gem::Common::parseJsonFile(fresh);
+    CHECK(doc.at("init_n_children").at("default").to_number<double>() == manifest_children);
 }

@@ -72,12 +72,13 @@ using Gem::Common::checkThat;
 /******************************************************************************/
 
 /**
- * @brief The default constructor. All initialization work of member variables
- * is done in the class body.
+ * @brief Refuses settings that do not fit: GParChild's, a start temperature that is not positive
+ * and a degradation strength outside ]0, 1[.
  */
-GSimulatedAnnealing::GSimulatedAnnealing() {
-    // Make sure we start with a valid population size if the user does not supply these values
-    this->setPopulationSizes(100, 1);
+void GSimulatedAnnealingSettings::check() const {
+    GParChildSettings::check();
+    checkThat(t0 > 0., "Got non-positive start temperature: ", t0);
+    checkThat(alpha > 0. && alpha < 1., "alpha must be in (0,1) for SA cooling; got: ", alpha);
 }
 
 /******************************************************************************/
@@ -87,7 +88,7 @@ GSimulatedAnnealing::GSimulatedAnnealing() {
  */
 void GSimulatedAnnealing::resetToOptimizationStart_() {
     // Reset the temperature
-    t_ = t0_;
+    t_ = settings_.t0;
 
     // There is no more work to be done here, so we simply call the
     // function of the parent class
@@ -96,85 +97,23 @@ void GSimulatedAnnealing::resetToOptimizationStart_() {
 
 /******************************************************************************/
 /**
-  * @brief Adds local configuration options to a GParserBuilder object
-  *
-  * @param gpb The GParserBuilder object to which configuration options should be added
-  */
+ * @brief Adds local configuration options to a GParserBuilder object: the settings
+ *
+ * @param gpb The GParserBuilder object to which configuration options should be added
+ */
 void GSimulatedAnnealing::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
-    // Call our parent class'es function (registers the shared n_adaption_threads option)
     GParChild::addConfigurationOptions_(gpb);
-
-    // Add local data
-    gpb.registerFileParameter<double>(
-        "t0" // The name of the variable
-        ,
-        SA_T0 // The default value
-        ,
-        [this](double sat0) { this->setT0(sat0); }
-    ) << "The start temperature used in simulated annealing";
-
-    gpb.registerFileParameter<double>(
-        "alpha" // The name of the variable
-        ,
-        SA_ALPHA // The default value
-        ,
-        [this](double ds) { this->setTDegradationStrength(ds); }
-    ) << "The degradation strength used in the cooling"
-      << '\n'
-      << "schedule in simulated annealing;";
+    Gem::Common::registerFileSettings(gpb, settings_);
 }
 
 /******************************************************************************/
 /**
-  * @brief Determines the strength of the temperature degradation. This function is used for simulated annealing.
-  *
-  * @param alpha The temperature degradation strength; must be in the open interval (0,1)
-  */
-void GSimulatedAnnealing::setTDegradationStrength(double alpha) {
-    if(alpha <= 0. || alpha >= 1.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "alpha must be in (0,1) for SA cooling; got: " << alpha << '\n'
-        );
-    }
-
-    alpha_ = alpha;
-}
-
-/******************************************************************************/
-/**
-  * @brief Retrieves the temperature degradation strength. This function is used for simulated annealing.
-  *
-  * @return The current value of the temperature degradation strength (alpha_)
-  */
-double GSimulatedAnnealing::getTDegradationStrength() const {
-    return alpha_;
-}
-
-/******************************************************************************/
-/**
-  * @brief Sets the start temperature. This function is used for simulated annealing.
-  *
-  * @param t0 The start temperature; must be strictly positive
-  */
-void GSimulatedAnnealing::setT0(double t0) {
-    if(t0 <= 0.) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Got negative start temperature: " << t0 << '\n'
-        );
-    }
-
-    t0_ = t0;
-}
-
-/******************************************************************************/
-/**
-  * @brief Retrieves the start temperature. This function is used for simulated annealing.
-  *
-  * @return The current value of the start temperature (t0_)
-  */
-double GSimulatedAnnealing::getT0() const {
-    return t0_;
+ * @brief Builds the run state of a new run: the temperature starts at the setting t0 (a resumed run
+ * goes on with the temperature of its checkpoint)
+ */
+void GSimulatedAnnealing::initRunState_() {
+    GParChild::initRunState_();
+    t_ = settings_.t0;
 }
 
 /******************************************************************************/
@@ -195,20 +134,20 @@ void GSimulatedAnnealing::populationSanityChecks_() const {
     // First check that we have been given a suitable value for the number of parents.
     // Note that a number of checks (e.g. population size != 0) has already been done
     // in the parent class.
-    if(this->n_parents_ == 0) {
+    if(settings_.n_parents == 0) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer() << "Number of parents is set to 0"
         );
     }
 
     // We need at least as many children as parents: sortSAMode() pairs each parent with one of the
-    // n_parents_ best children
+    // n_parents best children
     std::size_t const pop_size = this->getPopulationSize();
-    if(pop_size < 2 * this->n_parents_) {
+    if(pop_size < 2 * settings_.n_parents) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "Requested size of population is too small :" << pop_size << " " << this->n_parents_
-            << '\n'
+            << "Requested size of population is too small :" << pop_size << " "
+            << settings_.n_parents << '\n'
             << "Simulated annealing needs at least as many children as parents." << '\n'
         );
     }
@@ -310,21 +249,21 @@ std::shared_ptr<GPersonalityTraits> GSimulatedAnnealing::getPersonalityTraits_()
 void GSimulatedAnnealing::sortSAMode() {
     // Position the n_parents best children of the population right behind the parents
     std::ranges::partial_sort(
-        this->begin() + this->n_parents_,
-        this->begin() + 2 * this->n_parents_,
+        this->begin() + settings_.n_parents,
+        this->begin() + 2 * settings_.n_parents,
         this->end(),
         std::ranges::less{},
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 
     // Check for each parent whether it should be replaced by the corresponding child
-    for(std::size_t np = 0; np < this->n_parents_; np++) {
+    for(std::size_t np = 0; np < settings_.n_parents; np++) {
         double const p_pass = saProb(
             minOnly_transformed_fitness((*this->at(np))),
-            minOnly_transformed_fitness((*this->at(this->n_parents_ + np)))
+            minOnly_transformed_fitness((*this->at(settings_.n_parents + np)))
         );
         if(p_pass >= 1.) {
-            this->at(np)->load(this->at(this->n_parents_ + np));
+            this->at(np)->load(this->at(settings_.n_parents + np));
         }
         else {
             double const challenge = this->uniform_real_distribution_(
@@ -332,7 +271,7 @@ void GSimulatedAnnealing::sortSAMode() {
                 std::uniform_real_distribution<double>::param_type(0., 1.)
             );
             if(challenge < p_pass) {
-                this->at(np)->load(this->at(this->n_parents_ + np));
+                this->at(np)->load(this->at(settings_.n_parents + np));
             }
         }
     }
@@ -340,7 +279,7 @@ void GSimulatedAnnealing::sortSAMode() {
     // Sort the new parents -- a child with a worse fitness may have replaced a parent
     std::ranges::sort(
         this->begin(),
-        this->begin() + this->n_parents_,
+        this->begin() + settings_.n_parents,
         std::ranges::less{},
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
@@ -388,9 +327,9 @@ void GSimulatedAnnealing::updateTemperature() {
     // the floor prevents that without changing late-phase behaviour:
     // exp(-(f_child - f_parent) / min()) is approximately 0 for any positive gap,
     // so worse candidates are effectively never accepted once the floor is reached.
-    // (std::max applies the floor AFTER the multiply, so even if t_ * alpha_ underflows
+    // (std::max applies the floor AFTER the multiply, so even if t_ * settings_.alpha underflows
     // to 0 the result is min(), never 0.)
-    t_ = std::max(t_ * alpha_, std::numeric_limits<double>::min());
+    t_ = std::max(t_ * settings_.alpha, std::numeric_limits<double>::min());
 }
 //! [sa-cooling#2]
 

@@ -77,43 +77,6 @@ bool GSleepGroupIndividual::split() const noexcept {
 
 /******************************************************************************/
 /**
- * Reads the configuration file of the benchmark, writing it with defaults if it is not there.
- *
- * @param config_file The file
- * @return What it holds
- */
-GSleepGroupIndividual::Config
-GSleepGroupIndividual::readConfig(const std::filesystem::path &config_file) {
-    Config c;
-    Gem::Common::GParserBuilder gpb;
-    gpb.registerFileParameter("n_variables", c.n_variables, c.n_variables)
-        << "The number of (ballast) double parameters of the genome";
-    gpb.registerFileParameter("delays", c.delays, c.delays)
-        << "The evaluation times the benchmark cycles through, as (seconds,milliseconds), ...";
-    gpb.registerFileParameter("result_file", c.result_file, c.result_file)
-        << "The plot script of the results";
-    gpb.registerFileParameter("short_result_file", c.short_result_file, c.short_result_file)
-        << "The table of the results";
-    gpb.registerFileParameter("n_measurements", c.n_measurements, c.n_measurements)
-        << "The number of measurements of each evaluation time";
-    gpb.registerFileParameter(
-        "inter_measurement_delay",
-        c.inter_measurement_delay,
-        c.inter_measurement_delay
-    ) << "The seconds to wait after the measurements of an evaluation time";
-    gpb.registerFileParameter("split_evaluation", c.split_evaluation, c.split_evaluation)
-        << "Whether the processes of a group share an evaluation time (or each sleeps all of it)";
-    gpb.registerFileParameter("poll_pause_min", c.poll_pause_min, c.poll_pause_min)
-        << "Microseconds: the first pause of a process that looks for a message and finds none;"
-        << " the pause doubles up to poll_pause_max";
-    gpb.registerFileParameter("poll_pause_max", c.poll_pause_max, c.poll_pause_max)
-        << "Microseconds: the longest pause between two looks for a message";
-    gpb.parseConfigFile(config_file);
-    return c;
-}
-
-/******************************************************************************/
-/**
  * The evaluation times of a configuration.
  *
  * @param c The configuration

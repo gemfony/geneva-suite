@@ -35,6 +35,7 @@
 // Standard header files go here
 #include <limits>
 #include <memory>
+#include <tuple>
 
 // Boost header files go here
 
@@ -43,6 +44,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GMemberReflectionT.hpp"       // make_member / serialize_members / g_load_members
+#include "common/GSettings.hpp"                // setting(), serializeSettings()
 #include "geneva/GOptimizationEnums.hpp"       // maxMode, evaluationPolicy, the sigmoid constants
 #include "geneva/genome/GMultiConstraintT.hpp" // GPreEvaluationValidityCheckT
 
@@ -52,6 +54,81 @@ namespace Gem::Geneva::Genome {
 // Forward declaration: the constraint inspects an entity's parameter values via the value API
 // (fpParameterValues) declared on the algorithm-facing base GGenome.
 class GGenome;
+
+/******************************************************************************/
+/**
+ * @brief The settings of a genome: the optimization direction and the treatment of invalid
+ * solutions (the keys eval_policy, steepness, barrier and maxmode of an individual's configuration
+ * file). Every individual has them (GGenome::settings()); they live in the problem policy its
+ * population shares.
+ */
+struct GGenomeSettings {
+    /// What to do with a solution flagged invalid by the constraint
+    evaluationPolicy eval_policy = evaluationPolicy::USESIMPLEEVALUATION;
+    /// The steepness of the sigmoid transform at its centre (> 0)
+    double steepness = Gem::Geneva::FITNESSSIGMOIDSTEEPNESS;
+    /// The extreme (barrier) values of the sigmoid transform (> 0)
+    double barrier = Gem::Geneva::WORSTALLOWEDVALIDFITNESS;
+    /// The optimization direction (the algorithms always see a minimization problem)
+    maxMode max_mode = maxMode::MINIMIZE;
+
+    /** @brief The description of the settings (the keys of the configuration file)
+     *  @return A tuple of the entries */
+    static auto settings() {
+        using S = GGenomeSettings;
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting(
+                "eval_policy",
+                &S::eval_policy,
+                "Specifies which strategy should be used to calculate the evaluation:\n"
+                "USESIMPLEEVALUATION: Always call the evaluation function, even for invalid "
+                "solutions\n"
+                "USEWORSTCASEFORINVALID: Assign the worst possible value to our fitness and "
+                "evaluate only valid solutions\n"
+                "USESIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to "
+                "invalid solutions, apply a sigmoid function to valid evaluations\n"
+            ),
+            setting(
+                "steepness",
+                &S::steepness,
+                "When using a sigmoid function to transform the individual's fitness,\n"
+                "this parameter influences the steepness of the function at the center of the "
+                "sigmoid.\n"
+                "The parameter must have a value > 0."
+            ),
+            setting(
+                "barrier",
+                &S::barrier,
+                "When using a sigmoid function to transform the individual's fitness,\n"
+                "this parameter sets the upper/lower boundary of the sigmoid.\n"
+                "The parameter must have a value > 0.;"
+            ),
+            setting(
+                "maxmode",
+                &S::max_mode,
+                "Specifies whether the individual should be maximized (MAXIMIZE) or minimized "
+                "(MINIMIZE)\n"
+                "Note that minimization is the by far most common option."
+            )
+        );
+    }
+
+    /** @brief Refuses settings that do not fit: the steepness and the barrier must be > 0 */
+    void check() const {
+        Gem::Common::checkThat(steepness > 0., "Invalid value of steepness parameter: ", steepness);
+        Gem::Common::checkThat(barrier > 0., "Invalid value of barrier parameter: ", barrier);
+    }
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GGenomeSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -86,17 +163,14 @@ class GProblemPolicy {
     friend struct Gem::Weft::access;
 
     /**
-     * @brief The single declaration of the policy's members -- the four scalar rules plus the
-     * (polymorphic, deep-cloned) constraint -- from which serialize() and the copy are derived.
+     * @brief The single declaration of the policy's members -- the settings plus the (polymorphic,
+     * deep-cloned) constraint -- from which serialize() and the copy are derived.
      * @return A tuple of named member references
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("maxmode_", self.maxmode_),
-            Gem::Common::make_member("eval_policy_", self.eval_policy_),
-            Gem::Common::make_member("sigmoid_steepness_", self.sigmoid_steepness_),
-            Gem::Common::make_member("sigmoid_extremes_", self.sigmoid_extremes_),
+            Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_cloneable_member("constraint_ptr_", self.constraint_ptr_)
         );
     }
@@ -114,7 +188,7 @@ class GProblemPolicy {
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The default constructor (USESIMPLEEVALUATION, MINIMIZE, default sigmoid, no constraint) */
+    /** @brief The default constructor (the default settings, no constraint) */
     GProblemPolicy() = default;
 
     /**
@@ -138,79 +212,35 @@ public:
     ~GProblemPolicy() = default;
 
     /***************************************************************************/
-    // Optimization direction
+    // The settings
 
-    /** @brief Sets the optimization direction. @param mode MAXIMIZE or MINIMIZE */
-    void setMaxMode(maxMode const &mode) {
-        maxmode_ = mode;
+    /** @brief The settings; a change through this reference is checked when a run starts
+     *  @return The settings */
+    [[nodiscard]] GGenomeSettings &settings() {
+        return settings_;
     }
-    /** @brief @return The optimization direction (MAXIMIZE or MINIMIZE) */
-    [[nodiscard]] maxMode getMaxMode() const {
-        return maxmode_;
+    /** @brief The settings @return The settings */
+    [[nodiscard]] const GGenomeSettings &settings() const {
+        return settings_;
+    }
+    /** @brief Checks settings (GGenomeSettings::check()) and takes them over
+     *  @param settings The settings */
+    void setSettings(const GGenomeSettings &settings) {
+        settings.check();
+        settings_ = settings;
     }
 
     /** @brief @return The worst-case evaluation value for the current direction
      *  (lowest representable double in MAXIMIZE mode, highest in MINIMIZE mode) */
     [[nodiscard]] double getWorstCase() const {
-        return (maxMode::MAXIMIZE == maxmode_) ? std::numeric_limits<double>::lowest()
-                                               : std::numeric_limits<double>::max();
+        return (maxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::lowest()
+                                                         : std::numeric_limits<double>::max();
     }
     /** @brief @return The best-case evaluation value for the current direction
      *  (highest representable double in MAXIMIZE mode, lowest in MINIMIZE mode) */
     [[nodiscard]] double getBestCase() const {
-        return (maxMode::MAXIMIZE == maxmode_) ? std::numeric_limits<double>::max()
-                                               : std::numeric_limits<double>::lowest();
-    }
-
-    /***************************************************************************/
-    // Evaluation policy for invalid solutions
-
-    /** @brief Sets the policy applied to invalid solutions. @param eval_policy The evaluation policy */
-    void setEvaluationPolicy(evaluationPolicy eval_policy) {
-        eval_policy_ = eval_policy;
-    }
-    /** @brief @return The evaluation policy applied to invalid solutions */
-    [[nodiscard]] evaluationPolicy getEvaluationPolicy() const {
-        return eval_policy_;
-    }
-
-    /***************************************************************************/
-    // Sigmoid transform parameters
-
-    /** @brief @return The sigmoid steepness value */
-    [[nodiscard]] double getSteepness() const {
-        return sigmoid_steepness_;
-    }
-    /**
-     * @brief Sets the sigmoid steepness (must be > 0).
-     * @param steepness The new sigmoid steepness value
-     */
-    void setSteepness(double steepness) {
-        if(steepness <= 0.) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "Invalid value of steepness parameter: " << steepness << '\n'
-            );
-        }
-        sigmoid_steepness_ = steepness;
-    }
-
-    /** @brief @return The sigmoid barrier (extreme) value */
-    [[nodiscard]] double getBarrier() const {
-        return sigmoid_extremes_;
-    }
-    /**
-     * @brief Sets the sigmoid barrier / extreme value (must be > 0).
-     * @param barrier The new sigmoid barrier (extreme) value
-     */
-    void setBarrier(double barrier) {
-        if(barrier <= 0.) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "Invalid value of barrier parameter: " << barrier << '\n'
-            );
-        }
-        sigmoid_extremes_ = barrier;
+        return (maxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::max()
+                                                         : std::numeric_limits<double>::lowest();
     }
 
     /**
@@ -221,7 +251,7 @@ public:
      * @return The sigmoid-transformed fitness value
      */
     [[nodiscard]] double sigmoidTransform(double raw_value) const {
-        return Gem::Common::grational_sigmoid(raw_value, sigmoid_extremes_, sigmoid_steepness_);
+        return Gem::Common::grational_sigmoid(raw_value, settings_.barrier, settings_.steepness);
     }
 
     /***************************************************************************/
@@ -249,14 +279,8 @@ private:
     /***************************************************************************/
     // Data -- the population-uniform feasibility / ranking rules.
 
-    /** @brief The optimization direction (the algorithms always see a minimization problem) */
-    maxMode maxmode_ = maxMode::MINIMIZE;
-    /** @brief What to do with a solution flagged invalid by the constraint */
-    evaluationPolicy eval_policy_ = Gem::Geneva::evaluationPolicy::USESIMPLEEVALUATION;
-    /** @brief The steepness of the sigmoid transform at its centre */
-    double sigmoid_steepness_ = Gem::Geneva::FITNESSSIGMOIDSTEEPNESS;
-    /** @brief The extreme (barrier) values of the sigmoid transform */
-    double sigmoid_extremes_ = Gem::Geneva::WORSTALLOWEDVALIDFITNESS;
+    /** @brief The settings: the optimization direction and the treatment of invalid solutions */
+    GGenomeSettings settings_;
 
     /** @brief The shared constraint-check applied to every candidate (empty == always valid) */
     std::unique_ptr<GPreEvaluationValidityCheckT<GGenome>> constraint_ptr_;

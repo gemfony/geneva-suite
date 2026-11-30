@@ -969,13 +969,23 @@ public:
         return policy_;
     }
 
-    /** @brief Sets the optimization direction on the shared policy. @param mode MAXIMIZE or MINIMIZE */
-    void setMaxMode(maxMode const &mode) {
-        policy_->setMaxMode(mode);
+    /**
+     * @brief The settings of this candidate: the optimization direction and the treatment of
+     * invalid solutions (the keys eval_policy, steepness, barrier and maxmode). They live in the
+     * shared problem policy, so a change reaches every candidate that shares it; it is checked when
+     * a run starts. @return The settings
+     */
+    [[nodiscard]] GGenomeSettings &settings() {
+        return policy_->settings();
     }
-    /** @brief @return The optimization direction from the shared policy */
-    [[nodiscard]] maxMode getMaxMode() const {
-        return policy_->getMaxMode();
+    /** @brief The settings of this candidate (see the non-const settings()) @return The settings */
+    [[nodiscard]] const GGenomeSettings &settings() const {
+        return policy_->settings();
+    }
+    /** @brief Checks settings (GGenomeSettings::check()) and takes them over into the shared
+     *  problem policy @param settings The settings */
+    void setSettings(const GGenomeSettings &settings) {
+        policy_->setSettings(settings);
     }
     /** @brief @return The worst-case evaluation value for the current direction */
     [[nodiscard]] virtual double getWorstCase() const {
@@ -984,32 +994,6 @@ public:
     /** @brief @return The best-case evaluation value for the current direction */
     [[nodiscard]] virtual double getBestCase() const {
         return policy_->getBestCase();
-    }
-
-    /** @brief Sets the policy for invalid solutions. @param eval_policy The evaluation policy */
-    void setEvaluationPolicy(evaluationPolicy eval_policy) {
-        policy_->setEvaluationPolicy(eval_policy);
-    }
-    /** @brief @return The evaluation policy for invalid solutions */
-    [[nodiscard]] evaluationPolicy getEvaluationPolicy() const {
-        return policy_->getEvaluationPolicy();
-    }
-
-    /** @brief @return The sigmoid steepness from the shared policy */
-    [[nodiscard]] double getSteepness() const {
-        return policy_->getSteepness();
-    }
-    /** @brief Sets the sigmoid steepness on the shared policy. @param steepness The steepness (> 0) */
-    void setSteepness(double steepness) {
-        policy_->setSteepness(steepness);
-    }
-    /** @brief @return The sigmoid barrier from the shared policy */
-    [[nodiscard]] double getBarrier() const {
-        return policy_->getBarrier();
-    }
-    /** @brief Sets the sigmoid barrier on the shared policy. @param barrier The barrier (> 0) */
-    void setBarrier(double barrier) {
-        policy_->setBarrier(barrier);
     }
 
     /** @brief @return The computed validity level of this candidate (<= 1 means feasible) */

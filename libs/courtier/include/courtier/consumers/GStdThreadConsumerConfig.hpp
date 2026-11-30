@@ -33,12 +33,15 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <chrono>
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 // Geneva header files go here
 #include "common/GCommonEnums.hpp"     // serializationMode
+#include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // the consumer defaults
 
 namespace Gem::Courtier {
@@ -57,6 +60,24 @@ struct GStdThreadConsumerConfig {
     /// The number of worker threads; 0: as many as the hardware threads assigned to the process
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     unsigned int nThreads = 0;
+
+    /**
+     * @brief The command-line options, in the order of the help text; their defaults are the
+     * members' unless an entry names its own (common/GSettings.hpp)
+     * @return The description
+     */
+    static auto settings() {
+        using Gem::Common::setting;
+        using config_type = GStdThreadConsumerConfig;
+        return std::make_tuple(
+            setting(
+                "nWorkerThreads",
+                &config_type::nThreads,
+                "[stc] The number of worker threads (0: the hardware threads of the process)"
+            )
+                .hidden()
+        );
+    }
 };
 
 /******************************************************************************/

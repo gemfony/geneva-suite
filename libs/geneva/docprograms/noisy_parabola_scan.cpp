@@ -336,12 +336,14 @@ int main() {
     auto parent = makeIndividual(problem);
 
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->setPopulationSizes(POPULATION_SIZE, N_PARENTS);
-    pop->setMaxIteration(MAX_ITERATIONS);
-    pop->setMaxStallIteration(MAX_ITERATIONS); // the figure wants the whole run, stalls included
+    pop->settings().default_population_size = POPULATION_SIZE;
+    pop->settings().n_parents = N_PARENTS;
+    pop->settings().max_iteration = MAX_ITERATIONS;
+    pop->settings().max_stall_iteration =
+        MAX_ITERATIONS; // the figure wants the whole run, stalls included
     // The reporting interval gates the whole information cycle, pluggable monitors included: at 0
     // the monitor below would never be called, and the figure would have no red markers at all.
-    pop->setReportIteration(1);
+    pop->settings().report_iteration = 1;
     pop->push_back(parent->clone());
     for(std::size_t p = 1; p < N_PARENTS; ++p) {
         pop->push_back(makeIndividual(problem));

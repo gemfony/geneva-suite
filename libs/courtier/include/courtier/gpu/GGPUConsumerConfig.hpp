@@ -31,9 +31,10 @@
 
 // Standard headers
 #include <string>
+#include <tuple>
 
 // Geneva headers
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "courtier/gpu/GGPUKernelSpec.hpp"
 
 namespace Gem::Courtier::GPU {
@@ -60,83 +61,37 @@ struct GGPUConsumerConfig {
     unsigned int grid_z = 0;
 
     /**
-     * @brief Reads the configuration from @p config_file, writing fresh defaults if it is absent.
-     * @param config_file Path to the Geneva-style JSON config file to read (created with defaults if missing)
+     * @brief The keys of the configuration file, read with Gem::Common::readSettings() (which
+     * writes the file with the current values as its defaults if it is absent)
+     * @return The description (common/GSettings.hpp)
      */
-    void load(const std::string &config_file) {
-        Gem::Common::GParserBuilder gpb;
-        gpb.registerFileParameter<BackendKind>(
-            "backend",
-            backend,
-            backend,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "GPU backend: cuda (device-only; use a CPU consumer such as --consumer stc for CPU "
-            "runs)"
+    static auto settings() {
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting(
+                "backend",
+                &GGPUConsumerConfig::backend,
+                "GPU backend: cuda (device-only; use a CPU consumer such as --consumer stc for CPU "
+                "runs)"
+            ),
+            setting(
+                "kernel_path",
+                &GGPUConsumerConfig::kernel_path,
+                "Path to the kernel source (.cu, runtime-compiled) or prebuilt module (.ptx/.cubin)"
+            ),
+            setting(
+                "kernel_entry",
+                &GGPUConsumerConfig::kernel_entry,
+                "Kernel entry-point name (must be un-mangled, e.g. extern \"C\")"
+            ),
+            setting("device_id", &GGPUConsumerConfig::device_id, "Which GPU/device to use"),
+            setting("block_x", &GGPUConsumerConfig::block_x, "Launch block size (x)"),
+            setting("block_y", &GGPUConsumerConfig::block_y, "Launch block size (y)"),
+            setting("block_z", &GGPUConsumerConfig::block_z, "Launch block size (z)"),
+            setting("grid_x", &GGPUConsumerConfig::grid_x, "Launch grid size (x; 0 == auto)"),
+            setting("grid_y", &GGPUConsumerConfig::grid_y, "Launch grid size (y; 0 == auto)"),
+            setting("grid_z", &GGPUConsumerConfig::grid_z, "Launch grid size (z; 0 == auto)")
         );
-        gpb.registerFileParameter<std::string>(
-            "kernel_path",
-            kernel_path,
-            kernel_path,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Path to the kernel source (.cu, runtime-compiled) or prebuilt module (.ptx/.cubin)"
-        );
-        gpb.registerFileParameter<std::string>(
-            "kernel_entry",
-            kernel_entry,
-            kernel_entry,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Kernel entry-point name (must be un-mangled, e.g. extern \"C\")"
-        );
-        gpb.registerFileParameter<int>(
-            "device_id",
-            device_id,
-            device_id,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Which GPU/device to use"
-        );
-        gpb.registerFileParameter<unsigned int>(
-            "block_x",
-            block_x,
-            block_x,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Launch block size (x)"
-        );
-        gpb.registerFileParameter<unsigned int>(
-            "block_y",
-            block_y,
-            block_y,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Launch block size (y)"
-        );
-        gpb.registerFileParameter<unsigned int>(
-            "block_z",
-            block_z,
-            block_z,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Launch block size (z)"
-        );
-        gpb.registerFileParameter<unsigned int>(
-            "grid_x",
-            grid_x,
-            grid_x,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Launch grid size (x; 0 == auto)"
-        );
-        gpb.registerFileParameter<unsigned int>(
-            "grid_y",
-            grid_y,
-            grid_y,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Launch grid size (y; 0 == auto)"
-        );
-        gpb.registerFileParameter<unsigned int>(
-            "grid_z",
-            grid_z,
-            grid_z,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Launch grid size (z; 0 == auto)"
-        );
-        gpb.parseConfigFile(config_file);
     }
 
     /**

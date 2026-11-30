@@ -169,17 +169,19 @@ void benchmarkOptions(Gem::Common::GParserBuilder &gpb, Settings &settings) {
  * @return The exit code
  */
 int measure(GOptimizer &go, const Settings &settings) {
-    const auto config_ref =
-        GSleepGroupIndividual::readConfig("./config/GSleepGroupIndividual-reference.json");
-    const auto config_par =
-        GSleepGroupIndividual::readConfig("./config/GSleepGroupIndividual.json");
+    const auto config_ref = Gem::Common::readSettings<GSleepGroupIndividual::Config>(
+        "./config/GSleepGroupIndividual-reference.json"
+    );
+    const auto config_par = Gem::Common::readSettings<GSleepGroupIndividual::Config>(
+        "./config/GSleepGroupIndividual.json"
+    );
     go.registerDefaultAlgorithm("ea");
     if(Gem::Common::GParserBuilder::updateInPlace()) {
         go.optimize(); // refreshes GOptimizer's owned configs, then ends the process
         return 0;
     }
-    std::cout << "GSubClientOverhead: poll pauses " << config_par.poll_pause_min << " to "
-              << config_par.poll_pause_max << " us, evaluations "
+    std::cout << "GSubClientOverhead: poll pauses " << config_par.poll_pause_min.count() << " to "
+              << config_par.poll_pause_max.count() << " us, evaluations "
               << (config_par.split_evaluation ? "split over" : "repeated by") << " the group"
               << '\n';
     const auto to_schedule = [](const GSleepGroupIndividual::Config &c) {
@@ -237,12 +239,14 @@ Gem::Courtier::GMPICascadeConfig cascadeConfig(unsigned int group, GMPICascadeLa
             std::to_string(group) + " is one job of " + std::to_string(group)
         );
     }
-    const auto config = GSleepGroupIndividual::readConfig("./config/GSleepGroupIndividual.json");
+    const auto config = Gem::Common::readSettings<GSleepGroupIndividual::Config>(
+        "./config/GSleepGroupIndividual.json"
+    );
     return Gem::Courtier::GMPICascadeConfig{
         .groupSize = static_cast<std::uint16_t>(group),
         .layout = layout,
-        .pauseMin = std::chrono::microseconds(config.poll_pause_min),
-        .pauseMax = std::chrono::microseconds(config.poll_pause_max)
+        .pauseMin = config.poll_pause_min,
+        .pauseMax = config.poll_pause_max
     };
 }
 

@@ -94,30 +94,6 @@ GParaboloidIndividual2D::buildAdaptionConfig(const Genome::GGenome &sample) {
 
 /********************************************************************************************/
 /**
- * Registers the config-file options -- the lower and upper bound of each parameter's value range.
- *
- * @param gpb The parser builder the configuration options are registered on
- * @param c The Config instance the options are bound to (written on parse)
- */
-void GParaboloidIndividual2D::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c) {
-    gpb.registerFileParameter<double>(
-        "par_min",
-        c.par_min,
-        -10.,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The lower boundary of each parameter's value range;"
-    );
-    gpb.registerFileParameter<double>(
-        "par_max",
-        c.par_max,
-        10.,
-        Gem::Common::VAR_IS_ESSENTIAL,
-        "The upper boundary of each parameter's value range;"
-    );
-}
-
-/********************************************************************************************/
-/**
  * Builds the flat genome structure: two constrained doubles in [par_min, par_max[, each its own Gauss group
  * (the same structure the constructor builds; the adaptor settings live on the OA-owned adaption config).
  *

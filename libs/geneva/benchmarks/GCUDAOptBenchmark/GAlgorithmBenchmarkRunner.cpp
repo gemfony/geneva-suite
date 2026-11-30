@@ -102,7 +102,9 @@ std::vector<GAlgorithmBenchmarkResult> GAlgorithmBenchmarkRunner::run() {
     // individuals directly through the static hooks rather than through the factory (whose par_dim is fixed
     // by the config file).
     Individuals::GFunctionIndividual::Config indCfg =
-        Individuals::GFunctionIndividual::readConfig(cfg_.individualConfigFile);
+        Gem::Common::readSettings<Individuals::GFunctionIndividual::Config>(
+            cfg_.individualConfigFile
+        );
     indCfg.par_dim = cfg_.nDimensions;
 
     std::vector<GAlgorithmBenchmarkResult> allResults;
@@ -138,7 +140,9 @@ std::vector<GAlgorithmBenchmarkResult> GAlgorithmBenchmarkRunner::run() {
  */
 void GAlgorithmBenchmarkRunner::emitConfigs() {
     // The shared individual configuration (create-if-absent / rewritten in update-in-place mode).
-    (void)Individuals::GFunctionIndividual::readConfig(cfg_.individualConfigFile);
+    (void)Gem::Common::readSettings<Individuals::GFunctionIndividual::Config>(
+        cfg_.individualConfigFile
+    );
 
     // Each configured algorithm's configuration, materialized by constructing its factory -- the same
     // call runOne() makes, minus the optimization run.
@@ -226,7 +230,7 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
                      .get<OA::GOptimizationAlgorithmBase>();
         if(entry.mnemonic == "gd") {
             if(auto *cgd = dynamic_cast<OA::GConjugateGradientDescent *>(p.get())) {
-                cgd->setGradientMethod(OA::gradientMethod::STEEPEST_DESCENT);
+                cgd->settings().gradient_method = OA::gradientMethod::STEEPEST_DESCENT;
             }
         }
         return p;

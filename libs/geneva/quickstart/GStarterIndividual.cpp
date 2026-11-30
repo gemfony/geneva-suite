@@ -254,56 +254,6 @@ std::ostream &operator<<(std::ostream &stream, const std::unique_ptr<GStarterInd
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * Registers the config-file options, binding them to the passed Config: the adaptor / bounds options
- * plus the target_function option.
- */
-void GStarterIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config &c) {
-    gpb.registerFileParameter<double>("ad_prob", c.ad_prob, GSI_DEF_ADPROB)
-        << "The probability for random adaptions of values in evolutionary algorithms";
-
-    gpb.registerFileParameter<double>("sigma", c.sigma, GSI_DEF_SIGMA)
-        << "The sigma for gauss-adaption in ES";
-
-    gpb.registerFileParameter<double>("sigma_sigma", c.sigma_sigma, GSI_DEF_SIGMASIGMA)
-        << "Influences the self-adaption of gauss-mutation in ES";
-
-    gpb.registerFileParameter<double>("min_sigma", c.min_sigma, GSI_DEF_MINSIGMA)
-        << "The minimum amount value of sigma";
-
-    gpb.registerFileParameter<double>("max_sigma", c.max_sigma, GSI_DEF_MAXSIGMA)
-        << "The maximum amount value of sigma";
-
-    std::vector<double> defStartValues{1., 1., 1.};
-    gpb.registerFileParameter<double>("start_values", c.start_values, defStartValues)
-        << "The start values for all parameters" << '\n'
-        << "Note that the number of entries also determines" << '\n'
-        << "The number of parameter used in the optimization" << '\n'
-        << "The number of entries in the vector may be changed" << '\n'
-        << "in the configuration file.";
-
-    std::vector<double> defLowerBoundaries{0., 0., 0.};
-    gpb.registerFileParameter<double>("lower_boundaries", c.lower_boundaries, defLowerBoundaries)
-        << "The lower boundaries for all parameters" << '\n'
-        << "Note that as many entries are needed as" << '\n'
-        << "There are entries in the startValues vector";
-
-    std::vector<double> defUpperBoundaries{2., 2., 2.};
-    gpb.registerFileParameter<double>("upper_boundaries", c.upper_boundaries, defUpperBoundaries)
-        << "The upper boundaries for all parameters" << '\n'
-        << "Note that as many entries are needed as" << '\n'
-        << "There are entries in the startValues vector";
-
-    gpb.registerFileParameter<targetFunction>(
-        "target_function",
-        c.target_function,
-        GO_DEF_TARGETFUNCTION
-    ) << "Specifies which target function should be used:"
-      << '\n'
-      << "PARABOLA: a parabola" << '\n'
-      << "NOISYPARABOLA: a parabola with superimposed noise";
-}
 
 /******************************************************************************/
 /**
@@ -315,16 +265,7 @@ void GStarterIndividual::describeConfig(Gem::Common::GParserBuilder &gpb, Config
 //! [quickstart-buildgenome#1]
 Genome::GenomeData GStarterIndividual::buildGenome(const Config &c) {
     //! [quickstart-buildgenome#1]
-    Gem::Common::checkThat(
-        not c.start_values.empty() && c.start_values.size() == c.lower_boundaries.size() &&
-            c.start_values.size() == c.upper_boundaries.size(),
-        "Invalid sizes ",
-        c.start_values.size(),
-        " / ",
-        c.lower_boundaries.size(),
-        " / ",
-        c.upper_boundaries.size()
-    );
+    c.check(); // the Config of a caller that did not read it from a file
 
     // clang-format off
     //! [quickstart-buildgenome#2]

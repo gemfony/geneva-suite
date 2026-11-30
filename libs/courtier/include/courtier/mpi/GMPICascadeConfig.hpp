@@ -43,12 +43,13 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <tuple>
 
 // Geneva headers go here
 #include "common/GCommonEnums.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "common/concurrency/GBackoff.hpp"
 #include "courtier/GCourtierEnums.hpp"
 
@@ -84,7 +85,8 @@ namespace Gem::Courtier {
 /**
  * @brief The configuration of a cascade (GMPICascade). An aggregate, as the consumers'
  * configuration structs: a program may fill it itself or read the group size and the poll
- * pauses from the cascade's configuration file with load().
+ * pauses from the cascade's configuration file with Gem::Common::readSettings(), which checks the
+ * values (check()) on rank 0 when it reads them; every rank checks them again after the broadcast.
  *
  * Only rank 0 of the base communicator provides it; the cascade broadcasts rank 0's values to every
  * rank and checks them there (check()), so that every rank refuses a bad configuration alike.
@@ -103,48 +105,36 @@ struct GMPICascadeConfig {
     // NOLINTEND(readability-identifier-naming)
 
     /**
-     * @brief Reads the group size and the poll pauses from @p config_file (keys
-     * "sub_client_group_size", "sub_client_poll_pause_min_us", "sub_client_poll_pause_max_us"),
-     * writing the file with the current values as its defaults if it is absent; under
-     * --update-configs the file is refreshed in place. The values are not checked here: the
-     * cascade checks the configuration it received from rank 0 (check()), whoever filled it.
-     *
-     * @param config_file The path of the configuration file (usually GMPICASCADECONFIGFILE)
-     * @throws gem_exception if the file cannot be read or parsed: there is no silent default
+     * @brief The keys of the file GMPICASCADECONFIGFILE, read with Gem::Common::readSettings(),
+     * which writes the file with the current values as its defaults if it is absent (under
+     * --update-configs it is refreshed in place) and runs check(). The layout has no key: the
+     * program sets it.
+     * @return The description (common/GSettings.hpp)
      */
-    void load(const std::string &config_file) {
-        Gem::Common::GParserBuilder gpb;
-        gpb.registerFileParameter<std::uint16_t>(
-            "sub_client_group_size",
-            groupSize,
-            groupSize,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "The number of processes of one group of the MPI cascade, the lead included; each "
-            "group "
-            "evaluates one item at a time"
+    static auto settings() {
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting(
+                "sub_client_group_size",
+                &GMPICascadeConfig::groupSize,
+                "The number of processes of one group of the MPI cascade, the lead included; each "
+                "group evaluates one item at a time"
+            ),
+            setting(
+                "sub_client_poll_pause_min_us",
+                &GMPICascadeConfig::pauseMin,
+                "The shortest pause in microseconds between two looks of a waiting process of the "
+                "MPI cascade (a member waiting for its lead, a lead waiting for its members); the "
+                "pause doubles up to sub_client_poll_pause_max_us while nothing comes. Greater "
+                "than 0"
+            ),
+            setting(
+                "sub_client_poll_pause_max_us",
+                &GMPICascadeConfig::pauseMax,
+                "The longest pause in microseconds between two looks of a waiting process of the "
+                "MPI cascade; at least sub_client_poll_pause_min_us"
+            )
         );
-        std::int64_t pause_min_us = pauseMin.count();
-        std::int64_t pause_max_us = pauseMax.count();
-        gpb.registerFileParameter<std::int64_t>(
-            "sub_client_poll_pause_min_us",
-            pause_min_us,
-            pause_min_us,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "The shortest pause in microseconds between two looks of a waiting process of the MPI "
-            "cascade (a member waiting for its lead, a lead waiting for its members); the pause "
-            "doubles up to sub_client_poll_pause_max_us while nothing comes. Greater than 0"
-        );
-        gpb.registerFileParameter<std::int64_t>(
-            "sub_client_poll_pause_max_us",
-            pause_max_us,
-            pause_max_us,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "The longest pause in microseconds between two looks of a waiting process of the MPI "
-            "cascade; at least sub_client_poll_pause_min_us"
-        );
-        gpb.parseConfigFile(config_file);
-        pauseMin = std::chrono::microseconds(pause_min_us);
-        pauseMax = std::chrono::microseconds(pause_max_us);
     }
 
     /**

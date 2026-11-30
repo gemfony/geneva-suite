@@ -39,11 +39,12 @@
 // Standard header files go here
 #include <iostream>
 #include <memory>
+#include <tuple>
 
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -98,9 +99,25 @@ public:
     struct Config {
         double par_min = -10.; ///< Lower bound of each parameter's value range
         double par_max = 10.;  ///< Upper bound of each parameter's value range
+
+        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         *  @return The description */
+        static auto settings() {
+            using Gem::Common::setting;
+            return std::make_tuple(
+                setting(
+                    "par_min",
+                    &Config::par_min,
+                    "The lower boundary of each parameter's value range;"
+                ),
+                setting(
+                    "par_max",
+                    &Config::par_max,
+                    "The upper boundary of each parameter's value range;"
+                )
+            );
+        }
     };
-    /** @brief Registers the config-file options (the parameter bounds), binding them to the passed Config. */
-    static void describeConfig(Gem::Common::GParserBuilder &gpb, Config &c);
     /** @brief Builds the flat genome structure: two constrained doubles in [par_min, par_max]. */
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief Factory hook: the OA-owned adaption config for a produced genome (delegates to the one-argument
