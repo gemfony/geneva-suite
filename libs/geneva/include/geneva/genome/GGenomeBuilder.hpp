@@ -209,7 +209,7 @@ public:
     /**
      * @brief Sets one start value per parameter of this handle, in the order of the parameters.
      * @param starts The start values; as many as the handle has parameters, or the call throws. For a
-     * bounded double or float parameter a value outside its range is refused when the genome is set.
+     * bounded parameter a value outside its range is refused when the genome is set.
      * @return *this, for fluent chaining.
      */
     ParamHandle &init(const std::vector<T> &starts) {

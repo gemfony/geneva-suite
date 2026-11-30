@@ -451,6 +451,24 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         b.addDoubles(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0., 1.5});
         CHECK_THROWS_AS(GBuilderFormsIndividual(b.build()), Gem::Common::gem_exception);
     }
+
+    SECTION("a bounded int32 start value outside the bounds, when the genome is set") {
+        // Refused as a double is; it was folded silently into the range (20 in [0, 9] read 0)
+        b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{3, 20});
+        CHECK_THROWS_WITH(
+            GBuilderFormsIndividual(b.build()),
+            ContainsSubstring(
+                "External value 20 is outside the range [0, 9] of bounded parameter 1"
+            )
+        );
+    }
+
+    SECTION("the bounds of an int32 parameter are values it may start at") {
+        b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{0, 9});
+        b.addInt32(Genome::Unbounded{.init_range = {0, 9}}).init(20); // no bounds: any start
+        const GBuilderFormsIndividual ind(b.build());
+        CHECK(ind.parameterValues<std::int32_t>() == std::vector<std::int32_t>{0, 9, 20});
+    }
 }
 
 /******************************************************************************/
