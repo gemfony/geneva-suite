@@ -281,7 +281,18 @@ public:
      * @return A deep clone of this object, as a std::unique_ptr<g_class_type>
      */
     [[nodiscard]] std::unique_ptr<g_class_type> clone() const {
+        // A false positive of gcc's -Wuninitialized (optimized builds) is suppressed here: when all
+        // classes of a hierarchy lie in an anonymous namespace and none of them overrides clone_(),
+        // gcc proves that only the pure virtual can be called, replaces the call by
+        // __cxa_pure_virtual() and then reports the call's result, which no longer has a
+        // definition, as "'<anonymous>' is used uninitialized". Such a call cannot happen at run
+        // time (no object exists to make it on); it arises e.g. for the pre-/post-processor
+        // pointers of a test's work item that registers no processor. This is the only call of
+        // clone_(), so the suppression covers exactly this construct.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wuninitialized"
         return std::unique_ptr<g_class_type>(this->clone_());
+#pragma GCC diagnostic pop
     }
 
     /***************************************************************************/
@@ -296,8 +307,8 @@ public:
     template <typename clone_type>
         requires std::derived_from<clone_type, g_class_type>
     [[nodiscard]] std::unique_ptr<clone_type> clone() const {
-        // Take ownership immediately, so the clone is released on every exit path (Inv 21)
-        std::unique_ptr<g_class_type> raw(this->clone_());
+        // Owned at once, so the clone is released on every exit path (Inv 21)
+        std::unique_ptr<g_class_type> raw = this->clone();
         auto *converted = dynamic_cast<clone_type *>(raw.get());
         checkThat(converted != nullptr, "Invalid conversion to type ", typeName<clone_type>());
         raw.release(); // ownership passes to the converted pointer
@@ -454,8 +465,8 @@ private:
      * @brief Creates a deep clone of this object
      *
      * It returns an owning raw pointer, which Invariant 21 otherwise forbids, because the pointer
-     * never leaves this class: clone_() is private, and its only callers, the public clone() and
-     * clone<clone_type>(), wrap the result into a std::unique_ptr at once.
+     * never leaves this class: clone_() is private, and its only caller, the public clone() (which
+     * clone<clone_type>() uses), wraps the result into a std::unique_ptr at once.
      *
      * @return A raw, owning pointer to a deep clone of this object (caller takes ownership)
      */

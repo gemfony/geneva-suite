@@ -109,6 +109,31 @@ private:
 };
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * The failure path of checkThat(): builds the message and throws.
+ *
+ * It is a function of its own, marked [[noreturn]], so that checkThat() stays small enough to be
+ * inlined everywhere and an optimizer sees that the code after a failed check is never reached.
+ * When the throw sat in the body of checkThat(), gcc did not always inline it and then analysed the
+ * code behind a failed check as reachable (e.g. erasing the front of an empty vector after a check
+ * for emptiness gave -Warray-bounds).
+ *
+ * @tparam part_type The types of the message parts (anything that can be streamed)
+ * @param place The place of the failed check
+ * @param message_parts What went wrong, in one or more parts streamed one after the other
+ * @throw gem_exception always
+ */
+template <typename... part_type>
+[[noreturn, gnu::cold]] void
+failCheck(std::source_location const &place, part_type const &...message_parts) {
+    g_error_streamer message(place);
+    (message << ... << message_parts) << '\n';
+    throw gem_exception(message);
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * Checks a condition, in every build, and throws gem_exception if it does not hold.
  *
@@ -125,9 +150,7 @@ template <typename... part_type>
 void checkThat(GCheckCondition const &condition, part_type const &...message_parts) {
     static_assert(sizeof...(part_type) > 0, "checkThat(): a check says what went wrong");
     if(not condition.holds()) [[unlikely]] {
-        g_error_streamer message(condition.place());
-        (message << ... << message_parts) << '\n';
-        throw gem_exception(message);
+        Detail::failCheck(condition.place(), message_parts...);
     }
 }
 

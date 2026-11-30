@@ -76,7 +76,12 @@ std::size_t &failingAllocation() {
 }
 } // namespace
 
-void *operator new(std::size_t size) {
+// The three replacements are kept out of line (gnu::noinline). Inlined into a caller in an optimized
+// build, they let gcc look through them: it pairs `operator new` with the std::free() in operator
+// delete, or the std::malloc() in operator new with `operator delete`, and warns of a mismatched
+// pair (-Wmismatched-new-delete), although malloc/free and new/delete each match. Out of line, gcc
+// sees only new and delete.
+[[gnu::noinline]] void *operator new(std::size_t size) {
     if(counting() && ++allocationsCounted() == failingAllocation()) {
         throw std::bad_alloc();
     }
@@ -86,10 +91,10 @@ void *operator new(std::size_t size) {
     }
     throw std::bad_alloc();
 }
-void operator delete(void *p) noexcept {
+[[gnu::noinline]] void operator delete(void *p) noexcept {
     std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
 }
-void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
+[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
     std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
 }
 
