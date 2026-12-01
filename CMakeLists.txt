@@ -1019,6 +1019,34 @@ IF (GEM_BUILD_TESTS)
 		MESSAGE(STATUS "DoxygenWarningsOnlyAllowed not registered: Doxygen not found")
 	ENDIF ()
 
+	# The public surface a user's program and files name (docs/api-surface/, CMakeModules/ApiSurface.py
+	# says what each list holds) is read from this build and compared with the tracked lists, so that
+	# no renamed, removed or added name reaches a user unseen. "make api-surface" rewrites the lists
+	# (into the source tree, like config-reference: an opt-in target). A Python 3 interpreter is an
+	# external dependency of the test, as for ReleaseHarnessUnitTests.
+	FIND_PACKAGE(Python3 COMPONENTS Interpreter QUIET)
+	IF (Python3_Interpreter_FOUND AND TARGET GSimpleOptimizer)
+		SET(_api_accept "cmake --build ${CMAKE_BINARY_DIR} --target api-surface")
+		SET(_api_surface ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/ApiSurface.py
+			--dest ${PROJECT_SOURCE_DIR}/docs/api-surface --accept ${_api_accept})
+		SET(_api_programs --optimizer $<TARGET_FILE:geneva-optimize>
+			--config-generator $<TARGET_FILE:GSimpleOptimizer>)
+		ADD_TEST(NAME ApiSurfaceUnchanged COMMAND ${_api_surface} ${_api_programs}
+			--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
+		SET_TESTS_PROPERTIES(ApiSurfaceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
+		GEM_TEST_SIZE(ApiSurfaceUnchanged S)
+		ADD_CUSTOM_TARGET(api-surface
+			COMMAND ${_api_surface} ${_api_programs}
+				--mode generate --work ${CMAKE_BINARY_DIR}/api-surface-gen
+			COMMENT "Regenerating the lists of the public surface in docs/api-surface/"
+			VERBATIM)
+		ADD_DEPENDENCIES(api-surface geneva-optimize GSimpleOptimizer)
+		SET_TARGET_PROPERTIES(api-surface PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
+	ELSE ()
+		MESSAGE(STATUS "ApiSurfaceUnchanged not registered: needs "
+			"Python 3 and the examples (GSimpleOptimizer writes the configuration files listed)")
+	ENDIF ()
+
 	# Every installed header compiles on its own (Inv 19: the installed header set is
 	# self-contained), so a user may include any one of them first. One translation unit per
 	# header, which includes only that header, in a target outside "all" that the test builds in

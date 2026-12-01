@@ -1,0 +1,234 @@
+################################################################################
+#
+# This file is part of the Geneva library collection. The following license
+# applies to this file:
+#
+# ------------------------------------------------------------------------------
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ------------------------------------------------------------------------------
+#
+# Note that other files in the Geneva library collection may use a different
+# license. Please see the licensing information in each file.
+#
+################################################################################
+#
+# See the NOTICE file in the top-level directory of the Geneva library
+# collection for a list of contributors and copyright information.
+#
+################################################################################
+"""Lists the public surface of Geneva that a user's program and files name, from the build.
+
+Driver of the target api-surface (--mode generate: writes the lists into docs/api-surface/) and
+of the tests ApiSurfaceUnchanged (--mode check: writes them into a
+work directory of the build tree and fails on any difference from the tracked lists, printing the
+difference and the command that accepts it). Each part is one sorted list, one entry per line:
+
+  algorithms.txt       the mnemonic and name of each registered algorithm (geneva-optimize --help,
+                       the text of -a)
+  options.txt          each option of geneva-optimize --show_all, by section: short and long name
+                       and whether it takes a value; a consumer's own section is compared only when
+                       the consumer is built (its tracked lines are kept otherwise)
+  keys.txt             each key path of each standard configuration file with its type, an
+                       enumeration with its names (the files --update_configs writes, of which the
+                       configuration reference is made)
+
+What a list of names cannot show -- the behaviour behind an unchanged name -- is held by the tests
+of that behaviour, not here.
+"""
+
+import argparse
+import difflib
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+TIMEOUT = 120  # seconds for one run of a program; a run here takes about one
+
+
+def run(cmd, cwd, env=None):
+    """Runs a program of the build in @p cwd and returns its standard output."""
+    result = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True,
+                            timeout=TIMEOUT, check=False)
+    if result.returncode != 0:
+        sys.exit(f"api-surface: {' '.join(cmd)} failed (exit {result.returncode}):\n"
+                 f"{result.stdout}{result.stderr}")
+    return result.stdout
+
+
+# -- Parts 1 and 2: geneva-optimize ---------------------------------------------------------------
+
+OPTION = re.compile(r"^  (?:-(\w) \[ --([\w-]+) \]|--([\w-]+))(?: (arg|\[=arg\(=[^)]*\)\]))?")
+
+
+def sections(text):
+    """Splits a help text into {section title: [lines]}; a title is a line that does not start
+    with a blank and ends with a colon (the usage line opens the general options)."""
+    result, title = {}, None
+    for line in text.splitlines():
+        if line and not line[0].isspace() and line.endswith(":"):
+            title = "General options" if line.startswith("Usage:") else re.sub(
+                r" \(.*\)", "", line[:-1])
+            result[title] = []
+        elif title is not None:
+            result[title].append(line)
+    return result
+
+
+def options(title, lines):
+    """The options of one section: '<section>: [-s ]--long <switch|value|optional value>'."""
+    found = []
+    for line in lines:
+        match = OPTION.match(line)
+        if match:
+            short, long_name = match.group(1), match.group(2) or match.group(3)
+            kind = {None: "switch", "arg": "value"}.get(match.group(4), "optional value")
+            name = f"-{short} --{long_name}" if short else f"--{long_name}"
+            found.append(f"{title}: {name} {kind}")
+    return found
+
+
+def algorithms(lines):
+    """The registered algorithms from the -a paragraph: '<mnemonic>: <name>'."""
+    found, inside = [], False
+    for line in lines:
+        if "algorithms have been registered:" in line:
+            inside = True
+        elif inside and not line.strip():
+            break
+        elif inside:
+            match = re.match(r"^\s+([\w-]+):  (.*)$", line)
+            if match:
+                found.append(f"{match.group(1)}: {match.group(2).strip()}")
+            elif found:
+                found[-1] += " " + line.strip()
+    if not found:
+        sys.exit("api-surface: no registered algorithm in the help of -a (has its text changed?)")
+    return found
+
+
+def consumer_lists(program, work):
+    """Parts 1 and 2. Returns (algorithms, options, the consumers this build has)."""
+    general = sections(run([program, "--show_all"], work))
+    match = re.search(r"available consumers: ([^)]*)\)", run([program, "--help"], work))
+    if not match:
+        sys.exit("api-surface: geneva-optimize --help names no available consumers")
+    built = [c.strip() for c in match.group(1).split(",")]
+    opts = []
+    for title, lines in general.items():
+        if title != "Further consumer options":  # that of the default consumer, listed below
+            opts += options(title, lines)
+    for consumer in built:
+        own = sections(run([program, "-c", consumer, "--show_all"], work))
+        opts += options(f"Consumer options [{consumer}]", own.get("Further consumer options", []))
+    return algorithms(general["Optimization options"]), opts, built
+
+
+def keep_unbuilt(generated, tracked, built):
+    """The tracked lines of a consumer this build does not have are kept as they are (its section is
+    not compared)."""
+    def unbuilt(line):
+        match = re.match(r"Consumer options \[([\w-]+)\]:", line)
+        return match is not None and match.group(1) not in built
+    return generated + [line for line in tracked if unbuilt(line)]
+
+
+# -- Part 3: the keys of the configuration files --------------------------------------------------
+
+def json_type(value):
+    """The JSON type of a default value (an integer and a number apart)."""
+    if isinstance(value, bool):
+        return "bool"
+    if isinstance(value, list):
+        inner = sorted({json_type(v) for v in value})
+        return f"array of {'/'.join(inner)}" if inner else "array"
+    return {type(None): "null", int: "integer", float: "number", str: "string",
+            dict: "object"}[type(value)]
+
+
+def keys(node, path, found):
+    """Collects '<path> <type>' of every parameter entry (an object with a "value") below @p node."""
+    for key, value in node.items():
+        if not isinstance(value, dict) or (not path and key == "header"):
+            continue
+        if "value" in value:
+            names = value.get("names")
+            kind = "enum " + "|".join(names) if names else json_type(value.get("default"))
+            found.append(f"{path}{key} {kind}")
+        else:
+            keys(value, f"{path}{key}.", found)
+
+
+def config_keys(generator, work):
+    """Part 3: the standard configuration files, written timestamp-free into the work directory."""
+    (work / "config").mkdir(parents=True, exist_ok=True)
+    run([generator, "--update_configs"], work, dict(os.environ, GEM_CONFIG_REFERENCE="1"))
+    found = []
+    for path in sorted((work / "config").glob("*.json")):
+        entries = []
+        keys(json.loads(path.read_text()), "", entries)
+        found += [f"{path.name}: {entry}" for entry in entries]
+    return found
+
+
+# -- Generate or compare ---------------------------------------------------------------------------
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--mode", choices=["generate", "check"], required=True)
+    parser.add_argument("--dest", required=True, type=pathlib.Path, help="docs/api-surface")
+    parser.add_argument("--work", required=True, type=pathlib.Path, help="a directory to write to")
+    parser.add_argument("--accept", required=True, help="the command that regenerates the lists")
+    parser.add_argument("--optimizer", help="the program geneva-optimize (parts 1 and 2)")
+    parser.add_argument("--config-generator",
+                        help="a program whose --update_configs writes the standard configuration")
+    args = parser.parse_args()
+    args.work.mkdir(parents=True, exist_ok=True)
+
+    lists, built = {}, []
+    if args.optimizer:
+        algos, opts, built = consumer_lists(args.optimizer, args.work)
+        lists.update({"algorithms.txt": algos, "options.txt": opts})
+    if args.config_generator:
+        lists["keys.txt"] = config_keys(args.config_generator, args.work / "keys")
+    if not lists:
+        sys.exit("api-surface: no part selected")
+
+    differences = []
+    for name, generated in lists.items():
+        tracked_file = args.dest / name
+        tracked = tracked_file.read_text().splitlines() if tracked_file.exists() else []
+        if name == "options.txt":
+            generated = keep_unbuilt(generated, tracked, built)
+        generated = sorted(set(generated))
+        if args.mode == "generate":
+            tracked_file.parent.mkdir(parents=True, exist_ok=True)
+            tracked_file.write_text("".join(line + "\n" for line in generated))
+            print(f"api-surface: wrote {tracked_file} ({len(generated)} entries)")
+        elif generated != tracked:
+            differences += difflib.unified_diff(tracked, generated, f"tracked {name}",
+                                                f"from this build {name}", lineterm="", n=0)
+    if differences:
+        print("\n".join(differences))
+        sys.exit("api-surface: the public surface differs from docs/api-surface/ (above: - tracked,"
+                 " + this build).\nIf the change is intended, accept it with\n  " + args.accept +
+                 "\nand commit the changed lists with it.")
+    if args.mode == "check":
+        print(f"api-surface: unchanged ({', '.join(lists)}"
+              + (f"; consumers built: {', '.join(built)})" if built else ")"))
+
+
+if __name__ == "__main__":
+    main()

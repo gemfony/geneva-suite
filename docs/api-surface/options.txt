@@ -1,0 +1,34 @@
+Consumer options [beast]: --beast_first_contact_limit value
+Consumer options [beast]: --beast_n_listener_threads value
+Consumer options [beast]: --beast_parallel_evaluations value
+Consumer options [beast]: --beast_ping_interval value
+Consumer options [beast]: --beast_prefetch_depth value
+Consumer options [beast]: --beast_reconnect_limit value
+Consumer options [beast]: --beast_serialization_mode value
+Consumer options [beast]: --beast_verbose_control_frames optional value
+Consumer options [mpi]: --mpi_first_contact_limit value
+Consumer options [mpi]: --mpi_parallel_evaluations value
+Consumer options [mpi]: --mpi_ping_interval value
+Consumer options [mpi]: --mpi_serialization_mode value
+Consumer options [mqtt]: --mqtt_first_contact_limit value
+Consumer options [mqtt]: --mqtt_parallel_evaluations value
+Consumer options [mqtt]: --mqtt_ping_interval value
+Consumer options [mqtt]: --mqtt_prefetch_depth value
+Consumer options [mqtt]: --mqtt_reconnect_limit value
+Consumer options [mqtt]: --mqtt_serialization_mode value
+Consumer options [stc]: --n_worker_threads value
+Consumer options: --client switch
+Consumer options: --client_wait_limit value
+Consumer options: --max_client_duration value
+Consumer options: --record_dir value
+Consumer options: --wait_for_clients value
+General options: --ignore_unknown_keys switch
+General options: --show_all switch
+General options: --update_configs switch
+General options: -c --consumer value
+General options: -h --help switch
+General options: -i --individual value
+General options: -m --module value
+Optimization options: --gpu_random_numbers optional value
+Optimization options: -a --optimization_algorithms value
+Optimization options: -f --cp_file value
