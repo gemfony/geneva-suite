@@ -7,7 +7,7 @@ backup job.
   array and an option that is repeated (--sources a --sources b), a std::chrono duration is the count of
   its unit, a GHmsDuration the text "hh:mm:ss"; settingPair() puts two members under one group key,
   .implicitValue() lets an option be given without a value, .secondary() leaves an entry out of a file
-  that holds the essential ones only, .hidden() lists an option under --showAll only; a std::optional
+  that holds the essential ones only, .hidden() lists an option under --show_all only; a std::optional
   member is a command-line option that is written only when it is given.
 - check() refuses values that do not fit -- a relation between two values, a condition on a vector --
   and never corrects them. readSettings() runs it after reading the file.
@@ -16,7 +16,7 @@ backup job.
   file without a program that reads it, and a GSettingsListT describes keys known only at run time.
 
 Run the program from a working directory of your own, then edit ./config/GBackupJob.json or give
-options (--help, --showAll).
+options (--help, --show_all).
 
 GConfigFileCreation, beside this example, shows the parser underneath (GParserBuilder): registering each
 parameter by hand, with call-backs. Use it where no struct of settings fits; for a struct, use

@@ -70,7 +70,7 @@ const Gem::Common::serializationMode PRINTOUTSERMOD = Gem::Common::serialization
 // NOLINTNEXTLINE(readability-function-size) -- main() of a manual serialization round-trip test: CL parsing, then one coherent per-iteration round-trip/process/round-trip check sequence with inline error reporting; splitting would scatter one linear test script
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
-    // --update-configs: materialize the one config this test owns (the GFunctionIndividual factory's)
+    // --update_configs: materialize the one config this test owns (the GFunctionIndividual factory's)
     // from code defaults, then exit without running the serialization test.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
@@ -93,7 +93,7 @@ int main(int argc, char **argv) {
 
     // Add an option for the number of tests
     gpb.registerCLParameter<std::uint32_t>(
-        "nTests,n",
+        "n_tests,n",
         nTests,
         DEFEXAMPLENTESTS,
         "The number of tests to run"
@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
 
     // Add an option for the desired serialization mode
     gpb.registerCLParameter<Gem::Common::serializationMode>(
-        "serializationMode,s",
+        "serialization_mode,s",
         serMod,
         DEFEXAMPLESERMOD,
         "The serialization mode"
@@ -109,7 +109,7 @@ int main(int argc, char **argv) {
 
     // Add an option to print the last (raw and de-de-serialized) work item as JSON
     gpb.registerCLParameter<bool>(
-        "printLastWorkItem,p",
+        "print_last_work_item,p",
         printLastWorkItem,
         false,
         "Whether the last work item should be printed (as JSON, before and after submission / "

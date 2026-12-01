@@ -49,16 +49,16 @@ using namespace Gem::Geneva;
 /** The program's own options */
 struct ProgramOptions {
     bool printValid = false;                      ///< --printValid
-    bool useRawFitness = false;                   ///< --useRawFitness
-    std::optional<std::string> monitorSpec;       ///< --monitorSpec
-    bool bestOnly = false;                        ///< --bestOnly
-    bool observeBoundaries = false;               ///< --observeBoundaries
-    std::optional<std::string> logAll;            ///< --logAll
+    bool useRawFitness = false;                   ///< --use_raw_fitness
+    std::optional<std::string> monitorSpec;       ///< --monitor_spec
+    bool bestOnly = false;                        ///< --best_only
+    bool observeBoundaries = false;               ///< --observe_boundaries
+    std::optional<std::string> logAll;            ///< --log_all
     std::optional<std::string> monitorNAdaptions; ///< --monitorNAdaptions
-    std::optional<std::string> logSigma;          ///< --logSigma
-    std::optional<std::string> monitorTimings;    ///< --monitorTimings
+    std::optional<std::string> logSigma;          ///< --log_sigma
+    std::optional<std::string> monitorTimings;    ///< --monitor_timings
     bool addOneOnly = false;                      ///< --addOneOnly
-    bool printInitial = false;                    ///< --printInitial
+    bool printInitial = false;                    ///< --print_initial
 };
 
 /**
@@ -93,7 +93,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     //---------------------------------------------------------------------------
     // Register pluggable optimization monitors, if requested by the user. Each records into a
     // stream of its own, named by its option: a CSV file, and for most a plot, in the record
-    // directory (./records, or --recordDir)
+    // directory (./records, or --record_dir)
 
     // Register a progress plotter with the global optimization algorithm factory
     //! [monitors:register-plotter]
@@ -214,7 +214,7 @@ int main(int argc, char **argv) {
     ProgramOptions options;
     auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter<bool>(
-            "validOnly",
+            "valid_only",
             options.printValid,
             false,
             "Enforces output of valid solutions only",
@@ -222,7 +222,7 @@ int main(int argc, char **argv) {
             true
         );
         gpb.registerCLParameter<bool>(
-            "useRawFitness",
+            "use_raw_fitness",
             options.useRawFitness,
             false,
             "Plot untransformed fitness value, even if a transformation takes place for the "
@@ -231,38 +231,38 @@ int main(int argc, char **argv) {
             true
         );
         gpb.registerCLParameter(
-            "monitorSpec",
+            "monitor_spec",
             options.monitorSpec,
             "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
             "double, by its index)"
         );
         gpb.registerCLParameter<bool>(
-            "bestOnly",
+            "best_only",
             options.bestOnly,
             false,
             "Allows you to specify whether only the best solutions should be monitored. This "
-            "option only has an effect when monitorSpec is set.",
+            "option only has an effect when --monitor_spec is set.",
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
         gpb.registerCLParameter<bool>(
-            "observeBoundaries",
+            "observe_boundaries",
             options.observeBoundaries,
             false,
-            "Only plot inside of specified boundaries (no effect, when monitorSpec hasn't been "
+            "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't been "
             "set)",
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
         gpb.registerCLParameter(
-            "logAll",
+            "log_all",
             options.logAll,
             "Records all solutions into the stream of the name given (a CSV file in the record "
             "directory)",
             std::string("all_solutions")
         );
         gpb.registerCLParameter(
-            "monitorAdaptions",
+            "monitor_adaptions",
             options.monitorNAdaptions,
             "Records the number of adaptions of all individuals over the course of the "
             "optimization into the stream of the name given (a CSV file and a plot in the record "
@@ -270,21 +270,21 @@ int main(int argc, char **argv) {
             std::string("n_adaptions")
         );
         gpb.registerCLParameter(
-            "logSigma",
+            "log_sigma",
             options.logSigma,
             "Records the value of sigma of all adaptors, if GDoubleGaussAdaptors are being used, "
             "into the stream of the name given (a CSV file and a plot in the record directory)",
             std::string("adaptor_properties")
         );
         gpb.registerCLParameter(
-            "monitorTimings",
+            "monitor_timings",
             options.monitorTimings,
             "Records the times of all processing steps into the stream of this name (files "
             "<name>.csv and <name>.C in the record directory)",
             std::string("processing_times")
         );
         gpb.registerCLParameter<bool>(
-            "addOneIndividualOnly",
+            "add_one_individual_only",
             options.addOneOnly,
             false,
             "When set, results in a single individual being added to the collection. This may be "
@@ -293,7 +293,7 @@ int main(int argc, char **argv) {
             true
         );
         gpb.registerCLParameter<bool>(
-            "printInitial",
+            "print_initial",
             options.printInitial,
             false,
             "[logAll] When set, forces the printout of the initial population prior to the "

@@ -825,7 +825,7 @@ TEST_CASE(
 /******************************************************************************/
 /**
  * A client's end waits for the greeting: without a submitter it never opens, and the client gives
- * up at its first-contact limit (--mpi_firstContactLimit); once greeted it is open, and the limit
+ * up at its first-contact limit (--mpi_first_contact_limit); once greeted it is open, and the limit
  * no longer applies, however long the submitter has no work for it.
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,readability-function-size) -- linear; Catch2 macros count

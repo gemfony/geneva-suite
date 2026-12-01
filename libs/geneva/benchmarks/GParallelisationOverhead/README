@@ -14,7 +14,7 @@ The speed-up is taken against a serial reference, which is a run of its own:
 
 It measures the delays of config/GDelayIndividual-reference.json on one local
 worker, whatever consumer is named, fits a line through the run times and
-stores it in referenceLine.txt (--referenceFile names another file). It also
+stores it in referenceLine.txt (--reference_file names another file). It also
 checks that the evaluations did run one after another. The reference needs
 only a few short delays; the line is extrapolated to the longer ones.
 
@@ -25,12 +25,12 @@ example a server and its clients:
   ./GParallelisationOverhead -c beast --client      (once per worker)
 
 It reads the stored reference, runs the delays of config/GDelayIndividual.json
-and writes the plot. With --waitForClients N (an option of courtier's
+and writes the plot. With --wait_for_clients N (an option of courtier's
 launcher, which every program on it has) the server waits, before its first
 (unmeasured) run, until its consumer reports N connected clients, so that the
 measurement starts when all clients run, not when the server starts; it prints
 how long it waited, and ends with an error if fewer than N have come within
---clientWaitLimit seconds (600 by default). A consumer that cannot tell how
+--client_wait_limit seconds (600 by default). A consumer that cannot tell how
 many clients it has is not waited for; the log says so. A consumer without
 clients (stc, the default) refuses the option. The reference and the measurement must use the same
 config/GEvolutionaryAlgorithm.json. Both halves used to run in one process;
@@ -56,7 +56,7 @@ for further information).
 
 runWithClients.sh does the two runs for a server and N clients on one host and
 leaves the results in a work directory outside the source tree; the server
-waits for the N clients (--waitForClients N). With the
+waits for the N clients (--wait_for_clients N). With the
 consumer mpi it starts one mpirun with N + 1 ranks instead (rank 0 is the
 server); everything else -- the work directory, the options (they reach the
 server and every client), the reference -- is the same for every consumer.
@@ -85,6 +85,6 @@ axes, one series per label, with error bars and the ideal speed-up as a line:
 Tables with the same label are averaged as compareSpeedups.py does. Further
 pads show the short evaluation times alone, which a linear axis crowds at the
 left (--zoom, once per pad). Each pad's legend goes where it covers the least of
-the curves, the lower right where that is free (--legend sets a place), and --no-title
+the curves, the lower right where that is free (--legend sets a place), and --no_title
 leaves out the figure's title. It writes a ROOT script unless --backend names another one;
 GSpeedupFigure --help lists the options.

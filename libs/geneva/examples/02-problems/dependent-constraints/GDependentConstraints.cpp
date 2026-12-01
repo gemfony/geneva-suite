@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
     // The program's own options, in the launcher's command line and help text
     auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter<bool>(
-            "validOnly",
+            "valid_only",
             printValid,
             false,
             "Enforces output of valid solutions only",
@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
             true
         );
         gpb.registerCLParameter<bool>(
-            "useRawFitness",
+            "use_raw_fitness",
             useRawFitness,
             false,
             "Plot untransformed fitness value, even if a transformation takes place for the "
@@ -75,16 +75,16 @@ int main(int argc, char **argv) {
             true
         );
         gpb.registerCLParameter(
-            "monitorSpec",
+            "monitor_spec",
             monitorSpec,
             "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
             "double, by its index)"
         );
         gpb.registerCLParameter<bool>(
-            "observeBoundaries",
+            "observe_boundaries",
             observeBoundaries,
             false,
-            "Only plot inside of specified boundaries (no effect, when monitorSpec hasn't been "
+            "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't been "
             "set)",
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true

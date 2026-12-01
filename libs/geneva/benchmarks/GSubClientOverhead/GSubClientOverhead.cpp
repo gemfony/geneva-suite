@@ -92,7 +92,7 @@ namespace {
 struct Role {
     std::string consumer;       ///< --consumer
     bool client = false;        ///< --client
-    bool updateConfigs = false; ///< --update-configs
+    bool updateConfigs = false; ///< --update_configs
     unsigned int group = 1;     ///< --group: the processes of a client's group
 };
 
@@ -110,7 +110,7 @@ Role readRole(int argc, char **argv) {
     Gem::Common::GParserBuilder gpb;
     gpb.registerCLParameter<std::string>("consumer,c", role.consumer, std::string());
     gpb.registerCLFlag("client", role.client);
-    gpb.registerCLFlag("update-configs", role.updateConfigs);
+    gpb.registerCLFlag("update_configs", role.updateConfigs);
     gpb.registerCLParameter<unsigned int>("group", role.group, role.group);
     gpb.parseKnownOptions(argc, argv);
     if(role.group == 0) {
@@ -123,7 +123,7 @@ Role readRole(int argc, char **argv) {
 /** What the options of the benchmark set (the launcher's parse) */
 struct Settings {
     bool referenceRun = false;                       ///< --reference
-    std::string referenceFile = "referenceLine.txt"; ///< --referenceFile
+    std::string referenceFile = "referenceLine.txt"; ///< --reference_file
     unsigned int group = Role{}.group; ///< --group (read by readRole(); here for the help text)
 };
 
@@ -139,12 +139,12 @@ void benchmarkOptions(Gem::Common::GParserBuilder &gpb, Settings &settings) {
         settings.referenceRun,
         false,
         "Measure the serial reference (on one local worker, in a group of one) and store its line "
-        "in --referenceFile, instead of measuring the parallel times",
+        "in --reference_file, instead of measuring the parallel times",
         Gem::Common::GCL_IMPLICIT_ALLOWED,
         true
     );
     gpb.registerCLParameter<std::string>(
-        "referenceFile",
+        "reference_file",
         settings.referenceFile,
         settings.referenceFile,
         "The file that holds the line of the serial reference"
@@ -393,6 +393,6 @@ int main(int argc, char **argv) {
         }
     }
     // Everything without a cascade: the serial reference, a websocket server, a group of one,
-    // --update-configs, a help request
+    // --update_configs, a help request
     return runOnLauncher(launcher, geneva, settings);
 }

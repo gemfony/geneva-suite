@@ -90,28 +90,28 @@ bool parseCommandLine(
     Gem::Common::GParserBuilder gpb;
 
     gpb.registerCLParameter<std::size_t>(
-        "nEntries,n",
+        "n_entries,n",
         nEntries,
         DEFAULTNENTRIES,
         "Number of random numbers to generate for each distribution"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
-        "nProducerThreads,t",
+        "n_producer_threads,t",
         nProducerThreads,
         DEFAULTNPRODUCERTHREADS,
         "The amount of random number producer threads"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
-        "rnrProductionMode,r",
+        "rnr_production_mode,r",
         rnrProductionMode,
         DEFAULTRNRPRODUCTIONMODE,
         "QUEUE(0), or LOCAL(1)"
     );
 
     gpb.registerCLParameter<std::string>(
-        "resultFile,f",
+        "result_file,f",
         resultFile,
         DEFAULTRESULTFILE,
         "The name of the file to which results should be written"

@@ -54,9 +54,9 @@ ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "common;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
-# --update-configs: the file is written, finishConfigEmission() logs and main() returns 0
+# --update_configs: the file is written, finishConfigEmission() logs and main() returns 0
 FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/update-configs)
-ADD_TEST(NAME ${EXECUTABLENAME}UpdateConfigs COMMAND ${EXECUTABLENAME} --update-configs
+ADD_TEST(NAME ${EXECUTABLENAME}UpdateConfigs COMMAND ${EXECUTABLENAME} --update_configs
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/update-configs)
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}UpdateConfigs PROPERTIES LABELS "common;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME}UpdateConfigs S)

@@ -133,7 +133,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::size_t>(
-        "populationSize",
+        "population_size",
         populationSize,
         DEFAULTPOPULATIONSIZE06,
         "The desired size of the population"
@@ -147,14 +147,14 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "maxIterations",
+        "max_iterations",
         maxIterations,
         DEFAULTMAXITERATIONS,
         "Maximum number of iterations in the optimization"
     );
 
     gpb.registerCLParameter<long>(
-        "maxMinutes",
+        "max_minutes",
         maxMinutes,
         DEFAULTMAXMINUTES,
         "The maximum number of minutes the optimization of the population should run"
@@ -168,7 +168,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<duplicationScheme>(
-        "rScheme",
+        "r_scheme",
         rScheme,
         DEFAULTRSCHEME,
         "The recombination scheme of the evolutionary algorithm"
@@ -182,7 +182,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<bool>(
-        "logToFile",
+        "log_to_file",
         logToFile,
         DEFAULTLOGTOFILE,
         "Whether the submitter writes its log messages to records/GMPIConsumer.log rather than "
@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
     GenevaInitializer const gi;
 
     /****************************************************************************/
-    // --update-configs: materialize the one config this example owns (the GFunctionIndividual factory's)
+    // --update_configs: materialize the one config this example owns (the GFunctionIndividual factory's)
     // from code defaults, then exit. This runs BEFORE the MPI consumer is built, so no MPI environment
     // (mpirun) is required to refresh the configuration.
     if(Gem::Common::configEmissionRequested(argc, argv)) {

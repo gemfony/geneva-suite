@@ -113,13 +113,13 @@ struct GMqttConsumerConfig {
                 "one, servers on one broker different ones"
             ),
             setting(
-                "mqtt_serializationMode",
+                "mqtt_serialization_mode",
                 &config_type::serializationMode,
                 "[mqtt] The serialization of the items"
             )
                 .hidden(),
             setting(
-                "mqtt_pingInterval",
+                "mqtt_ping_interval",
                 &config_type::pingInterval,
                 "[mqtt] The MQTT keep-alive in seconds, for server and client (0 == off): "
                 "the broker publishes the will of a process it has not heard from within one "
@@ -131,28 +131,28 @@ struct GMqttConsumerConfig {
             )
                 .hidden(),
             setting(
-                "mqtt_prefetchDepth",
+                "mqtt_prefetch_depth",
                 &config_type::clientPrefetchDepth,
                 "[mqtt] n: how many work items a client holds at once (see "
-                "--beast_prefetchDepth)"
+                "--beast_prefetch_depth)"
             )
                 .hidden(),
             setting(
-                "mqtt_parallelEvaluations",
+                "mqtt_parallel_evaluations",
                 &config_type::clientParallelEvaluations,
                 "[mqtt] m: how many of the items a client holds it evaluates at the same "
                 "time; from 1 to the prefetch depth"
             )
                 .hidden(),
             setting(
-                "mqtt_firstContactLimit",
+                "mqtt_first_contact_limit",
                 &config_type::clientFirstContactLimit,
                 "[mqtt] Seconds a client tries to reach its server before it gives up "
                 "(0 == for as long as it runs)"
             )
                 .hidden(),
             setting(
-                "mqtt_reconnectLimit",
+                "mqtt_reconnect_limit",
                 &config_type::clientReconnectLimit,
                 "[mqtt] Seconds a client that has lost its connection tries to reach its "
                 "server again (0 == for as long as it runs)"

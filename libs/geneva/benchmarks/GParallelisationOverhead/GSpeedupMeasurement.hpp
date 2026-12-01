@@ -233,7 +233,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
 /******************************************************************************/
 /**
  * Measures the (usually parallel) run times through the consumer of the process. The clients of
- * the launcher's --waitForClients are connected before the program's producing function is
+ * the launcher's --wait_for_clients are connected before the program's producing function is
  * called (the launcher's client gate), so the measurement does not wait for them.
  *
  * @param go The optimization wrapper whose consumer is measured

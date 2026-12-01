@@ -31,7 +31,7 @@ writes checkpoints and is resumed with --cp_file (without -a, which would replac
 plain EA). A stop request (SIGUSR1, SIGHUP) ends a meta-run after dropping the meta-iteration it
 interrupted; the final checkpoint holds the state before it.
 
-PROCESS MODE. With --tuneProgram every sub-optimization is a run of a finished program -- for
+PROCESS MODE. With --tune_program every sub-optimization is a run of a finished program -- for
 example another Geneva program -- with configuration files generated for the candidate
 (GMetaOptimizerProgramIndividual). config/GMetaOptimizerProgramIndividual.json names the tuning
 description (tuning_file, by default config/GMetaOptimizerTuning.json) and sets the runs per

@@ -132,7 +132,7 @@ public:
         return client_requested && this->needsClient() ? processRole::CLIENT
                                                        : processRole::SUBMITTER;
     }
-    /** @brief Writes the configuration files this provider owns alone (--update-configs); none by
+    /** @brief Writes the configuration files this provider owns alone (--update_configs); none by
      *  default */
     virtual void materializeConfigFiles() const { /* owns none */
     }

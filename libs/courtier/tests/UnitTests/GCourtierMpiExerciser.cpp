@@ -65,9 +65,9 @@
  *                     or late; at the end every client waits at the master; the stop is quick.
  *   stop-parked    -- the master stops while every client's request waits at it.
  *   stop-evaluating -- the master stops while every client evaluates an item of 3 s.
- *   stop-late-rank -- the client with the highest rank builds its client --lateMs milliseconds
+ *   stop-late-rank -- the client with the highest rank builds its client --late_ms milliseconds
  *                     late; the master has stopped by then, and the late client is told at once.
- *   stop-client-left -- rank 1 leaves after --leaveAfter items (an item limit); the batches
+ *   stop-client-left -- rank 1 leaves after --leave_after items (an item limit); the batches
  *                     complete without it, then the master stops.
  *   client-stops   -- (three ranks, a keep-alive of 1 s) rank 1 stops itself (SIGSTOP) in the
  *                     middle of the batch: the master finds it silent, puts back what it held and
@@ -475,13 +475,13 @@ int main(int argc, char **argv) {
         " | stop-evaluating | stop-late-rank | stop-client-left | client-stops | submitter-stops"
     );
     gpb.registerCLParameter(
-        "lateMs",
+        "late_ms",
         late_ms,
         3000U,
         "stop-late-rank: how late the last rank builds its client, in milliseconds"
     );
     gpb.registerCLParameter(
-        "leaveAfter",
+        "leave_after",
         leave_after,
         std::uint32_t{20},
         "stop-client-left: the number of items after which rank 1 leaves"

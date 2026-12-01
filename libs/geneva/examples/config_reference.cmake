@@ -44,7 +44,7 @@ endif()
 file(REMOVE_RECURSE "${GEN}")
 file(MAKE_DIRECTORY "${GEN}/config")
 execute_process(
-		COMMAND ${CMAKE_COMMAND} -E env GEM_CONFIG_REFERENCE=1 "${BIN}" --update-configs
+		COMMAND ${CMAKE_COMMAND} -E env GEM_CONFIG_REFERENCE=1 "${BIN}" --update_configs
 		WORKING_DIRECTORY "${GEN}"
 		RESULT_VARIABLE _rc
 		OUTPUT_QUIET)

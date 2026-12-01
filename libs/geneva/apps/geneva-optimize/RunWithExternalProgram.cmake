@@ -30,7 +30,7 @@
 # Driver of the test GenevaOptimizeExternalProgram: geneva-optimize optimizes an external program
 # through the shipped module GExternalEvaluatorIndividual, named by its plain name, as a user
 # without a compiler does. In a fresh directory the program writes its configuration files
-# (--update-configs), the key program_name of GExternalEvaluatorIndividual.json is set to the
+# (--update_configs), the key program_name of GExternalEvaluatorIndividual.json is set to the
 # evaluator and max_iteration of GEvolutionaryAlgorithm.json to 3, and the run must end with a result.
 #
 # Inputs (passed via -D): PROGRAM (geneva-optimize), EVALUATOR (the external program), WORKDIR.
@@ -47,14 +47,14 @@ FILE(REMOVE_RECURSE "${WORKDIR}")
 FILE(MAKE_DIRECTORY "${WORKDIR}")
 
 EXECUTE_PROCESS(
-	COMMAND "${PROGRAM}" --individual GExternalEvaluatorIndividual --update-configs
+	COMMAND "${PROGRAM}" --individual GExternalEvaluatorIndividual --update_configs
 	WORKING_DIRECTORY "${WORKDIR}"
 	OUTPUT_VARIABLE _out ERROR_VARIABLE _out
 	RESULT_VARIABLE _rc
 )
 SET(_config "${WORKDIR}/config/GExternalEvaluatorIndividual.json")
 IF(NOT _rc EQUAL 0 OR NOT EXISTS "${_config}")
-	MESSAGE(FATAL_ERROR "--update-configs failed (rc=${_rc}) or wrote no ${_config}:\n${_out}")
+	MESSAGE(FATAL_ERROR "--update_configs failed (rc=${_rc}) or wrote no ${_config}:\n${_out}")
 ENDIF()
 
 FILE(READ "${_config}" _json)

@@ -53,13 +53,13 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # GEM_BUILD_WITH_MPI_CONSUMER (geneva/examples/CMakeLists.txt), which implies FIND_PACKAGE(MPI),
 # so MPIEXEC_EXECUTABLE is a real, configure-time-detected dependency here.
 #
-# --maxIterations caps the run at 5 iterations; the example's own default is 200, which takes half a
+# --max_iterations caps the run at 5 iterations; the example's own default is 200, which takes half a
 # minute and verifies nothing the first few iterations do not (Inv 22).
 # The result is checked (CMakeModules/GemRunBestOf.cmake): one of 3 jobs ends with a best result of
 # at most 10 on a parabola with its minimum 0 -- a working run gets from about 100 to below 1 in its
 # five iterations. The launcher's arguments reach the driver as one list.
 SET(_mpi_arguments ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} $<TARGET_FILE:${EXECUTABLENAME}>
-        ${MPIEXEC_POSTFLAGS} --maxIterations 5)
+        ${MPIEXEC_POSTFLAGS} --max_iterations 5)
 LIST(REMOVE_ITEM _mpi_arguments "")
 STRING(REPLACE ";" "$<SEMICOLON>" _mpi_arguments "${_mpi_arguments}")
 GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME} TIMEOUT 300

@@ -398,8 +398,8 @@ GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
     }
     this->checkAdaptionConfigMnemonics_();
 
-    // --update-configs: refresh every config this binary owns and end the process without optimizing.
-    // GOptimizer is the one place that ends the process on --update-configs: no population exists
+    // --update_configs: refresh every config this binary owns and end the process without optimizing.
+    // GOptimizer is the one place that ends the process on --update_configs: no population exists
     // afterwards, so the caller's code after optimize() (getBestGlobalIndividual() and its use)
     // could not work, and a GOptimizer program needs no special case for this mode. std::exit runs
     // the registered atexit / static teardown (flushing stdio and the logger, releasing the
@@ -407,7 +407,7 @@ GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
     if(Gem::Common::GParserBuilder::updateInPlace()) {
         this->refreshAllConfigs_();
         Gem::Common::finishConfigEmission();
-        // NOLINTNEXTLINE(concurrency-mt-unsafe) -- deliberate: a GOptimizer run under --update-configs ends here
+        // NOLINTNEXTLINE(concurrency-mt-unsafe) -- deliberate: a GOptimizer run under --update_configs ends here
         std::exit(0);
     }
     this->ensureAlgorithmPresent();
@@ -419,7 +419,7 @@ GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
 
 /******************************************************************************/
 /**
- * @brief --update-configs pass: refresh every configuration file this binary owns.
+ * @brief --update_configs pass: refresh every configuration file this binary owns.
  *
  * With GParserBuilder in update-in-place mode (begun by the launcher), GOptimizer.json and the
  * consumers' files were already rewritten by the launcher. Here we additionally produce one object

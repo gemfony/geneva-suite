@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
     // The program's own options, in the launcher's command line and help text
     auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter(
-            "monitorTimings",
+            "monitor_timings",
             monitorTimings,
             "Records the times of all processing steps into the stream of this name (files "
             "<name>.csv and <name>.C in the record directory)",
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
 
              if(monitorTimings) {
                  // The times go into the stream named by the option (a CSV file and a plot in the record
-                 // directory, --recordDir)
+                 // directory, --record_dir)
                  auto const processingTimesLogger_ptr = std::make_shared<GProcessingTimesLogger>(
                      100, // nBins in x-direction
                      100  // nBins in y-direction

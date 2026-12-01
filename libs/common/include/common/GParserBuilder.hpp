@@ -1469,7 +1469,7 @@ private:
  * class assumes that the parameter_type can be streamed using operator<< or
  * operator>>
  *
- * Command-line options may be hidden (listed by --showAll, not by --help), grouped into sections of
+ * Command-line options may be hidden (listed by --show_all, not by --help), grouped into sections of
  * the help text, flags or repeatable; a malformed command line throws GCommandLineError; an early
  * parse reads only the options known so far; givenExplicitly() tells a given option from a default.
  * A program that registers command-line options includes common/GCommandLineParser.hpp, which holds
@@ -1548,7 +1548,7 @@ public:
     static void setCheckUnknownKeys(bool enabled);
     /** @brief Retrieves whether the unknown-configuration-key diagnostic is enabled */
     static bool checkUnknownKeys();
-    /** @brief Globally selects whether an unknown configuration-file key is an error (true, the default) or a warning (false; a program's --ignore-unknown-keys). Either names the nearest known key. Only takes effect when the check is enabled. Call once at startup. */
+    /** @brief Globally selects whether an unknown configuration-file key is an error (true, the default) or a warning (false; a program's --ignore_unknown_keys). Either names the nearest known key. Only takes effect when the check is enabled. Call once at startup. */
     static void setUnknownKeyIsError(bool is_error);
     /** @brief Retrieves whether unknown configuration-file keys are treated as an error */
     static bool unknownKeyIsError();
@@ -1567,7 +1567,7 @@ public:
     /** @brief Whether the last parse found the option on the command line, not its default */
     [[nodiscard]] bool givenExplicitly(std::string const &option_name) const;
     /** @brief Starts a section of the help text: the command-line options registered from now on
-     *  are listed under @p caption, the hidden ones (--showAll) under @p hidden_caption if given */
+     *  are listed under @p caption, the hidden ones (--show_all) under @p hidden_caption if given */
     void beginCLSection(std::string const &caption, std::string const &hidden_caption = "");
     /** @brief Registers a flag, an option without a value: @p flag is true if it is given */
     GCLParsableI &registerCLFlag(
@@ -2193,7 +2193,7 @@ private:
     /** @brief Stores a command-line proxy in the current section of the help text */
     GCLParsableI &addCLProxy_(std::shared_ptr<GCLParsableI> proxy);
     /** @brief Adds the command-line options to @p desc, grouped by section; with @p show_all the
-     *  hidden ones too, with @p with_help --help and --showAll at the head of the first section */
+     *  hidden ones too, with @p with_help --help and --show_all at the head of the first section */
     void describeCLOptions_(
         boost::program_options::options_description &desc,
         bool show_all,
@@ -2256,7 +2256,7 @@ private:
     static std::mutex
         configfile_parser_mutex_; ///< Synchronization of access to configuration files (may only happen serially)
     // The four process-wide switches (see resetProcessSettings() for their defaults). Process-wide by
-    // design: --update-configs, for one, applies to every configuration file of the process. Atomic,
+    // design: --update_configs, for one, applies to every configuration file of the process. Atomic,
     // because parsers on several threads read them.
     static std::atomic<bool>
         unknown_key_is_error_; ///< If true, an unknown configuration-file key throws instead of warning

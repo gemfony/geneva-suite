@@ -75,11 +75,11 @@
 #   CLIENT_GRACE  seconds the networked clients have to end by themselves after
 #            their server (default 30); the rest are ended and counted
 #   EXPECT_CLIENTS  how many clients the server waits for before its first run
-#            (--waitForClients; default: the number of clients started). The
+#            (--wait_for_clients; default: the number of clients started). The
 #            measurement's clock starts when they are all connected, not when the
 #            server starts. A consumer that cannot tell how many clients it has
 #            is not waited for; its log says so.
-#   CLIENT_WAIT_LIMIT  seconds the server waits for them (--clientWaitLimit,
+#   CLIENT_WAIT_LIMIT  seconds the server waits for them (--client_wait_limit,
 #            default 600); with fewer clients by then the server ends with an error
 #   LAST_CLIENT_DELAY  seconds the last networked client is started after the
 #            server has begun to wait for its clients (default 0: with the others)
@@ -197,7 +197,7 @@ if [ ! -s referenceLine.txt ] || [ "${REFRESH_REFERENCE:-0}" = 1 ]; then
 fi
 
 # The server starts its clock when the clients it waits for are connected.
-GATE=(--waitForClients "${EXPECT_CLIENTS:-$N}" --clientWaitLimit "${CLIENT_WAIT_LIMIT:-600}")
+GATE=(--wait_for_clients "${EXPECT_CLIENTS:-$N}" --client_wait_limit "${CLIENT_WAIT_LIMIT:-600}")
 # The group size, for the processes of the groups (a program without groups does not know it)
 GROUPOPT=()
 if [ "$GROUP" -gt 1 ]; then

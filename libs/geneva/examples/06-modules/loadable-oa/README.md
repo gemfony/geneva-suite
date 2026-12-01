@@ -12,7 +12,7 @@ analogue of example loadable-individual (a loadable problem) and has two artifac
 
 ```bash
 # from this example's build directory (so ./config/GOptimizer.json is found):
-./GLoadableOAOptimizer --module ./libGRandomSearch.so --optimizationAlgorithms rsearch
+./GLoadableOAOptimizer --module ./libGRandomSearch.so --optimization_algorithms rsearch
 ```
 
 `--module` is repeatable, and a module's algorithms are loaded *before* the option surface is built, so

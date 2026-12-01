@@ -122,7 +122,7 @@ GEM_STAMP_PROGRAM(GStarter)
 # example can be run directly from the build tree (GStarter expects
 # ./config/*.json). find_package(Geneva) above exported the same
 # GEM_MATERIALIZE_CONFIGS mechanism the in-tree examples use: after GStarter
-# is built it runs once with --update-configs, which (re)creates every config
+# is built it runs once with --update_configs, which (re)creates every config
 # file the example reads under <build>/config from the code's registered
 # defaults. No hand-maintained config files are shipped.
 

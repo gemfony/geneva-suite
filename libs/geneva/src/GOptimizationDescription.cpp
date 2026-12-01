@@ -146,7 +146,7 @@ parseAlgorithmList(const std::string &value, const std::string &source) {
             throw refuse(
                 "names the settings file " + entry.settings_file.string() +
                 ", which does not exist or is not a file. -a reads a settings file and does not "
-                "write one; a copy of the algorithm's standard file (--update-configs writes it) "
+                "write one; a copy of the algorithm's standard file (--update_configs writes it) "
                 "is a start."
             );
         }
@@ -297,7 +297,7 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
     }
     gpb.beginCLSection("Optimization options");
     gpb.registerCLParameter(
-        "optimizationAlgorithms,a",
+        "optimization_algorithms,a",
         cl_algorithms_,
         std::format(
             "The chain of algorithms of this run, e.g. "

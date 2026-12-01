@@ -274,7 +274,7 @@ private:
      */
     GOptimizer &optimize_(std::uint32_t offset) final;
 
-    /** @brief --update-configs pass: with GParserBuilder in update-in-place mode, produce one object from
+    /** @brief --update_configs pass: with GParserBuilder in update-in-place mode, produce one object from
      *  each registered algorithm factory and one individual from the content creator, so every algorithm
      *  config and the individual config is parsed and rewritten in canonical form (GOptimizer.json
      *  and the consumers' files were already refreshed by the launcher). Runs no optimization;

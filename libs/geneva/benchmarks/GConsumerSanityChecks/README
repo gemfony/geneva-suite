@@ -2,7 +2,7 @@ This folder contains checks for the sane operation of the submission/processing
 infrastructure, particularly in networked mode and with respect to widely varying
 calculation times. It runs a GOptimizer optimization of GDelayIndividual (whose
 "evaluation" simply sleeps for configurable durations) and can log the timings
-of all processing steps via --monitorTimings.
+of all processing steps via --monitor_timings.
 
 measureIterationTime.sh measures, with a server and N clients on one host, how
 long an iteration takes and how much CPU the server needs for it; with

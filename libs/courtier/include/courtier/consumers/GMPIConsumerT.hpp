@@ -105,7 +105,7 @@ namespace Gem::Courtier {
  * poll keeps the same signs of life: a client whose submitter falls silent ends its run, and its
  * environment ends the job. A client whose submitter ends without having started its consumer and
  * without telling it waits until the job is ended (by the batch system or the user);
- * --mpi_firstContactLimit bounds the wait for the greeting. Every way in which the submitter's side
+ * --mpi_first_contact_limit bounds the wait for the greeting. Every way in which the submitter's side
  * of a client ends tells that client (a close of the run's end, or of an error), so a client is not
  * left waiting by a submitter that ends in any regular or failing way.
  *

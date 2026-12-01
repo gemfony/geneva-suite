@@ -107,7 +107,7 @@ struct GMPICascadeConfig {
     /**
      * @brief The keys of the file GMPICASCADECONFIGFILE, read with Gem::Common::readSettings(),
      * which writes the file with the current values as its defaults if it is absent (under
-     * --update-configs it is refreshed in place) and runs check(). The layout has no key: the
+     * --update_configs it is refreshed in place) and runs check(). The layout has no key: the
      * program sets it.
      * @return The description (common/GSettings.hpp)
      */

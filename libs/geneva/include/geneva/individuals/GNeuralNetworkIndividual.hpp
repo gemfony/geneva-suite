@@ -372,7 +372,7 @@ using Gem::Common::operator>>;
 // The training data, one copy per process. It is process-wide because the individual serializes
 // only its parameters (the weights in its genome) and its transfer function t_f_: the data never
 // travel with it. Every process -- the one that optimizes and every remote worker that evaluates --
-// loads them once, on first use, from the file named by "trainingDataFile" in
+// loads them once, on first use, from the file named by "training_data_file" in
 // neuralNetworkOptions() (see TFactory_GSingletonT<networkData> below). Handing the data to each
 // individual instead would break distributed runs or send the whole data set with every individual.
 using GDatStore = Gem::Common::GSingletonT<Gem::Geneva::Individuals::networkData>;
@@ -388,7 +388,7 @@ using GDatStore = Gem::Common::GSingletonT<Gem::Geneva::Individuals::networkData
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 // A number of default settings for the factory. The training-data file is the one read when no
-// "trainingDataFile" is set in neuralNetworkOptions() -- as when the generic optimizer loads the
+// "training_data_file" is set in neuralNetworkOptions() -- as when the generic optimizer loads the
 // individual as a module; example neural-network writes it into ./DataSets of its build directory.
 const std::string GNN_DEF_DATAFILE = "./DataSets/hyper_cube.dat";
 constexpr double GNN_DEF_ADPROB = 0.05;

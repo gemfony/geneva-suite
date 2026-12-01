@@ -97,13 +97,13 @@ public:
     GCLParsableI &operator=(GCLParsableI const &) = delete;
     GCLParsableI &operator=(GCLParsableI &&) = delete;
 
-    /** @brief Lists this option only under --showAll, not under --help (false: under both again);
+    /** @brief Lists this option only under --show_all, not under --help (false: under both again);
      *  it is read from the command line all the same */
     GCLParsableI &setHidden(bool hidden = true) {
         hidden_ = hidden;
         return *this;
     }
-    /** @brief Whether this option is listed only under --showAll */
+    /** @brief Whether this option is listed only under --show_all */
     [[nodiscard]] bool isHidden() const {
         return hidden_;
     }
@@ -118,7 +118,7 @@ protected:
     [[nodiscard]] virtual std::string content() const = 0;
 
 private:
-    bool hidden_ = false; ///< Whether --help leaves this option out (--showAll lists it)
+    bool hidden_ = false; ///< Whether --help leaves this option out (--show_all lists it)
     std::size_t section_ =
         0; ///< The section of the help text it is listed in (GParserBuilder::beginCLSection())
 };

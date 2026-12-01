@@ -38,7 +38,7 @@
 #             tests/mqttTestBroker.sh), under a topic prefix of this run's own
 # options     go to the server and to every client
 #
-# The server waits for its clients before it submits anything (the launcher's --waitForClients
+# The server waits for its clients before it submits anything (the launcher's --wait_for_clients
 # <clients>, at most 60 s): a client that came after the server had finished would wait for it
 # forever. The clients are started once the server waits for them -- on that line of its output,
 # not after a fixed pause.
@@ -70,8 +70,8 @@ esac
 # read the line it waits for from the server.log of an earlier run before it (a ctest directory is
 # reused), and signal a server that has not yet started
 : > server.log
-timeout 120 "$program" --consumer "$consumer" "${where[@]}" --waitForClients "$clients" \
-    --clientWaitLimit 60 "$@" >> server.log 2>&1 &
+timeout 120 "$program" --consumer "$consumer" "${where[@]}" --wait_for_clients "$clients" \
+    --client_wait_limit 60 "$@" >> server.log 2>&1 &
 server=$!
 for ((t = 0; t < 300; t++)); do
     grep -q '^Waiting for [0-9]* clients' server.log 2> /dev/null && break
@@ -86,7 +86,7 @@ if [ -n "${SERVER_SIGNAL:-}" ]; then
     kill -KILL "$program_pid" 2> /dev/null && echo "the server did not end within 10 s"
     wait "$server"; server_exit=$?
     cat server.log; echo "server exit $server_exit"
-    # A stopped server still records its consumer's end-of-run report (into --recordDir, if given)
+    # A stopped server still records its consumer's end-of-run report (into --record_dir, if given)
     report=${SERVER_REPORT:-records/courtier.csv}
     report_ok=0
     if [ "$(wc -l < "$report" 2> /dev/null)" = 2 ] && grep -q "^$consumer," "$report"; then

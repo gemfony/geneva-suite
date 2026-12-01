@@ -101,7 +101,7 @@ IF (Python3_Interpreter_FOUND)
 		FIXTURES_SETUP ${EXECUTABLENAME}SharedReference)
 	GEM_TEST_SIZE(${EXECUTABLENAME}RunWithClients M)
 
-	# The server waits for its clients before its first run (--waitForClients): a client started
+	# The server waits for its clients before its first run (--wait_for_clients): a client started
 	# seconds after the other is waited for, one client too few ends the server at the limit.
 	ADD_TEST(NAME ${EXECUTABLENAME}ClientGate
 		COMMAND ${SPEEDUP_TOOLS_CHECK} gate $<TARGET_FILE:${EXECUTABLENAME}>

@@ -79,7 +79,7 @@ GEM_MATERIALIZE_CONFIGS(GLoadableOAOptimizer
 # 0.5 (a parabola with its minimum 0, searched at random; a working run gets below 0.1).
 GEM_ADD_BEST_OF_TEST(NAME GLoadableOA ATTEMPTS 3 BEST_BELOW 0.5
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND GLoadableOAOptimizer --module $<TARGET_FILE:GRandomSearch> --optimizationAlgorithms rsearch)
+	COMMAND GLoadableOAOptimizer --module $<TARGET_FILE:GRandomSearch> --optimization_algorithms rsearch)
 SET_TESTS_PROPERTIES(GLoadableOA PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GLoadableOA S)
 

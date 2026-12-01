@@ -202,12 +202,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`recombination_method`, `step_control`, `gradient_method`, `error_estimation`, `update_rule`,
   `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
   `meta_optimization_target`, the GPU consumer's `backend`). The number of a value, without quotes,
-  is still read, so files of earlier runs work and `--update-configs` rewrites them with names; a
+  is still read, so files of earlier runs work and `--update_configs` rewrites them with names; a
   number in quotes is no name and is refused. A wrong name is refused with the list of names and
   the nearest one. The comments of these keys name the values. `step_control`, `gradient_method`
   and `error_estimation` were read as plain integers and cast unchecked, so that a value outside
   the enumeration ran with a mode that does not exist; it is refused now. An enumeration option on
-  the command line (`--sortingScheme`, `--serializationMode`, ...) takes a name or a number as
+  the command line (`--sorting_scheme`, `--serialization_mode`, ...) takes a name or a number as
   well, its help shows the default by name and lists the names. A program's own enumeration in a
   configuration file or on the command line needs a name table (`Gem::Common::enum_names_v`,
   `common/GCommonEnums.hpp`); without one it does not compile. Removed for it:
@@ -217,8 +217,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   at the top level or inside a group such as `"population"` -- is an error that names the
   nearest known key (`Did you mean "max_stall_iteration"?`), since a misspelled key left its
   default in force with only a warning among the start-up notes. A program started with
-  `--ignore-unknown-keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
-  ignores the key; `--update-configs` drops stale keys as before.
+  `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
+  ignores the key; `--update_configs` drops stale keys as before.
 - **A settings struct states each key once** (`common/GSettings.hpp`; a breaking change for problem
   authors): a struct's `static auto settings()` returns its entries (`setting(key, &S::member,
   comment)`, `settingPair()` for two members under one group key), and `registerFileSettings()`,
@@ -273,7 +273,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   write to the same files. A variable of the setup document has the type `"double"`, as in the
   parameter document; the old word `"GConstrainedDoubleObject"` is refused with that hint.
 - A generated **configuration reference** lives in `docs/config-reference/`. Programs can
-  materialize/refresh their config files with `--update-configs` (programs without Geneva's
+  materialize/refresh their config files with `--update_configs` (programs without Geneva's
   launcher honor it too: `Gem::Common::finishConfigEmission()` logs the end of the pass and the
   program's `main()` returns after it; a GOptimizer program ends inside `optimize()`).
 - **A run can end after a number of evaluations: `max_evaluations`** (every algorithm's
@@ -359,7 +359,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `algorithmsSource()` says which.
 - **The command line carries what differs from one start of a program to the next** (a breaking
   change): the role (`--client`), the consumer and its connection options, the client limits,
-  `--recordDir`, the modules, the individual, the checkpoint (`--cp_file`), `--update-configs`, the
+  `--record_dir`, the modules, the individual, the checkpoint (`--cp_file`), `--update_configs`, the
   help, and the chain (`-a`). The 40 limit options of the algorithms are removed,
   `--<mnemonic>MaxIterations`, `--<mnemonic>MaxStallIterations`, `--<mnemonic>MaxSeconds` and
   `--<mnemonic>MaxEvaluations` for every mnemonic (`--eaMaxIterations`, ...): the same limits are the
@@ -414,8 +414,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   made on the launcher). The producing function runs on the submitter only; `prepare(role)` runs in
   every process (constant problem data, an exit before anything runs). `run()` returns: `--help`
   gives 0, a malformed command line prints the error and the help text and gives 1. With
-  `--waitForClients N` the submitter waits before producing until its consumer reports N connected
-  clients, and ends with an error after `--clientWaitLimit` seconds (600) with fewer. Removed from
+  `--wait_for_clients N` the submitter waits before producing until its consumer reports N connected
+  clients, and ends with an error after `--client_wait_limit` seconds (600) with fewer. Removed from
   the driver: the constructor `Go2(argc, argv, config_file, options)`, `clientMode()`,
   `clientRun()`, `setClientMode()`,
   `registerConsumer()`, `consumer()`, `setConsumerName()`, `getConsumerName()`, `addModulePath()`,
@@ -524,7 +524,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The MPI consumer works as the websocket consumer does.** Its client waits at the submitter when
   there is no work (the pause of 50 to 200 ms after NO_WORK, and the cost it added to every
   iteration, are gone) and fetches the next item while it evaluates the current one. A client opens when the submitter's consumer has started: the consumer
-  greets every client rank, and `--mpi_firstContactLimit` (seconds, default 0: as long as it runs)
+  greets every client rank, and `--mpi_first_contact_limit` (seconds, default 0: as long as it runs)
   bounds the wait for it. A submitter without a client rank (a program started as one process, with
   or without the launcher) refuses to start, says how the program is started, and ends with a
   non-zero code; it used to wait for ever. A client honours its time and item limits and a close
@@ -535,7 +535,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   work ends (a large item for a rank that has left, say) is waited for up to 2 s
   (`GMPIPEERDRAINGRACE`) and then given up. The consumer answers
   `connectedClients()` (the clients that have asked for work), so the launcher's
-  `--waitForClients` works for MPI. The default depth is 2 for MPI and 1 for websocket. The submitter serves waiting requests oldest
+  `--wait_for_clients` works for MPI. The default depth is 2 for MPI and 1 for websocket. The submitter serves waiting requests oldest
   first and does not ask whether their client is evaluating. While items are pending no request
   waits, and one sent ahead takes an item nobody waits for; but when fewer items become available
   than requests wait (between iterations, or when items are put back), or a new request comes while
@@ -544,7 +544,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   tells its clients that the run has ended, and they end at once; so does a submitter whose side of
   a client fails (a failed MPI poll, a session that cannot be made, the end of its work before a
   close went out): no client is left waiting for a submitter that has gone. The ranks keep signs of
-  life: `--mpi_pingInterval` (seconds, default 15; 0: off) is set on the submitter and named to
+  life: `--mpi_ping_interval` (seconds, default 15; 0: off) is set on the submitter and named to
   every client when it is greeted; each side sends an empty message to the other that often, and a
   rank not heard from for more than twice that long is lost. A lost
   client's items are handed out again and the run finishes with the others; a client whose
@@ -555,16 +555,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Before 1.99, a worker ended after 120 s without word from its master. A message is limited to INT_MAX bytes (about 2 GiB): an item that
   would be longer fails where it is handed out, a result that would be longer comes back flagged;
   the connection, and the run, go on. Options: `--mpi_asyncReq` is removed --
-  `true` is now `--mpi_prefetchDepth 2` (the default), `false` is `--mpi_prefetchDepth 1`;
-  `--mpi_parallelEvaluations` (default 1) says how many of the items held are evaluated at once;
-  `--mpi_nHandlerThreads` is the number of threads the submitter's sessions run on, default 2 (it
+  `true` is now `--mpi_prefetch_depth 2` (the default), `false` is `--mpi_prefetch_depth 1`;
+  `--mpi_parallel_evaluations` (default 1) says how many of the items held are evaluated at once;
+  `--mpi_n_handler_threads` is the number of threads the submitter's sessions run on, default 2 (it
   was one per hardware thread; 0 still means that), and one more thread polls MPI for every client;
   `--mpi_cleanSessInterval` is removed. In `MPIConsumerConfig`, `useAsyncReq`,
   `masterCleanSessIntervalMSec` and `nHandlerThreadsRecommendation()` are replaced by
   `clientPrefetchDepth`, `clientParallelEvaluations` and `clientFirstContactLimit`. `GMPIConsumerWorkerNodeT` is a `GPeerClientT` and must be held by a
   `std::shared_ptr`.
 - **One keep-alive for both ends of a websocket connection, set by the server.**
-  `--beast_pingInterval` (default 15 s) applies to the server and to the client; the server names
+  `--beast_ping_interval` (default 15 s) applies to the server and to the client; the server names
   its value in its first message, and on a client the value holds until its server has named its
   own: after that much silence a ping is sent, and after twice as much without any inbound data the
   connection is closed. The same limit bounds the
@@ -577,7 +577,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   threads that move the bytes. There is no limit on the size of a message. Without the keep-alive
   (an interval of 0) a lost client is not noticed by the transport; only a `reclaim_lease_ms` the
   user sets brings its items back.
-- **The number of threads of the websocket server** is set with `--beast_nListenerThreads`
+- **The number of threads of the websocket server** is set with `--beast_n_listener_threads`
   (default 4; 0 means one per hardware thread), as in 1.11; the server runs its sessions on as
   many threads again.
   Development snapshots of the redesign ignored these options and ran one io thread per hardware
@@ -586,17 +586,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The asio consumer is removed; the websocket consumer takes its place.** A program started
   with `--consumer asio` or with an `asio_*` option is refused like one with any unknown consumer
   or option. Use `--consumer beast` with the same host and port options under their websocket
-  names: `--beast_ip`, `--beast_port`, `--beast_serializationMode`, `--beast_nListenerThreads`
-  and `--beast_prefetchDepth`. Code that built the consumer from `GAsioConsumerConfig` uses
+  names: `--beast_ip`, `--beast_port`, `--beast_serialization_mode`, `--beast_n_listener_threads`
+  and `--beast_prefetch_depth`. Code that built the consumer from `GAsioConsumerConfig` uses
   `GWebsocketConsumerConfig`, whose members are the same but for `maxReconnects`.
   `--asio_maxReconnects` (attempts of one exchange, about 7 s by default) has no counterpart; see
   the next item. The key
   `session_timeout_ms` of the networked timeout configuration (the asio server's limit on one
   exchange) is gone; the websocket keep-alive covers a client that falls silent, and
-  `--update-configs` drops the key from an existing file. The classes `GAsioConsumerT`,
+  `--update_configs` drops the key from an existing file. The classes `GAsioConsumerT`,
   `GAsioConsumerClientT` and `GTcpAcceptingConsumerT`, the constants `GASIO*` and the frame's
   announced peer id (`GCommandContainerT::setPeerId()` / `peerId()`) are gone with it.
-- **The websocket server listens on an address of the user's choice.** `--beast_listenAddress`
+- **The websocket server listens on an address of the user's choice.** `--beast_listen_address`
   (`GWebsocketConsumerConfig::listenAddress`) names the IP address, IPv4 or IPv6, that the server
   listens on: 127.0.0.1 for clients that come through an ssh tunnel, or the address of one
   interface. The default, 0.0.0.0 (every IPv4 interface), is where the server always listened
@@ -606,21 +606,21 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   a trusted network").
 - **A websocket client connects again.** It may be started before its server: a failed attempt
   is followed by another after a pause that grows from 0.25 to 30 s, until
-  `--beast_firstContactLimit` seconds (default 0: no limit) pass without contact (the server's
+  `--beast_first_contact_limit` seconds (default 0: no limit) pass without contact (the server's
   greeting). A client whose connection is lost (reset, closed by the server, or cut
-  by the keep-alive) connects again until `--beast_reconnectLimit` seconds (default 600; 0: no
+  by the keep-alive) connects again until `--beast_reconnect_limit` seconds (default 600; 0: no
   limit) pass since the end of the last connection that had contact; a limit that runs out ends it
   with an error. It sends again, once, the results the server may not have read, evaluates what it
   holds, and delivers the results on the next connection; the server drops a result it already
   has, or one of another server process. This is best effort: a result a client still holds when
   it ends is dropped, and the server hands its item out again.
 - **A websocket client evaluates one item at a time unless told otherwise.** It has two
-  numbers: `--beast_prefetchDepth` n, how many items it holds at once (those evaluated and those
+  numbers: `--beast_prefetch_depth` n, how many items it holds at once (those evaluated and those
   fetched ahead, so that the transfer of the next item overlaps the evaluation of the current
-  one), and `--beast_parallelEvaluations` m (`clientParallelEvaluations`), how many of them it
+  one), and `--beast_parallel_evaluations` m (`clientParallelEvaluations`), how many of them it
   evaluates at the same time -- 1 by default, from 1 to n. A client with a depth above 1 used to
   evaluate as many items side by side as its depth; it now evaluates them one after the other.
-  `--beast_parallelEvaluations` set to the depth gives that back. In `GPeerClientOptions` the
+  `--beast_parallel_evaluations` set to the depth gives that back. In `GPeerClientOptions` the
   member `computeWidth` (0: as many as the depth) is now `parallelEvaluations` (default 1); m
   above n, or 0, is refused when the client is built.
 - **A socket server lives as long as it is referenced.** Dropping the last reference stops and
@@ -675,15 +675,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **An MQTT consumer: `--consumer mqtt`.** Server and clients talk through an MQTT 5 broker
   instead of a port of the server's: `--mqtt_ip` and `--mqtt_port` name the broker (default
   127.0.0.1:1883), `--mqtt_topic` the prefix of the topics (default `gem`; runs that share a
-  broker use different ones). `--mqtt_prefetchDepth`, `--mqtt_parallelEvaluations`,
-  `--mqtt_firstContactLimit`, `--mqtt_reconnectLimit` and `--mqtt_serializationMode` work as
+  broker use different ones). `--mqtt_prefetch_depth`, `--mqtt_parallel_evaluations`,
+  `--mqtt_first_contact_limit`, `--mqtt_reconnect_limit` and `--mqtt_serialization_mode` work as
   their `beast` namesakes. Every connection has an MQTT client of its own at both ends: a lost
   broker connection ends the connection, and its client connects again, as with `beast`; the
   broker's will of a process that died or hangs ends the other end, and its items go back.
-  `--mqtt_pingInterval` (default 15 s) is each end's MQTT keep-alive; a client keeps its own
+  `--mqtt_ping_interval` (default 15 s) is each end's MQTT keep-alive; a client keeps its own
   value (it is fixed when it connects) and says so in its log when its server names another, so
   set it alike on both sides. A client may start long before its server: it waits without a
-  limit by default (`--mqtt_firstContactLimit` 0), joining again after two keep-alive intervals
+  limit by default (`--mqtt_first_contact_limit` 0), joining again after two keep-alive intervals
   without an answer and a pause that grows to 30 s (as `beast`'s does after a failed attempt),
   so it finds a server at most both of them after the server has started, about a minute at the
   defaults. An item travels as one packet of at most 2,000,000
@@ -1039,7 +1039,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The `execMode` enum is gone.** It was the selector of the removed per-algorithm
   broker parallelization model; under the one-consumer model the choice is simply which
   consumer the process registers. The direct-mode examples/benchmark keep their numeric
-  `--parallelizationMode 0|1|2` command-line option (now a plain integer).
+  `--parallelization_mode 0|1|2` command-line option (now a plain integer).
 - **The self-test hooks are gone; test code left the libraries** (source-breaking for any class
   that implemented them). `modify_GUnitTests()`, `specificTestsNoFailureExpected_GUnitTests()`
   and `specificTestsFailuresExpected_GUnitTests()` are no longer members of
@@ -1622,6 +1622,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `registerPluggableOM(m)`, `resetPluggableOM()` (GOptimizer, the algorithms, their factories, `GCollectiveMonitor`, whose reset was `resetPluggbleOM()`) | `registerMonitor(m)`, `resetMonitors()` |
   | `hasOptimizationMonitors()` (GOptimizer, `GCollectiveMonitor`), `hasPluggableOptimizationMonitors()` (the algorithms) | `hasMonitors()` |
   | "plugin": the key `individual_plugin_path`, the headers `geneva/genome/GIndividualPlugin.hpp`, `geneva/oa/GOAPlugin.hpp`, `geneva/GMarshallerPlugin.hpp`, `courtier/GConsumerPlugin.hpp`, the keyword `PLUGIN` of `GENEVA_DECLARE_INDIVIDUAL()`, the glue sources `*Plugin.cpp` | "module": `individual_module_path`, `GIndividualModule.hpp`, `GOAModule.hpp`, `GMarshallerModule.hpp`, `GConsumerModule.hpp`, `MODULE`, `*Module.cpp` |
+  | the long options in camelCase or with hyphens: `--showAll`, `--update-configs`, `--ignore-unknown-keys`, `--waitForClients`, `--clientWaitLimit`, `--recordDir`, `--nWorkerThreads`, `--optimizationAlgorithms`, the consumers' `--beast_serializationMode`, `--beast_listenAddress`, `--beast_nListenerThreads`, `--beast_prefetchDepth`, ... (`mqtt_`, `mpi_` alike; they are keys of the files as well), and the options of the examples, benchmarks and test programs | snake_case: `--show_all`, `--update_configs`, `--ignore_unknown_keys`, `--wait_for_clients`, `--client_wait_limit`, `--record_dir`, `--n_worker_threads`, `--optimization_algorithms`, `--beast_serialization_mode`, `--beast_listen_address`, `--beast_n_listener_threads`, `--beast_prefetch_depth`, ...; an option that is a key has the key's name; the short forms `-a -c -i -m -f -h` stay |
 
 ## 8. Checkpointing
 
@@ -1650,7 +1651,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
   removed: the length of a sub-run is the sub-EA's `max_iteration` alone.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
-  same name; example meta-optimizer with `--tuneProgram`) runs a finished program per
+  same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the
   best fitness its run records (`record_best_fitness`). Its keys in
   `GMetaOptimizerProgramIndividual.json`: `tuning_file` (the tuning description),
@@ -1719,7 +1720,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   sink)` adds a sink to a stream before another part of the program -- or another library --
   declares it, e.g. a plot of courtier's end-of-run report.
 - **One output rule for every file.** A stream writes `<directory>/<stream name>.<extension>`;
-  the directory is `./records`, created when needed, set with `--recordDir` (courtier's launcher)
+  the directory is `./records`, created when needed, set with `--record_dir` (courtier's launcher)
   or `recorder().setDirectory()`. Two open streams of one name are refused, naming both
   declarers -- two monitors of one class in one process need different stream names. An existing
   file is backed up at the first write; a run resumed from a checkpoint appends to the files of

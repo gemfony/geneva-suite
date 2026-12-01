@@ -9,7 +9,7 @@ page is the one description of that exchange.
 
 ```bash
 # in a working directory of your own: write the configuration files with their defaults
-geneva-optimize --individual GExternalEvaluatorIndividual --update-configs
+geneva-optimize --individual GExternalEvaluatorIndividual --update_configs
 # name your program in ./config/GExternalEvaluatorIndividual.json, key "program_name"
 geneva-optimize --individual GExternalEvaluatorIndividual -a ea
 ```

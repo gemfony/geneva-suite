@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
 
     // Specify command line options
     gpb.registerCLParameter<std::uint16_t>(
-        "nProducerThreads,n",
+        "n_producer_threads,n",
         nProducerThreads // the variable to be filled
         ,
         nProducerThreads // the default
@@ -104,7 +104,7 @@ int main(int argc, char **argv) {
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "packageSize,p",
+        "package_size,p",
         packageSize // the variable to be filled
         ,
         packageSize // the default
@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
     );
 
     gpb.registerCLParameter<double>(
-        "lowerBoundary,l",
+        "lower_boundary,l",
         lowerBoundary // the variable to be filled
         ,
         lowerBoundary // the default
@@ -131,7 +131,7 @@ int main(int argc, char **argv) {
     );
 
     gpb.registerCLParameter<double>(
-        "upperBoundary,u",
+        "upper_boundary,u",
         upperBoundary // the variable to be filled
         ,
         upperBoundary // the default

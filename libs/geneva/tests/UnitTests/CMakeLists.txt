@@ -351,7 +351,7 @@ GEM_USER_MISTAKE(MissingAlgorithmSettingsFile none
 GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none
-	"the argument ('x') for option '--waitForClients' is not a whole number" --waitForClients x)
+	"the argument ('x') for option '--wait_for_clients' is not a whole number" --wait_for_clients x)
 GEM_USER_MISTAKE(RemovedLimitOption none
 	"unrecognised option '--eaMaxIterations'" --eaMaxIterations 2)
 SET(_malformed_dir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/MalformedConfigFile)

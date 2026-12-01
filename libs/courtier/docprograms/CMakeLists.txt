@@ -60,7 +60,7 @@ ENDFOREACH ()
 # (linked with exported symbols); the MPI module links courtier's MPI library, which holds the
 # process's MPI environment. Run on every consumer: stc alone; beast and mqtt as a server and two
 # clients, processes of their own (runServerAndClients.sh; mqtt on the tests' broker), the server
-# waiting for both (--waitForClients); mpi under mpirun with three ranks. beast_late_client starts
+# waiting for both (--wait_for_clients); mpi under mpirun with three ranks. beast_late_client starts
 # the second client 3 s after the first: a server that did not wait for it would finish with the
 # first and leave it waiting for a server that is gone.
 ADD_EXECUTABLE ( courtier_grid_minimum grid_minimum.cpp GGridSlice.hpp )
@@ -139,11 +139,11 @@ SET_TESTS_PROPERTIES ( ${_test} PROPERTIES ENVIRONMENT CLIENT_SIGNAL=USR1 TIMEOU
 GEM_TEST_SIZE ( ${_test} M )
 
 # A server that gets SIGUSR1 while it waits for clients that never come ends at once, with 0, and
-# not at --clientWaitLimit (60 s here) with an error; its consumer's end-of-run report is recorded
-# into the directory of --recordDir
+# not at --client_wait_limit (60 s here) with an error; its consumer's end-of-run report is recorded
+# into the directory of --record_dir
 SET ( _test courtier_grid_minimum_beast_stop_at_gate )
 ADD_TEST ( NAME ${_test} COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/runServerAndClients.sh
-	$<TARGET_FILE:courtier_grid_minimum> beast 2 - --recordDir stop_records )
+	$<TARGET_FILE:courtier_grid_minimum> beast 2 - --record_dir stop_records )
 FILE ( MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} )
 SET_TESTS_PROPERTIES ( ${_test} PROPERTIES
 	ENVIRONMENT "SERVER_SIGNAL=USR1;SERVER_REPORT=stop_records/courtier.csv" TIMEOUT 120

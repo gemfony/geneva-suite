@@ -32,7 +32,7 @@
  * @brief Overlays a per-directory config-overrides.json onto materialized configuration files.
  *
  * A build materializes a binary's configuration files from the code's registered defaults (via
- * --update-configs); this tool then applies that directory's intentional non-default values -- the only
+ * --update_configs); this tool then applies that directory's intentional non-default values -- the only
  * value-carrying configuration artifacts the source tree keeps. It is the build-time invocation of
  * Gem::Common::applyConfigOverrides().
  *

@@ -876,7 +876,7 @@ void GMPICascade::requireMpi_(std::string_view where) const {
             Gem::Common::g_error_streamer()
             << "In GMPICascade::" << where << ": Error!" << '\n'
             << "The cascade makes no MPI call while the configuration files are emitted "
-            << "(--update-configs), so " << where << " cannot be used" << '\n'
+            << "(--update_configs), so " << where << " cannot be used" << '\n'
         );
     }
 }

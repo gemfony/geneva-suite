@@ -44,14 +44,14 @@ namespace Gem::Common {
  * A binary's registered parameters and their defaults are the single source of truth for its
  * configuration; the shipped JSON files under `config/` are just a materialized cache of what the
  * code already knows. To materialize them at build/install time, a binary is run with the
- * @c --update-configs command-line switch: it puts GParserBuilder into update-in-place mode (so every
+ * @c --update_configs command-line switch: it puts GParserBuilder into update-in-place mode (so every
  * config it subsequently parses is created-if-absent and rewritten in canonical form), constructs
  * each of its config owners so their parse fires, and ends without optimizing.
  *
  * A driver that owns its program's configs may do this internally (a user such as Geneva's
  * @c GOptimizer, for example). These helpers give every other main() the exact same behaviour
  * behind the exact same switch, so a single build step
- * can drive @c "<binary> --update-configs" over every config-owning target uniformly.
+ * can drive @c "<binary> --update_configs" over every config-owning target uniformly.
  *
  * Usage in a main(), once the libraries it uses are initialized and before the binary's own option
  * parser runs:
@@ -74,7 +74,7 @@ namespace Gem::Common {
  * materialization step drives every config-owning binary -- driver-based or not -- through one
  * uniform invocation.
  */
-inline constexpr std::string_view CONFIG_EMISSION_FLAG = "--update-configs";
+inline constexpr std::string_view CONFIG_EMISSION_FLAG = "--update_configs";
 
 /******************************************************************************/
 /**
@@ -97,7 +97,7 @@ inline constexpr std::string_view CONFIG_REFERENCE_ENV = "GEM_CONFIG_REFERENCE";
  * warned about and ignored. Like CONFIG_EMISSION_FLAG it is found by a scan of the command line
  * (commandLineHasFlag()), because configuration files are read before the options are parsed.
  */
-inline constexpr std::string_view IGNORE_UNKNOWN_KEYS_FLAG = "--ignore-unknown-keys";
+inline constexpr std::string_view IGNORE_UNKNOWN_KEYS_FLAG = "--ignore_unknown_keys";
 
 /******************************************************************************/
 /**

@@ -71,7 +71,7 @@ struct GStdThreadConsumerConfig {
         using config_type = GStdThreadConsumerConfig;
         return std::make_tuple(
             setting(
-                "nWorkerThreads",
+                "n_worker_threads",
                 &config_type::nThreads,
                 "[stc] The number of worker threads (0: the hardware threads of the process)"
             )

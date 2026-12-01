@@ -130,7 +130,7 @@ are structured stubs with explicit TODOs:
 
 * `checks/consumers.py` — run an optimization to completion under each
   consumer via the example simple-optimizer (`-c <name>`): StdThread (`stc`; serial =
-  `stc --nWorkerThreads 1`), websocket (`beast`), MPI (`mpi`, only when MPI
+  `stc --n_worker_threads 1`), websocket (`beast`), MPI (`mpi`, only when MPI
   present). Serial + threaded implemented (run from the example build dir so it
   finds its `config/`); websocket/MPI are STUBS with the intended command lines.
 * `checks/algorithms.py` — EA, SA, Swarm, GD, ParameterScan each run to

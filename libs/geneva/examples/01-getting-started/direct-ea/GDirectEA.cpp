@@ -120,19 +120,19 @@ bool parseCommandLine(
     Gem::Common::GParserBuilder gpb;
 
     gpb.registerCLParameter<std::uint16_t>(
-        "parallelizationMode,p",
+        "parallelization_mode,p",
         parallelizationMode,
         DEFAULTPARALLELIZATIONMODEAP,
         "Whether to run the optimization in serial (0), multi-threaded (1) or networked (2) mode"
     );
 
     gpb.registerCLParameter<bool>(
-        "serverMode,s",
+        "server_mode,s",
         serverMode,
         false // Use client mode, if no server option is specified
         ,
         "Whether to run networked execution in server or client mode. The option only has an "
-        "effect if \"--parallelizationMode=2\". You can either say \"--server=true\" or just "
+        "effect if \"--parallelization_mode=2\". You can either say \"--server=true\" or just "
         "\"--server\".",
         GCL_IMPLICIT_ALLOWED // Permit implicit values, so that we can say --server instead of --server=true
         ,
@@ -144,7 +144,7 @@ bool parseCommandLine(
     gpb.registerCLParameter<unsigned short>("port", port, DEFAULTPORT, "The port on the server");
 
     gpb.registerCLParameter<Gem::Common::serializationMode>(
-        "serializationMode",
+        "serialization_mode",
         serMode,
         DEFAULTSERMODE,
         "Specifies the serialization"
@@ -165,7 +165,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::size_t>(
-        "populationSize",
+        "population_size",
         populationSize,
         DEFAULTPOPULATIONSIZE06,
         "The desired size of the population"
@@ -179,7 +179,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "maxIterations",
+        "max_iterations",
         maxIterations,
         DEFAULTMAXITERATIONS,
         "Maximum number of iterations in the optimization"
@@ -193,14 +193,14 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<long>(
-        "maxMinutes",
+        "max_minutes",
         maxMinutes,
         DEFAULTMAXMINUTES,
         "The maximum number of minutes the optimization of the population should run"
     );
 
     gpb.registerCLParameter<duplicationScheme>(
-        "rScheme",
+        "r_scheme",
         rScheme,
         DEFAULTRSCHEME,
         "The recombination scheme of the evolutionary algorithm"
@@ -249,7 +249,7 @@ int main(int argc, char **argv) {
     GenevaInitializer const gi;
 
     /****************************************************************************/
-    // --update-configs: materialize the configuration files this binary owns, then exit. This
+    // --update_configs: materialize the configuration files this binary owns, then exit. This
     // direct-OA example drives the algorithm programmatically and never reads an OA config; the only
     // config it owns is the GFunctionIndividual factory's, so constructing that factory and drawing
     // one individual (with GParserBuilder in update-in-place mode) creates/rewrites it canonically.

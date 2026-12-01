@@ -145,7 +145,7 @@ public:
  * a bad configuration is refused by every rank with the same text. The communicators the cascade
  * makes get MPI_ERRORS_ARE_FATAL.
  *
- * <b>No MPI.</b> If the program has entered configuration emission (--update-configs,
+ * <b>No MPI.</b> If the program has entered configuration emission (--update_configs,
  * Gem::Common::beginConfigEmission()), the cascade makes no MPI call: it calls the configuration
  * callable (which writes its file), checks the result and has the role SUBMITTER without a group;
  * serve(), lead() and round() throw, release() and the destructor do nothing.

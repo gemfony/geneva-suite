@@ -141,8 +141,8 @@ struct WithOptional {
 
     static auto settings() {
         return std::make_tuple(
-            setting("maxIterations", &WithOptional::max_iterations, "The iterations"),
-            setting("maxSeconds", &WithOptional::max_seconds, "The seconds"),
+            setting("max_iterations", &WithOptional::max_iterations, "The iterations"),
+            setting("max_seconds", &WithOptional::max_seconds, "The seconds"),
             setting("file", &WithOptional::file, "A file")
         );
     }
@@ -366,10 +366,10 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     CHECK_FALSE(none.max_iterations.has_value());
     CHECK_FALSE(none.max_seconds.has_value());
     // -1 is a value like any other of a signed type, no longer "not given"
-    const auto given = parse({"--maxIterations", "0", "--maxSeconds", "30"});
+    const auto given = parse({"--max_iterations", "0", "--max_seconds", "30"});
     CHECK(given.max_iterations == 0U);
     CHECK(given.max_seconds == 30s);
-    CHECK_THROWS_AS(parse({"--maxSeconds", "-1"}), GCommandLineError);
+    CHECK_THROWS_AS(parse({"--max_seconds", "-1"}), GCommandLineError);
     // "Not set" is said by leaving the option out, never by an empty value; the help shows no
     // default for it
     CHECK(parse({"--file", "a.txt"}).file == "a.txt");
@@ -394,7 +394,7 @@ TEST_CASE("A std::optional member is null in a file when it is not set", "[commo
     const auto doc = parseJsonFile(path);
     CHECK(doc.at("file").at("value").is_null());
     CHECK(doc.at("file").at("default").is_null());
-    CHECK(doc.at("maxSeconds").at("value").is_null());
+    CHECK(doc.at("max_seconds").at("value").is_null());
 
     std::filesystem::remove(path);
     writeSettings(path, WithOptional{.max_iterations = 7, .file = "a.txt"});
@@ -409,7 +409,7 @@ TEST_CASE("A std::optional member is null in a file when it is not set", "[commo
         readSettings<WithOptional>(path),
         ContainsSubstring("\"file\" is the empty string") && ContainsSubstring("null")
     );
-    writeText(path, R"({ "file": { "value": null }, "maxIterations": { "value": 3 } })");
+    writeText(path, R"({ "file": { "value": null }, "max_iterations": { "value": 3 } })");
     const auto partly = readSettings<WithOptional>(path);
     CHECK_FALSE(partly.file.has_value());
     CHECK(partly.max_iterations == 3U);
@@ -771,11 +771,11 @@ TEST_CASE("A described struct serializes each member under its key", "[common][s
 TEST_CASE("A run-time description with a value that may be not set", "[common][settings]") {
     // The command line takes it when it is given; the file has its entry (null when not set)
     GSettingsListT<WithOptional> list;
-    list.add(setting("maxIterations", &WithOptional::max_iterations, "The iterations"));
+    list.add(setting("max_iterations", &WithOptional::max_iterations, "The iterations"));
     GParserBuilder gpb;
     WithOptional bound;
     registerCLSettings(gpb, bound, list, "ea");
-    Argv argv({"--eamaxIterations", "4"});
+    Argv argv({"--eamax_iterations", "4"});
     (void)gpb.parseCommandLine(argv.argc(), argv.argv());
     CHECK(bound.max_iterations == 4U);
     GParserBuilder file;

@@ -95,38 +95,38 @@ struct MPIConsumerConfig {
         using config_type = MPIConsumerConfig;
         return std::make_tuple(
             setting(
-                "mpi_nHandlerThreads",
+                "mpi_n_handler_threads",
                 &config_type::nHandlerThreads,
                 "[mpi] The number of threads the submitter's sessions run on (0 == as many as the "
                 "hardware threads assigned to the process); one more thread polls for every client"
             ),
             setting(
-                "mpi_prefetchDepth",
+                "mpi_prefetch_depth",
                 &config_type::clientPrefetchDepth,
                 "[mpi] n: how many work items a client holds at once -- the one(s) being "
                 "evaluated and the next one, fetched while the current one is evaluated (1: "
                 "none is fetched ahead; how many it evaluates at once: "
-                "--mpi_parallelEvaluations). 2 by default, unlike --beast_prefetchDepth. "
+                "--mpi_parallel_evaluations). 2 by default, unlike --beast_prefetch_depth. "
                 "Waiting requests are served oldest first, whether their client evaluates or "
                 "not: when fewer items become available than requests wait (between "
                 "iterations, say), one sent while evaluating may get an item before a newer "
                 "one of an idle client"
             ),
             setting(
-                "mpi_serializationMode",
+                "mpi_serialization_mode",
                 &config_type::serializationMode,
                 "[mpi] The serialization of the items"
             )
                 .hidden(),
             setting(
-                "mpi_parallelEvaluations",
+                "mpi_parallel_evaluations",
                 &config_type::clientParallelEvaluations,
-                "[mpi] m: how many of the items a client holds (--mpi_prefetchDepth) it "
+                "[mpi] m: how many of the items a client holds (--mpi_prefetch_depth) it "
                 "evaluates at the same time; from 1 to the prefetch depth"
             )
                 .hidden(),
             setting(
-                "mpi_pingInterval",
+                "mpi_ping_interval",
                 &config_type::pingInterval,
                 "[mpi] Keep-alive of the submitter: every rank is sent a sign of life this "
                 "often (in seconds); a rank not heard from for more than twice that time is "
@@ -135,7 +135,7 @@ struct MPIConsumerConfig {
             )
                 .hidden(),
             setting(
-                "mpi_firstContactLimit",
+                "mpi_first_contact_limit",
                 &config_type::clientFirstContactLimit,
                 "[mpi] Seconds a client waits for the submitter's greeting before it gives up "
                 "(0 == for as long as it runs)"

@@ -57,7 +57,7 @@ ADD_CUSTOM_COMMAND(TARGET GMultiCriterionParabolaIndividual POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E rm -rf ${_mc_cfg_dir}
 	COMMAND ${CMAKE_COMMAND} -E make_directory ${_mc_cfg_dir}
 	COMMAND ${CMAKE_COMMAND}
-		"-DRQ_CMD=$<TARGET_FILE:geneva-optimize>|--individual|$<TARGET_FILE:GMultiCriterionParabolaIndividual>|--update-configs"
+		"-DRQ_CMD=$<TARGET_FILE:geneva-optimize>|--individual|$<TARGET_FILE:GMultiCriterionParabolaIndividual>|--update_configs"
 		"-DRQ_WD=${CMAKE_CURRENT_BINARY_DIR}"
 		"-DRQ_LOG=${CMAKE_CURRENT_BINARY_DIR}/config-materialization.log"
 		"-DRQ_DESC=Config materialization for GMultiCriterionParabolaIndividual"

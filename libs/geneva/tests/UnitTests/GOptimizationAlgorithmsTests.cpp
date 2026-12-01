@@ -4495,7 +4495,7 @@ TEST_CASE(
         );
         CHECK_THROWS_WITH(
             GParsedDescription({"unit-test", "-a", ""}),
-            ContainsSubstring("--optimizationAlgorithms was given an empty value")
+            ContainsSubstring("--optimization_algorithms was given an empty value")
         );
     }
 

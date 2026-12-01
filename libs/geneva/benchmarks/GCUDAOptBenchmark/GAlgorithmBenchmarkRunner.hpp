@@ -197,7 +197,7 @@ public:
      * Touches the individual configuration and each configured algorithm's configuration exactly as
      * run() would (via GFunctionIndividual::readConfig and makeAlgorithm), so that with GParserBuilder
      * in update-in-place mode they are created-if-absent and rewritten in canonical form. Used by the
-     * --update-configs path; no consumer / device is required.
+     * --update_configs path; no consumer / device is required.
      */
     void emitConfigs();
 

@@ -107,7 +107,7 @@ int main(int argc, char **argv) {
         return launcher.run(geneva, {});
     }
     if(Gem::Common::configEmissionRequested(argc, argv)) {
-        // --update-configs: the cascade makes no MPI call, its callable writes its file
+        // --update_configs: the cascade makes no MPI call, its callable writes its file
         Gem::Common::beginConfigEmission();
     }
 
@@ -150,7 +150,7 @@ int main(int argc, char **argv) {
     const int rc = launcher.run(
         geneva,
         {.prepare = [&cascade](processRole role) -> std::optional<int> {
-             // The consumer's role must be the cascade's (none under --update-configs, which
+             // The consumer's role must be the cascade's (none under --update_configs, which
              // runs without MPI)
              if(not Gem::Common::GParserBuilder::updateInPlace()) {
                  cascade.requireRole(role);

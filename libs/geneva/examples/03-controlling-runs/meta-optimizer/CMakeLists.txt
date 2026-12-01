@@ -104,7 +104,7 @@ FOREACH ( _mode IN ITEMS limit USR1 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME}Restart-${_mode} S )
 ENDFOREACH ()
 
-# The same in the process mode (--tuneProgram): every sub-optimization is a run of example
+# The same in the process mode (--tune_program): every sub-optimization is a run of example
 # simple-optimizer with generated configuration files, a few iterations each (the budget grows
 # from 2 to at most 10), one run at a time. The tuning description names the program and its
 # materialized configuration in the build tree, so it is generated here.
@@ -127,7 +127,7 @@ FOREACH ( _mode IN ITEMS limit USR1 )
 	ADD_TEST ( NAME ${EXECUTABLENAME}ProgramRestart-${_mode}
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh ${_mode} 3 +ea json
 			config/GEvolutionaryAlgorithm.json checkpoints ${PROGRAM_MODE_CONFIG}
-			-- $<TARGET_FILE:${EXECUTABLENAME}> --tuneProgram
+			-- $<TARGET_FILE:${EXECUTABLENAME}> --tune_program
 		WORKING_DIRECTORY ${META_RESTART_WORKDIR} )
 	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ProgramRestart-${_mode} PROPERTIES
 		LABELS "geneva;example" TIMEOUT 150 )
@@ -149,7 +149,7 @@ FILE ( GENERATE OUTPUT ${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json CONTEN
 " )
 FILE ( WRITE ${FIRST_STOP_DIR}/config/GEvolutionaryAlgorithm.json "{ \"population\": { \"size\": { \"value\": 8 }, \"n_parents\": { \"value\": 2 } }, \"cp_interval\": { \"value\": 1 } }\n" )
 ADD_TEST ( NAME ${EXECUTABLENAME}ProgramStopInFirstIteration
-	COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cp -r config \"$d\"/ && cd \"$d\" && timeout -k 10 60 \"$1\" --tuneProgram > run.log 2>&1 && grep -q 'stopped before anything was evaluated' run.log && test ! -e checkpoints && cd .. && rm -r \"$d\""
+	COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cp -r config \"$d\"/ && cd \"$d\" && timeout -k 10 60 \"$1\" --tune_program > run.log 2>&1 && grep -q 'stopped before anything was evaluated' run.log && test ! -e checkpoints && cd .. && rm -r \"$d\""
 		sh $<TARGET_FILE:${EXECUTABLENAME}>
 	WORKING_DIRECTORY ${FIRST_STOP_DIR} )
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ProgramStopInFirstIteration PROPERTIES

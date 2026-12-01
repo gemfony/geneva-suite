@@ -67,7 +67,7 @@
 #include "common/GScopeExit.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GStopwatch.hpp"       // GStopwatch, the wait for clients
-#include "common/record/GRecorder.hpp" // --recordDir, closeAll() at the end of run()
+#include "common/record/GRecorder.hpp" // --record_dir, closeAll() at the end of run()
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
@@ -90,7 +90,7 @@ namespace Gem::Courtier {
  */
 void claimItemType(const std::type_info &item_type);
 
-/// How long the submitter waits at most for the clients of --waitForClients (--clientWaitLimit)
+/// How long the submitter waits at most for the clients of --wait_for_clients (--client_wait_limit)
 inline constexpr std::size_t GDEFAULTCLIENTWAITLIMIT = 600;
 /// How often the submitter asks its consumer how many clients are connected, while it waits
 inline constexpr std::chrono::milliseconds GCLIENTGATEPOLL{100};
@@ -282,8 +282,8 @@ public:
  * every process: a producer that asks for it ends its work cleanly (a user such as Geneva's
  * algorithms after the current iteration); a client or MPI worker goes on serving. Then it goes
  * through these steps, in every process:
- *  1. --update-configs: configuration emission is begun, the consumer is the default one, the
- *     process is the submitter (no role is asked for); --ignore-unknown-keys: a key of a
+ *  1. --update_configs: configuration emission is begun, the consumer is the default one, the
+ *     process is the submitter (no role is asked for); --ignore_unknown_keys: a key of a
  *     configuration file that no parameter reads is warned about and ignored instead of ending
  *     the program (Gem::Common::GParserBuilder::setUnknownKeyIsError());
  *  2. the configuration file (keys "consumer", "module_paths", the description's);
@@ -292,29 +292,29 @@ public:
  *     consumer handler and the description's handlers; then, if none of them provides the chosen
  *     consumer, its module from setConsumerModules() or the description's location;
  *  4. the full parse: the launcher's, the consumers', the description's and the program's
- *     options; --help and --showAll print the help text and make run() return 0, a malformed
+ *     options; --help and --show_all print the help text and make run() return 0, a malformed
  *     command line prints the error and the help text and makes it return 1;
- *  5. the consumer is checked (known, nothing missing, --client and --waitForClients only for
+ *  5. the consumer is checked (known, nothing missing, --client and --wait_for_clients only for
  *     a consumer with clients) and the role of the process is asked for;
  *  6. the description is configured; 7. prepare(role), which may end the program;
  *  8. a bystander returns 0; a client builds its client and runs it; the submitter builds the
  *     consumer (or the program's, setConsumer(make)), registers it as the process consumer,
- *     waits for the clients of --waitForClients (the client gate), calls produce() and releases
+ *     waits for the clients of --wait_for_clients (the client gate), calls produce() and releases
  *     the consumer again -- also if produce() or the gate throws; at its release a consumer that
  *     counts something records its end-of-run report (GBaseConsumerT::recordEndOfRun(), the
  *     stream "courtier"; a local consumer has none).
  *
  * However run() ends -- normally, by an exception or after a stop request -- it closes the streams
  * of the recorder (Gem::Common::Record::GRecorder::closeAll()), so their files are complete;
- * --recordDir sets the directory they are written to (default ./records).
+ * --record_dir sets the directory they are written to (default ./records).
  *
- * The client gate: with --waitForClients N the submitter asks its consumer every
+ * The client gate: with --wait_for_clients N the submitter asks its consumer every
  * GCLIENTGATEPOLL how many clients are connected (GBaseConsumerT::connectedClients()) until it
- * reports N, and throws if fewer have connected within --clientWaitLimit seconds; a consumer that
+ * reports N, and throws if fewer have connected within --client_wait_limit seconds; a consumer that
  * cannot tell (std::nullopt) is not waited for, and the output says so. A connected client asks
  * for work at once and waits until the first batch is submitted, so no item is processed before
  * every client is there -- the condition of a measurement, and of a run whose clients must all
- * take part. Not under --update-configs. A stop request (installStopHandlers()) ends the wait:
+ * take part. Not under --update_configs. A stop request (installStopHandlers()) ends the wait:
  * the submitter then produces nothing and run() returns 0.
  *
  * A choice made in main() (setConsumer(), setClientMode(), setMaxClientTime()) loses against an
@@ -416,7 +416,7 @@ public:
     }
 
     /**
-     * @brief Whether the command line asks for the help text (--help, -h or --showAll), which run()
+     * @brief Whether the command line asks for the help text (--help, -h or --show_all), which run()
      * prints before anything else happens; a scan without side effects, for a program that would
      * otherwise start something first (an MPI cascade)
      * @return Whether one of the three options is given
@@ -424,7 +424,7 @@ public:
     [[nodiscard]] bool helpRequested() const {
         for(int i = 1; i < argc_; ++i) {
             const std::string_view arg(argv_[i]);
-            if(arg == "--help" or arg == "-h" or arg == "--showAll") {
+            if(arg == "--help" or arg == "-h" or arg == "--show_all") {
                 return true;
             }
         }
@@ -458,7 +458,7 @@ private:
     );
     /** @brief The client gate (see the class comment) @param consumer The process consumer
      *  @return false if a stop was requested while it waited
-     *  @throws gem_exception if fewer than --waitForClients clients connect within the limit */
+     *  @throws gem_exception if fewer than --wait_for_clients clients connect within the limit */
     [[nodiscard]] bool waitForClients_(const GBaseConsumerT<processable_type> &consumer) const;
     /** @brief The available consumers, for the help text and the refusals @param description The
      *  producer @return "a, b, c" */
@@ -484,18 +484,18 @@ private:
 
     // What run() found
     Gem::Common::GParserBuilder gpb_;       ///< The one parser of the command line and the file
-    bool refresh_ = false;                  ///< --update-configs
+    bool refresh_ = false;                  ///< --update_configs
     std::string file_consumer_;             ///< The key "consumer" of the configuration file
     std::vector<std::string> file_modules_; ///< The key "module_paths"
     std::string cl_consumer_;               ///< --consumer
     std::vector<std::string> cl_modules_;   ///< --module
     bool cl_client_ = false;                ///< --client
-    bool cl_update_configs_ = false;      ///< --update-configs (read by configEmissionRequested())
-    bool cl_ignore_unknown_keys_ = false; ///< --ignore-unknown-keys (read by commandLineHasFlag())
+    bool cl_update_configs_ = false;      ///< --update_configs (read by configEmissionRequested())
+    bool cl_ignore_unknown_keys_ = false; ///< --ignore_unknown_keys (read by commandLineHasFlag())
     std::string cl_max_client_duration_;  ///< --max_client_duration
-    std::size_t cl_wait_for_clients_ = 0; ///< --waitForClients
-    std::size_t cl_client_wait_limit_ = GDEFAULTCLIENTWAITLIMIT; ///< --clientWaitLimit
-    std::string cl_record_dir_;                                  ///< --recordDir
+    std::size_t cl_wait_for_clients_ = 0; ///< --wait_for_clients
+    std::size_t cl_client_wait_limit_ = GDEFAULTCLIENTWAITLIMIT; ///< --client_wait_limit
+    std::string cl_record_dir_;                                  ///< --record_dir
     std::string mnemonic_;                                       ///< The chosen consumer
     processRole role_ = processRole::SUBMITTER;                  ///< The role of this process
 };
@@ -545,7 +545,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
         R"(The maximum run time of a client, as "hh:mm:ss"; "00:00:00": no limit)"
     );
     gpb_.registerCLParameter<std::size_t>(
-        "waitForClients",
+        "wait_for_clients",
         cl_wait_for_clients_,
         static_cast<std::size_t>(0),
         "The submitter waits, before it produces anything, until its consumer reports this many "
@@ -556,14 +556,14 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
         "has is not waited for; the output says so. Refused for a consumer without clients"
     );
     gpb_.registerCLParameter<std::size_t>(
-        "clientWaitLimit",
+        "client_wait_limit",
         cl_client_wait_limit_,
         GDEFAULTCLIENTWAITLIMIT,
-        "Seconds the submitter waits for the clients of --waitForClients; the program ends with "
+        "Seconds the submitter waits for the clients of --wait_for_clients; the program ends with "
         "an error if fewer have connected by then"
     );
     gpb_.registerCLParameter<std::string>(
-        "recordDir",
+        "record_dir",
         cl_record_dir_,
         Gem::Common::Record::recorder().directory().string(),
         "The directory into which the streams of the recorder write their files "
@@ -590,7 +590,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
         std::cerr << e.what() << '\n' << e.usage() << '\n';
         return EXIT_FAILURE;
     }
-    if(gpb_.givenExplicitly("recordDir")) {
+    if(gpb_.givenExplicitly("record_dir")) {
         Gem::Common::Record::recorder().setDirectory(cl_record_dir_);
     }
 
@@ -609,7 +609,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
     if(cl_wait_for_clients_ > 0 && not refresh_ && not role_at_runtime &&
        not provider->needsClient()) {
         throw refusal_(
-            "--waitForClients was given, but the consumer \"" + mnemonic_ + "\" has no clients."
+            "--wait_for_clients was given, but the consumer \"" + mnemonic_ + "\" has no clients."
         );
     }
     const std::any chosen_config =
@@ -669,7 +669,7 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
         "this list."
     );
     description.addConfiguration(gpb_);
-    // --help and --showAll write no file into the run directory: without the file, the defaults
+    // --help and --show_all write no file into the run directory: without the file, the defaults
     // are applied, which are the values a new file would hold
     if(helpRequested() and not gpb_.configFileExists(config_file_)) {
         gpb_.loadFromDocument(boost::json::object{}, config_file_);
@@ -785,7 +785,7 @@ int GLauncherT<processable_type>::runSubmitter_(
     const ConsumerSpec &spec,
     Program &program
 ) {
-    if(refresh_) { // the files of the consumers, which are not built under --update-configs
+    if(refresh_) { // the files of the consumers, which are not built under --update_configs
         (void)Gem::Common::readSettings<GNetworkedTimeoutConfig>(
             "./config/GNetworkedConsumer.json"
         );
@@ -804,7 +804,7 @@ int GLauncherT<processable_type>::runSubmitter_(
     auto &registry = GConsumerRegistryT<processable_type>::instance();
     registry.setConsumer(consumer);
     // Released also if produce() throws, and only if the program did not replace it
-    // and then records the consumer's end-of-run report (not under --update-configs, which runs
+    // and then records the consumer's end-of-run report (not under --update_configs, which runs
     // nothing of its own)
     class Release {
     public:
@@ -889,7 +889,7 @@ bool GLauncherT<processable_type>::waitForClients_(
             throw refusal_(
                 "only " + std::to_string(*connected) + " of " + std::to_string(wanted) +
                 " clients connected within the limit of " + std::to_string(cl_client_wait_limit_) +
-                " s (--clientWaitLimit)"
+                " s (--client_wait_limit)"
             );
         }
         std::this_thread::sleep_for(GCLIENTGATEPOLL);

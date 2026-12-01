@@ -180,7 +180,7 @@ public:
         entry.implicit_ = std::move(value);
         return entry;
     }
-    /** @brief The same entry, listed only under --showAll, not under --help @return The entry */
+    /** @brief The same entry, listed only under --show_all, not under --help @return The entry */
     [[nodiscard]] GSettingT hidden() const {
         GSettingT entry = *this;
         entry.hidden_ = true;

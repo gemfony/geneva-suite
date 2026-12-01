@@ -154,7 +154,7 @@ SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOU
 GEM_TEST_SIZE(GCUDAWorker_CPU L)
 
 # The Mona Lisa meta-optimization (README, "Meta-optimization"): the configuration directory of the
-# meta program (GMetaOptimizer --tuneProgram, example meta-optimizer), meta-optimization/config. Its
+# meta program (GMetaOptimizer --tune_program, example meta-optimizer), meta-optimization/config. Its
 # tuning description names this program, its module, its materialized configuration, the kernel and
 # the target image by absolute path, so it is written from its template twice: here for the build
 # tree, and at installation for the installed example (the prefix of "cmake --install --prefix" and

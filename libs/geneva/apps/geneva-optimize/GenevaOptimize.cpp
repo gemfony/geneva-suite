@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
         argc,
         argv,
         {.produce = [](GOptimizer &go, const GOptimizationDescription &) -> int {
-            // Under --update-configs the program needs no problem: optimize() writes the files of
+            // Under --update_configs the program needs no problem: optimize() writes the files of
             // the program and ends it
             if(not go.getContentCreator() and not Gem::Common::GParserBuilder::updateInPlace()) {
                 std::cerr << "No optimization problem is available. Name one with --individual "

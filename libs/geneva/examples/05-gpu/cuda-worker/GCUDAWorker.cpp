@@ -258,7 +258,7 @@ int runParityCheck(
 
 } // anonymous namespace
 
-// NOLINTNEXTLINE(readability-function-size) -- example cuda-worker's main(): the program's linear setup script (config parsing, --update-configs, target-image load, client mode, parity-check dispatch, monitor + adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
+// NOLINTNEXTLINE(readability-function-size) -- example cuda-worker's main(): the program's linear setup script (config parsing, --update_configs, target-image load, client mode, parity-check dispatch, monitor + adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
 int main(int argc, char **argv) {
     // ---- example-specific settings, read from a Geneva config file ----------------------------
     // Ordinary config-file parameters parsed through the standard GParserBuilder (which also writes the file
@@ -335,7 +335,7 @@ int main(int argc, char **argv) {
              return std::nullopt;
          },
          .produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
-             // ---- --update-configs: materialize the configs this example owns, then end -------
+             // ---- --update_configs: materialize the configs this example owns, then end -------
              // The launcher runs a config refresh on the local thread-pool consumer, so the GPU
              // consumer is not built and its config would be missed; materialize it directly here
              // (the constructor only loads the config file; the backend/kernel are acquired lazily
@@ -377,7 +377,7 @@ int main(int argc, char **argv) {
 
              // ---- run the optimization with the algorithm chosen by mnemonic --------------------------
              // Default is "ea"; override on the command line to compare against the from-scratch sep-CMA strategy,
-             // e.g.  --optimizationAlgorithms "sepcma".
+             // e.g.  --optimization_algorithms "sepcma".
              go.registerDefaultAlgorithm("ea");
 
              // Perform the optimization. The per-iteration picture (the useful output) is written by GImagePOM. The

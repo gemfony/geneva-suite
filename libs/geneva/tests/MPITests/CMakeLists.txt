@@ -91,7 +91,7 @@ IF ( GEM_BUILD_EXAMPLES )
 		IF ( _case STREQUAL "Help" )
 			SET ( _args --consumer mpi --help )
 		ELSE ()
-			SET ( _args --update-configs --consumer mpi )
+			SET ( _args --update_configs --consumer mpi )
 		ENDIF ()
 		GEM_ADD_MPI_TEST ( NAME GMPINoMpiOn${_case} TIMEOUT 60
 			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS}

@@ -52,8 +52,8 @@ using namespace Gem::Geneva;
 
 /** The program's own options */
 struct ProgramOptions {
-    std::optional<std::string> monitorTimings; ///< --monitorTimings
-    bool usePostProcessor = false;             ///< --usePostProcessor
+    std::optional<std::string> monitorTimings; ///< --monitor_timings
+    bool usePostProcessor = false;             ///< --use_post_processor
 };
 
 /**
@@ -67,9 +67,9 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     const auto &[monitorTimings, usePostProcessor] = options;
 
     //---------------------------------------------------------------------------
-    // --update-configs: the post-optimizer's configuration (GPostEvolutionaryAlgorithm.json) is a standard
+    // --update_configs: the post-optimizer's configuration (GPostEvolutionaryAlgorithm.json) is a standard
     // evolutionary-algorithm config read by GEvolutionaryAlgorithmPostOptimizer. It is not part of
-    // GOptimizer's owned config set and is built only when --usePostProcessor is given, so a config
+    // GOptimizer's owned config set and is built only when --use_post_processor is given, so a config
     // refresh would miss it. Materialize it here from its factory defaults; GOptimizer refreshes
     // the rest and exits when optimize() runs below.
     if(Gem::Common::GParserBuilder::updateInPlace()) {
@@ -111,7 +111,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
 
     if(monitorTimings) {
         // The times go into the stream named by the option (a CSV file and a plot in the record
-        // directory, --recordDir)
+        // directory, --record_dir)
         auto const processingTimesLogger_ptr = std::make_shared<GProcessingTimesLogger>(
             100, // nBins in x-direction
             100  // nBins in y-direction
@@ -155,14 +155,14 @@ int main(int argc, char **argv) {
     ProgramOptions options;
     auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter(
-            "monitorTimings",
+            "monitor_timings",
             options.monitorTimings,
             "Records the times of all processing steps into the stream of this name (files "
             "<name>.csv and <name>.C in the record directory)",
             std::string("processing_times")
         );
         gpb.registerCLParameter<bool>(
-            "usePostProcessor",
+            "use_post_processor",
             options.usePostProcessor,
             false,
             "Whether or not to post-process individuals (using evolutionary algorithms in this "

@@ -122,7 +122,7 @@ bool parseCommandLine(
     Gem::Common::GParserBuilder gpb;
 
     gpb.registerCLParameter<consumerType>(
-        "consumerType",
+        "consumer_type",
         cType,
         DEFAULTCONSUMERTYPE,
         "The type of consumer to use"
@@ -144,63 +144,63 @@ bool parseCommandLine(
     gpb.registerCLParameter<unsigned short>("port", port, DEFAULTPORT, "The port on the server");
 
     gpb.registerCLParameter<Gem::Common::serializationMode>(
-        "serializationMode",
+        "serialization_mode",
         serMode,
         DEFAULTSERMODE,
         "Specifies the serialization"
     );
 
     gpb.registerCLParameter<std::size_t>(
-        "nNeighborhoods",
+        "n_neighborhoods",
         nNeighborhoods,
         DEFAULTNNEIGHBORHOODSAP,
         "The number of neighborhoods in the population"
     );
 
     gpb.registerCLParameter<std::size_t>(
-        "nNeighborhoodMembers",
+        "n_neighborhood_members",
         nNeighborhoodMembers,
         DEFAULTNNEIGHBORHOODMEMBERSAP,
         "The default number of members in each neighborhood"
     );
 
     gpb.registerCLParameter<double>(
-        "cPersonal",
+        "c_personal",
         cPersonal,
         DEFAULTCPERSONALAP,
         "A constant to be multiplied with the personal direction vector"
     );
 
     gpb.registerCLParameter<double>(
-        "cNeighborhood",
+        "c_neighborhood",
         cNeighborhood,
         DEFAULTCNEIGHBORHOODAP,
         "A constant to be multiplied with the neighborhood direction vector"
     );
 
     gpb.registerCLParameter<double>(
-        "cGlobal",
+        "c_global",
         cGlobal,
         DEFAULTCGLOBALAP,
         "A constant to be multiplied with the global direction vector"
     );
 
     gpb.registerCLParameter<double>(
-        "cVelocity",
+        "c_velocity",
         cVelocity,
         DEFAULTCVELOCITYAP,
         "A constant to be multiplied with the old velocity vector"
     );
 
     gpb.registerCLParameter<updateRule>(
-        "updateRule",
+        "update_rule",
         ur,
         DEFAULTUPDATERULE,
         "The update rule of the swarm"
     );
 
     gpb.registerCLParameter<bool>(
-        "allRandomInit",
+        "all_random_init",
         allRandomInit,
         DEFAULTALLRANDOMINIT,
         "If set, all individuals will be initialized randomly. If 0, all individuals in one "
@@ -225,7 +225,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "maxIterations",
+        "max_iterations",
         maxIterations,
         DEFAULTMAXITERATIONS,
         "Maximum number of iterations in the optimization"
@@ -239,7 +239,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<long>(
-        "maxMinutes",
+        "max_minutes",
         maxMinutes,
         DEFAULTMAXMINUTES,
         "The maximum number of minutes the optimization of the population should run"
@@ -285,7 +285,7 @@ int main(int argc, char **argv) {
     GenevaInitializer const gi;
 
     /****************************************************************************/
-    // --update-configs: materialize the configuration files this binary owns, then exit. This
+    // --update_configs: materialize the configuration files this binary owns, then exit. This
     // direct-OA example drives the algorithm programmatically and never reads an OA config; the only
     // config it owns is the GFunctionIndividual factory's, so constructing that factory and drawing
     // one individual (with GParserBuilder in update-in-place mode) creates/rewrites it canonically.

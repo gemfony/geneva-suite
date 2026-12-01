@@ -80,7 +80,7 @@ Meta-optimization
 meta-optimization/ holds a meta-optimization of this example's settings: which mutation rates, step
 widths and numbers of parents improve the picture fastest. It searches for fast improvement, not for
 the final picture; the settings it finds are to become the example's defaults. It uses the process
-mode of the meta-optimizer (example meta-optimizer, `GMetaOptimizer --tuneProgram`): every candidate
+mode of the meta-optimizer (example meta-optimizer, `GMetaOptimizer --tune_program`): every candidate
 setting is scored by runs of GCUDAWorker on the GPU with configuration files generated for it, the
 mean of the best fitness of its runs.
 
@@ -112,7 +112,7 @@ Start it in a directory of its own (the runs take place in its meta-runs/ and ar
 
   mkdir monalisa-meta && cd monalisa-meta
   cp -r <the example's directory>/meta-optimization/config .
-  <GMetaOptimizer> --tuneProgram
+  <GMetaOptimizer> --tune_program
 
 where <GMetaOptimizer> is libs/geneva/examples/03-controlling-runs/meta-optimizer/GMetaOptimizer in the
 build tree, examples/GMetaOptimizer/GMetaOptimizer in an installation. Nothing else should use the GPU
@@ -132,7 +132,7 @@ of the best candidates (GMetaOptimizationMonitor); records/meta_optimization.C d
 a meta-run that ended (by its time limit, or by a stop request such as SIGUSR1, which drops the
 meta-iteration it interrupted), start it again in the same directory with the newest checkpoint:
 
-  <GMetaOptimizer> --tuneProgram --cp_file checkpoints/<the newest file>
+  <GMetaOptimizer> --tune_program --cp_file checkpoints/<the newest file>
 
 Configuration files (config/)
 -----------------------------
