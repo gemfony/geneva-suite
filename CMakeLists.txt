@@ -768,10 +768,7 @@ WRITE_BASIC_PACKAGE_VERSION_FILE(
 	COMPATIBILITY SameMinorVersion
 )
 
-INSTALL(
-	FILES
-	${CMAKE_CURRENT_BINARY_DIR}/GenevaConfig.cmake
-	${CMAKE_CURRENT_BINARY_DIR}/GenevaConfigVersion.cmake
+SET(GEM_INSTALLED_CMAKE_MODULES
 	# The individual-packaging helpers, so an out-of-tree consumer's find_package(Geneva) exposes
 	# GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_INDIVIDUAL (GenevaConfig.cmake includes this file).
 	${PROJECT_SOURCE_DIR}/CMakeModules/GenevaIndividualModule.cmake
@@ -784,6 +781,12 @@ INSTALL(
 	# that takes the commit of a tree for it, which must sit next to it.
 	${PROJECT_SOURCE_DIR}/CMakeModules/GemProgramStamp.cmake
 	${PROJECT_SOURCE_DIR}/CMakeModules/GemCommit.cmake
+)
+INSTALL(
+	FILES
+	${CMAKE_CURRENT_BINARY_DIR}/GenevaConfig.cmake
+	${CMAKE_CURRENT_BINARY_DIR}/GenevaConfigVersion.cmake
+	${GEM_INSTALLED_CMAKE_MODULES}
 	DESTINATION ${GEM_INSTALL_CMAKEDIR}
 )
 
@@ -1017,6 +1020,52 @@ IF (GEM_BUILD_TESTS)
 		GEM_TEST_SIZE(DoxygenWarningsOnlyAllowed M)
 	ELSE ()
 		MESSAGE(STATUS "DoxygenWarningsOnlyAllowed not registered: Doxygen not found")
+	ENDIF ()
+
+	# The public surface a user's program and files name (docs/api-surface/, CMakeModules/ApiSurface.py
+	# says what each list holds) is read from this build and compared with the tracked lists, so that
+	# no renamed, removed or added name reaches a user unseen. "make api-surface" rewrites the lists
+	# (into the source tree, like config-reference: an opt-in target). A Python 3 interpreter is an
+	# external dependency of the test, as for ReleaseHarnessUnitTests.
+	FIND_PACKAGE(Python3 COMPONENTS Interpreter QUIET)
+	IF (Python3_Interpreter_FOUND AND TARGET GSimpleOptimizer)
+		SET(_api_accept "cmake --build ${CMAKE_BINARY_DIR} --target api-surface")
+		SET(_api_surface ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/ApiSurface.py
+			--dest ${PROJECT_SOURCE_DIR}/docs/api-surface --accept ${_api_accept})
+		STRING(REPLACE ";" "," _api_modules "${GEM_INSTALLED_CMAKE_MODULES}")
+		SET(_api_programs --optimizer $<TARGET_FILE:geneva-optimize>
+			--config-generator $<TARGET_FILE:GSimpleOptimizer> --cmake-modules ${_api_modules})
+		ADD_TEST(NAME ApiSurfaceUnchanged COMMAND ${_api_surface} ${_api_programs}
+			--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
+		SET_TESTS_PROPERTIES(ApiSurfaceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
+		GEM_TEST_SIZE(ApiSurfaceUnchanged S)
+		# The public members of the classes a program names are read from Doxygen's XML of the headers,
+		# with the configuration of doc-geneva. Without Doxygen this part is neither compared nor
+		# rewritten.
+		SET(_api_members "")
+		IF (DOXYGEN_FOUND)
+			SET(_api_members --doxygen ${DOXYGEN_EXECUTABLE}
+				--doxyfile ${CMAKE_BINARY_DIR}/libs/geneva/doc/Doxyfile
+				--doxygen-input
+				${PROJECT_SOURCE_DIR}/libs/common/include,${PROJECT_SOURCE_DIR}/libs/geneva/include)
+			ADD_TEST(NAME ApiSurfaceMembersUnchanged COMMAND ${_api_surface} ${_api_members}
+				--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceMembersUnchanged)
+			SET_TESTS_PROPERTIES(ApiSurfaceMembersUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
+			GEM_TEST_SIZE(ApiSurfaceMembersUnchanged S)
+		ELSE ()
+			MESSAGE(STATUS "ApiSurfaceMembersUnchanged not registered, and api-surface does not "
+				"rewrite docs/api-surface/members.txt: Doxygen not found")
+		ENDIF ()
+		ADD_CUSTOM_TARGET(api-surface
+			COMMAND ${_api_surface} ${_api_programs} ${_api_members}
+				--mode generate --work ${CMAKE_BINARY_DIR}/api-surface-gen
+			COMMENT "Regenerating the lists of the public surface in docs/api-surface/"
+			VERBATIM)
+		ADD_DEPENDENCIES(api-surface geneva-optimize GSimpleOptimizer)
+		SET_TARGET_PROPERTIES(api-surface PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
+	ELSE ()
+		MESSAGE(STATUS "ApiSurfaceUnchanged and ApiSurfaceMembersUnchanged not registered: need "
+			"Python 3 and the examples (GSimpleOptimizer writes the configuration files listed)")
 	ENDIF ()
 
 	# Every installed header compiles on its own (Inv 19: the installed header set is

@@ -140,6 +140,10 @@
             "The format of checkpoint files:",
             "GEM_BINARY or GEM_JSON"
         ],
+        "names": [
+            "GEM_BINARY",
+            "GEM_JSON"
+        ],
         "default": "GEM_JSON",
         "value": "GEM_JSON"
     },
@@ -215,6 +219,14 @@
             "CONJUGATE_FR = Fletcher-Reeves, CONJUGATE_HS = Hestenes-Stiefel+,",
             "CONJUGATE_DY = Dai-Yuan, LBFGS = L-BFGS (limited-memory quasi-Newton)"
         ],
+        "names": [
+            "CONJUGATE_PR_PLUS",
+            "STEEPEST_DESCENT",
+            "CONJUGATE_FR",
+            "CONJUGATE_HS",
+            "CONJUGATE_DY",
+            "LBFGS"
+        ],
         "default": "CONJUGATE_PR_PLUS",
         "value": "CONJUGATE_PR_PLUS"
     },
@@ -243,6 +255,12 @@
             "NONE (default), DIAGONAL = diagonal (parabolic) errors,",
             "FULL = full Hessian -> covariance (small dimension only),",
             "MINOS = asymmetric (profiled) errors (small dimension only)"
+        ],
+        "names": [
+            "NONE",
+            "DIAGONAL",
+            "FULL",
+            "MINOS"
         ],
         "default": "NONE",
         "value": "NONE"

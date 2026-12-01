@@ -164,12 +164,35 @@
             "UNBOUNDED_PER_PARAMETER: unbounded, one group per parameter",
             "BOUNDED_PER_PARAMETER: bounded, one group per parameter"
         ],
+        "names": [
+            "UNBOUNDED_SHARED",
+            "BOUNDED_SHARED",
+            "UNBOUNDED_PER_PARAMETER",
+            "BOUNDED_PER_PARAMETER"
+        ],
         "default": "BOUNDED_PER_PARAMETER",
         "value": "BOUNDED_PER_PARAMETER"
     },
     "demo_function": {
         "comment": [
             "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by its name"
+        ],
+        "names": [
+            "PARABOLA",
+            "NOISYPARABOLA",
+            "ROSENBROCK",
+            "ACKLEY",
+            "RASTRIGIN",
+            "SCHWEFEL",
+            "SALOMON",
+            "NEGPARABOLA",
+            "ACKLEY_CANONICAL",
+            "GRIEWANK",
+            "LEVY",
+            "STYBLINSKI_TANG",
+            "ELLIPSOID",
+            "MICHALEWICZ",
+            "ZAKHAROV"
         ],
         "default": "PARABOLA",
         "value": "PARABOLA"
@@ -180,6 +203,11 @@
             "USESIMPLEEVALUATION: Always call the evaluation function, even for invalid solutions",
             "USEWORSTCASEFORINVALID: Assign the worst possible value to our fitness and evaluate only valid solutions",
             "USESIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations"
+        ],
+        "names": [
+            "USESIMPLEEVALUATION",
+            "USEWORSTCASEFORINVALID",
+            "USESIGMOID"
         ],
         "default": "USESIMPLEEVALUATION",
         "value": "USESIMPLEEVALUATION"
@@ -206,6 +234,10 @@
         "comment": [
             "Specifies whether the individual should be maximized (MAXIMIZE) or minimized (MINIMIZE)",
             "Note that minimization is the by far most common option."
+        ],
+        "names": [
+            "MINIMIZE",
+            "MAXIMIZE"
         ],
         "default": "MINIMIZE",
         "value": "MINIMIZE"

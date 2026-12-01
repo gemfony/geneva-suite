@@ -140,6 +140,10 @@
             "The format of checkpoint files:",
             "GEM_BINARY or GEM_JSON"
         ],
+        "names": [
+            "GEM_BINARY",
+            "GEM_JSON"
+        ],
         "default": "GEM_JSON",
         "value": "GEM_JSON"
     },
@@ -212,6 +216,10 @@
             "The recombination method. Options",
             "RANDOMDUPLICATIONSCHEME: random selection from available parents (the default)",
             "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
+        ],
+        "names": [
+            "RANDOMDUPLICATIONSCHEME",
+            "VALUEDUPLICATIONSCHEME"
         ],
         "default": "RANDOMDUPLICATIONSCHEME",
         "value": "RANDOMDUPLICATIONSCHEME"

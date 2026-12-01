@@ -4,7 +4,7 @@ The `config/` subdirectory holds a **generated reference** of Geneva's standard 
 `GOptimizer.json`, every optimization-algorithm configuration, and the standard individual configuration
 (`GFunctionIndividual.json`). It exists so you can see, from the source tree and without building or running
 anything, **which configuration files exist and what every parameter means** — each parameter node carries
-its `comment`, its code `default` and its `value`.
+its `comment`, its code `default` and its `value`, and an enumeration the `names` of the values it takes.
 
 ## This is generated — do not edit by hand
 

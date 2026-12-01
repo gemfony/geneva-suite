@@ -1050,6 +1050,8 @@ TEST_CASE(
     CHECK(o.at("b").at("value").as_bool());
     CHECK(o.at("s").at("value").is_string());                      // strings stay strings
     CHECK(o.at("o").at("value") == json::value("HIGHERISBETTER")); // an enumeration: its name
+    CHECK(o.at("o").as_object().contains("names"));                // and the names it takes
+    CHECK_FALSE(o.at("i").as_object().contains("names"));          // a number has no names
 
     // The native form reads back; a number or a boolean in quotes (the earlier all-strings form) is
     // refused, naming the key and what the value must be.
@@ -2355,6 +2357,8 @@ TEST_CASE(
     const json::value doc = Gem::Common::parseJsonFile(cfg);
     CHECK(doc.at("mode").at("default") == json::value("GEM_JSON"));
     CHECK(doc.at("mode").at("value") == json::value("GEM_JSON"));
+    // Every name the entry takes is written beside it, for a reader of the file
+    CHECK(doc.at("mode").at("names") == json::array{"GEM_BINARY", "GEM_JSON"});
     std::filesystem::remove(cfg);
 
     serializationMode mode = serializationMode::GEM_JSON;

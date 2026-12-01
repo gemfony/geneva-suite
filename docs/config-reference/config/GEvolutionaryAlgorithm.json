@@ -140,6 +140,10 @@
             "The format of checkpoint files:",
             "GEM_BINARY or GEM_JSON"
         ],
+        "names": [
+            "GEM_BINARY",
+            "GEM_JSON"
+        ],
         "default": "GEM_JSON",
         "value": "GEM_JSON"
     },
@@ -213,6 +217,10 @@
             "RANDOMDUPLICATIONSCHEME: random selection from available parents (the default)",
             "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
         ],
+        "names": [
+            "RANDOMDUPLICATIONSCHEME",
+            "VALUEDUPLICATIONSCHEME"
+        ],
         "default": "RANDOMDUPLICATIONSCHEME",
         "value": "RANDOMDUPLICATIONSCHEME"
     },
@@ -244,6 +252,13 @@
             "MUPLUSNU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto selection",
             "MUCOMMANU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection"
         ],
+        "names": [
+            "MUPLUSNU_SINGLEEVAL",
+            "MUCOMMANU_SINGLEEVAL",
+            "MUNU1PRETAIN_SINGLEEVAL",
+            "MUPLUSNU_PARETO",
+            "MUCOMMANU_PARETO"
+        ],
         "default": "MUCOMMANU_SINGLEEVAL",
         "value": "MUCOMMANU_SINGLEEVAL"
     },
@@ -257,6 +272,12 @@
             "CSA: cumulative step-size adaptation on a single global sigma",
             "A sigma_sigma given as a number is used as written by the two",
             "SELF_ADAPT modes, ONE_FIFTH and CSA do not use it and refuse bi-Gauss groups"
+        ],
+        "names": [
+            "SELF_ADAPT",
+            "SELF_ADAPT_SCALED",
+            "ONE_FIFTH",
+            "CSA"
         ],
         "default": "SELF_ADAPT_SCALED",
         "value": "SELF_ADAPT_SCALED"

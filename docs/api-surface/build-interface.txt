@@ -1,0 +1,4 @@
+GemConfigMaterialization.cmake: GEM_MATERIALIZE_CONFIGS(2 arguments)
+GemProgramStamp.cmake: GEM_STAMP_PROGRAM(1 arguments) IDENTITY
+GenevaIndividualModule.cmake: GENEVA_ADD_INDIVIDUAL_MODULE(1 arguments)
+GenevaIndividualModule.cmake: GENEVA_DECLARE_INDIVIDUAL(1 arguments) CONFIG MODE MODULE SOURCES
