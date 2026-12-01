@@ -14,7 +14,7 @@ Files
   GGPUParaboloidOptimizer.cpp   the generic program
   GGPUParaboloid.hpp            the individual
   GGPUParaboloidMarshaller.hpp  its marshaller for the device kernel
-  GGPUParaboloidPlugin.cpp      the module's entry point: one manifest with two contributions
+  GGPUParaboloidModule.cpp      the module's entry point: one manifest with two contributions
                                 (the individual and the marshaller)
   kernels/paraboloid.cu         the device kernel, compiled at run time
 

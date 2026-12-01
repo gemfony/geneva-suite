@@ -89,32 +89,32 @@ namespace Gem::Weft {
  * @par Lifetime (important)
  * Registration happens during dynamic initialisation across many translation
  * units, and a program can additionally register types at runtime when a loadable
- * plugin is @c dlopen 'd (for example the modules of a user such as Geneva). The
+ * module is @c dlopen 'd (for example the modules of a user such as Geneva). The
  * singleton is therefore heap-allocated and @b never destroyed (leaked
  * deliberately): a function-local @c static of object type would be torn down at
  * process exit in an order unrelated to the registering TUs, and a late
  * registration (or a late serialization on a worker thread) could then touch
  * freed memory. A leaked singleton sidesteps all static-destruction-order
- * hazards. Its maps are mutex-guarded so a plugin load on one thread cannot race
+ * hazards. Its maps are mutex-guarded so a module load on one thread cannot race
  * a lookup on another.
  *
- * @par Cross-module singleton (the guarantee loadable plugins rely on)
- * A loadable plugin registers its concrete types (@ref GEM_REGISTER_TYPE /
- * @c GEM_REGISTER_ARCHIVABLE) from the plugin's own @c .so. For that registration
- * to be visible to the host that serializes the type, the plugin and the host
+ * @par Cross-module singleton (the guarantee loadable modules rely on)
+ * A loadable module registers its concrete types (@ref GEM_REGISTER_TYPE /
+ * @c GEM_REGISTER_ARCHIVABLE) from the module's own @c .so. For that registration
+ * to be visible to the host that serializes the type, the module and the host
  * must share @b one @ref instance(). Two project-wide conditions make that so,
  * and both must hold:
- *   - @c GModuleLoader @c dlopen's every plugin @c RTLD_GLOBAL @c | @c RTLD_NOW, so the
- *     plugin's references to this template's vague-linkage singleton resolve against the
+ *   - @c GModuleLoader @c dlopen's every module @c RTLD_GLOBAL @c | @c RTLD_NOW, so the
+ *     module's references to this template's vague-linkage singleton resolve against the
  *     definition already loaded from @c libgemfony-common (RTLD_NOW forces the binding,
- *     and the registering static initializer, at plugin load);
+ *     and the registering static initializer, at module load);
  *   - Geneva builds with default ELF symbol visibility (no @c -fvisibility=hidden), so the
  *     singleton's guard/state symbols are interposable weak symbols rather than
  *     module-private ones.
  * This is the same interposition Boost.Serialization's own singleton relies on. If a future
  * build ever adopts hidden visibility, this singleton (and @c GArchivePointerDispatch's) must
  * be marked default-visible (as Boost marks its registry @c BOOST_SYMBOL_VISIBLE), or a
- * plugin's registrations would land in a per-module copy and fail as "unknown tag" at the read.
+ * module's registrations would land in a per-module copy and fail as "unknown tag" at the read.
  *
  * @tparam root_type The category root of the hierarchy this registry serves.
  */
@@ -310,7 +310,7 @@ private:
      * @brief The process-wide, deliberately-leaked singleton for this @p root_type.
      *
      * Heap-allocated and never freed (see the class-level lifetime note): this
-     * defeats static-destruction-order hazards for cross-TU and plugin-time
+     * defeats static-destruction-order hazards for cross-TU and module-time
      * registration. A function-local @c static pointer gives the standard
      * thread-safe first-use initialisation.
      */

@@ -8,7 +8,7 @@ that Geneva's generic optimizer, geneva-optimize, loads:
 
   geneva-optimize --individual ./libGFMinIndividual.so
 
-GFMinIndividual.{hpp,cpp} hold the individual; GFMinIndividualPlugin.cpp is only the module's
+GFMinIndividual.{hpp,cpp} hold the individual; GFMinIndividualModule.cpp is only the module's
 entry point (gem_module_manifest(), which names the individual's factory and its configuration
 file).
 

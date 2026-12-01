@@ -29,33 +29,26 @@
 
 /**
  * @file
- * @brief Module "glue" that makes GFunctionIndividual a runtime-loadable Geneva individual.
+ * @brief Module "glue" that makes GFMinIndividual a runtime-loadable Geneva individual.
  *
- * Compiled into the module .so ONLY (never the object library): it holds the fixed extern "C" entry point
- * gem_module_manifest(), whose symbol name must be unique per process. GFunctionIndividual registers
- * itself for archives (GGenomeT); the three demo constraints are registered in GFunctionIndividual.cpp,
- * compiled into both the module and any compile-in consumer.
- * GFunctionIndividual is the canonical config-driven demo individual: the manifest hands back the
- * standard flat-individual factory on it.
+ * This example ships its problem as a loadable module and runs it with the generic optimizer
+ * (geneva-optimize) via --individual, instead of a bespoke main -- the load-from-disk model.
+ * This translation unit holds only the fixed extern "C" entry point gem_module_manifest(); it does NOT
+ * re-emit GFMinIndividual's archive registration (that lives in GFMinIndividual.cpp).
  */
 
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
 #include "common/GModuleManifest.hpp" // GemModuleManifest
 #include "geneva/genome/GIndividualFactory.hpp"
-#include "geneva/genome/GIndividualPlugin.hpp" // Gem::Geneva::individualManifest<>
+#include "geneva/genome/GIndividualModule.hpp" // Gem::Geneva::individualManifest<>
 
-#include "geneva/individuals/GFunctionIndividual.hpp"
+#include "GFMinIndividual.hpp"
 
-// clang-format off
-//! [ind-module-manifest]
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactory<
-            Gem::Geneva::Individuals::GFunctionIndividual>,
-        "./config/GFunctionIndividual.json",
-        "GFunctionIndividual">();
+        Gem::Geneva::Genome::GIndividualFactory<Gem::Geneva::GFMinIndividual>,
+        "./config/GFMinIndividual.json",
+        "GFMinIndividual">();
 }
-//! [ind-module-manifest]
-// clang-format on

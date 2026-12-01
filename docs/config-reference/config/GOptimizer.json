@@ -33,9 +33,9 @@
         "default": true,
         "value": true
     },
-    "individual_plugin_path": {
+    "individual_module_path": {
         "comment": [
-            "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at startup,",
+            "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at startup,",
             "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual).",
             "null (the default) means the individual is compiled into this binary. The --individual",
             "command-line option overrides this setting."

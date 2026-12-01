@@ -317,7 +317,7 @@ void GOptimizer::addAlgorithm(
 void GOptimizer::registerContentCreator(
     const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr
 ) {
-    // A user-compiled-in individual: claim the single slot, so a later plugin load (or a second
+    // A user-compiled-in individual: claim the single slot, so a later module load (or a second
     // registration) is refused by the one-individual-per-process guard.
     this->claimContentCreator_(cc_ptr, individualSource::COMPILED_IN);
 }
@@ -326,7 +326,7 @@ void GOptimizer::registerContentCreator(
 /**
  * Claims the single content-creator slot, enforcing that exactly one optimization problem (individual)
  * exists per process: whichever source registers first wins, and any second claim -- a compiled-in
- * registration when a plugin was already loaded, or a second plugin -- throws, naming both sources.
+ * registration when a module was already loaded, or a second module -- throws, naming both sources.
  *
  * @param cc_ptr The content-creator factory to install (must not be empty)
  * @param source Where this content creator came from (for the diagnostic on a double claim)
@@ -340,7 +340,7 @@ void GOptimizer::claimContentCreator_(
         case individualSource::COMPILED_IN:
             return "compiled in (registerContentCreator)";
         case individualSource::LOADED:
-            return "loaded from a plugin (--individual)";
+            return "loaded from a module (--individual)";
         default:
             return "none";
         }
@@ -600,7 +600,7 @@ void GOptimizer::fillPopulationFromContentCreator() {
             << "individuals have been registered. Provide one or both of:" << '\n'
             << "  (1) a content creator: compile an individual in and call" << '\n'
             << "      registerContentCreator(), or load one at runtime with" << '\n'
-            << "      --individual <path>.so (or the individual_plugin_path config-file" << '\n'
+            << "      --individual <path>.so (or the individual_module_path config-file" << '\n'
             << "      setting);" << '\n'
             << "  (2) start individuals (seeds) via push_back(); a content creator fills" << '\n'
             << "      the rest of the start population." << '\n'

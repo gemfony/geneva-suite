@@ -55,10 +55,10 @@
 
 /******************************************************************************/
 /**
- * @brief A minimal optimization problem, written from scratch, to be built as a RUNTIME-LOADABLE plugin.
+ * @brief A minimal optimization problem, written from scratch, to be built as a RUNTIME-LOADABLE module.
  *
- * This is an ordinary Geneva flat individual -- nothing about it is plugin-specific. It becomes loadable
- * purely because the companion translation unit (GLoadableParaboloidPlugin.cpp) gives it a small extern "C"
+ * This is an ordinary Geneva flat individual -- nothing about it is module-specific. It becomes loadable
+ * purely because the companion translation unit (GLoadableParaboloidModule.cpp) gives it a small extern "C"
  * gem_module_manifest() entry point via Gem::Geneva::individualManifest(). The very same class could
  * equally be COMPILED INTO a Geneva binary.
  *

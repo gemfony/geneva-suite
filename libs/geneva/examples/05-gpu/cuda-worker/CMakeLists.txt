@@ -68,11 +68,11 @@ ENDIF ()
 # (1) The loadable GPU-problem module -> libGImageIndividual.so. It carries the Mona-Lisa individual, its GPU
 # marshaller, the individual's archive registration (GEM_REGISTER_ARCHIVABLE in the individual's
 # own cpp, a module's explicit line) and a TWO-contribution manifest entry point
-# (GImageIndividualPlugin.cpp) -- the same individual-plus-marshaller module shape as the GPU North
+# (GImageIndividualModule.cpp) -- the same individual-plus-marshaller module shape as the GPU North
 # Star (example loadable-gpu). It links none of the Geneva libraries (their symbols resolve from the
 # host process at load via RTLD_GLOBAL) and needs no libpng: the individual's evaluate() scores
 # against the process-wide target and never touches PNG I/O.
-GENEVA_ADD_INDIVIDUAL_MODULE ( GImageIndividual GImageIndividual.cpp GImageIndividualPlugin.cpp )
+GENEVA_ADD_INDIVIDUAL_MODULE ( GImageIndividual GImageIndividual.cpp GImageIndividualModule.cpp )
 IF ( GIMAGE_USE_FLOAT )
 	TARGET_COMPILE_DEFINITIONS ( GImageIndividual PRIVATE GIMAGE_USE_FLOAT )
 ENDIF ()

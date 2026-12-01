@@ -67,7 +67,7 @@ const char THIS_LIBRARY = 0;
  * individual module shipped with Geneva, lib<name>.so in the directory of this library (where the
  * consumer modules lie as well, in the build tree as in an installation). Anything else is a path.
  *
- * @param named The value of --individual or of individual_plugin_path
+ * @param named The value of --individual or of individual_module_path
  * @return The path of the module to load
  * @throws gem_exception if a plain name names no shipped module
  */
@@ -190,10 +190,10 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
       << '\n'
       << "switching from one optimization algorithm to the next";
     gpb.registerFileParameter<std::optional<std::string>>(
-        "individual_plugin_path",
+        "individual_module_path",
         std::nullopt,
         [this](std::optional<std::string> const &p) { file_individual_ = p; }
-    ) << "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at "
+    ) << "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at "
          "startup,"
       << '\n'
       << "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual)." << '\n'
@@ -237,10 +237,10 @@ void GOptimizationDescription::addEarlyOptions(Gem::Common::GParserBuilder &gpb)
     gpb.registerCLParameter(
         "individual,i",
         cl_individual_,
-        "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at "
+        "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at "
         "startup, or the plain name of one shipped with Geneva (e.g. "
         "GExternalEvaluatorIndividual). "
-        "Overrides the individual_plugin_path config-file setting. Omit it to use an individual "
+        "Overrides the individual_module_path config-file setting. Omit it to use an individual "
         "compiled into this binary."
     );
 }

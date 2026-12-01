@@ -86,12 +86,12 @@ ENDIF ()
 # declaration the in-tree examples use. It produces a compiled-in object library (GStarterIndividual-obj) and
 # a runtime-loadable module (libGStarterIndividual.so). The individual's serialization export lives in
 # GStarterIndividual.cpp (SOURCES, in both targets); the module's fixed entry point is
-# GStarterIndividualPlugin.cpp (PLUGIN, module only).
+# GStarterIndividualModule.cpp (MODULE, module only).
 #! [quickstart-cmake-declare]
 GENEVA_DECLARE_INDIVIDUAL(GStarterIndividual
 	MODE    both
 	SOURCES GStarterIndividual.cpp
-	PLUGIN  GStarterIndividualPlugin.cpp
+	MODULE  GStarterIndividualModule.cpp
 	CONFIG  ./config/GStarterIndividual.json)
 
 # (1) The COMPILED-IN variant: the classic bespoke GStarter driver with the individual

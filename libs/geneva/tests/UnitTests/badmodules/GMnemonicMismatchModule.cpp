@@ -32,7 +32,7 @@
  * @brief A deliberately broken module: its manifest entry states one consumer mnemonic, its
  * provider another.
  *
- * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[plugin][reject]"). The
+ * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[module][reject]"). The
  * mnemonic a program finds in the manifest and the one the provider registers under must be the
  * same; a module in which they differ is refused, and its provider is not registered under either.
  */
@@ -50,7 +50,7 @@
 #include "common/GModuleManifest.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/GBaseClientT.hpp"
-#include "courtier/GConsumerPlugin.hpp"
+#include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
 #include "geneva/genome/GGenome.hpp"
 

@@ -16,7 +16,7 @@ sets something on the launcher. The example simple-optimizer shows the short for
 runOptimization(), which builds both for you.
 
 The same individual is also built as a runtime-loadable module, libGParaboloid2D-module.so:
-GParaboloidIndividual2D.cpp holds the individual, GParaboloidIndividual2DPlugin.cpp only the
+GParaboloidIndividual2D.cpp holds the individual, GParaboloidIndividual2DModule.cpp only the
 module's entry point (gem_module_manifest(), which names the individual's factory and its
 configuration file). A program with no individual compiled in loads it at run time:
 

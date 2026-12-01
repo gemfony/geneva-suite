@@ -81,20 +81,20 @@ SET ( OPTIMIZATIONSOURCES
 GENEVA_DECLARE_INDIVIDUAL(GLineFitIndividual
 	MODE    both
 	SOURCES individuals/GLineFitIndividual.cpp
-	PLUGIN  individuals/GLineFitIndividualPlugin.cpp
+	MODULE  individuals/GLineFitIndividualModule.cpp
 	CONFIG  ./config/GLineFitIndividual.json)
 #! [modules-cmake-declare]
 
 GENEVA_DECLARE_INDIVIDUAL(GNeuralNetworkIndividual
 	MODE    both
 	SOURCES individuals/GNeuralNetworkIndividual.cpp
-	PLUGIN  individuals/GNeuralNetworkIndividualPlugin.cpp
+	MODULE  individuals/GNeuralNetworkIndividualModule.cpp
 	CONFIG  ./config/GNeuralNetworkIndividual.json)
 
 GENEVA_DECLARE_INDIVIDUAL(GExternalEvaluatorIndividual
 	MODE    both
 	SOURCES individuals/GExternalEvaluatorIndividual.cpp
-	PLUGIN  individuals/GExternalEvaluatorIndividualPlugin.cpp
+	MODULE  individuals/GExternalEvaluatorIndividualModule.cpp
 	CONFIG  ./config/GExternalEvaluatorIndividual.json)
 
 # GDelayIndividual is a pure benchmarking / testing individual (it performs no real optimisation -- its
@@ -109,7 +109,7 @@ GENEVA_DECLARE_INDIVIDUAL(GDelayIndividual
 GENEVA_DECLARE_INDIVIDUAL(GFunctionIndividual
 	MODE    both
 	SOURCES individuals/GFunctionIndividual.cpp
-	PLUGIN  individuals/GFunctionIndividualPlugin.cpp
+	MODULE  individuals/GFunctionIndividualModule.cpp
 	CONFIG  ./config/GFunctionIndividual.json)
 
 # The modules of the loadable individuals are installed beside libgemfony-geneva, where

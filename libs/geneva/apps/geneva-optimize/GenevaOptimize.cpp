@@ -32,7 +32,7 @@
  * @brief geneva-optimize: Geneva's generic optimizer, installed into bin/.
  *
  * No optimization problem is compiled in. The problem comes from a module named with
- * @c --individual (or the @c individual_plugin_path key of ./config/GOptimizer.json): the path of a
+ * @c --individual (or the @c individual_module_path key of ./config/GOptimizer.json): the path of a
  * user's module, or the plain name of one shipped with Geneva. The shipped
  * @c GExternalEvaluatorIndividual hands every evaluation to an external program named in
  * ./config/GExternalEvaluatorIndividual.json, so a problem can be optimized without a compiler.
@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
             if(not go.getContentCreator() and not Gem::Common::GParserBuilder::updateInPlace()) {
                 std::cerr << "No optimization problem is available. Name one with --individual "
                              "<path to a module>.so or --individual <name of a shipped module> (or "
-                             "the individual_plugin_path key of ./config/GOptimizer.json)."
+                             "the individual_module_path key of ./config/GOptimizer.json)."
                           << '\n';
                 return 1;
             }

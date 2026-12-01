@@ -11,6 +11,6 @@ libGMultiCriterionParabolaIndividual.so, that Geneva's generic optimizer, geneva
   geneva-optimize --individual ./libGMultiCriterionParabolaIndividual.so
 
 GMultiCriterionParabolaIndividual.{hpp,cpp} hold the individual (its criteria and their
-evaluation); GMultiCriterionParabolaIndividualPlugin.cpp is only the module's entry point
+evaluation); GMultiCriterionParabolaIndividualModule.cpp is only the module's entry point
 (gem_module_manifest(), which names the individual's factory and its configuration file).
 

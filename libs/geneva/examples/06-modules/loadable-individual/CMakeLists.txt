@@ -30,14 +30,14 @@
 # This example builds a runtime-loadable individual (the problem, as a shared object), which Geneva's
 # installed generic optimizer, geneva-optimize (libs/geneva/apps), loads via --individual.
 
-# The loadable individual plugin -> libGLoadableParaboloid.so. It carries the problem code + its
-# archive-tag registration + the plugin entry points. GENEVA_ADD_INDIVIDUAL_MODULE builds it as a shared MODULE
+# The loadable individual module -> libGLoadableParaboloid.so. It carries the problem code + its
+# archive-tag registration + the module entry points. GENEVA_ADD_INDIVIDUAL_MODULE builds it as a shared MODULE
 # that links none of the Geneva libraries (it resolves their symbols from the HOST PROCESS at load time via
 # RTLD_GLOBAL, needing only their headers) -- the reusable recipe every modularised individual now shares.
-GENEVA_ADD_INDIVIDUAL_MODULE(GLoadableParaboloid GLoadableParaboloidPlugin.cpp)
+GENEVA_ADD_INDIVIDUAL_MODULE(GLoadableParaboloid GLoadableParaboloidModule.cpp)
 
-# Module-ABI smoke test: geneva-optimize dlopen()s the just-built individual plugin through the real
-# loader path and optimizes it. This is also the empirical check that the plugin and process share ONE set of
+# Module-ABI smoke test: geneva-optimize dlopen()s the just-built individual module through the real
+# loader path and optimizes it. This is also the empirical check that the module and process share ONE set of
 # singletons / one serialization registry.
 #
 # This trio (the examples loadable-individual, loadable-oa and loadable-gpu) is the ONLY automated
@@ -66,7 +66,7 @@ IF(GEM_USE_CUDA_RNG_ENABLED)
 		NAME GCudaRngShutdownNoise
 		COMMAND ${CMAKE_COMMAND}
 			-DBIN=$<TARGET_FILE:geneva-optimize>
-			-DPLUGIN=$<TARGET_FILE:GLoadableParaboloid>
+			-DMODULE=$<TARGET_FILE:GLoadableParaboloid>
 			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
 			-DRUNS=20
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckNoCudaShutdownNoise.cmake

@@ -161,7 +161,7 @@ public:
     registerContentCreator(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr);
 
     /**
-     * @brief @return The registered content-creator factory (compiled-in or loaded from a plugin), or an
+     * @brief @return The registered content-creator factory (compiled-in or loaded from a module), or an
      *  empty pointer if none. A generic optimizer program uses it to learn whether a problem was loaded at
      *  all; the adapting algorithms take the problem's adaption configuration from it by themselves.
      */
@@ -225,13 +225,13 @@ private:
     enum class individualSource {
         NONE,        ///< no individual provided yet
         COMPILED_IN, ///< registered by user code via registerContentCreator()
-        LOADED       ///< loaded at runtime from an individual plugin (--individual)
+        LOADED       ///< loaded at runtime from an individual module (--individual)
     };
 
     /** @brief Claims the single content-creator slot for the optimization problem, enforcing "exactly one
-     *  individual per process": a second claim (a compiled-in registration when a plugin was loaded, or a
-     *  second plugin) throws, naming both the incumbent and the newcomer. Shared by
-     *  registerContentCreator() (COMPILED_IN) and the plugin load (LOADED). */
+     *  individual per process": a second claim (a compiled-in registration when a module was loaded, or a
+     *  second module) throws, naming both the incumbent and the newcomer. Shared by
+     *  registerContentCreator() (COMPILED_IN) and the module load (LOADED). */
     void claimContentCreator_(
         const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr,
         individualSource source

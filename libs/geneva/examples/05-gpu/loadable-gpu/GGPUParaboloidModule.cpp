@@ -29,7 +29,7 @@
 
 /**
  * @file
- * The plugin glue that turns GGPUParaboloid into a RUNTIME-LOADABLE module carrying TWO contributions in one
+ * The module glue that turns GGPUParaboloid into a RUNTIME-LOADABLE module carrying TWO contributions in one
  * shared object -- the optimization individual AND its GPU marshaller. This is the North Star of the loadable
  * module scheme: with both in one .so, `--individual libGGPUParaboloid.so --consumer gpu` runs a
  * runtime-loaded problem entirely on the device.
@@ -48,9 +48,9 @@
 // Geneva headers
 #include "common/GBuildFingerprint.hpp" // GEM_BUILD_FINGERPRINT
 #include "common/GModuleManifest.hpp"   // GemContribution / GemModuleManifest / version string
-#include "geneva/GMarshallerPlugin.hpp" // GMarshallerProviderPtr, its kind
+#include "geneva/GMarshallerModule.hpp" // GMarshallerProviderPtr, its kind
 #include "geneva/genome/GIndividualFactory.hpp" // Gem::Geneva::Genome::GIndividualFactory<>
-#include "geneva/genome/GIndividualPlugin.hpp"  // GIndividualFactoryPtr, its kind
+#include "geneva/genome/GIndividualModule.hpp"  // GIndividualFactoryPtr, its kind
 
 #include "GGPUParaboloid.hpp"
 #include "GGPUParaboloidMarshaller.hpp"

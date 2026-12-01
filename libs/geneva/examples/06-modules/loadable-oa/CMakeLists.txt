@@ -54,7 +54,7 @@ SET(LIBRARIES_TO_LINK
 # exactly as it serves an individual module.
 GENEVA_ADD_INDIVIDUAL_MODULE(GRandomSearch
 	GRandomSearch.cpp
-	GRandomSearchPlugin.cpp)
+	GRandomSearchModule.cpp)
 
 # (2) The generic optimizer -> loads an algorithm at runtime. ENABLE_EXPORTS so a module loaded RTLD_GLOBAL
 # resolves against one symbol namespace (single archive registry + single Geneva singletons).

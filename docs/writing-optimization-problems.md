@@ -5,6 +5,11 @@ fixed structure) from **how** it is mutated (the adaptors — owned by the optim
 the genome). This guide covers the current API after the "config-strip": the genome builder is
 **structure-only**, and adaptors live on an **OA-owned `GAdaptionConfig`**.
 
+The words, as Geneva uses them: a **problem** is the user's class (derived from `GGenomeT`), an
+**individual** is one candidate solution of it (an object of that class), and the **genome** is its
+parameters. A **module** is a shared library (`.so`) loaded at run time that contributes a problem,
+algorithms or GPU marshallers.
+
 Canonical examples: `quickstart/` (minimal), `examples/01-getting-started/parameter-usage`
 (parameter patterns), `examples/02-problems/neural-network` (an architecture-decoded flat genome).
 
@@ -246,7 +251,7 @@ The module adds one small **glue** TU carrying the fixed entry point the loader 
 #include <boost/config.hpp>                     // BOOST_SYMBOL_EXPORT
 #include "common/GModuleManifest.hpp"           // GemModuleManifest
 #include "geneva/genome/GIndividualFactory.hpp"
-#include "geneva/genome/GIndividualPlugin.hpp"  // Gem::Geneva::individualManifest<>
+#include "geneva/genome/GIndividualModule.hpp"  // Gem::Geneva::individualManifest<>
 #include "MyProblem.hpp"
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
@@ -272,15 +277,15 @@ target types and **never modifies or generates any C++**:
 GENEVA_DECLARE_INDIVIDUAL(MyProblem
     MODE    both                       # load | compile | both
     SOURCES MyProblem.cpp              # the individual (class + its archive tag); into both targets
-    PLUGIN  MyProblemPlugin.cpp        # the glue TU above; into the module .so ONLY
+    MODULE  MyProblemModule.cpp        # the glue TU above; into the module .so ONLY
     CONFIG  ./config/MyProblem.json)   # recorded for config materialization
 ```
 
 - `MODE compile` / `both` builds an **object library** `MyProblem-obj` that a compile-in consumer
   links (so the individual's registration for checkpoints and the network is never stripped).
-- `MODE load` / `both` builds the module `libMyProblem.so` (object files + the `PLUGIN` glue), linking
+- `MODE load` / `both` builds the module `libMyProblem.so` (object files + the `MODULE` glue), linking
   **no** Geneva libraries — their symbols resolve from the host at load time.
-- `PLUGIN` goes into the module only: the manifest symbol name is fixed, so a compile-in binary that
+- `MODULE` goes into the module only: the manifest symbol name is fixed, so a compile-in binary that
   links two individuals must not contain two copies of it.
 
 **The one hard rule:** a single *process* must never both compile-in and load the same individual — Geneva

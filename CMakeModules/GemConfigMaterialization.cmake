@@ -48,7 +48,7 @@
 # directory is installed to <install-config-dest> (pass an empty string to skip installation).
 #
 # Any extra arguments after <install-dest> are passed to the binary before --update-configs (e.g. a
-# plugin loader's "--individual <plugin.so>"); if such an argument references another target via a
+# module loader's "--individual <module.so>"); if such an argument references another target via a
 # $<TARGET_FILE:...> genex, make <target> depend on it so it is built first.
 #
 # This replaces the former per-directory FILE(COPY config) + INSTALL(FILES ...). It MUST be called from

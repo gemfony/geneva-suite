@@ -60,7 +60,7 @@
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
-#include "geneva/GMarshallerPlugin.hpp" // marshallerManifest / GMarshallerProviderPtr / the marshaller store
+#include "geneva/GMarshallerModule.hpp" // marshallerManifest / GMarshallerProviderPtr / the marshaller store
 #include "geneva/GModuleLoader.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -73,14 +73,14 @@
 #include "geneva/genome/GGenomeLayoutSerialization.hpp" // ChannelLayout (de)serialisation (layout interning)
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactory.hpp"
-#include "geneva/genome/GIndividualPlugin.hpp" // individualManifest
+#include "geneva/genome/GIndividualModule.hpp" // individualManifest
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GFactoryStore.hpp" // oaFactoryStore / registerOptimizationAlgorithm -- the one OA seam
-#include "geneva/oa/GOAPlugin.hpp" // oaManifest -- the module half of that seam
+#include "geneva/oa/GOAModule.hpp" // oaManifest -- the module half of that seam
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
@@ -2748,7 +2748,7 @@ bool knownConsumer(const std::string &mnemonic) {
 
 } // anonymous namespace
 
-TEST_CASE("Module loader refuses a broken module and says why", "[genome][plugin][reject]") {
+TEST_CASE("Module loader refuses a broken module and says why", "[genome][module][reject]") {
     SECTION("a shared library that is not a Geneva module") {
         // Geneva's own library: perfectly loadable, but it exports no manifest entry point.
         const std::string msg = rejectionMessage(GENEVA_TEST_NOT_A_MODULE);
@@ -2871,7 +2871,7 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][plugin
 // module. Their defaults must be those of MPIConsumerConfig: an option left unset must leave the
 // consumer as a default-constructed configuration describes it, and a default changed in the
 // struct must change what the command line gives, without a second place to edit.
-TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][plugin][mpi]") {
+TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][module][mpi]") {
     const auto provider = Gem::Courtier::consumerProvider<GGenome>(
         "mpi",
         Gem::Geneva::consumerModules()
@@ -2910,7 +2910,7 @@ class ProbeGPUMarshaller final : public GBaseGPUMarshallerT<double> {};
 // via the produced handle, the scalar kind) travels inside the provider with no manifest ABI change.
 TEST_CASE(
     "Marshaller module manifest contributes a registrable GPU marshaller",
-    "[flat][plugin][marshaller]"
+    "[flat][module][marshaller]"
 ) {
     // The author helper builds a one-contribution manifest tagged as the marshaller kind, carrying this host's
     // own toolchain fingerprint (so it would pass the loader's compat gate).
@@ -2966,7 +2966,7 @@ TEST_CASE(
 // Both put the same thing into the store under its mnemonic -- the algorithm's FACTORY, which is itself
 // the provider the store holds (GOAFactoryT implements Gem::Common::GProviderT). This pins that: a wrapper
 // re-appearing between factory and store breaks it.
-TEST_CASE("A built-in and a module register an algorithm through the same seam", "[oa][plugin]") {
+TEST_CASE("A built-in and a module register an algorithm through the same seam", "[oa][module]") {
     using oa_provider_t = Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>;
     using oa_factory_t = OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>;
     using ea_factory_t = OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>;
@@ -2982,7 +2982,7 @@ TEST_CASE("A built-in and a module register an algorithm through the same seam",
         stored_factory->getName() == stored_factory->getAlgorithmName()
     ); // one name, two spellings
 
-    // (b) The module path (the author helper an OA plugin's manifest entry point calls) produces the very
+    // (b) The module path (the author helper an OA module's manifest entry point calls) produces the very
     // same handle: one contribution, tagged as the OA kind, whose thunk hands back the factory across the
     // plain-C void* boundary. Exercised here without a .so; example loadable-oa covers the dlopen
     // half.
@@ -3135,7 +3135,7 @@ std::string takeRefusal(const GContributionHandler &handler, const GemContributi
 
 } // anonymous namespace
 
-TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][plugin][reject]") {
+TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][module][reject]") {
     Gem::Geneva::LoadedModule taken;
     const GContributionHandler handler = genevaHandler(taken, Gem::Geneva::OA_CONTRIBUTION_KIND);
 
@@ -3183,7 +3183,7 @@ TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][plugin
 
 TEST_CASE(
     "The marshaller handler makes the checks of a store kind",
-    "[flat][plugin][marshaller][reject]"
+    "[flat][module][marshaller][reject]"
 ) {
     Gem::Geneva::LoadedModule taken;
     const GContributionHandler handler =
@@ -3246,7 +3246,7 @@ TEST_CASE(
 
 /******************************************************************************/
 
-TEST_CASE("The individual's author helper writes its manifest", "[flat][plugin]") {
+TEST_CASE("The individual's author helper writes its manifest", "[flat][module]") {
     const GemModuleManifest *manifest = Gem::Geneva::individualManifest<
         GIndividualFactory<FactorySphere>,
         "./config/ManifestProbe.json",
@@ -3268,7 +3268,7 @@ TEST_CASE("The individual's author helper writes its manifest", "[flat][plugin]"
 
 TEST_CASE(
     "GOptimizer enforces exactly one individual (optimization problem) per process",
-    "[flat][plugin][goptimizer]"
+    "[flat][module][goptimizer]"
 ) {
     namespace fs = std::filesystem;
     const fs::path base = fs::temp_directory_path() / "geneva_claimonce_tests";

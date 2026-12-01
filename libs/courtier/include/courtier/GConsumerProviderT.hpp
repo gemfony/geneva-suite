@@ -55,7 +55,7 @@
 #include "common/GTypeToStringT.hpp"
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GBaseConsumerT.hpp"
-#include "courtier/GConsumerPlugin.hpp"
+#include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerSpec.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessable.hpp"
@@ -67,7 +67,7 @@ namespace Gem::Courtier {
  * @brief What a program learns about one consumer family for its item type, and how it builds
  * the family's consumer (on the submitter) or client (on a client).
  *
- * A provider is contributed by a consumer module (courtier/GConsumerPlugin.hpp) and held in the
+ * A provider is contributed by a consumer module (courtier/GConsumerModule.hpp) and held in the
  * catalogue of its item type (consumerCatalog()); the launcher (courtier/GLauncherT.hpp) asks it
  * for its options, its configuration, the role of the process and, when the consumer is chosen,
  * for anything it misses that the program must contribute (missingPrerequisite()). The shipped
@@ -230,7 +230,7 @@ private:
 };
 
 /******************************************************************************/
-// Declared in courtier/GConsumerPlugin.hpp
+// Declared in courtier/GConsumerModule.hpp
 template <ProcessableItem processable_type>
 Gem::Common::GContributionHandler consumerContributionHandler() {
     auto handler = Gem::Common::storeContributionHandler<GConsumerProviderPtrT<processable_type>>(

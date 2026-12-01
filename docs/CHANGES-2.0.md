@@ -334,7 +334,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **"Not set" is `null` in a file, `std::optional` in code and the option left out on the command
   line** (a behaviour change). The word `"empty"` was the value of a string that was not set
   (`--cp_file`, `termination_file`, `custom_options` of the external evaluator, the monitor options
-  of the examples), beside `""` for others (`individual_plugin_path`); a file called `empty` could
+  of the examples), beside `""` for others (`individual_module_path`); a file called `empty` could
   not be named. Such a setting is a `std::optional` now, and `GSettings` / `GParserBuilder` read and
   write a `std::optional` member in a file as JSON `null` when it is not set (before, a
   `std::optional` member was an option of the command line only). An empty string is refused in a
@@ -343,7 +343,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   returns a `std::optional<std::string>`; `GOptimizationAlgorithmSettings::termination_file` is a
   `std::optional<std::string>`, and `touched_termination_active` without a file is refused; the
   constants `DEFAULTTERMINATIONFILE`, `GEEI_DEF_CUSTOMOPTIONS` and `GEEI_DEF_RUNID` are gone; the
-  keys `individual_plugin_path` and `algorithms` are `null` when not set. A file written before holds `""`
+  keys `individual_module_path` and `algorithms` are `null` when not set. A file written before holds `""`
   or `"empty"` for these keys: `""` is refused, `"empty"` would now name a file of that name;
   either is replaced by `null` (or the file is written anew).
   `GParserBuilder::registerCLParameter()` for a `std::optional` takes a value for the option given
@@ -772,7 +772,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Geneva installs a generic optimizer, `geneva-optimize`, into `<prefix>/bin`**
   (`CMAKE_INSTALL_BINDIR`, also when the `INSTALL_PREFIX_*` locations are set). It has no problem
   compiled in and runs the one a module brings, with every algorithm, consumer and option of a
-  Geneva program. A plain name given to `--individual` (or `individual_plugin_path`) -- no
+  Geneva program. A plain name given to `--individual` (or `individual_module_path`) -- no
   directory, no extension -- names a module shipped with Geneva, `lib<name>.so` beside the
   libraries; a path names a module of one's own, as before. The modules of the library's
   individuals are installed there: `GExternalEvaluatorIndividual` (the problem is an external
@@ -1621,6 +1621,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GGenome::getNStoredResults()` | `numberOfCriteria()` (courtier's result store keeps its own names) |
   | `registerPluggableOM(m)`, `resetPluggableOM()` (GOptimizer, the algorithms, their factories, `GCollectiveMonitor`, whose reset was `resetPluggbleOM()`) | `registerMonitor(m)`, `resetMonitors()` |
   | `hasOptimizationMonitors()` (GOptimizer, `GCollectiveMonitor`), `hasPluggableOptimizationMonitors()` (the algorithms) | `hasMonitors()` |
+  | "plugin": the key `individual_plugin_path`, the headers `geneva/genome/GIndividualPlugin.hpp`, `geneva/oa/GOAPlugin.hpp`, `geneva/GMarshallerPlugin.hpp`, `courtier/GConsumerPlugin.hpp`, the keyword `PLUGIN` of `GENEVA_DECLARE_INDIVIDUAL()`, the glue sources `*Plugin.cpp` | "module": `individual_module_path`, `GIndividualModule.hpp`, `GOAModule.hpp`, `GMarshallerModule.hpp`, `GConsumerModule.hpp`, `MODULE`, `*Module.cpp` |
 
 ## 8. Checkpointing
 

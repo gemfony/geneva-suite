@@ -1,3 +1,17 @@
+/**
+ * @file
+ * @brief Module "glue" that makes GStarterIndividual a runtime-loadable Geneva individual.
+ *
+ * This is the entire author-facing surface for making an existing individual loadable at run time: the fixed
+ * extern "C" entry point gem_module_manifest(), delegating to the typed helper
+ * individualManifest<Factory, Config, Name>() (from the INSTALLED Geneva header geneva/genome/GIndividualModule.hpp).
+ * The individual registers itself for archives under its class_name (GGenomeT), in the compiled-in
+ * object library and in the loadable module alike, so this translation unit carries ONLY the manifest.
+ *
+ * Compiled into the module .so only (never the object library): the manifest symbol name is fixed, so a
+ * compile-in binary that links several individuals must not contain two definitions of it.
+ */
+
 /********************************************************************************
  *
  * This file is part of the Geneva library collection. The following license
@@ -27,28 +41,18 @@
  *
  ********************************************************************************/
 
-/**
- * @file
- * @brief Module "glue" that makes GMultiCriterionParabolaIndividual a runtime-loadable Geneva individual.
- *
- * This example ships its problem as a loadable module and runs it with the generic optimizer
- * (geneva-optimize) via --individual, instead of a bespoke main -- the load-from-disk model.
- * This translation unit holds only the fixed extern "C" entry point gem_module_manifest(); it does NOT
- * re-emit GMultiCriterionParabolaIndividual's archive registration (that lives in GMultiCriterionParabolaIndividual.cpp).
- */
-
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
 #include "common/GModuleManifest.hpp" // GemModuleManifest
 #include "geneva/genome/GIndividualFactory.hpp"
-#include "geneva/genome/GIndividualPlugin.hpp" // Gem::Geneva::individualManifest<>
+#include "geneva/genome/GIndividualModule.hpp" // Gem::Geneva::individualManifest<>
 
-#include "GMultiCriterionParabolaIndividual.hpp"
+#include "GStarterIndividual.hpp"
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactory<Gem::Geneva::GMultiCriterionParabolaIndividual>,
-        "./config/GMultiCriterionParabolaIndividual.json",
-        "GMultiCriterionParabolaIndividual">();
+        Gem::Geneva::Genome::GIndividualFactory<Gem::Geneva::GStarterIndividual>,
+        "./config/GStarterIndividual.json",
+        "GStarterIndividual">();
 }

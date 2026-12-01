@@ -44,7 +44,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactory.hpp"
-#include "geneva/genome/GIndividualPlugin.hpp" // Gem::Geneva::individualManifest<>
+#include "geneva/genome/GIndividualModule.hpp" // Gem::Geneva::individualManifest<>
 
 /** @brief Three int32 parameters in [0, 9]; the fitness is their sum (minimized) */
 class GInt32OnlyProblem : public Gem::Geneva::Genome::GGenomeT<GInt32OnlyProblem> {

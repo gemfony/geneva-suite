@@ -32,7 +32,7 @@
 GENEVA_DECLARE_INDIVIDUAL(GMultiCriterionParabolaIndividual
 	MODE    load
 	SOURCES GMultiCriterionParabolaIndividual.cpp
-	PLUGIN  GMultiCriterionParabolaIndividualPlugin.cpp
+	MODULE  GMultiCriterionParabolaIndividualModule.cpp
 	CONFIG  ./config/GMultiCriterionParabolaIndividual.json)
 
 # This problem exposes several conflicting evaluation criteria, so it must be optimized with a Pareto

@@ -37,7 +37,7 @@
 
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
-#include "courtier/GConsumerPlugin.hpp"
+#include "courtier/GConsumerModule.hpp"
 #include "courtier/gpu/GGPUConsumerProviderT.hpp"
 #include "geneva/genome/GGenome.hpp"
 

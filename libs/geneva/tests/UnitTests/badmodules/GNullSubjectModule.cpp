@@ -31,7 +31,7 @@
  * @file
  * @brief A deliberately broken module: a consumer contribution that names no item type.
  *
- * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[plugin][reject]"). A
+ * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[module][reject]"). A
  * hand-written consumer entry that gives only kind, mnemonic and factory leaves its subject null,
  * so nothing says which item type its provider distributes. A Geneva program must refuse it
  * BEFORE it calls the factory: the factory here ends the process, so a test that reaches it fails

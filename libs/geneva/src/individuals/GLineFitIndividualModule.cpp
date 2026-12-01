@@ -1,17 +1,3 @@
-/**
- * @file
- * @brief Module "glue" that makes GStarterIndividual a runtime-loadable Geneva individual.
- *
- * This is the entire author-facing surface for making an existing individual loadable at run time: the fixed
- * extern "C" entry point gem_module_manifest(), delegating to the typed helper
- * individualManifest<Factory, Config, Name>() (from the INSTALLED Geneva header geneva/genome/GIndividualPlugin.hpp).
- * The individual registers itself for archives under its class_name (GGenomeT), in the compiled-in
- * object library and in the loadable module alike, so this translation unit carries ONLY the manifest.
- *
- * Compiled into the module .so only (never the object library): the manifest symbol name is fixed, so a
- * compile-in binary that links several individuals must not contain two definitions of it.
- */
-
 /********************************************************************************
  *
  * This file is part of the Geneva library collection. The following license
@@ -41,18 +27,35 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief Module "glue" that makes GLineFitIndividual a runtime-loadable Geneva individual.
+ *
+ * This translation unit is compiled into the module .so ONLY (never the object library): it holds the fixed
+ * extern "C" entry point gem_module_manifest(), whose symbol name is fixed for the loader's dlsym and so
+ * must be unique per process. The individual registers itself for archives (GGenomeT), in the module and
+ * in any compile-in consumer.
+ *
+ * The manifest itself is built by the typed helper individualManifest<Factory, Config, Name>(): the factory
+ * is the standard config-driven flat-individual factory on GLineFitIndividual (which reads its data-point
+ * file from the named config), the config path is auto-created with the individual's defaults if absent, and
+ * the name is used for diagnostics.
+ */
+
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
 #include "common/GModuleManifest.hpp" // GemModuleManifest
 #include "geneva/genome/GIndividualFactory.hpp"
-#include "geneva/genome/GIndividualPlugin.hpp" // Gem::Geneva::individualManifest<>
+#include "geneva/genome/GIndividualModule.hpp" // Gem::Geneva::individualManifest<>
 
-#include "GStarterIndividual.hpp"
+#include "geneva/individuals/GLineFitIndividual.hpp"
 
+// The module entry point. The extern "C" wrapper is the only irreducible boilerplate (fixed symbol name for
+// the loader's dlsym); everything else is the typed individualManifest<> helper.
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactory<Gem::Geneva::GStarterIndividual>,
-        "./config/GStarterIndividual.json",
-        "GStarterIndividual">();
+        Gem::Geneva::Genome::GIndividualFactory<Gem::Geneva::Individuals::GLineFitIndividual>,
+        "./config/GLineFitIndividual.json",
+        "GLineFitIndividual">();
 }

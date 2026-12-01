@@ -70,7 +70,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/record/GRecorder.hpp"
 #include "courtier/GBaseConsumerT.hpp"
-#include "courtier/GConsumerPlugin.hpp"
+#include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GLauncherT.hpp"

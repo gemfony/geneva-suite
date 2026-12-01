@@ -52,7 +52,7 @@ SET(LIBRARIES_TO_LINK
 # is kind-agnostic -- it builds a shared MODULE that links none of the Geneva libraries (resolving their
 # symbols from the HOST PROCESS at load time via RTLD_GLOBAL, needing only their headers, with pinned ABI
 # flags) -- so it serves an individual-plus-marshaller module exactly as it serves any other.
-GENEVA_ADD_INDIVIDUAL_MODULE(GGPUParaboloid GGPUParaboloidPlugin.cpp)
+GENEVA_ADD_INDIVIDUAL_MODULE(GGPUParaboloid GGPUParaboloidModule.cpp)
 
 # (2) The generic optimizer -> loads the GPU problem at runtime. ENABLE_EXPORTS so a module loaded RTLD_GLOBAL
 # resolves against one symbol namespace (single archive registry + single Geneva singletons).

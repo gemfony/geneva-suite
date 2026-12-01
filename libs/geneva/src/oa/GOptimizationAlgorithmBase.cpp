@@ -219,7 +219,7 @@ void readCheckpointFile(
     }
 
     // A checkpoint holds the algorithm AND its polymorphic population, so the concrete individual type
-    // must be registered (compiled in, or loaded from an --individual plugin) before this point --
+    // must be registered (compiled in, or loaded from an --individual module) before this point --
     // exactly like the networked wire; otherwise the codec throws deep inside (an unknown archive tag).
     // Translate that, and a file that is no checkpoint, into actionable guidance.
     try {

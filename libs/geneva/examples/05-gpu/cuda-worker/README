@@ -37,7 +37,7 @@ Structure: a loadable module + a thin program
 ----------------------------------------------
 The optimization individual (GImageIndividual) AND its GPU marshaller (GMonaLisaGPUMarshaller) are
 packaged into ONE runtime-loadable shared object, libGImageIndividual.so (built by
-GImageIndividualPlugin.cpp, a two-contribution manifest -- the same GPU-problem-as-a-module shape as
+GImageIndividualModule.cpp, a two-contribution manifest -- the same GPU-problem-as-a-module shape as
 example loadable-gpu). GCUDAWorker is a thin program: it loads that module with `--module`, names
 only the flat-genome base and the loaded factory, and adds the two pieces a generic optimizer cannot
 -- it loads the target image (the fitness reference + canvas) and registers GImagePOM (the
@@ -145,7 +145,7 @@ Files
 -----
   GCUDAWorker.cpp              the thin program: loads the module, the target image and GImagePOM
   GImageIndividual.{hpp,cpp}   the individual (triangles, background, CPU evaluate())
-  GImageIndividualPlugin.cpp   the module's entry point (individual + marshaller)
+  GImageIndividualModule.cpp   the module's entry point (individual + marshaller)
   GMonaLisaGPUMarshaller.hpp   flattens a generation for the device kernel
   GMonaLisaProblem.hpp         the host renderer and score, shared by CPU and the parity check
   GImagePOM.hpp                the monitor that writes the best image of each iteration

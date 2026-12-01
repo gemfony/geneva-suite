@@ -69,7 +69,7 @@
 #include "common/GStopwatch.hpp"       // GStopwatch, the wait for clients
 #include "common/record/GRecorder.hpp" // --recordDir, closeAll() at the end of run()
 #include "courtier/GBaseClientT.hpp"
-#include "courtier/GConsumerPlugin.hpp"
+#include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GConsumerSpec.hpp"
