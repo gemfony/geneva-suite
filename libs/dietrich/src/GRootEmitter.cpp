@@ -1368,7 +1368,7 @@ std::string GRootEmitter::emitDocument(const GPlotDesigner &gpd) const {
     result << indent << "graphPad->cd();" << '\n' << indent << "cc->cd();" << '\n';
 
     // Check if we are supposed to output a png file
-    if(gpd.add_print_command_ && plot_name.string() != "empty" && not(plot_name.string()).empty()) {
+    if(gpd.add_print_command_ && not plot_name.empty()) {
         // The picture is named by the macro's file name alone, without its directory, so that the
         // macro works from wherever it lies (and is moved); make sure there are no white spaces
         std::string const plot_name_local =

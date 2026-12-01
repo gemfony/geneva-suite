@@ -65,17 +65,14 @@ namespace Gem::Geneva::Individuals {
  *
  * The program is started without a shell (Gem::Common::runExternalCommand), so the options are
  * split here: at whitespace, into words, each word one argument. Quotes are not interpreted; an
- * option value that contains a space cannot be passed this way. "empty" (the default) or an empty
- * string means no options.
+ * option value that contains a space cannot be passed this way. An empty string (the default)
+ * means no options.
  *
  * @param custom_options The configured custom options
  * @return The words of @p custom_options
  */
 static std::vector<std::string> customOptionArguments(const std::string &custom_options) {
     std::vector<std::string> words;
-    if(custom_options == "empty") {
-        return words;
-    }
     std::istringstream stream(custom_options);
     for(std::string word; stream >> word;) {
         words.push_back(std::move(word));
@@ -165,9 +162,7 @@ static Gem::Common::GProgramResult runStep(
  */
 GExternalEvaluatorIndividual::GExternalEvaluatorIndividual()
   : program_name_(GEEI_DEF_PROGNAME)
-  , custom_options_(GEEI_DEF_CUSTOMOPTIONS)
-  , parameter_file_base_name_(GEEI_DEF_PARFILEBASENAME)
-  , run_id_(GEEI_DEF_RUNID) { /* nothing */
+  , parameter_file_base_name_(GEEI_DEF_PARFILEBASENAME) { /* nothing */
 }
 
 /******************************************************************************/
@@ -195,7 +190,7 @@ std::string GExternalEvaluatorIndividual::getProgramName() const {
  * @brief Sets custom command-line options for the external evaluation program.
  *
  * @param custom_options The custom options, split at whitespace into separate arguments (no shell,
- * no quoting; "empty" for none)
+ * no quoting; an empty string for none)
  */
 void GExternalEvaluatorIndividual::setCustomOptions(const std::string &custom_options) {
     custom_options_ = custom_options;
@@ -411,10 +406,10 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
 /**
  * @brief Allows to assign a run-id to this individual.
  *
- * @param run_id The run identifier to assign; must be non-empty and not the literal "empty"
+ * @param run_id The run identifier to assign; must be non-empty
  */
 void GExternalEvaluatorIndividual::setRunId(const std::string &run_id) {
-    if(run_id.empty() || "empty" == run_id) {
+    if(run_id.empty()) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "Attempt to set an invalid run id: \"" << run_id << "\"" << '\n'
@@ -491,7 +486,8 @@ std::chrono::seconds GExternalEvaluatorIndividual::getEvaluationTimeLimit() cons
  */
 static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual::Config &c) {
     // Give the external program the opportunity to perform initial work
-    if(auto const run = runStep(c.program_name, c.custom_options, "--init"); not succeeded(run)) {
+    if(auto const run = runStep(c.program_name, c.custom_options.value_or(std::string()), "--init");
+       not succeeded(run)) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "The external program " << Gem::Common::howItEnded(run, {}) << " in its --init step."
@@ -503,7 +499,7 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
     // Now ask the external program for setup information
     Gem::Common::GFileExchangeSpec spec;
     spec.program = c.program_name;
-    spec.arguments = customOptionArguments(c.custom_options);
+    spec.arguments = customOptionArguments(c.custom_options.value_or(std::string()));
     spec.arguments.emplace_back("--setup");
     spec.arguments.push_back(runFileArgument("--output=", SETUP_FILE));
     spec.arguments.push_back("--initvalues=" + c.init_values);
@@ -759,7 +755,7 @@ GExternalEvaluatorIndividual::buildAdaptionConfig(const Genome::GGenome &sample,
 void GExternalEvaluatorIndividual::applyConfig(GExternalEvaluatorIndividual &ind, const Config &c) {
     ind.setExchangeBaseName(c.parameter_file_base_name);
     ind.setProgramName(c.program_name);
-    ind.setCustomOptions(c.custom_options);
+    ind.setCustomOptions(c.custom_options.value_or(std::string()));
     ind.setNExpectedResults(c.n_results_expected);
     ind.setRemoveExecTemporaries(c.remove_exec_temporaries);
     ind.setEvaluationTimeLimit(c.evaluation_time_limit);
@@ -786,7 +782,8 @@ void GExternalEvaluatorIndividual::finalize(const Config &c) {
         return;
     }
 
-    if(auto const run = runStep(c.program_name, c.custom_options, "--finalize");
+    if(auto const run =
+           runStep(c.program_name, c.custom_options.value_or(std::string()), "--finalize");
        not succeeded(run)) {
         GEM_LOGGER << "In GExternalEvaluatorIndividual::finalize(): the external program "
                    << Gem::Common::howItEnded(run, {}) << " in its --finalize step." << '\n'

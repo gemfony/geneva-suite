@@ -300,13 +300,13 @@ GParsableI &GParsableI::operator<<([[maybe_unused]] nextComment const &nc) {
  *
  * The comment will be split in case of newlines and semicolons.
  *
- * @param comment The comment string to be split (the literal "empty" and an empty string yield no tokens)
+ * @param comment The comment string to be split (an empty string yields no tokens)
  * @return A vector of the individual sub-tokens obtained from @p comment
  */
 std::vector<std::string> GParsableI::splitComment(std::string const &comment) {
     std::vector<std::string> results;
 
-    if(not comment.empty() && comment != "empty") {
+    if(not comment.empty()) {
         // Split according to newlines, then break each line into sub-tokens at semicolons
         std::istringstream buffer(comment);
         std::string line;

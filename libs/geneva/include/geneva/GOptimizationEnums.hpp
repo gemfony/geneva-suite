@@ -170,7 +170,6 @@ constexpr bool DEFAULTEMITTERMINATIONREASON = true;
 /**
  * The name of a termination file
  */
-const std::string DEFAULTTERMINATIONFILE = "empty";
 
 /******************************************************************************/
 /**

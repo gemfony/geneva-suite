@@ -198,7 +198,14 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         refused([](auto &s) { s.late_return_cap_factor = -1.; }, "negative");
         refused([](auto &s) { s.n_recordbest_global_individuals = 0; }, "recorded");
         refused([](auto &s) { s.cp_base_name = ""; }, "cp_base_name");
-        refused([](auto &s) { s.cp_directory = "empty"; }, "cp_directory");
+        refused([](auto &s) { s.cp_directory = ""; }, "cp_directory");
+        refused(
+            [](auto &s) {
+                s.termination_file.reset();
+                s.terminate_on_file_modification = true;
+            },
+            "termination_file is null"
+        );
         // A maximum of 0 means no limit, so it is not below the minimum
         auto s = nm.settings();
         s.max_iteration = 0;

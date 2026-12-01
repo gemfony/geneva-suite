@@ -40,6 +40,7 @@
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
+#include "common/GCommandLineParser.hpp" // the options without a default
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
@@ -188,28 +189,28 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
     ) << "Indicates whether only the best individuals should be copied when"
       << '\n'
       << "switching from one optimization algorithm to the next";
-    gpb.registerFileParameter<std::string>(
+    gpb.registerFileParameter<std::optional<std::string>>(
         "individual_plugin_path",
-        std::string(),
-        [this](std::string const &p) { file_individual_ = p; }
+        std::nullopt,
+        [this](std::optional<std::string> const &p) { file_individual_ = p; }
     ) << "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at "
          "startup,"
       << '\n'
       << "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual)." << '\n'
-      << "Empty (the default) means the individual is compiled into this binary. The --individual"
+      << "null (the default) means the individual is compiled into this binary. The --individual"
       << '\n'
       << "command-line option overrides this setting.";
-    gpb.registerFileParameter<std::string>(
+    gpb.registerFileParameter<std::optional<std::string>>(
         "algorithms",
-        std::string(),
-        [this](std::string const &chain) { file_algorithms_ = chain; }
+        std::nullopt,
+        [this](std::optional<std::string> const &chain) { file_algorithms_ = chain; }
     ) << "The chain of algorithms of a run, written as the value of -a, e.g."
       << '\n'
       << "\"ea(./ea1.json),nm,cgd\": a mnemonic per entry, optionally with a settings file in"
       << '\n'
-      << "parentheses. Empty (the default) names none here. -a on the command line wins over it;"
+      << "parentheses. null (the default) names none here. -a on the command line wins over it."
       << '\n'
-      << "given, it replaces the algorithms the program sets in code.";
+      << "Given, it replaces the algorithms the program sets in code.";
     gpb.registerFileParameter<bool>(
         "record_best_fitness",
         false,
@@ -233,10 +234,9 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
 
 /******************************************************************************/
 void GOptimizationDescription::addEarlyOptions(Gem::Common::GParserBuilder &gpb) {
-    gpb.registerCLParameter<std::string>(
+    gpb.registerCLParameter(
         "individual,i",
         cl_individual_,
-        std::string(),
         "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at "
         "startup, or the plain name of one shipped with Geneva (e.g. "
         "GExternalEvaluatorIndividual). "
@@ -255,11 +255,11 @@ std::vector<Gem::Common::GContributionHandler> GOptimizationDescription::moduleH
 
 /******************************************************************************/
 std::vector<std::filesystem::path> GOptimizationDescription::modulesToLoad() {
-    const std::string &named = cl_individual_.empty() ? file_individual_ : cl_individual_;
-    if(named.empty()) {
+    const std::optional<std::string> &named = cl_individual_ ? cl_individual_ : file_individual_;
+    if(not named) {
         return {};
     }
-    return {individualModule(named)};
+    return {individualModule(*named)};
 }
 
 /******************************************************************************/
@@ -296,10 +296,9 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         listing += std::format("{}:  {}\n", key, oaFactoryStore()->at(key)->getName());
     }
     gpb.beginCLSection("Optimization options");
-    gpb.registerCLParameter<std::string>(
+    gpb.registerCLParameter(
         "optimizationAlgorithms,a",
         cl_algorithms_,
-        std::string(),
         std::format(
             "The chain of algorithms of this run, e.g. "
             "\"ea(/some/dir/ea1.json),nm,ea(/some/dir/ea2.json),cgd\" (quoted in the shell): a "
@@ -313,10 +312,9 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
             listing
         )
     );
-    gpb.registerCLParameter<std::string>(
+    gpb.registerCLParameter(
         "cp_file,f",
         cp_file_,
-        std::string("empty"),
         "A file (including its path) holding a checkpoint for the first optimization algorithm. "
         "The run continues from the state it holds, with the settings of this job: halt criteria, "
         "checkpoint settings, threads and report interval come from this job's configuration, and "
@@ -369,21 +367,23 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
 
 /******************************************************************************/
 std::vector<GAlgorithmEntry> GOptimizationDescription::algorithms() const {
-    if(not Gem::Common::trimWhitespace(cl_algorithms_).empty()) {
-        return parseAlgorithmList(cl_algorithms_, "-a");
+    if(cl_algorithms_) {
+        return parseAlgorithmList(*cl_algorithms_, "-a");
     }
-    return parseAlgorithmList(file_algorithms_, "the key algorithms");
+    if(file_algorithms_) {
+        return parseAlgorithmList(*file_algorithms_, "the key algorithms");
+    }
+    return {};
 }
 
 std::string GOptimizationDescription::algorithmsSource() const {
-    if(not Gem::Common::trimWhitespace(cl_algorithms_).empty()) {
+    if(cl_algorithms_) {
         return "-a";
     }
-    return Gem::Common::trimWhitespace(file_algorithms_).empty() ? std::string()
-                                                                 : "the key algorithms";
+    return file_algorithms_ ? "the key algorithms" : std::string();
 }
 
-const std::string &GOptimizationDescription::checkpointFile() const {
+const std::optional<std::string> &GOptimizationDescription::checkpointFile() const {
     return cp_file_;
 }
 

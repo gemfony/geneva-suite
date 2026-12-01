@@ -50,10 +50,11 @@
                 "The name of a file which, when modified after the start of an",
                 "optimization run, instructs Geneva to terminate optimization.",
                 "This can be used to \"touch a file\" after the start of an optimization",
-                "run, which will lead to the termination of the run after the current iteration."
+                "run, which will lead to the termination of the run after the current iteration.",
+                "null: no such file"
             ],
-            "default": "empty",
-            "value": "empty"
+            "default": null,
+            "value": null
         },
         "touched_termination_active": {
             "comment": [

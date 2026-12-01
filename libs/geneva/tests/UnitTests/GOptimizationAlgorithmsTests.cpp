@@ -4411,7 +4411,7 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     // Without -a, the chain set in code runs, in the order of the calls
     const GParsedDescription parsed({"unit-test"});
     CHECK(parsed.geneva.algorithms().empty());
-    CHECK(parsed.geneva.checkpointFile() == "empty");
+    CHECK_FALSE(parsed.geneva.checkpointFile().has_value());
     Gem::Geneva::GOptimizer go(parsed.geneva);
     go.addAlgorithm(shortEA());
     go.addAlgorithm("sa");
@@ -4478,9 +4478,27 @@ TEST_CASE(
         CHECK(entries.front().mnemonic == "nm");
     }
 
-    SECTION("empty names no chain: the one in code runs") {
-        const GParsedDescription parsed({"unit-test"}, write_config(""));
+    SECTION("null names no chain: the one in code runs; an empty string is refused") {
+        const std::filesystem::path config = dir / "GOptimizer.json";
+        std::ofstream(config) << R"({ "algorithms": { "value": null } })" << '\n';
+        const GParsedDescription parsed({"unit-test"}, config);
         CHECK(parsed.geneva.algorithms().empty());
+        CHECK(parsed.geneva.algorithmsSource().empty());
+        CHECK_THROWS_WITH(
+            GParsedDescription({"unit-test"}, write_config("")),
+            ContainsSubstring("\"algorithms\" is the empty string")
+        );
+    }
+
+    SECTION("--cp_file and -a refuse an empty value") {
+        CHECK_THROWS_WITH(
+            GParsedDescription({"unit-test", "--cp_file", ""}),
+            ContainsSubstring("--cp_file was given an empty value")
+        );
+        CHECK_THROWS_WITH(
+            GParsedDescription({"unit-test", "-a", ""}),
+            ContainsSubstring("--optimizationAlgorithms was given an empty value")
+        );
     }
 
     SECTION("the same checks and messages as -a, naming the key") {

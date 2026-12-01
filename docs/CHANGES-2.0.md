@@ -331,9 +331,27 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   it in code). A malformed entry, an unknown mnemonic or a missing file ends the program at the
   start with a message that names the entry. `GOptimizationDescription::algorithms()` returns
   `GAlgorithmEntry`s (mnemonic, settings file); `parseAlgorithmList()` reads a value of `-a`.
+- **"Not set" is `null` in a file, `std::optional` in code and the option left out on the command
+  line** (a behaviour change). The word `"empty"` was the value of a string that was not set
+  (`--cp_file`, `termination_file`, `custom_options` of the external evaluator, the monitor options
+  of the examples), beside `""` for others (`individual_plugin_path`); a file called `empty` could
+  not be named. Such a setting is a `std::optional` now, and `GSettings` / `GParserBuilder` read and
+  write a `std::optional` member in a file as JSON `null` when it is not set (before, a
+  `std::optional` member was an option of the command line only). An empty string is refused in a
+  file and on the command line, with a message that names the key or the option; the help shows no
+  default for such an option. What a program meets: `GOptimizationDescription::checkpointFile()`
+  returns a `std::optional<std::string>`; `GOptimizationAlgorithmSettings::termination_file` is a
+  `std::optional<std::string>`, and `touched_termination_active` without a file is refused; the
+  constants `DEFAULTTERMINATIONFILE`, `GEEI_DEF_CUSTOMOPTIONS` and `GEEI_DEF_RUNID` are gone; the
+  keys `individual_plugin_path` and `algorithms` are `null` when not set. A file written before holds `""`
+  or `"empty"` for these keys: `""` is refused, `"empty"` would now name a file of that name;
+  either is replaced by `null` (or the file is written anew).
+  `GParserBuilder::registerCLParameter()` for a `std::optional` takes a value for the option given
+  without one. Where a function took the word `"empty"` for "none" (the caller of the range
+  checks of `common`, the plot name of `GPlotDesigner::plot()`, a comment), the empty string says it.
 - **The chain of a run can be kept in `GOptimizer.json`** under the key `algorithms`, written as the
   value of `-a` (`"algorithms": {"value": "ea(./ea1.json),nm,cgd"}`), so that an installed program
-  such as `geneva-optimize` is configured by its files alone. Empty (the default) names no chain.
+  such as `geneva-optimize` is configured by its files alone. `null` (the default) names no chain.
   The precedence is `-a`, then the key, then the chain set in code, then the default algorithm;
   the key is checked as `-a` is, and its messages name the key. A chain from the key replaces the
   one set in code as `-a` does, and the log line names where it came from.

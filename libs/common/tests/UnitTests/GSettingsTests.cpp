@@ -133,15 +133,17 @@ struct Checked {
     }
 };
 
-/** A struct with an option that is written only when it is given */
+/** A struct with values that may be not set */
 struct WithOptional {
     std::optional<std::uint32_t> max_iterations;
     std::optional<std::chrono::seconds> max_seconds;
+    std::optional<std::string> file;
 
     static auto settings() {
         return std::make_tuple(
             setting("maxIterations", &WithOptional::max_iterations, "The iterations"),
-            setting("maxSeconds", &WithOptional::max_seconds, "The seconds")
+            setting("maxSeconds", &WithOptional::max_seconds, "The seconds"),
+            setting("file", &WithOptional::file, "A file")
         );
     }
 };
@@ -368,12 +370,49 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     CHECK(given.max_iterations == 0U);
     CHECK(given.max_seconds == 30s);
     CHECK_THROWS_AS(parse({"--maxSeconds", "-1"}), GCommandLineError);
-    // In a file a std::optional member has no entry
-    GParserBuilder file;
-    WithOptional values{.max_iterations = 7};
-    registerFileSettings(file, values);
-    CHECK(file.numberOfFileOptions() == 0);
-    CHECK(values.max_iterations == 7U);
+    // "Not set" is said by leaving the option out, never by an empty value; the help shows no
+    // default for it
+    CHECK(parse({"--file", "a.txt"}).file == "a.txt");
+    CHECK_THROWS_WITH(parse({"--file", ""}), ContainsSubstring("--file was given an empty value"));
+    std::string help;
+    try {
+        (void)parse({"--no-such-option"});
+    }
+    catch(GCommandLineError const &e) {
+        help = e.usage();
+    }
+    CHECK_THAT(help, ContainsSubstring("--file arg"));
+    CHECK_THAT(help, not ContainsSubstring("--file arg (="));
+}
+
+TEST_CASE("A std::optional member is null in a file when it is not set", "[common][settings]") {
+    // A value that is not set is JSON null; written and read back it stays as it was
+    const auto path = scratch("optional");
+    const auto defaults = readSettings<WithOptional>(path);
+    CHECK_FALSE(defaults.file.has_value());
+    CHECK_FALSE(defaults.max_iterations.has_value());
+    const auto doc = parseJsonFile(path);
+    CHECK(doc.at("file").at("value").is_null());
+    CHECK(doc.at("file").at("default").is_null());
+    CHECK(doc.at("maxSeconds").at("value").is_null());
+
+    std::filesystem::remove(path);
+    writeSettings(path, WithOptional{.max_iterations = 7, .file = "a.txt"});
+    const auto read = readSettings<WithOptional>(path);
+    CHECK(read.max_iterations == 7U);
+    CHECK_FALSE(read.max_seconds.has_value());
+    CHECK(read.file == "a.txt");
+
+    // An empty string is no second way to say "not set": it is refused, naming the key
+    writeText(path, R"({ "file": { "value": "" } })");
+    CHECK_THROWS_WITH(
+        readSettings<WithOptional>(path),
+        ContainsSubstring("\"file\" is the empty string") && ContainsSubstring("null")
+    );
+    writeText(path, R"({ "file": { "value": null }, "maxIterations": { "value": 3 } })");
+    const auto partly = readSettings<WithOptional>(path);
+    CHECK_FALSE(partly.file.has_value());
+    CHECK(partly.max_iterations == 3U);
 }
 
 /******************************************************************************/
@@ -729,11 +768,8 @@ TEST_CASE("A described struct serializes each member under its key", "[common][s
     CHECK_THAT(json, not ContainsSubstring("\"termination\""));
 }
 
-TEST_CASE(
-    "A run-time description with an option that is only written when given",
-    "[common][settings]"
-) {
-    // The entry is a command-line option only: the command line takes it, a file has no entry
+TEST_CASE("A run-time description with a value that may be not set", "[common][settings]") {
+    // The command line takes it when it is given; the file has its entry (null when not set)
     GSettingsListT<WithOptional> list;
     list.add(setting("maxIterations", &WithOptional::max_iterations, "The iterations"));
     GParserBuilder gpb;
@@ -744,7 +780,7 @@ TEST_CASE(
     CHECK(bound.max_iterations == 4U);
     GParserBuilder file;
     registerFileSettings(file, bound, list);
-    CHECK(file.numberOfFileOptions() == 0);
+    CHECK(file.numberOfFileOptions() == 1);
 }
 
 /******************************************************************************/

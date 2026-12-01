@@ -115,8 +115,9 @@ struct GOptimizationAlgorithmSettings {
     /// The maximum number of evaluations of the run (0: no limit). A run uses at most this many,
     /// often fewer: it ends before an iteration that would exceed it, never within one
     std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
-    /// A file which, when modified after the start of the run, ends it (terminate_on_file_modification)
-    std::string termination_file = DEFAULTTERMINATIONFILE;
+    /// A file which, when modified after the start of the run, ends it (terminate_on_file_modification);
+    /// not set: none
+    std::optional<std::string> termination_file;
     bool terminate_on_file_modification =
         false; ///< Whether a change of termination_file ends the run
     /// The number of iterations without improvement after which the individuals are asked to update
@@ -186,7 +187,7 @@ struct GOptimizationAlgorithmSettings {
                     "optimization run, instructs Geneva to terminate optimization.\n"
                     "This can be used to \"touch a file\" after the start of an optimization\n"
                     "run, which will lead to the termination of the run after the current "
-                    "iteration."
+                    "iteration.\nnull: no such file"
                 ),
                 setting(
                     "touched_termination_active",
@@ -1159,7 +1160,7 @@ private:
 
     std::uint32_t stall_counter_ = 0; ///< Counts the number of iterations without improvement
 
-    mutable std::string cp_last_ = "empty"; ///< The name of the last saved checkpoint
+    mutable std::string cp_last_; ///< The name of the last saved checkpoint (empty: none yet)
     /// transient: the time limit of this run (max_duration from the start of optimize()), on the
     /// steady clock, which a step of the system time does not move; not checkpointed, so a resumed
     /// run measures from its own start

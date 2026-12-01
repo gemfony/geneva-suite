@@ -37,6 +37,7 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GCommandLineParser.hpp" // the options without a default
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "geneva/oa/GPostProcessorT.hpp"
@@ -51,8 +52,8 @@ using namespace Gem::Geneva;
 
 /** The program's own options */
 struct ProgramOptions {
-    std::string monitorTimings = "empty"; ///< --monitorTimings
-    bool usePostProcessor = false;        ///< --usePostProcessor
+    std::optional<std::string> monitorTimings; ///< --monitorTimings
+    bool usePostProcessor = false;             ///< --usePostProcessor
 };
 
 /**
@@ -108,14 +109,14 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     // Register pluggable optimization monitors, if requested by the user
     // See example monitors for more monitors
 
-    if(monitorTimings != "empty") {
+    if(monitorTimings) {
         // The times go into the stream named by the option (a CSV file and a plot in the record
         // directory, --recordDir)
         auto const processingTimesLogger_ptr = std::make_shared<GProcessingTimesLogger>(
             100, // nBins in x-direction
             100  // nBins in y-direction
         );
-        processingTimesLogger_ptr->setStreamName(monitorTimings);
+        processingTimesLogger_ptr->setStreamName(*monitorTimings);
         go.registerPluggableOM(processingTimesLogger_ptr);
     }
 
@@ -153,13 +154,11 @@ int main(int argc, char **argv) {
     // The program's own options, in the launcher's command line and help text
     ProgramOptions options;
     auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
-        gpb.registerCLParameter<std::string>(
+        gpb.registerCLParameter(
             "monitorTimings",
             options.monitorTimings,
-            std::string("empty"),
             "Records the times of all processing steps into the stream of this name (files "
             "<name>.csv and <name>.C in the record directory)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
             std::string("processing_times")
         );
         gpb.registerCLParameter<bool>(

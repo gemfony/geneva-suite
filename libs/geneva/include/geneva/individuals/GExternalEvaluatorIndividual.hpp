@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <tuple>
@@ -89,11 +90,9 @@ constexpr double GEEI_DEF_MINVAR = -10.;
 constexpr double GEEI_DEF_MAXVAR = 10.;
 constexpr bool GEEI_DEF_USECONSTRAINEDDOUBLECOLLECTION = false;
 const std::string GEEI_DEF_PROGNAME = "./evaluator/evaluator.py";
-const std::string GEEI_DEF_CUSTOMOPTIONS = "empty";
 const std::string GEEI_DEF_PARFILEBASENAME = "parameter_file";
 constexpr std::size_t GEEI_DEF_NRESULTS = 1;
 const std::string GEEI_DEF_STARTMODE = "random";
-const std::string GEEI_DEF_RUNID = "empty";
 constexpr bool GEEI_DEF_REMOVETEMPORARIES = true;
 constexpr std::chrono::seconds GEEI_DEF_EVALUATIONTIMELIMIT{0};
 
@@ -256,13 +255,13 @@ public:
         double min_delta = GEEI_DEF_MINDELTA;
         double max_delta = GEEI_DEF_MAXDELTA;
         std::string program_name = GEEI_DEF_PROGNAME;
-        std::string custom_options = GEEI_DEF_CUSTOMOPTIONS;
+        std::optional<std::string> custom_options; ///< null: no custom options
         std::string parameter_file_base_name = GEEI_DEF_PARFILEBASENAME;
         std::string init_values = GEEI_DEF_STARTMODE;
         bool remove_exec_temporaries = GEEI_DEF_REMOVETEMPORARIES;
         std::chrono::seconds evaluation_time_limit = GEEI_DEF_EVALUATIONTIMELIMIT;
         // Discovered by buildGenome() from the external evaluator's setup output (not parsed from file):
-        std::string run_id = GEEI_DEF_RUNID;
+        std::string run_id;
         std::size_t n_results_expected = GEEI_DEF_NRESULTS;
         bool random_start = false; ///< whether the setup asked for random start values
 
@@ -357,7 +356,8 @@ public:
                     "custom_options",
                     &Config::custom_options,
                     "Any custom options you wish to pass to the external evaluator,\n"
-                    "split at whitespace into separate arguments (no shell, no quoting)"
+                    "split at whitespace into separate arguments (no shell, no quoting);\n"
+                    "null for none"
                 ),
                 setting(
                     "parameter_file",

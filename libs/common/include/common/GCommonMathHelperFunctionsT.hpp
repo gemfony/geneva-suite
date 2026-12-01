@@ -70,13 +70,13 @@ namespace Gem::Common {
 namespace Detail {
 
 /**
- * @brief The prefix of a range message naming the caller: "[caller] ", or nothing for "" or "empty".
+ * @brief The prefix of a range message naming the caller: "[caller] ", or nothing for "".
  *
  * @param caller The name of the calling context
  * @return The prefix
  */
 inline std::string rangeCaller(const std::string &caller) {
-    return (caller.empty() || caller == "empty") ? std::string() : "[" + caller + "] ";
+    return caller.empty() ? std::string() : "[" + caller + "] ";
 }
 
 /**
@@ -93,7 +93,7 @@ inline std::string rangeCaller(const std::string &caller) {
  * @param upper The upper boundary
  * @param lower_open If true, the lower boundary itself lies outside of the range
  * @param upper_open If true, the upper boundary itself lies outside of the range
- * @param caller The name of the calling context, for the error message ("" or "empty": none)
+ * @param caller The name of the calling context, for the error message ("": none)
  * @return true if val lies in the range
  * @throw gem_exception if lower <= upper does not hold
  */
@@ -132,7 +132,7 @@ bool inRange(
  * @param val The value to be constrained; modified in place if out of range
  * @param lower The lower (inclusive) boundary of the allowed range
  * @param upper The upper (inclusive) boundary of the allowed range
- * @param caller Optional name of the calling context, used in log/error messages ("empty" suppresses the prefix)
+ * @param caller Optional name of the calling context, used in log/error messages ("" suppresses the prefix)
  * @param verbose If true, emits a warning whenever the value is clamped
  * @return The (possibly clamped) value
  * @throw gem_exception if val is NaN or lower <= upper does not hold
@@ -142,7 +142,7 @@ fp_type enforceRangeConstraint(
     fp_type &val,
     const fp_type &lower,
     const fp_type &upper,
-    const std::string &caller = "empty",
+    const std::string &caller = std::string(),
     bool verbose = false
 ) {
     if(Detail::inRange(val, lower, upper, false, false, caller)) {
@@ -172,7 +172,7 @@ fp_type enforceRangeConstraint(
  * @param val The value to be checked
  * @param lower The lower (inclusive) boundary of the allowed range
  * @param upper The upper (inclusive) boundary of the allowed range
- * @param caller Optional name of the calling context, used in error messages ("empty" suppresses the prefix)
+ * @param caller Optional name of the calling context, used in error messages ("" suppresses the prefix)
  * @return true if lower <= val <= upper, false otherwise
  * @throw gem_exception if lower <= upper does not hold
  */
@@ -181,7 +181,7 @@ bool checkRangeCompliance(
     const num_type &val,
     const num_type &lower,
     const num_type &upper,
-    const std::string &caller = "empty"
+    const std::string &caller = std::string()
 ) {
     return Detail::inRange(val, lower, upper, false, false, caller);
 }

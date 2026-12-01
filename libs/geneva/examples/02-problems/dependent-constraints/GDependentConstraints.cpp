@@ -37,6 +37,7 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GCommandLineParser.hpp" // the options without a default
 #include "geneva/GOptimizer.hpp"
 
 // The individual that should be optimized
@@ -51,7 +52,7 @@ int main(int argc, char **argv) {
 
     bool printValid = false;
     bool useRawFitness = false;
-    std::string monitorSpec = "empty";
+    std::optional<std::string> monitorSpec;
     bool observeBoundaries = false;
 
     // The program's own options, in the launcher's command line and help text
@@ -73,10 +74,9 @@ int main(int argc, char **argv) {
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
-        gpb.registerCLParameter<std::string>(
+        gpb.registerCLParameter(
             "monitorSpec",
             monitorSpec,
-            std::string("empty"),
             "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
             "double, by its index)"
         );
@@ -110,10 +110,10 @@ int main(int argc, char **argv) {
 
              //---------------------------------------------------------------------------
              // Register a progress plotter with the global optimization algorithm factory
-             if(monitorSpec != "empty") {
+             if(monitorSpec) {
                  auto const progplot_ptr = std::make_shared<GProgressPlotter>();
 
-                 progplot_ptr->setProfileSpec(monitorSpec);
+                 progplot_ptr->setProfileSpec(*monitorSpec);
                  progplot_ptr->setObserveBoundaries(observeBoundaries);
                  progplot_ptr->setMonitorValidOnly(
                      printValid

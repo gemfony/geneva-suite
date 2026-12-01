@@ -495,7 +495,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation(std::uint32_t offset) {
     this->validateCheckpointFitsFirstAlgorithm();
 
     // Load the checkpoint file or create individuals from the content creator
-    if(cp_file_ != "empty") {
+    if(cp_file_) {
         this->loadFirstAlgorithmCheckpoint();
         // The checkpoint holds the whole population of the run: the individuals registered with this
         // object (push_back) start a new run only, as the content creator does. Kept, they would be
@@ -563,12 +563,12 @@ void GOptimizer::checkIndividualRegistered() const {
  * @brief Throws if a configured checkpoint file does not fit the first algorithm in the chain.
  */
 void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
-    if(cp_file_ != "empty" &&
-       not algorithms_cnt_[0]->cp_mnemonic_fits(std::filesystem::path(cp_file_))) {
+    if(cp_file_ && not algorithms_cnt_[0]->cp_mnemonic_fits(std::filesystem::path(*cp_file_))) {
         throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Checkpoint file " << cp_file_ << " does not" << '\n'
-                                            << "fit requirements of first algorithm "
-                                            << algorithms_cnt_[0]->getAlgorithmMnemonic() << '\n'
+            Gem::Common::g_error_streamer()
+            << "Checkpoint file " << *cp_file_ << " does not" << '\n'
+            << "fit requirements of first algorithm " << algorithms_cnt_[0]->getAlgorithmMnemonic()
+            << '\n'
         );
     }
 }
@@ -578,7 +578,7 @@ void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
  * @brief Loads the configured checkpoint into the first algorithm in the chain.
  */
 void GOptimizer::loadFirstAlgorithmCheckpoint() {
-    algorithms_cnt_[0]->loadCheckpoint(std::filesystem::path(cp_file_));
+    algorithms_cnt_[0]->loadCheckpoint(std::filesystem::path(*cp_file_));
 }
 
 /******************************************************************************/

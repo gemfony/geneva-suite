@@ -112,17 +112,12 @@ void GOptimizationAlgorithmSettings::check() const {
         "The number of best individuals to be recorded is 0"
     );
     checkThat(
-        not cp_base_name.empty() && cp_base_name != "empty",
-        "Invalid cp_base_name: \"",
-        cp_base_name,
-        "\""
+        not terminate_on_file_modification || termination_file.has_value(),
+        "touched_termination_active is true, but termination_file is null: name the file whose "
+        "modification ends the run"
     );
-    checkThat(
-        not cp_directory.empty() && cp_directory != "empty",
-        "Invalid cp_directory: \"",
-        cp_directory,
-        "\""
-    );
+    checkThat(not cp_base_name.empty(), "Invalid cp_base_name: \"", cp_base_name, "\"");
+    checkThat(not cp_directory.empty(), "Invalid cp_directory: \"", cp_directory, "\"");
     // A missing directory is created when the first checkpoint is written; an existing path must
     // be a directory
     const std::filesystem::path dir(cp_directory);
@@ -285,7 +280,7 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
         saveCheckpoint(output_file);
 
         // Remove the last checkoint file if requested by the user
-        if(this->settings().cp_remove && cp_last_ != "empty" &&
+        if(this->settings().cp_remove && not cp_last_.empty() &&
            std::filesystem::exists(std::filesystem::path(cp_last_))) {
             std::filesystem::remove(std::filesystem::path(cp_last_));
         }
@@ -1654,8 +1649,11 @@ bool GOptimizationAlgorithmBase::stopRequestHalt() const {
  * @return true if the termination file was modified after the run started, false otherwise
  */
 bool GOptimizationAlgorithmBase::touchHalt() const {
-    // Create a suitable path object
-    std::filesystem::path const p(this->settings().termination_file);
+    // Without a termination file there is nothing to watch
+    if(not this->settings().termination_file) {
+        return false;
+    }
+    std::filesystem::path const p(*this->settings().termination_file);
 
     // Return if the file doesn't exist
     if(not std::filesystem::exists(p)) {

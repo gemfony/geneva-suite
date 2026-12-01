@@ -37,21 +37,21 @@
         "comment": [
             "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at startup,",
             "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual).",
-            "Empty (the default) means the individual is compiled into this binary. The --individual",
+            "null (the default) means the individual is compiled into this binary. The --individual",
             "command-line option overrides this setting."
         ],
-        "default": "",
-        "value": ""
+        "default": null,
+        "value": null
     },
     "algorithms": {
         "comment": [
             "The chain of algorithms of a run, written as the value of -a, e.g.",
             "\"ea(./ea1.json),nm,cgd\": a mnemonic per entry, optionally with a settings file in",
-            "parentheses. Empty (the default) names none here. -a on the command line wins over it",
-            "given, it replaces the algorithms the program sets in code."
+            "parentheses. null (the default) names none here. -a on the command line wins over it.",
+            "Given, it replaces the algorithms the program sets in code."
         ],
-        "default": "",
-        "value": ""
+        "default": null,
+        "value": null
     },
     "record_best_fitness": {
         "comment": [

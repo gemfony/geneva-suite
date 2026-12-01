@@ -149,8 +149,8 @@ public:
     /** @brief Where the chain of algorithms() was given @return "-a", "the key algorithms", or
      *  empty if neither names one */
     [[nodiscard]] std::string algorithmsSource() const;
-    /** @brief The checkpoint named with --cp_file @return Its path; "empty" if none is named */
-    [[nodiscard]] const std::string &checkpointFile() const;
+    /** @brief The checkpoint named with --cp_file @return Its path; not set if none is named */
+    [[nodiscard]] const std::optional<std::string> &checkpointFile() const;
     /** @brief Whether only the best individuals pass from one algorithm to the next
      *  @return The key copy_best_individuals_only */
     [[nodiscard]] bool copyBestIndividualsOnly() const;
@@ -166,16 +166,16 @@ public:
     [[nodiscard]] GIndividualFactoryPtr loadedIndividual() const;
 
 private:
-    std::uint16_t n_producer_threads_ = 0;   ///< The key n_producer_threads
-    bool copy_best_individuals_only_ = true; ///< The key copy_best_individuals_only
-    bool record_best_fitness_ = false;       ///< The key record_best_fitness
-    std::string file_individual_;            ///< The key individual_plugin_path
-    bool gpu_random_numbers_ = false;        ///< The key gpu_random_numbers, --gpu_random_numbers
-    std::string cl_individual_;              ///< --individual
-    std::string cl_algorithms_;              ///< -a, as given
-    std::string file_algorithms_;            ///< The key algorithms, as given
-    std::string cp_file_ = "empty";          ///< --cp_file
-    LoadedModule taken_;                     ///< What the modules contributed
+    std::uint16_t n_producer_threads_ = 0;       ///< The key n_producer_threads
+    bool copy_best_individuals_only_ = true;     ///< The key copy_best_individuals_only
+    bool record_best_fitness_ = false;           ///< The key record_best_fitness
+    std::optional<std::string> file_individual_; ///< The key individual_plugin_path
+    bool gpu_random_numbers_ = false;          ///< The key gpu_random_numbers, --gpu_random_numbers
+    std::optional<std::string> cl_individual_; ///< --individual
+    std::optional<std::string> cl_algorithms_; ///< -a, as given
+    std::optional<std::string> file_algorithms_; ///< The key algorithms, as given
+    std::optional<std::string> cp_file_;         ///< --cp_file
+    LoadedModule taken_;                         ///< What the modules contributed
 };
 
 /******************************************************************************/

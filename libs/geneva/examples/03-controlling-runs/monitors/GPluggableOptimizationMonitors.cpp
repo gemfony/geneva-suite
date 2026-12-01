@@ -37,6 +37,7 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GCommandLineParser.hpp" // the options without a default
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 
@@ -47,17 +48,17 @@ using namespace Gem::Geneva;
 
 /** The program's own options */
 struct ProgramOptions {
-    bool printValid = false;                 ///< --printValid
-    bool useRawFitness = false;              ///< --useRawFitness
-    std::string monitorSpec = "empty";       ///< --monitorSpec
-    bool bestOnly = false;                   ///< --bestOnly
-    bool observeBoundaries = false;          ///< --observeBoundaries
-    std::string logAll = "empty";            ///< --logAll
-    std::string monitorNAdaptions = "empty"; ///< --monitorNAdaptions
-    std::string logSigma = "empty";          ///< --logSigma
-    std::string monitorTimings = "empty";    ///< --monitorTimings
-    bool addOneOnly = false;                 ///< --addOneOnly
-    bool printInitial = false;               ///< --printInitial
+    bool printValid = false;                      ///< --printValid
+    bool useRawFitness = false;                   ///< --useRawFitness
+    std::optional<std::string> monitorSpec;       ///< --monitorSpec
+    bool bestOnly = false;                        ///< --bestOnly
+    bool observeBoundaries = false;               ///< --observeBoundaries
+    std::optional<std::string> logAll;            ///< --logAll
+    std::optional<std::string> monitorNAdaptions; ///< --monitorNAdaptions
+    std::optional<std::string> logSigma;          ///< --logSigma
+    std::optional<std::string> monitorTimings;    ///< --monitorTimings
+    bool addOneOnly = false;                      ///< --addOneOnly
+    bool printInitial = false;                    ///< --printInitial
 };
 
 /**
@@ -96,10 +97,10 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
 
     // Register a progress plotter with the global optimization algorithm factory
     //! [monitors:register-plotter]
-    if(monitorSpec != "empty") {
+    if(monitorSpec) {
         auto const progplot_ptr = std::make_shared<GProgressPlotter>();
 
-        progplot_ptr->setProfileSpec(monitorSpec);
+        progplot_ptr->setProfileSpec(*monitorSpec);
         progplot_ptr->setObserveBoundaries(observeBoundaries);
         progplot_ptr->setMonitorValidOnly(
             printValid
@@ -118,9 +119,9 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     }
     //! [monitors:register-plotter]
 
-    if(logAll != "empty") {
+    if(logAll) {
         auto const allSolutionLogger_ptr = std::make_shared<GAllSolutionFileLogger>();
-        allSolutionLogger_ptr->setStreamName(logAll);
+        allSolutionLogger_ptr->setStreamName(*logAll);
         allSolutionLogger_ptr->setUseTrueFitness(
             false
         ); // Record the "transformed" fitness, not the "true" value
@@ -133,9 +134,9 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
         go.registerPluggableOM(allSolutionLogger_ptr);
     }
 
-    if(monitorNAdaptions != "empty") {
+    if(monitorNAdaptions) {
         auto const nAdaptionsLogger_ptr = std::make_shared<GNAdpationsLogger>();
-        nAdaptionsLogger_ptr->setStreamName(monitorNAdaptions);
+        nAdaptionsLogger_ptr->setStreamName(*monitorNAdaptions);
         nAdaptionsLogger_ptr->setMonitorBestOnly(false); // Output information for all individuals
         nAdaptionsLogger_ptr->setAddPrintCommand(
             true
@@ -144,10 +145,10 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
         go.registerPluggableOM(nAdaptionsLogger_ptr);
     }
 
-    if(logSigma != "empty") {
+    if(logSigma) {
         auto const sigmaLogger_ptr =
             std::make_shared<GAdaptorPropertyLogger<double>>("GDoubleGaussAdaptor", "sigma");
-        sigmaLogger_ptr->setStreamName(logSigma);
+        sigmaLogger_ptr->setStreamName(*logSigma);
 
         sigmaLogger_ptr->setMonitorBestOnly(false); // Output information for all individuals
         sigmaLogger_ptr->setAddPrintCommand(true);  // Create a PNG file if Root-file is executed
@@ -155,12 +156,12 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
         go.registerPluggableOM(sigmaLogger_ptr);
     }
 
-    if(monitorTimings != "empty") {
+    if(monitorTimings) {
         auto const processingTimesLogger_ptr = std::make_shared<GProcessingTimesLogger>(
             100, // nBins in x-direction
             100  // nBins in y-direction
         );
-        processingTimesLogger_ptr->setStreamName(monitorTimings);
+        processingTimesLogger_ptr->setStreamName(*monitorTimings);
         go.registerPluggableOM(processingTimesLogger_ptr);
     }
 
@@ -229,10 +230,9 @@ int main(int argc, char **argv) {
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
-        gpb.registerCLParameter<std::string>(
+        gpb.registerCLParameter(
             "monitorSpec",
             options.monitorSpec,
-            std::string("empty"),
             "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
             "double, by its index)"
         );
@@ -254,41 +254,33 @@ int main(int argc, char **argv) {
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
-        gpb.registerCLParameter<std::string>(
+        gpb.registerCLParameter(
             "logAll",
             options.logAll,
-            std::string("empty"),
             "Records all solutions into the stream of the name given (a CSV file in the record "
             "directory)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
             std::string("all_solutions")
         );
-        gpb.registerCLParameter<std::string>(
+        gpb.registerCLParameter(
             "monitorAdaptions",
             options.monitorNAdaptions,
-            std::string("empty"),
             "Records the number of adaptions of all individuals over the course of the "
             "optimization into the stream of the name given (a CSV file and a plot in the record "
             "directory). Useful for evolutionary algorithms only.",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
             std::string("n_adaptions")
         );
-        gpb.registerCLParameter<std::string>(
+        gpb.registerCLParameter(
             "logSigma",
             options.logSigma,
-            std::string("empty"),
             "Records the value of sigma of all adaptors, if GDoubleGaussAdaptors are being used, "
             "into the stream of the name given (a CSV file and a plot in the record directory)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
             std::string("adaptor_properties")
         );
-        gpb.registerCLParameter<std::string>(
+        gpb.registerCLParameter(
             "monitorTimings",
             options.monitorTimings,
-            std::string("empty"),
             "Records the times of all processing steps into the stream of this name (files "
             "<name>.csv and <name>.C in the record directory)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
             std::string("processing_times")
         );
         gpb.registerCLParameter<bool>(

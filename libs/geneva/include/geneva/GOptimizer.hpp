@@ -349,7 +349,7 @@ private:
     //! [coding-naming-example#3]
     //---------------------------------------------------------------------------
     // Name and path of a checkpoint file, if supplied by the user
-    std::string cp_file_ = "empty";
+    std::optional<std::string> cp_file_;
 
     //---------------------------------------------------------------------------
     // The list of "chained" optimization algorithms

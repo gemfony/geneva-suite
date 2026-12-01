@@ -910,7 +910,7 @@ void GPlotDesigner::setEmitter(std::shared_ptr<IPlotEmitter> emitter) {
  * backend is the default.
  *
  * @param plot_name The output file name; used to derive the png file name in the emitted print command
- * (the literal string "empty" or an empty path suppresses the print command)
+ * (an empty path suppresses the print command)
  * @return The complete backend document for the canvas and all registered plotters
  */
 std::string GPlotDesigner::plot(const std::filesystem::path &plot_name) const {
