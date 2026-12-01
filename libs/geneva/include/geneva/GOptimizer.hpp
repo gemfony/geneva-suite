@@ -50,7 +50,6 @@
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
-#include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaInitializer.hpp"
@@ -80,6 +79,11 @@ using GOABase = OA::GOptimizationAlgorithmBase;
  * program builds GOptimizer on the submitter from Geneva's description (runOptimization(), or
  * GOptimizer(const GOptimizationDescription &) inside the launcher's producing function);
  * GOptimizer() serves code that only chains algorithms.
+ *
+ * A GOptimizer is built once per run: a program adds and registers what the run needs (the
+ * algorithms, a default algorithm, a content creator and seeds, adaption configurations, monitors)
+ * and then calls optimize(). The add and register calls therefore have no remove or unregister
+ * counterpart on purpose; a run that needs another set-up builds another GOptimizer.
  */
 class GOptimizer // NOLINT(cppcoreguidelines-special-member-functions)
   : public Interface::GOptimizerIT<GOptimizer>
@@ -184,20 +188,6 @@ public:
     /** @brief Allows to reset the local pluggable optimization monitors */
     void resetPluggableOM();
 
-    /**
-     * @brief Registers a process-global evaluation fault injector (for testing consumer / algorithm
-     * error-handling and recovery paths). Registered like a pluggable monitor; pass nullptr to clear.
-     * Carries no per-individual state and is a no-op on production runs where none is registered.
-     * @param injector The fault injector to consult during each individual's process() (nullptr clears)
-     */
-    void registerFaultInjector(std::unique_ptr<GFaultInjector> injector) {
-        if(injector) {
-            GFaultInjectorRegistry::set(std::move(injector));
-        }
-        else {
-            GFaultInjectorRegistry::clear();
-        }
-    }
     /**
      * @brief Allows to check whether pluggable optimization monitors were registered.
      */

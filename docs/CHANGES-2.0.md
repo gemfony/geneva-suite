@@ -1594,6 +1594,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   |---|---|
   | `GOptimizer::operator&(alg)`, `operator&(mnemonic)` | `addAlgorithm(alg)`, `addAlgorithm(mnemonic)` (`go & "ea" & "cgd"` is two calls) |
   | `GOptimizer::setAlgorithmChain({...})`, `getAlgorithmChain()` | one `addAlgorithm(mnemonic)` per entry, in the order of the chain |
+  | `GOptimizer::registerFaultInjector(injector)` (a test hook) | `GFaultInjectorRegistry::set(injector)`, `clear()` |
 
 ## 8. Checkpointing
 
