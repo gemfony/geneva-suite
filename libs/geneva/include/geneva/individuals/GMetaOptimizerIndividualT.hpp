@@ -308,7 +308,7 @@ public:
 
     /***************************************************************************/
     /**
-     * The sub-runs have the same length in every meta-iteration (the sub-EA's max_iteration).
+     * The sub-runs have the same length in every meta-iteration (the sub-EA's max_iterations).
      *
      * @param meta_iteration The meta-iteration (unused)
      * @return 1
@@ -633,7 +633,7 @@ protected:
         configureSubEAStopCriteria(*ea_ptr);
 
         // Make sure the optimization is quiet, then run it.
-        ea_ptr->settings().report_iteration = 0;
+        ea_ptr->settings().report_interval = 0;
         ea_ptr->optimize();
 
         // A stop request ends the sub-run after its current iteration: its result is not scored
@@ -683,7 +683,7 @@ protected:
     /***************************************************************************/
     /**
      * @brief runOneSubOptimization() setup: the sub-EA stops as its configuration file says
-     * (max_iteration, max_stall_iteration, ...); MINSOLVERCALLS also stops on the quality threshold.
+     * (max_iterations, max_stall_iterations, ...); MINSOLVERCALLS also stops on the quality threshold.
      * It emits no termination reason.
      */
     void configureSubEAStopCriteria(OA::GEvolutionaryAlgorithm &ea) const {

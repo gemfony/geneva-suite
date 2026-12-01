@@ -78,7 +78,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
             GParChildSettings::settings(),
             std::make_tuple(
                 setting(
-                    "sorting_method",
+                    "sorting_mode",
                     &S::sorting_mode,
                     "The sorting scheme. Options\n"
                     "MUPLUSNU_SINGLEEVAL: MUPLUSNU mode with a single evaluation criterion\n"
@@ -267,7 +267,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * With @c stepControl = @c SELF_ADAPT and @c recombine_sigma = @c false, every step performs the
  * operations of the classic mutative-self-adaption EA (one log-normal \f$\sigma\f$ update per adaption
  * group, no recombination of \f$\sigma\f$); the remaining EA settings (@c size, @c n_parents,
- * @c sorting_method, @c max_iteration) and the adaption config (@c sigma, @c min/max_sigma,
+ * @c sorting_mode, @c max_iterations) and the adaption config (@c sigma, @c min/max_sigma,
  * @c sigma_sigma, @c ad_prob, …) keep their meaning.
  *
  * @note Clean-room implementation from the published methods (the equations above); no third-party

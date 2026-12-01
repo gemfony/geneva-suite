@@ -724,7 +724,7 @@ public:
     /**
      * @brief Builds an individual fully configured the way the factory would: installs the genome from
      *  @p c (whose par_dim the caller may have overridden) and the demo function, AND applies the base
-     *  GGenome options (eval_policy / maxmode / validity thresholds) from @p config_file -- a
+     *  GGenome options (eval_policy / max_mode / validity thresholds) from @p config_file -- a
      *  faithful drop-in for factory get_as<>() for callers that need a genome dimension differing from the
      *  config file (the dimension-sweeping benchmarks).
      */

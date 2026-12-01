@@ -28,9 +28,9 @@
             "cp_interval": 0,
             "population": { "size": 768 },
             "n_adaption_threads": 8,
-            "max_stall_iteration": 0,
-            "touched_termination": { "touched_termination_active": false },
-            "report_iteration": 500,
+            "max_stall_iterations": 0,
+            "touched_termination": { "terminate_on_file_modification": false },
+            "report_interval": 500,
             "step_control": "SELF_ADAPT"
         }
     },
@@ -70,6 +70,6 @@
     // GCUDAWorker's iterations per sub-run: 330 in the first meta-iteration, 1.4 times more in each
     // further one, at most 3300 (PROVISIONAL, until a calibration at population 768). The population
     // is fixed, so equal iterations are equal evaluations.
-    "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_iteration",
+    "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_iterations",
                 "start": 330, "factor": 1.4, "cap": 3300 }
 }

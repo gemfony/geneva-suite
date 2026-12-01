@@ -104,7 +104,7 @@ of every iteration would produce a great deal of data and makes sense only for a
 triangles (300), the alpha channel (not mutated) and the start radii (random) are fixed, and so is
 the population size: 768, the candidates evaluated at once (see "What is new"), so that every
 generation takes one wave of the GPU. A run's budget is GCUDAWorker's number of iterations
-(max_iteration of GEvolutionaryAlgorithm.json): 330 in the first meta-iteration, 1.4 times more in
+(max_iterations of GEvolutionaryAlgorithm.json): 330 in the first meta-iteration, 1.4 times more in
 each further one, at most 3300; every candidate of a meta-iteration gets the same budget. The
 population is fixed, so equal iterations are equal evaluations.
 

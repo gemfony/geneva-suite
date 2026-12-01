@@ -165,8 +165,8 @@ python3 - "$POP" "$ITER" "$DELAYS" "$REFDELAYS" "$NMEAS" "$GROUP" <<'P' || exit 
 import glob, json, os, sys
 pop, iterations, delays, refdelays, nmeas, group = sys.argv[1:7]
 f = 'config/GEvolutionaryAlgorithm.json'; d = json.load(open(f))
-d['population']['size']['value'] = int(pop); d['max_iteration']['value'] = int(iterations)
-d['max_stall_iteration']['value'] = 0; json.dump(d, open(f, 'w'), indent=1)
+d['population']['size']['value'] = int(pop); d['max_iterations']['value'] = int(iterations)
+d['max_stall_iterations']['value'] = 0; json.dump(d, open(f, 'w'), indent=1)
 # The configuration of the individual and of its reference (GDelayIndividual's, or the one of
 # GSubClientOverhead's individual, which has the same keys)
 for f, dl in [(f, delays) for f in glob.glob('config/*Individual.json')] + \

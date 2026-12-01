@@ -215,7 +215,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     const double n_children = static_cast<double>(ea_alg_master->getDefaultNChildren());
     const double n_evaluations =
         population +
-        (static_cast<double>(ea_alg_master->settings().max_iteration) - 1.) * n_children;
+        (static_cast<double>(ea_alg_master->settings().max_iterations) - 1.) * n_children;
     const double slope = std::get<2>(ab);
     std::cout << "Reference: " << slope << " s of run time per second of delay; a serial run has "
               << n_evaluations << " evaluations" << std::endl;

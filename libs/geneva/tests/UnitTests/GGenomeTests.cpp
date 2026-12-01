@@ -2665,7 +2665,7 @@ TEST_CASE(
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 40;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 120;
+    pop->settings().max_iterations = 120;
     Sphere const proto(8);
     for(std::size_t i = 0; i < 40; ++i) {
         pop->push_back(proto.clone());
@@ -3555,7 +3555,7 @@ TEST_CASE(
 
     // A value written into settings() directly is refused when a run starts
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().max_iteration = 1;
+    ea->settings().max_iterations = 1;
     for(int i = 0; i < 4; ++i) {
         ea->push_back(ind.clone());
     }

@@ -1549,7 +1549,7 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: an enumeration read any text as 0 ("MAXIMIZE" for maxmode minimized), a fraction as
+// Regression: an enumeration read any text as 0 ("MAXIMIZE" for max_mode minimized), a fraction as
 // its integer part and a number that is none of its values as an enumerator that does not exist;
 // a negative number for an unsigned key wrapped around ("-1" as 4294967295); an 8-bit key kept
 // the low byte of a larger number. Each is refused, naming the key and what the value must be.
@@ -2404,8 +2404,8 @@ TEST_CASE(
     GParserBuilder gpb;
     int stall = 0;
     int iterations = 0;
-    gpb.registerFileParameter<int>("max_stall_iteration", stall, 20);
-    gpb.registerFileParameter<int>("max_iteration", iterations, 1000);
+    gpb.registerFileParameter<int>("max_stall_iterations", stall, 20);
+    gpb.registerFileParameter<int>("max_iterations", iterations, 1000);
 
     CHECK_THROWS_WITH(
         gpb.loadFromDocument(
@@ -2414,7 +2414,7 @@ TEST_CASE(
         ),
         ContainsSubstring(
             R"(contains the unknown key "max_stal_iteration" that no registered parameter )"
-            R"(consumes. Did you mean "max_stall_iteration"?)"
+            R"(consumes. Did you mean "max_stall_iterations"?)"
         ) && ContainsSubstring("--ignore_unknown_keys")
     );
     CHECK_THROWS_WITH(
@@ -2425,7 +2425,7 @@ TEST_CASE(
     GParserBuilder::setUnknownKeyIsError(false); // what --ignore_unknown_keys selects
     CHECK_NOTHROW(gpb.loadFromDocument(
         boost::json::parse(
-            R"({ "max_stal_iteration": { "value": 5 }, "max_iteration": { "value": 7 } })"
+            R"({ "max_stal_iteration": { "value": 5 }, "max_iterations": { "value": 7 } })"
         ),
         "typo.json"
     ));

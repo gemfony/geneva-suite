@@ -165,7 +165,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     bool central_differences = false; ///< O(h^2) central differences instead of O(h) forward ones
     /// The parameter-error estimate at convergence
     errorEstimationMode error_estimation = errorEstimationMode::NONE;
-    double error_up = 1.; ///< The MINUIT error definition UP (1 = chi^2, 0.5 = -logL; > 0)
+    double error_definition = 1.; ///< The MINUIT error definition UP (1 = chi^2, 0.5 = -logL; > 0)
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
 
@@ -232,7 +232,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                 ),
                 setting(
                     "error_definition",
-                    &S::error_up,
+                    &S::error_definition,
                     "The MINUIT error definition UP: the objective increase\n"
                     "defining one standard deviation (1 = chi^2, 0.5 = -logL)"
                 ),

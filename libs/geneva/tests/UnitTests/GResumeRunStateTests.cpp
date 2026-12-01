@@ -101,7 +101,7 @@ private:
  */
 template <typename oa_type>
 oa_type setupOf(GSetupProbe<oa_type> &probe, std::uint32_t offset) {
-    probe.settings().report_iteration = 0;
+    probe.settings().report_interval = 0;
     REQUIRE_THROWS_AS(probe.optimize(offset), setup_done);
     REQUIRE(probe.afterSetup);
     return *probe.afterSetup;
@@ -230,9 +230,9 @@ fs::path runToCheckpoint(oa_type &alg) {
     fs::path const cp_dir = fs::temp_directory_path() /
                             ("geneva-resume-test-" + std::to_string(std::random_device{}()));
     alg.push_back(lineFit().clone());
-    alg.settings().max_iteration = 4;
-    alg.settings().max_stall_iteration = 0;
-    alg.settings().report_iteration = 0;
+    alg.settings().max_iterations = 4;
+    alg.settings().max_stall_iterations = 0;
+    alg.settings().report_interval = 0;
     alg.settings().cp_interval = 1000; // the first iteration and the final one
     alg.settings().cp_directory = cp_dir.string();
     alg.settings().cp_base_name = "resume.cp";
@@ -361,8 +361,8 @@ oa_type oneMoreIteration(
     alg.loadCheckpoint(cp);
     configure(alg);
     alg.settings().cp_interval = 0;
-    alg.settings().report_iteration = 0;
-    alg.settings().max_iteration = alg.getIteration() + 2; // one iteration
+    alg.settings().report_interval = 0;
+    alg.settings().max_iterations = alg.getIteration() + 2; // one iteration
     GCountingScope const counting;
     alg.optimize(alg.getIteration() + 1);
     evaluations = GCountingScope::count();
@@ -583,7 +583,7 @@ TEST_CASE(
 TEST_CASE("A resumed swarm goes on with its neighborhood bests", "[oa][resume]") {
     OA::GSwarmAlgorithm run;
     run.settings().n_neighborhoods = 2;
-    run.settings().default_n_neighborhood_members = 3;
+    run.settings().n_neighborhood_members = 3;
     auto const cp = runToCheckpoint(run);
     OA::GSwarmAlgorithm saved;
     saved.loadCheckpoint(cp);
@@ -693,8 +693,8 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     GRunStateCounter<OA::GStandardPSO2011> fresh;
     fresh.settings().swarm_size = 5;
     fresh.push_back(lineFit().clone());
-    fresh.settings().max_iteration = 2;
-    fresh.settings().report_iteration = 0;
+    fresh.settings().max_iterations = 2;
+    fresh.settings().report_interval = 0;
     fresh.settings().cp_interval = 0;
     fresh.optimize();
     CHECK(fresh.fresh_starts == 1);
@@ -707,13 +707,13 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     resumed.loadCheckpoint(cp);
     fs::remove_all(cp.parent_path());
     resumed.settings().cp_interval = 0;
-    resumed.settings().report_iteration = 0;
-    resumed.settings().max_iteration = resumed.getIteration() + 2; // one iteration
+    resumed.settings().report_interval = 0;
+    resumed.settings().max_iterations = resumed.getIteration() + 2; // one iteration
     resumed.optimize(resumed.getIteration() + 1);
     CHECK(resumed.fresh_starts == 0);
 
     // The next run of the same algorithm is a new one
-    resumed.settings().max_iteration = 2;
+    resumed.settings().max_iterations = 2;
     resumed.optimize();
     CHECK(resumed.fresh_starts == 1);
 }

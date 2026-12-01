@@ -198,11 +198,11 @@ protected:
 
 TEST_CASE("Meta-optimizer: the sub-EA stops as its configuration file says", "[geneva][meta]") {
     Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-sub-ea");
-    // max_iteration 3, no stall limit: three iterations of six evaluations, which the umbrella counts
-    // as (3 + 1) * 5 + 1 solver calls; the sub-EA's max_iteration is the one bound
+    // max_iterations 3, no stall limit: three iterations of six evaluations, which the umbrella counts
+    // as (3 + 1) * 5 + 1 solver calls; the sub-EA's max_iterations is the one bound
     auto umbrella = inProcessUmbrella(
         dir.path(),
-        R"({ "max_iteration": { "value": 3 }, "max_stall_iteration": { "value": 0 } })"
+        R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })"
     );
     umbrella->process();
     CHECK(umbrella->raw_fitness(0) == 21.);
@@ -313,7 +313,7 @@ TEST_CASE(
     "[.meta-stop-in-process]"
 ) {
     Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-stop");
-    auto umbrella = inProcessUmbrella(dir.path(), R"({ "max_iteration": { "value": 50 } })");
+    auto umbrella = inProcessUmbrella(dir.path(), R"({ "max_iterations": { "value": 50 } })");
     Gem::Common::installStopHandlers();
     REQUIRE(std::raise(SIGUSR1) == 0);
     REQUIRE(Gem::Common::stopRequested());
@@ -330,8 +330,8 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().default_population_size = 4;
     meta->settings().n_parents = 2;
-    meta->settings().max_iteration = 10;
-    meta->settings().report_iteration = 0;
+    meta->settings().max_iterations = 10;
+    meta->settings().report_interval = 0;
     meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
     GStopInSecondIteration const src;
     meta->push_back(src.clone());
@@ -422,7 +422,7 @@ programMetaEA(Individuals::GMetaOptimizerProgramIndividualFactory &factory) {
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().default_population_size = 4;
     meta->settings().n_parents = 2;
-    meta->settings().report_iteration = 0;
+    meta->settings().report_interval = 0;
     meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
     auto const umbrella = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
     meta->push_back(umbrella->clone());
@@ -458,7 +458,7 @@ TEST_CASE(
     Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-budget");
     auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
     auto meta = programMetaEA(*factory);
-    meta->settings().max_iteration = 3;
+    meta->settings().max_iterations = 3;
     meta->optimize();
 
     // The budget of meta-iteration g is 2^g, for all its candidates: four runs with 1 (the parents
@@ -493,7 +493,7 @@ TEST_CASE(
         2
     );
     auto meta = programMetaEA(*factory);
-    meta->settings().max_iteration = 10;
+    meta->settings().max_iterations = 10;
     meta->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
     meta->optimize();
 
@@ -607,8 +607,8 @@ TEST_CASE(
     Gem::Common::Record::recorder().setDirectory(dir.path() / "records");
     auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
     auto meta = programMetaEA(*factory);
-    meta->settings().max_iteration = 2;
-    meta->settings().report_iteration = 1;
+    meta->settings().max_iterations = 2;
+    meta->settings().report_interval = 1;
     meta->registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
     meta->optimize();
     Gem::Common::Record::recorder().closeAll();
@@ -648,8 +648,8 @@ TEST_CASE(
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().default_population_size = 4;
     meta->settings().n_parents = 2;
-    meta->settings().max_iteration = 10;
-    meta->settings().report_iteration = 1;
+    meta->settings().max_iterations = 10;
+    meta->settings().report_interval = 1;
     meta->settings().cp_interval = 1;
     meta->settings().cp_directory = (dir.path() / "checkpoints").string();
     meta->settings().cp_base_name = "meta.cp";
@@ -679,8 +679,8 @@ TEST_CASE(
     auto algorithm = std::make_shared<GStopsBeforeEvaluating>();
     algorithm->settings().default_population_size = 4;
     algorithm->settings().n_parents = 2;
-    algorithm->settings().max_iteration = 10;
-    algorithm->settings().report_iteration = 0;
+    algorithm->settings().max_iterations = 10;
+    algorithm->settings().report_interval = 0;
     GStopInSecondIteration const src;
     algorithm->setAdaptionConfig(src.buildAdaptionConfig());
 
@@ -702,7 +702,7 @@ TEST_CASE(
     "[geneva][meta]"
 ) {
     Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-rekey");
-    auto umbrella = inProcessUmbrella(dir.path(), R"({ "max_iteration": { "value": 1 } })");
+    auto umbrella = inProcessUmbrella(dir.path(), R"({ "max_iterations": { "value": 1 } })");
     REQUIRE(umbrella);
     // inProcessUmbrella() read init_n_children 5; a factory re-keyed to an absent file writes it
     // with the manifest's start value

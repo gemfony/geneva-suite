@@ -80,9 +80,9 @@ void GSwarmAlgorithmSettings::check() const {
     GOptimizationAlgorithmSettings::check();
     checkThat(n_neighborhoods >= 1, "The number of neighborhoods is 0 (it must be at least 1)");
     checkThat(
-        default_n_neighborhood_members >= 2,
+        n_neighborhood_members >= 2,
         "The number of members in each neighborhood is ",
-        default_n_neighborhood_members,
+        n_neighborhood_members,
         " (it must be at least 2)"
     );
     checkThat(
@@ -100,7 +100,7 @@ void GSwarmAlgorithmSettings::check() const {
  * @return The nominal size of the population
  */
 std::size_t GSwarmAlgorithm::defaultPopulationSize_() const {
-    return settings_.n_neighborhoods * settings_.default_n_neighborhood_members;
+    return settings_.n_neighborhoods * settings_.n_neighborhood_members;
 }
 
 /******************************************************************************/
@@ -309,10 +309,7 @@ void GSwarmAlgorithm::init() {
     neighborhood_bests_cnt_.resize(settings_.n_neighborhoods);
 
     // Make sure the n_neighborhood_members_cnt_ vector has the correct size
-    n_neighborhood_members_cnt_.resize(
-        settings_.n_neighborhoods,
-        settings_.default_n_neighborhood_members
-    );
+    n_neighborhood_members_cnt_.resize(settings_.n_neighborhoods, settings_.n_neighborhood_members);
 
     // This swarm is a SINGLE-objective optimizer: personal-, neighborhood- and global-best are all
     // compared on transformed_fitness(0) (the master criterion). Multi-objective PSO (Pareto archive /
@@ -402,11 +399,11 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
     checkThat(
         not afterFirstIteration() ||
             last_iteration_individuals_cnt_.size() ==
-                settings_.default_n_neighborhood_members * settings_.n_neighborhoods,
+                settings_.n_neighborhood_members * settings_.n_neighborhoods,
         "last_iteration_individuals_cnt_ has size ",
         last_iteration_individuals_cnt_.size(),
         ", expected ",
-        settings_.default_n_neighborhood_members * settings_.n_neighborhoods
+        settings_.n_neighborhood_members * settings_.n_neighborhoods
     );
 
     // Add missing items to neighborhoods that are too small. We use stored copies from the
@@ -420,36 +417,34 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
         // getFirstNIPos() will return a valid position.
         first_ni_pos = getFirstNIPos(n);
 
-        if(n_neighborhood_members_cnt_[n] == settings_.default_n_neighborhood_members) {
+        if(n_neighborhood_members_cnt_[n] == settings_.n_neighborhood_members) {
             continue;
         }
-        if(
-            n_neighborhood_members_cnt_[n] > settings_.default_n_neighborhood_members
-        ) { // Remove surplus items from the end of the neighborhood
+        if(n_neighborhood_members_cnt_[n] >
+           settings_
+               .n_neighborhood_members) { // Remove surplus items from the end of the neighborhood
             // Find out, how many surplus items there are
             std::size_t const n_surplus =
                 n_neighborhood_members_cnt_[n] -
-                settings_
-                    .default_n_neighborhood_members; // NOLINT(cppcoreguidelines-init-variables)
+                settings_.n_neighborhood_members; // NOLINT(cppcoreguidelines-init-variables)
 
-            // Remove n_surplus items from the position (n+1)*settings_.default_n_neighborhood_members
+            // Remove n_surplus items from the position (n+1)*settings_.n_neighborhood_members
             data_cnt_.erase(
-                data_cnt_.begin() + (n + 1) * settings_.default_n_neighborhood_members,
-                data_cnt_.begin() +
-                    (((n + 1) * settings_.default_n_neighborhood_members) + n_surplus)
+                data_cnt_.begin() + (n + 1) * settings_.n_neighborhood_members,
+                data_cnt_.begin() + (((n + 1) * settings_.n_neighborhood_members) + n_surplus)
             );
         }
-        else { // n_neighborhood_members_cnt_[n] < settings_.default_n_neighborhood_members
+        else { // n_neighborhood_members_cnt_[n] < settings_.n_neighborhood_members
             // The number of missing items. This covers an entirely empty neighborhood
             // (n_neighborhood_members_cnt_[n] == 0, when the evaluation of every member of this
             // neighborhood failed or went missing and the consumer refilled the slots with
-            // substitutes from other neighborhoods): n_missing == settings_.default_n_neighborhood_members, and
+            // substitutes from other neighborhoods): n_missing == settings_.n_neighborhood_members, and
             // the backfill below restores the whole neighborhood. Because the preceding neighborhoods
-            // were already repaired to the default size, first_ni_pos == n * settings_.default_n_neighborhood_members,
+            // were already repaired to the default size, first_ni_pos == n * settings_.n_neighborhood_members,
             // which aligns with neighborhood n in the (full, default-sized) last-iteration snapshot, so
             // the [first_ni_pos + i] reads are correctly aligned and in bounds (i < n_missing <= default).
             std::size_t const n_missing =
-                settings_.default_n_neighborhood_members -
+                settings_.n_neighborhood_members -
                 n_neighborhood_members_cnt_[n]; // NOLINT(cppcoreguidelines-init-variables)
 
             if(afterFirstIteration()) { // The most likely case
@@ -491,15 +486,15 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
         }
 
         // Finally adjust the number of entries in this neighborhood
-        n_neighborhood_members_cnt_[n] = settings_.default_n_neighborhood_members;
+        n_neighborhood_members_cnt_[n] = settings_.n_neighborhood_members;
     }
 
     checkThat(
-        this->size() == settings_.n_neighborhoods * settings_.default_n_neighborhood_members,
+        this->size() == settings_.n_neighborhoods * settings_.n_neighborhood_members,
         "The population has size ",
         this->size(),
         ", expected ",
-        settings_.n_neighborhoods * settings_.default_n_neighborhood_members
+        settings_.n_neighborhoods * settings_.n_neighborhood_members
     );
 
     last_iteration_individuals_cnt_.clear(); // Get rid of the copies
@@ -513,7 +508,7 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
  */
 bool GSwarmAlgorithm::neighborhoodsHaveNominalValues() const {
     for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
-        if(n_neighborhood_members_cnt_[n] != settings_.default_n_neighborhood_members) {
+        if(n_neighborhood_members_cnt_[n] != settings_.n_neighborhood_members) {
             return false;
         }
     }
@@ -567,11 +562,11 @@ void GSwarmAlgorithm::updatePositions() {
 
     // Cross-check that we have the nominal amount of individuals
     checkThat(
-        this->size() == settings_.n_neighborhoods * settings_.default_n_neighborhood_members,
+        this->size() == settings_.n_neighborhoods * settings_.n_neighborhood_members,
         "The population has size ",
         this->size(),
         ", expected ",
-        settings_.n_neighborhoods * settings_.default_n_neighborhood_members
+        settings_.n_neighborhoods * settings_.n_neighborhood_members
     );
     checkThat(
         not afterFirstIteration() || nullptr != global_best_ptr_,
@@ -587,7 +582,7 @@ void GSwarmAlgorithm::updatePositions() {
             "] is empty"
         );
         checkThat(
-            n_neighborhood_members_cnt_[n] == settings_.default_n_neighborhood_members,
+            n_neighborhood_members_cnt_[n] == settings_.n_neighborhood_members,
             "neighborhood ",
             n,
             " has ",
@@ -1034,7 +1029,7 @@ void GSwarmAlgorithm::adjustPopulation_() {
 
     // The per-neighborhood bookkeeping follows the number of neighborhoods of the settings, which
     // may have changed since construction: fillUpNeighborhood1() below indexes it by neighborhood
-    n_neighborhood_members_cnt_.resize(n_neighborhoods, settings_.default_n_neighborhood_members);
+    n_neighborhood_members_cnt_.resize(n_neighborhoods, settings_.n_neighborhood_members);
     neighborhood_bests_cnt_.resize(n_neighborhoods);
 
     if(current_size == 0) {
@@ -1064,7 +1059,7 @@ void GSwarmAlgorithm::adjustPopulation_() {
     else if(current_size == default_pop_size) {
         // Update the number of individuals in each neighborhood
         for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
-            n_neighborhood_members_cnt_[n] = settings_.default_n_neighborhood_members;
+            n_neighborhood_members_cnt_[n] = settings_.n_neighborhood_members;
         }
     }
     else {
@@ -1107,7 +1102,7 @@ void GSwarmAlgorithm::adjustPopulation_() {
 
             // Every neighborhood now holds exactly its default member count.
             for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
-                n_neighborhood_members_cnt_[n] = settings_.default_n_neighborhood_members;
+                n_neighborhood_members_cnt_[n] = settings_.n_neighborhood_members;
             }
         }
     }
@@ -1148,7 +1143,7 @@ void GSwarmAlgorithm::fillUpNeighborhood1() {
         );
     }
 
-    if(settings_.default_n_neighborhood_members == 1) {
+    if(settings_.n_neighborhood_members == 1) {
         return; // nothing to do
     }
 
@@ -1158,7 +1153,7 @@ void GSwarmAlgorithm::fillUpNeighborhood1() {
             settings_.n_neighborhoods - 1 - i; // Calculate the correct neighborhood
 
         // Insert the required number of clones after the existing individual
-        for(std::size_t m = 1; m < settings_.default_n_neighborhood_members;
+        for(std::size_t m = 1; m < settings_.n_neighborhood_members;
             m++) { // m stands for "missing"
             // Add a clone of the first individual in the neighborhood to the next position
             this->insert(this->begin() + n, (*(this->begin() + n))->clone());
@@ -1171,7 +1166,7 @@ void GSwarmAlgorithm::fillUpNeighborhood1() {
         }
 
         // Update the number of individuals in each neighborhood
-        n_neighborhood_members_cnt_[n] = settings_.default_n_neighborhood_members;
+        n_neighborhood_members_cnt_[n] = settings_.n_neighborhood_members;
     }
 }
 

@@ -12,21 +12,21 @@
         "default": 2,
         "value": 2
     },
-    "max_iteration": {
+    "max_iterations": {
         "comment": [
             "The maximum allowed number of iterations"
         ],
         "default": 1000,
         "value": 1000
     },
-    "min_iteration": {
+    "min_iterations": {
         "comment": [
             "The minimum allowed number of iterations"
         ],
         "default": 0,
         "value": 0
     },
-    "max_stall_iteration": {
+    "max_stall_iterations": {
         "comment": [
             "The maximum allowed number of iterations without improvement",
             "0 means: no constraint."
@@ -56,7 +56,7 @@
             "default": null,
             "value": null
         },
-        "touched_termination_active": {
+        "terminate_on_file_modification": {
             "comment": [
                 "Whether the \"touched termination\" is used (true / false)"
             ],
@@ -64,7 +64,7 @@
             "value": false
         }
     },
-    "individual_update_stall_counter_threshold": {
+    "stall_counter_threshold": {
         "comment": [
             "The number of iterations without improvement after which",
             "an algorithm with parents and children resets the adaption state of",
@@ -89,7 +89,7 @@
         "default": 2E0,
         "value": 2E0
     },
-    "report_iteration": {
+    "report_interval": {
         "comment": [
             "The number of iterations after which a report should be issued"
         ],
@@ -135,7 +135,7 @@
         "default": true,
         "value": true
     },
-    "cp_ser_mode": {
+    "cp_serialization_mode": {
         "comment": [
             "The format of checkpoint files:",
             "GEM_BINARY or GEM_JSON"
@@ -144,15 +144,15 @@
         "value": "GEM_JSON"
     },
     "quality_termination": {
-        "threshold": {
+        "quality_threshold": {
             "comment": [
                 "A threshold beyond which optimization is expected to stop",
-                "it is used only when threshold_active is true"
+                "it is used only when has_quality_threshold is true"
             ],
             "default": 0E0,
             "value": 0E0
         },
-        "threshold_active": {
+        "has_quality_threshold": {
             "comment": [
                 "Whether the quality threshold is used (true / false)"
             ],
@@ -183,15 +183,15 @@
         "default": true,
         "value": true
     },
-    "swarm_size": {
-        "n_neighborhoods": {
+    "neighborhoods": {
+        "count": {
             "comment": [
                 "The desired number of neighborhoods in the population"
             ],
             "default": 5,
             "value": 5
         },
-        "n_neighborhood_members": {
+        "members": {
             "comment": [
                 "The desired number of members in each neighborhood"
             ],

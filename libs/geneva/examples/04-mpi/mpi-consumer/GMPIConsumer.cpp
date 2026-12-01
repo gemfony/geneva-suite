@@ -161,7 +161,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "report_iteration",
+        "report_interval",
         reportIteration,
         DEFAULTREPORTITERATION,
         "The number of iterations after which information should be emitted in the population"
@@ -307,9 +307,9 @@ int main(int argc, char **argv) {
     // General settings
     pop_ptr->settings().default_population_size = populationSize;
     pop_ptr->settings().n_parents = nParents;
-    pop_ptr->settings().max_iteration = maxIterations;
+    pop_ptr->settings().max_iterations = maxIterations;
     pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(maxMinutes)};
-    pop_ptr->settings().report_iteration = reportIteration;
+    pop_ptr->settings().report_interval = reportIteration;
     pop_ptr->settings().recombination_method = rScheme;
     pop_ptr->settings().sorting_mode = smode;
 

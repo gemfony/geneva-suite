@@ -107,11 +107,11 @@ class GAdaptionConfig;
 struct GOptimizationAlgorithmSettings {
     /// The number of threads used for parallel organizational work (adaption, recombination, ...);
     /// 0: one per hardware thread assigned to the process
-    std::uint16_t n_threads = Gem::Common::DEFAULTNHARDWARETHREADS;
-    std::uint32_t max_iteration = DEFAULTMAXIT; ///< The maximum number of iterations (0: none)
-    std::uint32_t min_iteration = DEFAULTMINIT; ///< The minimum number of iterations
+    std::uint16_t n_adaption_threads = Gem::Common::DEFAULTNHARDWARETHREADS;
+    std::uint32_t max_iterations = DEFAULTMAXIT; ///< The maximum number of iterations (0: none)
+    std::uint32_t min_iterations = DEFAULTMINIT; ///< The minimum number of iterations
     /// The maximum number of iterations without improvement, after which the run stops (0: none)
-    std::uint32_t max_stall_iteration = DEFAULTMAXSTALLIT;
+    std::uint32_t max_stall_iterations = DEFAULTMAXSTALLIT;
     /// The maximum number of evaluations of the run (0: no limit). A run uses at most this many,
     /// often fewer: it ends before an iteration that would exceed it, never within one
     std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
@@ -129,16 +129,16 @@ struct GOptimizationAlgorithmSettings {
     /// size (0: no late-return buffering)
     double late_return_cap_factor = DEFAULTLATERETURNCAPFACTOR;
     /// The number of iterations after which a report is issued (0: none)
-    std::uint32_t report_iteration = DEFAULTREPORTITER;
+    std::uint32_t report_interval = DEFAULTREPORTITER;
     /// The number of best individuals recorded: the capacity of the global and of the iteration archive
-    std::size_t n_recordbest_global_individuals = DEFNRECORDBESTINDIVIDUALS;
+    std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS;
     /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
     std::int32_t cp_interval = DEFAULTCHECKPOINTIT;
     /// The directory of the checkpoint files, created when the first one is written
     std::string cp_directory = DEFAULTCPDIR;
     std::string cp_base_name =
-        DEFAULTCPBASENAME; ///< The significant part of a checkpoint's file name
-    bool cp_remove = true; ///< Whether a new checkpoint file replaces the last one
+        DEFAULTCPBASENAME;    ///< The significant part of a checkpoint's file name
+    bool cp_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
     Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE;
     /// A quality beyond which the run stops (has_quality_threshold)
@@ -158,15 +158,23 @@ struct GOptimizationAlgorithmSettings {
         return std::make_tuple(
             setting(
                 "n_adaption_threads",
-                &S::n_threads,
+                &S::n_adaption_threads,
                 "The number of threads used to simultaneously adapt and recombine individuals\n"
                 "0 means one per hardware thread assigned to the process"
             ),
-            setting("max_iteration", &S::max_iteration, "The maximum allowed number of iterations"),
-            setting("min_iteration", &S::min_iteration, "The minimum allowed number of iterations"),
             setting(
-                "max_stall_iteration",
-                &S::max_stall_iteration,
+                "max_iterations",
+                &S::max_iterations,
+                "The maximum allowed number of iterations"
+            ),
+            setting(
+                "min_iterations",
+                &S::min_iterations,
+                "The minimum allowed number of iterations"
+            ),
+            setting(
+                "max_stall_iterations",
+                &S::max_stall_iterations,
                 "The maximum allowed number of iterations without improvement\n"
                 "0 means: no constraint."
             ),
@@ -190,13 +198,13 @@ struct GOptimizationAlgorithmSettings {
                     "iteration.\nnull: no such file"
                 ),
                 setting(
-                    "touched_termination_active",
+                    "terminate_on_file_modification",
                     &S::terminate_on_file_modification,
                     "Whether the \"touched termination\" is used (true / false)"
                 )
             ),
             setting(
-                "individual_update_stall_counter_threshold",
+                "stall_counter_threshold",
                 &S::stall_counter_threshold,
                 "The number of iterations without improvement after which\n"
                 "an algorithm with parents and children resets the adaption state of\n"
@@ -215,13 +223,13 @@ struct GOptimizationAlgorithmSettings {
                 "the population size. 0 disables late-return buffering entirely."
             ),
             setting(
-                "report_iteration",
-                &S::report_iteration,
+                "report_interval",
+                &S::report_interval,
                 "The number of iterations after which a report should be issued"
             ),
             setting(
                 "n_record_best_individuals",
-                &S::n_recordbest_global_individuals,
+                &S::n_record_best_individuals,
                 "Indicates how many \"best\" individuals should be recorded in each iteration"
             ),
             setting(
@@ -246,24 +254,24 @@ struct GOptimizationAlgorithmSettings {
             ),
             setting(
                 "cp_overwrite",
-                &S::cp_remove,
+                &S::cp_overwrite,
                 "When set to \"true\", old checkpoint files will not be kept"
             ),
             setting(
-                "cp_ser_mode",
+                "cp_serialization_mode",
                 &S::cp_serialization_mode,
                 "The format of checkpoint files:\nGEM_BINARY or GEM_JSON"
             ),
             settingPair(
                 "quality_termination",
                 setting(
-                    "threshold",
+                    "quality_threshold",
                     &S::quality_threshold,
                     "A threshold beyond which optimization is expected to stop;\n"
-                    "it is used only when threshold_active is true"
+                    "it is used only when has_quality_threshold is true"
                 ),
                 setting(
-                    "threshold_active",
+                    "has_quality_threshold",
                     &S::has_quality_threshold,
                     "Whether the quality threshold is used (true / false)"
                 )
@@ -412,9 +420,9 @@ private:
     auto jobSettings_(this self_type &self) {
         auto &settings = self.settings();
         return std::tie(
-            settings.max_iteration,
-            settings.min_iteration,
-            settings.max_stall_iteration,
+            settings.max_iterations,
+            settings.min_iterations,
+            settings.max_stall_iterations,
             settings.max_evaluations,
             settings.max_duration,
             settings.min_duration,
@@ -426,10 +434,10 @@ private:
             settings.cp_base_name,
             settings.cp_directory,
             self.cp_last_,
-            settings.cp_remove,
+            settings.cp_overwrite,
             settings.cp_serialization_mode,
-            settings.n_threads,
-            settings.report_iteration,
+            settings.n_adaption_threads,
+            settings.report_interval,
             settings.emit_termination_reason,
             self.pluggable_monitors_cnt_
         );
@@ -769,7 +777,7 @@ protected:
     /**
      * transient: a thread pool shared by all optimization algorithms for parallel per-individual
      * "organizational" work (e.g. EA adaption and recombination, SA adaption). It is
-     * created in init() (sized by the setting n_threads) and released in finalize(), so it only
+     * created in init() (sized by the setting n_adaption_threads) and released in finalize(), so it only
      * lives for the duration of a run and is neither serialized nor cloned.
      */
     std::unique_ptr<Gem::Common::Concurrency::GThreadPool> tp_ptr_;
@@ -1142,7 +1150,7 @@ private:
     std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far
 
     /// A priority queue with the best individuals found so far; a run sizes it to the setting
-    /// n_recordbest_global_individuals at its start
+    /// n_record_best_individuals at its start
     Genome::GGenomeFixedSizePriorityQueue best_global_individuals_pq_{DEFNRECORDBESTINDIVIDUALS};
     /// A priority queue with the best individuals of a given iteration, of the same capacity as the
     /// global one

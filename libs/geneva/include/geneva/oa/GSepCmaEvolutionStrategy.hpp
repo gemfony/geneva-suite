@@ -87,19 +87,19 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
                 ),
                 setting("mu", &S::mu, "The number of selected parents (mu). 0 means lambda/2."),
                 setting(
-                    "useDiagonalCMA",
+                    "use_diagonal_cma",
                     &S::use_diagonal_cma,
                     "Whether to run the separable (diagonal) covariance adaptation.\n"
                     "If false, the algorithm is a pure CSA-ES (step-size control only)."
                 ),
                 setting(
-                    "paretoMode",
+                    "pareto_mode",
                     &S::pareto_mode,
                     "Whether to use NSGA-II-style multi-objective selection (non-dominated\n"
                     "sort + crowding distance) as the recombination ranking key."
                 ),
                 setting(
-                    "initialSigma",
+                    "initial_sigma",
                     &S::initial_sigma,
                     "The initial global step size sigma, as a fraction of the parameter range."
                 )
@@ -184,7 +184,7 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  *     +c_{1}\,p_{c,j}^{2}
  *     +c_{\mu}\sum_{i=1}^{\mu}w_{i}\,y_{i,j}^{2},\quad j=1,\dots,n.
  * \f]
- * Setting @c useDiagonalCMA = @c false disables this block, leaving a pure CSA-ES (covariance level 0).
+ * Setting @c use_diagonal_cma = @c false disables this block, leaving a pure CSA-ES (covariance level 0).
  *
  * @par Dimension-scaled constants (the property the stock self-adaptive EA lacks)
  * \f[

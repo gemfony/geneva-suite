@@ -124,8 +124,8 @@ protected:
         auto inner = std::make_shared<OA::GEvolutionaryAlgorithm>();
         inner->settings().default_population_size = 4;
         inner->settings().n_parents = 2;
-        inner->settings().max_iteration = 2;
-        inner->settings().report_iteration = 100000;
+        inner->settings().max_iterations = 2;
+        inner->settings().report_interval = 100000;
         InnerSphere const src;
         inner->push_back(src.clone());
         inner->setAdaptionConfig(src.buildAdaptionConfig());
@@ -205,8 +205,8 @@ TEST_CASE(
             auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
             ea->settings().default_population_size = 12;
             ea->settings().n_parents = 4;
-            ea->settings().max_iteration = 40;
-            ea->settings().report_iteration = 100000;
+            ea->settings().max_iterations = 40;
+            ea->settings().report_interval = 100000;
             InnerSphere const src;
             ea->push_back(src.clone());
             ea->setAdaptionConfig(src.buildAdaptionConfig());
@@ -255,8 +255,8 @@ TEST_CASE(
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().default_population_size = 4;
     meta->settings().n_parents = 2;
-    meta->settings().max_iteration = 1;
-    meta->settings().report_iteration = 100000;
+    meta->settings().max_iterations = 1;
+    meta->settings().report_interval = 100000;
     meta->setNOrchestrationThreads(2);
     MetaSphere const src;
     meta->push_back(src.clone());

@@ -5,7 +5,7 @@
         "n_children_ub": 20
     },
     "GSubEvolutionaryAlgorithm.json": {
-        "max_iteration": 5,
-        "max_stall_iteration": 3
+        "max_iterations": 5,
+        "max_stall_iterations": 3
     }
 }

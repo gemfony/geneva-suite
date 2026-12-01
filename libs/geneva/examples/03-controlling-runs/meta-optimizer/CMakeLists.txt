@@ -113,13 +113,13 @@ FILE ( GENERATE OUTPUT ${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json CONTENT 
   \"program\": \"$<TARGET_FILE:GSimpleOptimizer>\",
   \"base_config_directory\": \"$<TARGET_FILE_DIR:GSimpleOptimizer>/config\",
   \"fixed\": { \"GEvolutionaryAlgorithm.json\":
-    { \"max_stall_iteration\": 0, \"cp_interval\": 0, \"report_iteration\": 1 } },
+    { \"max_stall_iterations\": 0, \"cp_interval\": 0, \"report_interval\": 1 } },
   \"knobs\": [
     { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"population/size\", \"type\": \"int\",
       \"lower\": 6, \"upper\": 30, \"init\": 12 },
     { \"file\": \"GFunctionIndividual.json\", \"key\": \"sigma1\", \"type\": \"double\",
       \"lower\": 0.001, \"upper\": 0.5, \"init\": 0.025 } ],
-  \"budget\": { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"max_iteration\",
+  \"budget\": { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"max_iterations\",
     \"start\": 2, \"factor\": 1.5, \"cap\": 10 }
 }
 " )
@@ -143,7 +143,7 @@ FILE ( GENERATE OUTPUT ${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json CONTEN
   \"base_config_directory\": \"$<TARGET_FILE_DIR:GSimpleOptimizer>/config\",
   \"knobs\": [ { \"file\": \"GFunctionIndividual.json\", \"key\": \"sigma1\", \"type\": \"double\",
       \"lower\": 0.001, \"upper\": 0.5, \"init\": 0.025 } ],
-  \"budget\": { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"max_iteration\",
+  \"budget\": { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"max_iterations\",
     \"start\": 2, \"factor\": 1, \"cap\": 2 }
 }
 " )

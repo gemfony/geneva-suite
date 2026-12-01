@@ -314,7 +314,7 @@ private:
     /***************************************************************************/
     /**
      * Creates an (empty-genome) individual of the desired type and registers its own base
-     * GGenome configuration options (eval policy, validity thresholds, maxmode, ...) on the
+     * GGenome configuration options (eval policy, validity thresholds, max_mode, ...) on the
      * parser via target->addConfigurationOptions(gpb).
      * Bound to this freshly produced object, those options are applied to it when GFactoryT parses (or
      * re-applies the cached) configuration. Derived-specific options are registered separately by

@@ -232,7 +232,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "report_iteration",
+        "report_interval",
         reportIteration,
         DEFAULTREPORTITERATION,
         "The number of iterations after which information should be emitted in the population"
@@ -357,7 +357,7 @@ int main(int argc, char **argv) {
     // This smart pointer will hold the different population types
     auto const pop_ptr = std::make_shared<OA::GSwarmAlgorithm>();
     pop_ptr->settings().n_neighborhoods = nNeighborhoods;
-    pop_ptr->settings().default_n_neighborhood_members = nNeighborhoodMembers;
+    pop_ptr->settings().n_neighborhood_members = nNeighborhoodMembers;
     //! [swarm-direct-setup#1]
 
     // Build and register the ONE process-wide consumer, depending on the requested consumer type.
@@ -430,9 +430,9 @@ int main(int argc, char **argv) {
 
     //! [swarm-direct-setup#2]
     // Specify some general population settings
-    pop_ptr->settings().max_iteration = maxIterations;
+    pop_ptr->settings().max_iterations = maxIterations;
     pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(maxMinutes)};
-    pop_ptr->settings().report_iteration = reportIteration;
+    pop_ptr->settings().report_interval = reportIteration;
     pop_ptr->settings().c_personal = cPersonal;
     pop_ptr->settings().c_global = cGlobal;
     pop_ptr->settings().c_neighborhood = cNeighborhood;

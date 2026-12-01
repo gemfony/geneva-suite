@@ -441,7 +441,7 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
  *
  * The genome dimension is taken from @p c (which the caller may have overridden) rather than from the
  * config file. Mirrors the factory's getObject_ + describeLocalOptions_ + parse + postProcess_
- * sequence: the base GGenome options (eval_policy, maxmode, validity thresholds, ...) are
+ * sequence: the base GGenome options (eval_policy, max_mode, validity thresholds, ...) are
  * registered and applied from @p config_file, the genome structure comes from buildGenome(c), and the
  * demo function from applyConfig(). The Config-shaping keys are bound to a throwaway Config so they
  * don't trip the unknown-key diagnostic -- the caller's @p c drives the genome instead.

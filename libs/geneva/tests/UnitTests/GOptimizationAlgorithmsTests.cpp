@@ -642,8 +642,8 @@ TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 18;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 120;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 120;
+    pop->settings().report_interval = 100000;
     SphereOA const src;
     pop->push_back(src.clone());
     pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -657,14 +657,14 @@ TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE("the progress line of a run leaves the precision of std::cout as it was", "[flat][oa]") {
-    // The progress line printed every report_iteration iterations once put std::setprecision(5)
+    // The progress line printed every report_interval iterations once put std::setprecision(5)
     // on std::cout: the values on the line did not take it, and everything the program printed
     // afterwards did.
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 6;
     pop->settings().n_parents = 2;
-    pop->settings().max_iteration = 3;
-    pop->settings().report_iteration = 1;
+    pop->settings().max_iterations = 3;
+    pop->settings().report_interval = 1;
     SphereOA const src;
     pop->push_back(src.clone());
     pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -683,8 +683,8 @@ TEST_CASE("EA in a PARETO mode degenerates safely on a single-objective individu
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 18;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 120;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 120;
+    pop->settings().report_interval = 100000;
     pop->settings().sorting_mode =
         Gem::Geneva::sortingMode::MUPLUSNU_PARETO; // multi-objective mode, single-objective problem
     SphereOA const src;
@@ -746,8 +746,8 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     // scratch instead of re-seeding it). Exercise it end-to-end and confirm it still converges.
     resumed->settings().default_population_size = 18;
     resumed->settings().n_parents = 6;
-    resumed->settings().max_iteration = 300;
-    resumed->settings().report_iteration = 100000;
+    resumed->settings().max_iterations = 300;
+    resumed->settings().report_interval = 100000;
     // The resumed algorithm adapts through the OA-owned config (the genome is structure-only); the
     // restored per-individual scratch is preserved, not re-seeded, by the resume path.
     resumed->setAdaptionConfig(
@@ -832,8 +832,8 @@ TEST_CASE(
         pop->push_back(Individuals::GLineFitIndividual(data_points).clone());
         pop->settings().default_population_size = 18;
         pop->settings().n_parents = 6;
-        pop->settings().max_iteration = 5;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 5;
+        pop->settings().report_interval = 100000;
         pop->setAdaptionConfig(
             dynamic_cast<Individuals::GLineFitIndividual &>((*pop->at(0))).getAdaptionConfig()
         );
@@ -892,8 +892,8 @@ TEST_CASE(
     ea.push_back(UnregisteredSphereOA().clone()); // not registered for archives
     ea.settings().default_population_size = 6;
     ea.settings().n_parents = 2;
-    ea.settings().max_iteration = 2;
-    ea.settings().report_iteration = 0;
+    ea.settings().max_iterations = 2;
+    ea.settings().report_interval = 0;
     ea.setAdaptionConfig(SphereOA().buildAdaptionConfig());
     ea.settings().cp_interval = 1;
     ea.settings().cp_directory = cp_dir.string();
@@ -924,13 +924,13 @@ TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
     ea->push_back(Individuals::GLineFitIndividual(data_points).clone());
     ea->settings().default_population_size = 4;
     ea->settings().n_parents = 2;
-    ea->settings().max_iteration = 3; // iterations 0, 1 and 2
-    ea->settings().report_iteration = 0;
+    ea->settings().max_iterations = 3; // iterations 0, 1 and 2
+    ea->settings().report_interval = 0;
     ea->setAdaptionConfig(
         dynamic_cast<Individuals::GLineFitIndividual &>((*ea->at(0))).getAdaptionConfig()
     );
     ea->settings().cp_interval = 1;
-    ea->settings().cp_remove = false; // keep the numbered checkpoints beside the final one
+    ea->settings().cp_overwrite = false; // keep the numbered checkpoints beside the final one
     ea->settings().cp_directory = cp_dir.string();
     ea->settings().cp_base_name = "iteration.cp";
     ea->optimize();
@@ -984,8 +984,8 @@ TEST_CASE(
     job1->push_back(proto.clone());
     job1->settings().default_population_size = 4;
     job1->settings().n_parents = 2;
-    job1->settings().max_iteration = 3;
-    job1->settings().report_iteration = 0;
+    job1->settings().max_iterations = 3;
+    job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = (base / "checkpoints").string();
@@ -1022,8 +1022,8 @@ TEST_CASE(
                                           go.registerAdaptionConfig("ea", adaption_config);
                                           job2->settings().default_population_size = 4;
                                           job2->settings().n_parents = 2;
-                                          job2->settings().max_iteration = 6;
-                                          job2->settings().report_iteration = 0;
+                                          job2->settings().max_iterations = 6;
+                                          job2->settings().report_interval = 0;
                                           job2->settings().cp_interval = 0;
                                           go.addAlgorithm(job2);
                                           REQUIRE_NOTHROW(go.optimize());
@@ -1033,7 +1033,7 @@ TEST_CASE(
     }
     CHECK(job2->getStartIteration() == 3); // the iteration after the checkpoint's
     CHECK(job2->getIteration() == 6);      // ran on to job 2's own limit
-    CHECK(job2->settings().max_iteration == 6);
+    CHECK(job2->settings().max_iterations == 6);
     CHECK(job2->settings().cp_interval == 0);
     CHECK(not fs::exists(base / "checkpoints")); // job 2 wrote no checkpoint
 
@@ -1107,8 +1107,8 @@ TEST_CASE(
     job1->push_back(proto.clone());
     job1->settings().default_population_size = 4;
     job1->settings().n_parents = 2;
-    job1->settings().max_iteration = 3;
-    job1->settings().report_iteration = 1;
+    job1->settings().max_iterations = 3;
+    job1->settings().report_interval = 1;
     job1->setAdaptionConfig(adaption_config);
     job1->registerMonitor(std::make_shared<GResumeCountingMonitor>());
     job1->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
@@ -1157,8 +1157,8 @@ TEST_CASE(
                              go.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
                              job2->settings().default_population_size = 4;
                              job2->settings().n_parents = 2;
-                             job2->settings().max_iteration = 6;
-                             job2->settings().report_iteration = 1;
+                             job2->settings().max_iterations = 6;
+                             job2->settings().report_interval = 1;
                              job2->settings().cp_interval = 0;
                              go.addAlgorithm(job2);
                              REQUIRE_NOTHROW(go.optimize());
@@ -1217,14 +1217,14 @@ TEST_CASE(
     job1->push_back(proto.clone());
     job1->settings().default_population_size = 4;
     job1->settings().n_parents = 2;
-    job1->settings().max_iteration = 5;
-    job1->settings().report_iteration = 1;
+    job1->settings().max_iterations = 5;
+    job1->settings().report_interval = 1;
     job1->setAdaptionConfig(adaption_config);
     job1->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = base.string();
     job1->settings().cp_base_name = "older.cp";
-    job1->settings().cp_remove = false; // keep the older checkpoints
+    job1->settings().cp_overwrite = false; // keep the older checkpoints
     job1->optimize();
     recorder.closeAll();
     fs::path older_checkpoint; // the one of iteration 2
@@ -1258,8 +1258,8 @@ TEST_CASE(
                              auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
                              job2->settings().default_population_size = 4;
                              job2->settings().n_parents = 2;
-                             job2->settings().max_iteration = 5;
-                             job2->settings().report_iteration = 1;
+                             job2->settings().max_iterations = 5;
+                             job2->settings().report_interval = 1;
                              go.addAlgorithm(job2);
                              REQUIRE_NOTHROW(go.optimize());
                              return 0;
@@ -1328,13 +1328,13 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
                                           auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
                                           ea->settings().default_population_size = 4;
                                           ea->settings().n_parents = 2;
-                                          ea->settings().max_iteration = 2;
-                                          ea->settings().report_iteration = 1;
+                                          ea->settings().max_iterations = 2;
+                                          ea->settings().report_interval = 1;
                                           auto sa = std::make_shared<OA::GSimulatedAnnealing>();
                                           sa->settings().default_population_size = 4;
                                           sa->settings().n_parents = 2;
-                                          sa->settings().max_iteration = 2;
-                                          sa->settings().report_iteration = 1;
+                                          sa->settings().max_iterations = 2;
+                                          sa->settings().report_interval = 1;
                                           go.addAlgorithm(ea);
                                           go.addAlgorithm(sa);
                                           REQUIRE_NOTHROW(go.optimize());
@@ -1443,11 +1443,11 @@ TEST_CASE(
                                     return 0;
                                 }});
         };
-    const auto algorithm = [](auto alg, std::uint32_t max_iteration) {
+    const auto algorithm = [](auto alg, std::uint32_t max_iterations) {
         alg->settings().default_population_size = 4;
         alg->settings().n_parents = 2;
-        alg->settings().max_iteration = max_iteration;
-        alg->settings().report_iteration = 1;
+        alg->settings().max_iterations = max_iterations;
+        alg->settings().report_interval = 1;
         return alg;
     };
 
@@ -1456,7 +1456,7 @@ TEST_CASE(
     sa1->settings().cp_interval = 1;
     sa1->settings().cp_directory = base.string();
     sa1->settings().cp_base_name = "chain.cp";
-    sa1->settings().cp_remove = false;
+    sa1->settings().cp_overwrite = false;
     REQUIRE(run_job({algorithm(std::make_shared<OA::GEvolutionaryAlgorithm>(), 3), sa1}, "") == 0);
     fs::path sa_checkpoint; // the one of SA's iteration 1 = chain iteration 4
     for(const auto &entry : fs::directory_iterator(base)) {
@@ -1522,13 +1522,13 @@ TEST_CASE(
     auto sa = std::make_shared<OA::GSimulatedAnnealing>();
     sa->settings().default_population_size = 4;
     sa->settings().n_parents = 2;
-    sa->settings().max_iteration = 3;
-    sa->settings().report_iteration = 0;
+    sa->settings().max_iterations = 3;
+    sa->settings().report_interval = 0;
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().default_population_size = 4;
     ea->settings().n_parents = 2;
-    ea->settings().max_iteration = 2;
-    ea->settings().report_iteration = 0;
+    ea->settings().max_iterations = 2;
+    ea->settings().report_interval = 0;
     go.addAlgorithm(sa);
     go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
@@ -1556,14 +1556,14 @@ TEST_CASE(
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().default_population_size = 4;
     ea->settings().n_parents = 2;
-    ea->settings().max_iteration = 2;
-    ea->settings().report_iteration = 0;
+    ea->settings().max_iterations = 2;
+    ea->settings().report_interval = 0;
     ea->settings().step_control = OA::stepControl::CSA;
     auto sa = std::make_shared<OA::GSimulatedAnnealing>();
     sa->settings().default_population_size = 4;
     sa->settings().n_parents = 2;
-    sa->settings().max_iteration = 2;
-    sa->settings().report_iteration = 0;
+    sa->settings().max_iterations = 2;
+    sa->settings().report_interval = 0;
     go.addAlgorithm(ea);
     go.addAlgorithm(sa);
     REQUIRE_NOTHROW(go.optimize());
@@ -1603,8 +1603,8 @@ TEST_CASE(
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().default_population_size = 4;
     ea->settings().n_parents = 2;
-    ea->settings().max_iteration = 1;
-    ea->settings().report_iteration = 0;
+    ea->settings().max_iterations = 1;
+    ea->settings().report_interval = 0;
     go.addAlgorithm(ea);
 
     SECTION("a mnemonic no algorithm has") {
@@ -1632,8 +1632,8 @@ TEST_CASE("GOptimizer refuses a problem without parameters", "[oa][goptimizer]")
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().default_population_size = 4;
     ea->settings().n_parents = 2;
-    ea->settings().max_iteration = 1;
-    ea->settings().report_iteration = 0;
+    ea->settings().max_iterations = 1;
+    ea->settings().report_interval = 0;
     go.addAlgorithm(ea);
     CHECK_THROWS_WITH(
         go.optimize(),
@@ -1653,9 +1653,9 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> makeCommaEA() {
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().default_population_size = 5;
     ea->settings().n_parents = 1;
-    ea->settings().max_iteration = 6;
-    ea->settings().max_stall_iteration = 0;
-    ea->settings().report_iteration = 0;
+    ea->settings().max_iterations = 6;
+    ea->settings().max_stall_iterations = 0;
+    ea->settings().report_interval = 0;
     ea->settings().sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
     return ea;
 }
@@ -1856,9 +1856,9 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     ea->push_back(src.clone());
     ea->settings().default_population_size = 30;
     ea->settings().n_parents = 15;
-    ea->settings().max_iteration = 2;
-    ea->settings().report_iteration = 0;
-    ea->settings().n_recordbest_global_individuals = n_record;
+    ea->settings().max_iterations = 2;
+    ea->settings().report_interval = 0;
+    ea->settings().n_record_best_individuals = n_record;
     ea->setAdaptionConfig(src.getAdaptionConfig());
     const fs::path cp_dir = fs::temp_directory_path() / "geneva-record-capacity-test";
     fs::remove_all(cp_dir);
@@ -1872,7 +1872,7 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     // One more iteration of an algorithm that continues the run
     auto const one_more_iteration = [&src](OA::GEvolutionaryAlgorithm &alg) {
         alg.settings().cp_interval = 0;
-        alg.settings().max_iteration = alg.getIteration() + 2;
+        alg.settings().max_iterations = alg.getIteration() + 2;
         alg.setAdaptionConfig(src.getAdaptionConfig());
         alg.optimize(alg.getIteration() + 1);
         return alg.getBestIterationIndividuals<Genome::GGenome>().size();
@@ -1913,8 +1913,8 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     job1->push_back(proto.clone());
     job1->settings().default_population_size = 4;
     job1->settings().n_parents = 2;
-    job1->settings().max_iteration = 2;
-    job1->settings().report_iteration = 0;
+    job1->settings().max_iterations = 2;
+    job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
     const fs::path cp_dir = fs::temp_directory_path() / "geneva-record-resume-test";
     fs::remove_all(cp_dir);
@@ -1948,8 +1948,8 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     job2.loadCheckpoint(cp);
     fs::remove_all(cp_dir);
     job2.settings().cp_interval = 0;
-    job2.settings().max_iteration = job2.getIteration() + 2; // one iteration
-    job2.settings().max_stall_iteration = 0;
+    job2.settings().max_iterations = job2.getIteration() + 2; // one iteration
+    job2.settings().max_stall_iterations = 0;
     job2.setAdaptionConfig(adaption_config);
     job2.optimize(job2.getIteration() + 1);
 
@@ -1976,8 +1976,8 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     job1->push_back(proto.clone());
     job1->settings().default_population_size = 4;
     job1->settings().n_parents = 2;
-    job1->settings().max_iteration = 2;
-    job1->settings().report_iteration = 0;
+    job1->settings().max_iterations = 2;
+    job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
     const fs::path cp_dir = fs::temp_directory_path() / "geneva-reset-after-resume-test";
     fs::remove_all(cp_dir);
@@ -2002,9 +2002,9 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
 
     job2.push_back(proto.clone());
     job2.settings().cp_interval = 0;
-    job2.settings().max_iteration = 3;
-    job2.settings().max_stall_iteration = 0;
-    job2.settings().report_iteration = 0;
+    job2.settings().max_iterations = 3;
+    job2.settings().max_stall_iterations = 0;
+    job2.settings().report_interval = 0;
     job2.setAdaptionConfig(adaption_config);
     job2.optimize();
 
@@ -2191,8 +2191,8 @@ TEST_CASE(
     job1->push_back(proto.clone());
     job1->settings().default_population_size = 4;
     job1->settings().n_parents = 2;
-    job1->settings().max_iteration = 2;
-    job1->settings().report_iteration = 0;
+    job1->settings().max_iterations = 2;
+    job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = (base / "checkpoints").string();
@@ -2229,9 +2229,9 @@ TEST_CASE(
                              auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
                              job2->settings().default_population_size = 4;
                              job2->settings().n_parents = 2;
-                             job2->settings().max_iteration =
+                             job2->settings().max_iterations =
                                  3; // job 2's own limit: one iteration after job 1's last
-                             job2->settings().report_iteration = 0;
+                             job2->settings().report_interval = 0;
                              go.addAlgorithm(job2);
                              REQUIRE_NOTHROW(go.optimize());
                              CHECK(go.getBestGlobalIndividual<Individuals::GLineFitIndividual>());
@@ -2255,8 +2255,8 @@ TEST_CASE("EA adopts an externally-provided adaption config", "[flat][oa]") {
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 18;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 120;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 120;
+    pop->settings().report_interval = 100000;
 
     auto ind = SphereOA().clone();
     auto &flat = dynamic_cast<Genome::GGenome &>(*ind);
@@ -2282,8 +2282,8 @@ TEST_CASE("EA rejects an adaption config built for a different genome", "[flat][
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 6;
     pop->settings().n_parents = 2;
-    pop->settings().max_iteration = 2;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 2;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone()); // genome: a 5-double group
 
     // A config built from a structurally DIFFERENT genome (a line fit: 2 doubles) must be rejected when
@@ -2306,8 +2306,8 @@ TEST_CASE("An adapting algorithm without an adaption config derives the default"
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 6;
     pop->settings().n_parents = 2;
-    pop->settings().max_iteration = 2;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 2;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     REQUIRE_NOTHROW(pop->optimize());
 
@@ -2341,8 +2341,8 @@ TEST_CASE(
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 6;
     pop->settings().n_parents = 2;
-    pop->settings().max_iteration = 2;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 2;
+    pop->settings().report_interval = 100000;
     SphereOA const src;
     pop->push_back(src.clone());
     pop->setAdaptionConfig(OA::makeAdaptionConfig(src)); // no adaptor
@@ -2371,8 +2371,8 @@ TEST_CASE("Simulated annealing optimizes a flat individual", "[flat][oa]") {
     auto pop = std::make_shared<OA::GSimulatedAnnealing>();
     pop->settings().default_population_size = 18;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 120;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 120;
+    pop->settings().report_interval = 100000;
     SphereOA const src;
     pop->push_back(src.clone());
     pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -2395,8 +2395,8 @@ TEST_CASE(
     auto pop = std::make_shared<OA::GSimulatedAnnealing>();
     pop->settings().default_population_size = 10;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 3;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 3;
+    pop->settings().report_interval = 100000;
     SphereOA const src;
     pop->push_back(src.clone());
     pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -2409,8 +2409,8 @@ TEST_CASE(
     auto smallest = std::make_shared<OA::GSimulatedAnnealing>();
     smallest->settings().default_population_size = 12;
     smallest->settings().n_parents = 6;
-    smallest->settings().max_iteration = 3;
-    smallest->settings().report_iteration = 100000;
+    smallest->settings().max_iterations = 3;
+    smallest->settings().report_interval = 100000;
     smallest->push_back(src.clone());
     smallest->setAdaptionConfig(src.buildAdaptionConfig());
     CHECK_NOTHROW(smallest->optimize());
@@ -2459,10 +2459,10 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
         pop->settings().n_parents = 6;
         pop->settings().t0 = 10.0;
         pop->settings().alpha = 0.5;
-        pop->settings().max_iteration = 40;
-        pop->settings().max_stall_iteration =
+        pop->settings().max_iterations = 40;
+        pop->settings().max_stall_iterations =
             0; // run all 40 iterations, so the cooling is fully exercised
-        pop->settings().report_iteration = 100000;
+        pop->settings().report_interval = 100000;
         SphereOA const src;
         pop->push_back(src.clone());
         pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -2483,9 +2483,9 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
         pop->settings().n_parents = 6;
         pop->settings().t0 = 1.0e-305;
         pop->settings().alpha = 0.1;
-        pop->settings().max_iteration = 50;
-        pop->settings().max_stall_iteration = 0;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 50;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
         SphereOA const src;
         pop->push_back(src.clone());
         pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -2502,9 +2502,9 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
 TEST_CASE("Swarm optimization optimizes a flat individual", "[flat][oa]") {
     auto pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 3;
-    pop->settings().default_n_neighborhood_members = 6; // 3 neighborhoods x 6 members
-    pop->settings().max_iteration = 120;
-    pop->settings().report_iteration = 100000;
+    pop->settings().n_neighborhood_members = 6; // 3 neighborhoods x 6 members
+    pop->settings().max_iterations = 120;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     pop->optimize();
 
@@ -2525,9 +2525,9 @@ TEST_CASE(
     // stored best untouched (a second retrieval still shows the original values).
     auto pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
-    pop->settings().default_n_neighborhood_members = 4;
-    pop->settings().max_iteration = 10;
-    pop->settings().report_iteration = 100000;
+    pop->settings().n_neighborhood_members = 4;
+    pop->settings().max_iterations = 10;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     pop->optimize();
 
@@ -2563,9 +2563,9 @@ TEST_CASE(
     // swarm (null bests) is already covered by the [serialization] safety-net; this covers the populated path.
     auto original = std::make_shared<OA::GSwarmAlgorithm>();
     original->settings().n_neighborhoods = 3;
-    original->settings().default_n_neighborhood_members = 6;
-    original->settings().max_iteration = 20;
-    original->settings().report_iteration = 100000;
+    original->settings().n_neighborhood_members = 6;
+    original->settings().max_iterations = 20;
+    original->settings().report_interval = 100000;
     original->push_back(SphereOA().clone());
     original->optimize();
     REQUIRE(
@@ -2607,9 +2607,9 @@ TEST_CASE("Swarm: the stored neighborhood bests carry no personality", "[flat][o
     // must not carry a particle's personality with its personal best into every copy and checkpoint.
     auto pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
-    pop->settings().default_n_neighborhood_members = 4;
-    pop->settings().max_iteration = 20;
-    pop->settings().report_iteration = 100000;
+    pop->settings().n_neighborhood_members = 4;
+    pop->settings().max_iterations = 20;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     pop->optimize();
 
@@ -2628,9 +2628,9 @@ TEST_CASE("Swarm tolerates a frozen (equal-bound) parameter", "[flat][oa]") {
     // constrained fold must map the frozen value to its single point instead of dividing by a zero range.
     auto pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 3;
-    pop->settings().default_n_neighborhood_members = 6;
-    pop->settings().max_iteration = 60;
-    pop->settings().report_iteration = 100000;
+    pop->settings().n_neighborhood_members = 6;
+    pop->settings().max_iterations = 60;
+    pop->settings().report_interval = 100000;
     pop->push_back(FrozenOA().clone());
     CHECK_NOTHROW(pop->optimize()); // must NOT crash on the frozen dimension
 
@@ -2656,9 +2656,9 @@ TEST_CASE("Swarm normalizes a non-canonical user population at setup", "[flat][o
     SECTION("between n_neighborhoods and default_pop_size -> clone-fill up") {
         auto pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = n_neighborhoods;
-        pop->settings().default_n_neighborhood_members = n_members;
-        pop->settings().max_iteration = 40;
-        pop->settings().report_iteration = 100000;
+        pop->settings().n_neighborhood_members = n_members;
+        pop->settings().max_iterations = 40;
+        pop->settings().report_interval = 100000;
         for(std::size_t i = 0; i < 10; i++) { // 3 < 10 < 18
             pop->push_back(SphereOA().clone());
         }
@@ -2672,9 +2672,9 @@ TEST_CASE("Swarm normalizes a non-canonical user population at setup", "[flat][o
     SECTION("above default_pop_size -> trim surplus to capacity") {
         auto pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = n_neighborhoods;
-        pop->settings().default_n_neighborhood_members = n_members;
-        pop->settings().max_iteration = 40;
-        pop->settings().report_iteration = 100000;
+        pop->settings().n_neighborhood_members = n_members;
+        pop->settings().max_iterations = 40;
+        pop->settings().report_interval = 100000;
         for(std::size_t i = 0; i < 25; i++) { // 25 > 18
             pop->push_back(SphereOA().clone());
         }
@@ -2709,10 +2709,9 @@ TEST_CASE("Swarm with many neighborhoods does not overflow its bookkeeping", "[f
     // overflow (deterministically caught under AddressSanitizer; here it must simply run and converge).
     auto pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 8;
-    pop->settings().default_n_neighborhood_members =
-        8; // 8 neighborhoods (> the default), 64 particles
-    pop->settings().max_iteration = 40;
-    pop->settings().report_iteration = 100000;
+    pop->settings().n_neighborhood_members = 8; // 8 neighborhoods (> the default), 64 particles
+    pop->settings().max_iterations = 40;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     CHECK_NOTHROW(pop->optimize());
 
@@ -2726,8 +2725,8 @@ TEST_CASE("Swarm with many neighborhoods does not overflow its bookkeeping", "[f
 TEST_CASE("Conjugate gradient descent optimizes a flat individual", "[flat][oa]") {
     auto pop = std::make_shared<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;
-    pop->settings().max_iteration = 500;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 500;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereWideOA().clone());
     pop->optimize();
 
@@ -2752,8 +2751,8 @@ TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa
         auto pop = std::make_shared<OA::GConjugateGradientDescent>();
         pop->settings().n_starting_points = 1;
         pop->settings().gradient_method = method;
-        pop->settings().max_iteration = 500;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 500;
+        pop->settings().report_interval = 100000;
         pop->push_back(SphereWideOA().clone());
         pop->optimize();
 
@@ -2774,8 +2773,8 @@ TEST_CASE("Conjugate gradient descent: central-difference gradient converges", "
     auto pop = std::make_shared<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;
     pop->settings().central_differences = true; // O(h^2) gradient: two probe children per direction
-    pop->settings().max_iteration = 500;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 500;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereWideOA().clone());
     pop->optimize();
 
@@ -2799,8 +2798,8 @@ TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
         pop->settings().n_starting_points = 1;
         pop->settings().gradient_method = OA::gradientMethod::LBFGS;
         pop->settings().lbfgs_memory = m;
-        pop->settings().max_iteration = 500;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 500;
+        pop->settings().report_interval = 100000;
         pop->push_back(SphereWideOA().clone());
         pop->optimize();
 
@@ -2820,8 +2819,8 @@ TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
 
 TEST_CASE("Nelder-Mead optimizes a flat individual", "[flat][oa]") {
     auto pop = std::make_shared<OA::GNelderMead>();
-    pop->settings().max_iteration = 200;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 200;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     pop->optimize();
 
@@ -2836,8 +2835,8 @@ TEST_CASE("Nelder-Mead with oriented restart still converges", "[flat][oa]") {
     // Enabling the oriented restart must not break convergence: on a unimodal sphere a
     // restart re-explores around the best vertex and re-converges to the same optimum.
     auto pop = std::make_shared<OA::GNelderMead>();
-    pop->settings().max_iteration = 300;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 300;
+    pop->settings().report_interval = 100000;
     pop->settings().restart_threshold = 5; // restart every 5 stalled iterations
     pop->push_back(SphereOA().clone());
     pop->optimize();
@@ -2856,8 +2855,8 @@ TEST_CASE("Nelder-Mead optimizes a 1-D individual", "[flat][oa][nm]") {
     // branch correctly collapses. This exercises that degenerate path end-to-end and confirms it still
     // converges (rather than stalling).
     auto pop = std::make_shared<OA::GNelderMead>();
-    pop->settings().max_iteration = 200;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 200;
+    pop->settings().report_interval = 100000;
     pop->push_back(Sphere1D().clone());
     pop->optimize();
 
@@ -2875,11 +2874,11 @@ TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
     // A 5-step grid per dimension over [-5, 5] includes 0, so the sphere optimum is on the grid.
     pop->settings().parameter_options =
         "d(0, -5., 5., 5), d(1, -5., 5., 5), d(2, -5., 5., 5), d(3, -5., 5., 5), d(4, -5., 5., 5)";
-    pop->settings().max_iteration = 100000; // enough iterations to cover the 5^5 grid
-    pop->settings().max_stall_iteration =
+    pop->settings().max_iterations = 100000; // enough iterations to cover the 5^5 grid
+    pop->settings().max_stall_iterations =
         0; // 0 == disabled: sweep the WHOLE grid (the origin is on it),
            // do not stop early on stall-convergence (order/seed dependent)
-    pop->settings().report_iteration = 100000;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     pop->optimize();
 
@@ -2903,9 +2902,9 @@ TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa]
     pop->settings().scan_randomly = false; // GRID scan: pre-computed grid points must survive a clone
     pop->settings().parameter_options = "d(0, -5., 5., 3), d(1, -5., 5., 3), d(2, -5., 5., 3), "
         "d(3, -5., 5., 3), d(4, -5., 5., 3)";
-    pop->settings().max_iteration = 100000;
-    pop->settings().max_stall_iteration = 0;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 100000;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     //! [ps-direct-construction]
     // clang-format on
@@ -2936,9 +2935,9 @@ TEST_CASE("Parameter scan random int stays within the inclusive bounds", "[flat]
     pop->settings().scan_randomly = true; // random scan -> getRandomItem (inclusive bounds)
     pop->settings().parameter_options =
         "i(0, 3, 5, 60)"; // 60 random draws in the inclusive range [3, 5]
-    pop->settings().max_iteration = 100000;
-    pop->settings().max_stall_iteration = 0;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 100000;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
     pop->push_back(ScanIntProbe().clone());
     pop->optimize();
 
@@ -2970,9 +2969,9 @@ TEST_CASE(
     pop->settings().scan_randomly = false; // grid scan
     pop->settings().parameter_options =
         "d(0, -1., 1., 3), d(1, -1., 1., 3)"; // 3 steps each -> {-1, 0, 1}
-    pop->settings().max_iteration = 100000;
-    pop->settings().max_stall_iteration = 0;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 100000;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
     pop->push_back(ScanPairProbe().clone());
     pop->optimize();
 
@@ -3009,9 +3008,9 @@ TEST_CASE("Parameter scan over a boolean visits each of its two values once", "[
         auto pop = std::make_shared<OA::GParameterScan>();
         pop->settings().scan_randomly = false; // grid scan
         pop->settings().parameter_options = spec;
-        pop->settings().max_iteration = 100000;
-        pop->settings().max_stall_iteration = 0;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 100000;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
         pop->push_back(ScanBoolProbe().clone());
         CHECK_NOTHROW(pop->optimize());
 
@@ -3038,9 +3037,9 @@ TEST_CASE(
     auto pop = std::make_shared<OA::GParameterScan>();
     pop->settings().scan_randomly = false; // grid scan
     pop->settings().parameter_options = "b(0), d(0, -1., 1., 3)";
-    pop->settings().max_iteration = 100000;
-    pop->settings().max_stall_iteration = 0;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 100000;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
     pop->push_back(ScanBoolDoubleProbe().clone());
     CHECK_NOTHROW(pop->optimize());
 
@@ -3074,9 +3073,9 @@ TEST_CASE(
             std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
             g_scan_bool_samples.clear();
         }
-        pop->settings().max_iteration = 100000;
-        pop->settings().max_stall_iteration = 0;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 100000;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
         pop->push_back(ScanBoolProbe().clone());
         CHECK_NOTHROW(pop->optimize());
         std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
@@ -3195,9 +3194,9 @@ TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat]
     auto pop = std::make_shared<OA::GParameterScan>();
     // simple-scan mode: randomly (re-)initialize whole individuals
     pop->settings().parameter_options = "s(" + std::to_string(k) + ")";
-    pop->settings().max_iteration = 100000;
-    pop->settings().max_stall_iteration = 0;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 100000;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
     pop->push_back(ScanPairProbe().clone());
     pop->optimize();
 
@@ -3260,9 +3259,9 @@ TEST_CASE("Parameter scan with no scanned parameters does not crash", "[flat][oa
     // (and not in simple-scan mode) the central parameter vector is empty; advancing it must halt
     // cleanly instead of dereferencing all_par_cnt_.begin() on an empty container.
     auto pop = std::make_shared<OA::GParameterScan>();
-    pop->settings().max_iteration = 10;
-    pop->settings().max_stall_iteration = 0;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 10;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
     pop->settings().parameter_options = "s(0)"; // neither scanned parameters nor random scans
     pop->push_back(SphereOA().clone());
     CHECK_NOTHROW(pop->optimize());
@@ -3276,8 +3275,8 @@ TEST_CASE("EA optimizes a flat individual with a BI-GAUSSIAN adaptor", "[flat][o
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 18;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 150;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 150;
+    pop->settings().report_interval = 100000;
     BiGaussSphereOA const src;
     pop->push_back(src.clone());
     pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -3301,8 +3300,8 @@ TEST_CASE("EA optimizes a flat INTEGER individual with a FLIP adaptor", "[flat][
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 18;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 200;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 200;
+    pop->settings().report_interval = 100000;
     IntSphereOA const src;
     pop->push_back(src.clone());
     pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -3328,8 +3327,8 @@ TEST_CASE("EA optimizes a flat BOOLEAN OneMax with a FLIP adaptor", "[flat][oa][
         auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->settings().default_population_size = 18;
         pop->settings().n_parents = 6;
-        pop->settings().max_iteration = 400;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 400;
+        pop->settings().report_interval = 100000;
         OneMaxOA const src;
         pop->push_back(src.clone());
         pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -3368,8 +3367,8 @@ TEST_CASE("EA fits a line with the migrated (flat) GLineFitIndividual", "[flat][
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 18;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 400;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 400;
+    pop->settings().report_interval = 100000;
     Individuals::GLineFitIndividual const src(data_points);
     pop->push_back(src.clone());
     pop->setAdaptionConfig(src.getAdaptionConfig());
@@ -3482,8 +3481,8 @@ protected:
 
 TEST_CASE("Separable CMA-ES optimizes a flat individual", "[flat][oa][sepcma]") {
     auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
-    pop->settings().max_iteration = 200;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 200;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     pop->optimize(); // sepcma owns its own distribution: NO adaption config needed
 
@@ -3500,8 +3499,8 @@ TEST_CASE(
 ) {
     auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().use_diagonal_cma = false; // step-size control only
-    pop->settings().max_iteration = 300;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 300;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
     pop->optimize();
 
@@ -3526,9 +3525,9 @@ TEST_CASE("Separable CMA-ES out-converges the stock EA at high dimension", "[fla
         auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->settings().default_population_size = 30;
         pop->settings().n_parents = 6;
-        pop->settings().max_iteration = 120;
-        pop->settings().max_stall_iteration = 0;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 120;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
         Ind const src;
         pop->push_back(src.clone());
         pop->setAdaptionConfig(src.buildAdaptionConfig());
@@ -3542,9 +3541,9 @@ TEST_CASE("Separable CMA-ES out-converges the stock EA at high dimension", "[fla
     double eab_best = 0.;
     {
         auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
-        pop->settings().max_iteration = 150;
-        pop->settings().max_stall_iteration = 0;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 150;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
         pop->push_back(Ind().clone());
         pop->optimize();
         auto best = pop->getBestGlobalIndividual<Ind>();
@@ -3567,8 +3566,8 @@ TEST_CASE("Separable CMA-ES tolerates (and warns about) non-FP parameters", "[fl
     // must not crash: it warns at setup, optimizes the doubles, and leaves the integers at their start
     // value (7). This exercises the non-FP guard path end-to-end.
     auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
-    pop->settings().max_iteration = 150;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 150;
+    pop->settings().report_interval = 100000;
     pop->push_back(MixedOA().clone());
     CHECK_NOTHROW(pop->optimize()); // warns about the 2 int parameters, does not throw
 
@@ -3595,8 +3594,8 @@ TEST_CASE(
     auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().pareto_mode =
         true; // NSGA-II non-dominated sort + crowding distance as the ranking key
-    pop->settings().max_iteration = 120;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 120;
+    pop->settings().report_interval = 100000;
     pop->push_back(BiObjective().clone());
     CHECK_NOTHROW(pop->optimize());
 
@@ -3659,9 +3658,9 @@ TEST_CASE(
         auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->settings().default_population_size = 3 * MU;
         pop->settings().n_parents = MU;
-        pop->settings().max_iteration = 200;
-        pop->settings().max_stall_iteration = 0;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = 200;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
         pop->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_PARETO;
         BiObjective const src;
         pop->push_back(src.clone());
@@ -3726,15 +3725,15 @@ TEST_CASE(
 
 /******************************************************************************/
 
-TEST_CASE("OA settings().n_threads 0 means the assigned hardware threads", "[flat][oa]") {
+TEST_CASE("OA settings().n_adaption_threads 0 means the assigned hardware threads", "[flat][oa]") {
     // Regression: an n_threads of 0 was replaced the 0 by 2 (DEFAULTNSTDTHREADS) with a warning, although
     // the option says "0 means automatic". The 0 is now kept; init() builds the pool with as many
     // threads as the process has hardware threads assigned (GThreadPool's rule for 0).
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().n_threads = 0;
-    CHECK(ea->settings().n_threads == 0);
+    ea->settings().n_adaption_threads = 0;
+    CHECK(ea->settings().n_adaption_threads == 0);
     auto copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*ea);
-    CHECK(copy->settings().n_threads == 0);
+    CHECK(copy->settings().n_adaption_threads == 0);
 }
 
 TEST_CASE(
@@ -3750,18 +3749,18 @@ TEST_CASE(
     // localMembers_(), so any future member joins the copy automatically. Pin non-default values
     // across a copy.
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->settings().n_threads = 7;
+    pop->settings().n_adaption_threads = 7;
     pop->settings().late_return_ttl = 1234;
     pop->settings().late_return_cap_factor = 2.5;
-    pop->settings().max_iteration = 999;
+    pop->settings().max_iterations = 999;
 
     auto copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*pop);
 
     // The formerly-dropped knobs travel with the copy ...
-    CHECK(copy->settings().n_threads == 7);
+    CHECK(copy->settings().n_adaption_threads == 7);
     CHECK(copy->settings().late_return_ttl == 1234);
     CHECK(copy->settings().late_return_cap_factor == 2.5);
-    CHECK(copy->settings().max_iteration == 999);
+    CHECK(copy->settings().max_iterations == 999);
 
     // ... and the copy compares EQUAL on the full localMembers_-driven state.
     CHECK_NOTHROW(pop->compare(*copy, expectation::EQUALITY, 0.));
@@ -3937,8 +3936,8 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> shortEA() {
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().default_population_size = 4;
     ea->settings().n_parents = 1;
-    ea->settings().max_iteration = 1;
-    ea->settings().report_iteration = 0;
+    ea->settings().max_iterations = 1;
+    ea->settings().report_interval = 0;
     return ea;
 }
 
@@ -3947,8 +3946,8 @@ std::shared_ptr<OA::GSimulatedAnnealing> shortSA() {
     auto sa = std::make_shared<OA::GSimulatedAnnealing>();
     sa->settings().default_population_size = 4;
     sa->settings().n_parents = 1;
-    sa->settings().max_iteration = 1;
-    sa->settings().report_iteration = 0;
+    sa->settings().max_iterations = 1;
+    sa->settings().report_interval = 0;
     return sa;
 }
 
@@ -4137,7 +4136,7 @@ TEST_CASE(
     go.registerContentCreator(creator);
     go.registerMonitor(std::make_shared<GStartPopulationMonitor>());
     auto ea = shortEA();
-    ea->settings().report_iteration = 1;
+    ea->settings().report_interval = 1;
     go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
 
@@ -4181,14 +4180,14 @@ TEST_CASE(
         REQUIRE(fs::exists(settings));
         auto const alg = go.getRegisteredAlgorithms().at(0);
         CHECK(alg->hasAdaptionConfig());
-        CHECK(alg->settings().max_iteration == 1000);
+        CHECK(alg->settings().max_iterations == 1000);
     }
 
     // Present: read
     {
         std::ifstream in(settings);
         std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        auto const key = text.find("\"max_iteration\"");
+        auto const key = text.find("\"max_iterations\"");
         REQUIRE(key != std::string::npos);
         auto const value = text.find("\"value\": 1000", key);
         REQUIRE(value != std::string::npos);
@@ -4200,7 +4199,7 @@ TEST_CASE(
     go.addAlgorithm("sa", sphereConfigWithSigma(0.33));
     auto const algs = go.getRegisteredAlgorithms();
     REQUIRE(algs.size() == 2);
-    CHECK(algs[0]->settings().max_iteration == 7);
+    CHECK(algs[0]->settings().max_iterations == 7);
     CHECK_FALSE(algs[0]->hasAdaptionConfig());
     CHECK(algs[1]->getAlgorithmMnemonic() == "sa");
     CHECK(algs[1]->hasAdaptionConfig());
@@ -4250,12 +4249,12 @@ struct GParsedDescription {
 };
 
 /**
- * @brief Writes an EA settings file with the defaults, then sets its max_iteration and a small
+ * @brief Writes an EA settings file with the defaults, then sets its max_iterations and a small
  * population (Invariant 22)
  * @param file The file
- * @param max_iteration The iterations the EA runs
+ * @param max_iterations The iterations the EA runs
  */
-void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_iteration) {
+void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_iterations) {
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
     REQUIRE(oaFactoryStore()->get("ea", p));
     auto const factory =
@@ -4273,8 +4272,8 @@ void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_i
         section[key].as_object()["value"] = value;
     };
     boost::json::object &top = doc.as_object();
-    set(top, "max_iteration", max_iteration);
-    set(top, "report_iteration", 0);
+    set(top, "max_iterations", max_iterations);
+    set(top, "report_interval", 0);
     REQUIRE(top.contains("population"));
     set(top["population"].as_object(), "size", 4);
     set(top["population"].as_object(), "n_parents", 1);
@@ -4343,8 +4342,8 @@ TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][gopt
     REQUIRE_NOTHROW(go.optimize());
     auto const algs = go.getRegisteredAlgorithms();
     REQUIRE(algs.size() == 2);
-    CHECK(algs[0]->settings().max_iteration == 2);
-    CHECK(algs[1]->settings().max_iteration == 3);
+    CHECK(algs[0]->settings().max_iterations == 2);
+    CHECK(algs[1]->settings().max_iterations == 3);
     CHECK(algs[0]->getDefaultPopulationSize() == 4);
     fs::remove(dir / "ea1.json");
     fs::remove(dir / "ea2.json");
@@ -4392,7 +4391,7 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
         CHECK_NOTHROW(go.optimize());
         GEM_LOGGER.resetLogTargets();
         CHECK(chainOf(go) == std::vector<std::string>{"ea"});
-        CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iteration == 1);
+        CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iterations == 1);
         if(replaced.empty()) {
             CHECK(log->lines().empty());
         }
@@ -4457,7 +4456,7 @@ TEST_CASE(
         CHECK_NOTHROW(go.optimize());
         GEM_LOGGER.resetLogTargets();
         CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa"});
-        CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iteration == 1);
+        CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iterations == 1);
         REQUIRE(log->lines().size() == 1);
         CHECK_THAT(
             log->lines().front(),
@@ -4602,19 +4601,19 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
 
 namespace {
 /** @brief An EA of 2 parents and 20 children on a line fit (a class registered for checkpoints),
- *  halted by nothing but its limit on evaluations (or by @p max_iteration). */
+ *  halted by nothing but its limit on evaluations (or by @p max_iterations). */
 std::shared_ptr<OA::GEvolutionaryAlgorithm>
-evaluationLimitedEA(std::uint64_t max_evaluations, std::uint32_t max_iteration = 1000) {
+evaluationLimitedEA(std::uint64_t max_evaluations, std::uint32_t max_iterations = 1000) {
     const Gem::Geneva::Individuals::GLineFitIndividual proto(
         std::vector<std::tuple<double, double>>{{0., 0.}, {1., 1.}, {2., 2.}}
     );
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().default_population_size = 22;
     ea->settings().n_parents = 2;
-    ea->settings().max_iteration = max_iteration;
-    ea->settings().max_stall_iteration = 0;
+    ea->settings().max_iterations = max_iterations;
+    ea->settings().max_stall_iterations = 0;
     ea->settings().max_evaluations = max_evaluations;
-    ea->settings().report_iteration = 0;
+    ea->settings().report_interval = 0;
     ea->push_back(proto.clone());
     ea->setAdaptionConfig(proto.getAdaptionConfig());
     return ea;
@@ -4666,7 +4665,7 @@ TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", 
     unstated->settings().default_population_size = 6;
     unstated->settings().n_parents = 2;
     unstated->settings().max_evaluations = 100;
-    unstated->settings().report_iteration = 0;
+    unstated->settings().report_interval = 0;
     unstated->push_back(SphereOA().clone());
     CHECK_THROWS_WITH(
         unstated->optimize(),
@@ -4677,7 +4676,7 @@ TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", 
     auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
     cgd->settings().max_evaluations = 1000;
     cgd->settings().error_estimation = OA::errorEstimationMode::DIAGONAL;
-    cgd->settings().report_iteration = 0;
+    cgd->settings().report_interval = 0;
     cgd->push_back(SphereWideOA().clone());
     CHECK_THROWS_WITH(
         cgd->optimize(),
@@ -4725,7 +4724,7 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
          [=] {
              auto a = sphere(std::make_shared<OA::GSwarmAlgorithm>());
              a->settings().n_neighborhoods = 2;
-             a->settings().default_n_neighborhood_members = 3;
+             a->settings().n_neighborhood_members = 3;
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
         {"spso2011",
@@ -4780,13 +4779,13 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
  *  @return the algorithm after its run */
 std::shared_ptr<OA::GOptimizationAlgorithmBase> runLimited(
     std::shared_ptr<OA::GOptimizationAlgorithmBase> alg,
-    std::uint32_t max_iteration,
+    std::uint32_t max_iterations,
     std::uint64_t max_evaluations
 ) {
-    alg->settings().max_iteration = max_iteration;
-    alg->settings().max_stall_iteration = 0;
+    alg->settings().max_iterations = max_iterations;
+    alg->settings().max_stall_iterations = 0;
     alg->settings().max_evaluations = max_evaluations;
-    alg->settings().report_iteration = 0;
+    alg->settings().report_interval = 0;
     alg->optimize();
     return alg;
 }

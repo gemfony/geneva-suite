@@ -58,7 +58,7 @@ class GGenome;
 /******************************************************************************/
 /**
  * @brief The settings of a genome: the optimization direction and the treatment of invalid
- * solutions (the keys eval_policy, steepness, barrier and maxmode of an individual's configuration
+ * solutions (the keys eval_policy, steepness, barrier and max_mode of an individual's configuration
  * file). Every individual has them (GGenome::settings()); they live in the problem policy its
  * population shares.
  */
@@ -105,7 +105,7 @@ struct GGenomeSettings {
                 "The parameter must have a value > 0.;"
             ),
             setting(
-                "maxmode",
+                "max_mode",
                 &S::max_mode,
                 "Specifies whether the individual should be maximized (MAXIMIZE) or minimized "
                 "(MINIMIZE)\n"

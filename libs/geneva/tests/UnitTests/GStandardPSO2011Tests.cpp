@@ -104,10 +104,10 @@ double bestSphere(const SpherePSO<N_DIM> &best) {
 TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
     auto pop = std::make_shared<OA::GStandardPSO2011>();
     pop->settings().swarm_size = 40;
-    pop->settings().max_iteration = 300;
-    pop->settings().max_stall_iteration =
+    pop->settings().max_iterations = 300;
+    pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the swarm fully converges
-    pop->settings().report_iteration = 100000;
+    pop->settings().report_interval = 100000;
     pop->push_back(SpherePSO<5>().clone());
     pop->optimize();
 
@@ -121,10 +121,10 @@ TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
 TEST_CASE("Standard PSO 2011 optimizes a 10-dim flat sphere", "[spso2011]") {
     auto pop = std::make_shared<OA::GStandardPSO2011>();
     pop->settings().swarm_size = 40;
-    pop->settings().max_iteration = 600;
-    pop->settings().max_stall_iteration =
+    pop->settings().max_iterations = 600;
+    pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the swarm fully converges
-    pop->settings().report_iteration = 100000;
+    pop->settings().report_interval = 100000;
     pop->push_back(SpherePSO<10>().clone());
     pop->optimize();
 

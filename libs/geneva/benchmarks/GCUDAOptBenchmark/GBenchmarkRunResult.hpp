@@ -53,8 +53,8 @@ namespace Gem::Geneva::Benchmarks {
  * accessible after the run).
  */
 enum class TerminationReason : std::uint8_t {
-    MaxIterations,    ///< the max_iteration limit reached
-    StallThreshold,   ///< the max_stall_iteration limit reached without improvement
+    MaxIterations,    ///< the max_iterations limit reached
+    StallThreshold,   ///< the max_stall_iterations limit reached without improvement
     QualityThreshold, ///< the quality_threshold target fitness reached
     Unknown
 };

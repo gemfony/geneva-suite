@@ -1,9 +1,9 @@
 {
     "GPostEvolutionaryAlgorithm.json": {
-        "max_iteration": 10,
-        "max_stall_iteration": 0,
-        "report_iteration": 0,
+        "max_iterations": 10,
+        "max_stall_iterations": 0,
+        "report_interval": 0,
         "emit_termination_reason": false,
-        "sorting_method": "MUPLUSNU_SINGLEEVAL"
+        "sorting_mode": "MUPLUSNU_SINGLEEVAL"
     }
 }

@@ -197,8 +197,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A number in quotes is refused.** A number or a boolean is written without quotes,
   `"value": 5`; the reader no longer takes `"value": "5"`, the all-strings form of older files,
   as the number 5, but refuses it with a message that names the key and what is expected.
-- **Enumerations are written and read by name**: `"sorting_method": "MUCOMMANU_SINGLEEVAL"`,
-  `"cp_ser_mode": "GEM_JSON"`, `"maxmode": "MINIMIZE"`, and so for every enumeration key
+- **Enumerations are written and read by name**: `"sorting_mode": "MUCOMMANU_SINGLEEVAL"`,
+  `"cp_serialization_mode": "GEM_JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
   (`recombination_method`, `step_control`, `gradient_method`, `error_estimation`, `update_rule`,
   `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
   `meta_optimization_target`, the GPU consumer's `backend`). The number of a value, without quotes,
@@ -215,7 +215,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `Gem::Courtier::GPU::backendKindFromString()` (`GGPUConsumerConfig::backend` is a `BackendKind`).
 - **An unknown key ends the program.** A key of a configuration file that no parameter reads --
   at the top level or inside a group such as `"population"` -- is an error that names the
-  nearest known key (`Did you mean "max_stall_iteration"?`), since a misspelled key left its
+  nearest known key (`Did you mean "max_stall_iterations"?`), since a misspelled key left its
   default in force with only a warning among the start-up notes. A program started with
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update_configs` drops stale keys as before.
@@ -235,7 +235,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Every optimization algorithm has a settings struct, and it is the API** (a breaking change):
   `GOptimizationAlgorithmSettings` (the keys every algorithm has), `GParChildSettings` derived from
   it, and one struct per algorithm derived from one of the two (`GEvolutionaryAlgorithmSettings`,
-  ..., the meta-EA has the EA's). `alg.settings().max_iteration = 100;` sets a value,
+  ..., the meta-EA has the EA's). `alg.settings().max_iterations = 100;` sets a value,
   `alg.setSettings(s)` checks a whole struct and takes it over; the single setters and getters of
   configured values are gone (`setMaxIteration()`, `setPopulationSizes()`, `setCheckpointBaseName()`,
   `setMaxTime()`, the parameter scan's `setParameterSpecs()` and `setNSimpleScans()` -- a simple
@@ -255,7 +255,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   struct (`setSettings()`). A size they replaced silently when it was too small (an archive or
   swarm below 2, no chain, no neighborhood, fewer than two members) is refused by `check()`.
 - **An individual's own settings are a struct too** (a breaking change): `GGenomeSettings`
-  (`eval_policy`, `steepness`, `barrier`, `maxmode`; members `eval_policy`, `steepness`, `barrier`,
+  (`eval_policy`, `steepness`, `barrier`, `max_mode`; members `eval_policy`, `steepness`, `barrier`,
   `max_mode`) lives in the problem policy a population shares; `ind.settings().max_mode =
   maxMode::MAXIMIZE;` sets a value, `ind.setSettings(s)` checks a whole struct.
   `setMaxMode()`/`getMaxMode()`, `setEvaluationPolicy()`, `setSteepness()`, `setBarrier()` and their
@@ -303,7 +303,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `false`, `1` or `0` (it read as `false`), a number with text or a remainder (`2.5` for an
   integer read as 2), a negative number for an unsigned key (`-1` wrapped around to
   4294967295), and for an enumeration a name or a number that is none of its values (a text for
-  `maxmode` read as 0, i.e. minimize). The error names what the value must be.
+  `max_mode` read as 0, i.e. minimize). The error names what the value must be.
 - **The environment variable `GEM_CONFIG_BASENAME`** names a directory below which a
   program's configuration files are placed (a relative path is resolved against it, the
   directory is created). `GParserBuilder::writeConfigFile()` follows it too; it wrote to the path
@@ -341,7 +341,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   file and on the command line, with a message that names the key or the option; the help shows no
   default for such an option. What a program meets: `GOptimizationDescription::checkpointFile()`
   returns a `std::optional<std::string>`; `GOptimizationAlgorithmSettings::termination_file` is a
-  `std::optional<std::string>`, and `touched_termination_active` without a file is refused; the
+  `std::optional<std::string>`, and `terminate_on_file_modification` without a file is refused; the
   constants `DEFAULTTERMINATIONFILE`, `GEEI_DEF_CUSTOMOPTIONS` and `GEEI_DEF_RUNID` are gone; the
   keys `individual_module_path` and `algorithms` are `null` when not set. A file written before holds `""`
   or `"empty"` for these keys: `""` is refused, `"empty"` would now name a file of that name;
@@ -363,7 +363,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   help, and the chain (`-a`). The 40 limit options of the algorithms are removed,
   `--<mnemonic>MaxIterations`, `--<mnemonic>MaxStallIterations`, `--<mnemonic>MaxSeconds` and
   `--<mnemonic>MaxEvaluations` for every mnemonic (`--eaMaxIterations`, ...): the same limits are the
-  keys `max_iteration`, `max_stall_iteration`, `max_duration` ("hh:mm:ss") and `max_evaluations` of
+  keys `max_iterations`, `max_stall_iterations`, `max_duration` ("hh:mm:ss") and `max_evaluations` of
   each algorithm's file -- the standard one, or one named with `-a "ea(file)"`. `--parameterSpec` is
   removed too: the scan's parameters are the key `parameter_options` of the parameter scan's file.
   In code they are `settings()` members. With them go `GOACommandLineSettings` and
@@ -694,7 +694,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **0 threads means the hardware threads assigned to the process.** `getNHardwareThreads()`
   counts the hardware threads the process may run on -- on Linux its affinity mask, so a job that
   a batch system or `taskset` gives 4 cores of a 64-core node gets 4 -- and every request for 0
-  threads uses it: a `GThreadPool` (it started 2), an algorithm's `settings().n_threads` 0 and
+  threads uses it: a `GThreadPool` (it started 2), an algorithm's `settings().n_adaption_threads` 0 and
   `n_adaption_threads` 0 (they set 2 with a warning; the 0 is now kept and resolved on the
   machine of the run), the meta-EA's orchestration pool, the thread-pool consumer, the session
   and I/O threads of the networked consumers and hap's producer threads (they counted all
@@ -994,7 +994,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   iteration, as in the other algorithms and the Pareto modes.
 - **`n_record_best_individuals` sets the capacity of both archives** (behaviour change): the
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
-  well. In code it is `settings().n_recordbest_global_individuals`.
+  well. In code it is `settings().n_record_best_individuals`.
 - **The archives of best individuals hold each candidate once** (behaviour change):
   `GGenomeFixedSizePriorityQueue` treats individuals with equal parameter values as one entry.
   Under plus selection a surviving parent was recorded again in every iteration, so
@@ -1623,6 +1623,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `hasOptimizationMonitors()` (GOptimizer, `GCollectiveMonitor`), `hasPluggableOptimizationMonitors()` (the algorithms) | `hasMonitors()` |
   | "plugin": the key `individual_plugin_path`, the headers `geneva/genome/GIndividualPlugin.hpp`, `geneva/oa/GOAPlugin.hpp`, `geneva/GMarshallerPlugin.hpp`, `courtier/GConsumerPlugin.hpp`, the keyword `PLUGIN` of `GENEVA_DECLARE_INDIVIDUAL()`, the glue sources `*Plugin.cpp` | "module": `individual_module_path`, `GIndividualModule.hpp`, `GOAModule.hpp`, `GMarshallerModule.hpp`, `GConsumerModule.hpp`, `MODULE`, `*Module.cpp` |
   | the long options in camelCase or with hyphens: `--showAll`, `--update-configs`, `--ignore-unknown-keys`, `--waitForClients`, `--clientWaitLimit`, `--recordDir`, `--nWorkerThreads`, `--optimizationAlgorithms`, the consumers' `--beast_serializationMode`, `--beast_listenAddress`, `--beast_nListenerThreads`, `--beast_prefetchDepth`, ... (`mqtt_`, `mpi_` alike; they are keys of the files as well), and the options of the examples, benchmarks and test programs | snake_case: `--show_all`, `--update_configs`, `--ignore_unknown_keys`, `--wait_for_clients`, `--client_wait_limit`, `--record_dir`, `--n_worker_threads`, `--optimization_algorithms`, `--beast_serialization_mode`, `--beast_listen_address`, `--beast_n_listener_threads`, `--beast_prefetch_depth`, ...; an option that is a key has the key's name; the short forms `-a -c -i -m -f -h` stay |
+  | the keys `useDiagonalCMA`, `paretoMode`, `initialSigma` of sep-CMA-ES | `use_diagonal_cma`, `pareto_mode`, `initial_sigma` |
+  | key `n_adaption_threads`, member `n_threads` | `n_adaption_threads` (key and member) |
+  | key `touched_termination/touched_termination_active` | `touched_termination/terminate_on_file_modification` (as the member) |
+  | key `individual_update_stall_counter_threshold` | `stall_counter_threshold` (as the member) |
+  | member `n_recordbest_global_individuals` | `n_record_best_individuals` (as the key) |
+  | member `cp_remove` | `cp_overwrite` (as the key) |
+  | key `cp_ser_mode` | `cp_serialization_mode` (as the member) |
+  | keys `quality_termination/threshold`, `quality_termination/threshold_active` | `quality_termination/quality_threshold`, `quality_termination/has_quality_threshold` (as the members) |
+  | key `sorting_method` | `sorting_mode` (as the member) |
+  | key `maxmode` | `max_mode` (as the member) |
+  | member `error_up` of conjugate gradient descent | `error_definition` (as the key) |
+  | `max_iteration`, `min_iteration`, `max_stall_iteration`, `report_iteration` (keys and members) | `max_iterations`, `min_iterations`, `max_stall_iterations`, `report_interval` |
+  | the swarm's group `swarm_size` with `n_neighborhoods` and `n_neighborhood_members`; member `default_n_neighborhood_members` | the group `neighborhoods` with `count` and `members`; member `n_neighborhood_members` (spso2011 keeps its number `swarm_size`) |
 
 ## 8. Checkpointing
 
@@ -1649,7 +1662,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   short is not scored. The in-process umbrella's sub-EA stops
   as its own configuration file says; the key `iteration_threshold` of
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
-  removed: the length of a sub-run is the sub-EA's `max_iteration` alone.
+  removed: the length of a sub-run is the sub-EA's `max_iterations` alone.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
   same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the

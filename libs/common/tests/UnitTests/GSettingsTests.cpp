@@ -458,12 +458,12 @@ Lists parsedLists(std::vector<std::string> args, const std::string &prefix = "")
 
 /** A base struct and one derived from it, which joins the base's description */
 struct BaseSettings {
-    std::uint32_t max_iteration = 1000;
+    std::uint32_t max_iterations = 1000;
     GHmsDuration max_duration{};
 
     static auto settings() {
         return std::make_tuple(
-            setting("max_iteration", &BaseSettings::max_iteration, "The iterations"),
+            setting("max_iterations", &BaseSettings::max_iterations, "The iterations"),
             setting("max_duration", &BaseSettings::max_duration, "The time limit")
         );
     }
@@ -631,12 +631,12 @@ TEST_CASE("A derived struct joins its base's description", "[common][settings]")
     const auto path = scratch("derived");
     SECTION("an instance's own values are the defaults of the file it writes") {
         DerivedSettings own;
-        own.max_iteration = 20; // a derived class's own default
+        own.max_iterations = 20; // a derived class's own default
         own.max_duration = GHmsDuration{std::chrono::minutes(2)};
         const auto read = readSettings(path, own);
-        CHECK(read.max_iteration == 20);
+        CHECK(read.max_iterations == 20);
         const auto doc = parseJsonFile(path);
-        CHECK(doc.at("max_iteration").at("default").as_int64() == 20);
+        CHECK(doc.at("max_iterations").at("default").as_int64() == 20);
         CHECK(doc.at("max_duration").at("value").as_string() == "00:02:00");
         CHECK(doc.at("population").at("value").as_int64() == 100);
     }
@@ -652,7 +652,7 @@ TEST_CASE("A derived struct joins its base's description", "[common][settings]")
         (void)gpb.parseCommandLine(argv.argc(), argv.argv());
         CHECK(bound.max_duration.value == std::chrono::seconds(10));
         CHECK(bound.population == 7);
-        CHECK(bound.max_iteration == 1000);
+        CHECK(bound.max_iterations == 1000);
     }
 }
 
@@ -747,7 +747,7 @@ struct Archived : BaseSettings {
 
 TEST_CASE("A described struct serializes each member under its key", "[common][settings]") {
     const Archived values{
-        {.max_iteration = 7, .max_duration = GHmsDuration{std::chrono::seconds(3605)}},
+        {.max_iterations = 7, .max_duration = GHmsDuration{std::chrono::seconds(3605)}},
         "stop.txt",
         true,
         serializationMode::GEM_JSON,
@@ -762,7 +762,7 @@ TEST_CASE("A described struct serializes each member under its key", "[common][s
     }
     // The keys of the description, a pair's members by their own keys, are the archive's names
     const std::string json = archiveToString("settings", values, serializationMode::GEM_JSON);
-    for(const char *key : {"max_iteration", "max_duration", "file", "active", "mode", "start"}) {
+    for(const char *key : {"max_iterations", "max_duration", "file", "active", "mode", "start"}) {
         CHECK_THAT(json, ContainsSubstring(std::string("\"") + key + "\""));
     }
     CHECK_THAT(json, not ContainsSubstring("\"termination\""));

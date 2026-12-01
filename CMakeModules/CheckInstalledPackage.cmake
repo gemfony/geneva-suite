@@ -326,7 +326,7 @@ FUNCTION(gip_lane_quickstart)
 	# The quickstart's module, run by the installed generic optimizer from a directory of its own
 	# (it writes ./config there), for two iterations.
 	SET(_qs_run "${ROOT}/quickstart-module-run")
-	FILE(WRITE "${_qs_run}/config/GEvolutionaryAlgorithm.json" "{ \"max_iteration\": { \"value\": 2 } }\n")
+	FILE(WRITE "${_qs_run}/config/GEvolutionaryAlgorithm.json" "{ \"max_iterations\": { \"value\": 2 } }\n")
 	gip_run("run the quickstart's module with the installed geneva-optimize" "${ROOT}/quickstart-module.log"
 		"${CMAKE_COMMAND}" -E chdir "${_qs_run}"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
@@ -350,7 +350,7 @@ FUNCTION(gip_lane_programs)
 		ENDIF()
 	ENDFOREACH()
 	SET(_run "${ROOT}/programs-run")
-	FILE(WRITE "${_run}/config/GEvolutionaryAlgorithm.json" "{ \"max_iteration\": { \"value\": 2 } }\n")
+	FILE(WRITE "${_run}/config/GEvolutionaryAlgorithm.json" "{ \"max_iterations\": { \"value\": 2 } }\n")
 	gip_run("run geneva-optimize with the shipped GFunctionIndividual" "${ROOT}/programs-run.log"
 		"${CMAKE_COMMAND}" -E chdir "${_run}"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH

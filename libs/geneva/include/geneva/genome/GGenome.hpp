@@ -984,7 +984,7 @@ public:
 
     /**
      * @brief The settings of this candidate: the optimization direction and the treatment of
-     * invalid solutions (the keys eval_policy, steepness, barrier and maxmode). They live in the
+     * invalid solutions (the keys eval_policy, steepness, barrier and max_mode). They live in the
      * shared problem policy, so a change reaches every candidate that shares it; it is checked when
      * a run starts. @return The settings
      */

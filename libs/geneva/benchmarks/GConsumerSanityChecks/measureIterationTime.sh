@@ -100,8 +100,8 @@ measure() { # consumer clients population "(s,ms)" duration
     python3 - "$POP" "$DELAY" <<'P'
 import json, os, sys
 f = 'config/GEvolutionaryAlgorithm.json'; d = json.load(open(f))
-d['population']['size']['value'] = int(sys.argv[1]); d['max_iteration']['value'] = 100000
-d['max_stall_iteration']['value'] = 0; json.dump(d, open(f, 'w'), indent=1)
+d['population']['size']['value'] = int(sys.argv[1]); d['max_iterations']['value'] = 100000
+d['max_stall_iterations']['value'] = 0; json.dump(d, open(f, 'w'), indent=1)
 f = 'config/GDelayIndividual.json'; d = json.load(open(f))
 d['delays']['value'] = sys.argv[2]
 if 'NVARIABLES' in os.environ:

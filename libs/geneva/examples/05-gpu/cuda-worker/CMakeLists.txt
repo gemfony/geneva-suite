@@ -142,7 +142,7 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUD
 # configuration has the defaults, which the keys the file leaves out take.
 SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings )
 FOREACH ( _n 1 2 )
-	FILE ( WRITE ${_test_settings}/ea-${_n}-iterations.json "{ \"max_iteration\": { \"value\": ${_n} } }\n" )
+	FILE ( WRITE ${_test_settings}/ea-${_n}-iterations.json "{ \"max_iterations\": { \"value\": ${_n} } }\n" )
 ENDFOREACH ()
 ADD_TEST (
 	NAME GCUDAWorker_CPU

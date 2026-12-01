@@ -108,7 +108,7 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
         pop_size,
         " (key population.size) is below 2 * n_parents = ",
         2 * s.n_parents,
-        " (key population.n_parents), which sorting_method ",
+        " (key population.n_parents), which sorting_mode ",
         Gem::Common::enumName(s.sorting_mode),
         " needs"
     );
@@ -118,7 +118,7 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
         pop_size,
         " (key population.size) is not above n_parents = ",
         s.n_parents,
-        " (key population.n_parents), which sorting_method ",
+        " (key population.n_parents), which sorting_mode ",
         Gem::Common::enumName(s.sorting_mode),
         " needs"
     );

@@ -31,7 +31,7 @@
 # through the shipped module GExternalEvaluatorIndividual, named by its plain name, as a user
 # without a compiler does. In a fresh directory the program writes its configuration files
 # (--update_configs), the key program_name of GExternalEvaluatorIndividual.json is set to the
-# evaluator and max_iteration of GEvolutionaryAlgorithm.json to 3, and the run must end with a result.
+# evaluator and max_iterations of GEvolutionaryAlgorithm.json to 3, and the run must end with a result.
 #
 # Inputs (passed via -D): PROGRAM (geneva-optimize), EVALUATOR (the external program), WORKDIR.
 #
@@ -63,7 +63,7 @@ FILE(WRITE "${_config}" "${_json}")
 # A few iterations: the limit is a key of the algorithm's file
 SET(_ea_config "${WORKDIR}/config/GEvolutionaryAlgorithm.json")
 FILE(READ "${_ea_config}" _json)
-STRING(JSON _json SET "${_json}" max_iteration value 3)
+STRING(JSON _json SET "${_json}" max_iterations value 3)
 FILE(WRITE "${_ea_config}" "${_json}")
 
 EXECUTE_PROCESS(

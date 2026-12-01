@@ -536,14 +536,14 @@ TEST_CASE(
         original.settings().cp_directory = ".";
         original.settings().cp_base_name = "custom_checkpoint_base";
         original.settings().cp_interval = 7;
-        original.settings().max_iteration = 4242;
-        original.settings().report_iteration = 13;
-        original.settings().max_stall_iteration = 99;
+        original.settings().max_iterations = 4242;
+        original.settings().report_interval = 13;
+        original.settings().max_stall_iterations = 99;
 
         OA::GEvolutionaryAlgorithm restored;
         // Deliberately different starting values, so the round-trip has to overwrite them.
-        restored.settings().max_iteration = 1;
-        restored.settings().report_iteration = 1;
+        restored.settings().max_iterations = 1;
+        restored.settings().report_interval = 1;
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
 
@@ -552,9 +552,9 @@ TEST_CASE(
         CHECK(restored.settings().cp_directory == original.settings().cp_directory);
         CHECK(restored.settings().cp_base_name == original.settings().cp_base_name);
         CHECK(restored.settings().cp_interval == 7);
-        CHECK(restored.settings().max_iteration == 4242);
-        CHECK(restored.settings().report_iteration == 13);
-        CHECK(restored.settings().max_stall_iteration == 99);
+        CHECK(restored.settings().max_iterations == 4242);
+        CHECK(restored.settings().report_interval == 13);
+        CHECK(restored.settings().max_stall_iterations == 99);
 
         GEqualityPrinter const gep(
             "OA::GOptimizationAlgorithmBase-roundtrip",

@@ -310,7 +310,7 @@ std::vector<Showcase> showcases() {
          [](Ind const &proto, Cfg const &) {
              auto oa = std::make_shared<OA::GSwarmAlgorithm>();
              oa->settings().n_neighborhoods = 4;
-             oa->settings().default_n_neighborhood_members = 6; // 4 neighborhoods x 6 members
+             oa->settings().n_neighborhood_members = 6; // 4 neighborhoods x 6 members
              oa->push_back(proto.clone());
              return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
          }},
@@ -464,10 +464,10 @@ bool runShowcase(Showcase const &s) {
         proto->assignValueVector<double>({(*s.start)[0], (*s.start)[1]});
     }
     auto oa = s.make(*proto, problem);
-    oa->settings().max_iteration = s.iterations;
-    oa->settings().max_stall_iteration =
-        s.iterations;                    // the figure wants the whole run, stalls included
-    oa->settings().report_iteration = 1; // the monitor is only called on reporting iterations
+    oa->settings().max_iterations = s.iterations;
+    oa->settings().max_stall_iterations =
+        s.iterations;                   // the figure wants the whole run, stalls included
+    oa->settings().report_interval = 1; // the monitor is only called on reporting iterations
     oa->registerMonitor(monitor);
     oa->optimize();
 

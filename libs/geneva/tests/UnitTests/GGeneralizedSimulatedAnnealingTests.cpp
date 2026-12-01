@@ -167,9 +167,9 @@ TEST_CASE(
     auto run = []() {
         auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 4;
-        pop->settings().max_iteration = ITER;
-        pop->settings().max_stall_iteration = 0;
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = ITER;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
         pop->push_back(SphereGSA<5>().clone());
         pop->optimize();
         CHECK(pop->getIteration() <= ITER);
@@ -190,10 +190,10 @@ TEST_CASE(
 TEST_CASE("Generalized Simulated Annealing optimizes a 5-dim flat sphere", "[gsa]") {
     auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
     pop->settings().n_chains = 8;
-    pop->settings().max_iteration = 3000;
-    pop->settings().max_stall_iteration =
+    pop->settings().max_iterations = 3000;
+    pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the chains fully converge
-    pop->settings().report_iteration = 100000;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereGSA<5>().clone());
     pop->optimize();
 
@@ -207,10 +207,10 @@ TEST_CASE("Generalized Simulated Annealing optimizes a 5-dim flat sphere", "[gsa
 TEST_CASE("Generalized Simulated Annealing optimizes a 10-dim flat sphere", "[gsa]") {
     auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
     pop->settings().n_chains = 10;
-    pop->settings().max_iteration = 4000;
-    pop->settings().max_stall_iteration =
+    pop->settings().max_iterations = 4000;
+    pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the chains fully converge
-    pop->settings().report_iteration = 100000;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereGSA<10>().clone());
     pop->optimize();
 
@@ -236,9 +236,9 @@ TEST_CASE("Generalized Simulated Annealing: cooling timescale rescues a high-dim
         auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 16;
         pop->settings().cooling_timescale = timescale;
-        pop->settings().max_iteration = ITER;
-        pop->settings().max_stall_iteration = 0; // run the full budget
-        pop->settings().report_iteration = 100000;
+        pop->settings().max_iterations = ITER;
+        pop->settings().max_stall_iterations = 0; // run the full budget
+        pop->settings().report_interval = 100000;
         pop->push_back(SphereGSA<N>().clone());
         pop->optimize();
         return bestSphere<N>(*pop->getBestGlobalIndividual<SphereGSA<N>>());
@@ -264,11 +264,11 @@ TEST_CASE(
     auto run = []() {
         auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 24;
-        pop->settings().max_iteration = 12000;
-        pop->settings().max_stall_iteration = 0; // run the full budget
+        pop->settings().max_iterations = 12000;
+        pop->settings().max_stall_iterations = 0; // run the full budget
         pop->settings().reannealing_steps =
             400; // periodically re-open the cooling clock to escape local optima
-        pop->settings().report_iteration = 100000;
+        pop->settings().report_interval = 100000;
         pop->push_back(RastriginGSA<5>().clone());
         pop->optimize();
         auto best = pop->getBestGlobalIndividual<RastriginGSA<5>>();

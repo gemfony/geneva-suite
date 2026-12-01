@@ -57,7 +57,7 @@ fail() { echo "FAIL: $*"; echo "FAIL: the files of the run are in $run"; exit 1;
 # A small population, where the algorithm has one (Invariant 22); the others keep their defaults
 case $mnemonic in
 ea|sa) population='"population": { "size": { "value": 8 }, "n_parents": { "value": 2 } },' ;;
-swarm) population='"swarm_size": { "n_neighborhoods": { "value": 2 }, "n_neighborhood_members": { "value": 4 } },' ;;
+swarm) population='"neighborhoods": { "count": { "value": 2 }, "members": { "value": 4 } },' ;;
 spso2011) population='"swarm_size": { "value": 8 },' ;;
 ps) population='"size": { "value": 8 },' ;;
 *) population= ;;
@@ -68,10 +68,10 @@ write_oa_config() {
     cat > "$oa_config" <<JSON
 {
   $population
-  "max_iteration": { "value": $1 },
-  "max_stall_iteration": { "value": 0 },
+  "max_iterations": { "value": $1 },
+  "max_stall_iterations": { "value": 0 },
   "cp_interval": { "value": 1 },
-  "cp_ser_mode": { "value": "$ser_mode" }
+  "cp_serialization_mode": { "value": "$ser_mode" }
 }
 JSON
 }

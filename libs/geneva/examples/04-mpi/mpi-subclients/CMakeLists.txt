@@ -55,7 +55,7 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # The test's EA: the population of config-overrides.json, one iteration
 SET ( _test_ea ${CMAKE_CURRENT_BINARY_DIR}/test-settings/ea-1-iteration.json )
 FILE ( WRITE ${_test_ea}
-	"{ \"max_iteration\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 8 } } }\n" )
+	"{ \"max_iterations\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 8 } } }\n" )
 
 # Run under the detected mpirun with 9 processes: the submitter and two groups of four (a lead and
 # three members; sub_client_group_size is 4 in config/GMPICascade.json). One iteration of a small

@@ -201,9 +201,9 @@ int main(int argc, char **argv) {
         std::cerr << "Unknown or missing --algorithm (nm | cgd | ps | ea-parent | ea-all)\n";
         return 2;
     }
-    algo->settings().max_iteration = 2;
-    algo->settings().max_stall_iteration = 0;
-    algo->settings().report_iteration = 100000;
+    algo->settings().max_iterations = 2;
+    algo->settings().max_stall_iterations = 0;
+    algo->settings().report_interval = 100000;
     algo->settings().emit_termination_reason = false;
     algo->push_back(FailedEvaluationSphere().clone());
 
