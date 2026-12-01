@@ -105,8 +105,9 @@ struct GCLCallBackOptionT; // below
  * via Gem::Common::to_string), and vectors / arrays
  * store their elements as JSON arrays under the "default"/"value" keys. A number or a boolean in
  * quotes is refused (cfgScalarFromJson()); an enumeration is read by its name or by its number
- * without quotes. Comments are write-only decoration (regenerated from each proxy's registered
- * comment on every write) and are never read back.
+ * without quotes. Comments, and the "names" array of an enumeration's values, are write-only
+ * decoration (regenerated from each proxy's registered comment and the name table on every write)
+ * and are never read back.
  */
 namespace Detail {
 
@@ -520,6 +521,26 @@ inline void cfgWriteComments(boost::json::object &target, std::vector<std::strin
     }
 }
 
+/******************************************************************************/
+/** @brief Writes the names of an enumeration's values as a "names" array into @p target, so that a
+ *  reader of the file sees every value the entry takes (nothing for a type that is no enumeration).
+ *  The read path ignores the array; the code's name table (enum_names_v) stays the one source.
+ *  @tparam T The parameter type (an enumeration, a std::optional of one, or another type)
+ *  @param target The JSON object of the entry */
+template <typename T>
+void cfgWriteEnumNames(boost::json::object &target) {
+    if constexpr(is_optional_v<T>) {
+        cfgWriteEnumNames<typename T::value_type>(target);
+    }
+    else if constexpr(named_enum<T>) {
+        boost::json::array names;
+        for(auto const &[value, name] : enum_names_v<T>) {
+            names.emplace_back(name);
+        }
+        target["names"] = std::move(names);
+    }
+}
+
 } /* namespace Detail */
 
 /******************************************************************************/
@@ -880,6 +901,7 @@ private:
             Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
         }
 
+        Detail::cfgWriteEnumNames<parameter_type>(entry);
         entry["default"] = Detail::cfgScalarToJson(def_val_);
         entry["value"] = Detail::cfgScalarToJson(par_);
         root[GParsableI::optionName(0)] = std::move(entry);
@@ -1079,6 +1101,7 @@ private:
         if(this->hasComments()) {
             Detail::cfgWriteComments(entry0, GParsableI::splitComment(this->comment(0)));
         }
+        Detail::cfgWriteEnumNames<par0_type>(entry0);
         entry0["default"] = Detail::cfgScalarToJson(def_val0_);
         entry0["value"] = Detail::cfgScalarToJson(par0_);
 
@@ -1086,6 +1109,7 @@ private:
         if(this->hasComments()) {
             Detail::cfgWriteComments(entry1, GParsableI::splitComment(this->comment(1)));
         }
+        Detail::cfgWriteEnumNames<par1_type>(entry1);
         entry1["default"] = Detail::cfgScalarToJson(def_val1_);
         entry1["value"] = Detail::cfgScalarToJson(par1_);
 
@@ -1261,6 +1285,7 @@ private:
             value_arr.emplace_back(Detail::cfgScalarToJson(value));
         }
 
+        Detail::cfgWriteEnumNames<parameter_type>(entry);
         entry["default"] = std::move(default_arr);
         entry["value"] = std::move(value_arr);
         root[GParsableI::optionName(0)] = std::move(entry);
@@ -1430,6 +1455,7 @@ private:
             value_arr.emplace_back(Detail::cfgScalarToJson(value));
         }
 
+        Detail::cfgWriteEnumNames<parameter_type>(entry);
         entry["default"] = std::move(default_arr);
         entry["value"] = std::move(value_arr);
         root[GParsableI::optionName(0)] = std::move(entry);

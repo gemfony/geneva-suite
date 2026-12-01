@@ -140,6 +140,10 @@
             "The format of checkpoint files:",
             "GEM_BINARY or GEM_JSON"
         ],
+        "names": [
+            "GEM_BINARY",
+            "GEM_JSON"
+        ],
         "default": "GEM_JSON",
         "value": "GEM_JSON"
     },
@@ -239,6 +243,10 @@
             "Specifies whether a linear (SWARM_UPDATERULE_LINEAR) or classical",
             "(SWARM_UPDATERULE_CLASSIC)",
             "update rule should be used"
+        ],
+        "names": [
+            "SWARM_UPDATERULE_LINEAR",
+            "SWARM_UPDATERULE_CLASSIC"
         ],
         "default": "SWARM_UPDATERULE_CLASSIC",
         "value": "SWARM_UPDATERULE_CLASSIC"
