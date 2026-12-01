@@ -41,6 +41,7 @@ difference and the command that accepts it). Each part is one sorted list, one e
   keys.txt             each key path of each standard configuration file with its type, an
                        enumeration with its names (the files --update_configs writes, of which the
                        configuration reference is made)
+  build-interface.txt  each function of the installed CMake modules with its arguments and keywords
   members.txt          the public and protected members of the classes CLASSES names, with their
                        signatures, their bases, and the names of the members they inherit (Doxygen's
                        XML)
@@ -267,6 +268,26 @@ def members(doxygen, doxyfile, inputs, work):
     return found
 
 
+# -- Part 6: the build interface ------------------------------------------------------------------
+
+def build_interface(modules):
+    """Part 6: each function the installed CMake modules define, with the number of its leading
+    arguments and the keywords it parses. That a project uses them against an installation is held
+    by the test GenevaInstalledPackageProbes (the quickstart built against an installation)."""
+    found = []
+    for module in modules:
+        source = pathlib.Path(module).read_text()
+        for match in re.finditer(r"^\s*(?:FUNCTION|MACRO)\s*\(\s*(\w+)([^)]*)\)(.*?)^\s*END(?:FUNCTION|MACRO)",
+                                 source, re.IGNORECASE | re.MULTILINE | re.DOTALL):
+            words = set()
+            for call in re.finditer(r"CMAKE_PARSE_ARGUMENTS\s*\(([^)]*)\)", match.group(3), re.I):
+                for quoted in re.findall(r'"([^"]*)"', call.group(1)):
+                    words.update(word for word in quoted.split(";") if word)
+            found.append(f"{pathlib.Path(module).name}: {match.group(1)}"
+                         f"({len(match.group(2).split())} arguments) {' '.join(sorted(words))}".rstrip())
+    return found
+
+
 # -- Generate or compare ---------------------------------------------------------------------------
 
 def main():
@@ -278,6 +299,7 @@ def main():
     parser.add_argument("--optimizer", help="the program geneva-optimize (parts 1 and 2)")
     parser.add_argument("--config-generator",
                         help="a program whose --update_configs writes the standard configuration")
+    parser.add_argument("--cmake-modules", help="the installed CMake modules, separated by commas")
     parser.add_argument("--doxygen", help="the doxygen program (part 4)")
     parser.add_argument("--doxyfile", help="the Doxyfile of doc-geneva in the build tree")
     parser.add_argument("--doxygen-input", help="the header directories, separated by commas")
@@ -290,6 +312,8 @@ def main():
         lists.update({"algorithms.txt": algos, "options.txt": opts})
     if args.config_generator:
         lists["keys.txt"] = config_keys(args.config_generator, args.work / "keys")
+    if args.cmake_modules:
+        lists["build-interface.txt"] = build_interface(args.cmake_modules.split(","))
     if args.doxygen:
         lists["members.txt"] = members(args.doxygen, args.doxyfile,
                                        args.doxygen_input.split(","), args.work)

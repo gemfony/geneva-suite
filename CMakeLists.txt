@@ -768,10 +768,7 @@ WRITE_BASIC_PACKAGE_VERSION_FILE(
 	COMPATIBILITY SameMinorVersion
 )
 
-INSTALL(
-	FILES
-	${CMAKE_CURRENT_BINARY_DIR}/GenevaConfig.cmake
-	${CMAKE_CURRENT_BINARY_DIR}/GenevaConfigVersion.cmake
+SET(GEM_INSTALLED_CMAKE_MODULES
 	# The individual-packaging helpers, so an out-of-tree consumer's find_package(Geneva) exposes
 	# GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_INDIVIDUAL (GenevaConfig.cmake includes this file).
 	${PROJECT_SOURCE_DIR}/CMakeModules/GenevaIndividualModule.cmake
@@ -784,6 +781,12 @@ INSTALL(
 	# that takes the commit of a tree for it, which must sit next to it.
 	${PROJECT_SOURCE_DIR}/CMakeModules/GemProgramStamp.cmake
 	${PROJECT_SOURCE_DIR}/CMakeModules/GemCommit.cmake
+)
+INSTALL(
+	FILES
+	${CMAKE_CURRENT_BINARY_DIR}/GenevaConfig.cmake
+	${CMAKE_CURRENT_BINARY_DIR}/GenevaConfigVersion.cmake
+	${GEM_INSTALLED_CMAKE_MODULES}
 	DESTINATION ${GEM_INSTALL_CMAKEDIR}
 )
 
@@ -1029,8 +1032,9 @@ IF (GEM_BUILD_TESTS)
 		SET(_api_accept "cmake --build ${CMAKE_BINARY_DIR} --target api-surface")
 		SET(_api_surface ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/ApiSurface.py
 			--dest ${PROJECT_SOURCE_DIR}/docs/api-surface --accept ${_api_accept})
+		STRING(REPLACE ";" "," _api_modules "${GEM_INSTALLED_CMAKE_MODULES}")
 		SET(_api_programs --optimizer $<TARGET_FILE:geneva-optimize>
-			--config-generator $<TARGET_FILE:GSimpleOptimizer>)
+			--config-generator $<TARGET_FILE:GSimpleOptimizer> --cmake-modules ${_api_modules})
 		ADD_TEST(NAME ApiSurfaceUnchanged COMMAND ${_api_surface} ${_api_programs}
 			--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
 		SET_TESTS_PROPERTIES(ApiSurfaceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
