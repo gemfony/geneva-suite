@@ -1627,8 +1627,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning `std::shared_ptr<GAdaptionConfig>` |
   | `GGenome::getVarVal<T>(idx)` | `parameterValues<T>()[idx]` (read the vector once for several values) |
   | the `bool` constants `MAXIMIZE`, `MINIMIZE`, `DEFAULTMAXMODE` | `maxMode::MAXIMIZE`, `maxMode::MINIMIZE` (the default) |
-  | `GGenome(n)` / `GGenomeT(n)` (the number of criteria), `GGenome::setNStoredResults(n)` | `setNumberOfCriteria(n)`, one way; a floating-point number does not compile |
-  | `GGenome::getNStoredResults()` | `numberOfCriteria()` (courtier's result store keeps its own names) |
+  | `GGenome(n)` / `GGenomeT(n)` (the number of criteria), `GGenome::setNStoredResults(n)` | `setNumberOfResults(n)`, one way; a floating-point number does not compile |
+  | `GGenome::getNStoredResults()` | `numberOfResults()` |
+  | courtier's `GTypedProcessableT::getNStoredResults()`, `setNStoredResults(n)`, `setNStoredResults(n, value)` | `numberOfResults()`, `setNumberOfResults(n)`, `setNumberOfResults(n, value)`; GGenome inherits them (one name for the number of results in both libraries) |
   | `registerPluggableOM(m)`, `resetPluggableOM()` (GOptimizer, the algorithms, their factories, `GCollectiveMonitor`, whose reset was `resetPluggbleOM()`) | `registerMonitor(m)`, `resetMonitors()` |
   | `hasOptimizationMonitors()` (GOptimizer, `GCollectiveMonitor`), `hasPluggableOptimizationMonitors()` (the algorithms) | `hasMonitors()` |
   | "plugin": the key `individual_plugin_path`, the headers `geneva/genome/GIndividualPlugin.hpp`, `geneva/oa/GOAPlugin.hpp`, `geneva/GMarshallerPlugin.hpp`, `courtier/GConsumerPlugin.hpp`, the keyword `PLUGIN` of `GENEVA_DECLARE_INDIVIDUAL()`, the glue sources `*Plugin.cpp` | "module": `individual_module_path`, `GIndividualModule.hpp`, `GOAModule.hpp`, `GMarshallerModule.hpp`, `GConsumerModule.hpp`, `MODULE`, `*Module.cpp` |
@@ -1725,7 +1726,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The result store of a work item exists once: courtier's `GTypedProcessableT`**
   (`courtier/GTypedProcessableT.hpp`). It derives `GProcessable` and holds what depends on the
   item's types: the stored results, the pre-/post-processors and their vetoes, with their
-  accessors (`getStoredResult()`, `getStoredResults()`, `setNStoredResults()`, ...).
+  accessors (`getStoredResult()`, `getStoredResults()`, `setNumberOfResults()`, ...).
   `GProcessingContainerT` and `GGenome` both derive it and keep only their own `process()`; a
   work item with a processing of its own derives it instead of `GProcessable`. These members
   are serialized one level deeper, inside a `GTypedProcessableT` object (their names stay), so

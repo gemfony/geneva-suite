@@ -248,7 +248,7 @@ void GExternalEvaluatorIndividual::setNExpectedResults(const std::size_t &n_resu
         );
     }
 
-    this->setNumberOfCriteria(n_results);
+    this->setNumberOfResults(n_results);
 }
 
 /******************************************************************************/
@@ -259,7 +259,7 @@ void GExternalEvaluatorIndividual::setNExpectedResults(const std::size_t &n_resu
  * stored results)
  */
 std::size_t GExternalEvaluatorIndividual::getNExpectedResults() const {
-    return this->numberOfCriteria();
+    return this->numberOfResults();
 }
 
 /******************************************************************************/
@@ -305,7 +305,7 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() {
                 Gem::Common::howItEnded(run.program, evaluation_time_limit_),
             run
         ));
-        return std::vector<double>(this->numberOfCriteria(), this->getWorstCase());
+        return std::vector<double>(this->numberOfResults(), this->getWorstCase());
     }
     if(not run.result) {
         throw Gem::Common::gem_exception(
@@ -340,7 +340,7 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
     Json::value const result_doc =
         Gem::Common::parseJsonString(result_text, "the result file of " + command);
 
-    std::size_t const n_results = this->numberOfCriteria();
+    std::size_t const n_results = this->numberOfResults();
     std::vector<double> results(n_results, 0.);
     try {
         Json::object const &root = result_doc.as_object();

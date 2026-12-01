@@ -320,9 +320,9 @@ ENDFUNCTION()
 
 # Mistakes in the problem class and in main()
 GEM_USER_MISTAKE(NoResult no_result
-	"evaluate() returned 0 result(s), but 1 were expected;Return one result per criterion")
+	"evaluate() returned 0 result(s), but 1 were expected;setNumberOfResults(")
 GEM_USER_MISTAKE(TwoResults two_results
-	"evaluate() returned 2 result(s), but 1 were expected;setNumberOfCriteria(")
+	"evaluate() returned 2 result(s), but 1 were expected;setNumberOfResults(")
 GEM_USER_MISTAKE(EvaluationThrows evaluation_throws
 	"Processing has thrown an exception: my simulation failed")
 GEM_USER_MISTAKE(NoIndividual no_individual

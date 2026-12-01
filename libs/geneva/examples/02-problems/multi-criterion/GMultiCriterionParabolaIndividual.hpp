@@ -116,7 +116,7 @@ public:
 
     /** @brief Builds the flat genome's structure: one constrained double per minimum, in [par_min, par_max] */
     static Genome::GenomeData buildGenome(const Config &c);
-    /** @brief Per-object post-config hook: sets the number of evaluation criteria and loads the minima once
+    /** @brief Per-object post-config hook: sets the number of results and loads the minima once
      *  into the module's load-once store (from which the free evaluator reads them) */
     static void applyConfig(GMultiCriterionParabolaIndividual &ind, const Config &c);
     /** @brief The OA-owned Gauss adaption config: every parameter group gets the configured adaptor.

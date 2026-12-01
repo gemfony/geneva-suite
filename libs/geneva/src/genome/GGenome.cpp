@@ -376,9 +376,9 @@ boost::json::object GGenome::toJSON() const {
 
     body["transformationPolicy"] = Gem::Common::enumName(this->settings().eval_policy);
 
-    body["n_results"] = this->numberOfCriteria();
+    body["n_results"] = this->numberOfResults();
     Json::array results;
-    for(std::size_t i = 0; i < this->numberOfCriteria(); i++) {
+    for(std::size_t i = 0; i < this->numberOfResults(); i++) {
         const double raw_fitness =
             (dirty_flag || has_errors) ? this->getWorstCase() : this->raw_fitness(i);
         const double transformed_fitness =
@@ -603,11 +603,11 @@ double GGenome::adoptRawResults_(
 
     try {
         if(not res_vec.empty()) {
-            if(res_vec.size() != this->numberOfCriteria()) {
+            if(res_vec.size() != this->numberOfResults()) {
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
                     << "res_vec has invalid size. Got " << res_vec.size() << '\n'
-                    << "Expected " << this->numberOfCriteria() << '\n'
+                    << "Expected " << this->numberOfResults() << '\n'
                 );
             }
 
@@ -631,15 +631,14 @@ double GGenome::adoptRawResults_(
             // runEvaluation_().)
             const std::vector<double> raw =
                 evaluation != nullptr ? (*evaluation)(std::as_const(*this)) : this->evaluate();
-            if(raw.size() != this->numberOfCriteria()) {
+            if(raw.size() != this->numberOfResults()) {
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
                     << (evaluation != nullptr ? "The evaluation given to process()" : "evaluate()")
-                    << " returned " << raw.size() << " result(s), but " << this->numberOfCriteria()
+                    << " returned " << raw.size() << " result(s), but " << this->numberOfResults()
                     << " were expected." << '\n'
-                    << "Return one result per criterion. A class with several criteria declares "
-                    << "their number in its constructor, with setNumberOfCriteria(<number>)."
-                    << '\n'
+                    << "A class that returns more than one result declares their number in its "
+                    << "constructor, with setNumberOfResults(<number>)." << '\n'
                 );
             }
             for(std::size_t pos = 0; pos < raw.size(); ++pos) {
@@ -706,7 +705,7 @@ void GGenome::finalizeFeasibleEvaluation_(
         return;
     }
 
-    for(std::size_t i = 0; i < this->numberOfCriteria(); i++) {
+    for(std::size_t i = 0; i < this->numberOfResults(); i++) {
         if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
             this->modifyStoredResult(i).setTransformedFitnessWith([this](const double raw_value) {
                 return policy_->sigmoidTransform(raw_value);
@@ -726,11 +725,11 @@ void GGenome::finalizeFeasibleEvaluation_(
  */
 void GGenome::setFitness_(std::vector<double> const &f_cnt) {
     checkThat(
-        f_cnt.size() == this->numberOfCriteria(),
+        f_cnt.size() == this->numberOfResults(),
         "Invalid size of fitness vector: ",
         f_cnt.size(),
         ", expected: ",
-        this->numberOfCriteria()
+        this->numberOfResults()
     );
 
     if(this->fulfillsConstraints(validity_level_) ||
@@ -794,7 +793,7 @@ void GGenome::applyInvalidityPolicy_() {
  * @param value The raw fitness value to register
  */
 void GGenome::setResult(const std::size_t id, const double value) {
-    checkThat(id < this->numberOfCriteria(), "no result ", id, " among ", this->numberOfCriteria());
+    checkThat(id < this->numberOfResults(), "no result ", id, " among ", this->numberOfResults());
 
     this->modifyStoredResult(id).reset(value);
 }
@@ -817,8 +816,8 @@ std::tuple<double, double> GGenome::getFitnessTuple(const std::uint32_t id) cons
  */
 bool GGenome::isGoodEnough(std::vector<double> const &boundaries) {
     checkThat(
-        boundaries.size() == this->numberOfCriteria(),
-        "Number of boundaries does not match number of fitness criteria"
+        boundaries.size() == this->numberOfResults(),
+        "Number of boundaries does not match the number of results"
     );
     checkThat(
         this->is_processed(),
@@ -877,7 +876,7 @@ bool GGenome::randomInit(activityMode const &am) {
  * @return A vector of all stored raw fitness results
  */
 std::vector<double> GGenome::raw_fitness_vec_() const {
-    return std::views::iota(std::size_t{0}, this->numberOfCriteria()) |
+    return std::views::iota(std::size_t{0}, this->numberOfResults()) |
            std::views::transform([this](std::size_t const i) { return this->raw_fitness(i); }) |
            std::ranges::to<std::vector<double>>();
 }
@@ -888,7 +887,7 @@ std::vector<double> GGenome::raw_fitness_vec_() const {
  * @return A vector of all stored transformed fitness results
  */
 std::vector<double> GGenome::transformed_fitness_vec_() const {
-    return std::views::iota(std::size_t{0}, this->numberOfCriteria()) |
+    return std::views::iota(std::size_t{0}, this->numberOfResults()) |
            std::views::transform([this](std::size_t const i) {
                return this->transformed_fitness(i);
            }) |
@@ -902,7 +901,7 @@ std::vector<double> GGenome::transformed_fitness_vec_() const {
  * @param transformed_value The transformed value
  */
 void GGenome::setAllFitnessTo(const double raw_value, const double transformed_value) {
-    for(std::size_t i = 0; i < this->numberOfCriteria(); i++) {
+    for(std::size_t i = 0; i < this->numberOfResults(); i++) {
         this->modifyStoredResult(i).reset(raw_value);
         this->modifyStoredResult(i).setTransformedFitnessTo(transformed_value);
     }
@@ -914,7 +913,7 @@ void GGenome::setAllFitnessTo(const double raw_value, const double transformed_v
  */
 double GGenome::sumCombiner() const {
     double result = 0.;
-    for(std::size_t id = 0; id < this->numberOfCriteria(); id++) {
+    for(std::size_t id = 0; id < this->numberOfResults(); id++) {
         result += this->transformed_fitness(id);
     }
     return result;
@@ -926,7 +925,7 @@ double GGenome::sumCombiner() const {
  */
 double GGenome::fabsSumCombiner() const {
     double result = 0.;
-    for(std::size_t id = 0; id < this->numberOfCriteria(); id++) {
+    for(std::size_t id = 0; id < this->numberOfResults(); id++) {
         result += std::abs(this->transformed_fitness(id));
     }
     return result;
@@ -938,7 +937,7 @@ double GGenome::fabsSumCombiner() const {
  */
 double GGenome::squaredSumCombiner() const {
     double result = 0.;
-    for(std::size_t id = 0; id < this->numberOfCriteria(); id++) {
+    for(std::size_t id = 0; id < this->numberOfResults(); id++) {
         result += Gem::Common::gsquared(this->transformed_fitness(id));
     }
     return sqrt(result);
@@ -952,10 +951,10 @@ double GGenome::squaredSumCombiner() const {
  * @return The square root of the weighed sum of squares
  */
 double GGenome::weighedSquaredSumCombiner(std::vector<double> const &weights) const {
-    if(this->numberOfCriteria() != weights.size()) {
+    if(this->numberOfResults() != weights.size()) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "Sizes of results and the weights vector don't match: " << this->numberOfCriteria()
+            << "Sizes of results and the weights vector don't match: " << this->numberOfResults()
             << " / " << weights.size() << '\n'
         );
     }

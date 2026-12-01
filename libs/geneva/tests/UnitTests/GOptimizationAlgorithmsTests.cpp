@@ -3493,7 +3493,7 @@ public:
         Genome::GGenomeBuilder b;
         b.addDoubles(N_DIM, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
-        this->setNumberOfCriteria(2); // two evaluation criteria
+        this->setNumberOfResults(2); // two evaluation criteria
     }
     BiObjective(const BiObjective &) = default;
 

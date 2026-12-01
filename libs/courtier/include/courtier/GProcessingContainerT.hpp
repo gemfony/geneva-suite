@@ -180,7 +180,7 @@ protected:
     /***************************************************************************/
     /**
      * @brief The default constructor. It is only needed for (de-)serialization purposes.
-     * We want to enforce the specification of the number of evaluation criteria
+     * We want to enforce the specification of the number of results
      * in derived classes. Protected, so that a derived class can have a defaulted
      * default constructor.
      */

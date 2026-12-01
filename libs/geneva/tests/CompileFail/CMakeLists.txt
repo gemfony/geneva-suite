@@ -52,9 +52,9 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsBool SOURCE CountIsBool.cpp
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsFloatingPoint SOURCE CountIsFloatingPoint.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "does not satisfy 'integral'|is_integral_v<_Tp> \\[with _Tp = double\\]")
-GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CriteriaCountIsFloatingPoint SOURCE CriteriaCountIsFloatingPoint.cpp
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ResultCountIsFloatingPoint SOURCE ResultCountIsFloatingPoint.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
-	EXPECT "call to deleted member function 'setNumberOfCriteria'|use of deleted function[^\n]*setNumberOfCriteria\\([^\n]*= double\\]")
+	EXPECT "call to deleted member function 'setNumberOfResults'|use of deleted function[^\n]*setNumberOfResults\\(auto:[0-9]+\\) \\[with auto:[0-9]+ = double")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FlipOnDoubleGroup SOURCE FlipOnDoubleGroup.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT ": flip\\(\\) is only available for integer / boolean groups")
