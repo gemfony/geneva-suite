@@ -82,7 +82,7 @@ namespace {
 int optimize(GOptimizer &go) {
     const auto individual = std::make_shared<GParaboloidGroupIndividual>();
     go.push_back(individual);
-    go & "ea";
+    go.addAlgorithm("ea");
 
     const Gem::Common::GStopwatch stopwatch;
     const auto best = go.optimize().getBestGlobalIndividual<GParaboloidGroupIndividual>();

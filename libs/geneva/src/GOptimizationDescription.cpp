@@ -293,8 +293,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
             "\"ea(/some/dir/ea1.json),nm,ea(/some/dir/ea2.json),cgd\" (quoted in the shell): a "
             "mnemonic per entry, optionally with a settings file in parentheses (without one, the "
             "algorithm's standard file); a path with a comma or a parenthesis cannot be given. "
-            "-a replaces every algorithm the program set in code (addAlgorithm(), operator&, "
-            "setAlgorithmChain(), registerDefaultAlgorithm()), an algorithm object included; a "
+            "-a replaces every algorithm the program set in code (addAlgorithm(), "
+            "registerDefaultAlgorithm()), an algorithm object included; a "
             "log line names what it replaced.\n{} algorithms have been registered:\n{}",
             keys.size(),
             listing

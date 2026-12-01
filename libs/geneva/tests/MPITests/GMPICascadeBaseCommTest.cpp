@@ -102,7 +102,7 @@ void optimize(GOptimizer &go) {
     ea->settings().default_population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iteration = 1;
-    go & ea;
+    go.addAlgorithm(ea);
     (void)go.optimize();
 }
 

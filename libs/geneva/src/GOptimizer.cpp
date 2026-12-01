@@ -241,45 +241,6 @@ std::vector<std::shared_ptr<GOABase>> GOptimizer::getRegisteredAlgorithms() {
     return algorithms_cnt_;
 }
 
-/******************************************************************************/
-/**
- * @brief Sets the algorithm chain by mnemonic (programmatic equivalent of --optimizationAlgorithms).
- *
- * The mnemonics are resolved when optimize() runs. A --optimizationAlgorithms list on the command line
- * (the description's) overrides this.
- *
- * @param mnemonics The ordered algorithm mnemonics forming the chain
- */
-void GOptimizer::setAlgorithmChain(std::vector<std::string> const &mnemonics) {
-    programmatic_algorithm_mnemonics_ = mnemonics;
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves the programmatic algorithm-chain mnemonics set via setAlgorithmChain().
- *
- * @return The algorithm mnemonics (empty if none were set programmatically)
- */
-std::vector<std::string> GOptimizer::getAlgorithmChain() const {
-    return programmatic_algorithm_mnemonics_;
-}
-
-/******************************************************************************/
-/**
- * Makes it easier to add algorithms. The idea is to call this function like this:
- *
- * GOptimizer go;
- * go & alg1 & alg2 & alg3;
- * go.optimize();
- *
- * @param alg A base pointer to another optimization algorithm
- * @return A reference to this object, allowing call chaining
- */
-GOptimizer &GOptimizer::operator&(const std::shared_ptr<GOABase> &alg) {
-    this->addAlgorithm(alg); // NOLINT
-    return *this;
-}
-
 /***************************************************************************/
 /**
  * @brief Allows to add an optimization algorithm through its mnemonic.
@@ -342,18 +303,6 @@ void GOptimizer::addAlgorithm(
         alg->setAdaptionConfig(std::move(adaption));
     }
     this->addAlgorithm(alg);
-}
-
-/***************************************************************************/
-/**
- * @brief Makes it easier to add algorithms through their mnemonics.
- *
- * @param mn A small mnemonic identifying the optimization algorithm in the global factory store (e.g. "ea")
- * @return A reference to this object, allowing call chaining
- */
-GOptimizer &GOptimizer::operator&(std::string const &mn) {
-    this->addAlgorithm(mn);
-    return *this;
 }
 
 /***************************************************************************/
@@ -439,13 +388,10 @@ void GOptimizer::claimContentCreator_(
  * @return This object (after the optimization has run), as GOptimizerIT requires
  */
 GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
-    // The algorithm chain of -a (it replaces the one set in code) or of setAlgorithmChain(), once
+    // The algorithm chain of -a replaces the one set in code, once
     if(not chain_resolved_) {
         chain_resolved_ = true;
-        if(cl_algorithms_.empty()) {
-            this->resolveAlgorithmChain_(programmatic_algorithm_mnemonics_);
-        }
-        else {
+        if(not cl_algorithms_.empty()) {
             this->takeCommandLineChain_();
         }
     }
@@ -1031,24 +977,10 @@ std::string GOptimizer::getAlgorithmName_() const {
 
 /******************************************************************************/
 /**
- * @brief Resolves a list of algorithm mnemonics against oaFactoryStore() and appends the produced algorithms.
- *
- * @param mnemonics The ordered algorithm mnemonics to instantiate and append to the chain
- */
-void GOptimizer::resolveAlgorithmChain_(std::vector<std::string> const &mnemonics) {
-    for(const auto &alg_str : mnemonics) {
-        algorithms_cnt_.push_back(provider_(alg_str)->provide());
-    }
-}
-
-/******************************************************************************/
-/**
  * @brief Makes the chain of -a the chain of the run.
  *
- * -a names the whole chain: an algorithm added in code (by mnemonic or as an object), the
- * mnemonics of setAlgorithmChain() and the default algorithm are dropped, and a log line names
- * them. Individuals an added algorithm object carried were moved to this object when it was added
- * and stay.
+ * -a names the whole chain: an algorithm added in code (by mnemonic or as an object) and the
+ * default algorithm are dropped, and a log line names them.
  */
 void GOptimizer::takeCommandLineChain_() {
     const auto as_text = [](GAlgorithmEntry const &e) {
@@ -1059,11 +991,6 @@ void GOptimizer::takeCommandLineChain_() {
     for(auto const &alg : algorithms_cnt_) {
         replaced.push_back(alg->getAlgorithmMnemonic());
     }
-    replaced.insert(
-        replaced.end(),
-        programmatic_algorithm_mnemonics_.begin(),
-        programmatic_algorithm_mnemonics_.end()
-    );
     if(default_algorithm_) {
         replaced.push_back("the default algorithm " + default_algorithm_->getAlgorithmMnemonic());
     }

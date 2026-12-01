@@ -325,9 +325,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GOptimizer::addAlgorithm(mnemonic, settings_file)` (or `addAlgorithm(mnemonic)`) adds it, so two
   entries of one mnemonic with different files are two algorithms with different settings. Given,
   `-a` replaces every algorithm the program set in code -- by mnemonic or as an object
-  (`addAlgorithm()`, `operator&`), `setAlgorithmChain()`, `registerDefaultAlgorithm()` -- and a log
-  line names what it replaced; before, `-a` was appended to the algorithms of `addAlgorithm()` and
-  `operator&` and replaced the others. The value is quoted in the shell; a path that contains a
+  (`addAlgorithm()`, `registerDefaultAlgorithm()`) -- and a log line names what it replaced;
+  before, `-a` was appended to the algorithms of `addAlgorithm()` and replaced the others. The value is quoted in the shell; a path that contains a
   comma or a parenthesis cannot be given with `-a` (`addAlgorithm(mnemonic, settings_file)` takes
   it in code). A malformed entry, an unknown mnemonic or a missing file ends the program at the
   start with a message that names the entry. `GOptimizationDescription::algorithms()` returns
@@ -1579,6 +1578,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Geneva's examples are ordered by topic.** `libs/geneva/examples/` holds `01-getting-started` to
   `06-modules`, the example directories have names without numbers (`14_GCUDAWorker` is
   `05-gpu/cuda-worker`), and `libs/geneva/examples/README` maps them; program names are unchanged.
+
+- **One name per thing before the API is frozen** (source-breaking). Each old name has exactly one
+  new one, or is gone:
+
+  | old | new |
+  |---|---|
+  | `GOptimizer::operator&(alg)`, `operator&(mnemonic)` | `addAlgorithm(alg)`, `addAlgorithm(mnemonic)` (`go & "ea" & "cgd"` is two calls) |
+  | `GOptimizer::setAlgorithmChain({...})`, `getAlgorithmChain()` | one `addAlgorithm(mnemonic)` per entry, in the order of the chain |
 
 ## 8. Checkpointing
 

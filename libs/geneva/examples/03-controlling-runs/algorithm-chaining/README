@@ -4,9 +4,11 @@ GAlgorithmChaining
 This example demonstrates how to *chain* several optimization algorithms in a
 single optimization run.
 
-Algorithms are appended to the GOptimizer object with the &-operator:
+Algorithms are appended to the GOptimizer object with addAlgorithm(), in the order
+in which they run:
 
-    go & "ea" & "cgd";
+    go.addAlgorithm("ea");
+    go.addAlgorithm("cgd");
 
 GOptimizer then executes them in sequence, handing the best individual(s) found by one
 algorithm to the next. Each algorithm runs its own full iteration budget (as

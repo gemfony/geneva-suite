@@ -122,10 +122,6 @@ public:
      */
     void addAlgorithm(const std::shared_ptr<GOABase> &alg);
     /**
-     * @brief Makes it easier to add algorithms (operator form of addAlgorithm).
-     */
-    GOptimizer &operator&(const std::shared_ptr<GOABase> &alg);
-    /**
      * @brief Allows to add an optimization algorithm through its mnemonic.
      */
     void addAlgorithm(std::string const &mn);
@@ -145,17 +141,6 @@ public:
         std::filesystem::path const &settings_file,
         std::shared_ptr<OA::GAdaptionConfigBase> adaption = {}
     );
-    /**
-     * @brief Makes it easier to add algorithms by mnemonic (operator form of addAlgorithm).
-     */
-    GOptimizer &operator&(std::string const &mn);
-
-    /** @brief Sets the chain of optimization algorithms by mnemonic (e.g. {"ea", "sa"}), resolved
-     *  when optimize() runs and appended to the algorithms added with addAlgorithm(). A chain given
-     *  with -a (the description's) replaces it and every other algorithm set in code. */
-    void setAlgorithmChain(std::vector<std::string> const &mnemonics);
-    /** @brief @return The programmatic algorithm-chain mnemonics set via setAlgorithmChain() (empty if none). */
-    std::vector<std::string> getAlgorithmChain() const;
 
     /**
      * @brief Retrieves the currently registered number of algorithms.
@@ -354,13 +339,8 @@ private:
     std::shared_ptr<OA::GAdaptionConfigBase> problemAdaptionConfig_() const;
 
     /**
-     * @brief Resolves a list of algorithm mnemonics against oaFactoryStore() and appends the produced
-     * algorithms to the chain. An unknown mnemonic throws.
-     */
-    void resolveAlgorithmChain_(std::vector<std::string> const &mnemonics);
-    /**
-     * @brief Makes the chain of -a the chain of the run: the algorithms set in code (added, by
-     * setAlgorithmChain(), the default algorithm) are dropped with a log line that names them, and
+     * @brief Makes the chain of -a the chain of the run: the algorithms set in code (added, the
+     * default algorithm) are dropped with a log line that names them, and
      * each entry is added as addAlgorithm(mnemonic, settings_file) or addAlgorithm(mnemonic) adds it
      */
     void takeCommandLineChain_();
@@ -404,13 +384,10 @@ private:
     std::vector<std::shared_ptr<OA::GBasePluggableOM>> pluggable_monitors_cnt_;
 
     //---------------------------------------------------------------------------
-    /** @brief Whether the algorithm chain of -a or setAlgorithmChain() was resolved (at the first
-     *  optimize()) */
+    /** @brief Whether the algorithm chain of -a was taken (at the first optimize()) */
     bool chain_resolved_ = false;
     /** @brief The -a chain of the description; given, it replaces every algorithm set in code */
     std::vector<GAlgorithmEntry> cl_algorithms_;
-    /** @brief The algorithm-chain mnemonics set programmatically via setAlgorithmChain() */
-    std::vector<std::string> programmatic_algorithm_mnemonics_;
 };
 
 /******************************************************************************/

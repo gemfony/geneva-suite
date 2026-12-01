@@ -1025,7 +1025,7 @@ TEST_CASE(
                                           job2->settings().max_iteration = 6;
                                           job2->settings().report_iteration = 0;
                                           job2->settings().cp_interval = 0;
-                                          go & job2;
+                                          go.addAlgorithm(job2);
                                           REQUIRE_NOTHROW(go.optimize());
                                           return 0;
                                       }});
@@ -1162,7 +1162,7 @@ TEST_CASE(
                              job2->settings().max_iteration = 6;
                              job2->settings().report_iteration = 1;
                              job2->settings().cp_interval = 0;
-                             go & job2;
+                             go.addAlgorithm(job2);
                              REQUIRE_NOTHROW(go.optimize());
                              return 0;
                          }});
@@ -1263,7 +1263,7 @@ TEST_CASE(
                                  job2->settings().n_parents = 2;
                                  job2->settings().max_iteration = 5;
                                  job2->settings().report_iteration = 1;
-                                 go & job2;
+                                 go.addAlgorithm(job2);
                                  REQUIRE_NOTHROW(go.optimize());
                                  return 0;
                              }}) == 0);
@@ -1337,7 +1337,8 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
                                           sa->settings().n_parents = 2;
                                           sa->settings().max_iteration = 2;
                                           sa->settings().report_iteration = 1;
-                                          go & ea & sa;
+                                          go.addAlgorithm(ea);
+                                          go.addAlgorithm(sa);
                                           REQUIRE_NOTHROW(go.optimize());
                                           return 0;
                                       }});
@@ -1438,7 +1439,7 @@ TEST_CASE(
                                         std::make_shared<Gem::Geneva::GFitnessMonitor>()
                                     );
                                     for(auto const &alg : chain) {
-                                        go & alg;
+                                        go.addAlgorithm(alg);
                                     }
                                     REQUIRE_NOTHROW(go.optimize());
                                     return 0;
@@ -1530,7 +1531,8 @@ TEST_CASE(
     ea->settings().n_parents = 2;
     ea->settings().max_iteration = 2;
     ea->settings().report_iteration = 0;
-    go & sa & ea;
+    go.addAlgorithm(sa);
+    go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
     // The EA was handed more individuals than its population size, and ran to its end
     CHECK(sa->getBestGlobalIndividuals<Genome::GGenome>().size() > ea->getDefaultPopulationSize());
@@ -1564,7 +1566,8 @@ TEST_CASE(
     sa->settings().n_parents = 2;
     sa->settings().max_iteration = 2;
     sa->settings().report_iteration = 0;
-    go & ea & sa;
+    go.addAlgorithm(ea);
+    go.addAlgorithm(sa);
     REQUIRE_NOTHROW(go.optimize());
 
     // The EA ran with CSA on a configuration of its own
@@ -1604,7 +1607,7 @@ TEST_CASE(
     ea->settings().n_parents = 2;
     ea->settings().max_iteration = 1;
     ea->settings().report_iteration = 0;
-    go & ea;
+    go.addAlgorithm(ea);
 
     SECTION("a mnemonic no algorithm has") {
         go.registerAdaptionConfig("EA", src.buildAdaptionConfig());
@@ -1633,7 +1636,7 @@ TEST_CASE("GOptimizer refuses a problem without parameters", "[oa][goptimizer]")
     ea->settings().n_parents = 2;
     ea->settings().max_iteration = 1;
     ea->settings().report_iteration = 0;
-    go & ea;
+    go.addAlgorithm(ea);
     CHECK_THROWS_WITH(
         go.optimize(),
         ContainsSubstring("NoParametersOA") && ContainsSubstring("has no parameters") &&
@@ -1690,7 +1693,7 @@ TEST_CASE(
             go.push_back(src.clone());
             go.registerAdaptionConfig("ea", largeFixedStep(src));
             auto ea = makeCommaEA();
-            go & ea;
+            go.addAlgorithm(ea);
             // optimize() returns the optimizer itself, so a result is read in the same expression
             auto const go_bests = go.optimize().getBestGlobalIndividuals<SphereOA>();
             auto const ea_bests = ea->getBestGlobalIndividuals<SphereOA>();
@@ -1744,14 +1747,14 @@ TEST_CASE(
         go.push_back(src.clone());
         go.registerAdaptionConfig("ea", largeFixedStep(src));
         auto ea = makeCommaEA();
-        go & ea;
+        go.addAlgorithm(ea);
         CHECK(&go.optimize() == &go);
 
         Gem::Geneva::GOptimizer chained;
         chained.push_back(src.clone());
         chained.registerAdaptionConfig("ea", largeFixedStep(src));
         auto chained_ea = makeCommaEA();
-        chained & chained_ea;
+        chained.addAlgorithm(chained_ea);
         auto const best = chained.optimize().getBestGlobalIndividual<SphereOA>();
         REQUIRE(best);
         CHECK(fitnessOf(*best) == fitnessOf(*chained.getBestGlobalIndividual<SphereOA>()));
@@ -1778,7 +1781,8 @@ TEST_CASE(
             go.registerAdaptionConfig("ea", largeFixedStep(src));
             auto first = makeCommaEA();
             auto second = makeCommaEA();
-            go & first & second;
+            go.addAlgorithm(first);
+            go.addAlgorithm(second);
             go.optimize();
 
             double const best_found = std::min(
@@ -1819,7 +1823,8 @@ TEST_CASE(
     auto second = makeCommaEA();
     second->settings().default_population_size = 6;
     second->settings().n_parents = 2; // two parents: an iteration archive of two
-    go & first & second;
+    go.addAlgorithm(first);
+    go.addAlgorithm(second);
     CHECK_THROWS(go.getBestIterationIndividual<SphereOA>());
     CHECK_THROWS(go.getBestGlobalIndividual<SphereOA>());
     go.optimize();
@@ -2229,7 +2234,7 @@ TEST_CASE(
                              job2->settings().max_iteration =
                                  3; // job 2's own limit: one iteration after job 1's last
                              job2->settings().report_iteration = 0;
-                             go & job2;
+                             go.addAlgorithm(job2);
                              REQUIRE_NOTHROW(go.optimize());
                              CHECK(go.getBestGlobalIndividual<Individuals::GLineFitIndividual>());
                              return 0;
@@ -4005,7 +4010,9 @@ TEST_CASE("GOptimizer hands each algorithm the most specific adaption config", "
     own->setAdaptionConfig(sphereConfigWithSigma(0.33));
     auto by_mnemonic = shortEA();
     auto for_all = shortSA();
-    go & own & by_mnemonic & for_all;
+    go.addAlgorithm(own);
+    go.addAlgorithm(by_mnemonic);
+    go.addAlgorithm(for_all);
     REQUIRE_NOTHROW(go.optimize());
     CHECK(startSigmaOf(*own) == 0.33);
     CHECK(startSigmaOf(*by_mnemonic) == 0.11);
@@ -4024,7 +4031,7 @@ TEST_CASE(
         Gem::Geneva::GOptimizer go;
         go.registerContentCreator(std::make_shared<SphereFactoryOA>(config_file, problem_sigma));
         auto ea = shortEA();
-        go & ea;
+        go.addAlgorithm(ea);
         REQUIRE_NOTHROW(go.optimize());
         // The problem's own, or (without one) the default derived from the genome
         CHECK(
@@ -4037,7 +4044,7 @@ TEST_CASE(
     go.registerContentCreator(std::make_shared<SphereFactoryOA>(config_file, 0.44));
     go.registerAdaptionConfig(sphereConfigWithSigma(0.22));
     auto ea = shortEA();
-    go & ea;
+    go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
     CHECK(startSigmaOf(*ea) == 0.22);
     fs::remove(config_file);
@@ -4350,19 +4357,22 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     std::vector<std::pair<set_chain_type, std::string>> const in_code{
         {[](Gem::Geneva::GOptimizer &) {}, ""},
         {[](Gem::Geneva::GOptimizer &go) { go.addAlgorithm("sa"); }, "sa"},
-        {[](Gem::Geneva::GOptimizer &go) { go & "sa" & "nm"; }, "sa, nm"},
+        {[](Gem::Geneva::GOptimizer &go) {
+             go.addAlgorithm("sa");
+             go.addAlgorithm("nm");
+         },
+         "sa, nm"},
         {[](Gem::Geneva::GOptimizer &go) { go.addAlgorithm(shortSA()); }, "sa"},
-        {[](Gem::Geneva::GOptimizer &go) { go.setAlgorithmChain({"sa", "cgd"}); }, "sa, cgd"},
         {[](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm("sa"); },
          "the default algorithm sa"},
         {[](Gem::Geneva::GOptimizer &go) { go.registerDefaultAlgorithm(shortSA()); },
          "the default algorithm sa"},
         {[](Gem::Geneva::GOptimizer &go) {
-             go.setAlgorithmChain({"cgd"});
-             go &shortSA() & "nm";
+             go.addAlgorithm(shortSA());
+             go.addAlgorithm("nm");
              go.registerDefaultAlgorithm("swarm");
          },
-         "sa, nm, cgd, the default algorithm swarm"},
+         "sa, nm, the default algorithm swarm"},
     };
     for(auto const &[i, set_chain_and_log] : in_code | std::views::enumerate) {
         auto const &[set_chain, replaced] = set_chain_and_log;
@@ -4390,16 +4400,16 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
         }
     }
 
-    // Without -a, the chain set in code runs: the algorithms added first, then setAlgorithmChain()
+    // Without -a, the chain set in code runs, in the order of the calls
     const GParsedDescription parsed({"unit-test"});
     CHECK(parsed.geneva.algorithms().empty());
     CHECK(parsed.geneva.checkpointFile() == "empty");
     Gem::Geneva::GOptimizer go(parsed.geneva);
-    go.setAlgorithmChain({"sa", "cgd"});
     go.addAlgorithm(shortEA());
-    CHECK(go.getAlgorithmChain() == std::vector<std::string>{"sa", "cgd"});
-    CHECK(go.getNAlgorithms() == 1); // the mnemonics are resolved by optimize()
-    CHECK_THROWS(go.optimize());     // no individual: the chain is resolved first, then refused
+    go.addAlgorithm("sa");
+    go.addAlgorithm("cgd");
+    CHECK(go.getNAlgorithms() == 3);
+    CHECK_THROWS(go.optimize()); // no individual
     CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa", "cgd"});
     CHECK(
         GParsedDescription({"unit-test", "--cp_file", "some/checkpoint.json"})

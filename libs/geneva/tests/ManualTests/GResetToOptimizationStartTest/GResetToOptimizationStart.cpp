@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
                            << "We will add an Evolutionary Algorithm" << '\n'
                            << GEM_LOGGING;
 
-                go & "ea";
+                go.addAlgorithm("ea");
             }
 
             // Retrieve the registered algorithms

@@ -219,7 +219,7 @@ TEST_CASE("A self-registered class crosses the wire", "[selfreg][wire]") {
 /******************************************************************************/
 TEST_CASE("A run names an individual class that is not registered", "[selfreg][goptimizer]") {
     Gem::Geneva::GOptimizer go;
-    go &std::make_shared<OA::GEvolutionaryAlgorithm>();
+    go.addAlgorithm(std::make_shared<OA::GEvolutionaryAlgorithm>());
     go.push_back(std::make_shared<GUnregisteredProblem>());
     CHECK_THROWS_WITH(
         go.optimize(),
