@@ -123,6 +123,8 @@ FILE ( GENERATE OUTPUT ${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json CONTENT 
     \"start\": 2, \"factor\": 1.5, \"cap\": 10 }
 }
 " )
+SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
+	${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json )
 FOREACH ( _mode IN ITEMS limit USR1 )
 	ADD_TEST ( NAME ${EXECUTABLENAME}ProgramRestart-${_mode}
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh ${_mode} 3 +ea json
@@ -148,6 +150,8 @@ FILE ( GENERATE OUTPUT ${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json CONTEN
 }
 " )
 FILE ( WRITE ${FIRST_STOP_DIR}/config/GEvolutionaryAlgorithm.json "{ \"population\": { \"size\": { \"value\": 8 }, \"n_parents\": { \"value\": 2 } }, \"cp_interval\": { \"value\": 1 } }\n" )
+SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
+	${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json ${FIRST_STOP_DIR}/config/GEvolutionaryAlgorithm.json )
 ADD_TEST ( NAME ${EXECUTABLENAME}ProgramStopInFirstIteration
 	COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cp -r config \"$d\"/ && cd \"$d\" && timeout -k 10 60 \"$1\" --tune_program > run.log 2>&1 && grep -q 'stopped before anything was evaluated' run.log && test ! -e checkpoints && cd .. && rm -r \"$d\""
 		sh $<TARGET_FILE:${EXECUTABLENAME}>

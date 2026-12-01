@@ -68,6 +68,8 @@ FUNCTION(GEM_MATERIALIZE_CONFIGS _target _install_dest)
 	# Ensure the directory exists at configure time so the INSTALL(DIRECTORY) rule below is valid; the
 	# POST_BUILD step (re)populates it from code.
 	FILE(MAKE_DIRECTORY ${_cfg_dir})
+	# The build writes this directory: the tests' fixture keeps it (GemRemoveRunConfig.cmake).
+	SET_PROPERTY(GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS ${_cfg_dir})
 
 	# The overlay helper must exist before this target's POST_BUILD step runs it.
 	IF(TARGET GConfigOverlay)

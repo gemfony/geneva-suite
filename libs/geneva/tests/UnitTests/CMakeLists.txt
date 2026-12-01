@@ -356,6 +356,7 @@ GEM_USER_MISTAKE(RemovedLimitOption none
 	"unrecognised option '--eaMaxIterations'" --eaMaxIterations 2)
 SET(_malformed_dir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/MalformedConfigFile)
 FILE(WRITE ${_malformed_dir}/config/GOptimizer.json "{ \"consumer\": { \"value\": \"stc\" ")
+SET_PROPERTY(GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS ${_malformed_dir}/config/GOptimizer.json)
 GEM_USER_MISTAKE(MalformedConfigFile none
 	"./config/GOptimizer.json could not be read or applied;incomplete JSON;remove it to have it written anew")
 
