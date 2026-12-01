@@ -202,6 +202,46 @@ bool GOptimizer::onlyBestIndividualsAreCopied() const {
 
 /******************************************************************************/
 /**
+ * @brief Adds a seed of the run; a null pointer is refused (see the declaration).
+ */
+void GOptimizer::push_back(std::shared_ptr<Genome::GGenome> seed) {
+    Gem::Common::checkThat(
+        seed != nullptr,
+        "GOptimizer::push_back() was given an empty pointer instead of an individual"
+    );
+    seeds_.push_back(std::move(seed));
+}
+
+/******************************************************************************/
+/**
+ * @brief The number of individuals GOptimizer holds (see the declaration).
+ *
+ * @return The number of individuals
+ */
+std::size_t GOptimizer::size() const noexcept {
+    return seeds_.size();
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether GOptimizer holds no individual.
+ *
+ * @return true if it holds none
+ */
+bool GOptimizer::empty() const noexcept {
+    return seeds_.empty();
+}
+
+/******************************************************************************/
+/**
+ * @brief Drops the individuals GOptimizer holds.
+ */
+void GOptimizer::clear() noexcept {
+    seeds_.clear();
+}
+
+/******************************************************************************/
+/**
  * @brief Retrieves the currently registered number of algorithms.
  *
  * @return The number of optimization algorithms currently registered with this object
@@ -413,7 +453,6 @@ GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
     this->ensureAlgorithmPresent();
     std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation(offset);
     this->runAlgorithmChain(first_algorithm_offset);
-    this->sortIndividualsByFitness();
     return *this;
 }
 
@@ -500,7 +539,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation(std::uint32_t offset) {
         // The checkpoint holds the whole population of the run: the individuals registered with this
         // object (push_back) start a new run only, as the content creator does. Kept, they would be
         // added to the restored population (runAlgorithmChain()), beyond its size.
-        this->clear();
+        seeds_.clear();
         // The first algorithm starts right after the iteration where the checkpoint file ended
         return algorithms_cnt_[0]->getIteration() + 1;
     }
@@ -517,7 +556,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation(std::uint32_t offset) {
  * over and over (all individuals share the structure of the first).
  */
 void GOptimizer::checkIndividualHasParameters() const {
-    const Genome::GGenome &first = *this->front();
+    const Genome::GGenome &first = *seeds_.front();
     const auto all = activityMode::ALLPARAMETERS;
     if(first.countParameters<double>(all) + first.countParameters<float>(all) +
            first.countParameters<std::int32_t>(all) + first.countParameters<bool>(all) ==
@@ -543,9 +582,9 @@ void GOptimizer::checkIndividualHasParameters() const {
  * run, with the line that is missing.
  */
 void GOptimizer::checkIndividualRegistered() const {
-    std::type_index const type{typeid(*this->front())};
+    std::type_index const type{typeid(*seeds_.front())};
     if(not Gem::Weft::GPolymorphicRegistry<Genome::GGenome>::registered(type)) {
-        std::string const name = Gem::Common::typeName(typeid(*this->front()));
+        std::string const name = Gem::Common::typeName(typeid(*seeds_.front()));
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "The individual's class " << name
@@ -590,7 +629,7 @@ void GOptimizer::loadFirstAlgorithmCheckpoint() {
  */
 void GOptimizer::fillPopulationFromContentCreator() {
     if(not content_creator_ptr_) {
-        if(not this->empty()) {
+        if(not seeds_.empty()) {
             return; // seeds only: the algorithm fills up from them
         }
         throw Gem::Common::gem_exception(
@@ -616,14 +655,14 @@ void GOptimizer::fillPopulationFromContentCreator() {
  * throwing if there is not a single individual).
  */
 void GOptimizer::createIndividualsFromContentCreator() {
-    for(std::size_t ind = this->size(); ind < algorithms_cnt_.at(0)->getDefaultPopulationSize();
+    for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->getDefaultPopulationSize();
         ind++) {
         std::shared_ptr<Genome::GGenome> const p_ind = (*content_creator_ptr_)();
         if(p_ind) {
-            this->push_back(p_ind);
+            seeds_.push_back(p_ind);
         }
-        else {                  // No valid item received, the factory has run empty
-            if(this->empty()) { // Still empty?
+        else {                   // No valid item received, the factory has run empty
+            if(seeds_.empty()) { // Still empty?
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
                     << "The content creator did not deliver any individuals" << '\n'
@@ -665,12 +704,12 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         }
 
         // Add the individuals to the algorithm
-        for(const auto &ind_ptr : *this) {
+        for(const auto &ind_ptr : seeds_) {
             alg_ptr->push_back(ind_ptr->clone());
         }
 
         // Remove our local copies
-        this->clear();
+        seeds_.clear();
 
         // Hand over the adaption configuration GOptimizer holds for this algorithm (before it runs),
         // unless the algorithm holds one of its own. The algorithm adopts it -- validating it against
@@ -721,12 +760,12 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // Unload the individuals from the last algorithm and store them again in this object
         if(copy_best_individuals_only_) {
             for(auto &best_ind_ptr : alg_ptr->getBestGlobalIndividuals<Genome::GGenome>()) {
-                this->push_back(std::move(best_ind_ptr));
+                seeds_.push_back(std::move(best_ind_ptr));
             }
         }
         else { // copy all individuals
             for(const auto &ind_ptr : *alg_ptr) {
-                this->push_back(ind_ptr->clone());
+                seeds_.push_back(ind_ptr->clone());
             }
         }
 
@@ -804,10 +843,10 @@ std::shared_ptr<OA::GAdaptionConfig> GOptimizer::adaptionConfigFor_(
  */
 std::shared_ptr<OA::GAdaptionConfig> GOptimizer::problemAdaptionConfig_() const {
     auto const factory = std::dynamic_pointer_cast<Genome::GGenomeFactory>(content_creator_ptr_);
-    if(not factory or this->empty()) {
+    if(not factory or seeds_.empty()) {
         return {};
     }
-    return factory->getAdaptionConfig(*this->front());
+    return factory->getAdaptionConfig(*seeds_.front());
 }
 
 /******************************************************************************/
@@ -848,17 +887,6 @@ void GOptimizer::checkAdaptionConfigMnemonics_() const {
             );
         }
     }
-}
-
-/******************************************************************************/
-/**
- * @brief Sorts the collected individuals by their (min-only transformed) fitness, best first, for a
- * caller that iterates over them after the run.
- */
-void GOptimizer::sortIndividualsByFitness() {
-    std::ranges::sort(this->begin(), this->end(), std::ranges::less{}, [](const auto &ind_ptr) {
-        return minOnly_transformed_fitness(*ind_ptr);
-    });
 }
 
 /******************************************************************************/

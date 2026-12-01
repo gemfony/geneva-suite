@@ -991,6 +991,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   only says which individuals go on to the next algorithm of a chain.
   `GOptimizer::getBestIterationIndividual(s)()`, which threw, return the best of the last iteration of
   the chain's last algorithm.
+- **`GOptimizer` is no container of individuals** (source-breaking): it no longer derives from
+  `Gem::Common::GPtrContainerT<GGenome>`. It holds the individuals of a run in a private member: the
+  seeds (`push_back()`), the hand-over between the algorithms of a chain, the last algorithm's
+  individuals after the run. Of the container's calls `push_back(seed)` (a null pointer is refused),
+  `size()`, `empty()` and `clear()` remain. After a run `go[0]` or an iteration over `go` looked like
+  a result but was the last algorithm's individuals, not the bests of the run; *migration*: read the
+  results with `getBestGlobalIndividual(s)()` (or another `getBest...()` call).
 - **The EA's iteration accessors describe the last iteration** (behaviour change): in the
   single-criterion sorting modes `getBestIterationIndividual(s)()` returned the best of all
   iterations so far, as the global accessors do; the iteration archive is now replaced in every

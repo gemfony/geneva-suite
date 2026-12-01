@@ -1590,6 +1590,48 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
+    "GOptimizer holds seeds and no results; its results come from getBest...()",
+    "[oa][goptimizer]"
+) {
+    // GOptimizer is no container of individuals: no iteration, no index, no other container call
+    // (after a run it would hold the last algorithm's individuals, and go[0] would look like a result)
+    static_assert(not std::ranges::range<Gem::Geneva::GOptimizer>);
+
+    const SphereOA src;
+    Gem::Geneva::GOptimizer go;
+    CHECK(go.empty());
+    CHECK(go.size() == 0);
+    go.push_back(src.clone());
+    go.push_back(std::make_shared<SphereOA>());
+    CHECK_FALSE(go.empty());
+    CHECK(go.size() == 2);
+    go.clear();
+    CHECK(go.empty());
+    CHECK_THROWS(go.push_back(std::shared_ptr<Gem::Geneva::Genome::GGenome>{}));
+    CHECK(go.empty());
+
+    go.push_back(src.clone());
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 4;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 2;
+    ea->settings().report_interval = 0;
+    go.addAlgorithm(ea);
+    go.optimize();
+
+    // The result is read through getBest...(); the individuals GOptimizer holds after the run are
+    // the last algorithm's bests (copy_best_individuals_only), as many as getBestGlobalIndividuals()
+    const auto best = go.getBestGlobalIndividual<SphereOA>();
+    REQUIRE(best);
+    CHECK(best->is_processed());
+    CHECK(go.size() == go.getBestGlobalIndividuals<SphereOA>().size());
+    go.clear();
+    CHECK(go.empty());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
     "GOptimizer refuses an adaption configuration registered for a mnemonic no algorithm has",
     "[oa][goptimizer]"
 ) {
