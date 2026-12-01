@@ -150,8 +150,8 @@ std::shared_ptr<T> makeIndividualForCheck(GIndividualCheckSettings<T> const &set
 inline std::vector<double> evaluatedRawResults(Genome::GGenome &candidate) {
     candidate.mark_as_due_for_processing();
     INFO(
-        "evaluate() must return one result per criterion the class declares, and must not throw "
-        "for parameters inside the bounds"
+        "evaluate() must return as many results as the class declares (setNumberOfResults()), and "
+        "must not throw for parameters inside the bounds"
     );
     REQUIRE_NOTHROW(candidate.process());
     REQUIRE(candidate.is_processed());
@@ -183,7 +183,7 @@ void testRegisteredForArchives() {
 template <typename T>
 void testEvaluation(GIndividualCheckSettings<T> const &settings) {
     std::shared_ptr<T> const candidate = makeIndividualForCheck(settings);
-    std::size_t const n_criteria = candidate->numberOfCriteria();
+    std::size_t const n_criteria = candidate->numberOfResults();
     REQUIRE(n_criteria > 0);
 
     std::vector<double> const first = evaluatedRawResults(*candidate);

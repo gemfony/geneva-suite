@@ -165,7 +165,7 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
     }
     if(algorithm == "ea-parent" || algorithm == "ea-all") {
         auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        ea->settings().default_population_size = 8;
+        ea->settings().population_size = 8;
         ea->settings().n_parents = 2;
         auto cfg = OA::makeAdaptionConfig(FailedEvaluationSphere());
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);

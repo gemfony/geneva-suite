@@ -336,7 +336,7 @@ int main() {
     auto parent = makeIndividual(problem);
 
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->settings().default_population_size = POPULATION_SIZE;
+    pop->settings().population_size = POPULATION_SIZE;
     pop->settings().n_parents = N_PARENTS;
     pop->settings().max_iterations = MAX_ITERATIONS;
     pop->settings().max_stall_iterations =

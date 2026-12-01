@@ -99,7 +99,7 @@ void optimize(GOptimizer &go) {
     go.registerAdaptionConfig("ea", factory->getAdaptionConfig(*sample));
 
     const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().default_population_size = 4;
+    ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 1;
     go.addAlgorithm(ea);

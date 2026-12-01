@@ -1098,6 +1098,42 @@ TEST_CASE(
 }
 
 // ============================================================================
+// Every point of the meta-optimizer's default search space is an evolutionary algorithm that runs:
+// the corner with the most parents and the fewest children fits each sorting mode, also a comma
+// selection, which needs at least twice as many individuals as parents. With 6 parents and 5
+// children the sub-run of such a point threw, and the standard test of the meta individual failed
+// whenever its random start drew it.
+// ============================================================================
+
+TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "[geneva][meta]") {
+    namespace n = OA::ea_tunable;
+    double max_parents = 0.;
+    double min_children = 0.;
+    for(const auto &tp : OA::GEvolutionaryAlgorithm::tunableManifest()) {
+        if(tp.name == std::string(n::n_parents)) {
+            max_parents = tp.upper;
+        }
+        if(tp.name == std::string(n::n_children)) {
+            min_children = tp.lower;
+        }
+    }
+    REQUIRE(max_parents >= 1.);
+    REQUIRE(min_children >= 1.);
+    for(const auto mode :
+        {sortingMode::MUPLUSNU_SINGLEEVAL,
+         sortingMode::MUCOMMANU_SINGLEEVAL,
+         sortingMode::MUNU1PRETAIN_SINGLEEVAL,
+         sortingMode::MUPLUSNU_PARETO,
+         sortingMode::MUCOMMANU_PARETO}) {
+        OA::GEvolutionaryAlgorithmSettings s;
+        s.sorting_mode = mode;
+        s.n_parents = static_cast<std::size_t>(max_parents);
+        s.population_size = static_cast<std::size_t>(max_parents + min_children);
+        CHECK_NOTHROW(s.check());
+    }
+}
+
+// ============================================================================
 // The meta-optimizer factory's configuration file sets the start value and the search range of
 // the knobs under the keys that existing configuration files use (CODING-STYLE 4.4: keys are
 // frozen). Without a file the factory writes one with these keys and the manifest's defaults.
@@ -1180,7 +1216,7 @@ TEST_CASE(
     const auto written = Gem::Common::parseJsonFile(config_file).as_object();
     const std::vector<std::pair<std::string, double>> keys{
         {"init_n_parents", 1.},         {"n_parents_lb", 1.},
-        {"n_parents_ub", 6.},           {"init_n_children", 100.},
+        {"n_parents_ub", 5.},           {"init_n_children", 100.},
         {"n_children_lb", 5.},          {"n_children_ub", 250.},
         {"init_amalgamation_lklh", 0.}, {"amalgamation_lklh_lb", 0.},
         {"amalgamation_lklh_ub", 1.},   {"init_min_ad_prob", 0.},

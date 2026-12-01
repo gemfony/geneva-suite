@@ -264,7 +264,7 @@ TEST_CASE(
 
     const auto check = [&a](const TwoResultItem &restored) {
         CHECK(restored.is_processed());
-        CHECK(restored.getNStoredResults() == 2);
+        CHECK(restored.numberOfResults() == 2);
         CHECK(restored.getStoredResult(0) == a.getStoredResult(0));
         CHECK(restored.getStoredResult(1) == a.getStoredResult(1));
         CHECK(restored.mayBePreProcessed());

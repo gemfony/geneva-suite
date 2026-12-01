@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// The number of fitness criteria of a problem is an integer: a floating-point number does not
+// The number of results of a problem is an integer: a floating-point number does not
 // compile.
 
 #include <string_view>
@@ -42,9 +42,9 @@ public:
     using genome_only = void;
     Problem() {
 #ifdef GEM_COMPILE_FAIL_CONTROL
-        this->setNumberOfCriteria(std::size_t{2});
+        this->setNumberOfResults(std::size_t{2});
 #else
-        this->setNumberOfCriteria(2.);
+        this->setNumberOfResults(2.);
 #endif
     }
     static constexpr std::string_view class_name = "Problem";

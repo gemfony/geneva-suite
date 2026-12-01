@@ -531,7 +531,7 @@ TEST_CASE(
         alg.setAdaptionConfig(adaption_config);
     };
     OA::GEvolutionaryAlgorithm run;
-    run.settings().default_population_size = 8;
+    run.settings().population_size = 8;
     run.settings().n_parents = 2;
     run.settings().step_control = OA::stepControl::CSA;
     configure(run);
@@ -546,7 +546,7 @@ TEST_CASE(
 
     // A new run starts from the seed sigma of the adaption config, as a new algorithm does
     OA::GEvolutionaryAlgorithm brand_new;
-    brand_new.settings().default_population_size = 8;
+    brand_new.settings().population_size = 8;
     brand_new.settings().n_parents = 2;
     brand_new.settings().step_control = OA::stepControl::CSA;
     brand_new.push_back(lineFit().clone());
@@ -566,7 +566,7 @@ TEST_CASE(
         alg.setAdaptionConfig(adaption_config);
     };
     OA::GEvolutionaryAlgorithm run;
-    run.settings().default_population_size = 8;
+    run.settings().population_size = 8;
     run.settings().n_parents = 2;
     configure(run);
     auto const cp = runToCheckpoint(run);

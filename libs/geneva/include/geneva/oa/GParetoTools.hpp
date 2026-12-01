@@ -65,7 +65,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 inline bool
 paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome::GGenome &b) {
-    const std::size_t n_crit = a.numberOfCriteria();
+    const std::size_t n_crit = a.numberOfResults();
     const maxMode m = a.settings().max_mode;
 
     bool strictly_better_somewhere = false;
@@ -90,7 +90,7 @@ paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome
  * yields a best-first order suitable as a selection / recombination key. (Deb, Pratap, Agarwal,
  * Meyarivan, "NSGA-II", IEEE Trans. Evol. Comput. 6(2), 2002.)
  *
- * @param pop The individuals to rank (non-owning pointers; must all expose the same number of criteria)
+ * @param pop The individuals to rank (non-owning pointers; must all have the same number of results)
  * @return Indices into @p pop, ordered best-first
  */
 namespace Detail {
@@ -183,7 +183,7 @@ inline void appendFrontByCrowding(
 inline std::vector<std::size_t>
 nonDominatedRank(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
     const std::size_t sz = pop.size();
-    const std::size_t n_crit = sz > 0 ? pop[0]->numberOfCriteria() : 1;
+    const std::size_t n_crit = sz > 0 ? pop[0]->numberOfResults() : 1;
 
     const std::vector<std::vector<std::size_t>> fronts = Detail::paretoFronts(pop);
 

@@ -131,7 +131,7 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
  */
 void GEvolutionaryAlgorithmSettings::check() const {
     GParChildSettings::check();
-    checkPopulationFits(*this, default_population_size);
+    checkPopulationFits(*this, population_size);
 }
 
 /******************************************************************************/
@@ -190,11 +190,13 @@ std::vector<TunableParam> GType::tunableManifest() {
     namespace Knob = ea_tunable;
     // The keys of amalgamation and of the two start positions predate the knobs' names
     return {
+        // The upper bound of the parents does not exceed the lower bound of the children, so that
+        // every point of the search space fits a comma selection (2 * n_parents <= population)
         {.name = Knob::n_parents,
          .is_integer = true,
          .init = 1.,
          .lower = 1.,
-         .upper = 6.,
+         .upper = 5.,
          .description = "number of parents",
          .config_key = "",
          .fixed_range = false},

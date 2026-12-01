@@ -1006,7 +1006,7 @@ TEST_CASE(
     // an injected result that differs proves the external value was taken, not locally computed.
     ind.assignValueVector<double>(std::vector<double>{1., 1., 1., 1., 1.});
 
-    const std::size_t n = ind.numberOfCriteria();
+    const std::size_t n = ind.numberOfResults();
     REQUIRE(n >= 1);
     const double injected = 42.0; // deliberately != the true sphere fitness (5.0)
     std::vector<individual_processing_result> res;
@@ -1472,7 +1472,7 @@ public:
         GGenomeBuilder b;
         b.addDoubles(8, Genome::Bounds{-10., 10.}).separateGroups();
         this->setGenome(b.build());
-        this->setNumberOfCriteria(2);
+        this->setNumberOfResults(2);
     }
     TwoCriteria(const TwoCriteria &) = default;
 
@@ -2035,7 +2035,7 @@ namespace {
 /** @brief Checks that @p restored carries the results, status and vetoes of @p original */
 void checkTypedHalf(const GGenome &restored, const GGenome &original) {
     CHECK(restored.is_processed());
-    REQUIRE(restored.numberOfCriteria() == 2);
+    REQUIRE(restored.numberOfResults() == 2);
     for(std::size_t i = 0; i < 2; ++i) {
         CHECK(restored.getStoredResult(i).rawFitness() == original.getStoredResult(i).rawFitness());
         CHECK(
@@ -2123,7 +2123,7 @@ TEST_CASE(
     );
     auto worker_item = received_work.releaseItem();
     REQUIRE(worker_item != nullptr);
-    CHECK(worker_item->numberOfCriteria() == 2);
+    CHECK(worker_item->numberOfResults() == 2);
     CHECK_FALSE(worker_item->mayBePostProcessed());
 
     // The worker evaluates and ships the whole individual back
@@ -2663,7 +2663,7 @@ TEST_CASE(
     }
 
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->settings().default_population_size = 40;
+    pop->settings().population_size = 40;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 120;
     Sphere const proto(8);

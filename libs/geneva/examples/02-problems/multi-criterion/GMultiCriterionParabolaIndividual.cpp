@@ -101,7 +101,7 @@ Genome::GenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config &
 
 /******************************************************************************/
 /**
- * Per-object post-config hook: the number of evaluation criteria equals the number of parabolas
+ * Per-object post-config hook: the number of results equals the number of parabolas
  * (= the number of minima), and the per-criterion minima are stored in the module's load-once store for
  * evaluate().
  */
@@ -111,10 +111,10 @@ void GMultiCriterionParabolaIndividual::applyConfig(
 ) {
     //! [problem-multicriterion#1]
     const std::vector<double> minima = Gem::Common::stringToDoubleVec(c.minima);
-    ind.setNumberOfCriteria(minima.size());
+    ind.setNumberOfResults(minima.size());
     //! [problem-multicriterion#1]
     // Load the minima once into the module's store; the free evaluator reads them from there. The
-    // number of criteria is genome structure (per-instance), so it stays on the individual.
+    // number of results is genome structure (per-instance), so it stays on the individual.
     //! [problem-store#2]
     minimaStore().ensureLoaded([&minima]() { return minima; });
     //! [problem-store#2]

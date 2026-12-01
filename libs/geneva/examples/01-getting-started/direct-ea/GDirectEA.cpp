@@ -333,7 +333,7 @@ int main(int argc, char **argv) {
     auto const pop_ptr = std::make_shared<OA::GEvolutionaryAlgorithm>();
 
     // General settings
-    pop_ptr->settings().default_population_size = populationSize;
+    pop_ptr->settings().population_size = populationSize;
     pop_ptr->settings().n_parents = nParents;
     pop_ptr->settings().max_iterations = maxIterations;
     pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(maxMinutes)};

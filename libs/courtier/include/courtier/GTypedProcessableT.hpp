@@ -34,6 +34,7 @@
 
 // Standard headers go here
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <memory>
 #include <tuple>
@@ -208,11 +209,12 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Allows to retrieve the number of stored results
+     * @brief Allows to retrieve the number of results: the number of result slots, and for a
+     * work item that evaluates, the number of results its evaluation returns
      *
      * @return The number of result slots held by this object
      */
-    [[nodiscard]] std::size_t getNStoredResults() const noexcept {
+    [[nodiscard]] std::size_t numberOfResults() const noexcept {
         return stored_results_cnt_.size();
     }
 
@@ -346,26 +348,31 @@ protected:
 
     /***************************************************************************/
     /**
-     * @brief Sets the number of stored results. This should happen prior to any operation with
-     * this object; it may invalidate results already stored.
+     * @brief Sets the number of results. This should happen prior to any operation with this
+     * object (a problem with several results calls it in its constructor, or wherever it learns
+     * the number); it may invalidate results already stored.
      *
-     * @param n_stored_results The number of stored results
+     * @param n_results The number of results
      * @param new_val A value to be copied into new positions when the vector is increased
      */
-    void setNStoredResults(std::size_t n_stored_results, processing_result_type const &new_val) {
-        stored_results_cnt_.resize(n_stored_results, new_val);
+    void setNumberOfResults(std::size_t n_results, processing_result_type const &new_val) {
+        stored_results_cnt_.resize(n_results, new_val);
     }
+    /** @brief The number of results is a count: a floating-point number does not compile */
+    void setNumberOfResults(std::floating_point auto, processing_result_type const &) = delete;
 
     /***************************************************************************/
     /**
-     * @brief Sets the number of stored results, default-initializing new positions. This should
-     * happen prior to any operation with this object; it may invalidate results already stored.
+     * @brief Sets the number of results, default-initializing new positions. This should happen
+     * prior to any operation with this object; it may invalidate results already stored.
      *
-     * @param n_stored_results The number of stored results
+     * @param n_results The number of results
      */
-    void setNStoredResults(std::size_t n_stored_results) {
-        stored_results_cnt_.resize(n_stored_results, processing_result_type());
+    void setNumberOfResults(std::size_t n_results) {
+        stored_results_cnt_.resize(n_results, processing_result_type());
     }
+    /** @brief The number of results is a count: a floating-point number does not compile */
+    void setNumberOfResults(std::floating_point auto) = delete;
 
     /***************************************************************************/
     /**

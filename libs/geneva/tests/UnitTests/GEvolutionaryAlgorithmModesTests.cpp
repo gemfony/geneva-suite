@@ -141,7 +141,7 @@ protected:
 template <std::size_t N>
 double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->settings().default_population_size = pop;
+    p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
     p->settings().max_stall_iterations = 0;
@@ -167,7 +167,7 @@ double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) 
 template <std::size_t N>
 double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iterations, stepControl sc) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->settings().default_population_size = pop;
+    p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
     p->settings().max_stall_iterations = 0;
@@ -202,7 +202,7 @@ double runEAmode(
     Gem::Geneva::sortingMode sm
 ) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->settings().default_population_size = pop;
+    p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
     p->settings().max_stall_iterations =
@@ -325,7 +325,7 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     // averaged one representative sigma (the first group's) and wrote it into every group, so
     // "main" got the "loc" value 0.02, below its band [0.05, 0.5].
     auto p = std::make_shared<SigmaRecombinationProbe>();
-    p->settings().default_population_size = 8;
+    p->settings().population_size = 8;
     p->settings().n_parents = 3;
     p->settings().max_iterations = 1;
     p->settings().max_stall_iterations = 0;
@@ -373,7 +373,7 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
         else {
             p = std::make_shared<OA::GSimulatedAnnealing>();
         }
-        p->settings().default_population_size = 8;
+        p->settings().population_size = 8;
         p->settings().n_parents = 2;
         p->settings().max_iterations = 3;
         p->settings().max_stall_iterations = 0;
@@ -446,7 +446,7 @@ TEST_CASE("ea Pareto modes still work on a single-objective problem", "[ea][oa][
     for(auto mode :
         {Gem::Geneva::sortingMode::MUPLUSNU_PARETO, Gem::Geneva::sortingMode::MUCOMMANU_PARETO}) {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        p->settings().default_population_size = 18;
+        p->settings().population_size = 18;
         p->settings().n_parents = 6;
         p->settings().max_iterations = 120;
         p->settings().report_interval = 100000;
@@ -616,7 +616,7 @@ TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[e
     // Regression: GParChild consumed the futures of its pool tasks inside catch blocks that rewrapped
     // every exception into a plain gem_exception string, so a typed error lost its type and its state.
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->settings().default_population_size = 6;
+    p->settings().population_size = 6;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;
     p->settings().report_interval = 100000;
@@ -682,7 +682,7 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
     // real best with the rest.
     best_of_iteration.clear();
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->settings().default_population_size = 40;
+    p->settings().population_size = 40;
     p->settings().n_parents = 15;
     p->settings().max_iterations = 80;
     p->settings().max_stall_iterations = 0;
@@ -716,7 +716,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
     std::size_t n_lost = 0; // runs whose last iteration was worse than the best found
     for(std::size_t run = 0; run < 20; ++run) {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        p->settings().default_population_size = 5;
+        p->settings().population_size = 5;
         p->settings().n_parents = 1;
         p->settings().max_iterations = 6;
         p->settings().max_stall_iterations = 0;
@@ -755,7 +755,7 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
     // and getBestGlobalIndividuals() returned it several times (e.g. 4 + 5 of 10 entries).
     for(std::size_t run = 0; run < 5; ++run) {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        p->settings().default_population_size = 5;
+        p->settings().population_size = 5;
         p->settings().n_parents = 1;
         p->settings().max_iterations = 30;
         p->settings().max_stall_iterations = 0;
@@ -801,7 +801,7 @@ TEST_CASE(
     for(std::size_t n_children = 5; n_children < 10; n_children++) {
         for(std::size_t n_parents = 1; n_parents < n_children; n_parents++) {
             fill(n_parents + n_children);
-            ea.settings().default_population_size = n_parents + n_children;
+            ea.settings().population_size = n_parents + n_children;
             ea.settings().n_parents = n_parents;
             CHECK(ea.getNParents() == n_parents);
             CHECK(ea.getNChildren() == n_children);
@@ -835,7 +835,7 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
     {
         const Gem::Common::GScopeExit restore([previous] { std::cout.rdbuf(previous); });
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        p->settings().default_population_size = 6;
+        p->settings().population_size = 6;
         p->settings().n_parents = 2;
         p->settings().max_iterations = 3;
         p->settings().max_stall_iterations = 0;
@@ -939,7 +939,7 @@ std::shared_ptr<OA::GAdaptionConfig> rateConfig(
 /** @brief Runs one iteration of @p p on RateGroups with @p cfg and returns the rates the run used:
  *  the four double groups, then the int32 group */
 std::array<double, 5> usedRates(OA::GParChild &p, const std::shared_ptr<OA::GAdaptionConfig> &cfg) {
-    p.settings().default_population_size = 4;
+    p.settings().population_size = 4;
     p.settings().n_parents = 1;
     p.settings().max_iterations = 1;
     p.settings().max_stall_iterations = 0;

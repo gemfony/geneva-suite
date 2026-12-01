@@ -171,6 +171,7 @@ An individual known to be good is given as a seed beside the content creator, `g
 it stands first and unchanged in the start population, and the content creator fills the rest.
 Without a content creator the algorithm fills its population from the seeds. Individuals are given
 to GOptimizer only; an algorithm object that carries individuals is refused by `addAlgorithm()`.
+GOptimizer is no container: the results of a run come from `getBestGlobalIndividual(s)()`.
 
 A program that sets something on the launcher first (a consumer chosen in code, a module path, the
 item processor of a client) builds Geneva's description and the launcher itself, the long form of

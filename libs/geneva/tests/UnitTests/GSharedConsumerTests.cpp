@@ -122,7 +122,7 @@ public:
 protected:
     std::vector<double> evaluate() override {
         auto inner = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        inner->settings().default_population_size = 4;
+        inner->settings().population_size = 4;
         inner->settings().n_parents = 2;
         inner->settings().max_iterations = 2;
         inner->settings().report_interval = 100000;
@@ -203,7 +203,7 @@ TEST_CASE(
     for(int t = 0; t < K; ++t) {
         threads.emplace_back([t, &results]() {
             auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-            ea->settings().default_population_size = 12;
+            ea->settings().population_size = 12;
             ea->settings().n_parents = 4;
             ea->settings().max_iterations = 40;
             ea->settings().report_interval = 100000;
@@ -253,7 +253,7 @@ TEST_CASE(
     StcConsumer::instances_constructed().store(0);
 
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->settings().default_population_size = 4;
+    meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 1;
     meta->settings().report_interval = 100000;

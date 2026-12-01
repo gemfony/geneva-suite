@@ -254,7 +254,7 @@ std::vector<Showcase> showcases() {
          ITERATIONS,
          [](Ind const &proto, Cfg const &c) {
              auto oa = std::make_shared<OA::GEvolutionaryAlgorithm>();
-             oa->settings().default_population_size = 30;
+             oa->settings().population_size = 30;
              oa->settings().n_parents = 6;
              oa->push_back(proto.clone());
              oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));
@@ -281,7 +281,7 @@ std::vector<Showcase> showcases() {
          100,
          [](Ind const &proto, Cfg const &c) {
              auto oa = std::make_shared<OA::GSimulatedAnnealing>();
-             oa->settings().default_population_size = 30;
+             oa->settings().population_size = 30;
              oa->settings().n_parents = 6;
              oa->push_back(proto.clone());
              oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));

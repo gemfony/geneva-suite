@@ -435,6 +435,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GMetaEvolutionaryAlgorithm` (example meta-optimizer), which evaluates its umbrella individuals on
   its own orchestration pool while their sub-optimizations submit to the one process
   consumer — so the consumer is never re-entered.
+  The default search range of the number of parents is 1 to 5 (was 6), so that every point of
+  the default search space fits a comma selection (at least 5 children); a sub-run with 6 parents
+  and 5 children was refused.
 - **Every consumer is a module of its own**, built for `GGenome` like a module of a third party
   (one line on courtier's provider: `consumerManifest<GStdThreadConsumerProviderT<GGenome>>()`) and
   installed next to `libgemfony-geneva` as `libgemfony-geneva-<consumer>.so` (`stc`, `beast`,
@@ -988,6 +991,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   only says which individuals go on to the next algorithm of a chain.
   `GOptimizer::getBestIterationIndividual(s)()`, which threw, return the best of the last iteration of
   the chain's last algorithm.
+- **`GOptimizer` is no container of individuals** (source-breaking): it no longer derives from
+  `Gem::Common::GPtrContainerT<GGenome>`. It holds the individuals of a run in a private member: the
+  seeds (`push_back()`), the hand-over between the algorithms of a chain, the last algorithm's
+  individuals after the run. Of the container's calls `push_back(seed)` (a null pointer is refused),
+  `size()`, `empty()` and `clear()` remain. After a run `go[0]` or an iteration over `go` looked like
+  a result but was the last algorithm's individuals, not the bests of the run; *migration*: read the
+  results with `getBestGlobalIndividual(s)()` (or another `getBest...()` call).
 - **The EA's iteration accessors describe the last iteration** (behaviour change): in the
   single-criterion sorting modes `getBestIterationIndividual(s)()` returned the best of all
   iterations so far, as the global accessors do; the iteration archive is now replaced in every
@@ -1617,8 +1627,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning `std::shared_ptr<GAdaptionConfig>` |
   | `GGenome::getVarVal<T>(idx)` | `parameterValues<T>()[idx]` (read the vector once for several values) |
   | the `bool` constants `MAXIMIZE`, `MINIMIZE`, `DEFAULTMAXMODE` | `maxMode::MAXIMIZE`, `maxMode::MINIMIZE` (the default) |
-  | `GGenome(n)` / `GGenomeT(n)` (the number of criteria), `GGenome::setNStoredResults(n)` | `setNumberOfCriteria(n)`, one way; a floating-point number does not compile |
-  | `GGenome::getNStoredResults()` | `numberOfCriteria()` (courtier's result store keeps its own names) |
+  | `GGenome(n)` / `GGenomeT(n)` (the number of criteria), `GGenome::setNStoredResults(n)` | `setNumberOfResults(n)`, one way; a floating-point number does not compile |
+  | `GGenome::getNStoredResults()` | `numberOfResults()` |
+  | courtier's `GTypedProcessableT::getNStoredResults()`, `setNStoredResults(n)`, `setNStoredResults(n, value)` | `numberOfResults()`, `setNumberOfResults(n)`, `setNumberOfResults(n, value)`; GGenome inherits them (one name for the number of results in both libraries) |
   | `registerPluggableOM(m)`, `resetPluggableOM()` (GOptimizer, the algorithms, their factories, `GCollectiveMonitor`, whose reset was `resetPluggbleOM()`) | `registerMonitor(m)`, `resetMonitors()` |
   | `hasOptimizationMonitors()` (GOptimizer, `GCollectiveMonitor`), `hasPluggableOptimizationMonitors()` (the algorithms) | `hasMonitors()` |
   | "plugin": the key `individual_plugin_path`, the headers `geneva/genome/GIndividualPlugin.hpp`, `geneva/oa/GOAPlugin.hpp`, `geneva/GMarshallerPlugin.hpp`, `courtier/GConsumerPlugin.hpp`, the keyword `PLUGIN` of `GENEVA_DECLARE_INDIVIDUAL()`, the glue sources `*Plugin.cpp` | "module": `individual_module_path`, `GIndividualModule.hpp`, `GOAModule.hpp`, `GMarshallerModule.hpp`, `GConsumerModule.hpp`, `MODULE`, `*Module.cpp` |
@@ -1635,6 +1646,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key `maxmode` | `max_mode` (as the member) |
   | member `error_up` of conjugate gradient descent | `error_definition` (as the key) |
   | `max_iteration`, `min_iteration`, `max_stall_iteration`, `report_iteration` (keys and members) | `max_iterations`, `min_iterations`, `max_stall_iterations`, `report_interval` |
+  | member `default_population_size` of the settings of evolutionary algorithms, simulated annealing and the parameter scan | `population_size` (the keys `population/size` and the scan's `size` stay) |
   | the swarm's group `swarm_size` with `n_neighborhoods` and `n_neighborhood_members`; member `default_n_neighborhood_members` | the group `neighborhoods` with `count` and `members`; member `n_neighborhood_members` (spso2011 keeps its number `swarm_size`) |
 
 ## 8. Checkpointing
@@ -1714,7 +1726,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The result store of a work item exists once: courtier's `GTypedProcessableT`**
   (`courtier/GTypedProcessableT.hpp`). It derives `GProcessable` and holds what depends on the
   item's types: the stored results, the pre-/post-processors and their vetoes, with their
-  accessors (`getStoredResult()`, `getStoredResults()`, `setNStoredResults()`, ...).
+  accessors (`getStoredResult()`, `getStoredResults()`, `setNumberOfResults()`, ...).
   `GProcessingContainerT` and `GGenome` both derive it and keep only their own `process()`; a
   work item with a processing of its own derives it instead of `GProcessable`. These members
   are serialized one level deeper, inside a `GTypedProcessableT` object (their names stay), so
