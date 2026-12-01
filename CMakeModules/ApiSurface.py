@@ -29,7 +29,7 @@
 """Lists the public surface of Geneva that a user's program and files name, from the build.
 
 Driver of the target api-surface (--mode generate: writes the lists into docs/api-surface/) and
-of the tests ApiSurfaceUnchanged (--mode check: writes them into a
+of the tests ApiSurfaceUnchanged and ApiSurfaceMembersUnchanged (--mode check: writes them into a
 work directory of the build tree and fails on any difference from the tracked lists, printing the
 difference and the command that accepts it). Each part is one sorted list, one entry per line:
 
@@ -41,6 +41,9 @@ difference and the command that accepts it). Each part is one sorted list, one e
   keys.txt             each key path of each standard configuration file with its type, an
                        enumeration with its names (the files --update_configs writes, of which the
                        configuration reference is made)
+  members.txt          the public and protected members of the classes CLASSES names, with their
+                       signatures, their bases, and the names of the members they inherit (Doxygen's
+                       XML)
 
 What a list of names cannot show -- the behaviour behind an unchanged name -- is held by the tests
 of that behaviour, not here.
@@ -54,6 +57,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ElementTree
 
 TIMEOUT = 120  # seconds for one run of a program; a run here takes about one
 
@@ -183,6 +187,86 @@ def config_keys(generator, work):
     return found
 
 
+# -- Part 4: the public members of the classes a user's program names -----------------------------
+
+# The classes of the list. The slice holds the optimizer a program runs; the other classes a user's
+# program names (the genome and its builder, the individual factory, the algorithms and their
+# settings, the adaption configuration, the enumerations) are still to be added here.
+CLASSES = ["Gem::Geneva::GOptimizer", "Gem::Geneva::Interface::GOptimizerIT"]
+
+
+def text(element):
+    """The text of a Doxygen XML element with its references, its blanks normalized."""
+    if element is None:
+        return ""
+    words = " ".join("".join(element.itertext()).split())
+    return re.sub(r"([<(])\s+", r"\1", re.sub(r"\s+([>,&*)])", r"\1", words))
+
+
+def signature(member):
+    """A member as a user's code meets it: kind, type, name and parameter types (with their
+    defaults), qualifiers; the names of the parameters are left out (no user code names them)."""
+    words = [member.get("prot")]
+    if member.get("static") == "yes":
+        words.append("static")
+    if member.get("virt") in ("virtual", "pure-virtual"):
+        words.append(member.get("virt"))
+    params = member.find("templateparamlist")
+    if params is not None:
+        words.append("template<" + ", ".join(text(p.find("type")) for p in params) + ">")
+    kind = member.get("kind")
+    words += [kind] if kind != "function" else []
+    words += [text(member.find("type")), member.findtext("name")]
+    line = " ".join(w for w in words if w)
+    if kind == "function":
+        args = member.findtext("argsstring") or ""
+        depth, end = 0, len(args)
+        for i, char in enumerate(args):  # the qualifiers follow the parenthesis of the parameters
+            depth += {"(": 1, ")": -1}.get(char, 0)
+            if char == ")" and depth == 0:
+                end = i + 1
+                break
+        types = [text(p.find("type")) + (f" = {text(p.find('defval'))}"
+                                         if p.find("defval") is not None else "")
+                 for p in member.findall("param")]
+        line += "(" + ", ".join(t for t in types if t) + ")" + " ".join([""] + args[end:].split())
+    elif kind == "enum":
+        line += " {" + ", ".join(v.findtext("name") for v in member.findall("enumvalue")) + "}"
+    return line
+
+
+def members(doxygen, doxyfile, inputs, work):
+    """Part 4: Doxygen's XML of the libraries' headers, with the configuration of doc-<library>."""
+    out = work / "doxygen"
+    config = work / "Doxyfile"
+    config.write_text(pathlib.Path(doxyfile).read_text() + "\n" + "\n".join([
+        "INPUT = " + " ".join(inputs), f"OUTPUT_DIRECTORY = {out}", "GENERATE_HTML = NO",
+        "GENERATE_XML = YES", "HAVE_DOT = NO", "SOURCE_BROWSER = NO", "REFERENCED_BY_RELATION = NO",
+        "REFERENCES_RELATION = NO", "TAGFILES =", "GENERATE_TAGFILE =", "USE_MATHJAX = YES",
+        f"WARN_LOGFILE = {work / 'doxygen-warnings.log'}"]) + "\n")
+    run([doxygen, str(config)], pathlib.Path(doxyfile).parent)
+    index = ElementTree.parse(out / "xml" / "index.xml").getroot()
+    refids = {c.findtext("name"): c.get("refid") for c in index.iter("compound")
+              if c.get("kind") in ("class", "struct")}
+    names = {refid: name for name, refid in refids.items()}
+    found = []
+    for cls in CLASSES:
+        if cls not in refids:
+            sys.exit(f"api-surface: Doxygen documents no class {cls} (renamed or removed?)")
+        compound = ElementTree.parse(out / "xml" / f"{refids[cls]}.xml").getroot().find("compounddef")
+        for base in compound.findall("basecompoundref"):
+            found.append(f"{cls}: base {base.get('prot')} {text(base)}")
+        for member in compound.iter("memberdef"):
+            if member.get("prot") in ("public", "protected") and member.get("kind") != "friend":
+                found.append(f"{cls}: {signature(member)}")
+        for member in compound.iter("member"):  # inherited: by name (its base's list has more)
+            base = member.get("refid").rsplit("_1", 1)[0]
+            if member.get("prot") in ("public", "protected") and base != refids[cls]:
+                found.append(f"{cls}: {member.get('prot')} {member.findtext('name')} "
+                             f"(from {names.get(base, base)})")
+    return found
+
+
 # -- Generate or compare ---------------------------------------------------------------------------
 
 def main():
@@ -194,6 +278,9 @@ def main():
     parser.add_argument("--optimizer", help="the program geneva-optimize (parts 1 and 2)")
     parser.add_argument("--config-generator",
                         help="a program whose --update_configs writes the standard configuration")
+    parser.add_argument("--doxygen", help="the doxygen program (part 4)")
+    parser.add_argument("--doxyfile", help="the Doxyfile of doc-geneva in the build tree")
+    parser.add_argument("--doxygen-input", help="the header directories, separated by commas")
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
 
@@ -203,6 +290,9 @@ def main():
         lists.update({"algorithms.txt": algos, "options.txt": opts})
     if args.config_generator:
         lists["keys.txt"] = config_keys(args.config_generator, args.work / "keys")
+    if args.doxygen:
+        lists["members.txt"] = members(args.doxygen, args.doxyfile,
+                                       args.doxygen_input.split(","), args.work)
     if not lists:
         sys.exit("api-surface: no part selected")
 

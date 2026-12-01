@@ -1035,15 +1035,32 @@ IF (GEM_BUILD_TESTS)
 			--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
 		SET_TESTS_PROPERTIES(ApiSurfaceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
 		GEM_TEST_SIZE(ApiSurfaceUnchanged S)
+		# The public members of the classes a program names are read from Doxygen's XML of the headers,
+		# with the configuration of doc-geneva. Without Doxygen this part is neither compared nor
+		# rewritten.
+		SET(_api_members "")
+		IF (DOXYGEN_FOUND)
+			SET(_api_members --doxygen ${DOXYGEN_EXECUTABLE}
+				--doxyfile ${CMAKE_BINARY_DIR}/libs/geneva/doc/Doxyfile
+				--doxygen-input
+				${PROJECT_SOURCE_DIR}/libs/common/include,${PROJECT_SOURCE_DIR}/libs/geneva/include)
+			ADD_TEST(NAME ApiSurfaceMembersUnchanged COMMAND ${_api_surface} ${_api_members}
+				--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceMembersUnchanged)
+			SET_TESTS_PROPERTIES(ApiSurfaceMembersUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
+			GEM_TEST_SIZE(ApiSurfaceMembersUnchanged S)
+		ELSE ()
+			MESSAGE(STATUS "ApiSurfaceMembersUnchanged not registered, and api-surface does not "
+				"rewrite docs/api-surface/members.txt: Doxygen not found")
+		ENDIF ()
 		ADD_CUSTOM_TARGET(api-surface
-			COMMAND ${_api_surface} ${_api_programs}
+			COMMAND ${_api_surface} ${_api_programs} ${_api_members}
 				--mode generate --work ${CMAKE_BINARY_DIR}/api-surface-gen
 			COMMENT "Regenerating the lists of the public surface in docs/api-surface/"
 			VERBATIM)
 		ADD_DEPENDENCIES(api-surface geneva-optimize GSimpleOptimizer)
 		SET_TARGET_PROPERTIES(api-surface PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
 	ELSE ()
-		MESSAGE(STATUS "ApiSurfaceUnchanged not registered: needs "
+		MESSAGE(STATUS "ApiSurfaceUnchanged and ApiSurfaceMembersUnchanged not registered: need "
 			"Python 3 and the examples (GSimpleOptimizer writes the configuration files listed)")
 	ENDIF ()
 
