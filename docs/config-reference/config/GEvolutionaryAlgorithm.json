@@ -210,12 +210,11 @@
     "recombination_method": {
         "comment": [
             "The recombination method. Options",
-            "DEFAULTDUPLICATIONSCHEME: the default",
-            "RANDOMDUPLICATIONSCHEME: random selection from available parents",
+            "RANDOMDUPLICATIONSCHEME: random selection from available parents (the default)",
             "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
         ],
-        "default": "DEFAULTDUPLICATIONSCHEME",
-        "value": "DEFAULTDUPLICATIONSCHEME"
+        "default": "RANDOMDUPLICATIONSCHEME",
+        "value": "RANDOMDUPLICATIONSCHEME"
     },
     "population_growth": {
         "growth_rate": {

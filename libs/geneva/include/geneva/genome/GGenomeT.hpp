@@ -52,7 +52,7 @@ namespace Gem::Geneva::Genome {
  * The sole CRTP base a concrete flat individual derives. It is a thin adaptor over the GReflectiveInterfaceT
  * mixin (with GGenome as the parent, so the generated clone_ returns the hierarchy root): clone_, name_,
  * load_, compare_ and serialize are all GENERATED, so a minimal flat individual is just a constructor that
- * builds its genome, an evaluate(), the opt-in flat tag and a class_name of its own.
+ * builds its genome, an evaluate(), the marker `using genome_only = void;` and a class_name of its own.
  *
  * The class_name is required (a compile-time check in the destructor names the line to write).
  * GGenomeT registers derived_type for checkpoints and the network under its class_name, during the

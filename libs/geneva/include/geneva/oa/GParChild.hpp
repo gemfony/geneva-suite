@@ -81,7 +81,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
     std::size_t default_population_size = DEFAULTEAPOPULATIONSIZE;
     std::size_t n_parents = DEFAULTEANPARENTS; ///< The number of parents
     /// The recombination method
-    duplicationScheme recombination_method = duplicationScheme::DEFAULTDUPLICATIONSCHEME;
+    duplicationScheme recombination_method = duplicationScheme::RANDOMDUPLICATIONSCHEME;
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
     /// The size up to which the population grows, if growth_rate is set
     std::size_t max_population_size = 0;
@@ -114,8 +114,8 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
                     "recombination_method",
                     &S::recombination_method,
                     "The recombination method. Options\n"
-                    "DEFAULTDUPLICATIONSCHEME: the default\n"
-                    "RANDOMDUPLICATIONSCHEME: random selection from available parents\n"
+                    "RANDOMDUPLICATIONSCHEME: random selection from available parents (the "
+                    "default)\n"
                     "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
                 ),
                 settingPair(

@@ -64,7 +64,7 @@
     },
     "gpu_random_numbers": {
         "comment": [
-            "Whether the random numbers of the server process come from the GPU (in a build with the",
+            "Whether the random numbers of the submitter come from the GPU (in a build with the",
             "CUDA random-number backend, where a device is present). It pays when the run draws many",
             "random numbers and the GPU is not busy with the evaluations. Clients always use the CPU.",
             "The --gpu_random_numbers command-line option overrides this setting."

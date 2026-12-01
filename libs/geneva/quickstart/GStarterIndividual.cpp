@@ -56,7 +56,7 @@ GStarterIndividual::GStarterIndividual() { /* nothing */
 /******************************************************************************/
 /**
  * The standard constructor. The number of parameters is determined using the number of
- * entries in the startValues vector. Note that all vector arguments need to have the
+ * entries in start_values. Note that all vector arguments need to have the
  * same dimension.
  */
 GStarterIndividual::GStarterIndividual(

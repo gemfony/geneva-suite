@@ -951,7 +951,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::getBestIterationIndivi
 
 /******************************************************************************/
 /**
- * @brief Satisfies a requirement of GOptimizerIT (no-op for the algorithm combiner).
+ * @brief Satisfies a requirement of GOptimizerIT (no-op for the chain).
  */
 void GOptimizer::evaluatePopulation_() { /* nothing */
 }
@@ -973,7 +973,7 @@ uint32_t GOptimizer::getIteration_() const {
  * @return The name assigned to this optimization algorithm
  */
 std::string GOptimizer::getAlgorithmName_() const {
-    return {"Algorithm Combiner"};
+    return {"Chain of optimization algorithms"};
 }
 
 /******************************************************************************/

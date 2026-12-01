@@ -223,7 +223,7 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
         "gpu_random_numbers",
         false,
         [this](bool gpu) { gpu_random_numbers_ = gpu; }
-    ) << "Whether the random numbers of the server process come from the GPU (in a build with the"
+    ) << "Whether the random numbers of the submitter come from the GPU (in a build with the"
       << '\n'
       << "CUDA random-number backend, where a device is present). It pays when the run draws many"
       << '\n'
@@ -325,7 +325,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         "gpu_random_numbers",
         gpu_random_numbers_,
         gpu_random_numbers_,
-        "Draw the server's random numbers on the GPU (a build with the CUDA random-number backend "
+        "Draw the submitter's random numbers on the GPU (a build with the CUDA random-number "
+        "backend "
         "and a device); clients always use the CPU. Overrides the gpu_random_numbers config-file "
         "setting",
         Gem::Common::GCL_IMPLICIT_ALLOWED,

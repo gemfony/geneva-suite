@@ -392,8 +392,6 @@ void GParChild::duplicateForChild(
     const std::vector<double> &threshold
 ) {
     switch(this->settings().recombination_method) {
-    case duplicationScheme::
-        DEFAULTDUPLICATIONSCHEME: // we want the RANDOMDUPLICATIONSCHEME behavior
     case duplicationScheme::RANDOMDUPLICATIONSCHEME:
         // The recombine helpers copy the chosen parent's individual into the child slot's
         // individual and record the parent id on the child slot's personality.

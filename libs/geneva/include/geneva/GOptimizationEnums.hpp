@@ -312,14 +312,13 @@ enum class evaluationPolicy : Gem::Common::ENUMBASETYPE {
 
 /******************************************************************************/
 /**
- * Currently three types of duplication schemes are supported:
- * - DEFAULTDUPLICATIONSCHEME defaults to RANDOMDUPLICATIONSCHEME
- * - RANDOMDUPLICATIONSCHEME chooses the parents to be replicated randomly from all parents
+ * Two duplication schemes are supported:
+ * - RANDOMDUPLICATIONSCHEME (the default) chooses the parents to be replicated randomly from all
+ *   parents
  * - VALUEDUPLICATIONSCHEME prefers parents with a higher fitness
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class duplicationScheme : Gem::Common::ENUMBASETYPE {
-    DEFAULTDUPLICATIONSCHEME = 0,
     RANDOMDUPLICATIONSCHEME = 1,
     VALUEDUPLICATIONSCHEME = 2,
     DUPLICATIONSCHEME_LAST = duplicationScheme::VALUEDUPLICATIONSCHEME
@@ -448,7 +447,7 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::evaluationPolicy> = num
     Gem::Geneva::evaluationPolicy::USESIGMOID>();
 template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::duplicationScheme> = numeric_enum_range<
-    Gem::Geneva::duplicationScheme::DEFAULTDUPLICATIONSCHEME,
+    Gem::Geneva::duplicationScheme::RANDOMDUPLICATIONSCHEME,
     Gem::Geneva::duplicationScheme::VALUEDUPLICATIONSCHEME>();
 template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::infoMode> =
@@ -486,8 +485,7 @@ inline constexpr auto enum_names_v<Gem::Geneva::maxMode> =
 template <>
 inline constexpr auto enum_names_v<Gem::Geneva::duplicationScheme> =
     std::to_array<std::pair<Gem::Geneva::duplicationScheme, std::string_view>>(
-        {{Gem::Geneva::duplicationScheme::DEFAULTDUPLICATIONSCHEME, "DEFAULTDUPLICATIONSCHEME"},
-         {Gem::Geneva::duplicationScheme::RANDOMDUPLICATIONSCHEME, "RANDOMDUPLICATIONSCHEME"},
+        {{Gem::Geneva::duplicationScheme::RANDOMDUPLICATIONSCHEME, "RANDOMDUPLICATIONSCHEME"},
          {Gem::Geneva::duplicationScheme::VALUEDUPLICATIONSCHEME, "VALUEDUPLICATIONSCHEME"}}
     );
 
