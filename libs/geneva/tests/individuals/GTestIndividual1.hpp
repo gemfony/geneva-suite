@@ -56,7 +56,7 @@
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace Gem::Geneva::OptimizationAlgorithms
 
 namespace Gem::Geneva::Individuals {
@@ -94,7 +94,7 @@ public:
      * @brief The OA-owned Gauss adaption config authoring this genome's single shared group (used by the
      *  self-driven modify hook + the data-oriented adaption unit tests).
      */
-    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase> getAdaptionConfig() const;
+    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> getAdaptionConfig() const;
 
     /**
      * @brief Changes this individual for the standard tests: the genome's change and one adaption

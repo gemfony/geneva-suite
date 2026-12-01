@@ -724,7 +724,7 @@ void GParChild::initRunState_() {
  *
  * @param config The OA-owned adaption configuration to store (shared ownership; a null pointer clears it)
  */
-void GParChild::setAdaptionConfig(std::shared_ptr<GAdaptionConfigBase> config) {
+void GParChild::setAdaptionConfig(std::shared_ptr<GAdaptionConfig> config) {
     provided_adaption_config_ = std::move(config);
 }
 
@@ -806,7 +806,7 @@ void GParChild::adjustPopulation_() {
             // given object is the user's and may be given to the next algorithm of a chain too. The
             // copy is of the base on purpose: the class has no virtual function besides its
             // destructor, so an algorithm reads nothing a derived class could add.
-            adaption_config_ = std::make_shared<GAdaptionConfigBase>(*provided_adaption_config_);
+            adaption_config_ = std::make_shared<GAdaptionConfig>(*provided_adaption_config_);
         }
         else {
             const AdaptionDefaults numbers{};
@@ -837,7 +837,7 @@ void GParChild::adjustPopulation_() {
  *
  * @param cfg The configuration of the run
  */
-void GParChild::adoptAdaptionRates_(GAdaptionConfigBase &cfg) const {
+void GParChild::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     logAutomaticRates_(cfg.resolveAutomaticRates(), cfg, std::nullopt, "");
 }
 
@@ -853,7 +853,7 @@ void GParChild::adoptAdaptionRates_(GAdaptionConfigBase &cfg) const {
  */
 void GParChild::logAutomaticRates_(
     const AdaptionRateCounts &counts,
-    const GAdaptionConfigBase &cfg,
+    const GAdaptionConfig &cfg,
     std::optional<double> scaled_c,
     std::string_view rule
 ) const {

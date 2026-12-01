@@ -134,8 +134,7 @@ public:
      * @brief Adds an algorithm through its mnemonic, with an adaption configuration of its own (it
      * wins over every configuration registered with registerAdaptionConfig())
      */
-    void
-    addAlgorithm(std::string const &mnemonic, std::shared_ptr<OA::GAdaptionConfigBase> adaption);
+    void addAlgorithm(std::string const &mnemonic, std::shared_ptr<OA::GAdaptionConfig> adaption);
     /**
      * @brief Adds an algorithm through its mnemonic, with its settings from @p settings_file
      * (written with the defaults if absent, read if present) and optionally an adaption
@@ -144,7 +143,7 @@ public:
     void addAlgorithm(
         std::string const &mnemonic,
         std::filesystem::path const &settings_file,
-        std::shared_ptr<OA::GAdaptionConfigBase> adaption = {}
+        std::shared_ptr<OA::GAdaptionConfig> adaption = {}
     );
 
     /**
@@ -206,7 +205,7 @@ public:
      */
     void registerAdaptionConfig(
         const std::string &oa_mnemonic,
-        std::shared_ptr<OA::GAdaptionConfigBase> config
+        std::shared_ptr<OA::GAdaptionConfig> config
     );
     /**
      * @brief Registers an OA-owned adaption configuration for every adapting algorithm of the chain.
@@ -215,7 +214,7 @@ public:
      * the problem's own (the content creator's getAdaptionConfig()); without any, the algorithm
      * derives the default from the genome and logs that it does. Passing a null config clears it.
      */
-    void registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfigBase> config);
+    void registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfig> config);
 
 private:
     /***************************************************************************/
@@ -321,13 +320,13 @@ private:
     void checkAdaptionConfigMnemonics_() const;
     /** @brief The adaption configuration GOptimizer hands to an algorithm without one of its own,
      *  or null (the algorithm then derives the default) */
-    std::shared_ptr<OA::GAdaptionConfigBase> adaptionConfigFor_(
+    std::shared_ptr<OA::GAdaptionConfig> adaptionConfigFor_(
         GOABase const &alg,
-        std::shared_ptr<OA::GAdaptionConfigBase> const &problem_config
+        std::shared_ptr<OA::GAdaptionConfig> const &problem_config
     ) const;
     /** @brief The problem's own adaption configuration (the content creator's
      *  getAdaptionConfig() for the population's genome), or null */
-    std::shared_ptr<OA::GAdaptionConfigBase> problemAdaptionConfig_() const;
+    std::shared_ptr<OA::GAdaptionConfig> problemAdaptionConfig_() const;
 
     /**
      * @brief Makes the chain of -a (or the key algorithms) the chain of the run: the algorithms
@@ -357,9 +356,9 @@ private:
     // OA-owned adaption configs keyed by algorithm mnemonic ("ea", …). Installed on the matching
     // algorithm before it runs in the chain, unless it holds one of its own; an adapting algorithm
     // that runs without any derives the default from the genome and logs that it does.
-    std::map<std::string, std::shared_ptr<OA::GAdaptionConfigBase>> adaption_config_registry_;
+    std::map<std::string, std::shared_ptr<OA::GAdaptionConfig>> adaption_config_registry_;
     // The OA-owned adaption config for every adapting algorithm (registerAdaptionConfig(config))
-    std::shared_ptr<OA::GAdaptionConfigBase> adaption_config_for_all_;
+    std::shared_ptr<OA::GAdaptionConfig> adaption_config_for_all_;
     // The default algorithm (if any)
     std::shared_ptr<GOABase> default_algorithm_;
     // A string representation of the default algorithm

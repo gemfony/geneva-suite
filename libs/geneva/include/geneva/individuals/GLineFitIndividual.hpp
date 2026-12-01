@@ -56,7 +56,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace Gem::Geneva::OptimizationAlgorithms
 
 namespace Gem::Geneva::Individuals {
@@ -112,7 +112,7 @@ public:
     /**
      * @brief The OA-owned adaption config authoring this genome's two Gauss groups (offset + slope).
      */
-    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase> getAdaptionConfig() const;
+    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> getAdaptionConfig() const;
 
     //---------------------------------------------------------------------------
     // GIndividualFactory<GLineFitIndividual> hooks. These make GLineFitIndividual a
@@ -149,7 +149,7 @@ public:
     /**
      * @brief The OA-owned adaption config: the offset a and slope b each get the line-fit Gauss settings.
      */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     /**
      * @brief Per-object post-config hook: opens the config-named data file at runtime and loads the (x,y)

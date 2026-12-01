@@ -56,7 +56,7 @@
 #include "geneva/genome/GIndividualFactory.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace Gem::Geneva::OptimizationAlgorithms
 
 namespace Gem::Geneva::Individuals {
@@ -715,7 +715,7 @@ public:
     /**
      * @brief The OA-owned adaption config: every double group gets the configured Gauss / bi-Gauss adaptor.
      */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     /**
      * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual.

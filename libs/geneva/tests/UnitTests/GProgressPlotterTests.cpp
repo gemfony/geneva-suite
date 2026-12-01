@@ -84,8 +84,8 @@ public:
     }
     Sphere3(const Sphere3 &) = default;
 
-    std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(0.05, 0.8, 1e-9, 5., 1.);
         return cfg;
     }

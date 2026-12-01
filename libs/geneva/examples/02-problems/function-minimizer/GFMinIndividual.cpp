@@ -185,10 +185,10 @@ Genome::GenomeData GFMinIndividual::buildGenome(const Config &c) {
  * Builds the OA-owned adaption configuration for a genome produced by this factory: the single shared
  * double group gets a Gauss adaptor with the configured parameters.
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GFMinIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+    auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         cfg->groupDouble(i).gauss(c.sigma, c.sigma_sigma, c.min_sigma, c.max_sigma, c.ad_prob);
     }

@@ -313,12 +313,12 @@ Genome::GenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c)
  * @param c The configuration, which names the tuning description
  * @return The adaption configuration
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GMetaOptimizerProgramIndividual::buildAdaptionConfig(
     const Genome::GGenome &sample,
     const Config &c
 ) {
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+    auto cfg = OA::makeAdaptionConfig(sample);
     for(auto const &knob : knobsOf(tuningOf(Gem::Common::loadTextDataFromFile(c.tuning_file)))) {
         if(knob.is_integer) {
             cfg->forLabel(knob.label()).intGauss(0.025, 0.2, 0.001, 0.5, 1.);

@@ -1115,10 +1115,10 @@ Genome::GenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
  * @param c The Config providing the Gauss adaptor parameters (sigma, ad_prob and their bounds)
  * @return A std::shared_ptr to the populated OA-owned adaption config
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GNeuralNetworkIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+    auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         cfg->groupDouble(i).gauss(
             c.sigma,

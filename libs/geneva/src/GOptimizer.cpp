@@ -265,7 +265,7 @@ void GOptimizer::addAlgorithm(std::string const &mn) {
  */
 void GOptimizer::addAlgorithm(
     std::string const &mnemonic,
-    std::shared_ptr<OA::GAdaptionConfigBase> adaption
+    std::shared_ptr<OA::GAdaptionConfig> adaption
 ) {
     auto const alg = provider_(mnemonic)->provide();
     if(adaption) {
@@ -290,7 +290,7 @@ void GOptimizer::addAlgorithm(
 void GOptimizer::addAlgorithm(
     std::string const &mnemonic,
     std::filesystem::path const &settings_file,
-    std::shared_ptr<OA::GAdaptionConfigBase> adaption
+    std::shared_ptr<OA::GAdaptionConfig> adaption
 ) {
     auto const factory = std::dynamic_pointer_cast<OA::GOAFactoryT<GOABase>>(provider_(mnemonic));
     Gem::Common::checkThat(
@@ -747,7 +747,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
  */
 void GOptimizer::registerAdaptionConfig(
     const std::string &oa_mnemonic,
-    std::shared_ptr<OA::GAdaptionConfigBase> config
+    std::shared_ptr<OA::GAdaptionConfig> config
 ) {
     if(config) {
         adaption_config_registry_[oa_mnemonic] = std::move(config);
@@ -766,7 +766,7 @@ void GOptimizer::registerAdaptionConfig(
  *
  * @param config The adaption configuration for every adapting algorithm; a null pointer clears it
  */
-void GOptimizer::registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfigBase> config) {
+void GOptimizer::registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfig> config) {
     adaption_config_for_all_ = std::move(config);
 }
 
@@ -779,9 +779,9 @@ void GOptimizer::registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfigBase>
  * @param problem_config The problem's own adaption configuration, or null
  * @return The configuration to hand over, or null (the algorithm then derives the default)
  */
-std::shared_ptr<OA::GAdaptionConfigBase> GOptimizer::adaptionConfigFor_(
+std::shared_ptr<OA::GAdaptionConfig> GOptimizer::adaptionConfigFor_(
     GOABase const &alg,
-    std::shared_ptr<OA::GAdaptionConfigBase> const &problem_config
+    std::shared_ptr<OA::GAdaptionConfig> const &problem_config
 ) const {
     if(const auto it = adaption_config_registry_.find(alg.getAlgorithmMnemonic());
        it != adaption_config_registry_.end()) {
@@ -802,7 +802,7 @@ std::shared_ptr<OA::GAdaptionConfigBase> GOptimizer::adaptionConfigFor_(
  *
  * @return The problem's configuration, or null (no content creator, no such hook, no individuals)
  */
-std::shared_ptr<OA::GAdaptionConfigBase> GOptimizer::problemAdaptionConfig_() const {
+std::shared_ptr<OA::GAdaptionConfig> GOptimizer::problemAdaptionConfig_() const {
     auto const factory = std::dynamic_pointer_cast<Genome::GGenomeFactory>(content_creator_ptr_);
     if(not factory or this->empty()) {
         return {};

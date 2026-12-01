@@ -130,15 +130,12 @@ void GMultiCriterionParabolaIndividual::applyConfig(
  * @param c The Config (unused: the adaptor settings are fixed defaults)
  * @return A shared pointer to the populated OA-owned adaption config
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GMultiCriterionParabolaIndividual::buildAdaptionConfig(
     const Genome::GGenome &sample,
     [[maybe_unused]] const Config &c
 ) {
-    auto cfg =
-        OptimizationAlgorithms::makeAdaptionConfig<OptimizationAlgorithms::GAdaptionConfigBase>(
-            sample
-        );
+    auto cfg = OptimizationAlgorithms::makeAdaptionConfig(sample);
     for(std::size_t npar = 0; npar < cfg->doubleGroups().size(); npar++) {
         cfg->groupDouble(npar).gauss(
             DEFAULTSIGMA,

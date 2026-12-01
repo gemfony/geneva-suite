@@ -150,8 +150,8 @@ public:
     Sphere(const Sphere &) = default;
 
     /** @brief The OA-owned Gauss adaption config for this genome's double group(s). */
-    std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
             cfg->groupDouble(i).gauss(0.5, 0.8, 1e-3, 2., 1.);
         }
@@ -263,9 +263,9 @@ public:
 
     /** @brief Optional hook: the OA-owned Gauss adaption config for a genome this individual produces.
      *  Exercised through GIndividualFactory::getAdaptionConfig(). */
-    static std::shared_ptr<OA::GAdaptionConfigBase>
+    static std::shared_ptr<OA::GAdaptionConfig>
     buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+        auto cfg = OA::makeAdaptionConfig(sample);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
             cfg->groupDouble(i).gauss(c.sigma, 0.8, 1e-3, 2., 1.);
         }
@@ -318,7 +318,7 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
     // mirrors the builder's old gaussAdaptor(...) one-to-one.
     Sphere ind;
     ind.setGenome(g);
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(ind);
+    auto cfg = OA::makeAdaptionConfig(ind);
     cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     const GroupSpec<double> &cgrp = cfg->doubleGroups()[0];
     CHECK(cgrp.has_gauss);
@@ -1330,8 +1330,8 @@ public:
     Mixed(const Mixed &) = default;
 
     /** @brief The OA-owned config: a bi-Gauss adaptor on the FP group, flip adaptors on the int + bool groups. */
-    std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).biGauss(0.5, 0.8, 1e-3, 2., 0.5, 0.8, 1e-3, 2., 0.5, 0.8, 0., 2., 1.);
         cfg->groupInt32(0).flip(1.0);
         cfg->groupBool(0).flip(1.0);
@@ -1368,8 +1368,8 @@ public:
     IntGauss(const IntGauss &) = default;
 
     /** @brief The OA-owned config: an integer Gauss adaptor on groups 0..2, a flip adaptor on group 3. */
-    std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupInt32(0).intGauss(0.2, 0.8, 1e-3, 2., 1.);
         cfg->groupInt32(1).intGauss(0.2, 0.8, 1e-3, 2., 1.);
         cfg->groupInt32(2).intGauss(0.2, 0.8, 1e-3, 2., 1.);

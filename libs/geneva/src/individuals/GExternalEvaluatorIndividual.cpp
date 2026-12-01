@@ -694,10 +694,10 @@ Genome::GenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
  * @param c The Config supplying the adaptor parameters (sigmas, ad_prob, bi-gaussian flag, ...)
  * @return A shared pointer to the populated OA-owned adaption configuration
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GExternalEvaluatorIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+    auto cfg = OA::makeAdaptionConfig(sample);
     const auto &groups = cfg->doubleGroups();
     for(std::size_t i = 0; i < groups.size(); i++) {
         if(not groups[i].active) {

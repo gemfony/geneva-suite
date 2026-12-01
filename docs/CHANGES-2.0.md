@@ -118,8 +118,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Migration:* replace `double fitnessCalculation()` with
   `std::vector<double> evaluate()` returning the raw vector.
 - **The genome is pure data; mutation lives on the algorithm.** Adaptors are no longer
-  attached to parameters. Author them on an **OA-owned `GAdaptionConfigBase`** (via
-  `OA::makeAdaptionConfig<...>(genome)` and the fluent API) and distribute it
+  attached to parameters. Author them on an **OA-owned `GAdaptionConfig`** (via
+  `OA::makeAdaptionConfig(genome)` and the fluent API) and distribute it
   (`setAdaptionConfig`, `GOptimizer::addAlgorithm(mnemonic, ..., cfg)`,
   `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)`, or `OA::StandaloneAdapter`); the most specific
   wins, then the problem's own (`GGenomeFactory::getAdaptionConfig()`). An adapting algorithm with
@@ -137,7 +137,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`OA::AdaptionDefaults`) and the rate keys of the library's individuals, the quickstart and the
   examples are automatic, so a program that gives no rate searches as before. Under `ONE_FIFTH` /
   `CSA` a log line counts the given rates the global step width does not use, and a bi-Gauss group,
-  which neither self-adapted nor followed it, is refused. `GAdaptionConfigBase::setStepControl()`,
+  which neither self-adapted nor followed it, is refused. `GAdaptionConfig::setStepControl()`,
   `getStepControl()`, `setLearningRateConstant()` and `getLearningRateConstant()` are gone (the EA
   overwrote them at every start; the mode is the EA's `step_control`), and
   `applyScaledSelfAdaptionRate(c)` takes the constant. *Migration:* a configuration file written
@@ -957,8 +957,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   it (a progress plot names its variables with `setVariableNames()`). With the label the
   remainder of the by-name addressing left: `parPropSpec<T>::index` replaces the
   `(mode, name, index)` tuple `var` (and the `NAMEANDIDTYPE` alias),
-  `GScanParInterface::getVarIndex()` replaces `getVarAddress()`, and `GGenome::getVarVal<T>()`
-  takes the index.
+  `GScanParInterface::getVarIndex()` replaces `getVarAddress()`.
 
 - **The genome-only marker is `using genome_only = void;`** (was
   `using gemfony_flat_individual = void;`). A leaf individual whose state is its genome
@@ -1614,6 +1613,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GOptimizer::setAlgorithmChain({...})`, `getAlgorithmChain()` | one `addAlgorithm(mnemonic)` per entry, in the order of the chain |
   | `GOptimizer::registerFaultInjector(injector)` (a test hook) | `GFaultInjectorRegistry::set(injector)`, `clear()` |
   | `duplicationScheme::DEFAULTDUPLICATIONSCHEME` (key `recombination_method`) | `RANDOMDUPLICATIONSCHEME`, which it meant and which is the default now |
+  | `OA::GAdaptionConfigBase`, `OA::GEAAdaptionConfig` (an empty derived class) | `OA::GAdaptionConfig`, one class |
+  | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning `std::shared_ptr<GAdaptionConfig>` |
+  | `GGenome::getVarVal<T>(idx)` | `parameterValues<T>()[idx]` (read the vector once for several values) |
+  | the `bool` constants `MAXIMIZE`, `MINIMIZE`, `DEFAULTMAXMODE` | `maxMode::MAXIMIZE`, `maxMode::MINIMIZE` (the default) |
 
 ## 8. Checkpointing
 

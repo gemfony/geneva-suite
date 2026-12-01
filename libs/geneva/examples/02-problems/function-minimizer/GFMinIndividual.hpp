@@ -58,7 +58,7 @@ namespace Gem {
 namespace Geneva {
 
 namespace OptimizationAlgorithms {
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace OptimizationAlgorithms
 
 /******************************************************************************/
@@ -216,7 +216,7 @@ public:
     /** @brief Builds the flat genome's structure: one shared constrained-double group of par_dim values */
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief The OA-owned adaption config: the shared double group gets the configured Gauss adaptor */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     /** @brief Per-object post-config hook: the target function and the seed sigma for getAverageSigma() */
     static void applyConfig(GFMinIndividual &ind, const Config &c);

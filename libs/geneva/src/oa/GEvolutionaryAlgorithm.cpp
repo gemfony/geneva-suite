@@ -513,7 +513,7 @@ void GType::initRunState_() {
  *
  * @param cfg The configuration of the run
  */
-void GType::adoptAdaptionRates_(GAdaptionConfigBase &cfg) const {
+void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     const stepControl sc = settings_.step_control;
     if(sc == stepControl::ONE_FIFTH or sc == stepControl::CSA) {
         // One global step width replaces the per-group self-adaption of the floating-point groups

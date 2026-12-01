@@ -415,7 +415,7 @@ int main(int argc, char **argv) {
     // geometry), not baked into the genome layout. Hand it to the population.
     {
         const auto &flat0 = dynamic_cast<const Genome::GGenome &>(*parentIndividuals[0]);
-        auto cfg = OA::makeAdaptionConfig<OA::GEAAdaptionConfig>(flat0);
+        auto cfg = OA::makeAdaptionConfig(flat0);
         cfg->groupDouble(0)
             .gauss(sigma, sigmaSigma, minSigma, maxSigma, adProb, 0., adaptionThreshold);
         pop_ptr->setAdaptionConfig(cfg);

@@ -230,7 +230,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  *   \f]
  *   for the user constant \f$c=\,\f$@c learning_rate_c (default 1). (Schwefel 1981; Beyer & Schwefel 2002.)
  *   A given rate of a group may also be set to these values with
- *   GAdaptionConfigBase::applyScaledSelfAdaptionRate().
+ *   GAdaptionConfig::applyScaledSelfAdaptionRate().
  * - @b ONE_FIFTH — Rechenberg's \f$1/5\f$ success rule on a single global \f$\sigma\f$. With
  *   \f$p_{\mathrm{succ}}\f$ the fraction of the offspring that improved on THEIR OWN PARENT (the textbook
  *   per-offspring success rate, measured before selection reorders the population), and damping
@@ -434,7 +434,7 @@ private:
      *  dimension-scaled rate under SELF_ADAPT_SCALED, the unscaled one otherwise; under ONE_FIFTH
      *  and CSA it logs the given rates the global step width replaces and refuses bi-Gauss groups
      *  @param cfg The configuration of the run */
-    void adoptAdaptionRates_(GAdaptionConfigBase &cfg) const override;
+    void adoptAdaptionRates_(GAdaptionConfig &cfg) const override;
 
     /** @brief Installs the step-size controller onto the OA-owned adaption config at init() (rescales /
      *  suppresses self-adaption per the chosen mode) and seeds the controller's global-sigma state. */

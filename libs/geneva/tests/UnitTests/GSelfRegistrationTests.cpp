@@ -160,7 +160,7 @@ TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint
     for(std::size_t i = 0; i < 4; ++i) {
         alg.push_back(std::make_shared<GSelfRegisteredProblem>());
     }
-    auto config = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(GSelfRegisteredProblem{});
+    auto config = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
     config->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     alg.setAdaptionConfig(config);
     alg.settings().default_population_size = 4;
@@ -268,7 +268,7 @@ TEST_CASE(
     fs::path const cp_dir = fs::temp_directory_path() /
                             ("geneva-selfreg-net-" + std::to_string(std::random_device{}()));
     auto config_of = [] {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(GSelfRegisteredProblem{});
+        auto cfg = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         return cfg;
     };

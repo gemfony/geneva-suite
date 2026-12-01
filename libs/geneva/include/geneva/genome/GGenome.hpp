@@ -1378,25 +1378,6 @@ public:
     }
 
     /***************************************************************************/
-    /**
-     * @brief Retrieves a parameter of a given type at the specified active index.
-     * @tparam val_type The value type to retrieve (double, float, std::int32_t or bool)
-     * @param idx The active index of the parameter in the value channel of its type
-     * @return The parameter value of the requested type at the requested index
-     */
-    template <typename val_type>
-    val_type getVarVal(const std::size_t idx) {
-        static_assert(
-            std::is_same_v<val_type, double> || std::is_same_v<val_type, float> ||
-                std::is_same_v<val_type, std::int32_t> || std::is_same_v<val_type, bool>,
-            "GGenome::getVarVal<>(): unsupported value type (use double, float, std::int32_t or "
-            "bool)"
-        );
-
-        return this->parameterValues<val_type>().at(idx);
-    }
-
-    /***************************************************************************/
     // Algorithm-facing genome operations (declared here so the algorithms reach them through the base;
     // the flat genome implements them over its value channels).
 

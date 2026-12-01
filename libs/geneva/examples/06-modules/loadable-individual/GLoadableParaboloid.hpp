@@ -120,10 +120,10 @@ public:
 
     /** @brief The OA-owned Gauss adaption config for a genome this problem produces. Reached generically
      *  through GGenomeFactory::getAdaptionConfig(), so a generic optimizer program need not know this type. */
-    static std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
         namespace OA = Gem::Geneva::OptimizationAlgorithms;
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+        auto cfg = OA::makeAdaptionConfig(sample);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
             cfg->groupDouble(i).gauss(c.sigma, OA::automatic, 1e-3, 2., 1.);
         }

@@ -154,14 +154,6 @@ constexpr double DEFAULTAMALGAMATIONLIKELIHOOD = 0.;
 /******************************************************************************/
 /******************************************************************************/
 /**
- * The two const variables MAXIMIZE and MINIMIZE determine, whether the library
- * should work in maximization or minimization mode.
- */
-constexpr bool MAXIMIZE = true;
-constexpr bool MINIMIZE = false;
-
-/******************************************************************************/
-/**
  * Whether reasons for the termination of an optimization run should be emitted
  */
 constexpr bool DEFAULTEMITTERMINATIONREASON = true;
@@ -266,12 +258,6 @@ constexpr double DEFAULTLATERETURNCAPFACTOR = 2.0;
  * value is set to 0 (i.e. it is disabled).
  */
 constexpr std::uint32_t DEFAULTMAXPARSCANSTALLIT = 0;
-
-/******************************************************************************/
-/**
- * The default maximization mode
- */
-constexpr bool DEFAULTMAXMODE = false; // means: "minimization"
 
 /******************************************************************************/
 /**

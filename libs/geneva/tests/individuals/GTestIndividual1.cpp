@@ -81,10 +81,10 @@ GTestIndividual1::GTestIndividual1() {
  * @return A shared pointer to a freshly built adaption config whose double group carries the Gauss adaptor
  *         settings (sigma 0.025, sigma_sigma 0.1, min_sigma 1e-3, max_sigma 1.0, ad_prob 1.0)
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GTestIndividual1::getAdaptionConfig() const {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    auto cfg = OA::makeAdaptionConfig(*this);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         cfg->groupDouble(i).gauss(0.025, 0.1, 1e-3, 1., 1.);
     }

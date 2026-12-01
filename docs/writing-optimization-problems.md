@@ -3,7 +3,7 @@
 Geneva separates **what** is optimized (the problem's genome — a flat list of parameters with a
 fixed structure) from **how** it is mutated (the adaptors — owned by the optimization algorithm, not
 the genome). This guide covers the current API after the "config-strip": the genome builder is
-**structure-only**, and adaptors live on an **OA-owned `GAdaptionConfigBase`**.
+**structure-only**, and adaptors live on an **OA-owned `GAdaptionConfig`**.
 
 Canonical examples: `quickstart/` (minimal), `examples/01-getting-started/parameter-usage`
 (parameter patterns), `examples/02-problems/neural-network` (an architecture-decoded flat genome).
@@ -103,16 +103,16 @@ deal with the internal coordinate directly; the model only changes how you think
   parameter never requires re-tuning its σ. Rates and probabilities (`sigma_sigma`, `ad_prob`, ACO `xi`)
   are dimensionless and unaffected.
 
-## 3. Author adaptors on the OA-owned `GAdaptionConfigBase`
+## 3. Author adaptors on the OA-owned `GAdaptionConfig`
 
-Adaptors are configured **per optimization algorithm**, on a `GAdaptionConfigBase` built from the
+Adaptors are configured **per optimization algorithm**, on a `GAdaptionConfig` built from the
 genome's structure. Use the fluent API to attach a kernel to a group (by index or label):
 
 ```cpp
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 MyProblem proto;                                                   // a prototype to read the structure
-auto cfg = OA::makeAdaptionConfig<OA::GEAAdaptionConfig>(proto);   // or GAdaptionConfigBase
+auto cfg = OA::makeAdaptionConfig(proto);
 cfg->groupDouble(0).gauss(0.5, OA::automatic, 1e-3, 2., 1.);       // sigma, sigma_sigma, min, max, ad_prob
 cfg->groupInt32(0).intGauss(0.5, OA::automatic, 1e-3, 2., 1.);    // integer Gaussian
 cfg->groupBool(0).flip(1.);                                        // bit-flip
@@ -125,7 +125,7 @@ uses as written, or left to the algorithm with `OA::automatic` (`"auto"` in a co
 the EA's default step control `SELF_ADAPT_SCALED` then chooses the dimension-scaled rate, every other
 case 0.2, and the start of a run states the value chosen.
 
-`makeAdaptionConfig<config_type>(genome)` returns a `shared_ptr<config_type>` sized to the genome's groups.
+`makeAdaptionConfig(genome)` returns a `shared_ptr<GAdaptionConfig>` sized to the genome's groups.
 The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
 every active group an adaptor: a group left without one is refused at the start, naming the group and
 both ways out -- an adaptor, or `.adaptionMode(adaptionMode::NEVER)` for a group meant to stay fixed.
@@ -224,7 +224,7 @@ of `GIndividualFactory.hpp` and the `GFunctionIndividual` / `GLineFitIndividual`
   whose optional `check()` refuses values that do not fit,
 - `static GenomeData buildGenome(const Config&)` — builds the structure-only genome,
 - optionally `static void applyConfig(derived_type&, const Config&)` and
-  `static std::shared_ptr<...GAdaptionConfigBase> buildAdaptionConfig(const GGenome&, const Config&)`.
+  `static std::shared_ptr<...GAdaptionConfig> buildAdaptionConfig(const GGenome&, const Config&)`.
 
 **External data is no obstacle.** A loaded `.so` runs in the host process with full, unsandboxed
 runtime access: name the resource (data file, URL, database, helper program) in `Config`, and open it

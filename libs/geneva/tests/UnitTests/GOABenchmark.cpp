@@ -155,8 +155,8 @@ public:
     BenchIndividual(const BenchIndividual &) = default;
 
     /** @brief A Gauss adaption config (only the EA and classic SA consume one; the others own their update). */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         return cfg;
     }

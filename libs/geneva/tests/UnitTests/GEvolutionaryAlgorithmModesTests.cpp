@@ -114,9 +114,9 @@ public:
     /** @brief A Gauss config, by default with the CLASSIC fixed sigma_sigma=0.8 (what the stock EA
      *  uses); OA::automatic leaves the rate to the step control
      *  @param sigma_sigma The rate @return The config */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase>
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig>
     buildAdaptionConfig(OA::GNumberOrAuto sigma_sigma = 0.8) const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+        auto cfg = OA::makeAdaptionConfig(*this);
         // sigma, sigma_sigma, min_sigma, max_sigma, ad_prob. The shared step per dimension is
         // range * N(0, sigma) with range = 10 (the [-5,5) span), so a modest sigma keeps the per-dim
         // step sane at high n. sigma_sigma = 0.8 is the classic Geneva default (too hot at large n).
@@ -333,7 +333,7 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     p->settings().emit_termination_reason = false;
     TwoBandGenome const src;
     p->push_back(src.clone());
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+    auto cfg = OA::makeAdaptionConfig(src);
     cfg->forLabel("loc").gauss(0.02, 0.8, 0.001, 0.1, 1.);
     cfg->forLabel("main").gauss(0.2, 0.8, 0.05, 0.5, 1.);
     p->setAdaptionConfig(cfg);
@@ -363,7 +363,7 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
     for(auto const *mnemonic : {"ea", "sa"}) {
         INFO("algorithm " << mnemonic);
         HighDimSphere<2> const src;
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+        auto cfg = OA::makeAdaptionConfig(src);
         cfg->groupDouble(0).gauss(0.1, 0.8, 1e-3, 2., 0.); // an adaption probability of 0
         cfg->setMaxUnsuccessfulAdaptions(3);
         std::shared_ptr<OA::GParChild> p;
@@ -724,7 +724,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
         p->settings().sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+        auto cfg = OA::makeAdaptionConfig(src);
         cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // a large step that does not adapt
         p->setAdaptionConfig(cfg);
         p->optimize();
@@ -763,7 +763,7 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
         p->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+        auto cfg = OA::makeAdaptionConfig(src);
         cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // a large step: few children win
         p->setAdaptionConfig(cfg);
         p->optimize();
@@ -925,12 +925,12 @@ protected:
 
 /** @brief The configuration of RateGroups: Gauss adaptors with the given rates (a, b, c, the group
  *  of four), an integer Gauss adaptor with the rate of the int32 */
-std::shared_ptr<OA::GAdaptionConfigBase> rateConfig(
+std::shared_ptr<OA::GAdaptionConfig> rateConfig(
     const RateGroups &src,
     std::array<OA::GNumberOrAuto, 4> const &fp,
     OA::GNumberOrAuto const &integer
 ) {
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+    auto cfg = OA::makeAdaptionConfig(src);
     for(std::size_t i = 0; i < 4; ++i) {
         cfg->groupDouble(i).gauss(0.1, fp[i], 1e-3, 1., 1.);
     }
@@ -940,8 +940,7 @@ std::shared_ptr<OA::GAdaptionConfigBase> rateConfig(
 
 /** @brief Runs one iteration of @p p on RateGroups with @p cfg and returns the rates the run used:
  *  the four double groups, then the int32 group */
-std::array<double, 5>
-usedRates(OA::GParChild &p, const std::shared_ptr<OA::GAdaptionConfigBase> &cfg) {
+std::array<double, 5> usedRates(OA::GParChild &p, const std::shared_ptr<OA::GAdaptionConfig> &cfg) {
     p.settings().default_population_size = 4;
     p.settings().n_parents = 1;
     p.settings().max_iteration = 1;
@@ -1085,7 +1084,7 @@ private:
 /** @brief The lines containing @p text that one iteration of @p p on RateGroups with @p cfg logs */
 std::vector<std::string> loggedLines(
     OA::GParChild &p,
-    const std::shared_ptr<OA::GAdaptionConfigBase> &cfg,
+    const std::shared_ptr<OA::GAdaptionConfig> &cfg,
     std::string const &text
 ) {
     auto const log = std::make_shared<KeptLines>(text);

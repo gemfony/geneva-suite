@@ -141,8 +141,8 @@ inline Line readReferenceLine(const std::string &file_name) {
  * @param sample An individual of the measurement
  * @return A Gauss adaptor for every double group of the genome
  */
-inline std::shared_ptr<OA::GAdaptionConfigBase> ballastAdaption(const Genome::GGenome &sample) {
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+inline std::shared_ptr<OA::GAdaptionConfig> ballastAdaption(const Genome::GGenome &sample) {
+    auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         cfg->groupDouble(i).gauss(0.025, OA::automatic, 0., 1., 1.);
     }

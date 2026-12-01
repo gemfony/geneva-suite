@@ -80,7 +80,7 @@ GLineFitIndividual::GLineFitIndividual(const std::vector<std::tuple<double, doub
  * @return A shared pointer to a freshly built adaption config whose double groups each carry the Gauss
  *         adaptor settings (sigma 0.025, sigma_sigma automatic, min_sigma 0.0001, max_sigma 0.4, ad_prob 1.0)
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GLineFitIndividual::getAdaptionConfig() const {
     // Single-sourced with the factory hook (Inv 14): both build the identical line-fit Gauss config.
     return buildAdaptionConfig(*this, Config{});
@@ -113,15 +113,11 @@ Genome::GenomeData GLineFitIndividual::buildGenome([[maybe_unused]] const Config
  * @return A shared pointer to a freshly built adaption config whose double groups each carry the Gauss
  *         adaptor settings (sigma 0.025, sigma_sigma automatic, min_sigma 0.0001, max_sigma 0.4, ad_prob 1.0)
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
-GLineFitIndividual::buildAdaptionConfig(
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> GLineFitIndividual::buildAdaptionConfig(
     const Genome::GGenome &sample,
     [[maybe_unused]] const Config &c
 ) {
-    auto cfg =
-        OptimizationAlgorithms::makeAdaptionConfig<OptimizationAlgorithms::GAdaptionConfigBase>(
-            sample
-        );
+    auto cfg = OptimizationAlgorithms::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         // sigma, sigma_sigma (chosen by the algorithm), min_sigma, max_sigma, ad_prob
         cfg->groupDouble(i).gauss(0.025, OptimizationAlgorithms::automatic, 0.0001, 0.4, 1.);

@@ -1005,8 +1005,9 @@ private:
         // Read the profiled values; with the boundary filter on, an individual outside any
         // observed window is not recorded at all.
         Gem::Common::Record::GRow row = stream_.row(goa);
+        const auto values = ind.GGenome::template parameterValues<fp_type>(); // once per individual
         for(auto const &spec : fp_prof_var_vec_) {
-            const auto v = ind.GGenome::template getVarVal<fp_type>(spec.index);
+            const auto v = values.at(spec.index);
             if(observe_boundaries_ && (v < spec.lowerBoundary || v > spec.upperBoundary)) {
                 return;
             }
@@ -1651,7 +1652,7 @@ private:
         auto const best = goa.Interface::GOptimizerIT<
             OA::GOptimizationAlgorithmBase>::getBestGlobalIndividual<Genome::GGenome>();
         const double best_fitness = best->raw_fitness(0);
-        std::shared_ptr<const OA::GAdaptionConfigBase> const cfg_ptr = goa.getAdaptionConfig();
+        std::shared_ptr<const OA::GAdaptionConfig> const cfg_ptr = goa.getAdaptionConfig();
         if(property_ != "sigma" || not cfg_ptr) {
             return;
         }

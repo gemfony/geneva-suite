@@ -144,8 +144,8 @@ public:
     SphereOA(const SphereOA &) = default;
 
     /** @brief The OA-owned Gauss adaption config for this genome's single double group. */
-    std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         return cfg;
     }
@@ -238,8 +238,8 @@ public:
     BiGaussSphereOA(const BiGaussSphereOA &) = default;
 
     /** @brief The OA-owned bi-gaussian adaption config for this genome's single double group. */
-    std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         // sigma1, sigmaSigma1, minSigma1, maxSigma1, sigma2, sigmaSigma2, minSigma2, maxSigma2,
         // delta, sigmaDelta, minDelta, maxDelta, adProb
         cfg->groupDouble(0).biGauss(0.5, 0.8, 1e-3, 2., 0.5, 0.8, 1e-3, 2., 0.5, 0.8, 0., 2., 1.);
@@ -280,8 +280,8 @@ public:
     IntSphereOA(const IntSphereOA &) = default;
 
     /** @brief The OA-owned flip adaption config for this genome's single int32 group. */
-    std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupInt32(0).flip(1.0);
         return cfg;
     }
@@ -319,8 +319,8 @@ public:
     OneMaxOA(const OneMaxOA &) = default;
 
     /** @brief The OA-owned flip adaption config for this genome's single bool group. */
-    std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupBool(0).flip(0.25);
         return cfg;
     }
@@ -1663,8 +1663,8 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> makeCommaEA() {
 }
 
 /** @brief An adaption config for SphereOA with a large step that does not adapt */
-std::shared_ptr<OA::GAdaptionConfigBase> largeFixedStep(SphereOA const &src) {
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+std::shared_ptr<OA::GAdaptionConfig> largeFixedStep(SphereOA const &src) {
+    auto cfg = OA::makeAdaptionConfig(src);
     cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.);
     return cfg;
 }
@@ -2262,7 +2262,7 @@ TEST_CASE("EA adopts an externally-provided adaption config", "[flat][oa]") {
 
     auto ind = SphereOA().clone();
     auto &flat = dynamic_cast<Genome::GGenome &>(*ind);
-    auto cfg = std::make_shared<OA::GEAAdaptionConfig>(flat);
+    auto cfg = std::make_shared<OA::GAdaptionConfig>(flat);
     cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.); // author the Gauss settings explicitly
 
     pop->push_back(std::move(ind));
@@ -2294,7 +2294,7 @@ TEST_CASE("EA rejects an adaption config built for a different genome", "[flat][
         std::vector<std::tuple<double, double>>{{0., 0.}, {1., 1.}}
     );
     auto &oflat = dynamic_cast<Genome::GGenome &>(other);
-    auto cfg = std::make_shared<OA::GEAAdaptionConfig>(oflat);
+    auto cfg = std::make_shared<OA::GAdaptionConfig>(oflat);
 
     pop->setAdaptionConfig(cfg);
     CHECK_THROWS(pop->optimize()); // checkConsistency rejects the mismatched config at init()
@@ -2347,7 +2347,7 @@ TEST_CASE(
     pop->settings().report_iteration = 100000;
     SphereOA const src;
     pop->push_back(src.clone());
-    pop->setAdaptionConfig(OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src)); // no adaptor
+    pop->setAdaptionConfig(OA::makeAdaptionConfig(src)); // no adaptor
 
     try {
         pop->optimize();
@@ -2362,7 +2362,7 @@ TEST_CASE(
     }
 
     // The second way out: the group is marked as fixed on the configuration
-    auto fixed = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+    auto fixed = OA::makeAdaptionConfig(src);
     fixed->groupDouble(0).adaptionMode(Gem::Geneva::adaptionMode::NEVER);
     CHECK_NOTHROW(fixed->checkActiveGroupsHaveAdaptors("ea"));
 }
@@ -3411,8 +3411,8 @@ public:
     HighDimSphere(const HighDimSphere &) = default;
 
     /** @brief Gauss adaption config for the stock EA (sepcma needs none -- it owns its own distribution). */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         return cfg;
     }
@@ -3459,8 +3459,8 @@ public:
     BiObjective(const BiObjective &) = default;
 
     /** @brief A Gauss adaption config for the EA (sep-CMA needs none). */
-    std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         return cfg;
     }
@@ -3928,8 +3928,8 @@ TEST_CASE("isBetter under a maxMode follows the direction and orders NaN last", 
 
 namespace {
 /** @brief A Gauss configuration for SphereOA whose start sigma tells where it came from */
-std::shared_ptr<OA::GAdaptionConfigBase> sphereConfigWithSigma(double sigma) {
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(SphereOA());
+std::shared_ptr<OA::GAdaptionConfig> sphereConfigWithSigma(double sigma) {
+    auto cfg = OA::makeAdaptionConfig(SphereOA());
     cfg->groupDouble(0).gauss(sigma, 0.8, 1e-3, 2., 1.);
     return cfg;
 }
@@ -3972,7 +3972,7 @@ public:
       , sigma_(sigma) { /* nothing */
     }
 
-    std::shared_ptr<OA::GAdaptionConfigBase>
+    std::shared_ptr<OA::GAdaptionConfig>
     getAdaptionConfig([[maybe_unused]] const Genome::GGenome &sample) const override {
         return sigma_ > 0. ? sphereConfigWithSigma(sigma_) : nullptr;
     }

@@ -71,7 +71,7 @@
 namespace Gem::Geneva {
 
 namespace OptimizationAlgorithms {
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace OptimizationAlgorithms
 
 constexpr std::size_t GII_DEF_NTRIANGLES = static_cast<std::size_t>(300);
@@ -402,7 +402,7 @@ public:
     static void applyConfig(GImageIndividual &ind, const Config &c);
     /** @brief The OA-owned main/location Gauss adaption config, authored from the labelled genome layout.
      *  Authored from the Config -- no adaptor data resides on the individual. */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
 
     /** @brief Retrieves the number of triangles */

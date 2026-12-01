@@ -114,7 +114,7 @@ int main(int argc, char **argv) {
              // still mutates + re-evaluates it every generation -- that mutate/evaluate cycle IS the workload being
              // measured. So author a real Gauss adaptor on its OA-owned config and register it for the EA.
              {
-                 auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*firstInd);
+                 auto cfg = OA::makeAdaptionConfig(*firstInd);
                  for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
                      cfg->groupDouble(i).gauss(0.025, OA::automatic, 0., 1., 1.);
                  }

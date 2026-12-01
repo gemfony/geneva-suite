@@ -78,7 +78,7 @@ using Gem::Common::GNumberOrAuto;
 /**
  * Written in place of a self-adaption rate (sigma_sigma, sigma_sigma1, sigma_sigma2, sigma_delta) of
  * gauss(), biGauss() or intGauss(): the adapting algorithm chooses the rate when it adopts the
- * configuration (GAdaptionConfigBase::resolveAutomaticRates()). A configuration file writes it
+ * configuration (GAdaptionConfig::resolveAutomaticRates()). A configuration file writes it
  * "auto".
  */
 using Gem::Common::automatic;
@@ -89,7 +89,7 @@ using Gem::Common::automatic;
  * (GEvolutionaryAlgorithmSettings::step_control), applied to the per-group Gauss adaptors of the
  * configuration it adopts. A self-adaption rate (sigma_sigma) given as a number is used as written by
  * the two self-adaptive modes; one left automatic (OA::automatic, "auto" in a file) is chosen by the
- * mode (GAdaptionConfigBase::resolveAutomaticRates()).
+ * mode (GAdaptionConfig::resolveAutomaticRates()).
  *
  * - SELF_ADAPT        : classic mutative self-adaptive isotropic Gaussian (σSA). Each group's sigma
  *                       self-adapts log-normally with its rate; an automatic rate is 0.2
@@ -731,19 +731,19 @@ struct AdaptionRateCounts {
  * so it can only describe groups that actually exist. Concretely it holds one GroupSpec vector per
  * channel plus the interned label table.
  *
- * The base owns the OA-agnostic machinery: existence-validated authoring, a structural signature +
+ * It owns the OA-agnostic machinery: existence-validated authoring, a structural signature +
  * checkConsistency(genome) cross-check (so a genome and a config can be verified as belonging
- * together), label resolution, and the install-state-into-aux hook. A per-OA subclass (e.g.
- * GEAAdaptionConfig) may add algorithm-specific configuration on top.
+ * together), label resolution, and the install-state-into-aux hook. Every adapting algorithm uses
+ * this one class.
  */
-class GAdaptionConfigBase {
+class GAdaptionConfig {
 public:
     /**
      * @brief Builds a config describing exactly the groups of the passed genome.
      *
      * @param genome The genome whose (structure-only) layout is snapshotted into this config
      */
-    explicit GAdaptionConfigBase(const GGenome &genome) {
+    explicit GAdaptionConfig(const GGenome &genome) {
         initFrom(*genome.getLayout());
     }
     /**
@@ -751,20 +751,20 @@ public:
      *
      * @param layout The genome layout whose group structure is snapshotted into this config
      */
-    explicit GAdaptionConfigBase(const GGenomeLayout &layout) {
+    explicit GAdaptionConfig(const GGenomeLayout &layout) {
         initFrom(layout);
     }
 
     /** @brief The copy constructor. */
-    GAdaptionConfigBase(const GAdaptionConfigBase &) = default;
+    GAdaptionConfig(const GAdaptionConfig &) = default;
     /** @brief The move constructor. */
-    GAdaptionConfigBase(GAdaptionConfigBase &&) = default;
+    GAdaptionConfig(GAdaptionConfig &&) = default;
     /** @brief The copy assignment operator. */
-    GAdaptionConfigBase &operator=(const GAdaptionConfigBase &) = default;
+    GAdaptionConfig &operator=(const GAdaptionConfig &) = default;
     /** @brief The move assignment operator. */
-    GAdaptionConfigBase &operator=(GAdaptionConfigBase &&) = default;
+    GAdaptionConfig &operator=(GAdaptionConfig &&) = default;
     /** @brief The virtual destructor. */
-    virtual ~GAdaptionConfigBase() = default;
+    virtual ~GAdaptionConfig() = default;
 
     /***************************************************************************/
     // Authoring -- per channel + index (throws on an out-of-range index).
@@ -1221,7 +1221,7 @@ private:
         if(index >= groups.size()) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
-                << "In GAdaptionConfigBase::group" << channel << "(): Error!" << '\n'
+                << "In GAdaptionConfig::group" << channel << "(): Error!" << '\n'
                 << "Group index " << index << " is out of range (" << groups.size() << " groups)."
                 << '\n'
             );
@@ -1455,13 +1455,6 @@ private:
         DEFMAXUNSUCCESSFULADAPTIONS; ///< Max consecutive unsuccessful adaptions per adaption (0 disables)
     std::size_t max_retries_until_valid_ = Gem::Geneva::
         DEFMAXRETRIESUNTILVALID; ///< Max adaption retries until a valid solution is found (0 disables)
-};
-
-/******************************************************************************/
-/** @brief The evolutionary-algorithm adaption configuration. */
-class GEAAdaptionConfig : public GAdaptionConfigBase {
-public:
-    using GAdaptionConfigBase::GAdaptionConfigBase;
 };
 
 /******************************************************************************/

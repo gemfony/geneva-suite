@@ -362,10 +362,10 @@ Genome::GenomeData GFunctionIndividual::buildGenome(const Config &c) {
  * @return A shared pointer to the populated OA-owned adaption configuration
  */
 //! [adaptors-build-config]
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GFunctionIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+    auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         if(c.use_bi_gaussian) {
             cfg->groupDouble(i).biGauss(

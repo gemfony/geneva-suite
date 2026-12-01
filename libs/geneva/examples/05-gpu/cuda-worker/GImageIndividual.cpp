@@ -321,10 +321,10 @@ void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
 	 */
 // clang-format off
 //! [adaptors-by-label]
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GImageIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+    auto cfg = OA::makeAdaptionConfig(sample);
     cfg->forLabel("loc").gauss(
         c.loc_sigma,
         c.loc_sigma_sigma,

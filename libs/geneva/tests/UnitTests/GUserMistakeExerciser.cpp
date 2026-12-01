@@ -122,7 +122,7 @@ using Gem::Tests::UserMistakes::GMistakenProblem;
 int solve(geneva::GOptimizer &go) {
     auto const problem = std::make_shared<GMistakenProblem>();
     if(g_mistake == "wrong_group") {
-        auto config = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*problem);
+        auto config = OA::makeAdaptionConfig(*problem);
         config->groupDouble(1).gauss(0.5, 0.8, 1e-3, 2., 1.);
         go.registerAdaptionConfig("ea", config);
     }

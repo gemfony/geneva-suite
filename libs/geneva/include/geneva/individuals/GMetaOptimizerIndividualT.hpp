@@ -447,8 +447,8 @@ public:
      *
      * @return A shared pointer to the populated OA-owned adaption config
      */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->forLabel(OA::ea_tunable::n_parents).flip(1.);
         cfg->forLabel(OA::ea_tunable::n_children).intGauss(0.025, 0.2, 0.001, 0.5, 1.);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
@@ -618,7 +618,7 @@ protected:
         std::uint32_t pop_size,
         std::uint32_t n_parents,
         std::uint32_t n_children,
-        const std::shared_ptr<OA::GAdaptionConfigBase> &sub_adaption_config,
+        const std::shared_ptr<OA::GAdaptionConfig> &sub_adaption_config,
         double amalgamation_likelihood,
         SubRunMeasurements &measurements
     ) {
@@ -662,7 +662,7 @@ protected:
         OA::GEvolutionaryAlgorithm &ea,
         std::uint32_t pop_size,
         std::uint32_t n_parents,
-        const std::shared_ptr<OA::GAdaptionConfigBase> &sub_adaption_config,
+        const std::shared_ptr<OA::GAdaptionConfig> &sub_adaption_config,
         double amalgamation_likelihood
     ) {
         //! [meta.populatesubea]
@@ -780,9 +780,8 @@ protected:
 
         double const adapt_ad_prob = v.at(Knob::adapt_ad_prob);
 
-        auto sub_adaption_config = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(
-            dynamic_cast<const Genome::GGenome &>(*ind_factory_->get())
-        );
+        auto sub_adaption_config =
+            OA::makeAdaptionConfig(dynamic_cast<const Genome::GGenome &>(*ind_factory_->get()));
         for(std::size_t i = 0; i < sub_adaption_config->doubleGroups().size(); i++) {
             sub_adaption_config->groupDouble(i).gauss(
                 start_sigma,

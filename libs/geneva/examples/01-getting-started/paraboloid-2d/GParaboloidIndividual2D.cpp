@@ -74,12 +74,9 @@ GParaboloidIndividual2D::GParaboloidIndividual2D()
  * @param sample A sample flat genome whose group structure the config mirrors
  * @return A shared pointer to the populated OA-owned adaption config
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GParaboloidIndividual2D::buildAdaptionConfig(const Genome::GGenome &sample) {
-    auto cfg =
-        OptimizationAlgorithms::makeAdaptionConfig<OptimizationAlgorithms::GAdaptionConfigBase>(
-            sample
-        );
+    auto cfg = OptimizationAlgorithms::makeAdaptionConfig(sample);
     for(std::size_t npar = 0; npar < 2; npar++) {
         cfg->groupDouble(npar).gauss(
             DEFAULTSIGMA,
@@ -119,7 +116,7 @@ Genome::GenomeData GParaboloidIndividual2D::buildGenome(const Config &c) {
  * @param c The configuration (unused; the Gauss settings are the individual's fixed defaults)
  * @return A shared pointer to the populated OA-owned adaption config
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GParaboloidIndividual2D::buildAdaptionConfig(
     const Genome::GGenome &sample,
     [[maybe_unused]] const Config &c

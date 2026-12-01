@@ -366,7 +366,7 @@ TEST_CASE("the EA forbids a substitute for its parents only", "[faultinj][oa]") 
     pop->settings().emit_termination_reason = false;
     FISphere const src;
     pop->push_back(src.clone());
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+    auto cfg = OA::makeAdaptionConfig(src);
     cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     pop->setAdaptionConfig(cfg);
     CHECK_NOTHROW(pop->optimize());

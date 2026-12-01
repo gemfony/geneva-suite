@@ -92,7 +92,7 @@ using Gem::Common::operator>>;
 // to the algorithm base do not force the monitor hierarchy to recompile.
 
 // Forward declaration
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 
 /******************************************************************************/
 /**
@@ -521,7 +521,7 @@ public:
      * The argument is the OA-owned adaption configuration to adopt for this run.
      */
     // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink, the overrides keep the pointer
-    virtual void setAdaptionConfig(std::shared_ptr<GAdaptionConfigBase> /* config */) { /* no-op */
+    virtual void setAdaptionConfig(std::shared_ptr<GAdaptionConfig> /* config */) { /* no-op */
     }
 
     /**
@@ -543,7 +543,7 @@ public:
      *
      * @return The OA-owned adaption configuration in effect for this run, or null if there is none
      */
-    virtual std::shared_ptr<const GAdaptionConfigBase> getAdaptionConfig() const {
+    virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const {
         return {};
     }
 
