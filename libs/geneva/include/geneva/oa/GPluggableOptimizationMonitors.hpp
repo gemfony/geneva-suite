@@ -283,13 +283,13 @@ public:
     /**
      * @brief Allows to register a new pluggable monitor
      */
-    void registerPluggableOM(const std::shared_ptr<OA::GBasePluggableOM> &om_ptr);
+    void registerMonitor(const std::shared_ptr<OA::GBasePluggableOM> &om_ptr);
     /**
      * @brief Checks if pluggable monitors are registered in the collective monitor
      */
-    [[nodiscard]] bool hasOptimizationMonitors() const;
+    [[nodiscard]] bool hasMonitors() const;
     /** @brief Allows to clear all registered monitors */
-    void resetPluggbleOM();
+    void resetMonitors();
     //! [monitors:collective]
 
 protected:

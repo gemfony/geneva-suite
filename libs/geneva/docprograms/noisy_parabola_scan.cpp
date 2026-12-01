@@ -349,7 +349,7 @@ int main() {
         pop->push_back(makeIndividual(problem));
     }
     pop->setAdaptionConfig(Individuals::GFunctionIndividual::buildAdaptionConfig(*parent, problem));
-    pop->registerPluggableOM(monitor);
+    pop->registerMonitor(monitor);
 
     // One consumer per process (Invariant 5); a single thread is plenty for 720 evaluations.
     Gem::Courtier::buildConsumer<Genome::GGenome>(

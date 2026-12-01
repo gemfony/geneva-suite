@@ -115,7 +115,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
         // Request printing of png files (upon processing of the .C file with ROOT)
         progplot_ptr->setAddPrintCommand(true);
 
-        go.registerPluggableOM(progplot_ptr);
+        go.registerMonitor(progplot_ptr);
     }
     //! [monitors:register-plotter]
 
@@ -131,7 +131,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
             allSolutionLogger_ptr->setPrintInitial();
         }
 
-        go.registerPluggableOM(allSolutionLogger_ptr);
+        go.registerMonitor(allSolutionLogger_ptr);
     }
 
     if(monitorNAdaptions) {
@@ -142,7 +142,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
             true
         ); // Create a PNG file if Root-file is executed
 
-        go.registerPluggableOM(nAdaptionsLogger_ptr);
+        go.registerMonitor(nAdaptionsLogger_ptr);
     }
 
     if(logSigma) {
@@ -153,7 +153,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
         sigmaLogger_ptr->setMonitorBestOnly(false); // Output information for all individuals
         sigmaLogger_ptr->setAddPrintCommand(true);  // Create a PNG file if Root-file is executed
 
-        go.registerPluggableOM(sigmaLogger_ptr);
+        go.registerMonitor(sigmaLogger_ptr);
     }
 
     if(monitorTimings) {
@@ -162,7 +162,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
             100  // nBins in y-direction
         );
         processingTimesLogger_ptr->setStreamName(*monitorTimings);
-        go.registerPluggableOM(processingTimesLogger_ptr);
+        go.registerMonitor(processingTimesLogger_ptr);
     }
 
     //---------------------------------------------------------------------------

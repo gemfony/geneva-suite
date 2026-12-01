@@ -152,7 +152,7 @@ public:
 	  *
 	  * @param pluggable_om The pluggable optimization monitor to register; must be non-empty
 	  */
-    void registerPluggableOM(const std::shared_ptr<GBasePluggableOM> &pluggable_om) {
+    void registerMonitor(const std::shared_ptr<GBasePluggableOM> &pluggable_om) {
         if(pluggable_om) {
             pluggable_om_ = pluggable_om;
         }
@@ -168,7 +168,7 @@ public:
     /**
 	  * Allows to reset the local pluggable optimization monitor
 	  */
-    void resetPluggableOM() {
+    void resetMonitors() {
         pluggable_om_.reset();
     }
 
@@ -245,7 +245,7 @@ protected:
         // Check if any pluggable optimization monitor was registered. If so,
         // load it into the optimization algorithm
         if(pluggable_om_) {
-            p_alg->registerPluggableOM(pluggable_om_);
+            p_alg->registerMonitor(pluggable_om_);
         }
 
         // Return the filled object to the audience

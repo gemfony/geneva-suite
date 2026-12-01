@@ -689,7 +689,7 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
     p->settings().report_iteration = 1;
     p->settings().emit_termination_reason = false;
     p->settings().sorting_mode = Gem::Geneva::sortingMode::MUNU1PRETAIN_SINGLEEVAL;
-    p->registerPluggableOM(std::make_shared<GBestOfIterationMonitor>());
+    p->registerMonitor(std::make_shared<GBestOfIterationMonitor>());
     HighDimSphere<5> const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());

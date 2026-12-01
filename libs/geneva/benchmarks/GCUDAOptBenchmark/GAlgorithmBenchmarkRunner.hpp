@@ -90,7 +90,7 @@ struct BenchmarkConfig {
 /**
  * @brief Minimal pluggable monitor that captures termination reason and result.
  *
- * Registered per optimization run via algorithm->registerPluggableOM().
+ * Registered per optimization run via algorithm->registerMonitor().
  * At INFOEND, extracts the algorithm's final state into public members.
  */
 class GBenchmarkTerminationMonitor final : public OA::GBasePluggableOM {

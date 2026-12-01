@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
                      useRawFitness
                  ); // Use untransformed evaluation values for logging
 
-                 go.registerPluggableOM(progplot_ptr);
+                 go.registerMonitor(progplot_ptr);
              }
 
              //---------------------------------------------------------------------------

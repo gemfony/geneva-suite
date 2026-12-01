@@ -275,7 +275,7 @@ void GCollectiveMonitor::informationFunction_(
  *
  * @param om_ptr A shared pointer to the pluggable monitor to be added; must not be empty (an empty pointer triggers an exception)
  */
-void GCollectiveMonitor::registerPluggableOM(const std::shared_ptr<OA::GBasePluggableOM> &om_ptr) {
+void GCollectiveMonitor::registerMonitor(const std::shared_ptr<OA::GBasePluggableOM> &om_ptr) {
     if(om_ptr) {
         pluggable_monitors_.push_back(om_ptr);
     }
@@ -293,7 +293,7 @@ void GCollectiveMonitor::registerPluggableOM(const std::shared_ptr<OA::GBasePlug
  *
  * @return true if at least one pluggable monitor is registered, false otherwise
  */
-bool GCollectiveMonitor::hasOptimizationMonitors() const {
+bool GCollectiveMonitor::hasMonitors() const {
     return not pluggable_monitors_.empty();
 }
 
@@ -301,7 +301,7 @@ bool GCollectiveMonitor::hasOptimizationMonitors() const {
 /**
  * @brief Allows to clear all registered monitors
  */
-void GCollectiveMonitor::resetPluggbleOM() {
+void GCollectiveMonitor::resetMonitors() {
     pluggable_monitors_.clear();
 }
 

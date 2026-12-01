@@ -368,7 +368,7 @@ int main(int argc, char **argv) {
 
              // ---- register the image-emitting pluggable optimization monitor --------------------------
              if(logImages) {
-                 go.registerPluggableOM(std::make_shared<GImagePOM>("./results/", emitBestOnly));
+                 go.registerMonitor(std::make_shared<GImagePOM>("./results/", emitBestOnly));
              }
 
              // The evolutionary algorithm (ea) takes the main + location Gauss adaptors the loaded factory

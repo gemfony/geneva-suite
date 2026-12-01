@@ -82,7 +82,7 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
         this->claimContentCreator_(individual, individualSource::LOADED);
     }
     if(description.recordBestFitness()) {
-        this->registerPluggableOM(std::make_shared<GFitnessMonitor>());
+        this->registerMonitor(std::make_shared<GFitnessMonitor>());
     }
 }
 
@@ -148,7 +148,7 @@ void GOptimizer::refuseIndividualsIn_(GOABase const &alg) {
  *
  * @param pluggable_om A smart pointer to the pluggable optimization monitor to register (must not be empty)
  */
-void GOptimizer::registerPluggableOM(const std::shared_ptr<OA::GBasePluggableOM> &pluggable_om) {
+void GOptimizer::registerMonitor(const std::shared_ptr<OA::GBasePluggableOM> &pluggable_om) {
     if(pluggable_om) {
         pluggable_monitors_cnt_.push_back(pluggable_om);
     }
@@ -164,7 +164,7 @@ void GOptimizer::registerPluggableOM(const std::shared_ptr<OA::GBasePluggableOM>
 /**
  * @brief Allows resetting the local pluggable optimization monitors.
  */
-void GOptimizer::resetPluggableOM() {
+void GOptimizer::resetMonitors() {
     pluggable_monitors_cnt_.clear();
 }
 
@@ -174,7 +174,7 @@ void GOptimizer::resetPluggableOM() {
  *
  * @return true if at least one pluggable optimization monitor has been registered, false otherwise
  */
-bool GOptimizer::hasOptimizationMonitors() const {
+bool GOptimizer::hasMonitors() const {
     return not pluggable_monitors_cnt_.empty();
 }
 
@@ -661,7 +661,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
 
         // Add the pluggable optimization monitors to the algorithm
         for(auto const &pm_ptr : pluggable_monitors_cnt_) {
-            alg_ptr->registerPluggableOM(pm_ptr);
+            alg_ptr->registerMonitor(pm_ptr);
         }
 
         // Add the individuals to the algorithm
@@ -714,7 +714,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
                        << '\n'
                        << GEM_LOGGING;
             alg_ptr->clear();
-            alg_ptr->resetPluggableOM();
+            alg_ptr->resetMonitors();
             break;
         }
 
@@ -730,8 +730,8 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             }
         }
 
-        alg_ptr->clear();            // Get rid of local individuals in the algorithm
-        alg_ptr->resetPluggableOM(); // Get rid of the algorithm's pluggable optimization monitors
+        alg_ptr->clear();         // Get rid of local individuals in the algorithm
+        alg_ptr->resetMonitors(); // Get rid of the algorithm's pluggable optimization monitors
     }
 }
 

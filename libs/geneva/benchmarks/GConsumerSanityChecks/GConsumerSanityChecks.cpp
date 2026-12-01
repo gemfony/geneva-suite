@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
                      100  // nBins in y-direction
                  );
                  processingTimesLogger_ptr->setStreamName(*monitorTimings);
-                 go.registerPluggableOM(processingTimesLogger_ptr);
+                 go.registerMonitor(processingTimesLogger_ptr);
              }
 
              //---------------------------------------------------------------------------

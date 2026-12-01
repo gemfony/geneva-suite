@@ -1007,7 +1007,7 @@ TEST_CASE(
     auto member = std::make_shared<GFitnessMonitor>();
 
     GCollectiveMonitor source;
-    source.registerPluggableOM(member); // registration shares the monitor with the caller
+    source.registerMonitor(member); // registration shares the monitor with the caller
 
     GCollectiveMonitor const constructed(source); // deep, the reference
     GCollectiveMonitor assigned;
@@ -1035,7 +1035,7 @@ public:
 
 TEST_CASE("GOAFactoryT: an assigned copy does not share the monitor", "[geneva][copy]") {
     GEAFactoryProbe source(std::filesystem::path("./config/source.json"));
-    source.registerPluggableOM(std::make_shared<GFitnessMonitor>());
+    source.registerMonitor(std::make_shared<GFitnessMonitor>());
 
     GEAFactoryProbe assigned(std::filesystem::path("./config/assigned.json"));
     assigned = source;

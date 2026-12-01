@@ -718,7 +718,7 @@ bool GOptimizationAlgorithmBase::progress() const {
  *
  * @param pluggable_om A shared pointer to the pluggable optimization monitor to be registered (must not be empty)
  */
-void GOptimizationAlgorithmBase::registerPluggableOM(
+void GOptimizationAlgorithmBase::registerMonitor(
     const std::shared_ptr<GBasePluggableOM> &pluggable_om
 ) {
     if(pluggable_om) {
@@ -736,7 +736,7 @@ void GOptimizationAlgorithmBase::registerPluggableOM(
 /**
  * @brief Allows to reset the local pluggable optimization monitors
  */
-void GOptimizationAlgorithmBase::resetPluggableOM() {
+void GOptimizationAlgorithmBase::resetMonitors() {
     pluggable_monitors_cnt_.clear();
 }
 
@@ -746,7 +746,7 @@ void GOptimizationAlgorithmBase::resetPluggableOM() {
  *
  * @return A boolean indicating whether at least one pluggable optimization monitor is registered
  */
-bool GOptimizationAlgorithmBase::hasPluggableOptimizationMonitors() const {
+bool GOptimizationAlgorithmBase::hasMonitors() const {
     return not pluggable_monitors_cnt_.empty();
 }
 

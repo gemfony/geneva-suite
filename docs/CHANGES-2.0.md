@@ -1619,6 +1619,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | the `bool` constants `MAXIMIZE`, `MINIMIZE`, `DEFAULTMAXMODE` | `maxMode::MAXIMIZE`, `maxMode::MINIMIZE` (the default) |
   | `GGenome(n)` / `GGenomeT(n)` (the number of criteria), `GGenome::setNStoredResults(n)` | `setNumberOfCriteria(n)`, one way; a floating-point number does not compile |
   | `GGenome::getNStoredResults()` | `numberOfCriteria()` (courtier's result store keeps its own names) |
+  | `registerPluggableOM(m)`, `resetPluggableOM()` (GOptimizer, the algorithms, their factories, `GCollectiveMonitor`, whose reset was `resetPluggbleOM()`) | `registerMonitor(m)`, `resetMonitors()` |
+  | `hasOptimizationMonitors()` (GOptimizer, `GCollectiveMonitor`), `hasPluggableOptimizationMonitors()` (the algorithms) | `hasMonitors()` |
 
 ## 8. Checkpointing
 

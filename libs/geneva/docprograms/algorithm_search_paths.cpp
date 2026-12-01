@@ -468,7 +468,7 @@ bool runShowcase(Showcase const &s) {
     oa->settings().max_stall_iteration =
         s.iterations;                    // the figure wants the whole run, stalls included
     oa->settings().report_iteration = 1; // the monitor is only called on reporting iterations
-    oa->registerPluggableOM(monitor);
+    oa->registerMonitor(monitor);
     oa->optimize();
 
     log.writeToFile("search-" + std::string(s.mnemonic) + ".C", plotBackend::ROOT);

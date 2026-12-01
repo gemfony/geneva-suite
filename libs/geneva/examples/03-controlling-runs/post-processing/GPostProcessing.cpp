@@ -117,7 +117,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
             100  // nBins in y-direction
         );
         processingTimesLogger_ptr->setStreamName(*monitorTimings);
-        go.registerPluggableOM(processingTimesLogger_ptr);
+        go.registerMonitor(processingTimesLogger_ptr);
     }
 
     //---------------------------------------------------------------------------

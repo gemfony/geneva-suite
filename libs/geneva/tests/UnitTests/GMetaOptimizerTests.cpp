@@ -609,7 +609,7 @@ TEST_CASE(
     auto meta = programMetaEA(*factory);
     meta->settings().max_iteration = 2;
     meta->settings().report_iteration = 1;
-    meta->registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
+    meta->registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
     meta->optimize();
     Gem::Common::Record::recorder().closeAll();
     Gem::Common::Record::recorder().setDirectory("./records");
@@ -655,7 +655,7 @@ TEST_CASE(
     meta->settings().cp_base_name = "meta.cp";
     // The monitor finds no best candidates in the dropped iteration and records none
     Gem::Common::Record::recorder().setDirectory(dir.path() / "records");
-    meta->registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
+    meta->registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
     GStopInSecondIteration const src;
     meta->push_back(src.clone());
     meta->setAdaptionConfig(src.buildAdaptionConfig());

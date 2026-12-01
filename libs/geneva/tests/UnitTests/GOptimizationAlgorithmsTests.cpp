@@ -1110,8 +1110,8 @@ TEST_CASE(
     job1->settings().max_iteration = 3;
     job1->settings().report_iteration = 1;
     job1->setAdaptionConfig(adaption_config);
-    job1->registerPluggableOM(std::make_shared<GResumeCountingMonitor>());
-    job1->registerPluggableOM(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+    job1->registerMonitor(std::make_shared<GResumeCountingMonitor>());
+    job1->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = base.string();
     job1->settings().cp_base_name = "monitors.cp";
@@ -1129,7 +1129,7 @@ TEST_CASE(
     // The algorithm keeps the monitors it held before the load and takes none from the checkpoint
     OA::GEvolutionaryAlgorithm loaded;
     loaded.loadCheckpoint(final_checkpoint);
-    CHECK(not loaded.hasPluggableOptimizationMonitors());
+    CHECK(not loaded.hasMonitors());
 
     // Job 2 through GOptimizer with a monitor of its own, reporting every iteration: one call
     // per iteration
@@ -1153,10 +1153,8 @@ TEST_CASE(
             launcher.run(geneva, {.produce = [&] {
                              Gem::Geneva::GOptimizer go(geneva);
                              go.registerAdaptionConfig("ea", adaption_config);
-                             go.registerPluggableOM(std::make_shared<GResumeCountingMonitor>());
-                             go.registerPluggableOM(
-                                 std::make_shared<Gem::Geneva::GFitnessMonitor>()
-                             );
+                             go.registerMonitor(std::make_shared<GResumeCountingMonitor>());
+                             go.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
                              job2->settings().default_population_size = 4;
                              job2->settings().n_parents = 2;
                              job2->settings().max_iteration = 6;
@@ -1222,7 +1220,7 @@ TEST_CASE(
     job1->settings().max_iteration = 5;
     job1->settings().report_iteration = 1;
     job1->setAdaptionConfig(adaption_config);
-    job1->registerPluggableOM(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+    job1->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = base.string();
     job1->settings().cp_base_name = "older.cp";
@@ -1252,21 +1250,21 @@ TEST_CASE(
             argv.data(),
             base / "GOptimizer.json"
         );
-        REQUIRE(launcher.run(geneva, {.produce = [&] {
-                                 Gem::Geneva::GOptimizer go(geneva);
-                                 go.registerAdaptionConfig("ea", adaption_config);
-                                 go.registerPluggableOM(
-                                     std::make_shared<Gem::Geneva::GFitnessMonitor>()
-                                 );
-                                 auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
-                                 job2->settings().default_population_size = 4;
-                                 job2->settings().n_parents = 2;
-                                 job2->settings().max_iteration = 5;
-                                 job2->settings().report_iteration = 1;
-                                 go.addAlgorithm(job2);
-                                 REQUIRE_NOTHROW(go.optimize());
-                                 return 0;
-                             }}) == 0);
+        REQUIRE(
+            launcher.run(geneva, {.produce = [&] {
+                             Gem::Geneva::GOptimizer go(geneva);
+                             go.registerAdaptionConfig("ea", adaption_config);
+                             go.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+                             auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+                             job2->settings().default_population_size = 4;
+                             job2->settings().n_parents = 2;
+                             job2->settings().max_iteration = 5;
+                             job2->settings().report_iteration = 1;
+                             go.addAlgorithm(job2);
+                             REQUIRE_NOTHROW(go.optimize());
+                             return 0;
+                         }}) == 0
+        );
     }
 
     std::ifstream in(base / "records" / "best_fitness.csv");
@@ -1326,7 +1324,7 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
                                           auto plotter =
                                               std::make_shared<Gem::Geneva::GProgressPlotter>();
                                           plotter->setProfileSpec("d(0, -10, 10)");
-                                          go.registerPluggableOM(plotter);
+                                          go.registerMonitor(plotter);
                                           auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
                                           ea->settings().default_population_size = 4;
                                           ea->settings().n_parents = 2;
@@ -1435,7 +1433,7 @@ TEST_CASE(
                                         go.push_back(proto.clone());
                                     }
                                     go.registerAdaptionConfig(adaption_config);
-                                    go.registerPluggableOM(
+                                    go.registerMonitor(
                                         std::make_shared<Gem::Geneva::GFitnessMonitor>()
                                     );
                                     for(auto const &alg : chain) {
@@ -4137,7 +4135,7 @@ TEST_CASE(
     Gem::Geneva::GOptimizer go;
     go.push_back(seed.clone());
     go.registerContentCreator(creator);
-    go.registerPluggableOM(std::make_shared<GStartPopulationMonitor>());
+    go.registerMonitor(std::make_shared<GStartPopulationMonitor>());
     auto ea = shortEA();
     ea->settings().report_iteration = 1;
     go.addAlgorithm(ea);

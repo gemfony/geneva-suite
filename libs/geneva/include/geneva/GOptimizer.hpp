@@ -183,14 +183,14 @@ public:
     /**
      * @brief Allows to register a pluggable optimization monitor.
      */
-    void registerPluggableOM(const std::shared_ptr<OA::GBasePluggableOM> &pluggable_om);
+    void registerMonitor(const std::shared_ptr<OA::GBasePluggableOM> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
-    void resetPluggableOM();
+    void resetMonitors();
 
     /**
      * @brief Allows to check whether pluggable optimization monitors were registered.
      */
-    bool hasOptimizationMonitors() const;
+    bool hasMonitors() const;
 
     /**
      * @brief Retrieves the algorithms that were registered with this class.

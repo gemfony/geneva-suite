@@ -82,7 +82,7 @@ int optimizeProgram(GOptimizer &go) {
         "./config/GMetaOptimizerProgramIndividual.json"
     );
     go.registerContentCreator(factory);
-    go.registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
+    go.registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
     // The adaption configuration of the problem comes from the content creator
     go.registerDefaultAlgorithm(configuredMetaEA());
 
@@ -116,7 +116,7 @@ int optimize(GOptimizer &go) {
     );
 
     // Record the knobs and the result of the best candidates of every meta-iteration
-    go.registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
+    go.registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
 
     //! [meta.example-main#1]
     // Register the GFunctionIndividualFactory with the meta-optimizer,

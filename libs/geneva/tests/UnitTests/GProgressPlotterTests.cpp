@@ -165,7 +165,7 @@ void runUnder(
     Sphere3 const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
-    p->registerPluggableOM(monitor);
+    p->registerMonitor(monitor);
     REQUIRE_NOTHROW(p->optimize());
     recorder().closeAll();
 }
@@ -440,8 +440,8 @@ TEST_CASE(
     src.settings().eval_policy = Gem::Geneva::evaluationPolicy::USESIGMOID;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
-    p->registerPluggableOM(raw);
-    p->registerPluggableOM(transformed);
+    p->registerMonitor(raw);
+    p->registerMonitor(transformed);
     REQUIRE_NOTHROW(p->optimize());
     recorder().closeAll();
 
@@ -465,8 +465,8 @@ TEST_CASE("Two monitors of one class need different stream names", "[monitor][oa
     Sphere3 const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
-    p->registerPluggableOM(std::make_shared<Gem::Geneva::GFitnessMonitor>());
-    p->registerPluggableOM(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+    p->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+    p->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
     try {
         p->optimize();
         FAIL("the second monitor's stream was taken");

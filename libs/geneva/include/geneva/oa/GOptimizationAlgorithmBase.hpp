@@ -585,13 +585,13 @@ public:
     /**
      * @brief Allows to register a pluggable optimization monitor.
      */
-    void registerPluggableOM(const std::shared_ptr<GBasePluggableOM> &pluggable_om);
+    void registerMonitor(const std::shared_ptr<GBasePluggableOM> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
-    void resetPluggableOM();
+    void resetMonitors();
     /**
      * @brief Allows to check whether pluggable optimization monitors were registered.
      */
-    bool hasPluggableOptimizationMonitors() const;
+    bool hasMonitors() const;
 
     /**
      * @brief Retrieves the default population size: the size the settings of the algorithm ask
