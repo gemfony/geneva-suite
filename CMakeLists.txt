@@ -863,6 +863,32 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(TestTmpdirInBuildTree PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(TestTmpdirInBuildTree S)
 
+	# Every test requires this fixture (GemTestSize.cmake): before the tests run, the configuration
+	# files earlier runs wrote into the build tree are removed, those configure and the build write
+	# (GEM_GENERATED_CONFIG_PATHS, complete here, after every library's directory) are kept.
+	GET_PROPERTY(_generated_configs GLOBAL PROPERTY GEM_GENERATED_CONFIG_PATHS)
+	STRING(REPLACE ";" "|" _generated_configs "${_generated_configs}")
+	SET(_remover ${PROJECT_SOURCE_DIR}/CMakeModules/GemRemoveRunConfig.cmake)
+	ADD_TEST(
+		NAME ${GEM_RUN_CONFIG_FIXTURE}
+		COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			"-DKEEP=${_generated_configs}" -P ${_remover}
+	)
+	SET_TESTS_PROPERTIES(${GEM_RUN_CONFIG_FIXTURE} PROPERTIES LABELS "conventions"
+		FIXTURES_SETUP ${GEM_RUN_CONFIG_FIXTURE})
+	GEM_TEST_SIZE(${GEM_RUN_CONFIG_FIXTURE} S)
+	# The check of the fixture: a file an older tree left reaches no test, a generated one stays.
+	ADD_TEST(
+		NAME RunWrittenConfigRemovedChecked
+		COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
+			-DWORK=${CMAKE_BINARY_DIR}/RunWrittenConfigRemovedChecked
+			-DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DPROGRAM=$<TARGET_FILE:geneva-optimize>
+			-DREMOVER=${_remover} -DFIXTURE=${GEM_RUN_CONFIG_FIXTURE}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckRunConfigRemoved.cmake
+	)
+	SET_TESTS_PROPERTIES(RunWrittenConfigRemovedChecked PROPERTIES LABELS "conventions" TIMEOUT 60)
+	GEM_TEST_SIZE(RunWrittenConfigRemovedChecked S)
+
 	# Every source under libs/ is laid out as .clang-format says. Formatters of different major
 	# versions lay out the same code differently, so the test needs the major version the tree is
 	# formatted with; GEM_CLANG_FORMAT (genevaConfig.gcfg: CLANG_FORMAT) names the binary.

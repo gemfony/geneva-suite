@@ -40,9 +40,15 @@
 # time. It is set as an ENVIRONMENT_MODIFICATION, appended, so the ENVIRONMENT a test sets for
 # itself stays as it is. The test TestTmpdirInBuildTree (top-level CMakeLists.txt) checks it.
 #
+# And every such test requires the fixture GEM_RUN_CONFIG_FIXTURE, whose setup test (top-level
+# CMakeLists.txt, GemRemoveRunConfig.cmake) removes the configuration files earlier test runs
+# wrote into the build tree, so that no test reads one an older tree left. The test
+# RunWrittenConfigRemovedChecked checks it.
+#
 ################################################################################
 
 SET(GEM_TEST_TMPDIR ${CMAKE_BINARY_DIR}/Testing/tmp)
+SET(GEM_RUN_CONFIG_FIXTURE RunWrittenConfigRemoved)
 FILE(MAKE_DIRECTORY ${GEM_TEST_TMPDIR})
 
 FUNCTION(GEM_TEST_SIZE _test _size)
@@ -59,4 +65,7 @@ FUNCTION(GEM_TEST_SIZE _test _size)
 	ENDIF()
 	SET_PROPERTY(TEST ${_test} APPEND PROPERTY LABELS ${_size})
 	SET_PROPERTY(TEST ${_test} APPEND PROPERTY ENVIRONMENT_MODIFICATION "TMPDIR=set:${GEM_TEST_TMPDIR}")
+	IF(NOT _test STREQUAL GEM_RUN_CONFIG_FIXTURE)
+		SET_PROPERTY(TEST ${_test} APPEND PROPERTY FIXTURES_REQUIRED ${GEM_RUN_CONFIG_FIXTURE})
+	ENDIF()
 ENDFUNCTION()

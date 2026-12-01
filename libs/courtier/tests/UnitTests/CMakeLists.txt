@@ -222,17 +222,17 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 		gem_courtier_test(GCourtierMqttTransportTests M GCourtierMqttTransportTests.cpp GMqttTestSupport.hpp
 			GTcpRelay.hpp)
 		TARGET_COMPILE_DEFINITIONS(GCourtierMqttTransportTests PRIVATE ${_mqtt_test_definitions})
-		SET_TESTS_PROPERTIES(GCourtierMqttTransportTests PROPERTIES FIXTURES_REQUIRED courtier_mqtt_broker)
+		SET_PROPERTY(TEST GCourtierMqttTransportTests APPEND PROPERTY FIXTURES_REQUIRED courtier_mqtt_broker)
 		# The MQTT consumer and its client when a process comes late or goes (a client before its
 		# server, a client that dies, a server that dies, the broker that restarts): about 20 s of
 		# waiting for limits
 		gem_courtier_test(GCourtierMqttConsumerTests L GCourtierMqttConsumerTests.cpp GMqttTestSupport.hpp
 			GTcpRelay.hpp)
 		TARGET_COMPILE_DEFINITIONS(GCourtierMqttConsumerTests PRIVATE ${_mqtt_test_definitions})
-		SET_TESTS_PROPERTIES(GCourtierMqttConsumerTests PROPERTIES FIXTURES_REQUIRED courtier_mqtt_broker)
+		SET_PROPERTY(TEST GCourtierMqttConsumerTests APPEND PROPERTY FIXTURES_REQUIRED courtier_mqtt_broker)
 		# The rules of GPeerI.hpp on the MQTT transport too
 		TARGET_COMPILE_DEFINITIONS(GCourtierPeerRulesTests PRIVATE ${_mqtt_test_definitions})
-		SET_TESTS_PROPERTIES(GCourtierPeerRulesTests PROPERTIES FIXTURES_REQUIRED courtier_mqtt_broker)
+		SET_PROPERTY(TEST GCourtierPeerRulesTests APPEND PROPERTY FIXTURES_REQUIRED courtier_mqtt_broker)
 	ELSE()
 		MESSAGE(STATUS "The tests of the MQTT transport are not registered: no mosquitto found")
 	ENDIF()

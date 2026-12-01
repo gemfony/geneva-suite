@@ -87,7 +87,9 @@ gate.sh
    its repeated runs, right after a whole gate of the same directory -- never
    use it as a gate before a commit.
    Never configures, cleans or removes anything; writes only <build-dir>/gate/
-   and what the build and the tests write into the build directory.
+   and what the build and the tests write into the build directory (the tests
+   first remove the configuration files earlier runs wrote there,
+   CMakeModules/GemRemoveRunConfig.cmake).
 
 verify.sh
    The check before a merge: gate.sh for each build directory given (one per

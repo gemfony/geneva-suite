@@ -45,6 +45,7 @@ GENEVA_DECLARE_INDIVIDUAL(GMultiCriterionParabolaIndividual
 SET(_mc_cfg_dir ${CMAKE_CURRENT_BINARY_DIR}/config)
 SET(_mc_overrides ${CMAKE_CURRENT_SOURCE_DIR}/config/config-overrides.json)
 FILE(MAKE_DIRECTORY ${_mc_cfg_dir})
+SET_PROPERTY(GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS ${_mc_cfg_dir})
 # The materialization runs the freshly built generic optimizer against the freshly built module, so both
 # must exist first (geneva-optimize is configured before the examples, libs/geneva/CMakeLists.txt).
 ADD_DEPENDENCIES(GMultiCriterionParabolaIndividual geneva-optimize)

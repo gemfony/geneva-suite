@@ -320,7 +320,10 @@ FUNCTION(gip_lane_quickstart)
 	# The user's own install keeps the run path with CMAKE_INSTALL_RPATH_USE_LINK_PATH (INSTALL).
 	gip_run("install the quickstart" "${ROOT}/quickstart-install.log"
 		"${CMAKE_COMMAND}" --install "${ROOT}/quickstart")
+	# From a directory of its own: started in the build tree, it would read the ./config found there.
+	FILE(MAKE_DIRECTORY "${ROOT}/quickstart-help-run")
 	gip_run("run the installed GStarter without LD_LIBRARY_PATH" "${ROOT}/quickstart-run.log"
+		"${CMAKE_COMMAND}" -E chdir "${ROOT}/quickstart-help-run"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
 		"${ROOT}/quickstart-installed/bin/GStarter" --help)
 	# The quickstart's module, run by the installed generic optimizer from a directory of its own

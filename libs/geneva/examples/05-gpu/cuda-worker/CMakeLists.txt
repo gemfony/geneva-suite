@@ -175,6 +175,7 @@ CONFIGURE_FILE ( ${META_SOURCE}/GMetaOptimizerTuning.json.in ${META_CONFIG}/GMet
 FOREACH ( _meta_file IN ITEMS GEvolutionaryAlgorithm.json GMetaOptimizerProgramIndividual.json )
 	CONFIGURE_FILE ( ${META_SOURCE}/${_meta_file} ${META_CONFIG}/${_meta_file} COPYONLY )
 ENDFOREACH ()
+SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS ${META_CONFIG} )
 
 SET ( META_INSTALL_DIR ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker )
 INSTALL ( FILES ${META_SOURCE}/GEvolutionaryAlgorithm.json ${META_SOURCE}/GMetaOptimizerProgramIndividual.json
