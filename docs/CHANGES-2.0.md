@@ -435,6 +435,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GMetaEvolutionaryAlgorithm` (example meta-optimizer), which evaluates its umbrella individuals on
   its own orchestration pool while their sub-optimizations submit to the one process
   consumer — so the consumer is never re-entered.
+  The default search range of the number of parents is 1 to 5 (was 6), so that every point of
+  the default search space fits a comma selection (at least 5 children); a sub-run with 6 parents
+  and 5 children was refused.
 - **Every consumer is a module of its own**, built for `GGenome` like a module of a third party
   (one line on courtier's provider: `consumerManifest<GStdThreadConsumerProviderT<GGenome>>()`) and
   installed next to `libgemfony-geneva` as `libgemfony-geneva-<consumer>.so` (`stc`, `beast`,
