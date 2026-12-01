@@ -162,6 +162,11 @@ int main(int argc, char **argv) {
     }});
 }
 ```
+An individual known to be good is given as a seed beside the content creator, `go.push_back(seed)`:
+it stands first and unchanged in the start population, and the content creator fills the rest.
+Without a content creator the algorithm fills its population from the seeds. Individuals are given
+to GOptimizer only; an algorithm object that carries individuals is refused by `addAlgorithm()`.
+
 A program that sets something on the launcher first (a consumer chosen in code, a module path, the
 item processor of a client) builds Geneva's description and the launcher itself, the long form of
 `libs/geneva/examples/01-getting-started/paraboloid-2d`.

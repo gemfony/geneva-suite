@@ -89,8 +89,7 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
 /**
  * Allows to register a default algorithm to be used when no other algorithms
  * have been specified. When others have been specified, this algorithm will
- * not be used. Note that any individuals registered with the default algorithm
- * will be copied into the GOptimizer object. This function takes the algorithm from a
+ * not be used. This function takes the algorithm from a
  * global algorithm factory store. The algorithm needs to be specified using a
  * small mnemonic, such as "ea" for "Evolutionary Algorithms". See the available
  * algorithms in the Geneva distribution for further information.
@@ -105,8 +104,8 @@ void GOptimizer::registerDefaultAlgorithm(std::string const &mn) {
 /**
  * @brief Allows to register a default algorithm to be used when no other algorithms have been specified.
  *
- * When others have been specified, this algorithm will not be used. Note that any individuals registered
- * with the default algorithm will be copied into the GOptimizer object.
+ * When others have been specified, this algorithm will not be used. An algorithm object that
+ * carries individuals is refused (refuseIndividualsIn_()).
  *
  * @param default_algorithm A smart pointer to the optimization algorithm to use as the default
  */
@@ -117,19 +116,29 @@ void GOptimizer::registerDefaultAlgorithm(const std::shared_ptr<GOABase> &defaul
             Gem::Common::g_error_streamer() << "Got empty algorithm." << '\n'
         );
     }
-
-    // If any individuals have been storedn in the default algorithm, we assume
-    // that the user wants us to use them and copy them over. Note that these are not cloned.
-    if(not default_algorithm->empty()) { // Have individuals been registered ?
-        for(const auto &ind_ptr : *default_algorithm) {
-            this->push_back(ind_ptr->clone());
-        }
-        // Remove the individuals from the old algorithm
-        default_algorithm->clear();
-    }
+    refuseIndividualsIn_(*default_algorithm);
 
     // Register the algorithm
     default_algorithm_ = default_algorithm;
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses an algorithm object that carries individuals: the problem is given to GOptimizer
+ * (push_back() for seeds, a content creator for the rest), never to an algorithm of its chain.
+ *
+ * @param alg The algorithm object a program hands to GOptimizer
+ */
+void GOptimizer::refuseIndividualsIn_(GOABase const &alg) {
+    Gem::Common::checkThat(
+        alg.empty(),
+        "The algorithm object \"",
+        alg.getAlgorithmMnemonic(),
+        "\" given to GOptimizer carries ",
+        alg.size(),
+        " individual(s). The problem is given to GOptimizer, not to an algorithm: add start "
+        "individuals (seeds) with go.push_back(...) and register a content creator for the rest."
+    );
 }
 
 /******************************************************************************/
@@ -202,9 +211,8 @@ std::size_t GOptimizer::getNAlgorithms() const {
 
 /******************************************************************************/
 /**
- * Allows to add an optimization algorithm to the chain. If any individuals have
- * been stored in these algorithms, GOptimizer will unload them and store them for later
- * usage.
+ * Allows to add an optimization algorithm to the chain. An algorithm object that carries
+ * individuals is refused (refuseIndividualsIn_()).
  *
  * @param alg A base pointer to another optimization algorithm
  */
@@ -216,17 +224,7 @@ void GOptimizer::addAlgorithm(const std::shared_ptr<GOABase> &alg) {
         );
     }
 
-    // If any individuals have already been registered with alg, we assume
-    // that the user wants us to add them to the optimization and copy them over.
-    // Note that these are not cloned, as we will clear its vector anyway.
-    if(not alg->empty()) { // Have individuals been registered?
-        for(const auto &ind_ptr : *alg) {
-            this->push_back(ind_ptr->clone());
-        }
-        // Remove the individuals from the old algorithm
-        alg->clear();
-    }
-
+    refuseIndividualsIn_(*alg);
     algorithms_cnt_.push_back(alg);
 }
 
@@ -638,23 +636,27 @@ void GOptimizer::loadFirstAlgorithmCheckpoint() {
 
 /******************************************************************************/
 /**
- * @brief Fills the (empty) population from the registered content creator, throwing if no creator and no
- * individuals are available.
+ * @brief Completes the start population: the individuals given with push_back() are seeds and
+ * stay first and unchanged; a content creator fills the rest up to the first algorithm's
+ * population size. Without a content creator the algorithm fills up from the seeds; without
+ * either there is no problem, which throws.
  */
 void GOptimizer::fillPopulationFromContentCreator() {
-    if(not this->empty()) {
-        return; // individuals were already registered directly -- nothing to create
-    }
     if(not content_creator_ptr_) {
+        if(not this->empty()) {
+            return; // seeds only: the algorithm fills up from them
+        }
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "No optimization problem (individual) is available: no content creator and no"
             << '\n'
-            << "individuals have been registered. Provide exactly one of:" << '\n'
-            << "  (1) compile an individual in and call registerContentCreator();" << '\n'
-            << "  (2) add individuals directly via push_back();" << '\n'
-            << "  (3) load one at runtime with --individual <path>.so (or the" << '\n'
-            << "      individual_plugin_path config-file setting)." << '\n'
+            << "individuals have been registered. Provide one or both of:" << '\n'
+            << "  (1) a content creator: compile an individual in and call" << '\n'
+            << "      registerContentCreator(), or load one at runtime with" << '\n'
+            << "      --individual <path>.so (or the individual_plugin_path config-file" << '\n'
+            << "      setting);" << '\n'
+            << "  (2) start individuals (seeds) via push_back(); a content creator fills" << '\n'
+            << "      the rest of the start population." << '\n'
         );
     }
     createIndividualsFromContentCreator();
@@ -663,11 +665,12 @@ void GOptimizer::fillPopulationFromContentCreator() {
 /******************************************************************************/
 /**
  * @brief fillPopulationFromContentCreator() loop: fill up to the first algorithm's default population size
- * by calling the registered content creator, stopping early if it runs empty (but throwing if it never
- * produced a single individual).
+ * by calling the registered content creator, after the seeds, stopping early if it runs empty (but
+ * throwing if there is not a single individual).
  */
 void GOptimizer::createIndividualsFromContentCreator() {
-    for(std::size_t ind = 0; ind < algorithms_cnt_.at(0)->getDefaultPopulationSize(); ind++) {
+    for(std::size_t ind = this->size(); ind < algorithms_cnt_.at(0)->getDefaultPopulationSize();
+        ind++) {
         std::shared_ptr<Genome::GGenome> const p_ind = (*content_creator_ptr_)();
         if(p_ind) {
             this->push_back(p_ind);

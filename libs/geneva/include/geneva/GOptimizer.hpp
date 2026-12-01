@@ -117,7 +117,8 @@ public:
     //! [coding-naming-example#1]
 
     /**
-     * @brief Allows to add an optimization algorithm to the chain.
+     * @brief Allows to add an optimization algorithm to the chain. An algorithm object that carries
+     * individuals is refused: the problem is given to GOptimizer (push_back(), a content creator).
      */
     void addAlgorithm(const std::shared_ptr<GOABase> &alg);
     /**
@@ -162,7 +163,10 @@ public:
     std::size_t getNAlgorithms() const;
 
     /**
-     * @brief Allows to register a content creator (a factory producing the individuals to be optimized).
+     * @brief Allows to register a content creator (a factory producing the individuals to be
+     * optimized). Individuals given with push_back() are seeds: they stand first and unchanged in
+     * the start population, and the content creator fills the rest of it. Without a content
+     * creator the first algorithm fills its population from the seeds.
      */
     void
     registerContentCreator(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr);
@@ -178,7 +182,8 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Allows to register a default algorithm via a shared pointer.
+     * @brief Allows to register a default algorithm via a shared pointer (one that carries
+     * individuals is refused, as by addAlgorithm())
      */
     void registerDefaultAlgorithm(const std::shared_ptr<GOABase> &default_algorithm);
     /**
@@ -312,9 +317,10 @@ private:
     void validateCheckpointFitsFirstAlgorithm() const;
     /** @brief Loads the configured checkpoint into the first algorithm. */
     void loadFirstAlgorithmCheckpoint();
-    /** @brief Fills the (empty) population from the registered content creator, throwing if none is available. */
+    /** @brief Fills the population after the seeds (push_back()) from the content creator; throws
+     *  if neither seeds nor a content creator are available. */
     void fillPopulationFromContentCreator();
-    /** @brief fillPopulationFromContentCreator() loop: push default-population-size individuals from the creator. */
+    /** @brief fillPopulationFromContentCreator() loop: fills up to the population size from the creator. */
     void createIndividualsFromContentCreator();
     /** @brief Throws if the class of the first individual is not registered for checkpoints and the network. */
     void checkIndividualRegistered() const;
@@ -331,6 +337,8 @@ private:
     /** @brief The last algorithm of the chain; throws if the chain has not run */
     GOABase const &lastAlgorithm_() const;
 
+    /** @brief Refuses an algorithm object that carries individuals (they belong to GOptimizer) */
+    static void refuseIndividualsIn_(GOABase const &alg);
     /** @brief The provider of a mnemonic from oaFactoryStore(); an unknown mnemonic throws */
     static std::shared_ptr<Gem::Common::GProviderT<GOABase>> provider_(std::string const &mnemonic);
     /** @brief Refuses an adaption configuration registered for a mnemonic no algorithm has */

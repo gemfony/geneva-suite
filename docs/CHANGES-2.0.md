@@ -158,6 +158,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Large problem constants** (a training set, a target image) live in the individual
   module's load-once store (`GProblemStoreT`, filled from the factory's `init_()` hook),
   not on each individual.
+- **Individuals given with `GOptimizer::push_back()` are seeds** (a behaviour change): they stand
+  first and unchanged in the start population, and the content creator (`registerContentCreator()`
+  or `--individual`) fills the rest of it. Before, a pushed individual silenced the content creator
+  and the algorithm filled its population with random copies of the pushed one. Without a content
+  creator the algorithm still fills from the given individuals. The problem is given to GOptimizer
+  only: an algorithm object that carries individuals is refused by `addAlgorithm()` and
+  `registerDefaultAlgorithm()` (they were moved into GOptimizer silently), and the content creator
+  of the algorithm factory (`GOAFactoryT::registerContentCreator()` and the factories' constructors
+  with a content creator) is removed.
 
 ## 3. Normalized coordinates and dimensionless mutation
 

@@ -1020,7 +1020,7 @@ TEST_CASE(
 }
 
 namespace {
-/** @brief An EA factory that shows the test the two objects it deep-copies */
+/** @brief An EA factory that shows the test the object it deep-copies */
 class GEAFactoryProbe : public OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> {
 public:
     using OA::GOptimizationAlgorithmFactoryT<
@@ -1030,32 +1030,18 @@ public:
     [[nodiscard]] OA::GBasePluggableOM const *monitor() const {
         return this->pluggable_om_.get();
     }
-    /** @return The registered content creator, not owned */
-    [[nodiscard]] Gem::Common::GFactoryT<Genome::GGenome> const *contentCreator() const {
-        return this->content_creator_ptr_.get();
-    }
 };
 } // anonymous namespace
 
-TEST_CASE(
-    "GOAFactoryT: an assigned copy does not share the monitor or the content creator",
-    "[geneva][copy]"
-) {
+TEST_CASE("GOAFactoryT: an assigned copy does not share the monitor", "[geneva][copy]") {
     GEAFactoryProbe source(std::filesystem::path("./config/source.json"));
     source.registerPluggableOM(std::make_shared<GFitnessMonitor>());
-    source.registerContentCreator(
-        std::make_shared<Genome::GIndividualFactory<Individuals::GFunctionIndividual>>(
-            "./config/creator.json"
-        )
-    );
 
     GEAFactoryProbe assigned(std::filesystem::path("./config/assigned.json"));
     assigned = source;
 
     REQUIRE(assigned.monitor());
     CHECK(assigned.monitor() != source.monitor());
-    REQUIRE(assigned.contentCreator());
-    CHECK(assigned.contentCreator() != source.contentCreator());
     CHECK(assigned.getConfigFilePath() == source.getConfigFilePath());
 }
 

@@ -4043,6 +4043,122 @@ TEST_CASE(
     fs::remove(config_file);
 }
 
+/******************************************************************************/
+// Individuals given with push_back() are seeds; the content creator fills the rest of the start
+// population
+namespace {
+/** The double parameters of every individual of the first algorithm's start population */
+std::vector<std::vector<double>> seed_test_start_population;
+
+/** A pluggable monitor that records the start population at the first INFOINIT */
+class GStartPopulationMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GStartPopulationMonitor, OA::GBasePluggableOM> {
+    friend struct Gem::Weft::access;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GStartPopulationMonitor";
+
+private:
+    void informationFunction_(
+        Gem::Geneva::infoMode im,
+        OA::GOptimizationAlgorithmBase const *const goa
+    ) override {
+        if(im == Gem::Geneva::infoMode::INFOINIT and seed_test_start_population.empty()) {
+            for(auto const &ind : *goa) {
+                seed_test_start_population.push_back(ind->parameterValues<double>());
+            }
+        }
+    }
+};
+
+/** A content creator of SphereOA individuals that counts the individuals it made */
+class CountingSphereFactory final : public Genome::GGenomeFactory {
+public:
+    explicit CountingSphereFactory(std::filesystem::path const &config_file)
+      : Genome::GGenomeFactory(config_file) { /* nothing */
+    }
+    /** @return The number of individuals made so far */
+    [[nodiscard]] std::size_t made() const {
+        return made_;
+    }
+
+protected:
+    /** @brief A settings file needs one parameter at least */
+    void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
+        gpb.registerFileParameter<double>(
+            "unused",
+            unused_,
+            0.,
+            Gem::Common::VAR_IS_ESSENTIAL,
+            "Not used"
+        );
+    }
+    std::unique_ptr<Genome::GGenome> getObject_(Gem::Common::GParserBuilder &) override {
+        ++made_;
+        return std::make_unique<SphereOA>(); // every parameter at 3
+    }
+    void postProcess_(std::unique_ptr<Genome::GGenome> &) override { /* nothing */
+    }
+
+private:
+    std::size_t made_ = 0;
+    double unused_ = 0.;
+};
+} /* anonymous namespace */
+
+GEM_REGISTER_ARCHIVABLE(GStartPopulationMonitor) // NOLINT
+
+TEST_CASE(
+    "individuals given with push_back() are seeds and the content creator fills the rest",
+    "[oa][goptimizer]"
+) {
+    // Regression: with a pushed individual GOptimizer asked the content creator for none, and the
+    // algorithm filled its population with random copies of the pushed one
+    namespace fs = std::filesystem;
+    const fs::path config_file = fs::temp_directory_path() / "geneva-seed-sphere-factory.json";
+    seed_test_start_population.clear();
+
+    SphereOA seed;
+    seed.assignValueVector<double>(std::vector<double>(N_DIM, 1.), activityMode::ALLPARAMETERS);
+    auto const creator = std::make_shared<CountingSphereFactory>(config_file);
+    Gem::Geneva::GOptimizer go;
+    go.push_back(seed.clone());
+    go.registerContentCreator(creator);
+    go.registerPluggableOM(std::make_shared<GStartPopulationMonitor>());
+    auto ea = shortEA();
+    ea->settings().report_iteration = 1;
+    go.addAlgorithm(ea);
+    REQUIRE_NOTHROW(go.optimize());
+
+    // The seed first and unchanged, the rest of the population from the creator
+    REQUIRE(seed_test_start_population.size() == 4);
+    CHECK(seed_test_start_population[0] == std::vector<double>(N_DIM, 1.));
+    for(std::size_t i = 1; i < seed_test_start_population.size(); ++i) {
+        CAPTURE(i);
+        CHECK(seed_test_start_population[i] == std::vector<double>(N_DIM, 3.));
+    }
+    CHECK(creator->made() == 3);
+    fs::remove(config_file);
+}
+
+TEST_CASE("GOptimizer refuses an algorithm object that carries individuals", "[oa][goptimizer]") {
+    // The problem reaches GOptimizer, not an algorithm: individuals inside an algorithm object were
+    // taken over silently, a third way to give the problem
+    using Catch::Matchers::ContainsSubstring;
+    Gem::Geneva::GOptimizer go;
+    auto ea = shortEA();
+    ea->push_back(SphereOA().clone());
+    CHECK_THROWS_WITH(go.addAlgorithm(ea), ContainsSubstring("push_back"));
+    CHECK_THROWS_WITH(go.registerDefaultAlgorithm(ea), ContainsSubstring("push_back"));
+    CHECK(go.getNAlgorithms() == 0);
+}
+
 TEST_CASE(
     "addAlgorithm() by mnemonic takes a settings file and an adaption config",
     "[oa][goptimizer]"

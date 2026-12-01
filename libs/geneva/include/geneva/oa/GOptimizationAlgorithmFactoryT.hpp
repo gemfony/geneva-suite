@@ -93,22 +93,6 @@ public:
     }
 
     /**
-     * @brief Initialization with the config file and a content creator.
-     *
-     * @param config_file Path to the JSON configuration file from which the algorithm's options are read.
-     * @param content_creator_ptr Factory used to populate the algorithm's population with individuals.
-     */
-    GOptimizationAlgorithmFactoryT(
-        std::filesystem::path const &config_file,
-        std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> content_creator_ptr
-    )
-      : GOAFactoryT<GOptimizationAlgorithmBase>(
-            config_file,
-            std::move(content_creator_ptr)
-        ) { /* nothing */
-    }
-
-    /**
      * @brief The copy constructor.
      *
      * The factory is copied member-wise (default copy).
