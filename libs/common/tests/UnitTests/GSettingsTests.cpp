@@ -133,15 +133,17 @@ struct Checked {
     }
 };
 
-/** A struct with an option that is written only when it is given */
+/** A struct with values that may be not set */
 struct WithOptional {
     std::optional<std::uint32_t> max_iterations;
     std::optional<std::chrono::seconds> max_seconds;
+    std::optional<std::string> file;
 
     static auto settings() {
         return std::make_tuple(
-            setting("maxIterations", &WithOptional::max_iterations, "The iterations"),
-            setting("maxSeconds", &WithOptional::max_seconds, "The seconds")
+            setting("max_iterations", &WithOptional::max_iterations, "The iterations"),
+            setting("max_seconds", &WithOptional::max_seconds, "The seconds"),
+            setting("file", &WithOptional::file, "A file")
         );
     }
 };
@@ -364,16 +366,53 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     CHECK_FALSE(none.max_iterations.has_value());
     CHECK_FALSE(none.max_seconds.has_value());
     // -1 is a value like any other of a signed type, no longer "not given"
-    const auto given = parse({"--maxIterations", "0", "--maxSeconds", "30"});
+    const auto given = parse({"--max_iterations", "0", "--max_seconds", "30"});
     CHECK(given.max_iterations == 0U);
     CHECK(given.max_seconds == 30s);
-    CHECK_THROWS_AS(parse({"--maxSeconds", "-1"}), GCommandLineError);
-    // In a file a std::optional member has no entry
-    GParserBuilder file;
-    WithOptional values{.max_iterations = 7};
-    registerFileSettings(file, values);
-    CHECK(file.numberOfFileOptions() == 0);
-    CHECK(values.max_iterations == 7U);
+    CHECK_THROWS_AS(parse({"--max_seconds", "-1"}), GCommandLineError);
+    // "Not set" is said by leaving the option out, never by an empty value; the help shows no
+    // default for it
+    CHECK(parse({"--file", "a.txt"}).file == "a.txt");
+    CHECK_THROWS_WITH(parse({"--file", ""}), ContainsSubstring("--file was given an empty value"));
+    std::string help;
+    try {
+        (void)parse({"--no-such-option"});
+    }
+    catch(GCommandLineError const &e) {
+        help = e.usage();
+    }
+    CHECK_THAT(help, ContainsSubstring("--file arg"));
+    CHECK_THAT(help, not ContainsSubstring("--file arg (="));
+}
+
+TEST_CASE("A std::optional member is null in a file when it is not set", "[common][settings]") {
+    // A value that is not set is JSON null; written and read back it stays as it was
+    const auto path = scratch("optional");
+    const auto defaults = readSettings<WithOptional>(path);
+    CHECK_FALSE(defaults.file.has_value());
+    CHECK_FALSE(defaults.max_iterations.has_value());
+    const auto doc = parseJsonFile(path);
+    CHECK(doc.at("file").at("value").is_null());
+    CHECK(doc.at("file").at("default").is_null());
+    CHECK(doc.at("max_seconds").at("value").is_null());
+
+    std::filesystem::remove(path);
+    writeSettings(path, WithOptional{.max_iterations = 7, .file = "a.txt"});
+    const auto read = readSettings<WithOptional>(path);
+    CHECK(read.max_iterations == 7U);
+    CHECK_FALSE(read.max_seconds.has_value());
+    CHECK(read.file == "a.txt");
+
+    // An empty string is no second way to say "not set": it is refused, naming the key
+    writeText(path, R"({ "file": { "value": "" } })");
+    CHECK_THROWS_WITH(
+        readSettings<WithOptional>(path),
+        ContainsSubstring("\"file\" is the empty string") && ContainsSubstring("null")
+    );
+    writeText(path, R"({ "file": { "value": null }, "max_iterations": { "value": 3 } })");
+    const auto partly = readSettings<WithOptional>(path);
+    CHECK_FALSE(partly.file.has_value());
+    CHECK(partly.max_iterations == 3U);
 }
 
 /******************************************************************************/
@@ -419,12 +458,12 @@ Lists parsedLists(std::vector<std::string> args, const std::string &prefix = "")
 
 /** A base struct and one derived from it, which joins the base's description */
 struct BaseSettings {
-    std::uint32_t max_iteration = 1000;
+    std::uint32_t max_iterations = 1000;
     GHmsDuration max_duration{};
 
     static auto settings() {
         return std::make_tuple(
-            setting("max_iteration", &BaseSettings::max_iteration, "The iterations"),
+            setting("max_iterations", &BaseSettings::max_iterations, "The iterations"),
             setting("max_duration", &BaseSettings::max_duration, "The time limit")
         );
     }
@@ -592,12 +631,12 @@ TEST_CASE("A derived struct joins its base's description", "[common][settings]")
     const auto path = scratch("derived");
     SECTION("an instance's own values are the defaults of the file it writes") {
         DerivedSettings own;
-        own.max_iteration = 20; // a derived class's own default
+        own.max_iterations = 20; // a derived class's own default
         own.max_duration = GHmsDuration{std::chrono::minutes(2)};
         const auto read = readSettings(path, own);
-        CHECK(read.max_iteration == 20);
+        CHECK(read.max_iterations == 20);
         const auto doc = parseJsonFile(path);
-        CHECK(doc.at("max_iteration").at("default").as_int64() == 20);
+        CHECK(doc.at("max_iterations").at("default").as_int64() == 20);
         CHECK(doc.at("max_duration").at("value").as_string() == "00:02:00");
         CHECK(doc.at("population").at("value").as_int64() == 100);
     }
@@ -613,7 +652,7 @@ TEST_CASE("A derived struct joins its base's description", "[common][settings]")
         (void)gpb.parseCommandLine(argv.argc(), argv.argv());
         CHECK(bound.max_duration.value == std::chrono::seconds(10));
         CHECK(bound.population == 7);
-        CHECK(bound.max_iteration == 1000);
+        CHECK(bound.max_iterations == 1000);
     }
 }
 
@@ -708,7 +747,7 @@ struct Archived : BaseSettings {
 
 TEST_CASE("A described struct serializes each member under its key", "[common][settings]") {
     const Archived values{
-        {.max_iteration = 7, .max_duration = GHmsDuration{std::chrono::seconds(3605)}},
+        {.max_iterations = 7, .max_duration = GHmsDuration{std::chrono::seconds(3605)}},
         "stop.txt",
         true,
         serializationMode::GEM_JSON,
@@ -723,28 +762,25 @@ TEST_CASE("A described struct serializes each member under its key", "[common][s
     }
     // The keys of the description, a pair's members by their own keys, are the archive's names
     const std::string json = archiveToString("settings", values, serializationMode::GEM_JSON);
-    for(const char *key : {"max_iteration", "max_duration", "file", "active", "mode", "start"}) {
+    for(const char *key : {"max_iterations", "max_duration", "file", "active", "mode", "start"}) {
         CHECK_THAT(json, ContainsSubstring(std::string("\"") + key + "\""));
     }
     CHECK_THAT(json, not ContainsSubstring("\"termination\""));
 }
 
-TEST_CASE(
-    "A run-time description with an option that is only written when given",
-    "[common][settings]"
-) {
-    // The entry is a command-line option only: the command line takes it, a file has no entry
+TEST_CASE("A run-time description with a value that may be not set", "[common][settings]") {
+    // The command line takes it when it is given; the file has its entry (null when not set)
     GSettingsListT<WithOptional> list;
-    list.add(setting("maxIterations", &WithOptional::max_iterations, "The iterations"));
+    list.add(setting("max_iterations", &WithOptional::max_iterations, "The iterations"));
     GParserBuilder gpb;
     WithOptional bound;
     registerCLSettings(gpb, bound, list, "ea");
-    Argv argv({"--eamaxIterations", "4"});
+    Argv argv({"--eamax_iterations", "4"});
     (void)gpb.parseCommandLine(argv.argc(), argv.argv());
     CHECK(bound.max_iterations == 4U);
     GParserBuilder file;
     registerFileSettings(file, bound, list);
-    CHECK(file.numberOfFileOptions() == 0);
+    CHECK(file.numberOfFileOptions() == 1);
 }
 
 /******************************************************************************/

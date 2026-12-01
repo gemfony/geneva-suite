@@ -53,7 +53,7 @@ namespace Gem {
 namespace Geneva {
 
 namespace OptimizationAlgorithms {
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace OptimizationAlgorithms
 
 /******************************************************************/
@@ -86,7 +86,7 @@ public:
 
     /** @brief The OA-owned adaption config authoring this genome's two Gauss groups, built from the genome
      *  layout. Static (no adaptor data resides on the individual). Used by the compile-in driver. */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample);
 
     //---------------------------------------------------------------------------
@@ -122,7 +122,7 @@ public:
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief Factory hook: the OA-owned adaption config for a produced genome (delegates to the one-argument
      *  form; the Config carries no adaptor settings). */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
 
     //! [problem-declaration#3]

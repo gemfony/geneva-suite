@@ -62,7 +62,7 @@ namespace Gem {
 namespace Geneva {
 
 namespace OptimizationAlgorithms {
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace OptimizationAlgorithms
 
 /******************************************************************************/
@@ -94,10 +94,9 @@ inline constexpr auto enum_names_v<Gem::Geneva::targetFunction> =
 namespace Gem {
 namespace Geneva {
 
-// targetFunction streams as its underlying numeric value through the shared
-// machinery in GCommonEnums.hpp (marker specialization at the end of this
-// header); the operators are already re-exported into Gem::Geneva by
-// GOptimizationEnums.hpp.
+// targetFunction streams through the shared machinery in GCommonEnums.hpp (the
+// specializations above); the operators are already re-exported into
+// Gem::Geneva by GOptimizationEnums.hpp.
 
 /******************************************************************************/
 // A number of default settings for the factory
@@ -233,14 +232,14 @@ public:
                     &Config::lower_boundaries,
                     "The lower boundaries for all parameters\n"
                     "Note that as many entries are needed as\n"
-                    "There are entries in the startValues vector"
+                    "there are entries in start_values"
                 ),
                 setting(
                     "upper_boundaries",
                     &Config::upper_boundaries,
                     "The upper boundaries for all parameters\n"
                     "Note that as many entries are needed as\n"
-                    "There are entries in the startValues vector"
+                    "there are entries in start_values"
                 ),
                 setting(
                     "target_function",
@@ -294,7 +293,7 @@ public:
     /** @brief The OA-owned Gauss adaption config: every parameter group gets the
      *  configured adaptor. Authored from the Config -- no adaptor data resides on the
      *  individual. */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     //! [problem-factory-hooks#2]
 

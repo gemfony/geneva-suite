@@ -8,7 +8,7 @@
 # only when the CUDA RNG backend is built (GEM_USE_CUDA_RNG_ENABLED) -- the defect cannot occur otherwise --
 # and chooses GPU random numbers (--gpu_random_numbers), which are off by default.
 #
-# Driven via `cmake -P` with -DBIN, -DPLUGIN, -DWORKDIR and optionally -DRUNS.
+# Driven via `cmake -P` with -DBIN, -DMODULE, -DWORKDIR and optionally -DRUNS.
 
 if(NOT DEFINED RUNS)
     set(RUNS 20)
@@ -17,7 +17,7 @@ endif()
 set(_bad_runs 0)
 foreach(_i RANGE 1 ${RUNS})
     execute_process(
-        COMMAND "${BIN}" --individual "${PLUGIN}" --gpu_random_numbers
+        COMMAND "${BIN}" --individual "${MODULE}" --gpu_random_numbers
         WORKING_DIRECTORY "${WORKDIR}"
         OUTPUT_QUIET
         ERROR_VARIABLE _err

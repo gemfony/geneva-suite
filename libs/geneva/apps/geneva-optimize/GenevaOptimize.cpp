@@ -32,7 +32,7 @@
  * @brief geneva-optimize: Geneva's generic optimizer, installed into bin/.
  *
  * No optimization problem is compiled in. The problem comes from a module named with
- * @c --individual (or the @c individual_plugin_path key of ./config/GOptimizer.json): the path of a
+ * @c --individual (or the @c individual_module_path key of ./config/GOptimizer.json): the path of a
  * user's module, or the plain name of one shipped with Geneva. The shipped
  * @c GExternalEvaluatorIndividual hands every evaluation to an external program named in
  * ./config/GExternalEvaluatorIndividual.json, so a problem can be optimized without a compiler.
@@ -68,12 +68,12 @@ int main(int argc, char **argv) {
         argc,
         argv,
         {.produce = [](GOptimizer &go, const GOptimizationDescription &) -> int {
-            // Under --update-configs the program needs no problem: optimize() writes the files of
+            // Under --update_configs the program needs no problem: optimize() writes the files of
             // the program and ends it
             if(not go.getContentCreator() and not Gem::Common::GParserBuilder::updateInPlace()) {
                 std::cerr << "No optimization problem is available. Name one with --individual "
                              "<path to a module>.so or --individual <name of a shipped module> (or "
-                             "the individual_plugin_path key of ./config/GOptimizer.json)."
+                             "the individual_module_path key of ./config/GOptimizer.json)."
                           << '\n';
                 return 1;
             }
@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
             // A problem with several criteria stores one raw result per criterion; the raw fitness
             // above is the first. (For a Pareto-sorted run the individual is one member of the
             // non-dominated front.)
-            if(const std::size_t n_criteria = best->getNStoredResults(); n_criteria > 1) {
+            if(const std::size_t n_criteria = best->numberOfCriteria(); n_criteria > 1) {
                 for(std::size_t c = 0; c < n_criteria; ++c) {
                     std::cout << "  raw fitness[" << c << "] = " << best->raw_fitness(c) << '\n';
                 }

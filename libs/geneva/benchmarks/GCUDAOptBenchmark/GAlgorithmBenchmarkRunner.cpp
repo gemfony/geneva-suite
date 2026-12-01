@@ -168,7 +168,7 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
 
     // Attach termination monitor
     auto monitor = std::make_shared<GBenchmarkTerminationMonitor>();
-    alg->registerPluggableOM(monitor);
+    alg->registerMonitor(monitor);
 
     // Build a fresh individual fully configured the way the factory's get_as<>() would be (base options
     // from the config file), with the benchmark's genome dimension, then set its demo function.

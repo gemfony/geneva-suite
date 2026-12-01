@@ -9,7 +9,7 @@ its `comment`, its code `default` and its `value`.
 ## This is generated — do not edit by hand
 
 Every file here is produced from the code's registered parameters and comments (the same machinery that
-backs `--update-configs`), so it can never drift from the code. The header carries no creation timestamp,
+backs `--update_configs`), so it can never drift from the code. The header carries no creation timestamp,
 so the output is byte-stable and regenerating it produces no spurious diff.
 
 - **Regenerate** (after the code's registered defaults or comments change):
@@ -29,6 +29,6 @@ so the output is byte-stable and regenerating it produces no spurious diff.
 
 These files are **documentation**, not the configuration any binary reads at runtime. A built or installed
 binary reads its own `config/` directory. To get a runnable, editable copy of a binary's configuration, run
-that binary once with `--update-configs` (it creates any missing config from these same defaults), or copy
+that binary once with `--update_configs` (it creates any missing config from these same defaults), or copy
 the file you want from here. Per-example directories carry only their intentional overrides
 (`config-overrides.json`), not a full copy of these defaults.

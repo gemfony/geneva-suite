@@ -65,7 +65,7 @@ inline void provideNeuralNetworkTrainingData() {
                           ("geneva_unit_tests_nn_" + std::to_string(::getpid()) + ".dat");
         GNeuralNetworkIndividual::createHyperCubeNetworkData({2, 3, 1}, 20, 0.5)
             ->saveToDisk(file.string());
-        Gem::Common::neuralNetworkOptions()->set("trainingDataFile", file.string());
+        Gem::Common::neuralNetworkOptions()->set("training_data_file", file.string());
         REQUIRE(nnTrainingDataStore()->size() == 3); // loads the file into the singleton
         std::filesystem::remove(file);
     });

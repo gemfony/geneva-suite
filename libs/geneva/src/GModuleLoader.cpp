@@ -47,10 +47,10 @@
 #include "common/GModuleLoader.hpp"
 #include "common/GModuleManifest.hpp"
 #include "common/GProviderT.hpp"
-#include "geneva/GMarshallerPlugin.hpp" // GMarshallerProviderPtr -- a marshaller's holder
+#include "geneva/GMarshallerModule.hpp" // GMarshallerProviderPtr -- a marshaller's holder
 #include "geneva/GMarshallerSetup.hpp"  // marshallerProviderStore() -- the marshallers' store
 #include "geneva/oa/GFactoryStore.hpp"  // oaFactoryStore() -- the algorithms' store
-#include "geneva/oa/GOAPlugin.hpp"      // GOAProviderPtr -- the OA contribution's void* holder type
+#include "geneva/oa/GOAModule.hpp"      // GOAProviderPtr -- the OA contribution's void* holder type
 
 namespace Gem::Geneva {
 

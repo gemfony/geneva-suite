@@ -106,7 +106,7 @@ void GConjugateGradientDescentSettings::check() const {
         ". Must be in the range ]0.:1000.]"
     );
     checkThat(lbfgs_memory > 0, "The L-BFGS history size lbfgs_memory must be > 0");
-    checkThat(error_up > 0., "UP must be positive, got ", error_up);
+    checkThat(error_definition > 0., "UP must be positive, got ", error_definition);
 }
 
 /******************************************************************************/
@@ -932,7 +932,7 @@ void GConjugateGradientDescent::finalize() {
         auto const x_min = this->at(best)->internalFPValues(activityMode::ACTIVEONLY);
 
         GHesseErrorOptions opts;
-        opts.up = settings_.error_up;
+        opts.up = settings_.error_definition;
         // FULL and MINOS both build the covariance (MINOS seeds its profile brackets from the
         // correlation-aware sigma); MINOS additionally computes the asymmetric profiled bounds.
         opts.full_covariance =
@@ -957,7 +957,7 @@ void GConjugateGradientDescent::finalize() {
         if(last_error_estimate_.valid) {
             std::ostringstream oss;
             oss << "GConjugateGradientDescent: parameter-error estimate at the minimum (UP = "
-                << settings_.error_up << ", "
+                << settings_.error_definition << ", "
                 << (last_error_estimate_.covariance_valid ? "profiled" : "parameter-fixed")
                 << "):\n";
             const std::size_t shown =

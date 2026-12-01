@@ -992,12 +992,12 @@ int releaseDuringRoundScenario(Report &report) {
 }
 
 /**
- * --update-configs (entry ...Refresh, no launcher): the cascade makes no MPI call, the callable
+ * --update_configs (entry ...Refresh, no launcher): the cascade makes no MPI call, the callable
  * writes the configuration file with its default, and the functions of the rounds throw.
  */
 int refreshScenario(Report &report, int argc, char **argv) {
     if(not Gem::Common::configEmissionRequested(argc, argv)) {
-        report.fail("the scenario must be started with --update-configs");
+        report.fail("the scenario must be started with --update_configs");
         return report.failures();
     }
     const std::filesystem::path file{std::string(Courtier::GMPICASCADECONFIGFILE)};
@@ -1019,9 +1019,9 @@ int refreshScenario(Report &report, int argc, char **argv) {
     report.check(cascade.group() == MPI_COMM_NULL, "there is a group");
     SquareMember member(report);
     LeadLifecycle lifecycle(false);
-    report.expectThrow("serve()", "--update-configs", [&] { std::ignore = cascade.serve(member); });
-    report.expectThrow("lead()", "--update-configs", [&] { cascade.lead(lifecycle); });
-    report.expectThrow("round()", "--update-configs", [&] {
+    report.expectThrow("serve()", "--update_configs", [&] { std::ignore = cascade.serve(member); });
+    report.expectThrow("lead()", "--update_configs", [&] { cascade.lead(lifecycle); });
+    report.expectThrow("round()", "--update_configs", [&] {
         std::ignore = cascade.round(NOTHING);
     });
     cascade.release(); // nothing
@@ -2033,12 +2033,12 @@ int submitterAbortsScenario(Report &report, bool twice) {
 }
 
 /**
- * abortJob() without MPI (entry ...AbortWithoutMpi, no launcher, --update-configs): the cascade
+ * abortJob() without MPI (entry ...AbortWithoutMpi, no launcher, --update_configs): the cascade
  * makes no MPI call, and abortJob() ends the process with the code.
  */
 int abortWithoutMpiScenario(Report &report, int argc, char **argv) {
     if(not Gem::Common::configEmissionRequested(argc, argv)) {
-        report.fail("the scenario must be started with --update-configs");
+        report.fail("the scenario must be started with --update_configs");
         return report.failures();
     }
     Gem::Common::beginConfigEmission();

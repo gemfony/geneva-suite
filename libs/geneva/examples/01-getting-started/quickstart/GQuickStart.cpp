@@ -110,7 +110,7 @@ int solve(geneva::GOptimizer &go) {
     plotter->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
     plotter->setVariableNames({"x", "y"});
     plotter->setLandscapeResolution(40);
-    go.registerPluggableOM(plotter);
+    go.registerMonitor(plotter);
 
     // Run, then read the best candidate found.
     auto best = go.optimize().getBestGlobalIndividual<first::GFirstProblem>();

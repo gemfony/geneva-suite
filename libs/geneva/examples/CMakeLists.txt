@@ -99,10 +99,10 @@ ENDIF()
 ADD_SUBDIRECTORY( 06-modules )
 
 # ---------------------------------------------------------------------------------------------------
-# Optional: refresh every shipped example config in place via the GOptimizer --update-configs
+# Optional: refresh every shipped example config in place via the GOptimizer --update_configs
 # switch.
 #
-# `make geneva_update_configs` runs each eligible example binary with --update-configs, which rewrites
+# `make geneva_update_configs` runs each eligible example binary with --update_configs, which rewrites
 # the configs in that binary's BUILD directory in canonical form (drop keys no registered parameter
 # consumes, keep existing values, add newly-registered keys with their defaults). It touches ONLY the
 # build tree; copying the refreshed configs back into the source tree is a deliberate, separate step
@@ -118,11 +118,11 @@ ADD_SUBDIRECTORY( 06-modules )
 #   cuda-worker / function-gpu       -- need a CUDA device;
 #   mpi-consumer                     -- needs mpirun;
 #   mpi-subclients                   -- refreshes its configs without mpirun (its MPI cascade makes no
-#                                       MPI call under --update-configs), but is not listed here yet;
+#                                       MPI call under --update_configs), but is not listed here yet;
 #   loadable-individual              -- a module only, run by geneva-optimize (needs --individual).
 # Those are refreshed by hand (or via their own run) when needed.
 OPTION(GENEVA_UPDATE_CONFIGS
-	"Add a 'geneva_update_configs' target that refreshes eligible example configs in place (build tree only) via GOptimizer --update-configs"
+	"Add a 'geneva_update_configs' target that refreshes eligible example configs in place (build tree only) via GOptimizer --update_configs"
 	OFF)
 
 IF(GENEVA_UPDATE_CONFIGS)
@@ -139,15 +139,15 @@ IF(GENEVA_UPDATE_CONFIGS)
 			GDependentConstraints          # dependent-constraints
 			GAlgorithmChaining)            # algorithm-chaining
 	ADD_CUSTOM_TARGET(geneva_update_configs
-			COMMENT "Refreshing eligible example configs in place via --update-configs (build tree only)")
+			COMMENT "Refreshing eligible example configs in place via --update_configs (build tree only)")
 	FOREACH(_gpb_target IN LISTS GENEVA_UPDATE_CONFIG_TARGETS)
 		IF(TARGET ${_gpb_target})
 			# Run the built binary in its own build directory (where its config/ was copied), so it
 			# rewrites ./config/*.json there.
 			ADD_CUSTOM_COMMAND(TARGET geneva_update_configs POST_BUILD
-					COMMAND ${_gpb_target} --update-configs
+					COMMAND ${_gpb_target} --update_configs
 					WORKING_DIRECTORY $<TARGET_FILE_DIR:${_gpb_target}>
-					COMMENT "  ${_gpb_target} --update-configs"
+					COMMENT "  ${_gpb_target} --update_configs"
 					VERBATIM)
 			ADD_DEPENDENCIES(geneva_update_configs ${_gpb_target})
 		ENDIF()
@@ -160,7 +160,7 @@ ENDIF()
 # source-browser sees every standard configuration and what each parameter means, without building.
 #
 # The reference is generated (never hand-edited) by running a representative GOptimizer example with
-# --update-configs, which materializes GOptimizer.json, every registered optimization-algorithm
+# --update_configs, which materializes GOptimizer.json, every registered optimization-algorithm
 # config and the standard individual config. The GEM_CONFIG_REFERENCE environment variable
 # suppresses the header's creation timestamp, so the output is byte-stable and regenerating it
 # produces no spurious diff.

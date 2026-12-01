@@ -60,11 +60,11 @@
 #                 addition to the consumer/port/--client flags the script already
 #                 supplies. Use it for options the script does not model itself --
 #                 e.g. an algorithm chain (-a "ea,cgd") or a client prefetch depth
-#                 (--beast_prefetchDepth=4). Flags meant for one role are harmless to
+#                 (--beast_prefetch_depth=4). Flags meant for one role are harmless to
 #                 the other (a client ignores -a; a server has no prefetch).
 #
 # Examples:
-#   ./startLocalJobs.sh ./GSimpleOptimizer 15 10000 beast -- -a "ea,cgd" --beast_prefetchDepth=4
+#   ./startLocalJobs.sh ./GSimpleOptimizer 15 10000 beast -- -a "ea,cgd" --beast_prefetch_depth=4
 #   ./startLocalJobs.sh ./GSimpleOptimizer 15 18830 mqtt
 #
 # Environment:

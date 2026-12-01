@@ -110,6 +110,14 @@ struct GCLCallBackOptionT; // below
  */
 namespace Detail {
 
+/** @brief Whether T is a std::optional (a value that may be "not set": JSON null in a file, the
+ *  option left out on the command line) */
+template <typename T>
+inline constexpr bool is_optional_v = false;
+/** @brief Whether T is a std::optional: it is */
+template <typename T>
+inline constexpr bool is_optional_v<std::optional<T>> = true;
+
 /******************************************************************************/
 /** @brief Converts a scalar configuration value to its on-disk string form.
  *  @tparam T The scalar parameter type
@@ -211,8 +219,8 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
  *  as the JSON string of its name (every enumeration of a configuration file has a name table,
  *  enum_names_v; this is checked at compile time); strings are stored as JSON strings, a
  *  duration as the JSON number of its count; everything else is stored as a JSON string produced
- *  by cfgScalarToString, preserving that type's to_string/from_string round-trip. The read path
- *  is cfgScalarFromJson().
+ *  by cfgScalarToString, preserving that type's to_string/from_string round-trip. A std::optional
+ *  that is not set is JSON null. The read path is cfgScalarFromJson().
  *  @tparam T The scalar parameter type
  *  @param v The value to convert
  *  @return The JSON value stored under a parameter's "value"/"default" key */
@@ -223,7 +231,11 @@ boost::json::value cfgScalarToJson(T const &v) {
         "An enumeration in a configuration file is written by name: give it a name table "
         "(enum_names_v in common/GCommonEnums.hpp)"
     );
-    if constexpr(std::is_same_v<T, std::int8_t> || std::is_same_v<T, std::uint8_t>) {
+    if constexpr(is_optional_v<T>) {
+        // A value that is not set is JSON null
+        return v ? cfgScalarToJson(*v) : boost::json::value(nullptr);
+    }
+    else if constexpr(std::is_same_v<T, std::int8_t> || std::is_same_v<T, std::uint8_t>) {
         // Widen (u)int8_t so it is emitted as a numeric value rather than a single character; the
         // symmetric read path (cfgScalarFromString) parses it back through the same wider integer.
         using wider = std::conditional_t<std::is_signed_v<T>, int, unsigned int>;
@@ -302,13 +314,15 @@ cfgGroupEntry(boost::json::object const &parent, std::string const &key) {
  *  @param is_list Whether the parameter holds a list of values (a vector or array parameter)
  *  @param group The label of the enclosing group of a combined parameter, empty otherwise (names
  *         the key in the error text)
+ *  @param nullable Whether a scalar "value" may be null (a std::optional parameter: not set)
  *  @return A pointer to the entry's "value", or nullptr if @p key is absent
  *  @throws gem_exception if the entry is not of that form (see cfgRefuseEntry()) */
 inline boost::json::value const *cfgEntryValue(
     boost::json::object const &parent,
     std::string const &key,
     bool is_list,
-    std::string const &group = std::string()
+    std::string const &group = std::string(),
+    bool nullable = false
 ) {
     auto const *entry = parent.if_contains(key);
     if(entry == nullptr) {
@@ -318,7 +332,8 @@ inline boost::json::value const *cfgEntryValue(
     auto const *v = entry->is_object() ? entry->get_object().if_contains("value") : nullptr;
     bool const well_formed =
         v != nullptr &&
-        (is_list ? v->is_array() : not(v->is_object() || v->is_array() || v->is_null()));
+        (is_list ? v->is_array()
+                 : not(v->is_object() || v->is_array() || (v->is_null() && not nullable)));
     if(not well_formed) {
         cfgRefuseEntry(
             group.empty() ? key : std::format("{}/{}", group, key),
@@ -398,7 +413,8 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
  *  read as the number 5. An enumeration is read by cfgEnumFromJson() (and must have a name table,
  *  checked at compile time). A duration is the number of its count, refused by checkedDuration() if
  *  it is no time limit. Every other type (a string, a custom type) is stored as a string and read
- *  through cfgScalarFromString().
+ *  through cfgScalarFromString(). A std::optional reads JSON null as "not set" and refuses an
+ *  empty string.
  *  @tparam T The scalar parameter type
  *  @param v The JSON value of the entry
  *  @param key The configuration key the value belongs to (named in the error text)
@@ -412,7 +428,27 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
         "An enumeration in a configuration file is read by name: give it a name table "
         "(enum_names_v in common/GCommonEnums.hpp)"
     );
-    if constexpr(named_enum<T>) {
+    if constexpr(is_optional_v<T>) {
+        // JSON null is "not set"; an empty string is no value either and is refused, so that a
+        // file cannot say "not set" in two ways
+        if(v.is_null()) {
+            return std::nullopt;
+        }
+        using value_type = typename T::value_type;
+        value_type value = cfgScalarFromJson<value_type>(v, key);
+        if constexpr(std::is_same_v<value_type, std::string>) {
+            checkThat(
+                not value.empty(),
+                "The configuration entry \"",
+                key,
+                "\" is the empty string. A value that is not set is written null, e.g. \"",
+                key,
+                "\": { \"value\": null }"
+            );
+        }
+        return T(std::move(value));
+    }
+    else if constexpr(named_enum<T>) {
         return cfgEnumFromJson<T>(v, key);
     }
     else if constexpr(IntegralDuration<T>) {
@@ -814,7 +850,13 @@ private:
     void load_from(boost::json::object const &root) override {
         // An absent key keeps the value seeded from the default in the constructor; a present one
         // of the wrong form is refused.
-        if(auto const *v = Detail::cfgEntryValue(root, GParsableI::optionName(0), false)) {
+        if(auto const *v = Detail::cfgEntryValue(
+               root,
+               GParsableI::optionName(0),
+               false,
+               std::string(),
+               Detail::is_optional_v<parameter_type>
+           )) {
             par_ = Detail::cfgScalarFromJson<parameter_type>(*v, GParsableI::optionName(0));
         }
     }
@@ -992,15 +1034,25 @@ private:
         if(group == nullptr) {
             return;
         }
-        if(auto const *v =
-               Detail::cfgEntryValue(*group, GParsableI::optionName(0), false, combined_label_)) {
+        if(auto const *v = Detail::cfgEntryValue(
+               *group,
+               GParsableI::optionName(0),
+               false,
+               combined_label_,
+               Detail::is_optional_v<par0_type>
+           )) {
             par0_ = Detail::cfgScalarFromJson<par0_type>(
                 *v,
                 combined_label_ + "/" + GParsableI::optionName(0)
             );
         }
-        if(auto const *v =
-               Detail::cfgEntryValue(*group, GParsableI::optionName(1), false, combined_label_)) {
+        if(auto const *v = Detail::cfgEntryValue(
+               *group,
+               GParsableI::optionName(1),
+               false,
+               combined_label_,
+               Detail::is_optional_v<par1_type>
+           )) {
             par1_ = Detail::cfgScalarFromJson<par1_type>(
                 *v,
                 combined_label_ + "/" + GParsableI::optionName(1)
@@ -1417,7 +1469,7 @@ private:
  * class assumes that the parameter_type can be streamed using operator<< or
  * operator>>
  *
- * Command-line options may be hidden (listed by --showAll, not by --help), grouped into sections of
+ * Command-line options may be hidden (listed by --show_all, not by --help), grouped into sections of
  * the help text, flags or repeatable; a malformed command line throws GCommandLineError; an early
  * parse reads only the options known so far; givenExplicitly() tells a given option from a default.
  * A program that registers command-line options includes common/GCommandLineParser.hpp, which holds
@@ -1496,7 +1548,7 @@ public:
     static void setCheckUnknownKeys(bool enabled);
     /** @brief Retrieves whether the unknown-configuration-key diagnostic is enabled */
     static bool checkUnknownKeys();
-    /** @brief Globally selects whether an unknown configuration-file key is an error (true, the default) or a warning (false; a program's --ignore-unknown-keys). Either names the nearest known key. Only takes effect when the check is enabled. Call once at startup. */
+    /** @brief Globally selects whether an unknown configuration-file key is an error (true, the default) or a warning (false; a program's --ignore_unknown_keys). Either names the nearest known key. Only takes effect when the check is enabled. Call once at startup. */
     static void setUnknownKeyIsError(bool is_error);
     /** @brief Retrieves whether unknown configuration-file keys are treated as an error */
     static bool unknownKeyIsError();
@@ -1515,7 +1567,7 @@ public:
     /** @brief Whether the last parse found the option on the command line, not its default */
     [[nodiscard]] bool givenExplicitly(std::string const &option_name) const;
     /** @brief Starts a section of the help text: the command-line options registered from now on
-     *  are listed under @p caption, the hidden ones (--showAll) under @p hidden_caption if given */
+     *  are listed under @p caption, the hidden ones (--show_all) under @p hidden_caption if given */
     void beginCLSection(std::string const &caption, std::string const &hidden_caption = "");
     /** @brief Registers a flag, an option without a value: @p flag is true if it is given */
     GCLParsableI &registerCLFlag(
@@ -1993,7 +2045,8 @@ public:
     GCLParsableI &registerCLParameter(
         std::string const &option_name,
         std::optional<parameter_type> &parameter,
-        std::string const &comment = std::string()
+        std::string const &comment = std::string(),
+        std::optional<std::type_identity_t<parameter_type>> const &implicit_value = std::nullopt
     );
 
     /***************************************************************************/
@@ -2140,7 +2193,7 @@ private:
     /** @brief Stores a command-line proxy in the current section of the help text */
     GCLParsableI &addCLProxy_(std::shared_ptr<GCLParsableI> proxy);
     /** @brief Adds the command-line options to @p desc, grouped by section; with @p show_all the
-     *  hidden ones too, with @p with_help --help and --showAll at the head of the first section */
+     *  hidden ones too, with @p with_help --help and --show_all at the head of the first section */
     void describeCLOptions_(
         boost::program_options::options_description &desc,
         bool show_all,
@@ -2203,7 +2256,7 @@ private:
     static std::mutex
         configfile_parser_mutex_; ///< Synchronization of access to configuration files (may only happen serially)
     // The four process-wide switches (see resetProcessSettings() for their defaults). Process-wide by
-    // design: --update-configs, for one, applies to every configuration file of the process. Atomic,
+    // design: --update_configs, for one, applies to every configuration file of the process. Atomic,
     // because parsers on several threads read them.
     static std::atomic<bool>
         unknown_key_is_error_; ///< If true, an unknown configuration-file key throws instead of warning

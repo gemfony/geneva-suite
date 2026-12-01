@@ -106,10 +106,10 @@ TEST_CASE("Ant Colony Optimization optimizes a 5-dim flat sphere", "[acor]") {
     auto pop = std::make_shared<OA::GAntColonyOptimization>();
     pop->settings().archive_size = 50;
     pop->settings().n_ants = 2;
-    pop->settings().max_iteration = 2000;
-    pop->settings().max_stall_iteration =
+    pop->settings().max_iterations = 2000;
+    pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the archive fully converges
-    pop->settings().report_iteration = 100000;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereACOR<5>().clone());
     pop->optimize();
 
@@ -124,10 +124,10 @@ TEST_CASE("Ant Colony Optimization optimizes a 10-dim flat sphere", "[acor]") {
     auto pop = std::make_shared<OA::GAntColonyOptimization>();
     pop->settings().archive_size = 50;
     pop->settings().n_ants = 2;
-    pop->settings().max_iteration = 3000;
-    pop->settings().max_stall_iteration =
+    pop->settings().max_iterations = 3000;
+    pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the archive fully converges
-    pop->settings().report_iteration = 100000;
+    pop->settings().report_interval = 100000;
     pop->push_back(SphereACOR<10>().clone());
     pop->optimize();
 

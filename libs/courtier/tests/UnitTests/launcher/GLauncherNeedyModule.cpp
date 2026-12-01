@@ -37,7 +37,7 @@
 
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
-#include "courtier/GConsumerPlugin.hpp"
+#include "courtier/GConsumerModule.hpp"
 #include "launcher/GLauncherTestSupport.hpp"
 
 // The entry point's name is fixed by the module scheme (common/GModuleManifest.hpp).

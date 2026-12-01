@@ -32,11 +32,11 @@
  * loopback unit tests, this runs the server and the clients as separate OS processes (typically
  * launched together by startLocalJobs.sh), so it validates the real cross-process behaviour.
  *
- *   server : GCourtierNetworkedExerciser [-c beast] [--beast_port P] [--nWorkItems N] [--faultEvery K]
+ *   server : GCourtierNetworkedExerciser [-c beast] [--beast_port P] [--n_work_items N] [--fault_every K]
  *   client : GCourtierNetworkedExerciser  --client [-c beast] [--beast_ip HOST] [--beast_port P]
  *
  * The server submits a batch through the courtier span+policy executor and prints OK/FAIL plus the
- * processed count; with --faultEvery K, every K-th item throws and the clone-on-partial-return
+ * processed count; with --fault_every K, every K-th item throws and the clone-on-partial-return
  * policy is used (so every slot must still end up processed).
  */
 
@@ -160,9 +160,9 @@ int main(int argc, char **argv) {
         static_cast<unsigned short>(10000),
         "the beast server's TCP port"
     );
-    gpb.registerCLParameter("nWorkItems", n, 200uz, "number of work items the server submits");
+    gpb.registerCLParameter("n_work_items", n, 200uz, "number of work items the server submits");
     gpb.registerCLParameter(
-        "faultEvery",
+        "fault_every",
         fault_every,
         0uz,
         "every K-th item throws (0 = none); switches to clone-on-partial-return"

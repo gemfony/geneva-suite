@@ -275,7 +275,7 @@ void GCollectiveMonitor::informationFunction_(
  *
  * @param om_ptr A shared pointer to the pluggable monitor to be added; must not be empty (an empty pointer triggers an exception)
  */
-void GCollectiveMonitor::registerPluggableOM(const std::shared_ptr<OA::GBasePluggableOM> &om_ptr) {
+void GCollectiveMonitor::registerMonitor(const std::shared_ptr<OA::GBasePluggableOM> &om_ptr) {
     if(om_ptr) {
         pluggable_monitors_.push_back(om_ptr);
     }
@@ -293,7 +293,7 @@ void GCollectiveMonitor::registerPluggableOM(const std::shared_ptr<OA::GBasePlug
  *
  * @return true if at least one pluggable monitor is registered, false otherwise
  */
-bool GCollectiveMonitor::hasOptimizationMonitors() const {
+bool GCollectiveMonitor::hasMonitors() const {
     return not pluggable_monitors_.empty();
 }
 
@@ -301,7 +301,7 @@ bool GCollectiveMonitor::hasOptimizationMonitors() const {
 /**
  * @brief Allows to clear all registered monitors
  */
-void GCollectiveMonitor::resetPluggbleOM() {
+void GCollectiveMonitor::resetMonitors() {
     pluggable_monitors_.clear();
 }
 
@@ -522,7 +522,7 @@ void GAllSolutionFileLogger::declareStream_(OA::GOptimizationAlgorithmBase const
         add(std::type_identity<std::int32_t>{}, columnType::INTEGER);
         add(std::type_identity<bool>{}, columnType::BOOLEAN);
     }
-    for(std::size_t i = 0; i < first->getNStoredResults(); ++i) {
+    for(std::size_t i = 0; i < first->numberOfCriteria(); ++i) {
         columns.push_back(
             {.name = "fitness_" + Gem::Common::to_string(i), .type = columnType::FLOATING}
         );
@@ -576,7 +576,7 @@ void GAllSolutionFileLogger::recordPopulation_(OA::GOptimizationAlgorithmBase co
             add(std::type_identity<bool>{});
         }
         const bool processed = ind->is_processed();
-        for(std::size_t i = 0; i < ind->getNStoredResults(); ++i) {
+        for(std::size_t i = 0; i < ind->numberOfCriteria(); ++i) {
             if(not processed) {
                 row.emplace_back(std::numeric_limits<double>::quiet_NaN());
             }

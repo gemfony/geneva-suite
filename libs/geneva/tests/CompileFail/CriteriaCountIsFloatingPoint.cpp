@@ -40,15 +40,13 @@ using namespace Gem::Geneva::Genome;
 class Problem : public GGenomeT<Problem> {
 public:
     using genome_only = void;
+    Problem() {
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    Problem()
-      : GGenomeT(std::size_t{2}) {
-    }
+        this->setNumberOfCriteria(std::size_t{2});
 #else
-    Problem()
-      : GGenomeT(2.) {
-    }
+        this->setNumberOfCriteria(2.);
 #endif
+    }
     static constexpr std::string_view class_name = "Problem";
     std::vector<double> evaluate() override {
         return {0., 0.};

@@ -126,7 +126,7 @@ gem_courtier_test(GCourtierLifecycleTests   M  GCourtierLifecycleTests.cpp)
 # The launcher (courtier/GLauncherT.hpp) with consumer modules of its own (launcher/): the default
 # consumer, help, a malformed command line, the refusals, a choice in main() against the command
 # line. The program is linked with exported symbols, so that a module shares its catalogue. Under
-# --update-configs the parser rewrites configuration files for the rest of the process: that case
+# --update_configs the parser rewrites configuration files for the rest of the process: that case
 # runs in an entry of its own.
 gem_courtier_test(GCourtierLauncherTests S SPEC "~[refresh]" GCourtierLauncherTests.cpp
 	launcher/GLauncherTestSupport.hpp)
@@ -344,8 +344,8 @@ IF(GEM_BUILD_WITH_MPI_CONSUMER)
 	# client still there is told and ends, within a bound.
 	gem_courtier_mpi_scenario(GCourtierMpiStopParkedTest 3 stop-parked)
 	gem_courtier_mpi_scenario(GCourtierMpiStopEvaluatingTest 3 stop-evaluating)
-	gem_courtier_mpi_scenario(GCourtierMpiStopLateRankTest 3 stop-late-rank --lateMs=3000)
-	gem_courtier_mpi_scenario(GCourtierMpiStopClientLeftTest 3 stop-client-left --leaveAfter=20)
+	gem_courtier_mpi_scenario(GCourtierMpiStopLateRankTest 3 stop-late-rank --late_ms=3000)
+	gem_courtier_mpi_scenario(GCourtierMpiStopClientLeftTest 3 stop-client-left --leave_after=20)
 
 	# The binding of the MPI transport's calls to MPI (GMPICalls, courtier's MPI library) on two ranks:
 	# messages of three tags and lengths arrive in order, every send completes, a send is given up.
@@ -545,9 +545,9 @@ IF(GEM_BUILD_WITH_MPI_CONSUMER)
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeTwoThreads 3 M zero two-threads)
 	# release() waits for a running round; a round() after it throws
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeReleaseDuringRound 3 M zero release-during-round)
-	# --update-configs: no MPI call, the file is written
+	# --update_configs: no MPI call, the file is written
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeRefresh 1 M zero refresh NO_LAUNCHER
-		ARGS --update-configs)
+		ARGS --update_configs)
 	# A wrong role is refused with the layout and the remedy
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeRequireRoleA 4 M zero require-role-a)
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeRequireRoleB 3 M zero require-role-b)
@@ -624,7 +624,7 @@ IF(GEM_BUILD_WITH_MPI_CONSUMER)
 			"The job is ended (MPI_Abort)"
 		REFUSE "a second call of abortJob()")
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeAbortWithoutMpi 1 M 42 abort-without-mpi
-		NO_LAUNCHER ARGS --update-configs
+		NO_LAUNCHER ARGS --update_configs
 		EXPECT "GMPICascade::abortJob" "the submitter failed without MPI"
 			"the process is ended with the exit code 42")
 	# ... and from inside setUp(), tearDown() or a member's serveRound() (one member there: one rank

@@ -227,7 +227,7 @@ std::ostream &operator<<(std::ostream &os, const parSet &p_s) {
  * them is DEFAULTMAXPARSCANSTALLIT (the default of its configuration file as well).
  */
 GParameterScan::GParameterScan() {
-    settings_.max_stall_iteration = DEFAULTMAXPARSCANSTALLIT;
+    settings_.max_stall_iterations = DEFAULTMAXPARSCANSTALLIT;
 }
 
 /******************************************************************************/

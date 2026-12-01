@@ -102,11 +102,12 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode m
     const fs::path settings =
         fs::temp_directory_path() / "geneva-algorithm-contract" / (mnemonic + ".json");
     fs::create_directories(settings.parent_path());
+    fs::remove(settings); // written anew: a file of an earlier run may hold keys of another version
 
     Gem::Geneva::GOptimizer go;
     go.push_back(std::make_shared<ContractBowl>(mode));
     go.addAlgorithm(mnemonic, settings);
-    go.getRegisteredAlgorithms().at(0)->settings().max_iteration = 200;
+    go.getRegisteredAlgorithms().at(0)->settings().max_iterations = 200;
 
     auto const best = go.optimize().getBestGlobalIndividual<ContractBowl>();
     REQUIRE(best);

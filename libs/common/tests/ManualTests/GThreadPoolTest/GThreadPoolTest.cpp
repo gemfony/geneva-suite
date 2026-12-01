@@ -177,17 +177,17 @@ int main(int argc, char **argv) {
     Gem::Common::GParserBuilder gpb;
 
     // Register some command line options
-    gpb.registerCLParameter<std::size_t>("nJobs,j", nJobs, NJOBS)
+    gpb.registerCLParameter<std::size_t>("n_jobs,j", nJobs, NJOBS)
         << "The number of testTask objects on which work is performed";
 
-    gpb.registerCLParameter<std::size_t>("nIterations,i", nIterations, NITERATIONS)
+    gpb.registerCLParameter<std::size_t>("n_iterations,i", nIterations, NITERATIONS)
         << "The number of test iteration";
 
-    gpb.registerCLParameter<std::size_t>("nResizeEvents,r", nResizeEvents, NRESIZEEVENTS)
+    gpb.registerCLParameter<std::size_t>("n_resize_events,r", nResizeEvents, NRESIZEEVENTS)
         << "Tests random resizing of the thread pool \"nResizeEvents\" times";
 
     gpb.registerCLParameter<bool>(
-        "simulateThreadCrash,s",
+        "simulate_thread_crash,s",
         simulateThreadCrash,
         false // the default value
         ,
@@ -198,7 +198,7 @@ int main(int argc, char **argv) {
     );
 
     gpb.registerCLParameter<bool>(
-        "showCLOptions,o",
+        "show_cl_options,o",
         showCLOptions,
         false // the default value
         ,

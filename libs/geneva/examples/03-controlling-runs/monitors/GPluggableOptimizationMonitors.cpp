@@ -37,6 +37,7 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GCommandLineParser.hpp" // the options without a default
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 
@@ -47,17 +48,17 @@ using namespace Gem::Geneva;
 
 /** The program's own options */
 struct ProgramOptions {
-    bool printValid = false;                 ///< --printValid
-    bool useRawFitness = false;              ///< --useRawFitness
-    std::string monitorSpec = "empty";       ///< --monitorSpec
-    bool bestOnly = false;                   ///< --bestOnly
-    bool observeBoundaries = false;          ///< --observeBoundaries
-    std::string logAll = "empty";            ///< --logAll
-    std::string monitorNAdaptions = "empty"; ///< --monitorNAdaptions
-    std::string logSigma = "empty";          ///< --logSigma
-    std::string monitorTimings = "empty";    ///< --monitorTimings
-    bool addOneOnly = false;                 ///< --addOneOnly
-    bool printInitial = false;               ///< --printInitial
+    bool printValid = false;                      ///< --printValid
+    bool useRawFitness = false;                   ///< --use_raw_fitness
+    std::optional<std::string> monitorSpec;       ///< --monitor_spec
+    bool bestOnly = false;                        ///< --best_only
+    bool observeBoundaries = false;               ///< --observe_boundaries
+    std::optional<std::string> logAll;            ///< --log_all
+    std::optional<std::string> monitorNAdaptions; ///< --monitorNAdaptions
+    std::optional<std::string> logSigma;          ///< --log_sigma
+    std::optional<std::string> monitorTimings;    ///< --monitor_timings
+    bool addOneOnly = false;                      ///< --addOneOnly
+    bool printInitial = false;                    ///< --print_initial
 };
 
 /**
@@ -92,14 +93,14 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     //---------------------------------------------------------------------------
     // Register pluggable optimization monitors, if requested by the user. Each records into a
     // stream of its own, named by its option: a CSV file, and for most a plot, in the record
-    // directory (./records, or --recordDir)
+    // directory (./records, or --record_dir)
 
     // Register a progress plotter with the global optimization algorithm factory
     //! [monitors:register-plotter]
-    if(monitorSpec != "empty") {
+    if(monitorSpec) {
         auto const progplot_ptr = std::make_shared<GProgressPlotter>();
 
-        progplot_ptr->setProfileSpec(monitorSpec);
+        progplot_ptr->setProfileSpec(*monitorSpec);
         progplot_ptr->setObserveBoundaries(observeBoundaries);
         progplot_ptr->setMonitorValidOnly(
             printValid
@@ -114,13 +115,13 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
         // Request printing of png files (upon processing of the .C file with ROOT)
         progplot_ptr->setAddPrintCommand(true);
 
-        go.registerPluggableOM(progplot_ptr);
+        go.registerMonitor(progplot_ptr);
     }
     //! [monitors:register-plotter]
 
-    if(logAll != "empty") {
+    if(logAll) {
         auto const allSolutionLogger_ptr = std::make_shared<GAllSolutionFileLogger>();
-        allSolutionLogger_ptr->setStreamName(logAll);
+        allSolutionLogger_ptr->setStreamName(*logAll);
         allSolutionLogger_ptr->setUseTrueFitness(
             false
         ); // Record the "transformed" fitness, not the "true" value
@@ -130,38 +131,38 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
             allSolutionLogger_ptr->setPrintInitial();
         }
 
-        go.registerPluggableOM(allSolutionLogger_ptr);
+        go.registerMonitor(allSolutionLogger_ptr);
     }
 
-    if(monitorNAdaptions != "empty") {
+    if(monitorNAdaptions) {
         auto const nAdaptionsLogger_ptr = std::make_shared<GNAdpationsLogger>();
-        nAdaptionsLogger_ptr->setStreamName(monitorNAdaptions);
+        nAdaptionsLogger_ptr->setStreamName(*monitorNAdaptions);
         nAdaptionsLogger_ptr->setMonitorBestOnly(false); // Output information for all individuals
         nAdaptionsLogger_ptr->setAddPrintCommand(
             true
         ); // Create a PNG file if Root-file is executed
 
-        go.registerPluggableOM(nAdaptionsLogger_ptr);
+        go.registerMonitor(nAdaptionsLogger_ptr);
     }
 
-    if(logSigma != "empty") {
+    if(logSigma) {
         auto const sigmaLogger_ptr =
             std::make_shared<GAdaptorPropertyLogger<double>>("GDoubleGaussAdaptor", "sigma");
-        sigmaLogger_ptr->setStreamName(logSigma);
+        sigmaLogger_ptr->setStreamName(*logSigma);
 
         sigmaLogger_ptr->setMonitorBestOnly(false); // Output information for all individuals
         sigmaLogger_ptr->setAddPrintCommand(true);  // Create a PNG file if Root-file is executed
 
-        go.registerPluggableOM(sigmaLogger_ptr);
+        go.registerMonitor(sigmaLogger_ptr);
     }
 
-    if(monitorTimings != "empty") {
+    if(monitorTimings) {
         auto const processingTimesLogger_ptr = std::make_shared<GProcessingTimesLogger>(
             100, // nBins in x-direction
             100  // nBins in y-direction
         );
-        processingTimesLogger_ptr->setStreamName(monitorTimings);
-        go.registerPluggableOM(processingTimesLogger_ptr);
+        processingTimesLogger_ptr->setStreamName(*monitorTimings);
+        go.registerMonitor(processingTimesLogger_ptr);
     }
 
     //---------------------------------------------------------------------------
@@ -213,7 +214,7 @@ int main(int argc, char **argv) {
     ProgramOptions options;
     auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter<bool>(
-            "validOnly",
+            "valid_only",
             options.printValid,
             false,
             "Enforces output of valid solutions only",
@@ -221,7 +222,7 @@ int main(int argc, char **argv) {
             true
         );
         gpb.registerCLParameter<bool>(
-            "useRawFitness",
+            "use_raw_fitness",
             options.useRawFitness,
             false,
             "Plot untransformed fitness value, even if a transformation takes place for the "
@@ -229,70 +230,61 @@ int main(int argc, char **argv) {
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
-        gpb.registerCLParameter<std::string>(
-            "monitorSpec",
+        gpb.registerCLParameter(
+            "monitor_spec",
             options.monitorSpec,
-            std::string("empty"),
             "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
             "double, by its index)"
         );
         gpb.registerCLParameter<bool>(
-            "bestOnly",
+            "best_only",
             options.bestOnly,
             false,
             "Allows you to specify whether only the best solutions should be monitored. This "
-            "option only has an effect when monitorSpec is set.",
+            "option only has an effect when --monitor_spec is set.",
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
         gpb.registerCLParameter<bool>(
-            "observeBoundaries",
+            "observe_boundaries",
             options.observeBoundaries,
             false,
-            "Only plot inside of specified boundaries (no effect, when monitorSpec hasn't been "
+            "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't been "
             "set)",
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
-        gpb.registerCLParameter<std::string>(
-            "logAll",
+        gpb.registerCLParameter(
+            "log_all",
             options.logAll,
-            std::string("empty"),
             "Records all solutions into the stream of the name given (a CSV file in the record "
             "directory)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
             std::string("all_solutions")
         );
-        gpb.registerCLParameter<std::string>(
-            "monitorAdaptions",
+        gpb.registerCLParameter(
+            "monitor_adaptions",
             options.monitorNAdaptions,
-            std::string("empty"),
             "Records the number of adaptions of all individuals over the course of the "
             "optimization into the stream of the name given (a CSV file and a plot in the record "
             "directory). Useful for evolutionary algorithms only.",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
             std::string("n_adaptions")
         );
-        gpb.registerCLParameter<std::string>(
-            "logSigma",
+        gpb.registerCLParameter(
+            "log_sigma",
             options.logSigma,
-            std::string("empty"),
             "Records the value of sigma of all adaptors, if GDoubleGaussAdaptors are being used, "
             "into the stream of the name given (a CSV file and a plot in the record directory)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
             std::string("adaptor_properties")
         );
-        gpb.registerCLParameter<std::string>(
-            "monitorTimings",
+        gpb.registerCLParameter(
+            "monitor_timings",
             options.monitorTimings,
-            std::string("empty"),
             "Records the times of all processing steps into the stream of this name (files "
             "<name>.csv and <name>.C in the record directory)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
             std::string("processing_times")
         );
         gpb.registerCLParameter<bool>(
-            "addOneIndividualOnly",
+            "add_one_individual_only",
             options.addOneOnly,
             false,
             "When set, results in a single individual being added to the collection. This may be "
@@ -301,7 +293,7 @@ int main(int argc, char **argv) {
             true
         );
         gpb.registerCLParameter<bool>(
-            "printInitial",
+            "print_initial",
             options.printInitial,
             false,
             "[logAll] When set, forces the printout of the initial population prior to the "

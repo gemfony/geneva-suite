@@ -121,8 +121,8 @@ int optimize(GOptimizer &go) {
     const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().default_population_size = 8;
     ea->settings().n_parents = 2;
-    ea->settings().max_iteration = 2;
-    go & ea;
+    ea->settings().max_iterations = 2;
+    go.addAlgorithm(ea);
     (void)go.optimize();
     return 0;
 }

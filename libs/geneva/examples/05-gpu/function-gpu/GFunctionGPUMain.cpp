@@ -261,7 +261,7 @@ int main(int argc, char **argv) {
         argc,
         argv,
         {.produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
-            // ---- --update-configs: materialize the configs this example owns, then exit ---------------
+            // ---- --update_configs: materialize the configs this example owns, then exit ---------------
             // The launcher forces the local thread-pool consumer for a config refresh, so the GPU consumer
             // is not built and its config would be missed; materialize it directly here (the constructor
             // only loads its config; the backend/kernel are acquired lazily on the first dispatch, so no
@@ -288,7 +288,7 @@ int main(int argc, char **argv) {
             // themselves.
             go.registerContentCreator(gfi_ptr);
 
-            // Default algorithm is "ea"; override on the command line (e.g. --optimizationAlgorithms "sa").
+            // Default algorithm is "ea"; override on the command line (e.g. --optimization_algorithms "sa").
             go.registerDefaultAlgorithm("ea");
 
             // Perform the optimization. With "--consumer gpu" every generation is scored in one bulk kernel launch.

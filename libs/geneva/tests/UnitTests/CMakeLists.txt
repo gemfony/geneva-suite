@@ -322,7 +322,7 @@ ENDFUNCTION()
 GEM_USER_MISTAKE(NoResult no_result
 	"evaluate() returned 0 result(s), but 1 were expected;Return one result per criterion")
 GEM_USER_MISTAKE(TwoResults two_results
-	"evaluate() returned 2 result(s), but 1 were expected;setNStoredResults(")
+	"evaluate() returned 2 result(s), but 1 were expected;setNumberOfCriteria(")
 GEM_USER_MISTAKE(EvaluationThrows evaluation_throws
 	"Processing has thrown an exception: my simulation failed")
 GEM_USER_MISTAKE(NoIndividual no_individual
@@ -351,7 +351,7 @@ GEM_USER_MISTAKE(MissingAlgorithmSettingsFile none
 GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none
-	"the argument ('x') for option '--waitForClients' is not a whole number" --waitForClients x)
+	"the argument ('x') for option '--wait_for_clients' is not a whole number" --wait_for_clients x)
 GEM_USER_MISTAKE(RemovedLimitOption none
 	"unrecognised option '--eaMaxIterations'" --eaMaxIterations 2)
 SET(_malformed_dir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/MalformedConfigFile)

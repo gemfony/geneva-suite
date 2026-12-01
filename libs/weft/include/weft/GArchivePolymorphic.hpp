@@ -105,7 +105,7 @@ using root_check_fn = void (*)(std::vector<std::string> &gaps);
  * Invariant 2 exception, recorded deliberately: this is a plain mutex over a leaked
  * process-wide registry, not a concurrency primitive that common/concurrency should
  * supply. The registry exists precisely to be reachable from static initializers and
- * from plugin-time registration, so coupling it to a facility with its own static
+ * from module-time registration, so coupling it to a facility with its own static
  * lifetime would recreate the initialization-order hazard it is built to defeat.
  */
 inline std::mutex &rootCheckMutex() {
@@ -115,7 +115,7 @@ inline std::mutex &rootCheckMutex() {
 
 /**
  * @brief The process-wide list of per-Root completeness checkers. Leaked (like the
- * registries themselves) so cross-TU / plugin-time registration never touches a
+ * registries themselves) so cross-TU / module-time registration never touches a
  * torn-down container at static-destruction time.
  */
 inline std::vector<root_check_fn> &rootChecks() {

@@ -8,7 +8,7 @@ possible). A further data set asks the network to tell points above a sine curve
 E.g., in order to train a network which is supposed to recognize a filled circle
 within a plain, issue the following command:
 
-GNeuralNetwork --trainingDataFile=./DataSets/hyper_sphere.dat --architecture=2-20-20-1
+GNeuralNetwork --training_data_file=./DataSets/hyper_sphere.dat --architecture=2-20-20-1
 
 This will create a neural network with 2 input nodes and one output node, as well
 as 20 nodes in each of two hidden layers. Training is done with evolutionary algorithms
@@ -21,7 +21,7 @@ root -l ./DataSets/hyper_sphere.dat.C
 The DataSets directory is not shipped: it is created in the build directory when this
 example is built, by running the freshly built binary once per distribution, e.g.
 
-GNeuralNetwork --trainingDataFile ./DataSets/hyper_sphere.dat --trainingDataType 2 --nDataSets 2000
+GNeuralNetwork --training_data_file ./DataSets/hyper_sphere.dat --training_data_type 2 --n_data_sets 2000
 
 (HYPERCUBE=1, HYPERSPHERE=2, AXISCENTRIC=3, SINUS=4). Each run writes the training set and
 its ROOT visualization macro. Regenerate a set with a different size or architecture at any

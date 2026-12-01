@@ -55,11 +55,11 @@
 
 /******************************************************************************/
 /**
- * @brief An n-dimensional paraboloid problem, written from scratch, shipped as a RUNTIME-LOADABLE plugin
- * that ALSO carries its own GPU marshaller (see GGPUParaboloidMarshaller.hpp / GGPUParaboloidPlugin.cpp).
+ * @brief An n-dimensional paraboloid problem, written from scratch, shipped as a RUNTIME-LOADABLE module
+ * that ALSO carries its own GPU marshaller (see GGPUParaboloidMarshaller.hpp / GGPUParaboloidModule.cpp).
  *
  * This is an ordinary Geneva flat individual -- identical in spirit to example
- * loadable-individual's loadable paraboloid; nothing about it is GPU- or plugin-specific. Its @c
+ * loadable-individual's loadable paraboloid; nothing about it is GPU- or module-specific. Its @c
  * evaluate() (the CPU reference) is @f$ f(x)=\sum_i x_i^2 @f$, minimised at the origin -- the SAME
  * math the companion device kernel (kernels/paraboloid.cu) runs, so a CPU run (@c --consumer @c
  * stc) and a GPU run (@c --consumer @c gpu) agree. The GPU path never calls @c evaluate(): the
@@ -112,10 +112,10 @@ public:
 
     /** @brief The OA-owned Gauss adaption config for a genome this problem produces. Reached generically
      *  through GGenomeFactory::getAdaptionConfig(), so the launcher need not know this type. */
-    static std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
         namespace OA = Gem::Geneva::OptimizationAlgorithms;
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+        auto cfg = OA::makeAdaptionConfig(sample);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
             cfg->groupDouble(i).gauss(c.sigma, OA::automatic, 1e-3, 2., 1.);
         }

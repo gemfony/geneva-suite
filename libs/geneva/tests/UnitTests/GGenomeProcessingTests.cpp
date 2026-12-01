@@ -184,7 +184,7 @@ public:
         GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
-        this->setNStoredResults(3); // three evaluation criteria
+        this->setNumberOfCriteria(3); // three evaluation criteria
     }
     SeamMulti(const SeamMulti &) = default;
 
@@ -430,7 +430,7 @@ TEST_CASE(
     ind.assignValueVector<double>(
         std::vector<double>{2.0, 3.0, 4.0}
     ); // criteria: {4, 2*9=18, 3*16=48}
-    REQUIRE(ind.getNStoredResults() == 3u);
+    REQUIRE(ind.numberOfCriteria() == 3u);
     ind.process();
 
     CHECK(ind.raw_fitness(0) == Approx(4.0));

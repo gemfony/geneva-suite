@@ -160,14 +160,14 @@ TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint
     for(std::size_t i = 0; i < 4; ++i) {
         alg.push_back(std::make_shared<GSelfRegisteredProblem>());
     }
-    auto config = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(GSelfRegisteredProblem{});
+    auto config = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
     config->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     alg.setAdaptionConfig(config);
     alg.settings().default_population_size = 4;
     alg.settings().n_parents = 2;
-    alg.settings().max_iteration = 2;
-    alg.settings().max_stall_iteration = 0;
-    alg.settings().report_iteration = 0;
+    alg.settings().max_iterations = 2;
+    alg.settings().max_stall_iterations = 0;
+    alg.settings().report_interval = 0;
     alg.settings().cp_interval = 1000; // the first iteration and the final one
     alg.settings().cp_directory = cp_dir.string();
     alg.settings().cp_base_name = "selfreg.cp";
@@ -219,7 +219,7 @@ TEST_CASE("A self-registered class crosses the wire", "[selfreg][wire]") {
 /******************************************************************************/
 TEST_CASE("A run names an individual class that is not registered", "[selfreg][goptimizer]") {
     Gem::Geneva::GOptimizer go;
-    go &std::make_shared<OA::GEvolutionaryAlgorithm>();
+    go.addAlgorithm(std::make_shared<OA::GEvolutionaryAlgorithm>());
     go.push_back(std::make_shared<GUnregisteredProblem>());
     CHECK_THROWS_WITH(
         go.optimize(),
@@ -268,7 +268,7 @@ TEST_CASE(
     fs::path const cp_dir = fs::temp_directory_path() /
                             ("geneva-selfreg-net-" + std::to_string(std::random_device{}()));
     auto config_of = [] {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(GSelfRegisteredProblem{});
+        auto cfg = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         return cfg;
     };
@@ -281,9 +281,9 @@ TEST_CASE(
     first.setAdaptionConfig(config_of());
     first.settings().default_population_size = 6;
     first.settings().n_parents = 2;
-    first.settings().max_iteration = 2;
-    first.settings().max_stall_iteration = 0;
-    first.settings().report_iteration = 0;
+    first.settings().max_iterations = 2;
+    first.settings().max_stall_iterations = 0;
+    first.settings().report_interval = 0;
     first.settings().cp_interval = 1000; // the first iteration and the final one
     first.settings().cp_directory = cp_dir.string();
     first.settings().cp_base_name = "selfreg-net.cp";
@@ -303,8 +303,8 @@ TEST_CASE(
         resumed.loadCheckpoint(final_cp);
         resumed.setAdaptionConfig(config_of());
         resumed.settings().cp_interval = 0;
-        resumed.settings().report_iteration = 0;
-        resumed.settings().max_iteration = resumed.getIteration() + 2;
+        resumed.settings().report_interval = 0;
+        resumed.settings().max_iterations = resumed.getIteration() + 2;
         resumed.optimize(resumed.getIteration() + 1);
         resumed_ok = true;
     }

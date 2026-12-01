@@ -65,7 +65,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 inline bool
 paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome::GGenome &b) {
-    const std::size_t n_crit = a.getNStoredResults();
+    const std::size_t n_crit = a.numberOfCriteria();
     const maxMode m = a.settings().max_mode;
 
     bool strictly_better_somewhere = false;
@@ -183,7 +183,7 @@ inline void appendFrontByCrowding(
 inline std::vector<std::size_t>
 nonDominatedRank(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
     const std::size_t sz = pop.size();
-    const std::size_t n_crit = sz > 0 ? pop[0]->getNStoredResults() : 1;
+    const std::size_t n_crit = sz > 0 ? pop[0]->numberOfCriteria() : 1;
 
     const std::vector<std::vector<std::size_t>> fronts = Detail::paretoFronts(pop);
 

@@ -97,13 +97,13 @@ public:
     GCLParsableI &operator=(GCLParsableI const &) = delete;
     GCLParsableI &operator=(GCLParsableI &&) = delete;
 
-    /** @brief Lists this option only under --showAll, not under --help (false: under both again);
+    /** @brief Lists this option only under --show_all, not under --help (false: under both again);
      *  it is read from the command line all the same */
     GCLParsableI &setHidden(bool hidden = true) {
         hidden_ = hidden;
         return *this;
     }
-    /** @brief Whether this option is listed only under --showAll */
+    /** @brief Whether this option is listed only under --show_all */
     [[nodiscard]] bool isHidden() const {
         return hidden_;
     }
@@ -118,7 +118,7 @@ protected:
     [[nodiscard]] virtual std::string content() const = 0;
 
 private:
-    bool hidden_ = false; ///< Whether --help leaves this option out (--showAll lists it)
+    bool hidden_ = false; ///< Whether --help leaves this option out (--show_all lists it)
     std::size_t section_ =
         0; ///< The section of the help text it is listed in (GParserBuilder::beginCLSection())
 };
@@ -439,30 +439,49 @@ GCLParsableI &Detail::GCLCallBackOptionT<parameter_type>::registerOption(
  * Adds an option without a default to the command line parameters: @p parameter receives the value
  * only if the option is given (Boost.ProgramOptions calls the notifier of a value without default
  * only then), and is left as it was otherwise. It takes the place of a reserved value that means
- * "not given".
+ * "not given"; an empty string is refused, naming the option. With @p implicit_value, the option
+ * given without a value takes that one.
  *
  * @tparam parameter_type The type of the value
  * @param option_name The name of the option
  * @param parameter The optional that receives the value
  * @param comment A comment to be shown in the command-line help
+ * @param implicit_value The value of the option given without one; not set: it needs a value
  * @return A reference to the registered parameter proxy, to allow further configuration
  */
 template <typename parameter_type>
 GCLParsableI &GParserBuilder::registerCLParameter(
     std::string const &option_name,
     std::optional<parameter_type> &parameter,
-    std::string const &comment
+    std::string const &comment,
+    std::optional<std::type_identity_t<parameter_type>> const &implicit_value
 ) {
     checkNotRegistered_(option_name, cl_parameter_proxies_);
     namespace ProgramOptions = boost::program_options;
+    const std::string long_name = option_name.substr(0, option_name.find(','));
     return addCLProxy_(
         std::make_shared<GCLSemanticParsableParameter>(
             option_name,
             comment,
-            [&parameter] {
-                return ProgramOptions::value<parameter_type>()->notifier(
-                    [&parameter](parameter_type const &value) { parameter = value; }
+            [&parameter, long_name, implicit_value] {
+                auto *semantic = ProgramOptions::value<parameter_type>()->notifier(
+                    [&parameter, long_name](parameter_type const &value) {
+                        if constexpr(std::is_same_v<parameter_type, std::string>) {
+                            // "Not set" is said by leaving the option out, never by an empty value
+                            if(value.empty()) {
+                                throw ProgramOptions::error(
+                                    "the option --" + long_name +
+                                    " was given an empty value; to leave it unset, leave it out"
+                                );
+                            }
+                        }
+                        parameter = value;
+                    }
                 );
+                if(implicit_value) {
+                    semantic->implicit_value(*implicit_value, Detail::clValueText(*implicit_value));
+                }
+                return semantic;
             },
             [&parameter] {
                 if(not parameter) {

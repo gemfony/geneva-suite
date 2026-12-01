@@ -35,7 +35,7 @@
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
 #include "GGridSlice.hpp"
-#include "courtier/GConsumerPlugin.hpp"
+#include "courtier/GConsumerModule.hpp"
 #include "courtier/consumers/GMPIConsumerProviderT.hpp"
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {

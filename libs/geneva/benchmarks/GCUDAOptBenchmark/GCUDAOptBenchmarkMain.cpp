@@ -142,7 +142,7 @@ int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string configFile = "config/GCUDAOptBenchmark.json";
 
-    // --update-configs: materialize every config this benchmark owns -- its own config, each configured
+    // --update_configs: materialize every config this benchmark owns -- its own config, each configured
     // algorithm's config, the individual config and the GPU consumer config -- from code defaults, then
     // exit without benchmarking. The GPU consumer constructor only loads its config (the backend/kernel
     // are acquired lazily on the first dispatch), so no device is required. Handled before the

@@ -183,7 +183,7 @@ std::size_t adaptBiGaussChannel(
 inline std::size_t runAdaptionKernels(
     Detail::GGenome &ind,
     Detail::GAuxiliaryStore &scratch,
-    const GAdaptionConfigBase &cfg,
+    const GAdaptionConfig &cfg,
     Gem::Hap::GRandomBase &gr
 ) {
     using namespace Gem::Geneva::Genome;
@@ -300,7 +300,7 @@ inline std::size_t runAdaptionKernels(
 inline std::size_t adaptIndividual(
     Detail::GGenome &ind,
     Detail::GAuxiliaryStore &scratch,
-    const GAdaptionConfigBase &cfg
+    const GAdaptionConfig &cfg
 ) {
     //! [hap-lease-idiom]
     // The candidate holds no RNG of its own -- lease a proxy for the duration of this
@@ -348,7 +348,7 @@ inline std::size_t adaptIndividual(
  * Mirrors GGenome::updateAdaptorsOnStall(), but driven by the OA-owned config.
  */
 // NOLINTNEXTLINE(readability-function-size) -- one coherent channel sweep (the local reset_gauss/reset_bi_gauss/reset_flip lambdas applied in the fixed channel order used throughout this file), mirroring GGenome::updateAdaptorsOnStall(); splitting would risk that order drifting out of lockstep
-inline void resetAdaptionState(Detail::GAuxiliaryStore &scratch, const GAdaptionConfigBase &cfg) {
+inline void resetAdaptionState(Detail::GAuxiliaryStore &scratch, const GAdaptionConfig &cfg) {
     using namespace Gem::Geneva::Genome;
 
     const auto reset_gauss = [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
@@ -421,7 +421,7 @@ inline void resetAdaptionState(Detail::GAuxiliaryStore &scratch, const GAdaption
  */
 inline std::vector<double> readAdaptionSigmas(
     const Detail::GAuxiliaryStore &scratch,
-    const GAdaptionConfigBase &cfg,
+    const GAdaptionConfig &cfg,
     const std::string &adaptor_name
 ) {
     using namespace Gem::Geneva::Genome;
@@ -464,15 +464,13 @@ inline std::vector<double> readAdaptionSigmas(
 /******************************************************************************/
 /**
  * @brief The convenience factory for an OA-owned adaption config, built from a representative genome so it
- * describes exactly the groups that exist. config_type selects the per-OA type (GEAAdaptionConfig or
- * the plain base). The genome (structure-only) supplies the group SKELETON, and the
+ * describes exactly the groups that exist. The genome (structure-only) supplies the group SKELETON, and the
  * caller authors the adaptors onto the returned config via its fluent API (cfg->groupDouble(i).gauss(...) /
  * cfg->forLabel(...).gauss(...)). It is an oa-side factory because GAdaptionConfig lives in geneva/oa/ while
  * GGenomeBuilder lives in geneva/genome/ (oa depends on ind, not the reverse).
  */
-template <typename config_type = GAdaptionConfigBase>
-std::shared_ptr<config_type> makeAdaptionConfig(const Detail::GGenome &genome) {
-    return std::make_shared<config_type>(genome);
+inline std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Detail::GGenome &genome) {
+    return std::make_shared<GAdaptionConfig>(genome);
 }
 
 /******************************************************************************/
@@ -505,9 +503,9 @@ struct AdaptionDefaults {
  * @param numbers The numbers of the adaptors (the library defaults unless given)
  * @return A configuration with an adaptor on every group
  */
-inline std::shared_ptr<GAdaptionConfigBase>
+inline std::shared_ptr<GAdaptionConfig>
 defaultAdaptionConfig(const Detail::GGenome &genome, const AdaptionDefaults &numbers = {}) {
-    auto cfg = makeAdaptionConfig<GAdaptionConfigBase>(genome);
+    auto cfg = makeAdaptionConfig(genome);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
         cfg->groupDouble(i).gauss(
             numbers.sigma,
@@ -555,7 +553,7 @@ defaultAdaptionConfig(const Detail::GGenome &genome, const AdaptionDefaults &num
  */
 inline void writeGlobalSigma(
     Detail::GAuxiliaryStore &scratch,
-    const GAdaptionConfigBase &cfg,
+    const GAdaptionConfig &cfg,
     double global_sigma
 ) {
     using namespace Gem::Geneva::Genome;
@@ -597,7 +595,7 @@ inline void writeGlobalSigma(
 inline void recombineSigmaPerGroup(
     std::span<const std::unique_ptr<Detail::GGenome>> parents,
     std::span<const std::unique_ptr<Detail::GGenome>> children,
-    const GAdaptionConfigBase &cfg
+    const GAdaptionConfig &cfg
 ) {
     using namespace Gem::Geneva::Genome;
 
@@ -654,7 +652,7 @@ inline void recombineSigmaPerGroup(
  */
 inline double readRepresentativeSigma(
     const Detail::GAuxiliaryStore &scratch,
-    const GAdaptionConfigBase &cfg,
+    const GAdaptionConfig &cfg,
     double fallback
 ) {
     using namespace Gem::Geneva::Genome;
@@ -693,7 +691,7 @@ inline double readRepresentativeSigma(
  * @param fallback The value returned when no Gauss group is installed.
  * @return The first installed Gauss group's authored max_sigma, or @p fallback.
  */
-inline double readRepresentativeMaxSigma(const GAdaptionConfigBase &cfg, double fallback) {
+inline double readRepresentativeMaxSigma(const GAdaptionConfig &cfg, double fallback) {
     using namespace Gem::Geneva::Genome;
     const auto &dg = cfg.doubleGroups();
     for(const auto &g : dg) {
@@ -727,7 +725,7 @@ class StandaloneAdapter {
 public:
     StandaloneAdapter(
         const Detail::GGenome &ind,
-        const std::shared_ptr<GAdaptionConfigBase> &cfg
+        const std::shared_ptr<GAdaptionConfig> &cfg
     )
       : cfg_(*cfg) {
         cfg_.checkConsistency(ind);
@@ -742,7 +740,7 @@ public:
 
 private:
     Detail::GAuxiliaryStore scratch_;
-    GAdaptionConfigBase cfg_;
+    GAdaptionConfig cfg_;
 };
 //! [adaptors-standalone]
 // clang-format on

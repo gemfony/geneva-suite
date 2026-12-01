@@ -1,8 +1,8 @@
 {
     "population": { "size": { "value": 15 }, "n_parents": { "value": 3 } },
-    "sorting_method": { "value": "MUCOMMANU_SINGLEEVAL" },
-    "max_iteration": { "value": 12 },
-    "max_stall_iteration": { "value": 0 },
+    "sorting_mode": { "value": "MUCOMMANU_SINGLEEVAL" },
+    "max_iterations": { "value": 12 },
+    "max_stall_iterations": { "value": 0 },
     "max_duration": { "value": "20:00:00" },
     "cp_interval": { "value": 1 }
 }

@@ -42,13 +42,13 @@
 #
 # Wires a config-owning binary so its configuration directory is MATERIALIZED FROM CODE at build time
 # rather than copied from a hand-maintained set of shipped files. After <target> is built it is run once
-# with --update-configs, which (re)creates its configuration files from the code's registered defaults
+# with --update_configs, which (re)creates its configuration files from the code's registered defaults
 # into <build-dir>/config; that directory's intentional overrides (config/config-overrides.json in the
 # source tree, if present) are then overlaid onto them via the GConfigOverlay helper. The materialized
 # directory is installed to <install-config-dest> (pass an empty string to skip installation).
 #
-# Any extra arguments after <install-dest> are passed to the binary before --update-configs (e.g. a
-# plugin loader's "--individual <plugin.so>"); if such an argument references another target via a
+# Any extra arguments after <install-dest> are passed to the binary before --update_configs (e.g. a
+# module loader's "--individual <module.so>"); if such an argument references another target via a
 # $<TARGET_FILE:...> genex, make <target> depend on it so it is built first.
 #
 # This replaces the former per-directory FILE(COPY config) + INSTALL(FILES ...). It MUST be called from
@@ -75,13 +75,13 @@ FUNCTION(GEM_MATERIALIZE_CONFIGS _target _install_dest)
 	ENDIF()
 
 	# POST_BUILD: (re)materialize the config directory from the code defaults. Running the freshly built
-	# binary with --update-configs creates any missing config from defaults and rewrites it canonically.
+	# binary with --update_configs creates any missing config from defaults and rewrites it canonically.
 	# The run's output goes to config-materialization.log (replayed only on failure).
 	SET(_mat_cmd "$<TARGET_FILE:${_target}>")
 	FOREACH(_mat_arg IN LISTS _extra_args)
 		STRING(APPEND _mat_cmd "|${_mat_arg}")
 	ENDFOREACH()
-	STRING(APPEND _mat_cmd "|--update-configs")
+	STRING(APPEND _mat_cmd "|--update_configs")
 	ADD_CUSTOM_COMMAND(TARGET ${_target} POST_BUILD
 			COMMAND ${CMAKE_COMMAND} -E rm -rf ${_cfg_dir}
 			COMMAND ${CMAKE_COMMAND} -E make_directory ${_cfg_dir}

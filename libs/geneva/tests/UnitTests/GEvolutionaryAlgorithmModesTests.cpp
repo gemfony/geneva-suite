@@ -114,9 +114,9 @@ public:
     /** @brief A Gauss config, by default with the CLASSIC fixed sigma_sigma=0.8 (what the stock EA
      *  uses); OA::automatic leaves the rate to the step control
      *  @param sigma_sigma The rate @return The config */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase>
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig>
     buildAdaptionConfig(OA::GNumberOrAuto sigma_sigma = 0.8) const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+        auto cfg = OA::makeAdaptionConfig(*this);
         // sigma, sigma_sigma, min_sigma, max_sigma, ad_prob. The shared step per dimension is
         // range * N(0, sigma) with range = 10 (the [-5,5) span), so a modest sigma keeps the per-dim
         // step sane at high n. sigma_sigma = 0.8 is the classic Geneva default (too hot at large n).
@@ -143,9 +143,9 @@ double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) 
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().default_population_size = pop;
     p->settings().n_parents = parents;
-    p->settings().max_iteration = iterations;
-    p->settings().max_stall_iteration = 0;
-    p->settings().report_iteration = 100000;
+    p->settings().max_iterations = iterations;
+    p->settings().max_stall_iterations = 0;
+    p->settings().report_interval = 100000;
     p->settings().step_control =
         stepControl::SELF_ADAPT; // legacy fixed-sigma-self-adaption behaviour
     HighDimSphere<N> const src;
@@ -169,9 +169,9 @@ double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iteration
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().default_population_size = pop;
     p->settings().n_parents = parents;
-    p->settings().max_iteration = iterations;
-    p->settings().max_stall_iteration = 0;
-    p->settings().report_iteration = 100000;
+    p->settings().max_iterations = iterations;
+    p->settings().max_stall_iterations = 0;
+    p->settings().report_interval = 100000;
     p->settings().step_control = sc;
     HighDimSphere<N> const src;
     p->push_back(src.clone());
@@ -204,10 +204,10 @@ double runEAmode(
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().default_population_size = pop;
     p->settings().n_parents = parents;
-    p->settings().max_iteration = iterations;
-    p->settings().max_stall_iteration =
+    p->settings().max_iterations = iterations;
+    p->settings().max_stall_iterations =
         0; // run the full budget so a stalled/erratic controller cannot "pass" early
-    p->settings().report_iteration = 100000;
+    p->settings().report_interval = 100000;
     p->settings().step_control = sc;
     p->settings().sorting_mode = sm;
     HighDimSphere<N> const src;
@@ -327,13 +327,13 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     auto p = std::make_shared<SigmaRecombinationProbe>();
     p->settings().default_population_size = 8;
     p->settings().n_parents = 3;
-    p->settings().max_iteration = 1;
-    p->settings().max_stall_iteration = 0;
-    p->settings().report_iteration = 0;
+    p->settings().max_iterations = 1;
+    p->settings().max_stall_iterations = 0;
+    p->settings().report_interval = 0;
     p->settings().emit_termination_reason = false;
     TwoBandGenome const src;
     p->push_back(src.clone());
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+    auto cfg = OA::makeAdaptionConfig(src);
     cfg->forLabel("loc").gauss(0.02, 0.8, 0.001, 0.1, 1.);
     cfg->forLabel("main").gauss(0.2, 0.8, 0.05, 0.5, 1.);
     p->setAdaptionConfig(cfg);
@@ -363,7 +363,7 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
     for(auto const *mnemonic : {"ea", "sa"}) {
         INFO("algorithm " << mnemonic);
         HighDimSphere<2> const src;
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+        auto cfg = OA::makeAdaptionConfig(src);
         cfg->groupDouble(0).gauss(0.1, 0.8, 1e-3, 2., 0.); // an adaption probability of 0
         cfg->setMaxUnsuccessfulAdaptions(3);
         std::shared_ptr<OA::GParChild> p;
@@ -375,9 +375,9 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
         }
         p->settings().default_population_size = 8;
         p->settings().n_parents = 2;
-        p->settings().max_iteration = 3;
-        p->settings().max_stall_iteration = 0;
-        p->settings().report_iteration = 100000;
+        p->settings().max_iterations = 3;
+        p->settings().max_stall_iterations = 0;
+        p->settings().report_interval = 100000;
         p->push_back(src.clone());
         p->setAdaptionConfig(cfg);
         CHECK_NOTHROW(p->optimize());
@@ -448,8 +448,8 @@ TEST_CASE("ea Pareto modes still work on a single-objective problem", "[ea][oa][
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
         p->settings().default_population_size = 18;
         p->settings().n_parents = 6;
-        p->settings().max_iteration = 120;
-        p->settings().report_iteration = 100000;
+        p->settings().max_iterations = 120;
+        p->settings().report_interval = 100000;
         p->settings().sorting_mode = mode;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
@@ -618,8 +618,8 @@ TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[e
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().default_population_size = 6;
     p->settings().n_parents = 2;
-    p->settings().max_iteration = 2;
-    p->settings().report_iteration = 100000;
+    p->settings().max_iterations = 2;
+    p->settings().report_interval = 100000;
     HighDimSphere<2> src;
     src.registerConstraint(std::make_shared<ThrowingConstraint>());
     p->push_back(src.clone());
@@ -684,12 +684,12 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().default_population_size = 40;
     p->settings().n_parents = 15;
-    p->settings().max_iteration = 80;
-    p->settings().max_stall_iteration = 0;
-    p->settings().report_iteration = 1;
+    p->settings().max_iterations = 80;
+    p->settings().max_stall_iterations = 0;
+    p->settings().report_interval = 1;
     p->settings().emit_termination_reason = false;
     p->settings().sorting_mode = Gem::Geneva::sortingMode::MUNU1PRETAIN_SINGLEEVAL;
-    p->registerPluggableOM(std::make_shared<GBestOfIterationMonitor>());
+    p->registerMonitor(std::make_shared<GBestOfIterationMonitor>());
     HighDimSphere<5> const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
@@ -718,13 +718,13 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
         p->settings().default_population_size = 5;
         p->settings().n_parents = 1;
-        p->settings().max_iteration = 6;
-        p->settings().max_stall_iteration = 0;
-        p->settings().report_iteration = 0;
+        p->settings().max_iterations = 6;
+        p->settings().max_stall_iterations = 0;
+        p->settings().report_interval = 0;
         p->settings().sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+        auto cfg = OA::makeAdaptionConfig(src);
         cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // a large step that does not adapt
         p->setAdaptionConfig(cfg);
         p->optimize();
@@ -757,13 +757,13 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
         p->settings().default_population_size = 5;
         p->settings().n_parents = 1;
-        p->settings().max_iteration = 30;
-        p->settings().max_stall_iteration = 0;
-        p->settings().report_iteration = 0;
+        p->settings().max_iterations = 30;
+        p->settings().max_stall_iterations = 0;
+        p->settings().report_interval = 0;
         p->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+        auto cfg = OA::makeAdaptionConfig(src);
         cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // a large step: few children win
         p->setAdaptionConfig(cfg);
         p->optimize();
@@ -837,9 +837,9 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
         p->settings().default_population_size = 6;
         p->settings().n_parents = 2;
-        p->settings().max_iteration = 3;
-        p->settings().max_stall_iteration = 0;
-        p->settings().report_iteration = 1;
+        p->settings().max_iterations = 3;
+        p->settings().max_stall_iterations = 0;
+        p->settings().report_interval = 1;
         HighDimSphere<2> const src;
         p->push_back(src.clone());
         p->setAdaptionConfig(src.buildAdaptionConfig());
@@ -868,21 +868,19 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
     }
     const auto written = Gem::Common::parseJsonFile(cfg);
     std::filesystem::remove(cfg);
-    CHECK(written.at("sorting_method").at("value") == boost::json::value("MUCOMMANU_SINGLEEVAL"));
+    CHECK(written.at("sorting_mode").at("value") == boost::json::value("MUCOMMANU_SINGLEEVAL"));
 
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     Gem::Common::GParserBuilder gpb;
     ea->addConfigurationOptions(gpb);
     gpb.loadFromDocument(
-        boost::json::parse(R"({ "sorting_method": { "value": "MUPLUSNU_PARETO" } })")
+        boost::json::parse(R"({ "sorting_mode": { "value": "MUPLUSNU_PARETO" } })")
     );
     CHECK(ea->settings().sorting_mode == sortingMode::MUPLUSNU_PARETO);
-    gpb.loadFromDocument(boost::json::parse(R"({ "sorting_method": { "value": 0 } })"));
+    gpb.loadFromDocument(boost::json::parse(R"({ "sorting_mode": { "value": 0 } })"));
     CHECK(ea->settings().sorting_mode == sortingMode::MUPLUSNU_SINGLEEVAL);
     CHECK_THROWS_WITH(
-        gpb.loadFromDocument(
-            boost::json::parse(R"({ "sorting_method": { "value": "MUPLUSNU" } })")
-        ),
+        gpb.loadFromDocument(boost::json::parse(R"({ "sorting_mode": { "value": "MUPLUSNU" } })")),
         Catch::Matchers::ContainsSubstring(
             "which is not one of the names MUPLUSNU_SINGLEEVAL, MUCOMMANU_SINGLEEVAL, "
             "MUNU1PRETAIN_SINGLEEVAL, MUPLUSNU_PARETO or MUCOMMANU_PARETO"
@@ -925,12 +923,12 @@ protected:
 
 /** @brief The configuration of RateGroups: Gauss adaptors with the given rates (a, b, c, the group
  *  of four), an integer Gauss adaptor with the rate of the int32 */
-std::shared_ptr<OA::GAdaptionConfigBase> rateConfig(
+std::shared_ptr<OA::GAdaptionConfig> rateConfig(
     const RateGroups &src,
     std::array<OA::GNumberOrAuto, 4> const &fp,
     OA::GNumberOrAuto const &integer
 ) {
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+    auto cfg = OA::makeAdaptionConfig(src);
     for(std::size_t i = 0; i < 4; ++i) {
         cfg->groupDouble(i).gauss(0.1, fp[i], 1e-3, 1., 1.);
     }
@@ -940,13 +938,12 @@ std::shared_ptr<OA::GAdaptionConfigBase> rateConfig(
 
 /** @brief Runs one iteration of @p p on RateGroups with @p cfg and returns the rates the run used:
  *  the four double groups, then the int32 group */
-std::array<double, 5>
-usedRates(OA::GParChild &p, const std::shared_ptr<OA::GAdaptionConfigBase> &cfg) {
+std::array<double, 5> usedRates(OA::GParChild &p, const std::shared_ptr<OA::GAdaptionConfig> &cfg) {
     p.settings().default_population_size = 4;
     p.settings().n_parents = 1;
-    p.settings().max_iteration = 1;
-    p.settings().max_stall_iteration = 0;
-    p.settings().report_iteration = 0;
+    p.settings().max_iterations = 1;
+    p.settings().max_stall_iterations = 0;
+    p.settings().report_interval = 0;
     p.push_back(RateGroups().clone());
     p.setAdaptionConfig(cfg);
     p.optimize();
@@ -1085,7 +1082,7 @@ private:
 /** @brief The lines containing @p text that one iteration of @p p on RateGroups with @p cfg logs */
 std::vector<std::string> loggedLines(
     OA::GParChild &p,
-    const std::shared_ptr<OA::GAdaptionConfigBase> &cfg,
+    const std::shared_ptr<OA::GAdaptionConfig> &cfg,
     std::string const &text
 ) {
     auto const log = std::make_shared<KeptLines>(text);

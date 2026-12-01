@@ -54,7 +54,7 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsFloatingPoint SOURCE CountIsFl
 	EXPECT "does not satisfy 'integral'|is_integral_v<_Tp> \\[with _Tp = double\\]")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CriteriaCountIsFloatingPoint SOURCE CriteriaCountIsFloatingPoint.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
-	EXPECT "deleted constructor of 'GGenomeT<Problem>'|use of deleted function[^\n]*GGenomeT\\(const double&\\)")
+	EXPECT "call to deleted member function 'setNumberOfCriteria'|use of deleted function[^\n]*setNumberOfCriteria\\([^\n]*= double\\]")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FlipOnDoubleGroup SOURCE FlipOnDoubleGroup.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT ": flip\\(\\) is only available for integer / boolean groups")

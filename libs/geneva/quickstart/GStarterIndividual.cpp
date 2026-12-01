@@ -56,7 +56,7 @@ GStarterIndividual::GStarterIndividual() { /* nothing */
 /******************************************************************************/
 /**
  * The standard constructor. The number of parameters is determined using the number of
- * entries in the startValues vector. Note that all vector arguments need to have the
+ * entries in start_values. Note that all vector arguments need to have the
  * same dimension.
  */
 GStarterIndividual::GStarterIndividual(
@@ -133,9 +133,9 @@ targetFunction GStarterIndividual::getTargetFunction() const {
  * @param c The Config supplying the Gauss adaptor parameters
  * @return A shared pointer to the populated OA-owned adaption config
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GStarterIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+    auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         cfg->groupDouble(i).gauss(c.sigma, c.sigma_sigma, c.min_sigma, c.max_sigma, c.ad_prob);
     }

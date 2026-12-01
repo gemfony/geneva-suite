@@ -298,8 +298,6 @@ public:
 
     /** @brief The default constructor */
     GGenome();
-    /** @brief Initialization with the number of fitness criteria. */
-    explicit GGenome(std::size_t n_fitness_criteria);
     /** @brief The copy constructor. */
     GGenome(GGenome const &cp);
     /** @brief The destructor */
@@ -946,9 +944,24 @@ public:
      * @brief Registers a (raw) result value of the fitness calculation at a given criterion position.
      */
     void setResult(std::size_t id, double value);
+    /**
+     * @brief Sets the number of fitness criteria: the number of results evaluate() returns (1 by
+     * default). A problem with several criteria calls it in its constructor, or wherever it learns
+     * the number (its configuration); it invalidates the results stored so far.
+     * @param n The number of criteria
+     */
+    void setNumberOfCriteria(std::size_t n) {
+        typed_base::setNStoredResults(n);
+    }
+    /** @brief The number of criteria is a count: a floating-point number does not compile */
+    void setNumberOfCriteria(std::floating_point auto) = delete;
+    /** @brief @return The number of fitness criteria (the results evaluate() returns) */
+    [[nodiscard]] std::size_t numberOfCriteria() const noexcept {
+        return typed_base::getNStoredResults();
+    }
     /** @brief @return true if more than one fitness criterion is present */
     [[nodiscard]] bool hasMultipleFitnessCriteria() const {
-        return this->getNStoredResults() > 1;
+        return this->numberOfCriteria() > 1;
     }
     /**
      * @brief Retrieve the (raw, transformed) fitness tuple at a given evaluation position.
@@ -971,7 +984,7 @@ public:
 
     /**
      * @brief The settings of this candidate: the optimization direction and the treatment of
-     * invalid solutions (the keys eval_policy, steepness, barrier and maxmode). They live in the
+     * invalid solutions (the keys eval_policy, steepness, barrier and max_mode). They live in the
      * shared problem policy, so a change reaches every candidate that shares it; it is checked when
      * a run starts. @return The settings
      */
@@ -1378,25 +1391,6 @@ public:
     }
 
     /***************************************************************************/
-    /**
-     * @brief Retrieves a parameter of a given type at the specified active index.
-     * @tparam val_type The value type to retrieve (double, float, std::int32_t or bool)
-     * @param idx The active index of the parameter in the value channel of its type
-     * @return The parameter value of the requested type at the requested index
-     */
-    template <typename val_type>
-    val_type getVarVal(const std::size_t idx) {
-        static_assert(
-            std::is_same_v<val_type, double> || std::is_same_v<val_type, float> ||
-                std::is_same_v<val_type, std::int32_t> || std::is_same_v<val_type, bool>,
-            "GGenome::getVarVal<>(): unsupported value type (use double, float, std::int32_t or "
-            "bool)"
-        );
-
-        return this->parameterValues<val_type>().at(idx);
-    }
-
-    /***************************************************************************/
     // Algorithm-facing genome operations (declared here so the algorithms reach them through the base;
     // the flat genome implements them over its value channels).
 
@@ -1481,6 +1475,12 @@ protected:
     virtual std::vector<double> evaluate() = 0;
 
 private:
+    /***************************************************************************/
+    // The result store's own names for the number of results: a problem says criteria
+    // (setNumberOfCriteria(), numberOfCriteria()), so these are not part of GGenome's interface
+    using typed_base::getNStoredResults;
+    using typed_base::setNStoredResults;
+
     /***************************************************************************/
     // GRateableI surface (read the stored results).
 

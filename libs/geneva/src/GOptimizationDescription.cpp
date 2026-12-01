@@ -40,6 +40,7 @@
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
+#include "common/GCommandLineParser.hpp" // the options without a default
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
@@ -66,7 +67,7 @@ const char THIS_LIBRARY = 0;
  * individual module shipped with Geneva, lib<name>.so in the directory of this library (where the
  * consumer modules lie as well, in the build tree as in an installation). Anything else is a path.
  *
- * @param named The value of --individual or of individual_plugin_path
+ * @param named The value of --individual or of individual_module_path
  * @return The path of the module to load
  * @throws gem_exception if a plain name names no shipped module
  */
@@ -99,7 +100,8 @@ std::filesystem::path individualModule(const std::string &named) {
  * in its entry and is refused as a part of a path. Every entry is checked before the first
  * algorithm is made: a run does not start with a part of its chain.
  */
-std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
+std::vector<GAlgorithmEntry>
+parseAlgorithmList(const std::string &value, const std::string &source) {
     std::vector<std::string> texts(1);
     int depth = 0;
     for(const char c : value) {
@@ -121,8 +123,8 @@ std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
         const auto refuse = [&](const std::string &why) {
             return Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
-                << "-a \"" << value << "\": the entry \"" << Gem::Common::trimWhitespace(text)
-                << "\" " << why << '\n'
+                << source << " \"" << value << "\": the entry \""
+                << Gem::Common::trimWhitespace(text) << "\" " << why << '\n'
             );
         };
         std::smatch match;
@@ -144,7 +146,7 @@ std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
             throw refuse(
                 "names the settings file " + entry.settings_file.string() +
                 ", which does not exist or is not a file. -a reads a settings file and does not "
-                "write one; a copy of the algorithm's standard file (--update-configs writes it) "
+                "write one; a copy of the algorithm's standard file (--update_configs writes it) "
                 "is a start."
             );
         }
@@ -187,17 +189,28 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
     ) << "Indicates whether only the best individuals should be copied when"
       << '\n'
       << "switching from one optimization algorithm to the next";
-    gpb.registerFileParameter<std::string>(
-        "individual_plugin_path",
-        std::string(),
-        [this](std::string const &p) { file_individual_ = p; }
-    ) << "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at "
+    gpb.registerFileParameter<std::optional<std::string>>(
+        "individual_module_path",
+        std::nullopt,
+        [this](std::optional<std::string> const &p) { file_individual_ = p; }
+    ) << "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at "
          "startup,"
       << '\n'
       << "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual)." << '\n'
-      << "Empty (the default) means the individual is compiled into this binary. The --individual"
+      << "null (the default) means the individual is compiled into this binary. The --individual"
       << '\n'
       << "command-line option overrides this setting.";
+    gpb.registerFileParameter<std::optional<std::string>>(
+        "algorithms",
+        std::nullopt,
+        [this](std::optional<std::string> const &chain) { file_algorithms_ = chain; }
+    ) << "The chain of algorithms of a run, written as the value of -a, e.g."
+      << '\n'
+      << "\"ea(./ea1.json),nm,cgd\": a mnemonic per entry, optionally with a settings file in"
+      << '\n'
+      << "parentheses. null (the default) names none here. -a on the command line wins over it."
+      << '\n'
+      << "Given, it replaces the algorithms the program sets in code.";
     gpb.registerFileParameter<bool>(
         "record_best_fitness",
         false,
@@ -210,7 +223,7 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
         "gpu_random_numbers",
         false,
         [this](bool gpu) { gpu_random_numbers_ = gpu; }
-    ) << "Whether the random numbers of the server process come from the GPU (in a build with the"
+    ) << "Whether the random numbers of the submitter come from the GPU (in a build with the"
       << '\n'
       << "CUDA random-number backend, where a device is present). It pays when the run draws many"
       << '\n'
@@ -221,14 +234,13 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
 
 /******************************************************************************/
 void GOptimizationDescription::addEarlyOptions(Gem::Common::GParserBuilder &gpb) {
-    gpb.registerCLParameter<std::string>(
+    gpb.registerCLParameter(
         "individual,i",
         cl_individual_,
-        std::string(),
-        "Filesystem path to a runtime individual (optimization-problem) plugin (.so) to load at "
+        "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at "
         "startup, or the plain name of one shipped with Geneva (e.g. "
         "GExternalEvaluatorIndividual). "
-        "Overrides the individual_plugin_path config-file setting. Omit it to use an individual "
+        "Overrides the individual_module_path config-file setting. Omit it to use an individual "
         "compiled into this binary."
     );
 }
@@ -243,11 +255,11 @@ std::vector<Gem::Common::GContributionHandler> GOptimizationDescription::moduleH
 
 /******************************************************************************/
 std::vector<std::filesystem::path> GOptimizationDescription::modulesToLoad() {
-    const std::string &named = cl_individual_.empty() ? file_individual_ : cl_individual_;
-    if(named.empty()) {
+    const std::optional<std::string> &named = cl_individual_ ? cl_individual_ : file_individual_;
+    if(not named) {
         return {};
     }
-    return {individualModule(named)};
+    return {individualModule(*named)};
 }
 
 /******************************************************************************/
@@ -284,26 +296,25 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         listing += std::format("{}:  {}\n", key, oaFactoryStore()->at(key)->getName());
     }
     gpb.beginCLSection("Optimization options");
-    gpb.registerCLParameter<std::string>(
-        "optimizationAlgorithms,a",
+    gpb.registerCLParameter(
+        "optimization_algorithms,a",
         cl_algorithms_,
-        std::string(),
         std::format(
             "The chain of algorithms of this run, e.g. "
             "\"ea(/some/dir/ea1.json),nm,ea(/some/dir/ea2.json),cgd\" (quoted in the shell): a "
             "mnemonic per entry, optionally with a settings file in parentheses (without one, the "
             "algorithm's standard file); a path with a comma or a parenthesis cannot be given. "
-            "-a replaces every algorithm the program set in code (addAlgorithm(), operator&, "
-            "setAlgorithmChain(), registerDefaultAlgorithm()), an algorithm object included; a "
-            "log line names what it replaced.\n{} algorithms have been registered:\n{}",
+            "-a replaces every algorithm the program set in code (addAlgorithm(), "
+            "registerDefaultAlgorithm()), an algorithm object included; a "
+            "log line names what it replaced. The key algorithms of the configuration file takes a "
+            "chain of the same form; -a wins over it.\n{} algorithms have been registered:\n{}",
             keys.size(),
             listing
         )
     );
-    gpb.registerCLParameter<std::string>(
+    gpb.registerCLParameter(
         "cp_file,f",
         cp_file_,
-        std::string("empty"),
         "A file (including its path) holding a checkpoint for the first optimization algorithm. "
         "The run continues from the state it holds, with the settings of this job: halt criteria, "
         "checkpoint settings, threads and report interval come from this job's configuration, and "
@@ -314,7 +325,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         "gpu_random_numbers",
         gpu_random_numbers_,
         gpu_random_numbers_,
-        "Draw the server's random numbers on the GPU (a build with the CUDA random-number backend "
+        "Draw the submitter's random numbers on the GPU (a build with the CUDA random-number "
+        "backend "
         "and a device); clients always use the CPU. Overrides the gpu_random_numbers config-file "
         "setting",
         Gem::Common::GCL_IMPLICIT_ALLOWED,
@@ -329,8 +341,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
  * deserialization.
  */
 void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
-    // A malformed entry of -a is refused at the start, not when the chain is
-    // made, and before anything of the process is configured
+    // A malformed entry of -a or of the key algorithms is refused at the start, not when the chain
+    // is made, and before anything of the process is configured
     if(role == Gem::Courtier::processRole::SUBMITTER) {
         (void)this->algorithms();
     }
@@ -356,10 +368,23 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
 
 /******************************************************************************/
 std::vector<GAlgorithmEntry> GOptimizationDescription::algorithms() const {
-    return parseAlgorithmList(cl_algorithms_);
+    if(cl_algorithms_) {
+        return parseAlgorithmList(*cl_algorithms_, "-a");
+    }
+    if(file_algorithms_) {
+        return parseAlgorithmList(*file_algorithms_, "the key algorithms");
+    }
+    return {};
 }
 
-const std::string &GOptimizationDescription::checkpointFile() const {
+std::string GOptimizationDescription::algorithmsSource() const {
+    if(cl_algorithms_) {
+        return "-a";
+    }
+    return file_algorithms_ ? "the key algorithms" : std::string();
+}
+
+const std::optional<std::string> &GOptimizationDescription::checkpointFile() const {
     return cp_file_;
 }
 

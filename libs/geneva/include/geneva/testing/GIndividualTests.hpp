@@ -183,7 +183,7 @@ void testRegisteredForArchives() {
 template <typename T>
 void testEvaluation(GIndividualCheckSettings<T> const &settings) {
     std::shared_ptr<T> const candidate = makeIndividualForCheck(settings);
-    std::size_t const n_criteria = candidate->getNStoredResults();
+    std::size_t const n_criteria = candidate->numberOfCriteria();
     REQUIRE(n_criteria > 0);
 
     std::vector<double> const first = evaluatedRawResults(*candidate);

@@ -293,7 +293,7 @@ public:
     void setMetaSettings(const GMetaOptimizerSettings &settings) {
         settings.check();
         meta_settings_ = settings;
-        this->setNStoredResults(meta_settings_.nResults());
+        this->setNumberOfCriteria(meta_settings_.nResults());
     }
 
     /***************************************************************************/
@@ -308,7 +308,7 @@ public:
 
     /***************************************************************************/
     /**
-     * The sub-runs have the same length in every meta-iteration (the sub-EA's max_iteration).
+     * The sub-runs have the same length in every meta-iteration (the sub-EA's max_iterations).
      *
      * @param meta_iteration The meta-iteration (unused)
      * @return 1
@@ -447,8 +447,8 @@ public:
      *
      * @return A shared pointer to the populated OA-owned adaption config
      */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->forLabel(OA::ea_tunable::n_parents).flip(1.);
         cfg->forLabel(OA::ea_tunable::n_children).intGauss(0.025, 0.2, 0.001, 0.5, 1.);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
@@ -599,7 +599,7 @@ protected:
      * multi-criterion target (MC_MINSOLVER_BESTFITNESS) it returns {best-fitness, average-solver-calls};
      * otherwise a single-element vector.
      *
-     * @return The raw result vector (size == getNStoredResults())
+     * @return The raw result vector (size == numberOfCriteria())
      */
     /***************************************************************************/
     /** @brief The per-run measurements evaluate() accumulates across the sub-optimizations and then
@@ -618,7 +618,7 @@ protected:
         std::uint32_t pop_size,
         std::uint32_t n_parents,
         std::uint32_t n_children,
-        const std::shared_ptr<OA::GAdaptionConfigBase> &sub_adaption_config,
+        const std::shared_ptr<OA::GAdaptionConfig> &sub_adaption_config,
         double amalgamation_likelihood,
         SubRunMeasurements &measurements
     ) {
@@ -633,7 +633,7 @@ protected:
         configureSubEAStopCriteria(*ea_ptr);
 
         // Make sure the optimization is quiet, then run it.
-        ea_ptr->settings().report_iteration = 0;
+        ea_ptr->settings().report_interval = 0;
         ea_ptr->optimize();
 
         // A stop request ends the sub-run after its current iteration: its result is not scored
@@ -662,7 +662,7 @@ protected:
         OA::GEvolutionaryAlgorithm &ea,
         std::uint32_t pop_size,
         std::uint32_t n_parents,
-        const std::shared_ptr<OA::GAdaptionConfigBase> &sub_adaption_config,
+        const std::shared_ptr<OA::GAdaptionConfig> &sub_adaption_config,
         double amalgamation_likelihood
     ) {
         //! [meta.populatesubea]
@@ -683,7 +683,7 @@ protected:
     /***************************************************************************/
     /**
      * @brief runOneSubOptimization() setup: the sub-EA stops as its configuration file says
-     * (max_iteration, max_stall_iteration, ...); MINSOLVERCALLS also stops on the quality threshold.
+     * (max_iterations, max_stall_iterations, ...); MINSOLVERCALLS also stops on the quality threshold.
      * It emits no termination reason.
      */
     void configureSubEAStopCriteria(OA::GEvolutionaryAlgorithm &ea) const {
@@ -699,7 +699,7 @@ protected:
         // set the number of results
         meta_settings_.check();
         Gem::Common::checkThat(
-            this->getNStoredResults() == meta_settings_.nResults(),
+            this->numberOfCriteria() == meta_settings_.nResults(),
             "GMetaOptimizerIndividualT: the target was changed through metaSettings(); ",
             "setMetaSettings() sets the number of results it needs"
         );
@@ -780,9 +780,8 @@ protected:
 
         double const adapt_ad_prob = v.at(Knob::adapt_ad_prob);
 
-        auto sub_adaption_config = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(
-            dynamic_cast<const Genome::GGenome &>(*ind_factory_->get())
-        );
+        auto sub_adaption_config =
+            OA::makeAdaptionConfig(dynamic_cast<const Genome::GGenome &>(*ind_factory_->get()));
         for(std::size_t i = 0; i < sub_adaption_config->doubleGroups().size(); i++) {
             sub_adaption_config->groupDouble(i).gauss(
                 start_sigma,
@@ -804,7 +803,7 @@ protected:
     /**
      * @brief evaluate() phase: reduce the per-run measurements to the raw result vector, reporting the
      * summary statistics. The secondary (average solver calls) is present only for the multi-criterion
-     * target, matching getNStoredResults() (2 vs 1).
+     * target, matching numberOfCriteria() (2 vs 1).
      *
      * @param measurements The per-run solver-call / iteration / best-evaluation accumulators
      * @return The raw result vector for this meta-individual

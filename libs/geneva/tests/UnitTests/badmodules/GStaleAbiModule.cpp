@@ -31,7 +31,7 @@
  * @file
  * @brief A deliberately broken module: its ABI stamp is one ahead of this Geneva's.
  *
- * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[plugin][reject]"). It is a real
+ * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[module][reject]"). It is a real
  * shared object that really is dlopened, so the rejection is proved through the whole loader path rather
  * than against a hand-made in-process struct. Everything about it is valid -- its toolchain fingerprint is
  * this build's -- EXCEPT the module-ABI version, which is what a module built against a different

@@ -190,7 +190,7 @@ bool allProcessed(const std::vector<item_ptr> &items) {
 /**
  * The batch system's case: a client starts five seconds before its server. Its joins reach no
  * listener; each of its connections ends SILENT after the handshake limit (two keep-alive
- * intervals), and it joins again, without a limit of its own (--mqtt_firstContactLimit is 0 by
+ * intervals), and it joins again, without a limit of its own (--mqtt_first_contact_limit is 0 by
  * default). Once the server has started, its next join is taken and it gets work.
  */
 TEST_CASE(

@@ -32,7 +32,7 @@
  * @brief A deliberately broken module: a consumer contribution for an item type that is not
  * Geneva's.
  *
- * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[plugin][reject]"). The
+ * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[module][reject]"). The
  * loader casts what a factory returns without a check, so a consumer provider built for another
  * item type would be used as one for GGenome. Its manifest entry names the item type (the
  * subject), and a Geneva program must refuse the contribution by that name BEFORE it calls the

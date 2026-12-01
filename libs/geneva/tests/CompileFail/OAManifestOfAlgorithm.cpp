@@ -30,7 +30,7 @@
 // The manifest of an algorithm module names the algorithm's factory, not the algorithm itself.
 
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
-#include "geneva/oa/GOAPlugin.hpp"
+#include "geneva/oa/GOAModule.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 
 using namespace Gem::Geneva;

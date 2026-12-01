@@ -202,7 +202,7 @@
         "default": 1E4,
         "value": 1E4
     },
-    "maxmode": {
+    "max_mode": {
         "comment": [
             "Specifies whether the individual should be maximized (MAXIMIZE) or minimized (MINIMIZE)",
             "Note that minimization is the by far most common option."

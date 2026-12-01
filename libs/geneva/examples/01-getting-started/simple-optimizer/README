@@ -19,7 +19,7 @@ o The option "-a <algorithm-mnemonic>". It lets you choose from the registered o
   entry may name a settings file of its own in parentheses, -a "ea(./my-ea.json),cgd"
   (the file must exist). By default, the executable uses an evolutionary algorithm.
 o The option "-c <consumer-mnemonic>" selects where the evaluations run. The default,
-  "stc", uses all cores of the local machine ("--nWorkerThreads 1" makes it serial).
+  "stc", uses all cores of the local machine ("--n_worker_threads 1" makes it serial).
   "beast" distributes the work over the network (websocket), "mpi" over an MPI job, and
   "gpu" (in a build with the GPU consumer) on a CUDA device.
 o In order to try out networked execution on the local host, start the server with

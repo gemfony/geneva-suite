@@ -91,8 +91,9 @@
  * A member is a value of the parser's kinds (a number, a bool, a string, an enumeration with
  * names, a std::chrono::duration with an integral count, a GHmsDuration, a GNumberOrAuto: a
  * number or "auto"), a std::vector or a
- * std::array of one, or (on the command line only) a std::optional of one, written only when
- * the option is given. Two members may share a group key in the file (settingPair()). Tuples of
+ * std::array of one, or a std::optional of one: a value that may be "not set", JSON null in the
+ * file (an empty string is refused there), the option left out on the command line, where the
+ * help shows no default. Two members may share a group key in the file (settingPair()). Tuples of
  * three or more values under one key, and nested structs, are not supported: the parser has no
  * such entry, and nothing needs one.
  *
@@ -111,13 +112,6 @@
 namespace Gem::Common {
 
 namespace Detail {
-
-/** @brief Whether T is a std::optional (an option that is only written when it is given) */
-template <typename T>
-inline constexpr bool is_optional_v = false;
-/** @brief Whether T is a std::optional: it is */
-template <typename T>
-inline constexpr bool is_optional_v<std::optional<T>> = true;
 
 /** @brief Whether T is a std::vector (a JSON array; an option that may be given several times) */
 template <typename T>
@@ -186,7 +180,7 @@ public:
         entry.implicit_ = std::move(value);
         return entry;
     }
-    /** @brief The same entry, listed only under --showAll, not under --help @return The entry */
+    /** @brief The same entry, listed only under --show_all, not under --help @return The entry */
     [[nodiscard]] GSettingT hidden() const {
         GSettingT entry = *this;
         entry.hidden_ = true;
@@ -238,14 +232,7 @@ public:
     registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
         auto &member = settings.*member_;
         const auto &def_val = defaults.*member_;
-        if constexpr(Detail::is_optional_v<value_type>) {
-            // A std::optional member is a command-line option only (written when it is given); a
-            // file entry always has a value, so the file has no entry for it
-            (void)gpb;
-            (void)member;
-            (void)def_val;
-        }
-        else if constexpr(Detail::is_vector_v<value_type>) {
+        if constexpr(Detail::is_vector_v<value_type>) {
             gpb.registerFileParameter<typename value_type::value_type>(
                 key_,
                 member,
@@ -525,7 +512,7 @@ public:
                 .key = entry.key(),
                 .file =
                     [entry](GParserBuilder &gpb, struct_type &s, const struct_type &defaults) {
-                        entry.registerFile(gpb, s, defaults); // nothing for a std::optional member
+                        entry.registerFile(gpb, s, defaults);
                     },
                 .command_line =
                     [entry](GParserBuilder &gpb, struct_type &s, const std::string &prefix) {

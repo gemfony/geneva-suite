@@ -28,16 +28,17 @@
             "cp_interval": 0,
             "population": { "size": 768 },
             "n_adaption_threads": 8,
-            "max_stall_iteration": 0,
-            "touched_termination": { "touched_termination_active": false },
-            "report_iteration": 500,
+            "max_stall_iterations": 0,
+            "touched_termination": { "terminate_on_file_modification": false },
+            "report_interval": 500,
             "step_control": "SELF_ADAPT"
         }
     },
     // The floors (min_ad_prob, min_sigma) lie below the starts they bound, so that no candidate is
     // refused by GImageIndividual (ad_prob >= min_ad_prob). The adaption rates of the step widths
-    // (sigma_sigma, loc_sigma_sigma) are searched as given numbers: step_control SELF_ADAPT (fixed
-    // above) uses them as written, where SELF_ADAPT_SCALED would replace them by its computed rate.
+    // (sigma_sigma, loc_sigma_sigma) are searched as given numbers, which both self-adaptive step
+    // controls use as written; step_control is fixed above so that no sub-run depends on the EA's
+    // default or on a stale GEvolutionaryAlgorithm.json (ONE_FIFTH or CSA would not use the rates).
     "knobs": [
         { "file": "GImageIndividual.json", "key": "ad_prob", "type": "double", "scale": "log",
           "lower": 0.0005, "upper": 0.025, "init": 0.003 },
@@ -69,6 +70,6 @@
     // GCUDAWorker's iterations per sub-run: 330 in the first meta-iteration, 1.4 times more in each
     // further one, at most 3300 (PROVISIONAL, until a calibration at population 768). The population
     // is fixed, so equal iterations are equal evaluations.
-    "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_iteration",
+    "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_iterations",
                 "start": 330, "factor": 1.4, "cap": 3300 }
 }

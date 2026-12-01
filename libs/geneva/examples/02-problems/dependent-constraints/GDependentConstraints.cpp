@@ -37,6 +37,7 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GCommandLineParser.hpp" // the options without a default
 #include "geneva/GOptimizer.hpp"
 
 // The individual that should be optimized
@@ -51,13 +52,13 @@ int main(int argc, char **argv) {
 
     bool printValid = false;
     bool useRawFitness = false;
-    std::string monitorSpec = "empty";
+    std::optional<std::string> monitorSpec;
     bool observeBoundaries = false;
 
     // The program's own options, in the launcher's command line and help text
     auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter<bool>(
-            "validOnly",
+            "valid_only",
             printValid,
             false,
             "Enforces output of valid solutions only",
@@ -65,7 +66,7 @@ int main(int argc, char **argv) {
             true
         );
         gpb.registerCLParameter<bool>(
-            "useRawFitness",
+            "use_raw_fitness",
             useRawFitness,
             false,
             "Plot untransformed fitness value, even if a transformation takes place for the "
@@ -73,18 +74,17 @@ int main(int argc, char **argv) {
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
-        gpb.registerCLParameter<std::string>(
-            "monitorSpec",
+        gpb.registerCLParameter(
+            "monitor_spec",
             monitorSpec,
-            std::string("empty"),
             "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
             "double, by its index)"
         );
         gpb.registerCLParameter<bool>(
-            "observeBoundaries",
+            "observe_boundaries",
             observeBoundaries,
             false,
-            "Only plot inside of specified boundaries (no effect, when monitorSpec hasn't been "
+            "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't been "
             "set)",
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
@@ -110,10 +110,10 @@ int main(int argc, char **argv) {
 
              //---------------------------------------------------------------------------
              // Register a progress plotter with the global optimization algorithm factory
-             if(monitorSpec != "empty") {
+             if(monitorSpec) {
                  auto const progplot_ptr = std::make_shared<GProgressPlotter>();
 
-                 progplot_ptr->setProfileSpec(monitorSpec);
+                 progplot_ptr->setProfileSpec(*monitorSpec);
                  progplot_ptr->setObserveBoundaries(observeBoundaries);
                  progplot_ptr->setMonitorValidOnly(
                      printValid
@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
                      useRawFitness
                  ); // Use untransformed evaluation values for logging
 
-                 go.registerPluggableOM(progplot_ptr);
+                 go.registerMonitor(progplot_ptr);
              }
 
              //---------------------------------------------------------------------------

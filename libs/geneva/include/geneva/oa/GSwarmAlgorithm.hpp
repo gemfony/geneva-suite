@@ -57,7 +57,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
     std::size_t n_neighborhoods = DEFAULTNNEIGHBORHOODS; ///< The number of neighborhoods (>= 1)
     /// The number of individuals in each neighborhood (>= 2)
-    std::size_t default_n_neighborhood_members = DEFAULTNNEIGHBORHOODMEMBERS;
+    std::size_t n_neighborhood_members = DEFAULTNNEIGHBORHOODMEMBERS;
     double c_personal = DEFAULTCPERSONAL;         ///< The factor of the personal best distances
     double c_neighborhood = DEFAULTCNEIGHBORHOOD; ///< The factor of the neighborhood best distances
     double c_global = DEFAULTCGLOBAL;             ///< The factor of the global best distances
@@ -80,15 +80,15 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
             GOptimizationAlgorithmSettings::settings(),
             std::make_tuple(
                 settingPair(
-                    "swarm_size",
+                    "neighborhoods",
                     setting(
-                        "n_neighborhoods",
+                        "count",
                         &S::n_neighborhoods,
                         "The desired number of neighborhoods in the population"
                     ),
                     setting(
-                        "n_neighborhood_members",
-                        &S::default_n_neighborhood_members,
+                        "members",
+                        &S::n_neighborhood_members,
                         "The desired number of members in each neighborhood"
                     )
                 ),

@@ -30,7 +30,7 @@
 /**
  * @file
  * The glue that turns GRandomSearch into a runtime-loadable Geneva module. It carries the two irreducible
- * pieces an OA plugin must provide:
+ * pieces an OA module must provide:
  *   1. the GEM_REGISTER_ARCHIVABLE registration for the algorithm (the same serialization registration a
  *      compiled-in OA needs -- so a checkpoint written with this module loaded resumes with it loaded; a
  *      traits class of its own, if an algorithm has one, is registered the same way);
@@ -44,7 +44,7 @@
 
 // Geneva headers go here
 #include "common/GModuleManifest.hpp"
-#include "geneva/oa/GOAPlugin.hpp"                      // Gem::Geneva::oaManifest
+#include "geneva/oa/GOAModule.hpp"                      // Gem::Geneva::oaManifest
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp" // the whole factory this module needs
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 

@@ -34,7 +34,7 @@
  * The algorithm is NOT compiled in: it is contributed by a shared object loaded with --module, then selected
  * by its mnemonic. The optimization individual (the parabola, a GFunctionIndividual) IS compiled in. Run:
  *
- *   ./GLoadableOAOptimizer --module ./libGRandomSearch.so --optimizationAlgorithms rsearch
+ *   ./GLoadableOAOptimizer --module ./libGRandomSearch.so --optimization_algorithms rsearch
  *
  * GOptimizer loads the module during construction (before the mnemonics are resolved), so "rsearch"
  * resolves to the loaded GRandomSearch exactly as a built-in algorithm would. This is the OA
@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
             // Let GOptimizer generate its own individuals from this factory as needed.
             go.registerContentCreator(gfi_ptr);
 
-            // The adapting algorithms (a built-in --optimizationAlgorithms ea/sa) take the adaption
+            // The adapting algorithms (a built-in --optimization_algorithms ea/sa) take the adaption
             // configuration the factory authors by themselves; the loaded random search does not adapt.
 
             //---------------------------------------------------------------------------

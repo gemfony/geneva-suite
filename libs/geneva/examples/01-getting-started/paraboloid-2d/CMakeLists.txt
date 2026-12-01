@@ -63,7 +63,7 @@ GEM_MATERIALIZE_CONFIGS ( GParaboloid2D-fixed ${INSTALL_PREFIX_DATA}/examples/GP
 GENEVA_DECLARE_INDIVIDUAL(GParaboloid2D-module
 	MODE    load
 	SOURCES GParaboloidIndividual2D.cpp
-	PLUGIN  GParaboloidIndividual2DPlugin.cpp
+	MODULE  GParaboloidIndividual2DModule.cpp
 	CONFIG  ./config/GParaboloidIndividual2D.json)
 
 # Both packagings of the same problem are tested, which is the point of this example: they must reach

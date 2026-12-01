@@ -141,14 +141,14 @@ enum class processRole : Gem::Common::ENUMBASETYPE {
  */
 constexpr unsigned short GCONSUMERDEFAULTPORT = 10000;
 const std::string GCONSUMERDEFAULTSERVER = "localhost"; // NOLINT
-/// The address the websocket server listens on by default (--beast_listenAddress): every IPv4
+/// The address the websocket server listens on by default (--beast_listen_address): every IPv4
 /// interface of the host
 const std::string GCONSUMERDEFAULTLISTENADDRESS = "0.0.0.0"; // NOLINT
 constexpr std::uint16_t GCONSUMERLISTENERTHREADS = 4;
 const Gem::Common::serializationMode GCONSUMERSERIALIZATIONMODE =
     Gem::Common::serializationMode::GEM_BINARY;
 /// The keep-alive interval a server names in its HELLO by default (websocket, MPI and
-/// MQTT; --beast_pingInterval, --mpi_pingInterval, --mqtt_pingInterval). Websocket: after this much
+/// MQTT; --beast_ping_interval, --mpi_ping_interval, --mqtt_ping_interval). Websocket: after this much
 /// silence a ping is sent, and after twice as much without any inbound data the connection is
 /// closed; the same limit bounds the websocket handshake and the close handshake. On a client the
 /// value holds until its server has named its own in the HELLO (an MQTT client keeps it: its

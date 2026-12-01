@@ -97,24 +97,9 @@ public:
 
     /***************************************************************************/
     /**
-	  * A constructor which adds a content creation function
-	  *
-	  * @param config_file The path to the configuration file describing the algorithm
-	  * @param content_creator_ptr A factory that produces the individuals used to populate the algorithm
-	  */
-    GOAFactoryT(
-        std::filesystem::path const &config_file,
-        std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> content_creator_ptr
-    )
-      : Gem::Common::GFactoryT<oa_type>(config_file)
-      , content_creator_ptr_(std::move(content_creator_ptr)) { /* nothing */
-    }
-
-    /***************************************************************************/
-    /**
 	  * The copy constructor
 	  *
-	  * @param cp Another GOAFactoryT object whose state (incl. content creator and monitor) is deep-copied
+	  * @param cp Another GOAFactoryT object whose state (incl. the monitor) is deep-copied
 	  */
     GOAFactoryT(const GOAFactoryT<oa_type> &cp)
       : Gem::Common::GFactoryT<oa_type>(cp) {
@@ -126,7 +111,7 @@ public:
 	  * The copy assignment. The class is abstract, so it cannot copy-construct a temporary; it assigns
 	  * the base and copies the members as the copy constructor does.
 	  *
-	  * @param cp Another GOAFactoryT object whose state (incl. content creator and monitor) is deep-copied
+	  * @param cp Another GOAFactoryT object whose state (incl. the monitor) is deep-copied
 	  * @return A reference to this object
 	  */
     GOAFactoryT &operator=(const GOAFactoryT<oa_type> &cp) {
@@ -163,28 +148,11 @@ public:
 
     /***************************************************************************/
     /**
-	  * Allows to register a content creator
-	  *
-	  * @param cc_ptr A factory that produces the individuals used to populate the algorithm; must be non-empty
-	  */
-    void
-    registerContentCreator(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr) {
-        if(not cc_ptr) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "Tried to register an empty pointer" << '\n'
-            );
-        }
-
-        content_creator_ptr_ = cc_ptr;
-    }
-
-    /***************************************************************************/
-    /**
 	  * Allows to register a pluggable optimization monitor
 	  *
 	  * @param pluggable_om The pluggable optimization monitor to register; must be non-empty
 	  */
-    void registerPluggableOM(const std::shared_ptr<GBasePluggableOM> &pluggable_om) {
+    void registerMonitor(const std::shared_ptr<GBasePluggableOM> &pluggable_om) {
         if(pluggable_om) {
             pluggable_om_ = pluggable_om;
         }
@@ -200,7 +168,7 @@ public:
     /**
 	  * Allows to reset the local pluggable optimization monitor
 	  */
-    void resetPluggableOM() {
+    void resetMonitors() {
         pluggable_om_.reset();
     }
 
@@ -274,23 +242,10 @@ protected:
         std::unique_ptr<oa_type> p_alg = Gem::Common::GFactoryT<oa_type>::get_();
         // Not empty: GFactoryT::get_() refuses an empty product before postProcess_() sees it
 
-        // If we have been given a factory function for individuals, fill the object with data
-        if(
-            content_creator_ptr_
-        ) { // Has a content creation object been registered ? If so, add individuals to the population
-            for(std::size_t ind = 0; ind < p_alg->getDefaultPopulationSize(); ind++) {
-                std::unique_ptr<Genome::GGenome> const p_ind = (*content_creator_ptr_)();
-                if(not p_ind) { // No valid item received, the factory has run empty
-                    break;
-                }
-                p_alg->push_back(p_ind->clone());
-            }
-        }
-
         // Check if any pluggable optimization monitor was registered. If so,
         // load it into the optimization algorithm
         if(pluggable_om_) {
-            p_alg->registerPluggableOM(pluggable_om_);
+            p_alg->registerMonitor(pluggable_om_);
         }
 
         // Return the filled object to the audience
@@ -319,8 +274,6 @@ protected:
 
     /***************************************************************************/
 
-    std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>>
-        content_creator_ptr_; ///< Holds an object capable of producing objects of the desired type
     std::shared_ptr<GBasePluggableOM>
         pluggable_om_; // A user-defined means for information retrieval
 
@@ -328,8 +281,7 @@ private:
     /***************************************************************************/
     /**
      * @brief The single declaration of the members the copy operations copy (the monitor is
-     * deep-cloned). The content creator is not in it: a GFactoryT has its own clone(), which no member
-     * policy calls, so copyMembers_() clones it by hand.
+     * deep-cloned).
      * @return A tuple of named member references
      */
     template <typename self_type>
@@ -341,12 +293,11 @@ private:
 
     /***************************************************************************/
     /**
-     * @brief Copies the member list and deep-clones the content creator; used by both copy operations
+     * @brief Copies the member list; used by both copy operations
      * @param cp The factory to copy from
      */
     void copyMembers_(const GOAFactoryT<oa_type> &cp) {
         Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
-        content_creator_ptr_ = cp.content_creator_ptr_ ? cp.content_creator_ptr_->clone() : nullptr;
     }
 
     /***************************************************************************/

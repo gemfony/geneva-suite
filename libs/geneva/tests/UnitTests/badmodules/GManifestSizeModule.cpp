@@ -31,7 +31,7 @@
  * @file
  * @brief A deliberately broken module: its stamp claims a manifest size that is not this Geneva's.
  *
- * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[plugin][reject]"). Toolchain
+ * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[module][reject]"). Toolchain
  * fingerprint, ABI version and contribution size are this build's; only the size of the manifest is
  * not, which is what a module built against a GemModuleManifest of another layout under the same
  * ABI version would look like. The loader must refuse it with the ABI gate, before it reads a field

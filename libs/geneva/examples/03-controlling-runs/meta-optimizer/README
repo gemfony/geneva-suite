@@ -26,12 +26,12 @@ NOTE that this example can be computationally *very* expensive.
 Finding good configuration options may well take a day or more.
 
 The meta level is the meta-EA built from the configured EA: config/GEvolutionaryAlgorithm.json
-(max_iteration and the other limits among its keys) applies to it, and with cp_interval set a meta-run
+(max_iterations and the other limits among its keys) applies to it, and with cp_interval set a meta-run
 writes checkpoints and is resumed with --cp_file (without -a, which would replace the meta-EA by a
 plain EA). A stop request (SIGUSR1, SIGHUP) ends a meta-run after dropping the meta-iteration it
 interrupted; the final checkpoint holds the state before it.
 
-PROCESS MODE. With --tuneProgram every sub-optimization is a run of a finished program -- for
+PROCESS MODE. With --tune_program every sub-optimization is a run of a finished program -- for
 example another Geneva program -- with configuration files generated for the candidate
 (GMetaOptimizerProgramIndividual). config/GMetaOptimizerProgramIndividual.json names the tuning
 description (tuning_file, by default config/GMetaOptimizerTuning.json) and sets the runs per

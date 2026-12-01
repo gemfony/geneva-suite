@@ -64,12 +64,12 @@ int main(int argc, char **argv) {
             reference_run,
             false,
             "Measure the serial reference (on one local worker, whatever consumer is named) and "
-            "store its line in --referenceFile, instead of measuring the parallel times",
+            "store its line in --reference_file, instead of measuring the parallel times",
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true
         );
         gpb.registerCLParameter<std::string>(
-            "referenceFile",
+            "reference_file",
             reference_file,
             reference_file,
             "The file that holds the line of the serial reference"
@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
              // Add default optimization algorithms to the parallel GOptimizer object
              go.registerDefaultAlgorithm("ea");
 
-             // --update-configs: the delay-individual configs were materialized by the readConfig calls above; now
+             // --update_configs: the delay-individual configs were materialized by the readConfig calls above; now
              // let GOptimizer refresh the configs it owns and exit, without measuring anything.
              if(Gem::Common::GParserBuilder::updateInPlace()) {
                  go.optimize(); // refreshes GOptimizer's owned configs, then ends the process

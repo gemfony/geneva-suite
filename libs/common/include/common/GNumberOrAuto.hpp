@@ -51,7 +51,7 @@ namespace Gem::Common {
  * given, and automatic where Gem::Common::automatic stands in its place, or where it is left at its
  * default.
  *
- * In a configuration file it is a JSON number or the string "auto" (`--update-configs` writes
+ * In a configuration file it is a JSON number or the string "auto" (`--update_configs` writes
  * "auto" for an automatic value); on the command line the same text. In code a number converts to
  * it, so a function that takes one is called with a number or with Gem::Common::automatic.
  */

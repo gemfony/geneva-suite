@@ -129,7 +129,7 @@ public:
      * @brief Emits the overall plot through the selected backend emitter
      */
     [[nodiscard]] std::string
-    plot(const std::filesystem::path &plot_name = std::filesystem::path("empty")) const;
+    plot(const std::filesystem::path &plot_name = std::filesystem::path()) const;
     /**
      * @brief Writes the plot to a file; throws if the file cannot be opened or written
      */
@@ -271,7 +271,7 @@ private:
     mutable std::shared_ptr<IPlotEmitter> emitter_;
     /** @brief transient: the plot name threaded from plot() to the emitter for the print command,
      *  valid during one plot() */
-    mutable std::filesystem::path pending_plot_name_ = std::filesystem::path("empty");
+    mutable std::filesystem::path pending_plot_name_;
 };
 
 /******************************************************************************/

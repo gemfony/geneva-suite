@@ -285,9 +285,9 @@ TEST_CASE("sep-CMA-ES keeps its lambda offspring when evaluations fail", "[fault
 
     auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().lambda = 12;
-    pop->settings().max_iteration = 15;
-    pop->settings().max_stall_iteration = 0;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 15;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
     pop->settings().emit_termination_reason = false;
     pop->push_back(FISphere().clone());
     CHECK_NOTHROW(pop->optimize());
@@ -314,10 +314,10 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
 
         auto pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
-        pop->settings().default_n_neighborhood_members = 4; // 3 neighborhoods x 4 members
-        pop->settings().max_iteration = 6;
-        pop->settings().max_stall_iteration = 0;
-        pop->settings().report_iteration = 100000;
+        pop->settings().n_neighborhood_members = 4; // 3 neighborhoods x 4 members
+        pop->settings().max_iterations = 6;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 100000;
         pop->settings().emit_termination_reason = false;
         pop->push_back(FISphere().clone());
         CHECK_NOTHROW(pop->optimize());
@@ -335,9 +335,9 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
 
         auto pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
-        pop->settings().default_n_neighborhood_members = 4;
-        pop->settings().max_iteration = 3;
-        pop->settings().report_iteration = 100000;
+        pop->settings().n_neighborhood_members = 4;
+        pop->settings().max_iterations = 3;
+        pop->settings().report_interval = 100000;
         pop->settings().emit_termination_reason = false;
         pop->push_back(FISphere().clone());
         CHECK_THROWS_WITH(
@@ -360,13 +360,13 @@ TEST_CASE("the EA forbids a substitute for its parents only", "[faultinj][oa]") 
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 8;
     pop->settings().n_parents = 2;
-    pop->settings().max_iteration = 2; // iterations 0 and 1
-    pop->settings().max_stall_iteration = 0;
-    pop->settings().report_iteration = 100000;
+    pop->settings().max_iterations = 2; // iterations 0 and 1
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 100000;
     pop->settings().emit_termination_reason = false;
     FISphere const src;
     pop->push_back(src.clone());
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(src);
+    auto cfg = OA::makeAdaptionConfig(src);
     cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     pop->setAdaptionConfig(cfg);
     CHECK_NOTHROW(pop->optimize());

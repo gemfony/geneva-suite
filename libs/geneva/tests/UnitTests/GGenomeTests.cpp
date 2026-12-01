@@ -60,7 +60,7 @@
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
-#include "geneva/GMarshallerPlugin.hpp" // marshallerManifest / GMarshallerProviderPtr / the marshaller store
+#include "geneva/GMarshallerModule.hpp" // marshallerManifest / GMarshallerProviderPtr / the marshaller store
 #include "geneva/GModuleLoader.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -73,14 +73,14 @@
 #include "geneva/genome/GGenomeLayoutSerialization.hpp" // ChannelLayout (de)serialisation (layout interning)
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactory.hpp"
-#include "geneva/genome/GIndividualPlugin.hpp" // individualManifest
+#include "geneva/genome/GIndividualModule.hpp" // individualManifest
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GFactoryStore.hpp" // oaFactoryStore / registerOptimizationAlgorithm -- the one OA seam
-#include "geneva/oa/GOAPlugin.hpp" // oaManifest -- the module half of that seam
+#include "geneva/oa/GOAModule.hpp" // oaManifest -- the module half of that seam
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
@@ -150,8 +150,8 @@ public:
     Sphere(const Sphere &) = default;
 
     /** @brief The OA-owned Gauss adaption config for this genome's double group(s). */
-    std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
             cfg->groupDouble(i).gauss(0.5, 0.8, 1e-3, 2., 1.);
         }
@@ -263,9 +263,9 @@ public:
 
     /** @brief Optional hook: the OA-owned Gauss adaption config for a genome this individual produces.
      *  Exercised through GIndividualFactory::getAdaptionConfig(). */
-    static std::shared_ptr<OA::GAdaptionConfigBase>
+    static std::shared_ptr<OA::GAdaptionConfig>
     buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+        auto cfg = OA::makeAdaptionConfig(sample);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
             cfg->groupDouble(i).gauss(c.sigma, 0.8, 1e-3, 2., 1.);
         }
@@ -318,7 +318,7 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
     // mirrors the builder's old gaussAdaptor(...) one-to-one.
     Sphere ind;
     ind.setGenome(g);
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(ind);
+    auto cfg = OA::makeAdaptionConfig(ind);
     cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     const GroupSpec<double> &cgrp = cfg->doubleGroups()[0];
     CHECK(cgrp.has_gauss);
@@ -1006,7 +1006,7 @@ TEST_CASE(
     // an injected result that differs proves the external value was taken, not locally computed.
     ind.assignValueVector<double>(std::vector<double>{1., 1., 1., 1., 1.});
 
-    const std::size_t n = ind.getNStoredResults();
+    const std::size_t n = ind.numberOfCriteria();
     REQUIRE(n >= 1);
     const double injected = 42.0; // deliberately != the true sphere fitness (5.0)
     std::vector<individual_processing_result> res;
@@ -1330,8 +1330,8 @@ public:
     Mixed(const Mixed &) = default;
 
     /** @brief The OA-owned config: a bi-Gauss adaptor on the FP group, flip adaptors on the int + bool groups. */
-    std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).biGauss(0.5, 0.8, 1e-3, 2., 0.5, 0.8, 1e-3, 2., 0.5, 0.8, 0., 2., 1.);
         cfg->groupInt32(0).flip(1.0);
         cfg->groupBool(0).flip(1.0);
@@ -1368,8 +1368,8 @@ public:
     IntGauss(const IntGauss &) = default;
 
     /** @brief The OA-owned config: an integer Gauss adaptor on groups 0..2, a flip adaptor on group 3. */
-    std::shared_ptr<OA::GAdaptionConfigBase> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupInt32(0).intGauss(0.2, 0.8, 1e-3, 2., 1.);
         cfg->groupInt32(1).intGauss(0.2, 0.8, 1e-3, 2., 1.);
         cfg->groupInt32(2).intGauss(0.2, 0.8, 1e-3, 2., 1.);
@@ -1472,7 +1472,7 @@ public:
         GGenomeBuilder b;
         b.addDoubles(8, Genome::Bounds{-10., 10.}).separateGroups();
         this->setGenome(b.build());
-        this->setNStoredResults(2);
+        this->setNumberOfCriteria(2);
     }
     TwoCriteria(const TwoCriteria &) = default;
 
@@ -2035,7 +2035,7 @@ namespace {
 /** @brief Checks that @p restored carries the results, status and vetoes of @p original */
 void checkTypedHalf(const GGenome &restored, const GGenome &original) {
     CHECK(restored.is_processed());
-    REQUIRE(restored.getNStoredResults() == 2);
+    REQUIRE(restored.numberOfCriteria() == 2);
     for(std::size_t i = 0; i < 2; ++i) {
         CHECK(restored.getStoredResult(i).rawFitness() == original.getStoredResult(i).rawFitness());
         CHECK(
@@ -2123,7 +2123,7 @@ TEST_CASE(
     );
     auto worker_item = received_work.releaseItem();
     REQUIRE(worker_item != nullptr);
-    CHECK(worker_item->getNStoredResults() == 2);
+    CHECK(worker_item->numberOfCriteria() == 2);
     CHECK_FALSE(worker_item->mayBePostProcessed());
 
     // The worker evaluates and ships the whole individual back
@@ -2665,7 +2665,7 @@ TEST_CASE(
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().default_population_size = 40;
     pop->settings().n_parents = 6;
-    pop->settings().max_iteration = 120;
+    pop->settings().max_iterations = 120;
     Sphere const proto(8);
     for(std::size_t i = 0; i < 40; ++i) {
         pop->push_back(proto.clone());
@@ -2748,7 +2748,7 @@ bool knownConsumer(const std::string &mnemonic) {
 
 } // anonymous namespace
 
-TEST_CASE("Module loader refuses a broken module and says why", "[genome][plugin][reject]") {
+TEST_CASE("Module loader refuses a broken module and says why", "[genome][module][reject]") {
     SECTION("a shared library that is not a Geneva module") {
         // Geneva's own library: perfectly loadable, but it exports no manifest entry point.
         const std::string msg = rejectionMessage(GENEVA_TEST_NOT_A_MODULE);
@@ -2871,7 +2871,7 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][plugin
 // module. Their defaults must be those of MPIConsumerConfig: an option left unset must leave the
 // consumer as a default-constructed configuration describes it, and a default changed in the
 // struct must change what the command line gives, without a second place to edit.
-TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][plugin][mpi]") {
+TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][module][mpi]") {
     const auto provider = Gem::Courtier::consumerProvider<GGenome>(
         "mpi",
         Gem::Geneva::consumerModules()
@@ -2910,7 +2910,7 @@ class ProbeGPUMarshaller final : public GBaseGPUMarshallerT<double> {};
 // via the produced handle, the scalar kind) travels inside the provider with no manifest ABI change.
 TEST_CASE(
     "Marshaller module manifest contributes a registrable GPU marshaller",
-    "[flat][plugin][marshaller]"
+    "[flat][module][marshaller]"
 ) {
     // The author helper builds a one-contribution manifest tagged as the marshaller kind, carrying this host's
     // own toolchain fingerprint (so it would pass the loader's compat gate).
@@ -2966,7 +2966,7 @@ TEST_CASE(
 // Both put the same thing into the store under its mnemonic -- the algorithm's FACTORY, which is itself
 // the provider the store holds (GOAFactoryT implements Gem::Common::GProviderT). This pins that: a wrapper
 // re-appearing between factory and store breaks it.
-TEST_CASE("A built-in and a module register an algorithm through the same seam", "[oa][plugin]") {
+TEST_CASE("A built-in and a module register an algorithm through the same seam", "[oa][module]") {
     using oa_provider_t = Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>;
     using oa_factory_t = OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>;
     using ea_factory_t = OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>;
@@ -2982,7 +2982,7 @@ TEST_CASE("A built-in and a module register an algorithm through the same seam",
         stored_factory->getName() == stored_factory->getAlgorithmName()
     ); // one name, two spellings
 
-    // (b) The module path (the author helper an OA plugin's manifest entry point calls) produces the very
+    // (b) The module path (the author helper an OA module's manifest entry point calls) produces the very
     // same handle: one contribution, tagged as the OA kind, whose thunk hands back the factory across the
     // plain-C void* boundary. Exercised here without a .so; example loadable-oa covers the dlopen
     // half.
@@ -3135,7 +3135,7 @@ std::string takeRefusal(const GContributionHandler &handler, const GemContributi
 
 } // anonymous namespace
 
-TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][plugin][reject]") {
+TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][module][reject]") {
     Gem::Geneva::LoadedModule taken;
     const GContributionHandler handler = genevaHandler(taken, Gem::Geneva::OA_CONTRIBUTION_KIND);
 
@@ -3183,7 +3183,7 @@ TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][plugin
 
 TEST_CASE(
     "The marshaller handler makes the checks of a store kind",
-    "[flat][plugin][marshaller][reject]"
+    "[flat][module][marshaller][reject]"
 ) {
     Gem::Geneva::LoadedModule taken;
     const GContributionHandler handler =
@@ -3246,7 +3246,7 @@ TEST_CASE(
 
 /******************************************************************************/
 
-TEST_CASE("The individual's author helper writes its manifest", "[flat][plugin]") {
+TEST_CASE("The individual's author helper writes its manifest", "[flat][module]") {
     const GemModuleManifest *manifest = Gem::Geneva::individualManifest<
         GIndividualFactory<FactorySphere>,
         "./config/ManifestProbe.json",
@@ -3268,7 +3268,7 @@ TEST_CASE("The individual's author helper writes its manifest", "[flat][plugin]"
 
 TEST_CASE(
     "GOptimizer enforces exactly one individual (optimization problem) per process",
-    "[flat][plugin][goptimizer]"
+    "[flat][module][goptimizer]"
 ) {
     namespace fs = std::filesystem;
     const fs::path base = fs::temp_directory_path() / "geneva_claimonce_tests";
@@ -3555,7 +3555,7 @@ TEST_CASE(
 
     // A value written into settings() directly is refused when a run starts
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().max_iteration = 1;
+    ea->settings().max_iterations = 1;
     for(int i = 0; i < 4; ++i) {
         ea->push_back(ind.clone());
     }

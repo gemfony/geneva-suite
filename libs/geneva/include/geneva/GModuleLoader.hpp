@@ -39,7 +39,7 @@
 
 // Geneva headers go here
 #include "common/GModuleLoader.hpp" // Gem::Common::loadModule() -- the loader this one builds on
-#include "geneva/genome/GIndividualPlugin.hpp" // the individual plugin contract (entry-point names + factory type)
+#include "geneva/genome/GIndividualModule.hpp" // the individual module contract (entry-point names + factory type)
 
 namespace Gem::Geneva {
 

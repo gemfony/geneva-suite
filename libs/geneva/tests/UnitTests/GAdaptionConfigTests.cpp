@@ -104,8 +104,8 @@ using Gem::Tests::AdaptCfgIndividual;
  * an integer Gauss adaptor on the int group and a flip adaptor on the bool group -- the settings the
  * genome formerly baked into its layout, now authored on the (structure-derived) config.
  */
-static OA::GEAAdaptionConfig authoredConfig(const AdaptCfgIndividual &ind) {
-    OA::GEAAdaptionConfig cfg(ind); // structure skeleton from the genome
+static OA::GAdaptionConfig authoredConfig(const AdaptCfgIndividual &ind) {
+    OA::GAdaptionConfig cfg(ind); // structure skeleton from the genome
     cfg.groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     cfg.groupDouble(1).gauss(0.5, 0.8, 1e-3, 2., 1.);
     cfg.groupDouble(2).gauss(0.5, 0.8, 1e-3, 2., 1.);

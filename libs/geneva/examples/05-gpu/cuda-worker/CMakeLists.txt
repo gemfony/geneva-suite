@@ -68,11 +68,11 @@ ENDIF ()
 # (1) The loadable GPU-problem module -> libGImageIndividual.so. It carries the Mona-Lisa individual, its GPU
 # marshaller, the individual's archive registration (GEM_REGISTER_ARCHIVABLE in the individual's
 # own cpp, a module's explicit line) and a TWO-contribution manifest entry point
-# (GImageIndividualPlugin.cpp) -- the same individual-plus-marshaller module shape as the GPU North
+# (GImageIndividualModule.cpp) -- the same individual-plus-marshaller module shape as the GPU North
 # Star (example loadable-gpu). It links none of the Geneva libraries (their symbols resolve from the
 # host process at load via RTLD_GLOBAL) and needs no libpng: the individual's evaluate() scores
 # against the process-wide target and never touches PNG I/O.
-GENEVA_ADD_INDIVIDUAL_MODULE ( GImageIndividual GImageIndividual.cpp GImageIndividualPlugin.cpp )
+GENEVA_ADD_INDIVIDUAL_MODULE ( GImageIndividual GImageIndividual.cpp GImageIndividualModule.cpp )
 IF ( GIMAGE_USE_FLOAT )
 	TARGET_COMPILE_DEFINITIONS ( GImageIndividual PRIVATE GIMAGE_USE_FLOAT )
 ENDIF ()
@@ -142,7 +142,7 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUD
 # configuration has the defaults, which the keys the file leaves out take.
 SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings )
 FOREACH ( _n 1 2 )
-	FILE ( WRITE ${_test_settings}/ea-${_n}-iterations.json "{ \"max_iteration\": { \"value\": ${_n} } }\n" )
+	FILE ( WRITE ${_test_settings}/ea-${_n}-iterations.json "{ \"max_iterations\": { \"value\": ${_n} } }\n" )
 ENDFOREACH ()
 ADD_TEST (
 	NAME GCUDAWorker_CPU
@@ -154,7 +154,7 @@ SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOU
 GEM_TEST_SIZE(GCUDAWorker_CPU L)
 
 # The Mona Lisa meta-optimization (README, "Meta-optimization"): the configuration directory of the
-# meta program (GMetaOptimizer --tuneProgram, example meta-optimizer), meta-optimization/config. Its
+# meta program (GMetaOptimizer --tune_program, example meta-optimizer), meta-optimization/config. Its
 # tuning description names this program, its module, its materialized configuration, the kernel and
 # the target image by absolute path, so it is written from its template twice: here for the build
 # tree, and at installation for the installed example (the prefix of "cmake --install --prefix" and

@@ -32,7 +32,7 @@
 GENEVA_DECLARE_INDIVIDUAL(GMultiCriterionParabolaIndividual
 	MODE    load
 	SOURCES GMultiCriterionParabolaIndividual.cpp
-	PLUGIN  GMultiCriterionParabolaIndividualPlugin.cpp
+	MODULE  GMultiCriterionParabolaIndividualModule.cpp
 	CONFIG  ./config/GMultiCriterionParabolaIndividual.json)
 
 # This problem exposes several conflicting evaluation criteria, so it must be optimized with a Pareto
@@ -40,7 +40,7 @@ GENEVA_DECLARE_INDIVIDUAL(GMultiCriterionParabolaIndividual
 # drive only the first criterion. Because this example ships only a loadable module (it has no bespoke
 # executable), the standard GEM_MATERIALIZE_CONFIGS -- which runs a LOCAL executable -- does not fit;
 # instead the generic optimizer itself materializes the run-directory configs from its code defaults, and
-# the shipped config-overrides.json overlays the Pareto sorting_method onto GEvolutionaryAlgorithm.json.
+# the shipped config-overrides.json overlays the Pareto sorting_mode onto GEvolutionaryAlgorithm.json.
 # (Kept inline rather than generalized into the shared macro until a second collapsed example needs it.)
 SET(_mc_cfg_dir ${CMAKE_CURRENT_BINARY_DIR}/config)
 SET(_mc_overrides ${CMAKE_CURRENT_SOURCE_DIR}/config/config-overrides.json)
@@ -57,7 +57,7 @@ ADD_CUSTOM_COMMAND(TARGET GMultiCriterionParabolaIndividual POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E rm -rf ${_mc_cfg_dir}
 	COMMAND ${CMAKE_COMMAND} -E make_directory ${_mc_cfg_dir}
 	COMMAND ${CMAKE_COMMAND}
-		"-DRQ_CMD=$<TARGET_FILE:geneva-optimize>|--individual|$<TARGET_FILE:GMultiCriterionParabolaIndividual>|--update-configs"
+		"-DRQ_CMD=$<TARGET_FILE:geneva-optimize>|--individual|$<TARGET_FILE:GMultiCriterionParabolaIndividual>|--update_configs"
 		"-DRQ_WD=${CMAKE_CURRENT_BINARY_DIR}"
 		"-DRQ_LOG=${CMAKE_CURRENT_BINARY_DIR}/config-materialization.log"
 		"-DRQ_DESC=Config materialization for GMultiCriterionParabolaIndividual"
@@ -69,7 +69,7 @@ ADD_CUSTOM_COMMAND(TARGET GMultiCriterionParabolaIndividual POST_BUILD
 		"-DRQ_DESC=Config-override overlay for GMultiCriterionParabolaIndividual"
 		-P ${GEM_RUN_QUIET_SCRIPT}
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMENT "Materializing GMultiCriterionParabola configs (Pareto sorting_method)"
+	COMMENT "Materializing GMultiCriterionParabola configs (Pareto sorting_mode)"
 	VERBATIM)
 
 # End-to-end test on the materialized configuration (whose overlay selects the Pareto sorting scheme

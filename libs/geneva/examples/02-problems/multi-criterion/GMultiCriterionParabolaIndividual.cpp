@@ -111,7 +111,7 @@ void GMultiCriterionParabolaIndividual::applyConfig(
 ) {
     //! [problem-multicriterion#1]
     const std::vector<double> minima = Gem::Common::stringToDoubleVec(c.minima);
-    ind.setNStoredResults(minima.size());
+    ind.setNumberOfCriteria(minima.size());
     //! [problem-multicriterion#1]
     // Load the minima once into the module's store; the free evaluator reads them from there. The
     // number of criteria is genome structure (per-instance), so it stays on the individual.
@@ -130,15 +130,12 @@ void GMultiCriterionParabolaIndividual::applyConfig(
  * @param c The Config (unused: the adaptor settings are fixed defaults)
  * @return A shared pointer to the populated OA-owned adaption config
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GMultiCriterionParabolaIndividual::buildAdaptionConfig(
     const Genome::GGenome &sample,
     [[maybe_unused]] const Config &c
 ) {
-    auto cfg =
-        OptimizationAlgorithms::makeAdaptionConfig<OptimizationAlgorithms::GAdaptionConfigBase>(
-            sample
-        );
+    auto cfg = OptimizationAlgorithms::makeAdaptionConfig(sample);
     for(std::size_t npar = 0; npar < cfg->doubleGroups().size(); npar++) {
         cfg->groupDouble(npar).gauss(
             DEFAULTSIGMA,

@@ -9,7 +9,7 @@ page is the one description of that exchange.
 
 ```bash
 # in a working directory of your own: write the configuration files with their defaults
-geneva-optimize --individual GExternalEvaluatorIndividual --update-configs
+geneva-optimize --individual GExternalEvaluatorIndividual --update_configs
 # name your program in ./config/GExternalEvaluatorIndividual.json, key "program_name"
 geneva-optimize --individual GExternalEvaluatorIndividual -a ea
 ```
@@ -26,7 +26,7 @@ The keys of `./config/GExternalEvaluatorIndividual.json` that concern the progra
 | Key | Meaning |
 |---|---|
 | `program_name` | the program (a path; it is started directly, without a shell) |
-| `custom_options` | words placed before every call's arguments, split at whitespace (no shell, no quoting) |
+| `custom_options` | words placed before every call's arguments, split at whitespace (no shell, no quoting); `null` for none |
 | `init_values` | `random`, `min` or `max`: passed to `--setup` as `--initvalues`; the start when the setup does not say |
 | `parameter_file` | the name (without `.json`) of the parameter file of an evaluation |
 | `evaluation_time_limit` | seconds after which an evaluation is ended and counts as failed; 0: none |

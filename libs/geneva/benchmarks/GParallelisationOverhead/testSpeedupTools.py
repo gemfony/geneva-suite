@@ -205,11 +205,11 @@ def check_figure(program, workdir):
         if placed.returncode != 0 or expected not in open('placed.C', encoding='utf-8').read():
             fail(f'the legend is not at {expected} with {args}')
 
-    untitled = subprocess.run([program, '--no-title', '--figure', 'untitled.C',
+    untitled = subprocess.run([program, '--no_title', '--figure', 'untitled.C',
                                '--table', 'fast=fast-1.txt'],
                               capture_output=True, text=True, check=False)
     if untitled.returncode != 0 or 'TPaveLabel' in open('untitled.C', encoding='utf-8').read():
-        fail('--no-title does not leave the title out')
+        fail('--no_title does not leave the title out')
 
     bad = subprocess.run([program, '--table', 'fast=missing.txt'], capture_output=True, text=True,
                          check=False)
@@ -310,7 +310,7 @@ def check_run(program, workdir, consumer, reference_dir):
     # (1 for a networked consumer, 2 for mpi) and two evaluations at a time (default 1), which
     # each client names when it ends.
     depth = '3' if consumer == 'mpi' else '2'
-    options = [f'--{consumer}_prefetchDepth', depth, f'--{consumer}_parallelEvaluations', '2']
+    options = [f'--{consumer}_prefetch_depth', depth, f'--{consumer}_parallel_evaluations', '2']
     try:
         status, out = run_script(program, workdir, consumer, '(0,10)', '(0,10), (0,20), (0,30)',
                                  env, options)
@@ -363,7 +363,7 @@ def check_subclients(program, workdir, consumer, reference_dir, env=None):
     # The leads build their clients from the consumer options themselves: the options of
     # check_run() must reach both.
     depth = '3' if consumer == 'mpi' else '2'
-    options = [f'--{consumer}_prefetchDepth', depth, f'--{consumer}_parallelEvaluations', '2']
+    options = [f'--{consumer}_prefetch_depth', depth, f'--{consumer}_parallel_evaluations', '2']
     status, out = run_bounded(['bash', os.path.join(HERE, 'runWithClients.sh'), program, workdir,
                                consumer, '2', '4', '3', '(0,20)', '(0,10), (0,20), (0,30)', '1']
                               + options, 240,

@@ -273,8 +273,8 @@ void networkData::loadFromDisk(const std::string &network_data_file) {
             << "  " << e.what() << '\n'
             << "The file is missing, stale or was written by an incompatible version." << '\n'
             << "Regenerate it with:" << '\n'
-            << "  GNeuralNetwork --trainingDataFile " << network_data_file
-            << " --trainingDataType <1-4> --nDataSets <N>" << '\n'
+            << "  GNeuralNetwork --training_data_file " << network_data_file
+            << " --training_data_type <1-4> --n_data_sets <N>" << '\n'
         );
     }
 
@@ -1115,10 +1115,10 @@ Genome::GenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
  * @param c The Config providing the Gauss adaptor parameters (sigma, ad_prob and their bounds)
  * @return A std::shared_ptr to the populated OA-owned adaption config
  */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GNeuralNetworkIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+    auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         cfg->groupDouble(i).gauss(
             c.sigma,
@@ -1168,9 +1168,9 @@ namespace Gem::Common {
  */
 template <>
 std::shared_ptr<Gem::Geneva::Individuals::networkData> TFactory_GSingletonT() {
-    if(neuralNetworkOptions()->contains("trainingDataFile")) {
+    if(neuralNetworkOptions()->contains("training_data_file")) {
         return std::make_shared<Gem::Geneva::Individuals::networkData>(
-            neuralNetworkOptions()->at("trainingDataFile")
+            neuralNetworkOptions()->at("training_data_file")
         );
     }
     return std::make_shared<Gem::Geneva::Individuals::networkData>(

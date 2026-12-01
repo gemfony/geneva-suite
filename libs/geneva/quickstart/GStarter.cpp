@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
         // Also record the initial population, prior to optimization
         allSolutionLogger_ptr->setPrintInitial();
 
-        go.registerPluggableOM(allSolutionLogger_ptr);
+        go.registerMonitor(allSolutionLogger_ptr);
         //! [monitors:register-simple]
 
         // Create a factory for GStarterIndividual objects and perform

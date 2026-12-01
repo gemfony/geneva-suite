@@ -75,11 +75,11 @@ int main(int argc, char **argv) {
 
     auto user_options = [&](GParserBuilder &gpb) {
         gpb.registerCLParameter<Individuals::trainingDataType>(
-            "trainingDataType", tdt, Individuals::trainingDataType::TDTNONE,
+            "training_data_type", tdt, Individuals::trainingDataType::TDTNONE,
             "Specify training data to be produced"
         );
         gpb.registerCLParameter<std::string>(
-            "trainingDataFile", trainingDataFile, trainingDataFile,
+            "training_data_file", trainingDataFile, trainingDataFile,
             "The name of the file to which training data should be written"
         );
         gpb.registerCLParameter<std::string>(
@@ -87,14 +87,14 @@ int main(int argc, char **argv) {
             "The architecture of the network"
         );
         gpb.registerCLParameter<std::size_t>(
-            "nDataSets", nDataSets, nDataSets, "The number of data sets to be produced"
+            "n_data_sets", nDataSets, nDataSets, "The number of data sets to be produced"
         );
         gpb.registerCLParameter<std::string>(
-            "resultProgram", resultProgram, resultProgram,
+            "result_program", resultProgram, resultProgram,
             "The name of the result program"
         );
         gpb.registerCLParameter<std::string>(
-            "visualizationFile", visualizationFile, visualizationFile,
+            "visualization_file", visualizationFile, visualizationFile,
             "The name of the visualization file"
         );
     };
@@ -116,7 +116,7 @@ int main(int argc, char **argv) {
             return 0;
         }
 
-        // --update-configs: the network-individual configuration is data-independent (adaptor /
+        // --update_configs: the network-individual configuration is data-independent (adaptor /
         // transfer settings), but the factory can only produce the individual -- and thus write
         // its config -- once a data set exists to size the network genome. Generate a tiny
         // throwaway data set in the working directory (outside the materialized/installed config
@@ -134,7 +134,7 @@ int main(int argc, char **argv) {
         }
 
         // Store the trainingDataFile in the global options, so the individuals can access it
-        neuralNetworkOptions()->set("trainingDataFile", trainingDataFile);
+        neuralNetworkOptions()->set("training_data_file", trainingDataFile);
         return std::nullopt;
     };
 

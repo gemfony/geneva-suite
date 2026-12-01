@@ -265,7 +265,7 @@ CheckOptions:
   readability-identifier-naming.ConstexprVariableCase: UPPER_CASE
   # Names a user's class must supply, or that mirror the standard library, follow
   # their contract: class_name (GReflectiveInterfaceT), oa_mnemonic and
-  # oa_algorithm_name (GOAPlugin), is_saving / is_loading of an archive, and the
+  # oa_algorithm_name (GOAModule), is_saving / is_loading of an archive, and the
   # std-style ..._v variable templates a user specializes (enum_names_v,
   # numeric_enum_values_v), and default_seed, the name the standard's random
   # engines give their default seed (the xoshiro engines of hap).

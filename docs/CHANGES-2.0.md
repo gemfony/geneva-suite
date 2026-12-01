@@ -118,8 +118,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Migration:* replace `double fitnessCalculation()` with
   `std::vector<double> evaluate()` returning the raw vector.
 - **The genome is pure data; mutation lives on the algorithm.** Adaptors are no longer
-  attached to parameters. Author them on an **OA-owned `GAdaptionConfigBase`** (via
-  `OA::makeAdaptionConfig<...>(genome)` and the fluent API) and distribute it
+  attached to parameters. Author them on an **OA-owned `GAdaptionConfig`** (via
+  `OA::makeAdaptionConfig(genome)` and the fluent API) and distribute it
   (`setAdaptionConfig`, `GOptimizer::addAlgorithm(mnemonic, ..., cfg)`,
   `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)`, or `OA::StandaloneAdapter`); the most specific
   wins, then the problem's own (`GGenomeFactory::getAdaptionConfig()`). An adapting algorithm with
@@ -137,7 +137,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`OA::AdaptionDefaults`) and the rate keys of the library's individuals, the quickstart and the
   examples are automatic, so a program that gives no rate searches as before. Under `ONE_FIFTH` /
   `CSA` a log line counts the given rates the global step width does not use, and a bi-Gauss group,
-  which neither self-adapted nor followed it, is refused. `GAdaptionConfigBase::setStepControl()`,
+  which neither self-adapted nor followed it, is refused. `GAdaptionConfig::setStepControl()`,
   `getStepControl()`, `setLearningRateConstant()` and `getLearningRateConstant()` are gone (the EA
   overwrote them at every start; the mode is the EA's `step_control`), and
   `applyScaledSelfAdaptionRate(c)` takes the constant. *Migration:* a configuration file written
@@ -158,6 +158,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Large problem constants** (a training set, a target image) live in the individual
   module's load-once store (`GProblemStoreT`, filled from the factory's `init_()` hook),
   not on each individual.
+- **Individuals given with `GOptimizer::push_back()` are seeds** (a behaviour change): they stand
+  first and unchanged in the start population, and the content creator (`registerContentCreator()`
+  or `--individual`) fills the rest of it. Before, a pushed individual silenced the content creator
+  and the algorithm filled its population with random copies of the pushed one. Without a content
+  creator the algorithm still fills from the given individuals. The problem is given to GOptimizer
+  only: an algorithm object that carries individuals is refused by `addAlgorithm()` and
+  `registerDefaultAlgorithm()` (they were moved into GOptimizer silently), and the content creator
+  of the algorithm factory (`GOAFactoryT::registerContentCreator()` and the factories' constructors
+  with a content creator) is removed.
 
 ## 3. Normalized coordinates and dimensionless mutation
 
@@ -188,17 +197,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A number in quotes is refused.** A number or a boolean is written without quotes,
   `"value": 5`; the reader no longer takes `"value": "5"`, the all-strings form of older files,
   as the number 5, but refuses it with a message that names the key and what is expected.
-- **Enumerations are written and read by name**: `"sorting_method": "MUCOMMANU_SINGLEEVAL"`,
-  `"cp_ser_mode": "GEM_JSON"`, `"maxmode": "MINIMIZE"`, and so for every enumeration key
+- **Enumerations are written and read by name**: `"sorting_mode": "MUCOMMANU_SINGLEEVAL"`,
+  `"cp_serialization_mode": "GEM_JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
   (`recombination_method`, `step_control`, `gradient_method`, `error_estimation`, `update_rule`,
   `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
   `meta_optimization_target`, the GPU consumer's `backend`). The number of a value, without quotes,
-  is still read, so files of earlier runs work and `--update-configs` rewrites them with names; a
+  is still read, so files of earlier runs work and `--update_configs` rewrites them with names; a
   number in quotes is no name and is refused. A wrong name is refused with the list of names and
   the nearest one. The comments of these keys name the values. `step_control`, `gradient_method`
   and `error_estimation` were read as plain integers and cast unchecked, so that a value outside
   the enumeration ran with a mode that does not exist; it is refused now. An enumeration option on
-  the command line (`--sortingScheme`, `--serializationMode`, ...) takes a name or a number as
+  the command line (`--sorting_scheme`, `--serialization_mode`, ...) takes a name or a number as
   well, its help shows the default by name and lists the names. A program's own enumeration in a
   configuration file or on the command line needs a name table (`Gem::Common::enum_names_v`,
   `common/GCommonEnums.hpp`); without one it does not compile. Removed for it:
@@ -206,10 +215,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `Gem::Courtier::GPU::backendKindFromString()` (`GGPUConsumerConfig::backend` is a `BackendKind`).
 - **An unknown key ends the program.** A key of a configuration file that no parameter reads --
   at the top level or inside a group such as `"population"` -- is an error that names the
-  nearest known key (`Did you mean "max_stall_iteration"?`), since a misspelled key left its
+  nearest known key (`Did you mean "max_stall_iterations"?`), since a misspelled key left its
   default in force with only a warning among the start-up notes. A program started with
-  `--ignore-unknown-keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
-  ignores the key; `--update-configs` drops stale keys as before.
+  `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
+  ignores the key; `--update_configs` drops stale keys as before.
 - **A settings struct states each key once** (`common/GSettings.hpp`; a breaking change for problem
   authors): a struct's `static auto settings()` returns its entries (`setting(key, &S::member,
   comment)`, `settingPair()` for two members under one group key), and `registerFileSettings()`,
@@ -226,7 +235,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Every optimization algorithm has a settings struct, and it is the API** (a breaking change):
   `GOptimizationAlgorithmSettings` (the keys every algorithm has), `GParChildSettings` derived from
   it, and one struct per algorithm derived from one of the two (`GEvolutionaryAlgorithmSettings`,
-  ..., the meta-EA has the EA's). `alg.settings().max_iteration = 100;` sets a value,
+  ..., the meta-EA has the EA's). `alg.settings().max_iterations = 100;` sets a value,
   `alg.setSettings(s)` checks a whole struct and takes it over; the single setters and getters of
   configured values are gone (`setMaxIteration()`, `setPopulationSizes()`, `setCheckpointBaseName()`,
   `setMaxTime()`, the parameter scan's `setParameterSpecs()` and `setNSimpleScans()` -- a simple
@@ -246,7 +255,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   struct (`setSettings()`). A size they replaced silently when it was too small (an archive or
   swarm below 2, no chain, no neighborhood, fewer than two members) is refused by `check()`.
 - **An individual's own settings are a struct too** (a breaking change): `GGenomeSettings`
-  (`eval_policy`, `steepness`, `barrier`, `maxmode`; members `eval_policy`, `steepness`, `barrier`,
+  (`eval_policy`, `steepness`, `barrier`, `max_mode`; members `eval_policy`, `steepness`, `barrier`,
   `max_mode`) lives in the problem policy a population shares; `ind.settings().max_mode =
   maxMode::MAXIMIZE;` sets a value, `ind.setSettings(s)` checks a whole struct.
   `setMaxMode()`/`getMaxMode()`, `setEvaluationPolicy()`, `setSteepness()`, `setBarrier()` and their
@@ -264,7 +273,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   write to the same files. A variable of the setup document has the type `"double"`, as in the
   parameter document; the old word `"GConstrainedDoubleObject"` is refused with that hint.
 - A generated **configuration reference** lives in `docs/config-reference/`. Programs can
-  materialize/refresh their config files with `--update-configs` (programs without Geneva's
+  materialize/refresh their config files with `--update_configs` (programs without Geneva's
   launcher honor it too: `Gem::Common::finishConfigEmission()` logs the end of the pass and the
   program's `main()` returns after it; a GOptimizer program ends inside `optimize()`).
 - **A run can end after a number of evaluations: `max_evaluations`** (every algorithm's
@@ -294,7 +303,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `false`, `1` or `0` (it read as `false`), a number with text or a remainder (`2.5` for an
   integer read as 2), a negative number for an unsigned key (`-1` wrapped around to
   4294967295), and for an enumeration a name or a number that is none of its values (a text for
-  `maxmode` read as 0, i.e. minimize). The error names what the value must be.
+  `max_mode` read as 0, i.e. minimize). The error names what the value must be.
 - **The environment variable `GEM_CONFIG_BASENAME`** names a directory below which a
   program's configuration files are placed (a relative path is resolved against it, the
   directory is created). `GParserBuilder::writeConfigFile()` follows it too; it wrote to the path
@@ -316,20 +325,45 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GOptimizer::addAlgorithm(mnemonic, settings_file)` (or `addAlgorithm(mnemonic)`) adds it, so two
   entries of one mnemonic with different files are two algorithms with different settings. Given,
   `-a` replaces every algorithm the program set in code -- by mnemonic or as an object
-  (`addAlgorithm()`, `operator&`), `setAlgorithmChain()`, `registerDefaultAlgorithm()` -- and a log
-  line names what it replaced; before, `-a` was appended to the algorithms of `addAlgorithm()` and
-  `operator&` and replaced the others. The value is quoted in the shell; a path that contains a
+  (`addAlgorithm()`, `registerDefaultAlgorithm()`) -- and a log line names what it replaced;
+  before, `-a` was appended to the algorithms of `addAlgorithm()` and replaced the others. The value is quoted in the shell; a path that contains a
   comma or a parenthesis cannot be given with `-a` (`addAlgorithm(mnemonic, settings_file)` takes
   it in code). A malformed entry, an unknown mnemonic or a missing file ends the program at the
   start with a message that names the entry. `GOptimizationDescription::algorithms()` returns
   `GAlgorithmEntry`s (mnemonic, settings file); `parseAlgorithmList()` reads a value of `-a`.
+- **"Not set" is `null` in a file, `std::optional` in code and the option left out on the command
+  line** (a behaviour change). The word `"empty"` was the value of a string that was not set
+  (`--cp_file`, `termination_file`, `custom_options` of the external evaluator, the monitor options
+  of the examples), beside `""` for others (`individual_module_path`); a file called `empty` could
+  not be named. Such a setting is a `std::optional` now, and `GSettings` / `GParserBuilder` read and
+  write a `std::optional` member in a file as JSON `null` when it is not set (before, a
+  `std::optional` member was an option of the command line only). An empty string is refused in a
+  file and on the command line, with a message that names the key or the option; the help shows no
+  default for such an option. What a program meets: `GOptimizationDescription::checkpointFile()`
+  returns a `std::optional<std::string>`; `GOptimizationAlgorithmSettings::termination_file` is a
+  `std::optional<std::string>`, and `terminate_on_file_modification` without a file is refused; the
+  constants `DEFAULTTERMINATIONFILE`, `GEEI_DEF_CUSTOMOPTIONS` and `GEEI_DEF_RUNID` are gone; the
+  keys `individual_module_path` and `algorithms` are `null` when not set. A file written before holds `""`
+  or `"empty"` for these keys: `""` is refused, `"empty"` would now name a file of that name;
+  either is replaced by `null` (or the file is written anew).
+  `GParserBuilder::registerCLParameter()` for a `std::optional` takes a value for the option given
+  without one. Where a function took the word `"empty"` for "none" (the caller of the range
+  checks of `common`, the plot name of `GPlotDesigner::plot()`, a comment), the empty string says it.
+- **The chain of a run can be kept in `GOptimizer.json`** under the key `algorithms`, written as the
+  value of `-a` (`"algorithms": {"value": "ea(./ea1.json),nm,cgd"}`), so that an installed program
+  such as `geneva-optimize` is configured by its files alone. `null` (the default) names no chain.
+  The precedence is `-a`, then the key, then the chain set in code, then the default algorithm;
+  the key is checked as `-a` is, and its messages name the key. A chain from the key replaces the
+  one set in code as `-a` does, and the log line names where it came from.
+  `GOptimizationDescription::algorithms()` returns the chain of `-a`, else the key's;
+  `algorithmsSource()` says which.
 - **The command line carries what differs from one start of a program to the next** (a breaking
   change): the role (`--client`), the consumer and its connection options, the client limits,
-  `--recordDir`, the modules, the individual, the checkpoint (`--cp_file`), `--update-configs`, the
+  `--record_dir`, the modules, the individual, the checkpoint (`--cp_file`), `--update_configs`, the
   help, and the chain (`-a`). The 40 limit options of the algorithms are removed,
   `--<mnemonic>MaxIterations`, `--<mnemonic>MaxStallIterations`, `--<mnemonic>MaxSeconds` and
   `--<mnemonic>MaxEvaluations` for every mnemonic (`--eaMaxIterations`, ...): the same limits are the
-  keys `max_iteration`, `max_stall_iteration`, `max_duration` ("hh:mm:ss") and `max_evaluations` of
+  keys `max_iterations`, `max_stall_iterations`, `max_duration` ("hh:mm:ss") and `max_evaluations` of
   each algorithm's file -- the standard one, or one named with `-a "ea(file)"`. `--parameterSpec` is
   removed too: the scan's parameters are the key `parameter_options` of the parameter scan's file.
   In code they are `settings()` members. With them go `GOACommandLineSettings` and
@@ -380,8 +414,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   made on the launcher). The producing function runs on the submitter only; `prepare(role)` runs in
   every process (constant problem data, an exit before anything runs). `run()` returns: `--help`
   gives 0, a malformed command line prints the error and the help text and gives 1. With
-  `--waitForClients N` the submitter waits before producing until its consumer reports N connected
-  clients, and ends with an error after `--clientWaitLimit` seconds (600) with fewer. Removed from
+  `--wait_for_clients N` the submitter waits before producing until its consumer reports N connected
+  clients, and ends with an error after `--client_wait_limit` seconds (600) with fewer. Removed from
   the driver: the constructor `Go2(argc, argv, config_file, options)`, `clientMode()`,
   `clientRun()`, `setClientMode()`,
   `registerConsumer()`, `consumer()`, `setConsumerName()`, `getConsumerName()`, `addModulePath()`,
@@ -490,7 +524,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The MPI consumer works as the websocket consumer does.** Its client waits at the submitter when
   there is no work (the pause of 50 to 200 ms after NO_WORK, and the cost it added to every
   iteration, are gone) and fetches the next item while it evaluates the current one. A client opens when the submitter's consumer has started: the consumer
-  greets every client rank, and `--mpi_firstContactLimit` (seconds, default 0: as long as it runs)
+  greets every client rank, and `--mpi_first_contact_limit` (seconds, default 0: as long as it runs)
   bounds the wait for it. A submitter without a client rank (a program started as one process, with
   or without the launcher) refuses to start, says how the program is started, and ends with a
   non-zero code; it used to wait for ever. A client honours its time and item limits and a close
@@ -501,7 +535,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   work ends (a large item for a rank that has left, say) is waited for up to 2 s
   (`GMPIPEERDRAINGRACE`) and then given up. The consumer answers
   `connectedClients()` (the clients that have asked for work), so the launcher's
-  `--waitForClients` works for MPI. The default depth is 2 for MPI and 1 for websocket. The submitter serves waiting requests oldest
+  `--wait_for_clients` works for MPI. The default depth is 2 for MPI and 1 for websocket. The submitter serves waiting requests oldest
   first and does not ask whether their client is evaluating. While items are pending no request
   waits, and one sent ahead takes an item nobody waits for; but when fewer items become available
   than requests wait (between iterations, or when items are put back), or a new request comes while
@@ -510,7 +544,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   tells its clients that the run has ended, and they end at once; so does a submitter whose side of
   a client fails (a failed MPI poll, a session that cannot be made, the end of its work before a
   close went out): no client is left waiting for a submitter that has gone. The ranks keep signs of
-  life: `--mpi_pingInterval` (seconds, default 15; 0: off) is set on the submitter and named to
+  life: `--mpi_ping_interval` (seconds, default 15; 0: off) is set on the submitter and named to
   every client when it is greeted; each side sends an empty message to the other that often, and a
   rank not heard from for more than twice that long is lost. A lost
   client's items are handed out again and the run finishes with the others; a client whose
@@ -521,16 +555,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Before 1.99, a worker ended after 120 s without word from its master. A message is limited to INT_MAX bytes (about 2 GiB): an item that
   would be longer fails where it is handed out, a result that would be longer comes back flagged;
   the connection, and the run, go on. Options: `--mpi_asyncReq` is removed --
-  `true` is now `--mpi_prefetchDepth 2` (the default), `false` is `--mpi_prefetchDepth 1`;
-  `--mpi_parallelEvaluations` (default 1) says how many of the items held are evaluated at once;
-  `--mpi_nHandlerThreads` is the number of threads the submitter's sessions run on, default 2 (it
+  `true` is now `--mpi_prefetch_depth 2` (the default), `false` is `--mpi_prefetch_depth 1`;
+  `--mpi_parallel_evaluations` (default 1) says how many of the items held are evaluated at once;
+  `--mpi_n_handler_threads` is the number of threads the submitter's sessions run on, default 2 (it
   was one per hardware thread; 0 still means that), and one more thread polls MPI for every client;
   `--mpi_cleanSessInterval` is removed. In `MPIConsumerConfig`, `useAsyncReq`,
   `masterCleanSessIntervalMSec` and `nHandlerThreadsRecommendation()` are replaced by
   `clientPrefetchDepth`, `clientParallelEvaluations` and `clientFirstContactLimit`. `GMPIConsumerWorkerNodeT` is a `GPeerClientT` and must be held by a
   `std::shared_ptr`.
 - **One keep-alive for both ends of a websocket connection, set by the server.**
-  `--beast_pingInterval` (default 15 s) applies to the server and to the client; the server names
+  `--beast_ping_interval` (default 15 s) applies to the server and to the client; the server names
   its value in its first message, and on a client the value holds until its server has named its
   own: after that much silence a ping is sent, and after twice as much without any inbound data the
   connection is closed. The same limit bounds the
@@ -543,7 +577,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   threads that move the bytes. There is no limit on the size of a message. Without the keep-alive
   (an interval of 0) a lost client is not noticed by the transport; only a `reclaim_lease_ms` the
   user sets brings its items back.
-- **The number of threads of the websocket server** is set with `--beast_nListenerThreads`
+- **The number of threads of the websocket server** is set with `--beast_n_listener_threads`
   (default 4; 0 means one per hardware thread), as in 1.11; the server runs its sessions on as
   many threads again.
   Development snapshots of the redesign ignored these options and ran one io thread per hardware
@@ -552,17 +586,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The asio consumer is removed; the websocket consumer takes its place.** A program started
   with `--consumer asio` or with an `asio_*` option is refused like one with any unknown consumer
   or option. Use `--consumer beast` with the same host and port options under their websocket
-  names: `--beast_ip`, `--beast_port`, `--beast_serializationMode`, `--beast_nListenerThreads`
-  and `--beast_prefetchDepth`. Code that built the consumer from `GAsioConsumerConfig` uses
+  names: `--beast_ip`, `--beast_port`, `--beast_serialization_mode`, `--beast_n_listener_threads`
+  and `--beast_prefetch_depth`. Code that built the consumer from `GAsioConsumerConfig` uses
   `GWebsocketConsumerConfig`, whose members are the same but for `maxReconnects`.
   `--asio_maxReconnects` (attempts of one exchange, about 7 s by default) has no counterpart; see
   the next item. The key
   `session_timeout_ms` of the networked timeout configuration (the asio server's limit on one
   exchange) is gone; the websocket keep-alive covers a client that falls silent, and
-  `--update-configs` drops the key from an existing file. The classes `GAsioConsumerT`,
+  `--update_configs` drops the key from an existing file. The classes `GAsioConsumerT`,
   `GAsioConsumerClientT` and `GTcpAcceptingConsumerT`, the constants `GASIO*` and the frame's
   announced peer id (`GCommandContainerT::setPeerId()` / `peerId()`) are gone with it.
-- **The websocket server listens on an address of the user's choice.** `--beast_listenAddress`
+- **The websocket server listens on an address of the user's choice.** `--beast_listen_address`
   (`GWebsocketConsumerConfig::listenAddress`) names the IP address, IPv4 or IPv6, that the server
   listens on: 127.0.0.1 for clients that come through an ssh tunnel, or the address of one
   interface. The default, 0.0.0.0 (every IPv4 interface), is where the server always listened
@@ -572,21 +606,21 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   a trusted network").
 - **A websocket client connects again.** It may be started before its server: a failed attempt
   is followed by another after a pause that grows from 0.25 to 30 s, until
-  `--beast_firstContactLimit` seconds (default 0: no limit) pass without contact (the server's
+  `--beast_first_contact_limit` seconds (default 0: no limit) pass without contact (the server's
   greeting). A client whose connection is lost (reset, closed by the server, or cut
-  by the keep-alive) connects again until `--beast_reconnectLimit` seconds (default 600; 0: no
+  by the keep-alive) connects again until `--beast_reconnect_limit` seconds (default 600; 0: no
   limit) pass since the end of the last connection that had contact; a limit that runs out ends it
   with an error. It sends again, once, the results the server may not have read, evaluates what it
   holds, and delivers the results on the next connection; the server drops a result it already
   has, or one of another server process. This is best effort: a result a client still holds when
   it ends is dropped, and the server hands its item out again.
 - **A websocket client evaluates one item at a time unless told otherwise.** It has two
-  numbers: `--beast_prefetchDepth` n, how many items it holds at once (those evaluated and those
+  numbers: `--beast_prefetch_depth` n, how many items it holds at once (those evaluated and those
   fetched ahead, so that the transfer of the next item overlaps the evaluation of the current
-  one), and `--beast_parallelEvaluations` m (`clientParallelEvaluations`), how many of them it
+  one), and `--beast_parallel_evaluations` m (`clientParallelEvaluations`), how many of them it
   evaluates at the same time -- 1 by default, from 1 to n. A client with a depth above 1 used to
   evaluate as many items side by side as its depth; it now evaluates them one after the other.
-  `--beast_parallelEvaluations` set to the depth gives that back. In `GPeerClientOptions` the
+  `--beast_parallel_evaluations` set to the depth gives that back. In `GPeerClientOptions` the
   member `computeWidth` (0: as many as the depth) is now `parallelEvaluations` (default 1); m
   above n, or 0, is refused when the client is built.
 - **A socket server lives as long as it is referenced.** Dropping the last reference stops and
@@ -641,15 +675,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **An MQTT consumer: `--consumer mqtt`.** Server and clients talk through an MQTT 5 broker
   instead of a port of the server's: `--mqtt_ip` and `--mqtt_port` name the broker (default
   127.0.0.1:1883), `--mqtt_topic` the prefix of the topics (default `gem`; runs that share a
-  broker use different ones). `--mqtt_prefetchDepth`, `--mqtt_parallelEvaluations`,
-  `--mqtt_firstContactLimit`, `--mqtt_reconnectLimit` and `--mqtt_serializationMode` work as
+  broker use different ones). `--mqtt_prefetch_depth`, `--mqtt_parallel_evaluations`,
+  `--mqtt_first_contact_limit`, `--mqtt_reconnect_limit` and `--mqtt_serialization_mode` work as
   their `beast` namesakes. Every connection has an MQTT client of its own at both ends: a lost
   broker connection ends the connection, and its client connects again, as with `beast`; the
   broker's will of a process that died or hangs ends the other end, and its items go back.
-  `--mqtt_pingInterval` (default 15 s) is each end's MQTT keep-alive; a client keeps its own
+  `--mqtt_ping_interval` (default 15 s) is each end's MQTT keep-alive; a client keeps its own
   value (it is fixed when it connects) and says so in its log when its server names another, so
   set it alike on both sides. A client may start long before its server: it waits without a
-  limit by default (`--mqtt_firstContactLimit` 0), joining again after two keep-alive intervals
+  limit by default (`--mqtt_first_contact_limit` 0), joining again after two keep-alive intervals
   without an answer and a pause that grows to 30 s (as `beast`'s does after a failed attempt),
   so it finds a server at most both of them after the server has started, about a minute at the
   defaults. An item travels as one packet of at most 2,000,000
@@ -660,7 +694,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **0 threads means the hardware threads assigned to the process.** `getNHardwareThreads()`
   counts the hardware threads the process may run on -- on Linux its affinity mask, so a job that
   a batch system or `taskset` gives 4 cores of a 64-core node gets 4 -- and every request for 0
-  threads uses it: a `GThreadPool` (it started 2), an algorithm's `settings().n_threads` 0 and
+  threads uses it: a `GThreadPool` (it started 2), an algorithm's `settings().n_adaption_threads` 0 and
   `n_adaption_threads` 0 (they set 2 with a warning; the 0 is now kept and resolved on the
   machine of the run), the meta-EA's orchestration pool, the thread-pool consumer, the session
   and I/O threads of the networked consumers and hap's producer threads (they counted all
@@ -738,7 +772,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Geneva installs a generic optimizer, `geneva-optimize`, into `<prefix>/bin`**
   (`CMAKE_INSTALL_BINDIR`, also when the `INSTALL_PREFIX_*` locations are set). It has no problem
   compiled in and runs the one a module brings, with every algorithm, consumer and option of a
-  Geneva program. A plain name given to `--individual` (or `individual_plugin_path`) -- no
+  Geneva program. A plain name given to `--individual` (or `individual_module_path`) -- no
   directory, no extension -- names a module shipped with Geneva, `lib<name>.so` beside the
   libraries; a path names a module of one's own, as before. The modules of the library's
   individuals are installed there: `GExternalEvaluatorIndividual` (the problem is an external
@@ -923,8 +957,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   it (a progress plot names its variables with `setVariableNames()`). With the label the
   remainder of the by-name addressing left: `parPropSpec<T>::index` replaces the
   `(mode, name, index)` tuple `var` (and the `NAMEANDIDTYPE` alias),
-  `GScanParInterface::getVarIndex()` replaces `getVarAddress()`, and `GGenome::getVarVal<T>()`
-  takes the index.
+  `GScanParInterface::getVarIndex()` replaces `getVarAddress()`.
 
 - **The genome-only marker is `using genome_only = void;`** (was
   `using gemfony_flat_individual = void;`). A leaf individual whose state is its genome
@@ -961,7 +994,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   iteration, as in the other algorithms and the Pareto modes.
 - **`n_record_best_individuals` sets the capacity of both archives** (behaviour change): the
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
-  well. In code it is `settings().n_recordbest_global_individuals`.
+  well. In code it is `settings().n_record_best_individuals`.
 - **The archives of best individuals hold each candidate once** (behaviour change):
   `GGenomeFixedSizePriorityQueue` treats individuals with equal parameter values as one entry.
   Under plus selection a surviving parent was recorded again in every iteration, so
@@ -1006,7 +1039,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The `execMode` enum is gone.** It was the selector of the removed per-algorithm
   broker parallelization model; under the one-consumer model the choice is simply which
   consumer the process registers. The direct-mode examples/benchmark keep their numeric
-  `--parallelizationMode 0|1|2` command-line option (now a plain integer).
+  `--parallelization_mode 0|1|2` command-line option (now a plain integer).
 - **The self-test hooks are gone; test code left the libraries** (source-breaking for any class
   that implemented them). `modify_GUnitTests()`, `specificTestsNoFailureExpected_GUnitTests()`
   and `specificTestsFailuresExpected_GUnitTests()` are no longer members of
@@ -1571,6 +1604,39 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `06-modules`, the example directories have names without numbers (`14_GCUDAWorker` is
   `05-gpu/cuda-worker`), and `libs/geneva/examples/README` maps them; program names are unchanged.
 
+- **One name per thing before the API is frozen** (source-breaking). Each old name has exactly one
+  new one, or is gone:
+
+  | old | new |
+  |---|---|
+  | `GOptimizer::operator&(alg)`, `operator&(mnemonic)` | `addAlgorithm(alg)`, `addAlgorithm(mnemonic)` (`go & "ea" & "cgd"` is two calls) |
+  | `GOptimizer::setAlgorithmChain({...})`, `getAlgorithmChain()` | one `addAlgorithm(mnemonic)` per entry, in the order of the chain |
+  | `GOptimizer::registerFaultInjector(injector)` (a test hook) | `GFaultInjectorRegistry::set(injector)`, `clear()` |
+  | `duplicationScheme::DEFAULTDUPLICATIONSCHEME` (key `recombination_method`) | `RANDOMDUPLICATIONSCHEME`, which it meant and which is the default now |
+  | `OA::GAdaptionConfigBase`, `OA::GEAAdaptionConfig` (an empty derived class) | `OA::GAdaptionConfig`, one class |
+  | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning `std::shared_ptr<GAdaptionConfig>` |
+  | `GGenome::getVarVal<T>(idx)` | `parameterValues<T>()[idx]` (read the vector once for several values) |
+  | the `bool` constants `MAXIMIZE`, `MINIMIZE`, `DEFAULTMAXMODE` | `maxMode::MAXIMIZE`, `maxMode::MINIMIZE` (the default) |
+  | `GGenome(n)` / `GGenomeT(n)` (the number of criteria), `GGenome::setNStoredResults(n)` | `setNumberOfCriteria(n)`, one way; a floating-point number does not compile |
+  | `GGenome::getNStoredResults()` | `numberOfCriteria()` (courtier's result store keeps its own names) |
+  | `registerPluggableOM(m)`, `resetPluggableOM()` (GOptimizer, the algorithms, their factories, `GCollectiveMonitor`, whose reset was `resetPluggbleOM()`) | `registerMonitor(m)`, `resetMonitors()` |
+  | `hasOptimizationMonitors()` (GOptimizer, `GCollectiveMonitor`), `hasPluggableOptimizationMonitors()` (the algorithms) | `hasMonitors()` |
+  | "plugin": the key `individual_plugin_path`, the headers `geneva/genome/GIndividualPlugin.hpp`, `geneva/oa/GOAPlugin.hpp`, `geneva/GMarshallerPlugin.hpp`, `courtier/GConsumerPlugin.hpp`, the keyword `PLUGIN` of `GENEVA_DECLARE_INDIVIDUAL()`, the glue sources `*Plugin.cpp` | "module": `individual_module_path`, `GIndividualModule.hpp`, `GOAModule.hpp`, `GMarshallerModule.hpp`, `GConsumerModule.hpp`, `MODULE`, `*Module.cpp` |
+  | the long options in camelCase or with hyphens: `--showAll`, `--update-configs`, `--ignore-unknown-keys`, `--waitForClients`, `--clientWaitLimit`, `--recordDir`, `--nWorkerThreads`, `--optimizationAlgorithms`, the consumers' `--beast_serializationMode`, `--beast_listenAddress`, `--beast_nListenerThreads`, `--beast_prefetchDepth`, ... (`mqtt_`, `mpi_` alike; they are keys of the files as well), and the options of the examples, benchmarks and test programs | snake_case: `--show_all`, `--update_configs`, `--ignore_unknown_keys`, `--wait_for_clients`, `--client_wait_limit`, `--record_dir`, `--n_worker_threads`, `--optimization_algorithms`, `--beast_serialization_mode`, `--beast_listen_address`, `--beast_n_listener_threads`, `--beast_prefetch_depth`, ...; an option that is a key has the key's name; the short forms `-a -c -i -m -f -h` stay |
+  | the keys `useDiagonalCMA`, `paretoMode`, `initialSigma` of sep-CMA-ES | `use_diagonal_cma`, `pareto_mode`, `initial_sigma` |
+  | key `n_adaption_threads`, member `n_threads` | `n_adaption_threads` (key and member) |
+  | key `touched_termination/touched_termination_active` | `touched_termination/terminate_on_file_modification` (as the member) |
+  | key `individual_update_stall_counter_threshold` | `stall_counter_threshold` (as the member) |
+  | member `n_recordbest_global_individuals` | `n_record_best_individuals` (as the key) |
+  | member `cp_remove` | `cp_overwrite` (as the key) |
+  | key `cp_ser_mode` | `cp_serialization_mode` (as the member) |
+  | keys `quality_termination/threshold`, `quality_termination/threshold_active` | `quality_termination/quality_threshold`, `quality_termination/has_quality_threshold` (as the members) |
+  | key `sorting_method` | `sorting_mode` (as the member) |
+  | key `maxmode` | `max_mode` (as the member) |
+  | member `error_up` of conjugate gradient descent | `error_definition` (as the key) |
+  | `max_iteration`, `min_iteration`, `max_stall_iteration`, `report_iteration` (keys and members) | `max_iterations`, `min_iterations`, `max_stall_iterations`, `report_interval` |
+  | the swarm's group `swarm_size` with `n_neighborhoods` and `n_neighborhood_members`; member `default_n_neighborhood_members` | the group `neighborhoods` with `count` and `members`; member `n_neighborhood_members` (spso2011 keeps its number `swarm_size`) |
+
 ## 8. Checkpointing
 
 - **The checkpoint directory is created lazily**, at the first actual checkpoint write;
@@ -1596,9 +1662,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   short is not scored. The in-process umbrella's sub-EA stops
   as its own configuration file says; the key `iteration_threshold` of
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
-  removed: the length of a sub-run is the sub-EA's `max_iteration` alone.
+  removed: the length of a sub-run is the sub-EA's `max_iterations` alone.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
-  same name; example meta-optimizer with `--tuneProgram`) runs a finished program per
+  same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the
   best fitness its run records (`record_best_fitness`). Its keys in
   `GMetaOptimizerProgramIndividual.json`: `tuning_file` (the tuning description),
@@ -1667,7 +1733,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   sink)` adds a sink to a stream before another part of the program -- or another library --
   declares it, e.g. a plot of courtier's end-of-run report.
 - **One output rule for every file.** A stream writes `<directory>/<stream name>.<extension>`;
-  the directory is `./records`, created when needed, set with `--recordDir` (courtier's launcher)
+  the directory is `./records`, created when needed, set with `--record_dir` (courtier's launcher)
   or `recorder().setDirectory()`. Two open streams of one name are refused, naming both
   declarers -- two monitors of one class in one process need different stream names. An existing
   file is backed up at the first write; a run resumed from a checkpoint appends to the files of

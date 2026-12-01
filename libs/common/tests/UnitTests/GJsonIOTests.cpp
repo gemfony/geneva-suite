@@ -226,7 +226,7 @@ json::value sampleConfig() {
             "default": ["a.json", "b.json"],
             "value": ["a.json", "b.json"]
         },
-        "max_iteration": {
+        "max_iterations": {
             "comment": ["The maximum allowed number of iterations"],
             "default": 1000,
             "value": 1000
@@ -237,7 +237,7 @@ json::value sampleConfig() {
                 "default": "empty",
                 "value": "empty"
             },
-            "touched_termination_active": {
+            "terminate_on_file_modification": {
                 "comment": ["Activates the touched termination"],
                 "default": false,
                 "value": false
@@ -265,9 +265,9 @@ TEST_CASE(
     "[common][json-io][override]"
 ) {
     json::value cfg = sampleConfig();
-    applyConfigOverrides(cfg, json::parse(R"({ "max_iteration": 10 })"));
+    applyConfigOverrides(cfg, json::parse(R"({ "max_iterations": 10 })"));
 
-    auto const &value = cfg.get_object().at("max_iteration").get_object().at("value");
+    auto const &value = cfg.get_object().at("max_iterations").get_object().at("value");
     REQUIRE(value.is_int64()); // stays a number, not a string
     CHECK(value.as_int64() == 10);
 }
@@ -288,11 +288,11 @@ TEST_CASE(
 TEST_CASE("applyConfigOverrides: recurses into a group node", "[common][json-io][override]") {
     json::value cfg = sampleConfig();
     applyConfigOverrides(cfg, json::parse(R"({
-        "touched_termination": { "touched_termination_active": true }
+        "touched_termination": { "terminate_on_file_modification": true }
     })"));
 
     auto const &group = cfg.get_object().at("touched_termination").get_object();
-    CHECK(group.at("touched_termination_active").get_object().at("value").as_bool() == true);
+    CHECK(group.at("terminate_on_file_modification").get_object().at("value").as_bool() == true);
     // The sibling parameter in the group is left untouched.
     CHECK(group.at("termination_file").get_object().at("value").as_string() == "empty");
 }
@@ -305,7 +305,7 @@ TEST_CASE(
     json::value const before = cfg;
     applyConfigOverrides(cfg, json::parse(R"({ "consumer": "gpu" })"));
 
-    CHECK(cfg.get_object().at("max_iteration") == before.get_object().at("max_iteration"));
+    CHECK(cfg.get_object().at("max_iterations") == before.get_object().at("max_iterations"));
     CHECK(cfg.get_object().at("algo_config_files") == before.get_object().at("algo_config_files"));
 }
 

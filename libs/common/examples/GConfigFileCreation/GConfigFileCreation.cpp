@@ -108,24 +108,24 @@ int main(int argc, char **argv) {
     //----------------------------------------------------------------
     // Register some command line options
     gpb.registerCLParameter<int>(
-        "creationSwitcher,c",
+        "creation_switcher,c",
         creationSwitcher,
         (0),
         "Allows to switch between configuration file creation (0) and file parsing (1)"
     );
 
     // Information may be streamed!
-    gpb.registerCLParameter<bool>("useOperator,o", useOperator, false)
+    gpb.registerCLParameter<bool>("use_operator,o", useOperator, false)
         << "Allows to enforce usage of gpb.registerFileParameter() << comment";
 
     gpb.registerCLParameter<std::string>(
-        "fileName,f",
+        "file_name,f",
         fileName,
         "./config/configFile.json",
         "The name of the file information should be written to or read from"
     );
 
-    // --update-configs: this demo's whole purpose is to write a configuration file, so emitting its
+    // --update_configs: this demo's whole purpose is to write a configuration file, so emitting its
     // config is simply its file-creation path. Skip the command line, force the creation defaults, and
     // (below) exit after the file has been written.
     bool const emit_configs = Gem::Common::configEmissionRequested(argc, argv);
@@ -354,7 +354,7 @@ int main(int argc, char **argv) {
         throw;
     }
 
-    // In --update-configs mode the file has now been written: log and exit cleanly.
+    // In --update_configs mode the file has now been written: log and exit cleanly.
     if(emit_configs) {
         Gem::Common::finishConfigEmission();
         return 0;

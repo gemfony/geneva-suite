@@ -121,7 +121,7 @@ bool parseCommandLine(
     Gem::Common::GParserBuilder gpb;
 
     gpb.registerCLParameter<std::uint16_t>(
-        "parallelizationMode,p",
+        "parallelization_mode,p",
         parallelizationMode,
         DEFAULTPARALLELIZATIONMODE,
         "Whether to run this optimization in serial mode (0) or multi-threaded (1)"
@@ -142,7 +142,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::size_t>(
-        "populationSize",
+        "population_size",
         populationSize,
         DEFAULTPOPULATIONSIZE,
         "The size of the super-population"
@@ -156,35 +156,35 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "maxIterations",
+        "max_iterations",
         maxIterations,
         DEFAULTMAXITERATIONS,
         "Maximum number of iterations in the population"
     );
 
     gpb.registerCLParameter<long>(
-        "maxMinutes",
+        "max_minutes",
         maxMinutes,
         DEFAULTMAXMINUTES,
         "The maximum number of minutes the optimization of the population should run"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "report_iteration",
+        "report_interval",
         reportIteration,
         DEFAULTREPORTITERATION,
         "The number of iterations after which information should be emitted in the super-population"
     );
 
     gpb.registerCLParameter<duplicationScheme>(
-        "rScheme",
+        "r_scheme",
         rScheme,
         DEFAULTRSCHEME,
         "The recombination scheme for the super-population"
     );
 
     gpb.registerCLParameter<sortingMode>(
-        "sortingScheme,o",
+        "sorting_scheme,o",
         smode,
         DEFAULTSORTINGSCHEME,
         "The sorting mode of the super-population"
@@ -198,7 +198,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "adaptionThreshold",
+        "adaption_threshold",
         adaptionThreshold,
         DEFAULTADAPTIONTHRESHOLD,
         "Number of calls to adapt() after which adaption parameters should be modified"
@@ -254,7 +254,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint16_t>(
-        "evalFunction",
+        "eval_function",
         evalFunction,
         DEFAULTEVALFUNCTION,
         "The id of the evaluation function"
@@ -299,7 +299,7 @@ bool parseCommandLine(
 // NOLINTNEXTLINE(readability-function-size) -- single benchmark main: config setup, consumer registration, workload construction and measurement all belong to one run
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
-    // --update-configs: materialize the one config this benchmark owns (the GFunctionIndividual
+    // --update_configs: materialize the one config this benchmark owns (the GFunctionIndividual
     // factory's) from code defaults, then exit without running the benchmark.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
@@ -415,7 +415,7 @@ int main(int argc, char **argv) {
     // geometry), not baked into the genome layout. Hand it to the population.
     {
         const auto &flat0 = dynamic_cast<const Genome::GGenome &>(*parentIndividuals[0]);
-        auto cfg = OA::makeAdaptionConfig<OA::GEAAdaptionConfig>(flat0);
+        auto cfg = OA::makeAdaptionConfig(flat0);
         cfg->groupDouble(0)
             .gauss(sigma, sigmaSigma, minSigma, maxSigma, adProb, 0., adaptionThreshold);
         pop_ptr->setAdaptionConfig(cfg);
@@ -424,9 +424,9 @@ int main(int argc, char **argv) {
     // Specify some general population settings
     pop_ptr->settings().default_population_size = populationSize;
     pop_ptr->settings().n_parents = nParents;
-    pop_ptr->settings().max_iteration = maxIterations;
+    pop_ptr->settings().max_iterations = maxIterations;
     pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(maxMinutes)};
-    pop_ptr->settings().report_iteration = reportIteration;
+    pop_ptr->settings().report_interval = reportIteration;
     pop_ptr->settings().recombination_method = rScheme;
     pop_ptr->settings().sorting_mode = smode;
 

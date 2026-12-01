@@ -56,7 +56,7 @@
 #include "geneva/genome/GIndividualFactory.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace Gem::Geneva::OptimizationAlgorithms
 
 namespace Gem::Geneva::Individuals {
@@ -715,7 +715,7 @@ public:
     /**
      * @brief The OA-owned adaption config: every double group gets the configured Gauss / bi-Gauss adaptor.
      */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     /**
      * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual.
@@ -724,7 +724,7 @@ public:
     /**
      * @brief Builds an individual fully configured the way the factory would: installs the genome from
      *  @p c (whose par_dim the caller may have overridden) and the demo function, AND applies the base
-     *  GGenome options (eval_policy / maxmode / validity thresholds) from @p config_file -- a
+     *  GGenome options (eval_policy / max_mode / validity thresholds) from @p config_file -- a
      *  faithful drop-in for factory get_as<>() for callers that need a genome dimension differing from the
      *  config file (the dimension-sweeping benchmarks).
      */

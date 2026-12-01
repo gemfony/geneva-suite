@@ -88,11 +88,11 @@ void GOptimizationAlgorithmSettings::check() const {
     using Gem::Common::checkThat;
     // A maximum of 0 means: no limit
     checkThat(
-        max_iteration == 0 || max_iteration > min_iteration,
+        max_iterations == 0 || max_iterations > min_iterations,
         "The maximum number of iterations ",
-        max_iteration,
+        max_iterations,
         " is <= the minimum number ",
-        min_iteration
+        min_iterations
     );
     checkThat(
         max_duration.value.count() == 0 || max_duration >= min_duration,
@@ -107,22 +107,14 @@ void GOptimizationAlgorithmSettings::check() const {
         late_return_cap_factor,
         " is negative"
     );
+    checkThat(n_record_best_individuals > 0, "The number of best individuals to be recorded is 0");
     checkThat(
-        n_recordbest_global_individuals > 0,
-        "The number of best individuals to be recorded is 0"
+        not terminate_on_file_modification || termination_file.has_value(),
+        "terminate_on_file_modification is true, but termination_file is null: name the file whose "
+        "modification ends the run"
     );
-    checkThat(
-        not cp_base_name.empty() && cp_base_name != "empty",
-        "Invalid cp_base_name: \"",
-        cp_base_name,
-        "\""
-    );
-    checkThat(
-        not cp_directory.empty() && cp_directory != "empty",
-        "Invalid cp_directory: \"",
-        cp_directory,
-        "\""
-    );
+    checkThat(not cp_base_name.empty(), "Invalid cp_base_name: \"", cp_base_name, "\"");
+    checkThat(not cp_directory.empty(), "Invalid cp_directory: \"", cp_directory, "\"");
     // A missing directory is created when the first checkpoint is written; an existing path must
     // be a directory
     const std::filesystem::path dir(cp_directory);
@@ -224,7 +216,7 @@ void readCheckpointFile(
     }
 
     // A checkpoint holds the algorithm AND its polymorphic population, so the concrete individual type
-    // must be registered (compiled in, or loaded from an --individual plugin) before this point --
+    // must be registered (compiled in, or loaded from an --individual module) before this point --
     // exactly like the networked wire; otherwise the codec throws deep inside (an unknown archive tag).
     // Translate that, and a file that is no checkpoint, into actionable guidance.
     try {
@@ -285,7 +277,7 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
         saveCheckpoint(output_file);
 
         // Remove the last checkoint file if requested by the user
-        if(this->settings().cp_remove && cp_last_ != "empty" &&
+        if(this->settings().cp_overwrite && not cp_last_.empty() &&
            std::filesystem::exists(std::filesystem::path(cp_last_))) {
             std::filesystem::remove(std::filesystem::path(cp_last_));
         }
@@ -477,8 +469,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     this->checkSettings();
 
     // The archives hold as many individuals as the settings say
-    best_global_individuals_pq_.setMaxSize(this->settings().n_recordbest_global_individuals);
-    best_iteration_individuals_pq_.setMaxSize(this->settings().n_recordbest_global_individuals);
+    best_global_individuals_pq_.setMaxSize(this->settings().n_record_best_individuals);
+    best_iteration_individuals_pq_.setMaxSize(this->settings().n_record_best_individuals);
 
     // Reset the generation counter
     iteration_ = offset;
@@ -528,7 +520,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // Note that this call needs to come after the initialization, so we have the
     // complete set of individuals available.
     //! [monitors:info-cycle#1]
-    if(this->settings().report_iteration) {
+    if(this->settings().report_interval) {
         informationUpdate(infoMode::INFOINIT);
     }
     //! [monitors:info-cycle#1]
@@ -615,8 +607,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
         // Set the reportGeneration_ variable to 0 in order not to emit
         // any information at all.
         //! [monitors:info-cycle#2]
-        if(this->settings().report_iteration &&
-           (iteration_ % this->settings().report_iteration == 0)) {
+        if(this->settings().report_interval &&
+           (iteration_ % this->settings().report_interval == 0)) {
             informationUpdate(infoMode::INFOPROCESSING);
         }
         //! [monitors:info-cycle#2]
@@ -648,7 +640,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
     // Finalize the info output
     //! [monitors:info-cycle#3]
-    if(this->settings().report_iteration) {
+    if(this->settings().report_interval) {
         informationUpdate(infoMode::INFOEND);
     }
     //! [monitors:info-cycle#3]
@@ -723,7 +715,7 @@ bool GOptimizationAlgorithmBase::progress() const {
  *
  * @param pluggable_om A shared pointer to the pluggable optimization monitor to be registered (must not be empty)
  */
-void GOptimizationAlgorithmBase::registerPluggableOM(
+void GOptimizationAlgorithmBase::registerMonitor(
     const std::shared_ptr<GBasePluggableOM> &pluggable_om
 ) {
     if(pluggable_om) {
@@ -741,7 +733,7 @@ void GOptimizationAlgorithmBase::registerPluggableOM(
 /**
  * @brief Allows to reset the local pluggable optimization monitors
  */
-void GOptimizationAlgorithmBase::resetPluggableOM() {
+void GOptimizationAlgorithmBase::resetMonitors() {
     pluggable_monitors_cnt_.clear();
 }
 
@@ -751,7 +743,7 @@ void GOptimizationAlgorithmBase::resetPluggableOM() {
  *
  * @return A boolean indicating whether at least one pluggable optimization monitor is registered
  */
-bool GOptimizationAlgorithmBase::hasPluggableOptimizationMonitors() const {
+bool GOptimizationAlgorithmBase::hasMonitors() const {
     return not pluggable_monitors_cnt_.empty();
 }
 
@@ -1374,7 +1366,7 @@ void GOptimizationAlgorithmBase::init() {
     // recombination, ...). Derived algorithms that call GOptimizationAlgorithmBase::init() first get it for free.
     tp_ptr_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(
         "oa:tp",
-        this->settings().n_threads,
+        this->settings().n_adaption_threads,
         Gem::Common::Concurrency::ThreadElasticity::Elastic
     );
 }
@@ -1515,10 +1507,10 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
  * @return A boolean indicating whether the optimization has stalled too often in a row
  */
 bool GOptimizationAlgorithmBase::stallHalt() const {
-    if(stall_counter_ >= this->settings().max_stall_iteration) {
+    if(stall_counter_ >= this->settings().max_stall_iterations) {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << "maximum number of stalls " << this->settings().max_stall_iteration
+                       << "maximum number of stalls " << this->settings().max_stall_iterations
                        << " has been exceeded." << '\n'
                        << "This is considered to be a criterion for convergence." << '\n'
                        << GEM_LOGGING;
@@ -1536,10 +1528,10 @@ bool GOptimizationAlgorithmBase::stallHalt() const {
  * @return A boolean indicating whether the maximum number of iterations has been exceeded
  */
 bool GOptimizationAlgorithmBase::iterationHalt() const {
-    if(iteration_ >= this->settings().max_iteration) {
+    if(iteration_ >= this->settings().max_iterations) {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << "iteration threshold " << this->settings().max_iteration
+                       << "iteration threshold " << this->settings().max_iterations
                        << " has been exceeded." << '\n'
                        << GEM_LOGGING;
         }
@@ -1618,9 +1610,9 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
 bool GOptimizationAlgorithmBase::minIterationPassed() const {
     // iteration_ is incremented before halt()/this check is evaluated, so after
     // the N-th cycle iteration_ == N. ">=" makes the minimum pass at exactly
-    // min_iteration cycles; ">" would run one extra iteration (and is
+    // min_iterations cycles; ">" would run one extra iteration (and is
     // inconsistent with iterationHalt(), which uses ">=" for the maximum).
-    return iteration_ >= this->settings().min_iteration;
+    return iteration_ >= this->settings().min_iterations;
 }
 
 /******************************************************************************/
@@ -1654,8 +1646,11 @@ bool GOptimizationAlgorithmBase::stopRequestHalt() const {
  * @return true if the termination file was modified after the run started, false otherwise
  */
 bool GOptimizationAlgorithmBase::touchHalt() const {
-    // Create a suitable path object
-    std::filesystem::path const p(this->settings().termination_file);
+    // Without a termination file there is nothing to watch
+    if(not this->settings().termination_file) {
+        return false;
+    }
+    std::filesystem::path const p(*this->settings().termination_file);
 
     // Return if the file doesn't exist
     if(not std::filesystem::exists(p)) {
@@ -1711,7 +1706,7 @@ bool GOptimizationAlgorithmBase::customHalt_() const {
 /******************************************************************************/
 /**
  * This function checks whether a halt criterion has been reached. The most
- * common criterion is the maximum number of iterations. Set the setting max_iteration
+ * common criterion is the maximum number of iterations. Set the setting max_iterations
  * counter to 0 if you want to disable this criterion.
  *
  * @return A boolean indicating whether a halt criterion has been reached
@@ -1789,7 +1784,7 @@ bool GOptimizationAlgorithmBase::halt() const {
  * @return A boolean indicating whether the "max-iteration halt" has been set
  */
 bool GOptimizationAlgorithmBase::maxIterationHaltset() const {
-    return 0 != this->settings().max_iteration;
+    return 0 != this->settings().max_iterations;
 }
 
 /******************************************************************************/
@@ -1799,7 +1794,7 @@ bool GOptimizationAlgorithmBase::maxIterationHaltset() const {
  * @return A boolean indicating whether a halt criterion based on the number of stalls has been set
  */
 bool GOptimizationAlgorithmBase::stallHaltSet() const {
-    return 0 != this->settings().max_stall_iteration;
+    return 0 != this->settings().max_stall_iterations;
 }
 
 /******************************************************************************/
@@ -1855,7 +1850,7 @@ bool GOptimizationAlgorithmBase::modifyForTest() {
         o_ptr->modifyForTest();
     }
 
-    this->settings().max_iteration = this->settings().max_iteration + 1;
+    this->settings().max_iterations = this->settings().max_iterations + 1;
     return true;
 }
 

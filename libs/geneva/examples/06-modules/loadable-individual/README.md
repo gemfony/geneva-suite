@@ -1,6 +1,6 @@
-# loadable-individual — a runtime-loadable optimization problem (individual plugin)
+# loadable-individual — a runtime-loadable optimization problem (individual module)
 
-This example shows how to express an optimization problem as a **runtime-loadable plugin**, so Geneva can
+This example shows how to express an optimization problem as a **runtime-loadable module**, so Geneva can
 run a new problem **without being recompiled**. Its one artifact is **`libGLoadableParaboloid.so`** — the
 problem (an *n*-dimensional paraboloid), built as a shared object. It is run by **`geneva-optimize`**,
 Geneva's generic optimizer, installed into `<prefix>/bin` (in the build tree:
@@ -14,8 +14,8 @@ Geneva's generic optimizer, installed into `<prefix>/bin` (in the build tree:
 geneva-optimize --individual /path/to/libGLoadableParaboloid.so
 ```
 
-You can also point at the plugin from the config file instead of the command line — set
-`individual_plugin_path` in `config/GOptimizer.json` (the `--individual` option overrides it).
+You can also point at the module from the config file instead of the command line — set
+`individual_module_path` in `config/GOptimizer.json` (the `--individual` option overrides it).
 
 Because a Geneva server and client are the **same program** launched with different options, a networked run
 just needs the same `.so` present on every node (already there on a shared HPC filesystem; staged next to
@@ -31,14 +31,14 @@ geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --clie
 ## How to make your OWN loadable individual
 
 1. **Write an ordinary Geneva flat individual** (`GLoadableParaboloid.hpp` here). Nothing about it is
-   plugin-specific — the same class could be compiled in. It supplies the usual config-driven hooks
+   module-specific — the same class could be compiled in. It supplies the usual config-driven hooks
    (`Config` with its `settings()`, `buildGenome`, `buildAdaptionConfig`, `evaluate`, `serialize`).
 
-2. **Add one translation unit** (`GLoadableParaboloidPlugin.cpp`) with exactly two registrations:
+2. **Add one translation unit** (`GLoadableParaboloidModule.cpp`) with exactly two registrations:
 
    ```cpp
    #include "geneva/genome/GIndividualFactory.hpp"
-   #include "geneva/genome/GIndividualPlugin.hpp"
+   #include "geneva/genome/GIndividualModule.hpp"
    #include "weft/GArchivePolymorphic.hpp"
    #include "MyProblem.hpp"
 
@@ -72,14 +72,14 @@ That is the entire author-facing surface.
 ## What the mechanism guarantees
 
 - **Exactly one problem per process.** Compiling an individual in *and* passing `--individual` (or passing
-  two plugins) is a hard error naming both sources. Providing none is a clear error listing the three ways
+  two modules) is a hard error naming both sources. Providing none is a clear error listing the three ways
   to supply a problem.
-- **Version safety.** A plugin that does not fit is **rejected at load**, before any individual is
+- **Version safety.** A module that does not fit is **rejected at load**, before any individual is
   constructed, with a message naming what is wrong: a different compiler / standard library / Boost /
   build mode / Geneva version (the `GemCompat` fingerprint, matched axis by axis), or a different module
   ABI (`GEM_MODULE_ABI_VERSION`). A shared object that is not a Geneva module at all, a manifest that
   advertises nothing, and a contribution of a kind this Geneva cannot serve are refused the same way — a
   failed load is never silent. (Boost.DLL itself performs no compatibility check; these gates are Geneva's.)
 - **Checkpoints.** A checkpoint stores the concrete individuals, so resuming one requires the **same**
-  individual provided the same way (compiled in, or the same `--individual` plugin) that wrote it. Resuming
+  individual provided the same way (compiled in, or the same `--individual` module) that wrote it. Resuming
   without it fails with actionable guidance instead of an opaque deserialization error.

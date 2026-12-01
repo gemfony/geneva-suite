@@ -119,14 +119,14 @@ void changeOwn(OA::GStandardPSO2011Settings &s) {
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GSwarmAlgorithmSettings &s) {
-    s.default_n_neighborhood_members = 3; // the second member of a pair
+    s.n_neighborhood_members = 3; // the second member of a pair
 }
 
 /** Settings that differ from the defaults in the base's part (a pair, a duration) and their own */
 template <typename settings_type>
 settings_type changed() {
     settings_type s;
-    s.max_iteration = 7;
+    s.max_iterations = 7;
     s.termination_file = "stop.txt";
     s.terminate_on_file_modification = true;
     s.max_duration = GHmsDuration{std::chrono::seconds(3605)};
@@ -187,7 +187,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
             CHECK_THROWS_WITH(nm.setSettings(s), ContainsSubstring(what));
             CHECK(nm.settings() == OA::GNelderMeadSettings{}); // nothing was taken over
         };
-        refused([](auto &s) { s.min_iteration = s.max_iteration; }, "minimum number");
+        refused([](auto &s) { s.min_iterations = s.max_iterations; }, "minimum number");
         refused(
             [](auto &s) {
                 s.max_duration = GHmsDuration{std::chrono::seconds(10)};
@@ -196,13 +196,20 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
             "minimum duration"
         );
         refused([](auto &s) { s.late_return_cap_factor = -1.; }, "negative");
-        refused([](auto &s) { s.n_recordbest_global_individuals = 0; }, "recorded");
+        refused([](auto &s) { s.n_record_best_individuals = 0; }, "recorded");
         refused([](auto &s) { s.cp_base_name = ""; }, "cp_base_name");
-        refused([](auto &s) { s.cp_directory = "empty"; }, "cp_directory");
+        refused([](auto &s) { s.cp_directory = ""; }, "cp_directory");
+        refused(
+            [](auto &s) {
+                s.termination_file.reset();
+                s.terminate_on_file_modification = true;
+            },
+            "termination_file is null"
+        );
         // A maximum of 0 means no limit, so it is not below the minimum
         auto s = nm.settings();
-        s.max_iteration = 0;
-        s.min_iteration = 5;
+        s.max_iterations = 0;
+        s.min_iterations = 5;
         CHECK_NOTHROW(nm.setSettings(s));
     }
 
@@ -214,7 +221,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         swarm.n_neighborhoods = 0; // was raised to 1
         CHECK_THROWS(swarm.check());
         swarm = OA::GSwarmAlgorithmSettings{};
-        swarm.default_n_neighborhood_members = 1; // was raised to 2
+        swarm.n_neighborhood_members = 1; // was raised to 2
         CHECK_THROWS(swarm.check());
     }
 
@@ -241,7 +248,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         refused_size(OA::GNelderMead{}, [](auto &s) { s.n_simplices = 0; }, "simplices");
         refused_size(
             OA::GSwarmAlgorithm{},
-            [](auto &s) { s.default_n_neighborhood_members = 1; },
+            [](auto &s) { s.n_neighborhood_members = 1; },
             "members"
         );
         refused_size(
@@ -259,7 +266,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
                 s.sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
             },
             "population size 1 (key population.size) is below 2 * n_parents = 10 (key "
-            "population.n_parents), which sorting_method MUCOMMANU_SINGLEEVAL needs"
+            "population.n_parents), which sorting_mode MUCOMMANU_SINGLEEVAL needs"
         );
         refused_size(
             OA::GEvolutionaryAlgorithm{},
@@ -269,7 +276,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
                 s.sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
             },
             "population size 5 (key population.size) is not above n_parents = 5 (key "
-            "population.n_parents), which sorting_method MUPLUSNU_SINGLEEVAL needs"
+            "population.n_parents), which sorting_mode MUPLUSNU_SINGLEEVAL needs"
         );
         refused_size(
             OA::GEvolutionaryAlgorithm{},
@@ -296,7 +303,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         OA::GEvolutionaryAlgorithm ea;
         ea.push_back(src.clone());
         ea.setAdaptionConfig(src.getAdaptionConfig());
-        ea.settings().report_iteration = 0;
+        ea.settings().report_interval = 0;
         ea.settings().amalgamation_likelihood = -0.5;
         CHECK_THROWS_WITH(ea.optimize(), ContainsSubstring("amalgamation"));
         CHECK(ea.settings().amalgamation_likelihood == -0.5); // refused, not corrected
@@ -326,7 +333,7 @@ TEST_CASE(
             OA::GOptimizationAlgorithmFactoryT<OA::GParameterScan>(path),
             OA::GParameterScan().settings()
         );
-        CHECK(ps->settings().max_stall_iteration == Gem::Geneva::DEFAULTMAXPARSCANSTALLIT);
+        CHECK(ps->settings().max_stall_iterations == Gem::Geneva::DEFAULTMAXPARSCANSTALLIT);
         const auto read = Gem::Common::readSettings<OA::GParameterScanSettings>(path);
         CHECK(read == OA::GParameterScan().settings());
     }
@@ -360,8 +367,8 @@ TEST_CASE(
     sa.setAdaptionConfig(src.getAdaptionConfig());
     sa.settings().default_population_size = 6;
     sa.settings().n_parents = 2;
-    sa.settings().max_iteration = 2;
-    sa.settings().report_iteration = 0;
+    sa.settings().max_iterations = 2;
+    sa.settings().report_interval = 0;
     sa.settings().t0 = 5.;
     sa.settings().alpha = 0.5;
     sa.optimize();

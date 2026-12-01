@@ -90,7 +90,7 @@ struct BenchmarkConfig {
 /**
  * @brief Minimal pluggable monitor that captures termination reason and result.
  *
- * Registered per optimization run via algorithm->registerPluggableOM().
+ * Registered per optimization run via algorithm->registerMonitor().
  * At INFOEND, extracts the algorithm's final state into public members.
  */
 class GBenchmarkTerminationMonitor final : public OA::GBasePluggableOM {
@@ -140,16 +140,16 @@ private:
         finalFitness = std::get<0>(goa->getBestKnownPrimaryFitness());
 
         // stallHalt() and stallHaltSet() are private; replicate with public API:
-        // settings().max_stall_iteration != 0 guards whether the criterion is active
-        const bool stallExceeded = (goa->settings().max_stall_iteration != 0u) &&
-                                   (goa->getStallCounter() > goa->settings().max_stall_iteration);
+        // settings().max_stall_iterations != 0 guards whether the criterion is active
+        const bool stallExceeded = (goa->settings().max_stall_iterations != 0u) &&
+                                   (goa->getStallCounter() > goa->settings().max_stall_iterations);
 
         if(stallExceeded) {
             terminationReason = TerminationReason::StallThreshold;
         }
         else if(
             goa->settings().has_quality_threshold &&
-            goa->getIteration() < goa->settings().max_iteration
+            goa->getIteration() < goa->settings().max_iterations
         ) {
             // Ended early with quality threshold active → target was reached
             terminationReason = TerminationReason::QualityThreshold;
@@ -197,7 +197,7 @@ public:
      * Touches the individual configuration and each configured algorithm's configuration exactly as
      * run() would (via GFunctionIndividual::readConfig and makeAlgorithm), so that with GParserBuilder
      * in update-in-place mode they are created-if-absent and rewritten in canonical form. Used by the
-     * --update-configs path; no consumer / device is required.
+     * --update_configs path; no consumer / device is required.
      */
     void emitConfigs();
 

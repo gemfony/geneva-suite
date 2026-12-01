@@ -54,7 +54,7 @@
 #   SRVOPTS    further options for the server (for MPI: for every rank)
 #   MPISTART   seconds to wait after mpirun before rank 0 is looked up (8)
 #
-# The server waits until all N clients are connected (--waitForClients N) before
+# The server waits until all N clients are connected (--wait_for_clients N) before
 # it starts the run, so that no iteration is slowed down by clients that are still
 # starting (websocket and MPI both can tell). A consumer that cannot tell how many
 # clients it has is not waited for; its RESULT line then ends with UNGATED, and its
@@ -100,8 +100,8 @@ measure() { # consumer clients population "(s,ms)" duration
     python3 - "$POP" "$DELAY" <<'P'
 import json, os, sys
 f = 'config/GEvolutionaryAlgorithm.json'; d = json.load(open(f))
-d['population']['size']['value'] = int(sys.argv[1]); d['max_iteration']['value'] = 100000
-d['max_stall_iteration']['value'] = 0; json.dump(d, open(f, 'w'), indent=1)
+d['population']['size']['value'] = int(sys.argv[1]); d['max_iterations']['value'] = 100000
+d['max_stall_iterations']['value'] = 0; json.dump(d, open(f, 'w'), indent=1)
 f = 'config/GDelayIndividual.json'; d = json.load(open(f))
 d['delays']['value'] = sys.argv[2]
 if 'NVARIABLES' in os.environ:
@@ -112,7 +112,7 @@ P
     # measure is looked up instead of taken from $!.
     if [ "$C" = mpi ]; then
         # shellcheck disable=SC2086
-        mpirun --oversubscribe -np $((N + 1)) stdbuf -oL "$X" -c mpi --waitForClients "$N" \
+        mpirun --oversubscribe -np $((N + 1)) stdbuf -oL "$X" -c mpi --wait_for_clients "$N" \
             ${SRVOPTS:-} > >(stamp) 2>&1 &
         WRAP=$!
         sleep "${MPISTART:-8}"
@@ -122,7 +122,7 @@ P
     else
         PORT=$((11000 + RANDOM % 2000))
         # shellcheck disable=SC2086
-        stdbuf -oL "$X" -c "$C" "--${C}_port" $PORT --waitForClients "$N" ${SRVOPTS:-} \
+        stdbuf -oL "$X" -c "$C" "--${C}_port" $PORT --wait_for_clients "$N" ${SRVOPTS:-} \
             > >(stamp) 2>&1 &
         WRAP=$!
         sleep 2
@@ -148,7 +148,7 @@ tend, label, c, n, pop, delay, st, at, hz, who = sys.argv[1:]
 # Only what the server printed up to the end of the measurement counts; it may run on for a
 # moment after the signal that ends it.
 # The statistics start when all clients are connected: after the line of the launcher's client gate
-# (--waitForClients). Without it (a consumer that cannot tell) they start with the run, marked UNGATED.
+# (--wait_for_clients). Without it (a consumer that cannot tell) they start with the run, marked UNGATED.
 lines = open('srv.log').read().splitlines()
 gate = [float(l.split()[0]) for l in lines if 'clients connected after' in l]
 if gate:

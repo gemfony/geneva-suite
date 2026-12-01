@@ -12,7 +12,7 @@ analogue of example loadable-individual (a loadable problem) and has two artifac
 
 ```bash
 # from this example's build directory (so ./config/GOptimizer.json is found):
-./GLoadableOAOptimizer --module ./libGRandomSearch.so --optimizationAlgorithms rsearch
+./GLoadableOAOptimizer --module ./libGRandomSearch.so --optimization_algorithms rsearch
 ```
 
 `--module` is repeatable, and a module's algorithms are loaded *before* the option surface is built, so
@@ -36,7 +36,7 @@ analogue of example loadable-individual (a loadable problem) and has two artifac
    a checkpoint. `init()` holds what every start needs. The random search keeps nothing between
    iterations, so it overrides neither.
 
-2. **Add one translation unit** (`GRandomSearchPlugin.cpp`) with the serialization registrations and the
+2. **Add one translation unit** (`GRandomSearchModule.cpp`) with the serialization registrations and the
    manifest entry point. There is no factory to write: for almost every algorithm the factory *is* the
    `GOptimizationAlgorithmFactoryT` scaffold instantiated for it, written straight into the manifest call —
    the scaffold generates the config path, `getMnemonic()`, `getAlgorithmName()`, `getObject_()` and the
@@ -44,7 +44,7 @@ analogue of example loadable-individual (a loadable problem) and has two artifac
 
    ```cpp
    #include "weft/GArchivePolymorphic.hpp"
-   #include "geneva/oa/GOAPlugin.hpp"
+   #include "geneva/oa/GOAModule.hpp"
    #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
    #include "GMyAlgorithm.hpp"
 

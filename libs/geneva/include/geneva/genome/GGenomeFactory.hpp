@@ -44,7 +44,7 @@
 // Forward declarations (kept light so this header carries no OA / flat-genome dependency): the base
 // getAdaptionConfig() hook below refers to them only by shared_ptr / const-ref.
 namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace Gem::Geneva::OptimizationAlgorithms
 
 namespace Gem::Geneva::Genome {
@@ -144,7 +144,7 @@ public:
      * @brief Returns the OA-owned adaption configuration for a genome this factory produces.
      *
      * This lets an adapting algorithm be configured WITHOUT the caller knowing the concrete individual
-     * type -- essential when the individual is supplied at runtime through a plugin: GOptimizer asks its
+     * type -- essential when the individual is supplied at runtime through a module: GOptimizer asks its
      * content creator through this base interface and hands the result to an adapting algorithm that has
      * no other configuration (GOptimizer::registerAdaptionConfig()). The base returns a null
      * pointer (no adaption config); GIndividualFactory overrides it to delegate to the individual's
@@ -153,7 +153,7 @@ public:
      * @param sample A sample genome produced by this factory (passed to the individual's hook)
      * @return The OA-owned adaption configuration, or a null pointer if the individual provides none
      */
-    virtual std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfigBase>
+    virtual std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig>
     getAdaptionConfig([[maybe_unused]] const GGenome &sample) const {
         return {};
     }

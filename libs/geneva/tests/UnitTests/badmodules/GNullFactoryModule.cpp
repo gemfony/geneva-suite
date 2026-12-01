@@ -31,7 +31,7 @@
  * @file
  * @brief A deliberately broken module: an advertised contribution with no factory entry point.
  *
- * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[plugin][reject]"). A hand-written
+ * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[module][reject]"). A hand-written
  * manifest that names a contribution but leaves make_factory null used to be skipped in silence; it is now
  * refused, naming the contribution.
  */

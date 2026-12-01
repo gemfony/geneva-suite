@@ -78,7 +78,7 @@ struct GBackupJob {
     bool compress = true;                                    ///< Whether to compress
     std::uint32_t level = 6;                                 ///< The compression level, 0 to 9
     bool verbose = false;                                    ///< Whether to say what it does
-    std::optional<std::uint32_t> only_first;                 ///< Command line only: first n files
+    std::optional<std::uint32_t> only_first;                 ///< First n files only; null: all
 
     /** @brief The keys, in the order of the file; each is a format contract @return The description */
     static auto settings() {

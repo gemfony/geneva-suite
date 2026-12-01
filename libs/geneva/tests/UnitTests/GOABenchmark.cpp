@@ -155,8 +155,8 @@ public:
     BenchIndividual(const BenchIndividual &) = default;
 
     /** @brief A Gauss adaption config (only the EA and classic SA consume one; the others own their update). */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfigBase> buildAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(*this);
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+        auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         return cfg;
     }
@@ -190,9 +190,9 @@ bool want(const char *tag) {
 /** @brief Sets the timed halt + disables the iteration/stall caps, times optimize(), returns wall-seconds. */
 template <typename oa_type>
 double timedRun(std::shared_ptr<oa_type> &pop, double budget_s, std::size_t &iterations_out) {
-    pop->settings().max_iteration = 1000000000; // effectively unlimited; the timed halt governs
-    pop->settings().max_stall_iteration = 0;    // disabled
-    pop->settings().report_iteration = 1000000000;
+    pop->settings().max_iterations = 1000000000; // effectively unlimited; the timed halt governs
+    pop->settings().max_stall_iterations = 0;    // disabled
+    pop->settings().report_interval = 1000000000;
     // The time limit is whole seconds (hh:mm:ss), at least one
     pop->settings().max_duration =
         Gem::Common::GHmsDuration{std::chrono::seconds(std::max(1L, std::lround(budget_s)))};
@@ -240,7 +240,7 @@ void runMatrix(double budget_s) {
     if(want("swarm")) {
         auto pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 8;
-        pop->settings().default_n_neighborhood_members = 32; // 8 neighborhoods x 32 members
+        pop->settings().n_neighborhood_members = 32; // 8 neighborhoods x 32 members
         pop->push_back(proto.clone());
         record("swarm (classic)", pop);
     }

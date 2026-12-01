@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
         go.push_back(p);
 
         // Add an evolutionary algorithm to the GOptimizer class.
-        go & "ea";
+        go.addAlgorithm("ea");
 
         // Perform the actual optimization
         auto best = go.optimize().getBestGlobalIndividual<GParaboloidIndividual2D>();

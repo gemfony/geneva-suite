@@ -92,8 +92,7 @@ public:
 /**
  * @brief The process-global holder for the active GFaultInjector (geneva-side, no courtier dependency).
  *
- * Null unless a test / diagnostic registers an injector (directly, or via
- * GOptimizer::registerFaultInjector()). The injector lives in a GMutableCellT, so set(), get() and
+ * Null unless a test / diagnostic registers an injector with set(). The injector lives in a GMutableCellT, so set(), get() and
  * clear() are safe from any thread. get() returns a shared owner: a caller that holds it for the
  * call keeps the injector alive even if another thread replaces or clears the registry meanwhile.
  */

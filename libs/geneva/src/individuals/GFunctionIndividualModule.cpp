@@ -29,26 +29,33 @@
 
 /**
  * @file
- * @brief Module "glue" that makes GNeuralNetworkIndividual a runtime-loadable Geneva individual.
+ * @brief Module "glue" that makes GFunctionIndividual a runtime-loadable Geneva individual.
  *
  * Compiled into the module .so ONLY (never the object library): it holds the fixed extern "C" entry point
- * gem_module_manifest(), whose symbol name must be unique per process. The individual registers itself
- * for archives (GGenomeT), in the module and in any compile-in consumer. The neural network
- * reads its training data from the config-named networkDataFile at construction (in the factory hooks).
+ * gem_module_manifest(), whose symbol name must be unique per process. GFunctionIndividual registers
+ * itself for archives (GGenomeT); the three demo constraints are registered in GFunctionIndividual.cpp,
+ * compiled into both the module and any compile-in consumer.
+ * GFunctionIndividual is the canonical config-driven demo individual: the manifest hands back the
+ * standard flat-individual factory on it.
  */
 
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
 #include "common/GModuleManifest.hpp" // GemModuleManifest
 #include "geneva/genome/GIndividualFactory.hpp"
-#include "geneva/genome/GIndividualPlugin.hpp" // Gem::Geneva::individualManifest<>
+#include "geneva/genome/GIndividualModule.hpp" // Gem::Geneva::individualManifest<>
 
-#include "geneva/individuals/GNeuralNetworkIndividual.hpp"
+#include "geneva/individuals/GFunctionIndividual.hpp"
 
+// clang-format off
+//! [ind-module-manifest]
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactory<Gem::Geneva::Individuals::GNeuralNetworkIndividual>,
-        "./config/GNeuralNetworkIndividual.json",
-        "GNeuralNetworkIndividual">();
+        Gem::Geneva::Genome::GIndividualFactory<
+            Gem::Geneva::Individuals::GFunctionIndividual>,
+        "./config/GFunctionIndividual.json",
+        "GFunctionIndividual">();
 }
+//! [ind-module-manifest]
+// clang-format on

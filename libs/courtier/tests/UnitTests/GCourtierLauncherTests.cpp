@@ -30,13 +30,13 @@
 /**
  * @file
  * The launcher (courtier/GLauncherT.hpp) on the item type GSimpleContainer, with the consumer
- * modules of launcher/: the default consumer from its module, --help and --showAll, a malformed
+ * modules of launcher/: the default consumer from its module, --help and --show_all, a malformed
  * command line, the refusals (an unknown consumer, a module that cannot be loaded, a module for
  * another item type, --client for a consumer without clients, a consumer that misses a
  * prerequisite, a second item type, a second run()), a choice in main() against options given
- * explicitly, prepare() and the release of the consumer, the client gate (--waitForClients,
- * --clientWaitLimit); consumer and client built without a launcher; the options of the shipped
- * thread-pool and websocket providers; --recordDir, the consumer's end-of-run report and the
+ * explicitly, prepare() and the release of the consumer, the client gate (--wait_for_clients,
+ * --client_wait_limit); consumer and client built without a launcher; the options of the shipped
+ * thread-pool and websocket providers; --record_dir, the consumer's end-of-run report and the
  * streams closed when run() ends.
  *
  * Every launcher here distributes GSimpleContainer, but for the one case that is refused because
@@ -70,7 +70,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/record/GRecorder.hpp"
 #include "courtier/GBaseConsumerT.hpp"
-#include "courtier/GConsumerPlugin.hpp"
+#include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GLauncherT.hpp"
@@ -196,8 +196,8 @@ TEST_CASE("Launcher: the default consumer comes from its module", "[launcher]") 
     CHECK(Gem::Courtier::GConsumerRegistryT<GSimpleContainer>::instance().consumer() == nullptr);
 }
 
-TEST_CASE("Launcher: --help and --showAll return 0 and produce nothing", "[launcher]") {
-    for(const std::string flag : {"--help", "--showAll"}) {
+TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[launcher]") {
+    for(const std::string flag : {"--help", "--show_all"}) {
         CommandLine cl({flag});
         launcher_type launcher(cl.argc(), cl.data());
         launcher.setConsumerModules(testModules());
@@ -234,8 +234,8 @@ TEST_CASE("Launcher: --help and --showAll return 0 and produce nothing", "[launc
         CHECK(mentions(help, "--module"));
         CHECK(mentions(help, "--tolerance"));
         CHECK(mentions(help, "available consumers: needy, stc"));
-        // A hidden consumer option is listed by --showAll only
-        CHECK(mentions(help, "--nWorkerThreads") == (flag == "--showAll"));
+        // A hidden consumer option is listed by --show_all only
+        CHECK(mentions(help, "--n_worker_threads") == (flag == "--show_all"));
     }
 }
 
@@ -286,9 +286,11 @@ TEST_CASE("Launcher: refusals", "[launcher]") {
         const std::string msg = run({"--client"});
         CHECK(mentions(msg, "the consumer \"stc\" has no clients"));
     }
-    SECTION("--waitForClients for a consumer without clients") {
-        const std::string msg = run({"--waitForClients", "2"});
-        CHECK(mentions(msg, "--waitForClients was given, but the consumer \"stc\" has no clients"));
+    SECTION("--wait_for_clients for a consumer without clients") {
+        const std::string msg = run({"--wait_for_clients", "2"});
+        CHECK(
+            mentions(msg, "--wait_for_clients was given, but the consumer \"stc\" has no clients")
+        );
     }
     SECTION("a consumer that misses a prerequisite") {
         needySupplied() = false;
@@ -433,10 +435,10 @@ private:
 } // namespace
 
 // The client gate: the submitter asks its consumer for the connected clients after building it and
-// before produce(), until there are --waitForClients of them; at --clientWaitLimit it ends the run
+// before produce(), until there are --wait_for_clients of them; at --client_wait_limit it ends the run
 // without producing. A networked server whose clients are started one after another would
 // otherwise finish with the first and leave a later one waiting for a server that is gone.
-TEST_CASE("Launcher: the client gate of --waitForClients and --clientWaitLimit", "[launcher]") {
+TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_limit", "[launcher]") {
     needySupplied() = true;
     needyHasClients() = true; // the gate is refused for a consumer without clients
     struct Restore {
@@ -479,7 +481,7 @@ TEST_CASE("Launcher: the client gate of --waitForClients and --clientWaitLimit",
         const std::streamsize precision = std::cout.precision();
         const std::ios_base::fmtflags flags = std::cout.flags();
         // 0, 0, 0, 1, 1, 1, 2: the seventh answer is the first with two clients
-        CHECK(run({"--waitForClients", "2"}, [&] {
+        CHECK(run({"--wait_for_clients", "2"}, [&] {
                   return std::optional<std::size_t>(asked++ / 3);
               }).empty());
         CHECK(asked_before_produce == std::optional<std::size_t>(7));
@@ -491,14 +493,14 @@ TEST_CASE("Launcher: the client gate of --waitForClients and --clientWaitLimit",
     }
     SECTION("too few clients end the run at the limit, before produce()") {
         const auto start = std::chrono::steady_clock::now();
-        const std::string msg = run({"--waitForClients", "3", "--clientWaitLimit", "1"}, [&] {
+        const std::string msg = run({"--wait_for_clients", "3", "--client_wait_limit", "1"}, [&] {
             ++asked;
             return std::optional<std::size_t>(2);
         });
         CHECK(std::chrono::steady_clock::now() - start >= std::chrono::seconds(1));
         CHECK(mentions(
             msg,
-            "only 2 of 3 clients connected within the limit of 1 s (--clientWaitLimit)"
+            "only 2 of 3 clients connected within the limit of 1 s (--client_wait_limit)"
         ));
         CHECK_FALSE(asked_before_produce.has_value());
         CHECK(asked > 1);
@@ -507,14 +509,14 @@ TEST_CASE("Launcher: the client gate of --waitForClients and --clientWaitLimit",
         );
     }
     SECTION("a consumer that cannot tell how many clients it has is not waited for") {
-        CHECK(run({"--waitForClients", "2"}, [&] {
+        CHECK(run({"--wait_for_clients", "2"}, [&] {
                   ++asked;
                   return std::optional<std::size_t>{};
               }).empty());
         CHECK(asked_before_produce == std::optional<std::size_t>(1));
         CHECK(mentions(out, "cannot tell how many clients are connected"));
     }
-    SECTION("without --waitForClients the consumer is not asked") {
+    SECTION("without --wait_for_clients the consumer is not asked") {
         CHECK(run({}, [&] {
                   ++asked;
                   return std::optional<std::size_t>(0);
@@ -653,10 +655,10 @@ TEST_CASE("Launcher: the steps of a producer description in their order", "[laun
     CHECK(description.own == "given");
 }
 
-TEST_CASE("Launcher: --update-configs runs the program on the default consumer", "[refresh]") {
+TEST_CASE("Launcher: --update_configs runs the program on the default consumer", "[refresh]") {
     needySupplied() = true;
     lastNeedyConfig().reset();
-    CommandLine cl({"--update-configs", "--consumer", "needy"});
+    CommandLine cl({"--update_configs", "--consumer", "needy"});
     launcher_type launcher(cl.argc(), cl.data());
     launcher.setConsumerModules(testModules());
     int produced = 0;
@@ -679,7 +681,7 @@ TEST_CASE("Launcher: --update-configs runs the program on the default consumer",
 namespace {
 
 /** @brief Parses @p args (without the program's name) with the options of @p provider
- *  @param provider The provider @param args The command line @param help Receives --showAll's text
+ *  @param provider The provider @param args The command line @param help Receives --show_all's text
  *  @return The configuration the provider takes from the parse */
 template <typename config_type, typename provider_type>
 config_type
@@ -710,10 +712,10 @@ using GStdThreadConfig = Gem::Courtier::GStdThreadConsumerConfig;
 TEST_CASE("The io thread option of the websocket consumer takes effect", "[launcher][options]") {
     GWebsocketProvider provider;
     CHECK(
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_nListenerThreads", "7"}).nThreads == 7
+        parsedConfig<GWebsocketConfig>(provider, {"--beast_n_listener_threads", "7"}).nThreads == 7
     );
     CHECK(
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_nListenerThreads", "0"}).nThreads == 0
+        parsedConfig<GWebsocketConfig>(provider, {"--beast_n_listener_threads", "0"}).nThreads == 0
     ); // hardware
     // Without the option the documented default applies, not the number of hardware threads.
     CHECK(
@@ -730,7 +732,7 @@ TEST_CASE(
 ) {
     GWebsocketProvider provider;
     std::string help;
-    (void)parsedConfig<GWebsocketConfig>(provider, {"--showAll"}, &help);
+    (void)parsedConfig<GWebsocketConfig>(provider, {"--show_all"}, &help);
     // The help text wraps its lines: compare with every run of white space as one blank
     const auto squeeze = [](std::string text) {
         std::string out;
@@ -743,7 +745,7 @@ TEST_CASE(
         return out;
     };
     help = squeeze(help);
-    CHECK(mentions(help, "--beast_serializationMode"));
+    CHECK(mentions(help, "--beast_serialization_mode"));
     CHECK(mentions(help, "(one of GEM_BINARY or GEM_JSON)")); // the names, from the enum's table
     for(const std::string_view stale : {"TEXTMODE", "XMLMODE", "BINARYMODE (", "GEM_JSONMODE"}) {
         INFO(stale);
@@ -753,16 +755,16 @@ TEST_CASE(
         CHECK(
             parsedConfig<GWebsocketConfig>(
                 provider,
-                {"--beast_serializationMode", std::to_string(std::to_underlying(mode))}
+                {"--beast_serialization_mode", std::to_string(std::to_underlying(mode))}
             )
                 .serializationMode == mode
         );
     }
     CHECK_THROWS(
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_serializationMode", "0"})
+        parsedConfig<GWebsocketConfig>(provider, {"--beast_serialization_mode", "0"})
     ); // 0 is no serialization mode
     CHECK_THROWS(
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_serializationMode", "2"})
+        parsedConfig<GWebsocketConfig>(provider, {"--beast_serialization_mode", "2"})
     ); // nor is 2
 }
 
@@ -787,7 +789,7 @@ TEST_CASE("The websocket consumer's options default to its configuration", "[lau
     CHECK(beast.clientReconnectLimit == defaults.clientReconnectLimit);
 }
 
-// --beast_listenAddress sets the address the server listens on; --beast_ip, the server's address
+// --beast_listen_address sets the address the server listens on; --beast_ip, the server's address
 // for its clients, is another option and stays as it was.
 // The websocket consumer's options are its configuration's description (common/GSettings.hpp):
 // the names, the defaults the help text shows and which of them --help leaves out are those the
@@ -801,41 +803,41 @@ TEST_CASE(
     std::string help;
     std::string all;
     (void)parsedConfig<GWebsocketConfig>(provider, {"--help"}, &help);
-    (void)parsedConfig<GWebsocketConfig>(provider, {"--showAll"}, &all);
+    (void)parsedConfig<GWebsocketConfig>(provider, {"--show_all"}, &all);
     for(const std::string listed :
         {"--beast_ip arg (=localhost)",
          "--beast_port arg (=10000)",
-         "--beast_listenAddress arg (=0.0.0.0)"}) {
+         "--beast_listen_address arg (=0.0.0.0)"}) {
         INFO(listed);
         CHECK(mentions(help, listed));
         CHECK(mentions(all, listed));
     }
     for(const std::string hidden :
-        {"--beast_serializationMode arg (=GEM_BINARY)",
-         "--beast_nListenerThreads arg (=",
-         "--beast_pingInterval arg (=15)",
-         "--beast_verboseControlFrames [=arg(=1)] (=0)",
-         "--beast_prefetchDepth arg (=1)",
-         "--beast_parallelEvaluations arg (=1)",
-         "--beast_firstContactLimit arg (=0)",
-         "--beast_reconnectLimit arg (=600)"}) {
+        {"--beast_serialization_mode arg (=GEM_BINARY)",
+         "--beast_n_listener_threads arg (=",
+         "--beast_ping_interval arg (=15)",
+         "--beast_verbose_control_frames [=arg(=1)] (=0)",
+         "--beast_prefetch_depth arg (=1)",
+         "--beast_parallel_evaluations arg (=1)",
+         "--beast_first_contact_limit arg (=0)",
+         "--beast_reconnect_limit arg (=600)"}) {
         INFO(hidden);
         CHECK_FALSE(mentions(help, hidden));
         CHECK(mentions(all, hidden));
     }
     const auto beast = parsedConfig<GWebsocketConfig>(
         provider,
-        {"--beast_pingInterval", "3", "--beast_reconnectLimit", "0"}
+        {"--beast_ping_interval", "3", "--beast_reconnect_limit", "0"}
     );
     CHECK(beast.pingInterval == std::chrono::seconds(3));
     CHECK(beast.clientReconnectLimit == std::chrono::seconds(0));
-    CHECK_THROWS(parsedConfig<GWebsocketConfig>(provider, {"--beast_pingInterval", "-1"}));
+    CHECK_THROWS(parsedConfig<GWebsocketConfig>(provider, {"--beast_ping_interval", "-1"}));
 }
 
-TEST_CASE("The option --beast_listenAddress sets listenAddress", "[launcher][options]") {
+TEST_CASE("The option --beast_listen_address sets listenAddress", "[launcher][options]") {
     GWebsocketProvider provider;
     const auto beast =
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_listenAddress", "127.0.0.1"});
+        parsedConfig<GWebsocketConfig>(provider, {"--beast_listen_address", "127.0.0.1"});
     CHECK(beast.listenAddress == "127.0.0.1");
     CHECK(beast.ip == Gem::Courtier::GWebsocketConsumerConfig{}.ip);
 }
@@ -845,7 +847,7 @@ TEST_CASE("The option --beast_listenAddress sets listenAddress", "[launcher][opt
 // so the parse itself works).
 TEST_CASE("The thread consumer does not offer stcCapableOfFullReturn", "[launcher][options]") {
     GStdThreadProvider provider;
-    CHECK(parsedConfig<GStdThreadConfig>(provider, {"--nWorkerThreads", "3"}).nThreads == 3);
+    CHECK(parsedConfig<GStdThreadConfig>(provider, {"--n_worker_threads", "3"}).nThreads == 3);
     CHECK_THROWS(parsedConfig<GStdThreadConfig>(provider, {"--stcCapableOfFullReturn", "1"}));
 }
 
@@ -912,11 +914,11 @@ std::vector<std::string> linesOf(const std::filesystem::path &file) {
 } // namespace
 
 TEST_CASE(
-    "Launcher: --recordDir and the end-of-run report; the streams are closed at the end",
+    "Launcher: --record_dir and the end-of-run report; the streams are closed at the end",
     "[launcher][record]"
 ) {
     const RecordDirectory dir("normal");
-    CommandLine cl({"--recordDir", dir.path().string()});
+    CommandLine cl({"--record_dir", dir.path().string()});
     launcher_type launcher(cl.argc(), cl.data());
     launcher.setConsumerModules(testModules());
     Gem::Common::Record::GStreamT<int> stream;
@@ -936,7 +938,7 @@ TEST_CASE(
 
 TEST_CASE("Launcher: a consumer that counts records its end-of-run report", "[launcher][record]") {
     const RecordDirectory dir("report");
-    CommandLine cl({"--recordDir", dir.path().string()});
+    CommandLine cl({"--record_dir", dir.path().string()});
     launcher_type launcher(cl.argc(), cl.data());
     launcher.setConsumerModules(testModules());
     launcher.setConsumer([] { return std::make_shared<GCountingConsumer>(); });
@@ -955,7 +957,7 @@ TEST_CASE(
     "[launcher][record]"
 ) {
     const RecordDirectory dir("throws");
-    CommandLine cl({"--recordDir", dir.path().string()});
+    CommandLine cl({"--record_dir", dir.path().string()});
     launcher_type launcher(cl.argc(), cl.data());
     launcher.setConsumerModules(testModules());
     launcher.setConsumer([] { return std::make_shared<GCountingConsumer>(); });
@@ -1093,7 +1095,7 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
 
 TEST_CASE(
     "Launcher: an unknown key of the configuration file ends the run unless "
-    "--ignore-unknown-keys is given",
+    "--ignore_unknown_keys is given",
     "[launcher]"
 ) {
     const auto config = std::filesystem::temp_directory_path() / "GLauncherUnknownKey.json";
@@ -1119,7 +1121,7 @@ TEST_CASE(
     CHECK(mentions(msg, R"(Did you mean "consumer"?)"));
     CHECK(produced == 0);
 
-    CHECK(run({"--ignore-unknown-keys"}).empty());
+    CHECK(run({"--ignore_unknown_keys"}).empty());
     CHECK(produced == 1);
     Gem::Common::GParserBuilder::resetProcessSettings();
     std::filesystem::remove(config);

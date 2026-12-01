@@ -70,7 +70,7 @@ std::shared_ptr<OA::GMetaEvolutionaryAlgorithm> configuredMetaEA() {
 }
 
 /**
- * The process mode (--tuneProgram): every sub-optimization is a run of the program that
+ * The process mode (--tune_program): every sub-optimization is a run of the program that
  * config/GMetaOptimizerTuning.json names, with generated configuration files
  * (GMetaOptimizerProgramIndividual).
  *
@@ -82,7 +82,7 @@ int optimizeProgram(GOptimizer &go) {
         "./config/GMetaOptimizerProgramIndividual.json"
     );
     go.registerContentCreator(factory);
-    go.registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
+    go.registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
     // The adaption configuration of the problem comes from the content creator
     go.registerDefaultAlgorithm(configuredMetaEA());
 
@@ -116,7 +116,7 @@ int optimize(GOptimizer &go) {
     );
 
     // Record the knobs and the result of the best candidates of every meta-iteration
-    go.registerPluggableOM(std::make_shared<GMetaOptimizationMonitor>());
+    go.registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
 
     //! [meta.example-main#1]
     // Register the GFunctionIndividualFactory with the meta-optimizer,
@@ -127,7 +127,7 @@ int optimize(GOptimizer &go) {
     go.registerContentCreator(gmoi_ptr);
     //! [meta.example-main#1]
 
-    // --update-configs: the meta-optimizer's sub-problem configs are read only when a sub-optimization
+    // --update_configs: the meta-optimizer's sub-problem configs are read only when a sub-optimization
     // actually runs (not during a config refresh), so materialize them directly here -- the sub-problem
     // individual config and the (sub-)evolutionary-algorithm config the umbrella individuals run.
     if(Gem::Common::GParserBuilder::updateInPlace()) {
@@ -187,7 +187,7 @@ int main(int argc, char **argv) {
         {.userOptions =
              [&tune_program](Gem::Common::GParserBuilder &gpb) {
                  gpb.registerCLParameter<bool>(
-                     "tuneProgram",
+                     "tune_program",
                      tune_program,
                      false,
                      "Tune a finished program, which config/GMetaOptimizerTuning.json names, "

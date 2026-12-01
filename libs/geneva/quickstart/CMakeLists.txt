@@ -86,12 +86,12 @@ ENDIF ()
 # declaration the in-tree examples use. It produces a compiled-in object library (GStarterIndividual-obj) and
 # a runtime-loadable module (libGStarterIndividual.so). The individual's serialization export lives in
 # GStarterIndividual.cpp (SOURCES, in both targets); the module's fixed entry point is
-# GStarterIndividualPlugin.cpp (PLUGIN, module only).
+# GStarterIndividualModule.cpp (MODULE, module only).
 #! [quickstart-cmake-declare]
 GENEVA_DECLARE_INDIVIDUAL(GStarterIndividual
 	MODE    both
 	SOURCES GStarterIndividual.cpp
-	PLUGIN  GStarterIndividualPlugin.cpp
+	MODULE  GStarterIndividualModule.cpp
 	CONFIG  ./config/GStarterIndividual.json)
 
 # (1) The COMPILED-IN variant: the classic bespoke GStarter driver with the individual
@@ -122,7 +122,7 @@ GEM_STAMP_PROGRAM(GStarter)
 # example can be run directly from the build tree (GStarter expects
 # ./config/*.json). find_package(Geneva) above exported the same
 # GEM_MATERIALIZE_CONFIGS mechanism the in-tree examples use: after GStarter
-# is built it runs once with --update-configs, which (re)creates every config
+# is built it runs once with --update_configs, which (re)creates every config
 # file the example reads under <build>/config from the code's registered
 # defaults. No hand-maintained config files are shipped.
 

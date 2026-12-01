@@ -36,7 +36,7 @@
 // with error bars, and the ideal speed-up as a line. Tables that carry the same label are runs of
 // the same kind; the figure shows their mean, with the error compareSpeedups.py gives it.
 //
-// Usage: GSpeedupFigure [--ideal S] [--figure F] [--backend B] [--zoom T]... [--means M] [--no-title]
+// Usage: GSpeedupFigure [--ideal S] [--figure F] [--backend B] [--zoom T]... [--means M] [--no_title]
 //                       --table label=table...
 //
 // With linear axes the short evaluation times crowd at the left of the figure, so every --zoom
@@ -375,7 +375,7 @@ std::optional<Arguments> parseArguments(int argc, char **argv) {
         "top_left, bottom_left or top_right"
     );
     parser.registerCLFlag(
-        "no-title",
+        "no_title",
         args.noTitle,
         "Leave out the title of the figure (a figure in a book carries it in its caption)"
     );

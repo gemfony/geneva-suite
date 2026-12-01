@@ -64,12 +64,13 @@ int optimize(GOptimizer &go) {
 
     //---------------------------------------------------------------------------
     //! [algo-overview-chaining#1]
-    // Chain two optimization algorithms with the &-operator: the evolutionary
+    // Chain two optimization algorithms, one addAlgorithm() each: the evolutionary
     // algorithm runs first (global exploration), then a conjugate gradient descent
     // refines its best result (local exploitation). Each algorithm runs its own full
     // iteration budget; the best individuals are passed from one to the next.
     //! [goptimizer-chain#1]
-    go & "ea" & "cgd";
+    go.addAlgorithm("ea");
+    go.addAlgorithm("cgd");
     //! [goptimizer-chain#1]
     //! [algo-overview-chaining#1]
 
@@ -89,7 +90,7 @@ int optimize(GOptimizer &go) {
 
 /********************************************************************************
  * This example demonstrates how to CHAIN several optimization algorithms in a
- * single run. Algorithms are appended to the GOptimizer object with the &-operator;
+ * single run. Algorithms are appended to the GOptimizer object with addAlgorithm();
  * GOptimizer then runs them in sequence, handing the best individual(s) of one
  * algorithm to the next. A common pattern is a global explorer (evolutionary
  * algorithm) followed by a local refiner (gradient descent).

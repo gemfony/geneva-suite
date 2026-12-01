@@ -50,7 +50,7 @@
 #include <vector>
 
 // Geneva headers
-#include "courtier/gpu/GGPUConsumerConfig.hpp" // materialize the GPU config under --update-configs
+#include "courtier/gpu/GGPUConsumerConfig.hpp" // materialize the GPU config under --update_configs
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
         argc,
         argv,
         {.produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
-            // --update-configs: GOptimizer forces the local thread-pool consumer for a config
+            // --update_configs: GOptimizer forces the local thread-pool consumer for a config
             // refresh, so the GPU consumer -- and hence GGPUConsumer.json -- would otherwise be
             // skipped. Materialize it directly (created with defaults if absent; the example's
             // config-overrides.json then sets the kernel path). No device is touched. go.optimize()

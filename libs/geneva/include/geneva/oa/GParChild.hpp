@@ -64,7 +64,7 @@ class GGenome;
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 // The OA-owned adaption configuration, built from the population's shared genome layout.
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 struct AdaptionRateCounts;
 
 /******************************************************************************/
@@ -81,7 +81,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
     std::size_t default_population_size = DEFAULTEAPOPULATIONSIZE;
     std::size_t n_parents = DEFAULTEANPARENTS; ///< The number of parents
     /// The recombination method
-    duplicationScheme recombination_method = duplicationScheme::DEFAULTDUPLICATIONSCHEME;
+    duplicationScheme recombination_method = duplicationScheme::RANDOMDUPLICATIONSCHEME;
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
     /// The size up to which the population grows, if growth_rate is set
     std::size_t max_population_size = 0;
@@ -114,8 +114,8 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
                     "recombination_method",
                     &S::recombination_method,
                     "The recombination method. Options\n"
-                    "DEFAULTDUPLICATIONSCHEME: the default\n"
-                    "RANDOMDUPLICATIONSCHEME: random selection from available parents\n"
+                    "RANDOMDUPLICATIONSCHEME: random selection from available parents (the "
+                    "default)\n"
                     "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
                 ),
                 settingPair(
@@ -245,7 +245,7 @@ public:
      *  adjustPopulation_() adopts it (after validating it matches the population's genome and gives
      *  every active group an adaptor) instead of deriving the default from the genome. Transient run
      *  scratch -- NOT serialized. */
-    void setAdaptionConfig(std::shared_ptr<GAdaptionConfigBase> config) override;
+    void setAdaptionConfig(std::shared_ptr<GAdaptionConfig> config) override;
 
     /** @brief Whether an adaption config was given with setAdaptionConfig()
      *  @return true if one was given (it is then adopted in place of the derived default) */
@@ -255,7 +255,7 @@ public:
 
     /** @brief The OA-owned adaption config adopted at the start of a run, for telemetry.
      *  @return A shared_ptr to the adaption configuration currently in effect */
-    std::shared_ptr<const GAdaptionConfigBase> getAdaptionConfig() const override {
+    std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const override {
         return adaption_config_;
     }
 
@@ -284,11 +284,11 @@ protected:
     }
 
     /** @brief Writes the numbers of the automatic self-adaption rates into the configuration this
-     *  run adopted (GAdaptionConfigBase::resolveAutomaticRates()) and states them in the log. The
+     *  run adopted (GAdaptionConfig::resolveAutomaticRates()) and states them in the log. The
      *  default is the unscaled rate; an algorithm with a step control of its own (the EA) overrides
      *  it. Called once per run, by adjustPopulation_().
      *  @param cfg The configuration of the run */
-    virtual void adoptAdaptionRates_(GAdaptionConfigBase &cfg) const;
+    virtual void adoptAdaptionRates_(GAdaptionConfig &cfg) const;
     /** @brief States in the log the automatic self-adaption rates resolveAutomaticRates() chose, if
      *  there are any: one line, a number per kind of group
      *  @param counts The groups by kind, as resolveAutomaticRates() returned them
@@ -297,7 +297,7 @@ protected:
      *  @param rule Names the rule behind the rates, for the log ("" for the unscaled rate) */
     void logAutomaticRates_(
         const AdaptionRateCounts &counts,
-        const GAdaptionConfigBase &cfg,
+        const GAdaptionConfig &cfg,
         std::optional<double> scaled_c,
         std::string_view rule
     ) const;
@@ -376,7 +376,7 @@ protected:
      * re-adopts it at the start of its own run. Read-only during the parallel adaptChildren_, so it
      * is shared safely.
      */
-    std::shared_ptr<GAdaptionConfigBase> adaption_config_;
+    std::shared_ptr<GAdaptionConfig> adaption_config_;
 
     /**
      * @brief transient: an optionally externally-supplied adaption configuration (set via
@@ -385,7 +385,7 @@ protected:
      * of the layout-derived default.
      * Transient run scratch: NOT serialized, NOT compared, NOT part of localMembers().
      */
-    std::shared_ptr<GAdaptionConfigBase> provided_adaption_config_;
+    std::shared_ptr<GAdaptionConfig> provided_adaption_config_;
 
     /** @brief This function implements the logic that constitutes evolutionary algorithms;
      *  protected so that a derived algorithm can wrap it (GMetaEvolutionaryAlgorithm drops an

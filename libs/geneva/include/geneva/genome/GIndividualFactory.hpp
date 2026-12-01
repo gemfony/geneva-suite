@@ -55,7 +55,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 // The OA-owned adaption configuration produced (optionally) by a flat individual's
 // buildAdaptionConfig() hook. Forward-declared so this header stays free of an OA dependency; the
 // full type is only needed in the individual's own translation unit that implements the hook.
-class GAdaptionConfigBase;
+class GAdaptionConfig;
 } // namespace Gem::Geneva::OptimizationAlgorithms
 
 namespace Gem::Geneva::Genome {
@@ -232,7 +232,7 @@ public:
      * @param sample A sample genome produced by this factory, passed to the buildAdaptionConfig hook
      * @return The OA-owned adaption configuration, or a null pointer if the individual provides no hook
      */
-    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfigBase>
+    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     getAdaptionConfig(const GGenome &sample) const override {
         if constexpr(HasBuildAdaptionConfigHook<derived_type>) {
             return derived_type::buildAdaptionConfig(sample, config_);
@@ -314,7 +314,7 @@ private:
     /***************************************************************************/
     /**
      * Creates an (empty-genome) individual of the desired type and registers its own base
-     * GGenome configuration options (eval policy, validity thresholds, maxmode, ...) on the
+     * GGenome configuration options (eval policy, validity thresholds, max_mode, ...) on the
      * parser via target->addConfigurationOptions(gpb).
      * Bound to this freshly produced object, those options are applied to it when GFactoryT parses (or
      * re-applies the cached) configuration. Derived-specific options are registered separately by

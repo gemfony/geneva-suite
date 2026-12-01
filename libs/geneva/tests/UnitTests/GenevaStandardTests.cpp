@@ -536,14 +536,14 @@ TEST_CASE(
         original.settings().cp_directory = ".";
         original.settings().cp_base_name = "custom_checkpoint_base";
         original.settings().cp_interval = 7;
-        original.settings().max_iteration = 4242;
-        original.settings().report_iteration = 13;
-        original.settings().max_stall_iteration = 99;
+        original.settings().max_iterations = 4242;
+        original.settings().report_interval = 13;
+        original.settings().max_stall_iterations = 99;
 
         OA::GEvolutionaryAlgorithm restored;
         // Deliberately different starting values, so the round-trip has to overwrite them.
-        restored.settings().max_iteration = 1;
-        restored.settings().report_iteration = 1;
+        restored.settings().max_iterations = 1;
+        restored.settings().report_interval = 1;
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
 
@@ -552,9 +552,9 @@ TEST_CASE(
         CHECK(restored.settings().cp_directory == original.settings().cp_directory);
         CHECK(restored.settings().cp_base_name == original.settings().cp_base_name);
         CHECK(restored.settings().cp_interval == 7);
-        CHECK(restored.settings().max_iteration == 4242);
-        CHECK(restored.settings().report_iteration == 13);
-        CHECK(restored.settings().max_stall_iteration == 99);
+        CHECK(restored.settings().max_iterations == 4242);
+        CHECK(restored.settings().report_interval == 13);
+        CHECK(restored.settings().max_stall_iterations == 99);
 
         GEqualityPrinter const gep(
             "OA::GOptimizationAlgorithmBase-roundtrip",
@@ -1007,7 +1007,7 @@ TEST_CASE(
     auto member = std::make_shared<GFitnessMonitor>();
 
     GCollectiveMonitor source;
-    source.registerPluggableOM(member); // registration shares the monitor with the caller
+    source.registerMonitor(member); // registration shares the monitor with the caller
 
     GCollectiveMonitor const constructed(source); // deep, the reference
     GCollectiveMonitor assigned;
@@ -1020,7 +1020,7 @@ TEST_CASE(
 }
 
 namespace {
-/** @brief An EA factory that shows the test the two objects it deep-copies */
+/** @brief An EA factory that shows the test the object it deep-copies */
 class GEAFactoryProbe : public OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> {
 public:
     using OA::GOptimizationAlgorithmFactoryT<
@@ -1030,32 +1030,18 @@ public:
     [[nodiscard]] OA::GBasePluggableOM const *monitor() const {
         return this->pluggable_om_.get();
     }
-    /** @return The registered content creator, not owned */
-    [[nodiscard]] Gem::Common::GFactoryT<Genome::GGenome> const *contentCreator() const {
-        return this->content_creator_ptr_.get();
-    }
 };
 } // anonymous namespace
 
-TEST_CASE(
-    "GOAFactoryT: an assigned copy does not share the monitor or the content creator",
-    "[geneva][copy]"
-) {
+TEST_CASE("GOAFactoryT: an assigned copy does not share the monitor", "[geneva][copy]") {
     GEAFactoryProbe source(std::filesystem::path("./config/source.json"));
-    source.registerPluggableOM(std::make_shared<GFitnessMonitor>());
-    source.registerContentCreator(
-        std::make_shared<Genome::GIndividualFactory<Individuals::GFunctionIndividual>>(
-            "./config/creator.json"
-        )
-    );
+    source.registerMonitor(std::make_shared<GFitnessMonitor>());
 
     GEAFactoryProbe assigned(std::filesystem::path("./config/assigned.json"));
     assigned = source;
 
     REQUIRE(assigned.monitor());
     CHECK(assigned.monitor() != source.monitor());
-    REQUIRE(assigned.contentCreator());
-    CHECK(assigned.contentCreator() != source.contentCreator());
     CHECK(assigned.getConfigFilePath() == source.getConfigFilePath());
 }
 

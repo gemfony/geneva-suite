@@ -37,7 +37,7 @@ Structure: a loadable module + a thin program
 ----------------------------------------------
 The optimization individual (GImageIndividual) AND its GPU marshaller (GMonaLisaGPUMarshaller) are
 packaged into ONE runtime-loadable shared object, libGImageIndividual.so (built by
-GImageIndividualPlugin.cpp, a two-contribution manifest -- the same GPU-problem-as-a-module shape as
+GImageIndividualModule.cpp, a two-contribution manifest -- the same GPU-problem-as-a-module shape as
 example loadable-gpu). GCUDAWorker is a thin program: it loads that module with `--module`, names
 only the flat-genome base and the loaded factory, and adds the two pieces a generic optimizer cannot
 -- it loads the target image (the fitness reference + canvas) and registers GImagePOM (the
@@ -80,7 +80,7 @@ Meta-optimization
 meta-optimization/ holds a meta-optimization of this example's settings: which mutation rates, step
 widths and numbers of parents improve the picture fastest. It searches for fast improvement, not for
 the final picture; the settings it finds are to become the example's defaults. It uses the process
-mode of the meta-optimizer (example meta-optimizer, `GMetaOptimizer --tuneProgram`): every candidate
+mode of the meta-optimizer (example meta-optimizer, `GMetaOptimizer --tune_program`): every candidate
 setting is scored by runs of GCUDAWorker on the GPU with configuration files generated for it, the
 mean of the best fitness of its runs.
 
@@ -92,8 +92,8 @@ example's build directory, and an installation into the installed example's dire
                              the installation from GMetaOptimizerTuning.json.in); the settings fixed for
                              every run; the knobs (mutation probabilities and their floors, the step
                              widths and their floors, the adaption rates of the step widths
-                             (sigma_sigma, loc_sigma_sigma; step_control is fixed to SELF_ADAPT, so
-                             that they are used as given), n_parents, the amalgamation likelihood;
+                             (sigma_sigma, loc_sigma_sigma, given numbers; step_control is fixed to
+                             SELF_ADAPT, so that no sub-run depends on a stale file), n_parents, the amalgamation likelihood;
                              probabilities, step widths and rates searched in decades); the budget
   GEvolutionaryAlgorithm.json  the meta level: 3 parents, 12 children, comma selection, 12
                              meta-iterations, at most 20 hours, a checkpoint after every meta-iteration
@@ -104,7 +104,7 @@ of every iteration would produce a great deal of data and makes sense only for a
 triangles (300), the alpha channel (not mutated) and the start radii (random) are fixed, and so is
 the population size: 768, the candidates evaluated at once (see "What is new"), so that every
 generation takes one wave of the GPU. A run's budget is GCUDAWorker's number of iterations
-(max_iteration of GEvolutionaryAlgorithm.json): 330 in the first meta-iteration, 1.4 times more in
+(max_iterations of GEvolutionaryAlgorithm.json): 330 in the first meta-iteration, 1.4 times more in
 each further one, at most 3300; every candidate of a meta-iteration gets the same budget. The
 population is fixed, so equal iterations are equal evaluations.
 
@@ -112,7 +112,7 @@ Start it in a directory of its own (the runs take place in its meta-runs/ and ar
 
   mkdir monalisa-meta && cd monalisa-meta
   cp -r <the example's directory>/meta-optimization/config .
-  <GMetaOptimizer> --tuneProgram
+  <GMetaOptimizer> --tune_program
 
 where <GMetaOptimizer> is libs/geneva/examples/03-controlling-runs/meta-optimizer/GMetaOptimizer in the
 build tree, examples/GMetaOptimizer/GMetaOptimizer in an installation. Nothing else should use the GPU
@@ -132,7 +132,7 @@ of the best candidates (GMetaOptimizationMonitor); records/meta_optimization.C d
 a meta-run that ended (by its time limit, or by a stop request such as SIGUSR1, which drops the
 meta-iteration it interrupted), start it again in the same directory with the newest checkpoint:
 
-  <GMetaOptimizer> --tuneProgram --cp_file checkpoints/<the newest file>
+  <GMetaOptimizer> --tune_program --cp_file checkpoints/<the newest file>
 
 Configuration files (config/)
 -----------------------------
@@ -145,7 +145,7 @@ Files
 -----
   GCUDAWorker.cpp              the thin program: loads the module, the target image and GImagePOM
   GImageIndividual.{hpp,cpp}   the individual (triangles, background, CPU evaluate())
-  GImageIndividualPlugin.cpp   the module's entry point (individual + marshaller)
+  GImageIndividualModule.cpp   the module's entry point (individual + marshaller)
   GMonaLisaGPUMarshaller.hpp   flattens a generation for the device kernel
   GMonaLisaProblem.hpp         the host renderer and score, shared by CPU and the parity check
   GImagePOM.hpp                the monitor that writes the best image of each iteration

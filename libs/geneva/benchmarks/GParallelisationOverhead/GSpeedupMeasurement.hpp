@@ -141,8 +141,8 @@ inline Line readReferenceLine(const std::string &file_name) {
  * @param sample An individual of the measurement
  * @return A Gauss adaptor for every double group of the genome
  */
-inline std::shared_ptr<OA::GAdaptionConfigBase> ballastAdaption(const Genome::GGenome &sample) {
-    auto cfg = OA::makeAdaptionConfig<OA::GAdaptionConfigBase>(sample);
+inline std::shared_ptr<OA::GAdaptionConfig> ballastAdaption(const Genome::GGenome &sample) {
+    auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         cfg->groupDouble(i).gauss(0.025, OA::automatic, 0., 1., 1.);
     }
@@ -215,7 +215,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     const double n_children = static_cast<double>(ea_alg_master->getDefaultNChildren());
     const double n_evaluations =
         population +
-        (static_cast<double>(ea_alg_master->settings().max_iteration) - 1.) * n_children;
+        (static_cast<double>(ea_alg_master->settings().max_iterations) - 1.) * n_children;
     const double slope = std::get<2>(ab);
     std::cout << "Reference: " << slope << " s of run time per second of delay; a serial run has "
               << n_evaluations << " evaluations" << std::endl;
@@ -233,7 +233,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
 /******************************************************************************/
 /**
  * Measures the (usually parallel) run times through the consumer of the process. The clients of
- * the launcher's --waitForClients are connected before the program's producing function is
+ * the launcher's --wait_for_clients are connected before the program's producing function is
  * called (the launcher's client gate), so the measurement does not wait for them.
  *
  * @param go The optimization wrapper whose consumer is measured

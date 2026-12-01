@@ -33,7 +33,7 @@
 
 using namespace Gem::Geneva::OptimizationAlgorithms;
 
-void configure(GAdaptionConfigBase &cfg) {
+void configure(GAdaptionConfig &cfg) {
 #ifdef GEM_COMPILE_FAIL_CONTROL
     cfg.groupDouble(0).gauss(0.1, 0.8, 1e-3, 2., 1.);
 #else

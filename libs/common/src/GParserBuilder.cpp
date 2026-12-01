@@ -300,13 +300,13 @@ GParsableI &GParsableI::operator<<([[maybe_unused]] nextComment const &nc) {
  *
  * The comment will be split in case of newlines and semicolons.
  *
- * @param comment The comment string to be split (the literal "empty" and an empty string yield no tokens)
+ * @param comment The comment string to be split (an empty string yields no tokens)
  * @return A vector of the individual sub-tokens obtained from @p comment
  */
 std::vector<std::string> GParsableI::splitComment(std::string const &comment) {
     std::vector<std::string> results;
 
-    if(not comment.empty() && comment != "empty") {
+    if(not comment.empty()) {
         // Split according to newlines, then break each line into sub-tokens at semicolons
         std::istringstream buffer(comment);
         std::string line;
@@ -1037,7 +1037,7 @@ bool GParserBuilder::checkUnknownKeys() {
 /**
  * Globally selects whether an unknown configuration-file key is treated as an
  * error (true, the default: a misspelled key would otherwise leave its default in
- * force unnoticed) or merely a warning (false; what a program's --ignore-unknown-keys
+ * force unnoticed) or merely a warning (false; what a program's --ignore_unknown_keys
  * selects). Only takes effect when the check is enabled via setCheckUnknownKeys(true).
  *
  * @param is_error Whether an unknown key should throw (true) instead of warning (false)
@@ -1081,14 +1081,14 @@ void GParserBuilder::resetProcessSettings() {
  *         not read as its type, a missing value); it carries the help text
  */
 bool GParserBuilder::parseCommandLine(int argc, char **argv, bool verbose) {
-    // All options, the hidden ones included: what is parsed, and what --showAll lists
+    // All options, the hidden ones included: what is parsed, and what --show_all lists
     std::string const usage_string = std::string("Usage: ") + argv[0] + " [options]";
     boost::program_options::options_description all(usage_string);
     describeCLOptions_(all, true /* show_all */, true /* with_help */);
     auto const vm = parseAgainst_(argc, argv, all, usage_string, false /* permissive */);
 
     // Emit a help message, if necessary and let the caller of this function know
-    if(vm.contains("showAll")) {
+    if(vm.contains("show_all")) {
         std::cout << all << '\n';
         return GCL_HELP_REQUESTED;
     }
@@ -1157,10 +1157,10 @@ bool GParserBuilder::givenExplicitly(std::string const &option_name) const {
 /**
  * Starts a section of the help text: the command-line options registered after this call are listed
  * under @p caption (those registered before any section directly under the usage line). --help and
- * --showAll head the first section.
+ * --show_all head the first section.
  *
- * @param caption The heading of the section's options under --help and --showAll
- * @param hidden_caption The heading under which --showAll lists the section's hidden options, after
+ * @param caption The heading of the section's options under --help and --show_all
+ * @param hidden_caption The heading under which --show_all lists the section's hidden options, after
  *        the section; if empty, they are listed in the section itself
  */
 void GParserBuilder::beginCLSection(std::string const &caption, std::string const &hidden_caption) {
@@ -1218,8 +1218,8 @@ GCLParsableI &GParserBuilder::addCLProxy_(std::shared_ptr<GCLParsableI> proxy) {
  * of its hidden options if it names a caption for them. A group without options is left out.
  *
  * @param desc The options description to which the options are added
- * @param show_all Whether the hidden options are added too (for the parse and for --showAll)
- * @param with_help Whether --help and --showAll are added, at the head of the first section
+ * @param show_all Whether the hidden options are added too (for the parse and for --show_all)
+ * @param with_help Whether --help and --show_all are added, at the head of the first section
  */
 void GParserBuilder::describeCLOptions_(
     boost::program_options::options_description &desc,
@@ -1239,7 +1239,7 @@ void GParserBuilder::describeCLOptions_(
 
         if(0 == pos and with_help) {
             target.add_options()("help,h", "Emit help message")(
-                "showAll",
+                "show_all",
                 "Show all available options"
             );
         }

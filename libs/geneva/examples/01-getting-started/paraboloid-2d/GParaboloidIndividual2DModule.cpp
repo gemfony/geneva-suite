@@ -29,28 +29,29 @@
 
 /**
  * @file
- * @brief Module "glue" that makes GExternalEvaluatorIndividual a runtime-loadable Geneva individual.
+ * @brief Module "glue" that makes GParaboloidIndividual2D a runtime-loadable Geneva individual.
  *
- * Compiled into the module .so ONLY (never the object library): it holds the fixed extern "C" entry point
- * gem_module_manifest(), whose symbol name must be unique per process. The individual registers itself
- * for archives (GGenomeT), in the module and in any compile-in consumer. The individual launches an external evaluator program named in its
- * config (buildGenome even discovers the genome geometry by querying it) -- a loaded module has full runtime
- * access to do so.
+ * This builds the GParaboloid2D-module artifact (libGParaboloid2D-module.so), the loadable-module packaging
+ * of the same problem the GParaboloid2D-fixed executable compiles in; the generic optimizer
+ * (geneva-optimize) runs it via --individual. This translation unit holds only the fixed extern "C" entry
+ * point gem_module_manifest(); it does NOT re-emit GParaboloidIndividual2D's archive registration (that
+ * lives in GParaboloidIndividual2D.cpp, compiled into both artifacts).
  */
 
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
 #include "common/GModuleManifest.hpp" // GemModuleManifest
 #include "geneva/genome/GIndividualFactory.hpp"
-#include "geneva/genome/GIndividualPlugin.hpp" // Gem::Geneva::individualManifest<>
+#include "geneva/genome/GIndividualModule.hpp" // Gem::Geneva::individualManifest<>
 
-#include "geneva/individuals/GExternalEvaluatorIndividual.hpp"
+#include "GParaboloidIndividual2D.hpp"
 
+//! [modules-manifest-symbol]
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
+//! [modules-manifest-symbol]
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactory<
-            Gem::Geneva::Individuals::GExternalEvaluatorIndividual>,
-        "./config/GExternalEvaluatorIndividual.json",
-        "GExternalEvaluatorIndividual">();
+        Gem::Geneva::Genome::GIndividualFactory<Gem::Geneva::GParaboloidIndividual2D>,
+        "./config/GParaboloidIndividual2D.json",
+        "GParaboloidIndividual2D">();
 }

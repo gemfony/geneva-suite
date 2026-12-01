@@ -31,7 +31,7 @@
  * @file
  * @brief A deliberately broken module: it advertises a contribution kind no program accepts.
  *
- * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[plugin][reject]"). Its stamp and
+ * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[module][reject]"). Its stamp and
  * fingerprint are correct, so both gates pass and the defect is found during the contribution walk. The
  * point of the test is that such a contribution is REFUSED by name, not skipped: a silently dropped
  * contribution leaves the user hunting for a mnemonic that never appears.
