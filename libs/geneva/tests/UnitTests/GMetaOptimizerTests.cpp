@@ -275,9 +275,9 @@ TEST_CASE(
     Individuals::GMetaOptimizerSettings mc;
     mc.mo_target = Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS;
     meta.setMetaSettings(mc);
-    CHECK(meta.getNStoredResults() == 2);
+    CHECK(meta.numberOfCriteria() == 2);
     meta.setMetaSettings(Individuals::GMetaOptimizerSettings{});
-    CHECK(meta.getNStoredResults() == 1);
+    CHECK(meta.numberOfCriteria() == 1);
 
     // A file with a value that does not fit is refused by the factory
     Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-bad-settings");

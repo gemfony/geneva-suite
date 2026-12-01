@@ -522,7 +522,7 @@ void GAllSolutionFileLogger::declareStream_(OA::GOptimizationAlgorithmBase const
         add(std::type_identity<std::int32_t>{}, columnType::INTEGER);
         add(std::type_identity<bool>{}, columnType::BOOLEAN);
     }
-    for(std::size_t i = 0; i < first->getNStoredResults(); ++i) {
+    for(std::size_t i = 0; i < first->numberOfCriteria(); ++i) {
         columns.push_back(
             {.name = "fitness_" + Gem::Common::to_string(i), .type = columnType::FLOATING}
         );
@@ -576,7 +576,7 @@ void GAllSolutionFileLogger::recordPopulation_(OA::GOptimizationAlgorithmBase co
             add(std::type_identity<bool>{});
         }
         const bool processed = ind->is_processed();
-        for(std::size_t i = 0; i < ind->getNStoredResults(); ++i) {
+        for(std::size_t i = 0; i < ind->numberOfCriteria(); ++i) {
             if(not processed) {
                 row.emplace_back(std::numeric_limits<double>::quiet_NaN());
             }

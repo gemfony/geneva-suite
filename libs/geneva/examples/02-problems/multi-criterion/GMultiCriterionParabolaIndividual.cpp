@@ -111,7 +111,7 @@ void GMultiCriterionParabolaIndividual::applyConfig(
 ) {
     //! [problem-multicriterion#1]
     const std::vector<double> minima = Gem::Common::stringToDoubleVec(c.minima);
-    ind.setNStoredResults(minima.size());
+    ind.setNumberOfCriteria(minima.size());
     //! [problem-multicriterion#1]
     // Load the minima once into the module's store; the free evaluator reads them from there. The
     // number of criteria is genome structure (per-instance), so it stays on the individual.

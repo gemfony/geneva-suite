@@ -293,7 +293,7 @@ public:
     void setMetaSettings(const GMetaOptimizerSettings &settings) {
         settings.check();
         meta_settings_ = settings;
-        this->setNStoredResults(meta_settings_.nResults());
+        this->setNumberOfCriteria(meta_settings_.nResults());
     }
 
     /***************************************************************************/
@@ -599,7 +599,7 @@ protected:
      * multi-criterion target (MC_MINSOLVER_BESTFITNESS) it returns {best-fitness, average-solver-calls};
      * otherwise a single-element vector.
      *
-     * @return The raw result vector (size == getNStoredResults())
+     * @return The raw result vector (size == numberOfCriteria())
      */
     /***************************************************************************/
     /** @brief The per-run measurements evaluate() accumulates across the sub-optimizations and then
@@ -699,7 +699,7 @@ protected:
         // set the number of results
         meta_settings_.check();
         Gem::Common::checkThat(
-            this->getNStoredResults() == meta_settings_.nResults(),
+            this->numberOfCriteria() == meta_settings_.nResults(),
             "GMetaOptimizerIndividualT: the target was changed through metaSettings(); ",
             "setMetaSettings() sets the number of results it needs"
         );
@@ -803,7 +803,7 @@ protected:
     /**
      * @brief evaluate() phase: reduce the per-run measurements to the raw result vector, reporting the
      * summary statistics. The secondary (average solver calls) is present only for the multi-criterion
-     * target, matching getNStoredResults() (2 vs 1).
+     * target, matching numberOfCriteria() (2 vs 1).
      *
      * @param measurements The per-run solver-call / iteration / best-evaluation accumulators
      * @return The raw result vector for this meta-individual

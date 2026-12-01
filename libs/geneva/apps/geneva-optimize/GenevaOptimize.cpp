@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
             // A problem with several criteria stores one raw result per criterion; the raw fitness
             // above is the first. (For a Pareto-sorted run the individual is one member of the
             // non-dominated front.)
-            if(const std::size_t n_criteria = best->getNStoredResults(); n_criteria > 1) {
+            if(const std::size_t n_criteria = best->numberOfCriteria(); n_criteria > 1) {
                 for(std::size_t c = 0; c < n_criteria; ++c) {
                     std::cout << "  raw fitness[" << c << "] = " << best->raw_fitness(c) << '\n';
                 }

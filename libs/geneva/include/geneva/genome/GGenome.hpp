@@ -298,8 +298,6 @@ public:
 
     /** @brief The default constructor */
     GGenome();
-    /** @brief Initialization with the number of fitness criteria. */
-    explicit GGenome(std::size_t n_fitness_criteria);
     /** @brief The copy constructor. */
     GGenome(GGenome const &cp);
     /** @brief The destructor */
@@ -946,9 +944,24 @@ public:
      * @brief Registers a (raw) result value of the fitness calculation at a given criterion position.
      */
     void setResult(std::size_t id, double value);
+    /**
+     * @brief Sets the number of fitness criteria: the number of results evaluate() returns (1 by
+     * default). A problem with several criteria calls it in its constructor, or wherever it learns
+     * the number (its configuration); it invalidates the results stored so far.
+     * @param n The number of criteria
+     */
+    void setNumberOfCriteria(std::size_t n) {
+        typed_base::setNStoredResults(n);
+    }
+    /** @brief The number of criteria is a count: a floating-point number does not compile */
+    void setNumberOfCriteria(std::floating_point auto) = delete;
+    /** @brief @return The number of fitness criteria (the results evaluate() returns) */
+    [[nodiscard]] std::size_t numberOfCriteria() const noexcept {
+        return typed_base::getNStoredResults();
+    }
     /** @brief @return true if more than one fitness criterion is present */
     [[nodiscard]] bool hasMultipleFitnessCriteria() const {
-        return this->getNStoredResults() > 1;
+        return this->numberOfCriteria() > 1;
     }
     /**
      * @brief Retrieve the (raw, transformed) fitness tuple at a given evaluation position.
@@ -1462,6 +1475,12 @@ protected:
     virtual std::vector<double> evaluate() = 0;
 
 private:
+    /***************************************************************************/
+    // The result store's own names for the number of results: a problem says criteria
+    // (setNumberOfCriteria(), numberOfCriteria()), so these are not part of GGenome's interface
+    using typed_base::getNStoredResults;
+    using typed_base::setNStoredResults;
+
     /***************************************************************************/
     // GRateableI surface (read the stored results).
 

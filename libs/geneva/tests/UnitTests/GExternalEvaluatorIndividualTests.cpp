@@ -266,7 +266,7 @@ TEST_CASE(
     CHECK(ind->getNExpectedResults() == 2);
 
     REQUIRE_NOTHROW(ind->process());
-    REQUIRE(ind->getNStoredResults() == 2);
+    REQUIRE(ind->numberOfCriteria() == 2);
     CHECK(ind->raw_fitness(0) == 1.5);
     CHECK(ind->raw_fitness(1) == 2.5);
 }

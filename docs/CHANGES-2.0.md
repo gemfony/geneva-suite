@@ -1617,6 +1617,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning `std::shared_ptr<GAdaptionConfig>` |
   | `GGenome::getVarVal<T>(idx)` | `parameterValues<T>()[idx]` (read the vector once for several values) |
   | the `bool` constants `MAXIMIZE`, `MINIMIZE`, `DEFAULTMAXMODE` | `maxMode::MAXIMIZE`, `maxMode::MINIMIZE` (the default) |
+  | `GGenome(n)` / `GGenomeT(n)` (the number of criteria), `GGenome::setNStoredResults(n)` | `setNumberOfCriteria(n)`, one way; a floating-point number does not compile |
+  | `GGenome::getNStoredResults()` | `numberOfCriteria()` (courtier's result store keeps its own names) |
 
 ## 8. Checkpointing
 
