@@ -225,7 +225,7 @@ void runMatrix(double budget_s) {
     // --- Existing algorithms ---
     if(want("ea")) {
         auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        pop->settings().default_population_size = 256;
+        pop->settings().population_size = 256;
         pop->settings().n_parents = 64; // (total, nParents)
         pop->push_back(proto.clone());
         pop->setAdaptionConfig(proto.buildAdaptionConfig());
@@ -246,7 +246,7 @@ void runMatrix(double budget_s) {
     }
     if(want("sa")) {
         auto pop = std::make_shared<OA::GSimulatedAnnealing>();
-        pop->settings().default_population_size = 256;
+        pop->settings().population_size = 256;
         pop->settings().n_parents = 64; // (total, nParents)
         pop->push_back(proto.clone());
         pop->setAdaptionConfig(proto.buildAdaptionConfig());

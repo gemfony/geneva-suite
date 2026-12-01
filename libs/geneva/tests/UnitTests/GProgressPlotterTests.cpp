@@ -157,7 +157,7 @@ void runUnder(
     Gem::Geneva::sortingMode sorting = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL
 ) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->settings().default_population_size = population;
+    p->settings().population_size = population;
     p->settings().n_parents = parents;
     p->settings().max_iterations = 4;
     p->settings().report_interval = 1;
@@ -432,7 +432,7 @@ TEST_CASE(
     CHECK(transformed->getFitnessOnly());
 
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->settings().default_population_size = 8;
+    p->settings().population_size = 8;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;
     p->settings().report_interval = 1;
@@ -458,7 +458,7 @@ TEST_CASE(
 TEST_CASE("Two monitors of one class need different stream names", "[monitor][oa]") {
     RecordDirectory const dir("twice");
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    p->settings().default_population_size = 8;
+    p->settings().population_size = 8;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;
     p->settings().report_interval = 1;

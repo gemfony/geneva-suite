@@ -78,7 +78,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
     /// be mutated nevertheless), in [0, 1]
     double amalgamation_likelihood = DEFAULTAMALGAMATIONLIKELIHOOD;
     /// The size of the population (parents and children); a scheduled growth raises it in a run
-    std::size_t default_population_size = DEFAULTEAPOPULATIONSIZE;
+    std::size_t population_size = DEFAULTEAPOPULATIONSIZE;
     std::size_t n_parents = DEFAULTEANPARENTS; ///< The number of parents
     /// The recombination method
     duplicationScheme recombination_method = duplicationScheme::RANDOMDUPLICATIONSCHEME;
@@ -103,11 +103,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
                 ),
                 settingPair(
                     "population",
-                    setting(
-                        "size",
-                        &S::default_population_size,
-                        "The total size of the population "
-                    ),
+                    setting("size", &S::population_size, "The total size of the population "),
                     setting("n_parents", &S::n_parents, "The number of parents in the population")
                 ),
                 setting(
@@ -412,7 +408,7 @@ private:
     /** @brief Retrieve the number of processible items in the current iteration. */
     std::size_t getNProcessableItems_() const override;
 
-    /** @brief The nominal size of the population: the setting default_population_size
+    /** @brief The nominal size of the population: the setting population_size
      *  @return The nominal size */
     [[nodiscard]] std::size_t defaultPopulationSize_() const override;
 

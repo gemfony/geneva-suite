@@ -1128,7 +1128,7 @@ TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "
         OA::GEvolutionaryAlgorithmSettings s;
         s.sorting_mode = mode;
         s.n_parents = static_cast<std::size_t>(max_parents);
-        s.default_population_size = static_cast<std::size_t>(max_parents + min_children);
+        s.population_size = static_cast<std::size_t>(max_parents + min_children);
         CHECK_NOTHROW(s.check());
     }
 }

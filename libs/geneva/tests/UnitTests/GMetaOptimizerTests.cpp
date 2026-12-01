@@ -328,7 +328,7 @@ TEST_CASE(
 TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.meta-stop-meta-ea]") {
     Gem::Common::installStopHandlers();
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->settings().default_population_size = 4;
+    meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 10;
     meta->settings().report_interval = 0;
@@ -420,7 +420,7 @@ std::unique_ptr<Individuals::GMetaOptimizerProgramIndividualFactory> programFact
 std::shared_ptr<OA::GMetaEvolutionaryAlgorithm>
 programMetaEA(Individuals::GMetaOptimizerProgramIndividualFactory &factory) {
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->settings().default_population_size = 4;
+    meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().report_interval = 0;
     meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
@@ -646,7 +646,7 @@ TEST_CASE(
     Gem::Common::installStopHandlers();
     g_stop_from = 0;
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    meta->settings().default_population_size = 4;
+    meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 10;
     meta->settings().report_interval = 1;
@@ -677,7 +677,7 @@ TEST_CASE(
 ) {
     Gem::Common::installStopHandlers();
     auto algorithm = std::make_shared<GStopsBeforeEvaluating>();
-    algorithm->settings().default_population_size = 4;
+    algorithm->settings().population_size = 4;
     algorithm->settings().n_parents = 2;
     algorithm->settings().max_iterations = 10;
     algorithm->settings().report_interval = 0;

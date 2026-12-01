@@ -661,7 +661,7 @@ std::ostream &operator<<(std::ostream &os, const parSet &p_s);
  * A parameter scan needs no stall iterations: its maximum is DEFAULTMAXPARSCANSTALLIT.
  */
 struct GParameterScanSettings : GOptimizationAlgorithmSettings {
-    std::size_t default_population_size = DEFAULTPOPULATIONSIZE; ///< The size of the population
+    std::size_t population_size = DEFAULTPOPULATIONSIZE; ///< The size of the population
     /// The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
     /// to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters
     std::string parameter_options = "d(0, -10., 10., 100), d(1, -10., 10., 100)";
@@ -677,7 +677,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
         return std::tuple_cat(
             GOptimizationAlgorithmSettings::settings(),
             std::make_tuple(
-                setting("size", &S::default_population_size, "The total size of the population"),
+                setting("size", &S::population_size, "The total size of the population"),
                 setting(
                     "parameter_options",
                     &S::parameter_options,
@@ -887,7 +887,7 @@ private:
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
-    /** @brief The nominal size of the population: the setting default_population_size @return It */
+    /** @brief The nominal size of the population: the setting population_size @return It */
     [[nodiscard]] std::size_t defaultPopulationSize_() const override;
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;

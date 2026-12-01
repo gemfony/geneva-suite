@@ -2663,7 +2663,7 @@ TEST_CASE(
     }
 
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->settings().default_population_size = 40;
+    pop->settings().population_size = 40;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 120;
     Sphere const proto(8);

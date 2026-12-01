@@ -232,12 +232,12 @@ GParameterScan::GParameterScan() {
 
 /******************************************************************************/
 /**
- * @brief The nominal size of the population: the setting default_population_size.
+ * @brief The nominal size of the population: the setting population_size.
  *
  * @return The nominal size of the population
  */
 std::size_t GParameterScan::defaultPopulationSize_() const {
-    return settings_.default_population_size;
+    return settings_.population_size;
 }
 
 /******************************************************************************/

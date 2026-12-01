@@ -131,7 +131,7 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
  */
 void GEvolutionaryAlgorithmSettings::check() const {
     GParChildSettings::check();
-    checkPopulationFits(*this, default_population_size);
+    checkPopulationFits(*this, population_size);
 }
 
 /******************************************************************************/

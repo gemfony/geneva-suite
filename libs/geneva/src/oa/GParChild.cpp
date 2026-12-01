@@ -118,12 +118,12 @@ std::size_t GParChild::getNChildren() const {
 
 /******************************************************************************/
 /**
- * @brief The nominal size of the population: the setting default_population_size
+ * @brief The nominal size of the population: the setting population_size
  *
  * @return The nominal size of the population
  */
 std::size_t GParChild::defaultPopulationSize_() const {
-    return this->settings().default_population_size;
+    return this->settings().population_size;
 }
 
 /******************************************************************************/
@@ -135,7 +135,7 @@ std::size_t GParChild::defaultPopulationSize_() const {
  * @return The expected number of children
  */
 std::size_t GParChild::getDefaultNChildren() const {
-    return this->settings().default_population_size - this->settings().n_parents;
+    return this->settings().population_size - this->settings().n_parents;
 }
 
 /**************************************************************************/
@@ -925,7 +925,7 @@ std::optional<std::uint64_t> GParChild::nextIterationEvaluations_() const {
 /**
  * @brief Increases the population size if requested by the user. This will happen until the population
  * size exceeds a predefined value, the setting max_population_size. The growth changes the setting
- * default_population_size: the population of the run, and of a run resumed from its checkpoint, is the
+ * population_size: the population of the run, and of a run resumed from its checkpoint, is the
  * grown one.
  */
 void GParChild::performScheduledPopulationGrowth() {
@@ -933,7 +933,7 @@ void GParChild::performScheduledPopulationGrowth() {
         // Set a new default population size
         auto &settings = this->settings();
         settings.n_parents = this->getNParents();
-        settings.default_population_size += settings.growth_rate;
+        settings.population_size += settings.growth_rate;
 
         // Add missing items as copies of the last individual in the list
         this->resize_clone(

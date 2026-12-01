@@ -666,7 +666,7 @@ protected:
         double amalgamation_likelihood
     ) {
         //! [meta.populatesubea]
-        ea.settings().default_population_size = pop_size;
+        ea.settings().population_size = pop_size;
         ea.settings().n_parents = n_parents;
         for(std::size_t ind = 0; ind < pop_size; ind++) {
             std::unique_ptr<Genome::GGenome> const gi_ptr = ind_factory_->get();

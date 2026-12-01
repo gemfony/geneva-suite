@@ -1638,6 +1638,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key `maxmode` | `max_mode` (as the member) |
   | member `error_up` of conjugate gradient descent | `error_definition` (as the key) |
   | `max_iteration`, `min_iteration`, `max_stall_iteration`, `report_iteration` (keys and members) | `max_iterations`, `min_iterations`, `max_stall_iterations`, `report_interval` |
+  | member `default_population_size` of the settings of evolutionary algorithms, simulated annealing and the parameter scan | `population_size` (the keys `population/size` and the scan's `size` stay) |
   | the swarm's group `swarm_size` with `n_neighborhoods` and `n_neighborhood_members`; member `default_n_neighborhood_members` | the group `neighborhoods` with `count` and `members`; member `n_neighborhood_members` (spso2011 keeps its number `swarm_size`) |
 
 ## 8. Checkpointing

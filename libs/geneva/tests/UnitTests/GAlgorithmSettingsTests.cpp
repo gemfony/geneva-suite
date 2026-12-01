@@ -82,7 +82,7 @@ std::filesystem::path scratch(const std::string &tag) {
 /** Changes one setting of an algorithm's own struct (the base's are changed by the caller) */
 void changeOwn(OA::GEvolutionaryAlgorithmSettings &s) {
     s.sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
-    s.default_population_size = 17; // a member of GParChild's part
+    s.population_size = 17; // a member of GParChild's part
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GSimulatedAnnealingSettings &s) {
@@ -261,7 +261,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         refused_size(
             OA::GEvolutionaryAlgorithm{},
             [](auto &s) {
-                s.default_population_size = 1;
+                s.population_size = 1;
                 s.n_parents = 5;
                 s.sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
             },
@@ -271,7 +271,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         refused_size(
             OA::GEvolutionaryAlgorithm{},
             [](auto &s) {
-                s.default_population_size = 5;
+                s.population_size = 5;
                 s.n_parents = 5;
                 s.sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
             },
@@ -365,7 +365,7 @@ TEST_CASE(
     OA::GSimulatedAnnealing sa;
     sa.push_back(src.clone());
     sa.setAdaptionConfig(src.getAdaptionConfig());
-    sa.settings().default_population_size = 6;
+    sa.settings().population_size = 6;
     sa.settings().n_parents = 2;
     sa.settings().max_iterations = 2;
     sa.settings().report_interval = 0;

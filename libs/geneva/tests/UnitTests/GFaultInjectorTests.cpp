@@ -358,7 +358,7 @@ TEST_CASE("the EA forbids a substitute for its parents only", "[faultinj][oa]") 
     GFaultInjectorRegistry::set(std::move(injector));
 
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->settings().default_population_size = 8;
+    pop->settings().population_size = 8;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 2; // iterations 0 and 1
     pop->settings().max_stall_iterations = 0;

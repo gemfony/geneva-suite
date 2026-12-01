@@ -422,7 +422,7 @@ int main(int argc, char **argv) {
     }
 
     // Specify some general population settings
-    pop_ptr->settings().default_population_size = populationSize;
+    pop_ptr->settings().population_size = populationSize;
     pop_ptr->settings().n_parents = nParents;
     pop_ptr->settings().max_iterations = maxIterations;
     pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(maxMinutes)};
