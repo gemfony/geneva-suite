@@ -99,7 +99,8 @@ std::filesystem::path individualModule(const std::string &named) {
  * in its entry and is refused as a part of a path. Every entry is checked before the first
  * algorithm is made: a run does not start with a part of its chain.
  */
-std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
+std::vector<GAlgorithmEntry>
+parseAlgorithmList(const std::string &value, const std::string &source) {
     std::vector<std::string> texts(1);
     int depth = 0;
     for(const char c : value) {
@@ -121,8 +122,8 @@ std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value) {
         const auto refuse = [&](const std::string &why) {
             return Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
-                << "-a \"" << value << "\": the entry \"" << Gem::Common::trimWhitespace(text)
-                << "\" " << why << '\n'
+                << source << " \"" << value << "\": the entry \""
+                << Gem::Common::trimWhitespace(text) << "\" " << why << '\n'
             );
         };
         std::smatch match;
@@ -198,6 +199,17 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
       << "Empty (the default) means the individual is compiled into this binary. The --individual"
       << '\n'
       << "command-line option overrides this setting.";
+    gpb.registerFileParameter<std::string>(
+        "algorithms",
+        std::string(),
+        [this](std::string const &chain) { file_algorithms_ = chain; }
+    ) << "The chain of algorithms of a run, written as the value of -a, e.g."
+      << '\n'
+      << "\"ea(./ea1.json),nm,cgd\": a mnemonic per entry, optionally with a settings file in"
+      << '\n'
+      << "parentheses. Empty (the default) names none here. -a on the command line wins over it;"
+      << '\n'
+      << "given, it replaces the algorithms the program sets in code.";
     gpb.registerFileParameter<bool>(
         "record_best_fitness",
         false,
@@ -295,7 +307,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
             "algorithm's standard file); a path with a comma or a parenthesis cannot be given. "
             "-a replaces every algorithm the program set in code (addAlgorithm(), "
             "registerDefaultAlgorithm()), an algorithm object included; a "
-            "log line names what it replaced.\n{} algorithms have been registered:\n{}",
+            "log line names what it replaced. The key algorithms of the configuration file takes a "
+            "chain of the same form; -a wins over it.\n{} algorithms have been registered:\n{}",
             keys.size(),
             listing
         )
@@ -329,8 +342,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
  * deserialization.
  */
 void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
-    // A malformed entry of -a is refused at the start, not when the chain is
-    // made, and before anything of the process is configured
+    // A malformed entry of -a or of the key algorithms is refused at the start, not when the chain
+    // is made, and before anything of the process is configured
     if(role == Gem::Courtier::processRole::SUBMITTER) {
         (void)this->algorithms();
     }
@@ -356,7 +369,18 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
 
 /******************************************************************************/
 std::vector<GAlgorithmEntry> GOptimizationDescription::algorithms() const {
-    return parseAlgorithmList(cl_algorithms_);
+    if(not Gem::Common::trimWhitespace(cl_algorithms_).empty()) {
+        return parseAlgorithmList(cl_algorithms_, "-a");
+    }
+    return parseAlgorithmList(file_algorithms_, "the key algorithms");
+}
+
+std::string GOptimizationDescription::algorithmsSource() const {
+    if(not Gem::Common::trimWhitespace(cl_algorithms_).empty()) {
+        return "-a";
+    }
+    return Gem::Common::trimWhitespace(file_algorithms_).empty() ? std::string()
+                                                                 : "the key algorithms";
 }
 
 const std::string &GOptimizationDescription::checkpointFile() const {

@@ -331,6 +331,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   it in code). A malformed entry, an unknown mnemonic or a missing file ends the program at the
   start with a message that names the entry. `GOptimizationDescription::algorithms()` returns
   `GAlgorithmEntry`s (mnemonic, settings file); `parseAlgorithmList()` reads a value of `-a`.
+- **The chain of a run can be kept in `GOptimizer.json`** under the key `algorithms`, written as the
+  value of `-a` (`"algorithms": {"value": "ea(./ea1.json),nm,cgd"}`), so that an installed program
+  such as `geneva-optimize` is configured by its files alone. Empty (the default) names no chain.
+  The precedence is `-a`, then the key, then the chain set in code, then the default algorithm;
+  the key is checked as `-a` is, and its messages name the key. A chain from the key replaces the
+  one set in code as `-a` does, and the log line names where it came from.
+  `GOptimizationDescription::algorithms()` returns the chain of `-a`, else the key's;
+  `algorithmsSource()` says which.
 - **The command line carries what differs from one start of a program to the next** (a breaking
   change): the role (`--client`), the consumer and its connection options, the client limits,
   `--recordDir`, the modules, the individual, the checkpoint (`--cp_file`), `--update-configs`, the

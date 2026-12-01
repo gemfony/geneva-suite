@@ -76,7 +76,8 @@ GOptimizer::GOptimizer() = default;
 GOptimizer::GOptimizer(const GOptimizationDescription &description)
   : copy_best_individuals_only_(description.copyBestIndividualsOnly())
   , cp_file_(description.checkpointFile())
-  , cl_algorithms_(description.algorithms()) {
+  , cl_algorithms_(description.algorithms())
+  , cl_algorithms_source_(description.algorithmsSource()) {
     if(const auto individual = description.loadedIndividual()) {
         this->claimContentCreator_(individual, individualSource::LOADED);
     }
@@ -379,8 +380,8 @@ void GOptimizer::claimContentCreator_(
  * object (either on the command line or by passing a mnemonic or smart pointer),
  * a default algorithm will be used. Check the @c \#define @c DEFAULTOPTALG for information
  * on the type of algorithm being used. The default algorithm may also be altered
- * by the user. A chain given with -a replaces every algorithm set in code, the default
- * algorithm included (takeCommandLineChain_()).
+ * by the user. A chain given with -a or the key algorithms replaces every algorithm set
+ * in code, the default algorithm included (takeCommandLineChain_()).
  *
  * @param offset An iteration offset at which the first algorithm should start
  *               (e.g. for checkpoint resume); subsequent algorithms in the chain
@@ -388,7 +389,7 @@ void GOptimizer::claimContentCreator_(
  * @return This object (after the optimization has run), as GOptimizerIT requires
  */
 GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
-    // The algorithm chain of -a replaces the one set in code, once
+    // The chain of -a (else of the key algorithms) replaces the one set in code, once
     if(not chain_resolved_) {
         chain_resolved_ = true;
         if(not cl_algorithms_.empty()) {
@@ -977,9 +978,9 @@ std::string GOptimizer::getAlgorithmName_() const {
 
 /******************************************************************************/
 /**
- * @brief Makes the chain of -a the chain of the run.
+ * @brief Makes the chain of -a (or the key algorithms) the chain of the run.
  *
- * -a names the whole chain: an algorithm added in code (by mnemonic or as an object) and the
+ * It names the whole chain: an algorithm added in code (by mnemonic or as an object) and the
  * default algorithm are dropped, and a log line names them.
  */
 void GOptimizer::takeCommandLineChain_() {
@@ -995,7 +996,7 @@ void GOptimizer::takeCommandLineChain_() {
         replaced.push_back("the default algorithm " + default_algorithm_->getAlgorithmMnemonic());
     }
     if(not replaced.empty()) {
-        GEM_LOGGER << "-a names the chain of this run ("
+        GEM_LOGGER << cl_algorithms_source_ << " names the chain of this run ("
                    << (cl_algorithms_ | std::views::transform(as_text) |
                        std::views::join_with(std::string(", ")) | std::ranges::to<std::string>())
                    << "); it replaces the algorithms set in code: "

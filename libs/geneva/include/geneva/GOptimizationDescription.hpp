@@ -65,7 +65,7 @@ class GOptimizer;
 
 /******************************************************************************/
 /**
- * @brief One entry of the option -a: an algorithm by its mnemonic, with the settings file named
+ * @brief One entry of the option -a (or of the key algorithms): an algorithm by its mnemonic, with the settings file named
  * for it in parentheses. GOptimizer adds it as addAlgorithm(mnemonic, settings_file) does, or as
  * addAlgorithm(mnemonic) does when no file is named.
  */
@@ -82,20 +82,22 @@ struct GAlgorithmEntry {
  * entries separated by commas, each a mnemonic, optionally followed by a settings file in
  * parentheses
  * @param value The value of -a; an empty one names no algorithm
+ * @param source Where the value was given, named in a message ("-a" or "the key algorithms")
  * @return The entries, in their order
  * @throws gem_exception naming the entry: one that is not a mnemonic with an optional settings
  * file in parentheses (an empty entry, an unbalanced parenthesis, text after it, empty
  * parentheses, a path that contains a comma or a parenthesis), a mnemonic no available algorithm
  * has, a settings file that does not exist
  */
-[[nodiscard]] std::vector<GAlgorithmEntry> parseAlgorithmList(const std::string &value);
+[[nodiscard]] std::vector<GAlgorithmEntry>
+parseAlgorithmList(const std::string &value, const std::string &source = "-a");
 
 /******************************************************************************/
 /**
  * @brief What Geneva, the producer of optimization work, says about itself to courtier's launcher
  * (Gem::Courtier::GLauncherT<GGenome>), in every process of a program:
  *  - the keys of the configuration file (n_producer_threads, copy_best_individuals_only,
- *    individual_plugin_path, record_best_fitness, gpu_random_numbers) and the option --individual,
+ *    individual_plugin_path, algorithms, record_best_fitness, gpu_random_numbers) and the option --individual,
  *    read before modules are loaded;
  *  - what Geneva takes from a module (an individual, optimization algorithms, GPU marshallers)
  *    and the module of the individual; the consumer modules of GGenome (consumerModules());
@@ -130,18 +132,23 @@ public:
      */
     void addOptions(Gem::Common::GParserBuilder &gpb) override;
     /**
-     * @brief Random numbers and the archive check, by role; on the submitter the check of -a
+     * @brief Random numbers and the archive check, by role; on the submitter the check of the
+     * chain (-a, the key algorithms)
      * @param role The role of the process
      * @throws gem_exception for a malformed entry of -a
      */
     void configure(Gem::Courtier::processRole role) override;
 
     /**
-     * @brief The algorithms named with -a, in their order (parseAlgorithmList())
-     * @return Them; empty if -a is not given
+     * @brief The chain of the run, in its order (parseAlgorithmList()): the one of -a, else the
+     * one of the key algorithms
+     * @return Its entries; empty if neither names one
      * @throws gem_exception for a malformed entry
      */
     [[nodiscard]] std::vector<GAlgorithmEntry> algorithms() const;
+    /** @brief Where the chain of algorithms() was given @return "-a", "the key algorithms", or
+     *  empty if neither names one */
+    [[nodiscard]] std::string algorithmsSource() const;
     /** @brief The checkpoint named with --cp_file @return Its path; "empty" if none is named */
     [[nodiscard]] const std::string &checkpointFile() const;
     /** @brief Whether only the best individuals pass from one algorithm to the next
@@ -166,6 +173,7 @@ private:
     bool gpu_random_numbers_ = false;        ///< The key gpu_random_numbers, --gpu_random_numbers
     std::string cl_individual_;              ///< --individual
     std::string cl_algorithms_;              ///< -a, as given
+    std::string file_algorithms_;            ///< The key algorithms, as given
     std::string cp_file_ = "empty";          ///< --cp_file
     LoadedModule taken_;                     ///< What the modules contributed
 };

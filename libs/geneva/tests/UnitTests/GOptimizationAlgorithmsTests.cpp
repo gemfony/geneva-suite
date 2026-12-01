@@ -4230,8 +4230,16 @@ struct GParsedDescription {
     Gem::Geneva::GOptimizationDescription geneva;
     Gem::Common::GParserBuilder gpb;
 
-    /** @brief Parses @p args (the program's name first) @param args The command line */
-    explicit GParsedDescription(std::vector<std::string> args) {
+    /** @brief Parses @p args (the program's name first) and, if one is named, the configuration
+     *  file @p config_file @param args The command line @param config_file The configuration file */
+    explicit GParsedDescription(
+        std::vector<std::string> args,
+        std::filesystem::path const &config_file = {}
+    ) {
+        if(not config_file.empty()) {
+            geneva.addConfiguration(gpb);
+            gpb.parseConfigFile(config_file);
+        }
         geneva.addEarlyOptions(gpb);
         geneva.addOptions(gpb);
         std::vector<char *> argv;
@@ -4416,6 +4424,76 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
             .geneva.checkpointFile() == "some/checkpoint.json"
     );
     fs::remove(dir / "ea.json");
+}
+
+TEST_CASE(
+    "The key algorithms of the configuration file names the chain below -a",
+    "[oa][goptimizer][config]"
+) {
+    // The chain can be kept in GOptimizer.json; precedence -a > file > code > default algorithm
+    namespace fs = std::filesystem;
+    using Catch::Matchers::ContainsSubstring;
+    const fs::path dir = fs::temp_directory_path() / "geneva-r238-algorithms-key";
+    fs::create_directories(dir);
+    writeShortEASettings(dir / "ea.json", 1);
+    const std::string file_chain = "ea(" + (dir / "ea.json").string() + "),sa";
+    const auto write_config = [&dir](std::string const &chain) {
+        const fs::path config = dir / "GOptimizer.json";
+        std::ofstream(config)
+            << boost::json::serialize(
+                   boost::json::object{{"algorithms", boost::json::object{{"value", chain}}}}
+               )
+            << '\n';
+        return config;
+    };
+
+    SECTION("the file's chain replaces the one set in code") {
+        const GParsedDescription parsed({"unit-test"}, write_config(file_chain));
+        REQUIRE(parsed.geneva.algorithms().size() == 2);
+        Gem::Geneva::GOptimizer go(parsed.geneva);
+        go.push_back(SphereOA().clone());
+        go.addAlgorithm(shortSA());
+        go.registerDefaultAlgorithm("nm");
+        auto const log = std::make_shared<GLogLines>("names the chain of this run");
+        GEM_LOGGER.addLogTarget(log);
+        CHECK_NOTHROW(go.optimize());
+        GEM_LOGGER.resetLogTargets();
+        CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa"});
+        CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iteration == 1);
+        REQUIRE(log->lines().size() == 1);
+        CHECK_THAT(
+            log->lines().front(),
+            ContainsSubstring(
+                "the key algorithms names the chain of this run (ea(" + (dir / "ea.json").string() +
+                "), sa); it replaces the algorithms set in code: sa, "
+                "the default algorithm nm"
+            )
+        );
+    }
+
+    SECTION("-a wins over the file") {
+        const GParsedDescription parsed({"unit-test", "-a", "nm"}, write_config(file_chain));
+        const auto entries = parsed.geneva.algorithms();
+        REQUIRE(entries.size() == 1);
+        CHECK(entries.front().mnemonic == "nm");
+    }
+
+    SECTION("empty names no chain: the one in code runs") {
+        const GParsedDescription parsed({"unit-test"}, write_config(""));
+        CHECK(parsed.geneva.algorithms().empty());
+    }
+
+    SECTION("the same checks and messages as -a, naming the key") {
+        const GParsedDescription parsed({"unit-test"}, write_config("ea,foo"));
+        CHECK_THROWS_WITH(
+            parsed.geneva.algorithms(),
+            ContainsSubstring(
+                "the key algorithms \"ea,foo\": the entry \"foo\" names no available "
+                "algorithm"
+            )
+        );
+    }
+    fs::remove_all(dir);
 }
 
 TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimizer][config]") {

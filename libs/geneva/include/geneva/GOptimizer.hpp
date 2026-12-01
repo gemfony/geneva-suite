@@ -89,10 +89,11 @@ public:
      *  algorithms from the command line, no checkpoint, no loaded individual */
     GOptimizer();
     /**
-     * @brief The driver of a program on the launcher: the algorithms of -a (given, they replace
-     * every algorithm set in code, see optimize()), the checkpoint of --cp_file, the key copy_best_individuals_only, the
-     * individual a module contributed (it claims the one content-creator slot) and, with the key
-     * record_best_fitness, a GFitnessMonitor
+     * @brief The driver of a program on the launcher: the algorithms of -a or the key algorithms
+     * (given, they replace every algorithm set in code, see optimize()), the checkpoint of
+     * --cp_file, the key copy_best_individuals_only, the individual a module contributed (it
+     * claims the one content-creator slot) and, with the key record_best_fitness, a
+     * GFitnessMonitor
      * @param description Geneva's description, after the launcher's parse
      */
     explicit GOptimizer(const GOptimizationDescription &description);
@@ -339,8 +340,8 @@ private:
     std::shared_ptr<OA::GAdaptionConfigBase> problemAdaptionConfig_() const;
 
     /**
-     * @brief Makes the chain of -a the chain of the run: the algorithms set in code (added, the
-     * default algorithm) are dropped with a log line that names them, and
+     * @brief Makes the chain of -a (or the key algorithms) the chain of the run: the algorithms
+     * set in code (added, the default algorithm) are dropped with a log line that names them, and
      * each entry is added as addAlgorithm(mnemonic, settings_file) or addAlgorithm(mnemonic) adds it
      */
     void takeCommandLineChain_();
@@ -384,10 +385,13 @@ private:
     std::vector<std::shared_ptr<OA::GBasePluggableOM>> pluggable_monitors_cnt_;
 
     //---------------------------------------------------------------------------
-    /** @brief Whether the algorithm chain of -a was taken (at the first optimize()) */
+    /** @brief Whether the chain of -a or the key algorithms was taken (at the first optimize()) */
     bool chain_resolved_ = false;
-    /** @brief The -a chain of the description; given, it replaces every algorithm set in code */
+    /** @brief The chain of the description (-a, else the key algorithms); given, it replaces every
+     *  algorithm set in code */
     std::vector<GAlgorithmEntry> cl_algorithms_;
+    /** @brief Where cl_algorithms_ was given ("-a" or "the key algorithms"), for the log line */
+    std::string cl_algorithms_source_;
 };
 
 /******************************************************************************/
