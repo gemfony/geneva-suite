@@ -51,6 +51,7 @@
 #include <string_view>
 #include <thread>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
 #include <catch2/catch_approx.hpp>
@@ -62,6 +63,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GProblemStoreT.hpp"
+#include "geneva/oa/GBaseParChildPersonalityTraits.hpp" // the parent id the cross-over keeps
 
 #include "common/GSerializableFunctionObjectT.hpp"    // the pre-processor of process(evaluation)
 #include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
@@ -1231,4 +1233,149 @@ TEST_CASE(
     CHECK_THROWS_AS(item.process(), Gem::Courtier::g_processing_exception);
     CHECK(item.getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
     CHECK(item.getStoredErrorDescriptions().contains("changed the processing status"));
+}
+
+/******************************************************************************/
+/**
+ * Cross-over in place: a child slot loaded from the best parent takes the tail of each value channel of
+ * the other parent, from one position on, as the cross-over of a clone did. The position lies between
+ * two values; the parents differ in every value, so the result shows the position it was drawn at.
+ */
+namespace Gem::Tests {
+
+/** @brief A genome with a channel of every kind, each with more than one value. */
+class AllChannels : public GGenomeT<AllChannels> {
+public:
+    using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "AllChannels";
+
+    AllChannels() {
+        GGenomeBuilder b;
+        b.addDoubles(6, Genome::Bounds{-10., 10.}).init(1.);
+        b.addFloats(5, Genome::Unbounded{.init_range = {-1.F, 1.F}}).init(0.5F);
+        b.addInt32s(7, Genome::Bounds{0, 20}).init(3);
+        b.addBools(4);
+        this->setGenome(b.build());
+    }
+    AllChannels(const AllChannels &) = default;
+
+    /** @brief Gives every value of every channel its own value, derived from @p seed. */
+    void fill(int seed) {
+        std::vector<double> d(6);
+        std::vector<float> f(5);
+        std::vector<std::int32_t> i(7);
+        std::vector<bool> b(4);
+        for(std::size_t k = 0; k < d.size(); ++k) {
+            d[k] = (0.37 * static_cast<double>(seed)) + (1.3 * static_cast<double>(k)) - 5.;
+        }
+        for(std::size_t k = 0; k < f.size(); ++k) {
+            f[k] = (0.11F * static_cast<float>(seed)) - (2.7F * static_cast<float>(k));
+        }
+        for(std::size_t k = 0; k < i.size(); ++k) {
+            i[k] = static_cast<std::int32_t>((seed + (2 * static_cast<int>(k))) % 21);
+        }
+        for(std::size_t k = 0; k < b.size(); ++k) {
+            b[k] = (seed % 2 == 0);
+        }
+        this->assignValueVector(d);
+        this->assignValueVector(f);
+        this->assignValueVector(i);
+        this->assignValueVector(b);
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
+/**
+ * @brief Checks that @p child holds, in the channel of type T, the values of @p head before one position
+ * in [1, n) and those of @p tail from it on -- the old cross-over's result for that position.
+ * @param exact Whether the values must be equal bit for bit (else up to rounding)
+ */
+template <typename T>
+void checkSplice(const GGenome &child, const GGenome &head, const GGenome &tail, bool exact) {
+    auto const c = child.parameterValues<T>();
+    auto const h = head.parameterValues<T>();
+    auto const t = tail.parameterValues<T>();
+    REQUIRE(c.size() == h.size());
+    REQUIRE(c.size() == t.size());
+    const auto same = [&](T x, T y) {
+        if constexpr(std::is_floating_point_v<T>) {
+            return exact ? x == y : x == Catch::Approx(y).epsilon(1e-6);
+        }
+        else {
+            return x == y;
+        }
+    };
+    std::size_t pos = 1;
+    while(pos < c.size() && same(c[pos], h[pos])) {
+        ++pos;
+    }
+    REQUIRE(pos < c.size()); // a position was drawn: the tail of the other parent is there
+    std::vector<T> expected(h.begin(), h.begin() + static_cast<std::ptrdiff_t>(pos));
+    expected.insert(expected.end(), t.begin() + static_cast<std::ptrdiff_t>(pos), t.end());
+    for(std::size_t k = 0; k < c.size(); ++k) {
+        CHECK(same(c[k], expected[k]));
+    }
+}
+
+} // namespace Gem::Tests
+
+TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[candidate]") {
+    using Gem::Tests::AllChannels;
+    using Gem::Tests::checkSplice;
+    using ParChild = Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits;
+
+    AllChannels best;
+    best.fill(1);
+    auto parent_traits = std::make_shared<ParChild>();
+    parent_traits->setParentId(3);
+    best.setPersonality(parent_traits);
+    best.scratch().setNAdaptions(9);
+    best.process(); // processed: a crossed child must become due for processing again
+    REQUIRE_FALSE(best.is_due_for_processing());
+
+    // The parents of one population share their layout; the other parent here is a copy of the best
+    auto other = best.clone<AllChannels>();
+    other->fill(2);
+    other->resetPersonality();
+
+    for(int round = 0; round < 20; ++round) {     // positions are drawn at random: several rounds
+        auto child = other->clone<AllChannels>(); // a child slot that held something else
+        child->load(best);
+        child->crossOverInPlace(*other);
+
+        // Same layout: the parents' values arrive bit for bit
+        checkSplice<double>(*child, best, *other, true);
+        checkSplice<float>(*child, best, *other, true);
+        checkSplice<std::int32_t>(*child, best, *other, true);
+        checkSplice<bool>(*child, best, *other, true);
+
+        // The scratch and the parent id are those of the best parent; the child is due for processing
+        CHECK(child->is_due_for_processing());
+        CHECK(child->scratch().getNAdaptions() == 9);
+        REQUIRE(child->getPersonalityTraits<ParChild>());
+        CHECK(child->getPersonalityTraits<ParChild>()->getParentId() == 3);
+
+        // The copying form gives the same
+        auto const copy = best.crossOverWith(*other);
+        checkSplice<double>(*copy, best, *other, true);
+        checkSplice<std::int32_t>(*copy, best, *other, true);
+        CHECK(copy->is_due_for_processing());
+    }
+
+    // Parents with layouts of their own (equal, not shared): the other parent's values arrive through
+    // their external values, as before
+    AllChannels foreign;
+    foreign.fill(4);
+    for(int round = 0; round < 20; ++round) {
+        auto child = best.clone<AllChannels>();
+        child->crossOverInPlace(foreign);
+        checkSplice<double>(*child, best, foreign, false);
+        checkSplice<float>(*child, best, foreign, false);
+        checkSplice<std::int32_t>(*child, best, foreign, false);
+        checkSplice<bool>(*child, best, foreign, false);
+    }
 }

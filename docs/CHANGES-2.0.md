@@ -1678,6 +1678,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | member `default_population_size` of the settings of evolutionary algorithms, simulated annealing and the parameter scan | `population_size` (the keys `population/size` and the scan's `size` stay) |
   | the swarm's group `swarm_size` with `n_neighborhoods` and `n_neighborhood_members`; member `default_n_neighborhood_members` | the group `neighborhoods` with `count` and `members`; member `n_neighborhood_members` (spso2011 keeps its number `swarm_size`) |
 
+- **Cross-over happens in place.** `GGenome::crossOverInPlace(other)` (new) lets a genome take the tail
+  of each value channel of `other`; the algorithms fill a child slot from the best parent and cross it
+  there. `crossOverWith(other)` stays and returns a crossed copy, but is no longer virtual: a problem
+  that customized cross-over overrides `crossOverInPlace()`, which serves both.
+
 ## 8. Checkpointing
 
 - **The checkpoint directory is created lazily**, at the first actual checkpoint write;

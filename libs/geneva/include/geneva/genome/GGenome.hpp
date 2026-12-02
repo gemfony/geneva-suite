@@ -381,7 +381,11 @@ public:
     virtual boost::json::object toJSON() const;
 
     /** @brief Perform a cross-over operation between this genome and another (a GGenome). */
-    virtual std::shared_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
+    [[nodiscard]] std::shared_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
+
+    /** @brief Cross-over in place: this genome takes the tail of each value channel of another (the one
+     *  point at which cross-over is customized; crossOverWith() uses it too). */
+    virtual void crossOverInPlace(GGenome const &other);
 
     /** @brief Retrieves parameters relevant for the evaluation from another GGenome. */
     virtual void cannibalize(GGenome &cp_base);

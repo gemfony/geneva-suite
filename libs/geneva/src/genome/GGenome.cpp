@@ -37,6 +37,7 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -259,48 +260,61 @@ std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t 
 
 /******************************************************************************/
 /**
- * @brief Perform a cross-over operation between this genome and another.
+ * @brief Perform a cross-over operation between this genome and another: a copy of this genome takes the
+ * tail of each value channel of the other (see crossOverInPlace()).
  * @param cp_base A constant reference to the other parent (a GGenome)
  * @return A newly created GGenome holding the crossed-over genome, upcast to GGenome
  */
 std::shared_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
-    const auto &cp = cp_base;
-    auto this_cp = this->clone<GGenome>();
-
-    auto this_d = this_cp->channelValues<double>();
-    auto this_f = this_cp->channelValues<float>();
-    auto this_b = this_cp->channelValues<bool>();
-    auto this_i = this_cp->channelValues<std::int32_t>();
-
-    auto const cp_d = cp.channelValues<double>();
-    auto const cp_f = cp.channelValues<float>();
-    auto const cp_b = cp.channelValues<bool>();
-    auto const cp_i = cp.channelValues<std::int32_t>();
-
-    const auto splice = [&](auto &this_vec, const auto &cp_vec) {
-        // A cross-over position lies between two values: a channel with a single value has none
-        if(this_vec.size() > 1 && this_vec.size() == cp_vec.size()) {
-            const auto pos = this_cp->getCrossOverPos(1, this_vec.size());
-            std::copy(
-                cp_vec.begin() + static_cast<std::ptrdiff_t>(pos),
-                cp_vec.end(),
-                this_vec.begin() + static_cast<std::ptrdiff_t>(pos)
-            );
-        }
-    };
-    splice(this_d, cp_d);
-    splice(this_f, cp_f);
-    splice(this_b, cp_b);
-    splice(this_i, cp_i);
-
-    this_cp->assignValueVector(this_d);
-    this_cp->assignValueVector(this_f);
-    this_cp->assignValueVector(this_b);
-    this_cp->assignValueVector(this_i);
-
-    this_cp->mark_as_due_for_processing();
-
+    std::shared_ptr<GGenome> this_cp = this->clone<GGenome>();
+    this_cp->crossOverInPlace(cp_base);
     return this_cp;
+}
+
+/******************************************************************************/
+/**
+ * @brief Cross-over in place: in each value channel, from a position drawn at random, this genome takes
+ * the values of @p other. Its values before that position and everything else it holds (the OA scratch
+ * among it) stay; it is due for processing afterwards. A channel crosses only when both genomes have the
+ * same number of values in it, more than one (a position lies between two values). With the layout
+ * shared, as in a population, the values are copied as stored; with another layout, a value of @p other
+ * arrives as its external value, as an assignment of parameter values writes it.
+ * @param other The other parent, whose tails this genome takes
+ */
+void GGenome::crossOverInPlace(GGenome const &other) {
+    const bool same_layout = (layout_ == other.layout_);
+    const auto splice = [&]<typename T>(std::vector<T> &mine, std::vector<T> const &theirs) {
+        if(mine.size() <= 1 || mine.size() != theirs.size() || &mine == &theirs) {
+            return;
+        }
+        const std::size_t pos = getCrossOverPos(1, mine.size());
+        // Another layout: double, float and int32 values pass through their external value (bools are bytes)
+        if constexpr(CHANNEL_INDEX<T> < 3) {
+            if(not same_layout) {
+                for(std::size_t k = pos; k < mine.size(); ++k) {
+                    const T x = externalValue<T>(other.channelLayout<T>(), theirs[k], k);
+                    if constexpr(std::is_floating_point_v<T>) {
+                        mine[k] = externalToInternalChecked<T>(channelLayout<T>(), x, k);
+                    }
+                    else {
+                        mine[k] = x;
+                    }
+                }
+                return;
+            }
+        }
+        std::copy(
+            theirs.begin() + static_cast<std::ptrdiff_t>(pos),
+            theirs.end(),
+            mine.begin() + static_cast<std::ptrdiff_t>(pos)
+        );
+    };
+    splice(dv_, other.dv_);
+    splice(fv_, other.fv_);
+    splice(bv_, other.bv_);
+    splice(iv_, other.iv_);
+
+    this->mark_as_due_for_processing();
 }
 
 /******************************************************************************/

@@ -372,7 +372,9 @@ void GParChild::recombineOneSerial(
                   ))
                 : (*(*(this->begin() + 1)));
 
-        child->load(best_parent.crossOverWith(combiner));
+        // The child slot becomes the best parent, then takes the other's tails in place
+        child->load(best_parent);
+        child->crossOverInPlace(combiner);
         return;
     }
 
