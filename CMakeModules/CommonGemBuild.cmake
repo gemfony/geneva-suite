@@ -44,9 +44,8 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	# Set some default values for user-settings. Generally, these should be provided
 	# through a custom genevaConfig.gcfg, in conjunction with the build.sh script.
 
-	IF( NOT DEFINED GEM_BUILD_TYPE )
-		SET( GEM_BUILD_TYPE "Release" )
-	ENDIF()
+	# The build type (GEM_BUILD_TYPE, else CMAKE_BUILD_TYPE, else Release) is decided by
+	# VALIDATE_BUILD_TYPE (IdentifySystemParameters.cmake)
 
 	IF( NOT DEFINED GEM_BUILD_TESTS )
 		SET( GEM_BUILD_TESTS TRUE )

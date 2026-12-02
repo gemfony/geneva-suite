@@ -35,6 +35,7 @@
 #include <any>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -683,6 +684,153 @@ TEST_CASE(
         ));
         CHECK(ind.internalFPValues(am) == internal_fp);
         CHECK(fp.size() == ind.countFPParameters(am));
+    }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "GGenome: the bulk reads and writes of a channel give the per-value map bit for bit",
+    "[flat]"
+) {
+    // parameterValues(), copyParameterValuesTo() and assignValueVector() convert a whole channel in one
+    // loop. Their results must be those of the per-value map, bit for bit: computed here value by value
+    // from the layout with the same helpers (affine image, half-open clamp of a bounded value, fold of a
+    // constrained integer), for every channel kind, with inactive values and in every activity mode.
+    GGenomeBuilder b;
+    b.addDoubles(4, Genome::Bounds{-10., 10.});
+    b.addDoubles(3, Genome::Unbounded{.init_range = {-1., 3.}});
+    b.addDoubles(2, Genome::Bounds{5., 7.}).adaptionMode(adaptionMode::NEVER);
+    b.addFloats(4, Genome::Bounds{-5.f, 5.f});
+    b.addFloats(2, Genome::Unbounded{.init_range = {0.f, 2.f}});
+    b.addFloats(2, Genome::Bounds{0.f, 1.f}).adaptionMode(adaptionMode::NEVER);
+    b.addInt32s(3, Genome::Bounds{0, 9});
+    b.addInt32s(2, Genome::Bounds{-4, 4}).adaptionMode(adaptionMode::NEVER);
+    b.addBools(2);
+    b.addBools(1).adaptionMode(adaptionMode::NEVER);
+    Sphere ind;
+    ind.setGenome(b.build());
+    ind.randomInit(activityMode::ALLPARAMETERS);
+    // Integers outside of their bounds (stored unfolded; folded on read), and stored values near the
+    // upper end of the internal interval, where the half-open clamp of the external value can act
+    ind.internalInt32Values()[0] = 23;
+    ind.internalInt32Values()[4] = -11;
+    ind.internalDoubleValues()[1] = std::nextafter(0.5, 0.);
+    ind.internalFloatValues()[1] = std::nextafter(0.5F, 0.F);
+
+    auto const &layout = *ind.getLayout();
+    auto const selected = [](std::uint8_t active, activityMode am) {
+        return am == activityMode::ALLPARAMETERS ||
+               (am == activityMode::ACTIVEONLY) == (active != 0);
+    };
+    auto const external = []<typename T>(ChannelLayout<T> const &ch, T stored, std::size_t k) -> T {
+        if constexpr(std::is_floating_point_v<T>) {
+            const T x = ngInternalToExternal<T>(stored, ngScale<T>(ch, k), ngAnchor<T>(ch, k));
+            return ch.fold[k] ? ngClampHalfOpen<T>(x, ch.lower[k], ch.upper[k]) : x;
+        }
+        else {
+            return ch.fold[k] ? foldConstrainedInt<T>(stored, ch.lower[k], ch.upper[k]) : stored;
+        }
+    };
+    auto const per_value =
+        [&]<typename T>(ChannelLayout<T> const &ch, std::span<T const> stored, activityMode am) {
+            std::vector<T> out;
+            for(std::size_t k = 0; k < stored.size(); ++k) {
+                if(selected(ch.active[k], am)) {
+                    out.push_back(external(ch, stored[k], k));
+                }
+            }
+            return out;
+        };
+    auto const identical = []<typename T>(std::vector<T> const &got, std::vector<T> const &want) {
+        return std::ranges::equal(got, want, [](T a, T b) {
+            if constexpr(std::is_floating_point_v<T>) {
+                return std::memcmp(&a, &b, sizeof(T)) == 0;
+            }
+            else {
+                return a == b;
+            }
+        });
+    };
+    auto const via_copy = [&]<typename T>(activityMode am) {
+        std::vector<T> buffer(ind.countParameters<T>(am));
+        CHECK(ind.copyParameterValuesTo(buffer.data(), am) == buffer.size());
+        return buffer;
+    };
+
+    for(activityMode const am :
+        {activityMode::ALLPARAMETERS, activityMode::ACTIVEONLY, activityMode::INACTIVEONLY}) {
+        INFO("activity mode " << static_cast<int>(am));
+        auto const want_d =
+            per_value(layout.d, std::span<double const>{ind.internalDoubleValues()}, am);
+        auto const want_f =
+            per_value(layout.f, std::span<float const>{ind.internalFloatValues()}, am);
+        auto const want_i =
+            per_value(layout.i, std::span<std::int32_t const>{ind.internalInt32Values()}, am);
+        REQUIRE_FALSE(want_d.empty());
+        REQUIRE_FALSE(want_f.empty());
+        REQUIRE_FALSE(want_i.empty());
+
+        CHECK(identical(ind.parameterValues<double>(am), want_d));
+        CHECK(identical(ind.parameterValues<float>(am), want_f));
+        CHECK(identical(ind.parameterValues<std::int32_t>(am), want_i));
+        CHECK(identical(via_copy.template operator()<double>(am), want_d));
+        CHECK(identical(via_copy.template operator()<float>(am), want_f));
+        CHECK(identical(via_copy.template operator()<std::int32_t>(am), want_i));
+
+        std::vector<bool> want_b;
+        for(std::size_t k = 0; k < layout.b.size(); ++k) {
+            if(selected(layout.b.active[k], am)) {
+                want_b.push_back(ind.internalBoolValues()[k] != 0);
+            }
+        }
+        CHECK(ind.parameterValues<bool>(am) == want_b);
+    }
+
+    // The bulk write: external values back into the selected slots, each mapped as the per-value map
+    // does (externalToInternalChecked: the inverse affine image, clamped into the internal interval for
+    // a bounded value); the slots not selected keep their values
+    auto const internal = []<typename T>(ChannelLayout<T> const &ch, T x, std::size_t k) -> T {
+        const T scale = ngScale<T>(ch, k);
+        const T anchor = ngAnchor<T>(ch, k);
+        if(ch.fold[k]) {
+            return scale <= T(0) ? T(0)
+                                 : ngClampHalfOpen<T>(
+                                       ngExternalToInternal<T>(x, scale, anchor),
+                                       T(-0.5),
+                                       T(0.5)
+                                   );
+        }
+        return ngExternalToInternal<T>(x, scale, anchor);
+    };
+    auto const check_write =
+        [&]<typename T>(ChannelLayout<T> const &ch, auto stored_of, activityMode am) {
+            INFO("write, activity mode " << static_cast<int>(am));
+            // New external values: inside the bounds of a bounded slot, moved from the old value for one without
+            std::vector<T> values = ind.parameterValues<T>(am);
+            for(std::size_t k = 0, pos = 0; k < ch.size(); ++k) {
+                if(selected(ch.active[k], am)) {
+                    values[pos] = ch.fold[k] ? ch.lower[k] + (ch.upper[k] - ch.lower[k]) * T(0.3)
+                                             : values[pos] + T(1.25);
+                    ++pos;
+                }
+            }
+            std::vector<T> const before(stored_of().begin(), stored_of().end());
+            std::vector<T> want = before;
+            std::size_t pos = 0;
+            for(std::size_t k = 0; k < want.size(); ++k) {
+                if(selected(ch.active[k], am)) {
+                    want[k] = internal(ch, values[pos++], k);
+                }
+            }
+            ind.assignValueVector(values, am);
+            CHECK(identical(std::vector<T>(stored_of().begin(), stored_of().end()), want));
+        };
+    for(activityMode const am :
+        {activityMode::ALLPARAMETERS, activityMode::ACTIVEONLY, activityMode::INACTIVEONLY}) {
+        check_write
+            .template operator()<double>(layout.d, [&] { return ind.internalDoubleValues(); }, am);
+        check_write
+            .template operator()<float>(layout.f, [&] { return ind.internalFloatValues(); }, am);
     }
 }
 

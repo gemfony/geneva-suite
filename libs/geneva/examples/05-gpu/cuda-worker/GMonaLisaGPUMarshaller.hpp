@@ -54,12 +54,12 @@ namespace Gem::Geneva::MonaLisa {
  *
  * problemConstants()  packs, as scalars, [W, H, target(W*H*3)] -- the loaded target image; uploaded
  *                     once per launch. NT and the background come from the per-item parameters.
- * parallelWorkPerItem() 256 cooperating threads per individual (pixel-stripe parallelism).
- * sharedMemoryPerBlock() the kernel's cache of the individual's triangles, sized for the triangles
- *                     of the batch.
+ * parallelWorkPerItem() 256 cooperating threads per individual, one pixel of a tile each.
+ * sharedMemoryPerBlock() the kernel's cache of the individual's triangles and the list of the
+ *                     current tile, sized for the triangles of the batch.
  *
  * The GPU consumer is device-only; a CPU run uses the individual's own evaluate() through a CPU
- * consumer (e.g. --consumer stc), which shares the SAME score() math the device kernel replicates.
+ * consumer (e.g. --consumer stc), whose score() takes the same steps as the device kernel.
  *
  * One kernel launch per batch: minimal kernels, full bulk.
  *
@@ -84,21 +84,31 @@ public:
         return {bytes.begin(), bytes.end()};
     }
 
-    /** @brief Use intra-item (pixel-stripe) parallelism: 256 cooperating threads per individual, so a
-     *  small population still fills the GPU. The CUDA backend launches n_items*256 threads and the
-     *  kernel atomic-accumulates each item's fitness. */
+    /** @brief One block of TILE_PARTS (256) threads per individual, one pixel of a tile each, so a
+     *  small population still fills the GPU. */
     [[nodiscard]] int parallelWorkPerItem() const override {
-        return 256;
+        return TILE_PARTS;
     }
 
-    /** @brief The kernel's per-block cache of the individual's triangles (kernels/monalisa_eval_*.cu):
-     *  9 scalars per triangle in the float kernel (the three corners and the circumcircle), 6 in the
-     *  double kernel (the corners). Sized for the triangles in use rather than the most the individual
-     *  allows, more blocks fit on a multiprocessor. A kernel given less than its triangles need falls
-     *  back to the uncached path. */
+    /** @brief The kernel's shared memory (kernels/monalisa_eval_*.cu), for an individual of
+     *  @p dim scalars; see kernelSharedBytes(). The GPU consumer refuses more than a block gets. */
     [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {
-        constexpr std::size_t scalars_per_triangle = std::is_same_v<gimage_fp_t, float> ? 9 : 6;
-        return (dim - 3) / 10 * scalars_per_triangle * sizeof(gimage_fp_t);
+        return kernelSharedBytes<gimage_fp_t>((dim - 3) / 10);
+    }
+
+    /**
+     * @brief The shared memory the kernel of the scalar @p T needs for @p n_triangles triangles:
+     * the eight warp sums (double), the tile's bit mask (one 32-bit word per 32 triangles, padded to
+     * an even number of words), and per triangle 9 scalars in the float kernel (its circumcircle and
+     * corners) or 6 in the double kernel (its corners). Sized for the triangles in use rather than
+     * the most the individual allows, more blocks fit on a multiprocessor.
+     */
+    template <typename T>
+    [[nodiscard]] static constexpr std::size_t kernelSharedBytes(std::size_t n_triangles) {
+        constexpr std::size_t scalars_per_triangle = std::is_same_v<T, float> ? 9 : 6;
+        const std::size_t words = (n_triangles + 31) / 32;
+        return (TILE_PARTS / PART_GROUP) * sizeof(double) + (words + words % 2) * 4 +
+               n_triangles * scalars_per_triangle * sizeof(T);
     }
 };
 

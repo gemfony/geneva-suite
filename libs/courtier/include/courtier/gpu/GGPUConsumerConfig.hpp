@@ -54,11 +54,6 @@ struct GGPUConsumerConfig {
     std::string kernel_entry = "evaluate";   ///< kernel entry-point name
     int device_id = 0;                       ///< which device
     unsigned int block_x = Gem::Courtier::GGPUCONSUMERBLOCKX; ///< launch block size (x)
-    unsigned int block_y = 1;
-    unsigned int block_z = 1;
-    unsigned int grid_x = 0; ///< launch grid (0 == auto)
-    unsigned int grid_y = 0;
-    unsigned int grid_z = 0;
 
     /**
      * @brief The keys of the configuration file, read with Gem::Common::readSettings() (which
@@ -85,32 +80,20 @@ struct GGPUConsumerConfig {
                 "Kernel entry-point name (must be un-mangled, e.g. extern \"C\")"
             ),
             setting("device_id", &GGPUConsumerConfig::device_id, "Which GPU/device to use"),
-            setting("block_x", &GGPUConsumerConfig::block_x, "Launch block size (x)"),
-            setting("block_y", &GGPUConsumerConfig::block_y, "Launch block size (y)"),
-            setting("block_z", &GGPUConsumerConfig::block_z, "Launch block size (z)"),
-            setting("grid_x", &GGPUConsumerConfig::grid_x, "Launch grid size (x; 0 == auto)"),
-            setting("grid_y", &GGPUConsumerConfig::grid_y, "Launch grid size (y; 0 == auto)"),
-            setting("grid_z", &GGPUConsumerConfig::grid_z, "Launch grid size (z; 0 == auto)")
+            setting("block_x", &GGPUConsumerConfig::block_x, "Block size, one thread per item")
         );
     }
 
     /**
      * @brief The kernel spec described by this config.
-     * @return A KernelSpec populated from the kernel path, entry point, device id and launch sizes
+     * @return A KernelSpec populated from the kernel path, entry point, device id and block size
      */
     [[nodiscard]] KernelSpec kernelSpec() const {
         KernelSpec s;
         s.path = kernel_path;
         s.entry = kernel_entry;
         s.device_id = device_id;
-        s.launch = LaunchConfig{
-            .block_x = block_x,
-            .block_y = block_y,
-            .block_z = block_z,
-            .grid_x = grid_x,
-            .grid_y = grid_y,
-            .grid_z = grid_z
-        };
+        s.launch = LaunchConfig{.block_x = block_x};
         return s;
     }
 

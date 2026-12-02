@@ -27,7 +27,9 @@
         "GEvolutionaryAlgorithm.json": {
             "cp_interval": 0,
             "population": { "size": 768 },
-            "n_adaption_threads": 8,
+            // The threads that vary the candidates while the GPU waits: 24 was the fastest on a host
+            // with 32 hardware threads (8: 122.7 ms per iteration, 24: 112.8 ms); it depends on the host
+            "n_adaption_threads": 24,
             "max_stall_iterations": 0,
             "touched_termination": { "terminate_on_file_modification": false },
             "report_interval": 500,

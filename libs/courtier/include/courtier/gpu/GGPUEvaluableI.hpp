@@ -128,13 +128,16 @@ public:
         double evaluation_time
     ) const = 0;
 
-    /** @brief How many GPU threads should cooperate on ONE item (intra-item / pixel-level parallelism).
-     *  The default 1 means one thread per item (good when the batch is large -- thousands of items
-     *  already saturate the GPU). A value > 1 adds parallelism WITHIN each item (e.g. one thread per
-     *  pixel-stripe of an image), which the CUDA backend serves by launching n_items * this threads and
-     *  atomic-accumulating each item's result -- essential when the batch is small but each item
-     *  is heavy. The kernel must be written to match (accumulate, not overwrite); see the Mona-Lisa
-     *  demo. Backends without double atomics clamp this to 1.
+    /** @brief How many GPU threads cooperate on ONE item (intra-item / pixel-level parallelism).
+     *  The default 1 means one thread per item, launched in blocks of the configured size
+     *  (block_x; good when the batch is large -- thousands of items already saturate the GPU). A
+     *  value > 1 adds parallelism WITHIN each item, for a small batch of heavy items: the backend
+     *  launches ONE BLOCK PER ITEM of exactly this many threads (grid = n_items, the configured
+     *  block_x does not apply). The kernel finds its item in blockIdx.x, lets each thread compute
+     *  a part of it, and joins the parts inside the block in a fixed order (no atomics), so an item
+     *  gets the same value at every launch; see the Mona Lisa kernels of the example cuda-worker.
+     *  The consumer refuses, before the launch, more threads than a block of the kernel may hold
+     *  on the device.
      *  @return The number of GPU threads to cooperate on a single item (>= 1) */
     [[nodiscard]] virtual int parallelWorkPerItem() const {
         return 1;
@@ -143,7 +146,8 @@ public:
     /** @brief The dynamic shared memory each block of a launch gets, in bytes: the kernel declares
      *  it as an `extern __shared__` array, sized for the batch's item geometry rather than for the
      *  largest geometry the kernel could serve, so that more blocks fit on a multiprocessor. The
-     *  default 0 is a kernel without dynamic shared memory. A launch gets at most 48 KB per block.
+     *  default 0 is a kernel without dynamic shared memory. A launch gets at most 48 KB per block;
+     *  the consumer refuses more before the launch.
      *  @param dim The number of scalar_type values per item of the batch (itemDimension())
      *  @return The bytes of dynamic shared memory per block */
     [[nodiscard]] virtual std::size_t sharedMemoryPerBlock([[maybe_unused]] std::size_t dim) const {

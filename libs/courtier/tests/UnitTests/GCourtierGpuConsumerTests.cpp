@@ -35,6 +35,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -354,11 +355,12 @@ public:
 using launch_log = std::vector<std::pair<int, std::size_t>>;
 
 /** @brief A backend that logs the launch parameters of each batch; the fitness of an item is its
- *  first parameter. */
+ *  first parameter. A block of its device holds @p max_threads threads (0: it cannot tell). */
 class LaunchLoggingBackend final : public GGPUDeviceBackendI<double> {
 public:
-    explicit LaunchLoggingBackend(std::shared_ptr<launch_log> launches)
-      : launches_(std::move(launches)) { /* nothing */
+    explicit LaunchLoggingBackend(std::shared_ptr<launch_log> launches, int max_threads = 0)
+      : launches_(std::move(launches))
+      , max_threads_(max_threads) { /* nothing */
     }
 
     void initialize(const KernelSpec & /*spec*/) override { /* nothing to compile */
@@ -380,18 +382,28 @@ public:
         }
     }
 
+    [[nodiscard]] int maxThreadsPerBlock() const override {
+        return max_threads_;
+    }
+
     [[nodiscard]] std::string name() const override {
         return "launch-logging";
     }
 
 private:
     std::shared_ptr<launch_log> launches_;
+    int max_threads_;
 };
 
-/** @brief Marshals a GFaultyContainer as three parameters and asks for 32 threads per item and
- *  100 bytes of shared memory per parameter. */
+/** @brief Marshals a GFaultyContainer as three parameters and asks for @p threads threads per item
+ *  (32 by default) and @p bytes_per_parameter bytes of shared memory per parameter (100). */
 class SharedMemoryMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
 public:
+    explicit SharedMemoryMarshaller(int threads = 32, std::size_t bytes_per_parameter = 100)
+      : threads_(threads)
+      , bytes_per_parameter_(bytes_per_parameter) { /* nothing */
+    }
+
     [[nodiscard]] std::size_t itemDimension(const item_ptr & /*item*/) const override {
         return 3;
     }
@@ -411,12 +423,16 @@ public:
     }
 
     [[nodiscard]] int parallelWorkPerItem() const override {
-        return 32;
+        return threads_;
     }
 
     [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {
-        return 100 * dim;
+        return bytes_per_parameter_ * dim;
     }
+
+private:
+    int threads_;
+    std::size_t bytes_per_parameter_;
 };
 
 /** @brief A backend whose device evaluates four items at once; it logs the launch geometry it was
@@ -654,6 +670,47 @@ TEST_CASE(
     }
 }
 
+// The consumer refuses, before the launch, more threads per item than a block of the kernel holds
+// on the device, and more shared memory per block than a launch gets (48 KB); the limits
+// themselves are accepted.
+TEST_CASE(
+    "courtier(gpu): a launch the device cannot run is refused before it starts",
+    "[courtier][gpu]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    const auto run = [](std::shared_ptr<launch_log> const &launches,
+                        int max_threads,
+                        std::shared_ptr<SharedMemoryMarshaller> marshaller) {
+        GGPUConsumerT<GFaultyContainer, double> consumer(
+            std::make_unique<LaunchLoggingBackend>(launches, max_threads),
+            std::move(marshaller)
+        );
+        std::vector<item_ptr> batch = makeBatch(2, 1);
+        consumer.processBatch(
+            std::span<item_ptr>(batch.data(), batch.size()),
+            GSubmissionPolicy::full_success_or_fatal()
+        );
+    };
+    constexpr std::size_t max_shared = 48 * 1024;
+    auto launches = std::make_shared<launch_log>();
+
+    CHECK_THROWS_WITH(
+        run(launches, 16, std::make_shared<SharedMemoryMarshaller>(32)),
+        ContainsSubstring("asks for 32 threads per item") &&
+            ContainsSubstring("a block of this kernel holds at most 16")
+    );
+    CHECK_THROWS_WITH(
+        run(launches, 0, std::make_shared<SharedMemoryMarshaller>(32, max_shared / 3 + 1)),
+        ContainsSubstring("asks for " + std::to_string(3 * (max_shared / 3 + 1)) + " bytes") &&
+            ContainsSubstring("more than the 49152 bytes a launch gets")
+    );
+    CHECK(launches->empty()); // nothing reached the device
+
+    CHECK_NOTHROW(run(launches, 32, std::make_shared<SharedMemoryMarshaller>(32, max_shared / 3)));
+    CHECK_NOTHROW(run(launches, 0, std::make_shared<SharedMemoryMarshaller>(1024)));
+    CHECK(*launches == launch_log{{32, max_shared}, {1024, 300}});
+}
+
 // A batch larger than the items the device evaluates at once takes several waves: the consumer
 // says so once, with the numbers; a batch that fits one wave is not reported.
 TEST_CASE(
@@ -739,4 +796,82 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     CHECK(small >= 1);
     CHECK(backend->itemsPerWave(32, 40000) < small);
     CHECK(backend->itemsPerWave(1, 8) == 32 * small);
+}
+
+// The CUDA backend on a device: with more than one thread per item, each item gets one block of
+// exactly that many threads, whatever block size the configuration sets, and the kernel joins the
+// parts of its item inside the block in a fixed order. Registered only where this host has a CUDA
+// device.
+TEST_CASE(
+    "courtier(gpu): the CUDA backend launches one block per item with several threads per item",
+    "[courtier][gpu][cuda]"
+) {
+    const std::filesystem::path kernel =
+        std::filesystem::current_path() / "GCourtierBlockPerItemKernel.cu";
+    std::ofstream(kernel) << R"(
+extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
+    const unsigned char *pconst, int pconst_size, double *results, int threads_per_item) {
+    extern __shared__ double parts[];
+    const int item = blockIdx.x;
+    const int t = threadIdx.x;
+    if(item >= n_items) {
+        return;
+    }
+    parts[t] = params[item * dim] * (t + 1); // this thread's part of the item
+    __syncthreads();
+    for(int d = blockDim.x / 2; d > 0; d /= 2) { // a fixed tree
+        if(t < d) {
+            parts[t] += parts[t + d];
+        }
+        __syncthreads();
+    }
+    if(t == 0) {
+        results[item] = parts[0];
+    }
+}
+)";
+    auto backend = Gem::Courtier::GPU::makeBackend<double>(Gem::Courtier::GPU::BackendKind::CUDA);
+    KernelSpec spec;
+    spec.path = kernel.string();
+    spec.launch.block_x = 32; // not the threads of an item
+    backend->initialize(spec);
+
+    // A block of the kernel may hold at least the threads below, and at most what a device allows
+    CHECK(backend->maxThreadsPerBlock() >= 256);
+    CHECK(backend->maxThreadsPerBlock() <= 1024);
+
+    constexpr int n_items = 5;
+    constexpr int dim = 2;
+    std::vector<double> params(n_items * dim, 0.);
+    for(int i = 0; i < n_items; ++i) {
+        params[static_cast<std::size_t>(i * dim)] = i + 1.;
+    }
+    for(const int threads : {64, 256}) {
+        INFO(threads << " threads per item");
+        std::vector<double> results(n_items, -1.);
+        backend->evaluate(
+            params.data(),
+            n_items,
+            dim,
+            nullptr,
+            0,
+            results.data(),
+            threads,
+            static_cast<std::size_t>(threads) * sizeof(double)
+        );
+        for(int i = 0; i < n_items; ++i) {
+            CHECK(results[static_cast<std::size_t>(i)] == (i + 1.) * threads * (threads + 1) / 2);
+        }
+    }
+
+    // A wave is counted in the blocks actually launched: one per item, whatever block_x is set
+    auto other = Gem::Courtier::GPU::makeBackend<double>(Gem::Courtier::GPU::BackendKind::CUDA);
+    spec.launch.block_x = 1024;
+    other->initialize(spec);
+    for(const int threads : {64, 256}) {
+        INFO(threads << " threads per item");
+        const auto shared = static_cast<std::size_t>(threads) * sizeof(double);
+        CHECK(backend->itemsPerWave(threads, shared) >= 1);
+        CHECK(backend->itemsPerWave(threads, shared) == other->itemsPerWave(threads, shared));
+    }
 }

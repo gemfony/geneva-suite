@@ -38,6 +38,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   driver library (`libcuda.so.1`) when it is first used, instead of linking it, so a program
   built with CUDA runs everywhere and uses the GPU where there is one; the CUDA toolkit's
   libraries (NVRTC, cudart, cuRAND) remain link dependencies.
+- **A GPU kernel with several threads per item gets one block per item** (behaviour change):
+  the launch uses `parallelWorkPerItem()` threads per block, so the kernel can join an item's
+  parts in a fixed order instead of with atomics; `block_x` of `GGPUConsumer.json` applies to one
+  thread per item only. The keys `block_y`, `block_z`, `grid_x`, `grid_y`, `grid_z`, which no
+  backend used, are removed; a file that still names them is refused.
 - **Random numbers come from the CPU unless the GPU is chosen** (behaviour change): the key
   `gpu_random_numbers` of `GOptimizer.json` or `--gpu_random_numbers` moves the server's to the GPU,
   clients stay on the CPU; in code, `Gem::Hap::setUseGpuRandomNumbers(true)` before the first draw.

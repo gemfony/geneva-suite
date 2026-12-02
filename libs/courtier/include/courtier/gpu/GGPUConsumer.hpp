@@ -247,6 +247,7 @@ private:
         results_.assign(static_cast<std::size_t>(n), scalar_type(0));
         const int threads_per_item = marshaller_->parallelWorkPerItem();
         const std::size_t shared_memory_per_block = marshaller_->sharedMemoryPerBlock(dim_sz);
+        checkLaunch_(threads_per_item, shared_memory_per_block);
         warnIfSeveralWaves_(items.size(), threads_per_item, shared_memory_per_block);
 
         // The batch is evaluated in one launch, so its time is one window that every item of the
@@ -265,6 +266,32 @@ private:
         const double evaluation_time = evaluation.elapsedSeconds();
 
         marshaller_->scatter(items, results_, evaluation_time);
+    }
+
+    /***************************************************************************/
+    /** @brief Refuses, before the launch, a launch geometry the device cannot run: more threads per
+     *  item (one block per item) than a block of the kernel may hold on the device, or more
+     *  dynamic shared memory per block than a launch gets. Runs on the device thread.
+     *
+     *  @param threads_per_item The threads of an item (GGPUEvaluableI::parallelWorkPerItem())
+     *  @param shared_memory_per_block The dynamic shared memory of each block, in bytes */
+    void checkLaunch_(int threads_per_item, std::size_t shared_memory_per_block) const {
+        const int max_threads = backend_->maxThreadsPerBlock();
+        if(max_threads > 0 && threads_per_item > max_threads) {
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "The GPU marshaller asks for " << threads_per_item << " threads per item (one"
+                << " block), but a block of this kernel holds at most " << max_threads << '\n'
+            );
+        }
+        if(shared_memory_per_block > MAX_SHARED_MEMORY_PER_BLOCK) {
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "The GPU marshaller asks for " << shared_memory_per_block << " bytes of shared"
+                << " memory per block, more than the " << MAX_SHARED_MEMORY_PER_BLOCK
+                << " bytes a launch gets" << '\n'
+            );
+        }
     }
 
     /***************************************************************************/
@@ -325,6 +352,9 @@ private:
     }
 
     /***************************************************************************/
+    /// The dynamic shared memory a block of a launch gets at most (without an opt-in to more)
+    static constexpr std::size_t MAX_SHARED_MEMORY_PER_BLOCK = 48 * 1024;
+
     std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>>
         marshaller_;                                           ///< Problem-specific flatten/scatter
     GGPUConsumerConfig cfg_;                                   ///< backend + kernel selection

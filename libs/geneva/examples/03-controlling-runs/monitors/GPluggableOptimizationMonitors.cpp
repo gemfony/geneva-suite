@@ -48,16 +48,16 @@ using namespace Gem::Geneva;
 
 /** The program's own options */
 struct ProgramOptions {
-    bool printValid = false;                      ///< --printValid
+    bool printValid = false;                      ///< --valid_only
     bool useRawFitness = false;                   ///< --use_raw_fitness
     std::optional<std::string> monitorSpec;       ///< --monitor_spec
     bool bestOnly = false;                        ///< --best_only
     bool observeBoundaries = false;               ///< --observe_boundaries
     std::optional<std::string> logAll;            ///< --log_all
-    std::optional<std::string> monitorNAdaptions; ///< --monitorNAdaptions
+    std::optional<std::string> monitorNAdaptions; ///< --monitor_adaptions
     std::optional<std::string> logSigma;          ///< --log_sigma
     std::optional<std::string> monitorTimings;    ///< --monitor_timings
-    bool addOneOnly = false;                      ///< --addOneOnly
+    bool addOneOnly = false;                      ///< --add_one_individual_only
     bool printInitial = false;                    ///< --print_initial
 };
 
@@ -296,7 +296,7 @@ int main(int argc, char **argv) {
             "print_initial",
             options.printInitial,
             false,
-            "[logAll] When set, forces the printout of the initial population prior to the "
+            "[with --log_all] When set, forces the printout of the initial population prior to the "
             "optimization",
             Gem::Common::GCL_IMPLICIT_ALLOWED,
             true

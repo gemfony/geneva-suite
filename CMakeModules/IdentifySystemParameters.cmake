@@ -61,7 +61,7 @@ SET(NONE_DEF_STANDARD_FLAG "")
 # and set the chosen build type in single-config generators. In this last
 # case the build type is set from the value of GEM_BUILD_TYPE if defined,
 # otherwise the value of CMAKE_BUILD_TYPE is used if defined, or the
-# value 'Debug' is used as default otherwise.
+# value 'Release' is used as default otherwise.
 #
 MACRO (
 	VALIDATE_BUILD_TYPE
@@ -127,10 +127,14 @@ MACRO (
 			SET(MSG "Using build type CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}")
 			SET(GEM_BUILD_TYPE "${CMAKE_BUILD_TYPE}")
 		ELSE() # Both variables are unset
-			SET(MSG "Setting the build type to default value Debug")
-			SET(CMAKE_BUILD_TYPE "Debug")
-			SET(GEM_BUILD_TYPE "Debug")
+			SET(MSG "Setting the build type to default value Release")
+			SET(CMAKE_BUILD_TYPE "Release")
+			SET(GEM_BUILD_TYPE "Release")
 		ENDIF()
+		# The cache holds the build type in effect, so that whatever reads the cache (an IDE, cmake -L,
+		# a script) sees the type the tree is built with, not the empty value of a first configure
+		SET(CMAKE_BUILD_TYPE "${CMAKE_BUILD_TYPE}" CACHE
+		    STRING "Choose the build type, options are: Debug Release RelWithDebInfo MinSizeRel Sanitize" FORCE)
 		MESSAGE ("\n${MSG}\n")
 	ENDIF ()
 	#--------------------------------------------------------------------------
