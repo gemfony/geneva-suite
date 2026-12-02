@@ -244,18 +244,6 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	SET ( GENEVA_LIBRARIES ${GEM_LIBNAMES} )
 
 	################################################################################
-	# Add a custom target to run a "make clean" and remove temporaries,
-	# so the configuration process may start fresh.
-
-	IF (NOT TARGET "clean-cmake")
-		ADD_CUSTOM_TARGET(
-				"clean-cmake"
-				COMMAND ${CMAKE_BUILD_TOOL} clean 2>&1 > /dev/null
-				COMMAND ${CMAKE_COMMAND} -DOLD_CMAKE=${OLD_CMAKE} -P ${PROJECT_SOURCE_DIR}/CMakeModules/CleanCmakeTemporaries.cmake
-		)
-	ENDIF ()
-
-	################################################################################
 	# Set the installation locations. Programs for users (libs/geneva/apps) go to
 	# CMAKE_INSTALL_BINDIR, <prefix>/bin by default, in either layout below.
 

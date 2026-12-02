@@ -644,13 +644,6 @@ INCLUDE_DIRECTORIES (
 	${PROJECT_SOURCE_DIR}/libs/geneva/include
 )
 
-# Custom targets for building single libraries only
-ADD_CUSTOM_TARGET( "common"             DEPENDS ${COMMON_LIBNAME}            COMMENT "Building only the Common library." )
-ADD_CUSTOM_TARGET( "dietrich"           DEPENDS ${DIETRICH_LIBNAME}          COMMENT "Building only the Dietrich plotting library." )
-ADD_CUSTOM_TARGET( "hap"                DEPENDS ${HAP_LIBNAME}               COMMENT "Building only the Hap library." )
-ADD_CUSTOM_TARGET( "courtier"           DEPENDS ${COURTIER_LIBNAME}          COMMENT "Building only the Courtier library." )
-ADD_CUSTOM_TARGET( "geneva"             DEPENDS ${GENEVA_LIBNAME}            COMMENT "Building only the Geneva library (now includes the former geneva-individuals sources)." )
-
 # Custom target for building all the libraries but no examples nor tests
 ADD_CUSTOM_TARGET( "core"               DEPENDS ${GEM_LIBNAMES}           COMMENT "Building all the Geneva libraries.")
 
@@ -1268,15 +1261,6 @@ ADD_CUSTOM_TARGET(
 	courtier-all    # lib + tests + examples-stub + docprograms + benchmarks
 	geneva-all      # lib + tests + examples + benchmarks (the largest subtree)
 	COMMENT "Build the entire Gemfony library collection"
-)
-
-################################################################################
-# Custom target for all compilable items in the distribution
-ADD_CUSTOM_TARGET(
-	"install_gemfony-build-all"
-	"${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target install
-	DEPENDS gemfony-build-all
-	COMMENT "Installing gemfony-build-all"
 )
 
 ################################################################################

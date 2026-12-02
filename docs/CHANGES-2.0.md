@@ -69,6 +69,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The build type `Sanitize` is gone** (`BUILDMODE`, `GEM_BUILD_TYPE`): it was a second way to a
   ThreadSanitizer build, which `SANITIZER="thread"` (`GEM_SANITIZER=thread`) with `BUILDMODE="Debug"`
   makes, the way the gate and verification scripts know.
+- **Four build targets and one option are gone**, each a second way to what remains: `clean-cmake`
+  (use `scripts/build.sh <gcfg> --clean`), `install_gemfony-build-all` (`make gemfony-build-all`,
+  then `cmake --install <build>`), the short targets `common`, `dietrich`, `hap`, `courtier` and
+  `geneva` (the library targets `gemfony-common` ... `gemfony-geneva`, or `core` for all), and the
+  option `GENEVA_UPDATE_CONFIGS` with its target `geneva_update_configs` (every program that owns a
+  configuration writes it anew into the build tree at each build).
 
 ## 2. Defining a problem (the individual model)
 
