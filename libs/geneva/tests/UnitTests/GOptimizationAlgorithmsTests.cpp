@@ -4293,6 +4293,175 @@ TEST_CASE("isWorse means strictly worse: a tie is neither better nor worse", "[h
 
 /******************************************************************************/
 
+TEST_CASE(
+    "The four comparisons of two values under a maxMode: strict and equal and NaN",
+    "[helpers]"
+) {
+    using Gem::Geneva::maxMode;
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    double const inf = std::numeric_limits<double>::infinity();
+
+    CHECK(Gem::Geneva::isStrictlyBetter(1., 2., maxMode::MINIMIZE));
+    CHECK(Gem::Geneva::isStrictlyWorse(1., 2., maxMode::MAXIMIZE));
+    CHECK(Gem::Geneva::isBetterOrEqual(2., 1., maxMode::MAXIMIZE));
+    CHECK_FALSE(Gem::Geneva::isBetterOrEqual(2., 1., maxMode::MINIMIZE));
+    CHECK(Gem::Geneva::isWorseOrEqual(2., 1., maxMode::MINIMIZE));
+    CHECK_FALSE(Gem::Geneva::isWorseOrEqual(2., 1., maxMode::MAXIMIZE));
+
+    std::vector<double> const values{nan, -inf, -1., 0., 0., 1., inf, nan};
+    for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        // a tie is neither strictly better nor strictly worse, but both "or equal"
+        CHECK_FALSE(Gem::Geneva::isStrictlyBetter(1., 1., m));
+        CHECK_FALSE(Gem::Geneva::isStrictlyWorse(1., 1., m));
+        CHECK(Gem::Geneva::isBetterOrEqual(1., 1., m));
+        CHECK(Gem::Geneva::isWorseOrEqual(1., 1., m));
+        // NaN is worse than every number and equal to NaN
+        CHECK(Gem::Geneva::isStrictlyBetter(-inf, nan, m));
+        CHECK(Gem::Geneva::isStrictlyWorse(nan, inf, m));
+        CHECK_FALSE(Gem::Geneva::isStrictlyBetter(nan, nan, m));
+        CHECK(Gem::Geneva::isBetterOrEqual(nan, nan, m));
+        CHECK(Gem::Geneva::isWorseOrEqual(nan, nan, m));
+
+        for(double const x : values) {
+            for(double const y : values) {
+                INFO("x = " << x << ", y = " << y);
+                bool const better = Gem::Geneva::isStrictlyBetter(x, y, m);
+                bool const worse = Gem::Geneva::isStrictlyBetter(y, x, m);
+                CHECK(Gem::Geneva::isBetterOrEqual(x, y, m) == not worse);
+                CHECK(Gem::Geneva::isWorseOrEqual(x, y, m) == not better);
+                CHECK(Gem::Geneva::isStrictlyWorse(x, y, m) == worse);
+            }
+        }
+    }
+}
+
+namespace {
+/** @brief A processed SphereOA under the given direction whose main raw fitness is f */
+std::unique_ptr<SphereOA> sphereWithFitness(double f, Gem::Geneva::maxMode m) {
+    auto ind = std::make_unique<SphereOA>();
+    ind->settings().max_mode = m;
+    ind->process();
+    ind->setResult(0, f);
+    return ind;
+}
+} // namespace
+
+TEST_CASE(
+    "The four comparisons of two individuals follow their main fitness and maxMode",
+    "[helpers]"
+) {
+    using Gem::Geneva::maxMode;
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+
+    for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        auto const one = sphereWithFitness(1., m);
+        auto const two = sphereWithFitness(2., m);
+        auto const other_one = sphereWithFitness(1., m);
+        auto const nan_a = sphereWithFitness(nan, m);
+        auto const nan_b = sphereWithFitness(nan, m);
+        bool const max = maxMode::MAXIMIZE == m;
+
+        CHECK(Gem::Geneva::isStrictlyBetter(*one, *two) == not max);
+        CHECK(Gem::Geneva::isStrictlyWorse(*one, *two) == max);
+        CHECK(Gem::Geneva::isBetterOrEqual(*two, *one) == max);
+        CHECK(Gem::Geneva::isWorseOrEqual(*two, *one) == not max);
+
+        CHECK_FALSE(Gem::Geneva::isStrictlyBetter(*one, *other_one)); // a tie
+        CHECK_FALSE(Gem::Geneva::isStrictlyWorse(*one, *other_one));
+        CHECK(Gem::Geneva::isBetterOrEqual(*one, *other_one));
+        CHECK(Gem::Geneva::isWorseOrEqual(*one, *other_one));
+
+        CHECK(Gem::Geneva::isStrictlyBetter(*two, *nan_a)); // NaN is worse than every number
+        CHECK(Gem::Geneva::isStrictlyWorse(*nan_a, *one));
+        CHECK_FALSE(Gem::Geneva::isBetterOrEqual(*nan_a, *one));
+        CHECK_FALSE(Gem::Geneva::isStrictlyBetter(*nan_a, *nan_b)); // and equal to NaN
+        CHECK(Gem::Geneva::isBetterOrEqual(*nan_a, *nan_b));
+        CHECK(Gem::Geneva::isWorseOrEqual(*nan_a, *nan_b));
+    }
+
+    // Two individuals of different directions have no common order.
+    auto const minimizing = sphereWithFitness(1., maxMode::MINIMIZE);
+    auto const maximizing = sphereWithFitness(1., maxMode::MAXIMIZE);
+    CHECK_THROWS_AS(
+        Gem::Geneva::isStrictlyBetter(*minimizing, *maximizing),
+        Gem::Common::gem_exception
+    );
+}
+
+TEST_CASE(
+    "GBestFirst sorts individuals best first with NaN last as a strict weak order",
+    "[helpers]"
+) {
+    using Gem::Geneva::GBestFirst;
+    using Gem::Geneva::maxMode;
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    double const inf = std::numeric_limits<double>::infinity();
+    std::vector<double> const fitness{3., nan, 1., -inf, 2., nan, 1., inf, 3., 1.};
+
+    for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        std::vector<std::unique_ptr<SphereOA>> population;
+        std::vector<SphereOA const *> offered; // the order in which the individuals were offered
+        for(double const f : fitness) {
+            population.push_back(sphereWithFitness(f, m));
+            offered.push_back(population.back().get());
+        }
+
+        // The strict weak order on every triple: irreflexive, asymmetric, transitive, and
+        // incomparability (a tie) transitive as well.
+        GBestFirst const before;
+        for(auto const &a : population) {
+            CHECK_FALSE(before(a, a));
+            for(auto const &b : population) {
+                CHECK_FALSE((before(a, b) && before(b, a)));
+                for(auto const &c : population) {
+                    if(before(a, b) && before(b, c)) {
+                        CHECK(before(a, c));
+                    }
+                    if(not before(a, b) && not before(b, a) && not before(b, c) &&
+                       not before(c, b)) {
+                        CHECK((not before(a, c) && not before(c, a)));
+                    }
+                }
+            }
+        }
+
+        // A stable sort puts the best first, NaN last, and keeps tied individuals in their order.
+        std::ranges::stable_sort(population, GBestFirst{});
+        std::vector<double> const best_first =
+            maxMode::MINIMIZE == m ? std::vector<double>{-inf, 1., 1., 1., 2., 3., 3., inf}
+                                   : std::vector<double>{inf, 3., 3., 2., 1., 1., 1., -inf};
+        for(std::size_t i = 0; i < best_first.size(); ++i) {
+            CHECK(population[i]->raw_fitness(0) == best_first[i]);
+        }
+        CHECK(std::isnan(population[8]->raw_fitness(0)));
+        CHECK(std::isnan(population[9]->raw_fitness(0)));
+        auto const offered_at = [&](std::size_t i) {
+            return std::ranges::find(offered, population[i].get()) - offered.begin();
+        };
+        auto const first_one = maxMode::MINIMIZE == m ? std::size_t{1} : std::size_t{4};
+        CHECK(offered_at(first_one) == 2); // the three individuals of fitness 1 in offer order
+        CHECK(offered_at(first_one + 1) == 6);
+        CHECK(offered_at(first_one + 2) == 9);
+        CHECK(offered_at(8) == 1); // the two NaN in offer order
+        CHECK(offered_at(9) == 5);
+
+        // An unstable sort and min_element agree on the order; handles of every kind are accepted.
+        std::vector<std::shared_ptr<SphereOA>> shared;
+        std::vector<SphereOA const *> raw;
+        for(double const f : fitness) {
+            shared.push_back(sphereWithFitness(f, m));
+            raw.push_back(shared.back().get());
+        }
+        std::ranges::sort(shared, GBestFirst{});
+        CHECK(shared.front()->raw_fitness(0) == best_first.front());
+        CHECK(std::isnan(shared.back()->raw_fitness(0)));
+        CHECK((*std::ranges::min_element(raw, GBestFirst{}))->raw_fitness(0) == best_first.front());
+        CHECK(GBestFirst{}(*raw.front(), *shared.back())); // two individuals by reference
+    }
+}
+
+/******************************************************************************/
+
 namespace {
 /** @brief A Gauss configuration for SphereOA whose start sigma tells where it came from */
 std::shared_ptr<OA::GAdaptionConfig> sphereConfigWithSigma(double sigma) {
@@ -5321,7 +5490,8 @@ TEST_CASE("a parameter scan over a grid keeps a limit on evaluations", "[oa]") {
 TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]") {
     // The count is run state and travels in the checkpoint; the limit is the resuming job's. Job 1
     // runs 2 iterations (22 + 20 evaluations); job 2 resumes it with the limit 123 and goes on to
-    // 122, as one run with that limit would. A third job with the same limit finds no room left.
+    // 122, as one run with that limit would. A third job with the same limit finds no room left:
+    // its halt criteria end it before its first iteration, as they ended job 2.
     namespace fs = std::filesystem;
     auto const job1 = evaluationLimitedEA(0, 2);
     const fs::path cp_dir = fs::temp_directory_path() / "geneva-evaluations-resume-test";
@@ -5365,10 +5535,9 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     fs::remove_all(cp_dir);
     CHECK(job3->getNEvaluations() == 122);
     job3->settings().cp_interval = 0;
-    CHECK_THROWS_WITH(
-        job3->optimize(job3->getIteration() + 1),
-        Catch::Matchers::ContainsSubstring("leaves no room")
-    );
+    REQUIRE_NOTHROW(job3->optimize(job3->getIteration() + 1));
+    CHECK(job3->getNEvaluations() == 122);
+    CHECK(job3->getIteration() == 6);
 }
 
 /******************************************************************************/
@@ -5631,4 +5800,237 @@ TEST_CASE("an EA that evaluates inline starts on an evaluated individual", "[oa]
     REQUIRE_NOTHROW(ea->optimize());
     CHECK(repeat_probe_repeats == 0);
     CHECK(ea->getNEvaluations() == repeat_probe_evaluations);
+}
+
+/******************************************************************************/
+// A seed is an individual handed to the first algorithm. One that is due is evaluated in the first
+// iteration; one that is evaluated keeps its result and is not evaluated again, which needs the result
+// process() gives it.
+
+namespace {
+
+/** @brief An EA of six individuals and two parents, one iteration, on @p seed */
+std::shared_ptr<OA::GEvolutionaryAlgorithm> oneIterationOn(RepeatProbe const &seed) {
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 6;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 1;
+    ea->settings().max_stall_iterations = 0;
+    ea->settings().report_interval = 0;
+    ea->push_back(seed.clone());
+    repeat_probe_evaluations = 0;
+    repeat_probe_repeats = 0;
+    return ea;
+}
+
+} // namespace
+
+TEST_CASE("a seed with a result set by hand is evaluated", "[oa][due][seed]") {
+    // setResult() stores a raw result and leaves the seed due: the value is not trusted
+    RepeatProbe seed;
+    seed.setResult(0, -1.);
+    REQUIRE(seed.is_due_for_processing());
+    auto ea = oneIterationOn(seed);
+    ea->optimize();
+    CHECK(repeat_probe_evaluations == 6); // the seed and the five individuals made from it
+    for(auto const &ind : *ea) {
+        REQUIRE(ind->is_processed());
+        CHECK(ind->raw_fitness(0) >= 0.); // the sphere; -1 would be the value set by hand
+    }
+    CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) >= 0.);
+}
+
+TEST_CASE("a seed marked processed with raw results only is refused", "[oa][due][seed]") {
+    // markAsProcessedWith() takes results as they are; a raw result that has not been through the
+    // evaluation policy would enter the run with a fitness no evaluation gave (here the minimum)
+    RepeatProbe seed;
+    seed.markAsProcessedWith({Genome::individual_processing_result(-1.)});
+    REQUIRE(seed.is_processed());
+    auto ea = oneIterationOn(seed);
+    CHECK_THROWS_WITH(
+        ea->optimize(),
+        Catch::Matchers::ContainsSubstring("position 0 is marked as processed") &&
+            Catch::Matchers::ContainsSubstring("has not been through the evaluation policy")
+    );
+    CHECK(repeat_probe_evaluations == 0);
+}
+
+TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][due][seed]") {
+    SECTION("evaluated with process()") {
+        RepeatProbe seed;
+        seed.process();
+        auto ea = oneIterationOn(seed);
+        ea->optimize();
+        CHECK(repeat_probe_evaluations == 5); // only the individuals made from the seed
+        CHECK(repeat_probe_repeats == 0);
+        CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) <= N_DIM * 9.);
+    }
+    SECTION("its known raw result handed over with process(results)") {
+        // A known solution whose value the user has: process(results) applies the evaluation
+        // policy as an evaluation does, and the run keeps the value
+        RepeatProbe seed;
+        seed.process({Genome::individual_processing_result(0.5)});
+        auto ea = oneIterationOn(seed);
+        ea->optimize();
+        CHECK(repeat_probe_evaluations == 5);
+        CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) <= 0.5);
+    }
+}
+
+/******************************************************************************/
+// A run that ends between two algorithms of a chain -- after the first one wrote its final
+// checkpoint, before the second one starts -- is resumed from that checkpoint
+
+namespace {
+
+/** @brief An individual as the chain compares it: its parameters and its raw fitness */
+using chain_member = std::tuple<std::vector<double>, double>;
+
+/** @brief What the end of the EA of a chain shows, recorded by GChainEndMonitor */
+struct GChainEnd {
+    std::vector<chain_member> population; ///< The EA's population, sorted
+    std::vector<chain_member> bests;      ///< The EA's best individuals (what the next one gets)
+    std::uint64_t evaluations = 0;        ///< The evaluations of the job up to the EA's end
+    std::uint32_t iteration = 0;          ///< The iteration the EA ended at
+};
+
+GChainEnd chain_end; ///< Written by GChainEndMonitor
+
+/** @brief @param individuals Individuals @return Their parameters and raw fitness, sorted */
+template <typename range_type>
+std::vector<chain_member> chainMembers(range_type const &individuals) {
+    std::vector<chain_member> members;
+    for(auto const &ind : individuals) {
+        members.emplace_back(ind->template parameterValues<double>(), ind->raw_fitness(0));
+    }
+    std::ranges::sort(members);
+    return members;
+}
+
+/** A pluggable monitor that records the end of the EA of a chain in chain_end */
+class GChainEndMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GChainEndMonitor, OA::GBasePluggableOM> {
+    friend struct Gem::Weft::access;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GChainEndMonitor";
+
+private:
+    void informationFunction_(
+        Gem::Geneva::infoMode im,
+        OA::GOptimizationAlgorithmBase const *const goa
+    ) override {
+        if(im != Gem::Geneva::infoMode::INFOEND or goa->getAlgorithmMnemonic() != "ea") {
+            return;
+        }
+        chain_end.population = chainMembers(*goa);
+        chain_end.bests = chainMembers(goa->getBestGlobalIndividuals<Genome::GGenome>());
+        chain_end.evaluations = repeat_probe_evaluations;
+        chain_end.iteration = goa->getIteration();
+    }
+};
+
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GChainEndMonitor) // NOLINT
+
+TEST_CASE(
+    "a chain resumed from the final checkpoint of its first algorithm goes on with the second",
+    "[oa][goptimizer][resume]"
+) {
+    namespace fs = std::filesystem;
+    const fs::path base = fs::temp_directory_path() / "geneva-chain-final-checkpoint-test";
+    fs::remove_all(base);
+
+    // One job of GOptimizer: the chain (EA, then Nelder-Mead, or Nelder-Mead alone), a seed or the
+    // checkpoint to resume
+    const auto run_job = [&](bool with_ea, std::string const &cp_file, auto &&check) {
+        std::vector<std::string> args{"unit-test", "--consumer", "stc"};
+        if(not cp_file.empty()) {
+            args.insert(args.end(), {"--cp_file", cp_file});
+        }
+        std::vector<char *> argv;
+        for(auto &arg : args) {
+            argv.push_back(arg.data());
+        }
+        argv.push_back(nullptr);
+        Gem::Geneva::GOptimizationDescription geneva;
+        Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
+            static_cast<int>(argv.size() - 1),
+            argv.data(),
+            base / "GOptimizer.json"
+        );
+        return launcher.run(geneva, {.produce = [&] {
+                                Gem::Geneva::GOptimizer go(geneva);
+                                if(cp_file.empty()) {
+                                    go.push_back(RepeatProbe().clone());
+                                }
+                                go.registerMonitor(std::make_shared<GChainEndMonitor>());
+                                if(with_ea) {
+                                    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+                                    ea->settings().population_size = 6;
+                                    ea->settings().n_parents = 2;
+                                    ea->settings().max_iterations = 3;
+                                    ea->settings().max_stall_iterations = 0;
+                                    // The monitor is called at the end of a run that reports
+                                    ea->settings().report_interval = 1000;
+                                    ea->settings().cp_interval = 1;
+                                    ea->settings().cp_directory = base.string();
+                                    ea->settings().cp_base_name = "chain.cp";
+                                    go.addAlgorithm(ea);
+                                }
+                                auto nm = std::make_shared<OA::GNelderMead>();
+                                nm->settings().n_simplices = 1;
+                                nm->settings().max_iterations = 2;
+                                nm->settings().max_stall_iterations = 0;
+                                nm->settings().report_interval = 0;
+                                go.addAlgorithm(nm);
+                                repeat_probe_evaluations = 0;
+                                check(go);
+                                return 0;
+                            }});
+    };
+    const auto runs = [](Gem::Geneva::GOptimizer &go) { REQUIRE_NOTHROW(go.optimize()); };
+
+    // The run without a crash: the EA runs iterations 0 to 2 and writes its final checkpoint
+    chain_end = {};
+    REQUIRE(run_job(true, "", runs) == 0);
+    GChainEnd const uninterrupted = chain_end;
+    REQUIRE(uninterrupted.iteration == 3);
+    REQUIRE(uninterrupted.evaluations > 0);
+    fs::path final_checkpoint;
+    for(const auto &entry : fs::directory_iterator(base)) {
+        if(entry.path().filename().string().starts_with("checkpoint-ea-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    REQUIRE(not final_checkpoint.empty());
+
+    // The crash after the final checkpoint: the same chain resumed from it. The EA had met its
+    // halt criterion, so it runs no further iteration and evaluates nothing, and Nelder-Mead gets
+    // what it would have got. Guards against the resumed EA running one more iteration first.
+    chain_end = {};
+    REQUIRE(run_job(true, final_checkpoint.string(), runs) == 0);
+    CHECK(chain_end.evaluations == 0);
+    CHECK(chain_end.iteration == uninterrupted.iteration);
+    CHECK(chain_end.population == uninterrupted.population);
+    CHECK(chain_end.bests == uninterrupted.bests);
+
+    // Nelder-Mead alone cannot resume from the EA's checkpoint: a checkpoint is resumed by the
+    // algorithm that wrote it, which stands first in the chain
+    REQUIRE(run_job(false, final_checkpoint.string(), [](Gem::Geneva::GOptimizer &go) {
+                CHECK_THROWS_WITH(
+                    go.optimize(),
+                    Catch::Matchers::ContainsSubstring("does not") &&
+                        Catch::Matchers::ContainsSubstring("fit requirements of first algorithm nm")
+                );
+            }) == 0);
+
+    fs::remove_all(base);
 }

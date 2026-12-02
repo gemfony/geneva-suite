@@ -1,0 +1,573 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+/**
+ * @file
+ * An evolutionary algorithm over a networked consumer (the server's shell GPeerConsumerT on the
+ * in-process transport of courtier's tests) whose returns are lost: a return the reclaim lease
+ * repairs, one given up and replaced by a substitute, one given up for a parent (the run ends), one
+ * that arrives after its iteration, and an individual taken out of processing. After each, every
+ * checkpoint holds evaluated individuals only, and a run resumed from it evaluates none of them
+ * again.
+ *
+ * The client is a real GPeerClientT that evaluates one item at a time, so its returns arrive in the
+ * order the items were handed out: within the first iteration the n-th return is the one of slot n.
+ * Which return is lost is decided by its number (LossScript), never by a time.
+ */
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <functional>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <random>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include <boost/asio/any_io_executor.hpp>
+
+#include "GInProcessPeer.hpp"
+#include "courtier/GCommandContainerT.hpp"
+#include "courtier/GConsumerRegistry.hpp"
+#include "courtier/consumers/GNetworkedTimeoutConfig.hpp"
+#include "courtier/consumers/GPeerConsumerT.hpp"
+#include "courtier/transport/GPeerClientT.hpp"
+#include "courtier/transport/GPeerI.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+
+namespace fs = std::filesystem;
+namespace Genome = Gem::Geneva::Genome;
+namespace OA = Gem::Geneva::OptimizationAlgorithms;
+using Gem::Courtier::GFrameKind;
+using Gem::Courtier::Consumers::GPeerHandlers;
+using Gem::Courtier::Consumers::GPeerI;
+using Gem::Courtier::Tests::GInProcessConnector;
+using Gem::Courtier::Tests::GInProcessListener;
+using Gem::Courtier::Tests::GInProcessRoute;
+using namespace std::chrono_literals;
+
+namespace {
+
+constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr std::size_t POPULATION = 6;
+constexpr std::size_t PARENTS = 2;
+
+/******************************************************************************/
+/// The parameter values of every evaluation of a LostReturnSphere in this process
+std::mutex evaluated_mutex;
+std::vector<std::vector<double>>
+    evaluated; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
+/** A sphere over three doubles that records the values of every evaluation */
+class LostReturnSphere final : public Genome::GGenomeT<LostReturnSphere> {
+public:
+    using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "LostReturnSphere";
+
+    LostReturnSphere() {
+        Genome::GGenomeBuilder b;
+        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(2.);
+        this->setGenome(b.build());
+    }
+    LostReturnSphere(LostReturnSphere const &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        auto values = this->parameterValues<double>();
+        double sum = 0.;
+        for(double const x : values) {
+            sum += x * x;
+        }
+        const std::scoped_lock lock(evaluated_mutex);
+        evaluated.push_back(std::move(values));
+        return {sum};
+    }
+};
+
+/******************************************************************************/
+/** @brief What happens to a return that arrives at the server */
+enum class fate {
+    deliver, ///< it reaches the session
+    lose,    ///< it is lost
+    hold ///< it is kept back and reaches the session before a later one (LossScript::releaseBefore)
+};
+
+/**
+ * Decides, by its number, what happens to each return (RESULT frame) that arrives at the server's
+ * ends: the n-th return of the run is lost or kept back if the script says so. All ends of the
+ * server share one script; the tests have one client, so the numbers are those of its returns.
+ */
+class LossScript {
+public:
+    /** @brief The n-th return (from 0) is lost @param n Its number */
+    void lose(std::size_t n) {
+        const std::scoped_lock lock(mutex_);
+        lost_.push_back(n);
+    }
+    /** @brief The n-th return is kept back and reaches the server before the return numbered
+     *  @p before @param n Its number @param before The number of the return it precedes */
+    void hold(std::size_t n, std::size_t before) {
+        const std::scoped_lock lock(mutex_);
+        held_ = n;
+        release_before_ = before;
+    }
+
+    /**
+     * @brief Called for every return that arrives, in order.
+     * @param message The return
+     * @param deliver Hands a message to the session
+     */
+    template <typename deliver_type>
+    void arrived(std::string &&message, deliver_type &deliver) {
+        std::optional<std::string> released;
+        fate what = fate::deliver;
+        {
+            const std::scoped_lock lock(mutex_);
+            const std::size_t n = n_returns_++;
+            if(std::ranges::find(lost_, n) != lost_.end()) {
+                what = fate::lose;
+                ++n_lost_;
+            }
+            else if(held_ && *held_ == n) {
+                what = fate::hold;
+                kept_ = std::move(message);
+            }
+            if(kept_ && release_before_ && n == *release_before_) {
+                released = std::move(kept_);
+                kept_.reset();
+                ++n_released_;
+            }
+        }
+        if(released) {
+            deliver(std::move(*released));
+        }
+        if(what == fate::deliver) {
+            deliver(std::move(message));
+        }
+    }
+
+    /** @brief @return How many returns were lost */
+    [[nodiscard]] std::size_t nLost() const {
+        const std::scoped_lock lock(mutex_);
+        return n_lost_;
+    }
+    /** @brief @return How many returns that were kept back reached the server */
+    [[nodiscard]] std::size_t nReleased() const {
+        const std::scoped_lock lock(mutex_);
+        return n_released_;
+    }
+
+private:
+    mutable std::mutex mutex_;
+    std::vector<std::size_t> lost_;             ///< The numbers of the returns that are lost
+    std::optional<std::size_t> held_;           ///< The number of the return kept back
+    std::optional<std::size_t> release_before_; ///< It reaches the server before this one
+    std::optional<std::string> kept_;           ///< The return kept back, until it is released
+    std::size_t n_returns_ = 0;                 ///< The returns that arrived so far
+    std::size_t n_lost_ = 0;                    ///< The returns that were lost
+    std::size_t n_released_ = 0;                ///< The returns kept back that were released
+};
+
+/******************************************************************************/
+/** @brief @param bytes An encoded frame @return Its kind (read from its head) */
+GFrameKind kindOf(const std::string &bytes) {
+    Gem::Courtier::GCommandContainerT<Genome::GGenome> frame{GFrameKind::NONE};
+    std::ignore = Gem::Courtier::frameHeadFromString(std::string_view{bytes}, frame, BIN);
+    return frame.kind();
+}
+
+/**
+ * A server's end that hands every return to the LossScript before the session sees it; anything
+ * else passes unchanged. It is owned by the handlers it installs on the end it wraps and refers to
+ * that end weakly, as a role does (GPeerI.hpp, rule 4).
+ */
+class LossyPeer final
+  : public GPeerI
+  , public std::enable_shared_from_this<LossyPeer> {
+public:
+    /** @brief @param inner The end it wraps @param script What happens to the returns */
+    LossyPeer(const std::shared_ptr<GPeerI> &inner, std::shared_ptr<LossScript> script)
+      : inner_(inner)
+      , executor_(inner->executor())
+      , script_(std::move(script)) { /* nothing */
+    }
+
+    /** @brief Installs the handlers on the wrapped end, the returns through the script */
+    void start(GPeerHandlers handlers) override {
+        auto inner = inner_.lock();
+        if(not inner) {
+            return;
+        }
+        inner->start(
+            GPeerHandlers{
+                .onOpen = std::move(handlers.onOpen),
+                .onMessage =
+                    [self = this->shared_from_this(),
+                     on_message = std::move(handlers.onMessage)](std::string &&message) mutable {
+                        if(kindOf(message) == GFrameKind::RESULT) {
+                            self->script_->arrived(std::move(message), on_message);
+                        }
+                        else {
+                            on_message(std::move(message));
+                        }
+                    },
+                .onClosed = std::move(handlers.onClosed),
+            }
+        );
+    }
+    /** @brief Forwards @param message The message */
+    void send(Gem::Courtier::Consumers::GMessage message) override {
+        if(auto inner = inner_.lock()) {
+            inner->send(std::move(message));
+        }
+    }
+    /** @brief Forwards @param how See GPeerI */
+    void close(Gem::Courtier::Consumers::GPeerClose how) override {
+        if(auto inner = inner_.lock()) {
+            inner->close(how);
+        }
+    }
+    /** @brief Forwards */
+    void abort() override {
+        if(auto inner = inner_.lock()) {
+            inner->abort();
+        }
+    }
+    /** @brief @return The wrapped end's executor, kept from the start: GPeerI::executor() always
+     *  answers */
+    [[nodiscard]] boost::asio::any_io_executor executor() override {
+        return executor_;
+    }
+
+private:
+    std::weak_ptr<GPeerI> inner_;           ///< The wrapped end
+    boost::asio::any_io_executor executor_; ///< The wrapped end's executor, kept
+    std::shared_ptr<LossScript> script_;    ///< What happens to the returns
+};
+
+/** @brief A listener that wraps every server end in a LossyPeer; otherwise the in-process one */
+class LossyListener final : public Gem::Courtier::Consumers::GListenerI {
+public:
+    /** @brief @param listener The in-process listener @param script What happens to the returns */
+    LossyListener(std::shared_ptr<GInProcessListener> listener, std::shared_ptr<LossScript> script)
+      : listener_(std::move(listener))
+      , script_(std::move(script)) { /* nothing */
+    }
+    /** @brief Wraps the ends @param executor See GListenerI @param on_peer See GListenerI */
+    void start(boost::asio::any_io_executor executor, on_peer_type on_peer) override {
+        listener_->start(
+            std::move(executor),
+            [script = script_, on_peer = std::move(on_peer)](
+                const std::shared_ptr<GPeerI> &peer,
+                Gem::Courtier::GWirePeerId id
+            ) mutable { on_peer(std::make_shared<LossyPeer>(peer, script), id); }
+        );
+    }
+    /** @brief Forwards */
+    void stop() override {
+        listener_->stop();
+    }
+    /** @brief Forwards */
+    void endWork() override {
+        listener_->endWork();
+    }
+    /** @brief Forwards @return The in-process listener's grace */
+    [[nodiscard]] std::chrono::milliseconds stopGrace() const override {
+        return listener_->stopGrace();
+    }
+    /** @brief Forwards @return The listener's interval */
+    [[nodiscard]] std::chrono::milliseconds keepAlive() const override {
+        return listener_->keepAlive();
+    }
+    /** @brief Forwards */
+    void announceEndWithoutStart() override {
+        listener_->announceEndWithoutStart();
+    }
+
+private:
+    std::shared_ptr<GInProcessListener> listener_; ///< The in-process listener
+    std::shared_ptr<LossScript> script_;           ///< What happens to the returns
+};
+
+/******************************************************************************/
+/**
+ * The server's shell on a lossy in-process listener, registered as the process's consumer, and one
+ * client in a thread of its own that evaluates one item at a time. The destructor stops the server
+ * (the client hears that the run has ended and returns) and takes the consumer out of the registry.
+ */
+class LossyNetwork {
+public:
+    /** @brief @param script What happens to the returns @param limits The user's time limits */
+    LossyNetwork(
+        std::shared_ptr<LossScript> script,
+        Gem::Courtier::GNetworkedTimeoutConfig const &limits
+    )
+      : listener_(std::make_shared<GInProcessListener>(GInProcessListener::Options{}))
+      , shell_(
+            std::make_shared<Gem::Courtier::GPeerConsumerT<Genome::GGenome>>(
+                "LossyShell",
+                std::make_unique<LossyListener>(listener_, std::move(script)),
+                2,
+                BIN
+            )
+        ) {
+        shell_->applyTimeoutConfig(limits);
+        shell_->startServer();
+        Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(shell_);
+        client_ = std::make_shared<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>>(
+            std::make_unique<GInProcessConnector>(std::make_shared<GInProcessRoute>(listener_)),
+            Gem::Courtier::Consumers::GPeerClientOptions{.name = "LossyClient", .mode = BIN}
+        );
+        client_thread_ = std::jthread([client = client_] { client->run(); });
+    }
+
+    /** @brief Stops the server, joins the client, and empties the registry */
+    ~LossyNetwork() {
+        shell_->stopServer();
+        client_thread_ = std::jthread{}; // joins
+        Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
+    }
+    LossyNetwork(LossyNetwork const &) = delete;
+    LossyNetwork(LossyNetwork &&) = delete;
+    LossyNetwork &operator=(LossyNetwork const &) = delete;
+    LossyNetwork &operator=(LossyNetwork &&) = delete;
+
+    /** @brief @return The figure @p name of the shell's end-of-run figures @param name Its name */
+    [[nodiscard]] std::uint64_t figure(std::string_view name) const {
+        for(auto const &[key, value] : shell_->endOfRunFigures()) {
+            if(key == name) {
+                return value;
+            }
+        }
+        FAIL("the shell has no figure " << name);
+        return 0;
+    }
+
+private:
+    std::shared_ptr<GInProcessListener> listener_;
+    std::shared_ptr<Gem::Courtier::GPeerConsumerT<Genome::GGenome>> shell_;
+    std::shared_ptr<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>> client_;
+    std::jthread client_thread_;
+};
+
+/******************************************************************************/
+/** @brief A directory of its own for the checkpoints of one case @param name The case */
+fs::path checkpointDirectory(std::string const &name) {
+    return fs::temp_directory_path() /
+           ("geneva-lost-return-" + name + "-" + std::to_string(std::random_device{}()));
+}
+
+/**
+ * @brief An EA of POPULATION individuals and PARENTS parents on a LostReturnSphere, with a
+ * checkpoint after every iteration, kept.
+ * @param iterations How many iterations it runs
+ * @param cp_dir Where its checkpoints go
+ * @return The EA
+ */
+std::shared_ptr<OA::GEvolutionaryAlgorithm>
+checkpointingEA(std::uint32_t iterations, fs::path const &cp_dir) {
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = POPULATION;
+    ea->settings().n_parents = PARENTS;
+    ea->settings().max_iterations = iterations;
+    ea->settings().max_stall_iterations = 0;
+    ea->settings().report_interval = 0;
+    ea->settings().cp_interval = 1;
+    ea->settings().cp_overwrite = false;
+    ea->settings().cp_directory = cp_dir.string();
+    ea->settings().cp_base_name = "lost.cp";
+    ea->push_back(LostReturnSphere().clone());
+    return ea;
+}
+
+/** @brief @param cp_dir A checkpoint directory @param iteration An iteration @return The checkpoint
+ *  of that iteration */
+fs::path checkpointOf(fs::path const &cp_dir, std::uint32_t iteration) {
+    std::string const prefix = "checkpoint-ea-" + std::to_string(iteration) + "-";
+    for(auto const &entry : fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().starts_with(prefix)) {
+            return entry.path();
+        }
+    }
+    FAIL("no checkpoint of iteration " << iteration << " in " << cp_dir);
+    return {};
+}
+
+/**
+ * @brief Checks a checkpoint: every individual in it is evaluated, and a run resumed from it for
+ * one iteration (on the local consumer) evaluates none of them again: only the children it makes.
+ * @param cp The checkpoint
+ */
+void checkCheckpoint(fs::path const &cp) {
+    INFO("checkpoint " << cp.filename());
+    OA::GEvolutionaryAlgorithm resumed;
+    resumed.loadCheckpoint(cp);
+    REQUIRE(resumed.size() >= POPULATION);
+    std::vector<std::vector<double>> held;
+    for(auto const &ind : resumed) {
+        CHECK(ind->is_processed());
+        held.push_back(ind->parameterValues<double>());
+    }
+
+    resumed.settings().cp_interval = 0;
+    resumed.settings().report_interval = 0;
+    resumed.settings().max_iterations = resumed.getIteration() + 2; // one iteration
+    {
+        const std::scoped_lock lock(evaluated_mutex);
+        evaluated.clear();
+    }
+    resumed.optimize(resumed.getIteration() + 1);
+    const std::scoped_lock lock(evaluated_mutex);
+    CHECK(evaluated.size() <= POPULATION - PARENTS);
+    for(auto const &values : evaluated) {
+        CHECK(std::ranges::find(held, values) == held.end());
+    }
+}
+
+/// The checkpoint directory of the case that ends the process (see the atexit handler below)
+fs::path ending_case_directory; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
+/** @brief Says how many checkpoints the case that ends the process has written */
+void reportCheckpointsAtExit() {
+    std::size_t n = 0;
+    if(fs::exists(ending_case_directory)) {
+        for([[maybe_unused]] auto const &entry : fs::directory_iterator(ending_case_directory)) {
+            ++n;
+        }
+        fs::remove_all(ending_case_directory);
+    }
+    std::cout << "checkpoints written before the end: " << n << std::endl;
+}
+
+} // anonymous namespace
+
+/******************************************************************************/
+
+TEST_CASE("an EA whose lost return the reclaim lease repairs", "[oa][lostreturn]") {
+    // The return of slot 3 (a child) of the first iteration is lost; the reclaim lease hands the
+    // item out again and its second return arrives
+    auto script = std::make_shared<LossScript>();
+    script->lose(3);
+    fs::path const cp_dir = checkpointDirectory("lease");
+    {
+        LossyNetwork const network(script, {.reclaim_lease = 300ms});
+        checkpointingEA(2, cp_dir)->optimize();
+        CHECK(script->nLost() == 1);
+        CHECK(network.figure("requeued") >= 1);
+    }
+    checkCheckpoint(checkpointOf(cp_dir, 0));
+    checkCheckpoint(checkpointOf(cp_dir, 1));
+    fs::remove_all(cp_dir);
+}
+
+TEST_CASE("an EA whose child's return is given up takes a substitute", "[oa][lostreturn]") {
+    // The return of slot 3 (a child) of the first iteration is lost; the give-up window ends the
+    // batch, and the EA's tolerant policy (no resubmission) fills the slot with a substitute
+    auto script = std::make_shared<LossScript>();
+    script->lose(3);
+    fs::path const cp_dir = checkpointDirectory("substitute");
+    {
+        LossyNetwork const network(script, {.give_up_window = 300ms});
+        checkpointingEA(2, cp_dir)->optimize();
+        CHECK(script->nLost() == 1);
+    }
+    checkCheckpoint(checkpointOf(cp_dir, 0));
+    checkCheckpoint(checkpointOf(cp_dir, 1));
+    fs::remove_all(cp_dir);
+}
+
+TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostreturn]") {
+    // The return of slot 3 (a child) of the first iteration is kept back: the give-up window ends
+    // the batch with a substitute. It arrives before the first return of the second iteration
+    // (number POPULATION: the first iteration has POPULATION returns, the kept one among them),
+    // the consumer parks it, and the EA takes it at the end of that iteration.
+    auto script = std::make_shared<LossScript>();
+    script->hold(3, POPULATION);
+    fs::path const cp_dir = checkpointDirectory("late");
+    {
+        LossyNetwork const network(script, {.give_up_window = 300ms});
+        checkpointingEA(3, cp_dir)->optimize();
+        CHECK(script->nReleased() == 1);
+        CHECK(network.figure("late_returns_dropped") == 0); // parked and taken, not dropped
+    }
+    checkCheckpoint(checkpointOf(cp_dir, 0));
+    checkCheckpoint(checkpointOf(cp_dir, 1));
+    checkCheckpoint(checkpointOf(cp_dir, 2));
+    fs::remove_all(cp_dir);
+}
+
+TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostreturn]") {
+    // A seed marked ignorable is neither due nor processed: the consumer refuses the batch before
+    // anything is sent, and the run ends before its first checkpoint
+    auto script = std::make_shared<LossScript>();
+    fs::path const cp_dir = checkpointDirectory("ignorable");
+    {
+        LossyNetwork const network(script, {});
+        auto ea = checkpointingEA(2, cp_dir);
+        ea->at(0)->mark_as_ignorable();
+        CHECK_THROWS_WITH(
+            ea->optimize(),
+            Catch::Matchers::ContainsSubstring("neither due for processing nor processed")
+        );
+    }
+    CHECK(not fs::exists(cp_dir));
+    fs::remove_all(cp_dir);
+}
+
+/******************************************************************************/
+// The process ends in this case; it runs in an entry of its own (see the CMakeLists), whose output
+// decides
+TEST_CASE(
+    "an EA whose parent's return is given up ends before any checkpoint",
+    "[.lost-return-parent]"
+) {
+    // The return of slot 0 (a parent, which may not be substituted) of the first iteration is
+    // lost and given up: the run ends, and no checkpoint has been written
+    auto script = std::make_shared<LossScript>();
+    script->lose(0);
+    ending_case_directory = checkpointDirectory("parent");
+    std::atexit(reportCheckpointsAtExit);
+    LossyNetwork const network(script, {.give_up_window = 300ms});
+    checkpointingEA(2, ending_case_directory)->optimize();
+    FAIL("the run went on after the return of a parent was given up");
+}

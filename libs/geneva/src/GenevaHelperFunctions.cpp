@@ -78,65 +78,16 @@ double minOnly_transformed_fitness(
 
 /******************************************************************************/
 /**
- * @brief Checks whether the first individual is better than the second.
- *
- * The comparison is done with the first (main) fitness criterion via minOnly_transformed_fitness().
- * Both items are checked to share the same maxMode.
- *
- * @param x_ptr The work item tested for being the better one
- * @param y_ptr The work item it is compared against
- * @return true if x_ptr is better than y_ptr, false otherwise
- */
-bool isBetter(
-    const std::shared_ptr<Genome::GGenome> &x_ptr,
-    const std::shared_ptr<Genome::GGenome> &y_ptr
-) {
-    Gem::Common::checkThat(
-        x_ptr->settings().max_mode == y_ptr->settings().max_mode,
-        "Got different maxMode-settings: ",
-        x_ptr->settings().max_mode,
-        " / ",
-        y_ptr->settings().max_mode
-    );
-
-    // We assume that both items have the same maxMode and simply compare the "minOnly-Fitness"
-    return Gem::Common::isBetter(
-        minOnly_transformed_fitness(*x_ptr),
-        minOnly_transformed_fitness(*y_ptr),
-        Gem::Common::sortOrder::LOWERISBETTER
-    );
-}
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first individual is worse than the second.
- *
- * Strictly worse, i.e. isBetter() with the arguments swapped; the comparison uses the first (main)
- * fitness criterion, and both items are checked to share the same maxMode.
- *
- * @param x_ptr The work item tested for being the worse one
- * @param y_ptr The work item it is compared against
- * @return true if x_ptr is strictly worse than y_ptr, false otherwise (also for equal fitness)
- */
-bool isWorse(
-    const std::shared_ptr<Genome::GGenome> &x_ptr,
-    const std::shared_ptr<Genome::GGenome> &y_ptr
-) {
-    return isBetter(y_ptr, x_ptr);
-}
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first value is better than the second for a given optimization direction.
+ * @brief Checks whether the first value is strictly better than the second for an optimization direction.
  *
  * @param x The value tested for being the better one
  * @param y The value it is compared against
  * @param m The optimization direction (MAXIMIZE: larger is better; MINIMIZE: smaller is better)
- * @return true if x is better than y under the given maxMode, false otherwise (NaN is worse than
- *         every number; see Gem::Common::isBetter())
+ * @return true if x is strictly better than y under m (NaN is worse than every number and equal to
+ *         another NaN; see Gem::Common::isStrictlyBetter())
  */
-bool isBetter(const double x, const double y, const maxMode m) {
-    return Gem::Common::isBetter(
+bool isStrictlyBetter(const double x, const double y, const maxMode m) {
+    return Gem::Common::isStrictlyBetter(
         x,
         y,
         maxMode::MAXIMIZE == m ? Gem::Common::sortOrder::HIGHERISBETTER
@@ -144,20 +95,149 @@ bool isBetter(const double x, const double y, const maxMode m) {
     );
 }
 
+/**
+ * @brief Checks whether the first value is strictly worse than the second for an optimization direction.
+ * @param x The value tested for being the worse one
+ * @param y The value it is compared against
+ * @param m The optimization direction
+ * @return isStrictlyBetter(y, x, m)
+ */
+bool isStrictlyWorse(const double x, const double y, const maxMode m) {
+    return isStrictlyBetter(y, x, m);
+}
+
+/**
+ * @brief Checks whether the first value is better than or equal to the second for a direction.
+ * @param x The value tested for being at least as good
+ * @param y The value it is compared against
+ * @param m The optimization direction
+ * @return not isStrictlyBetter(y, x, m)
+ */
+bool isBetterOrEqual(const double x, const double y, const maxMode m) {
+    return not isStrictlyBetter(y, x, m);
+}
+
+/**
+ * @brief Checks whether the first value is worse than or equal to the second for a direction.
+ * @param x The value tested for being at most as good
+ * @param y The value it is compared against
+ * @param m The optimization direction
+ * @return not isStrictlyBetter(x, y, m)
+ */
+bool isWorseOrEqual(const double x, const double y, const maxMode m) {
+    return not isStrictlyBetter(x, y, m);
+}
+
 /******************************************************************************/
 /**
- * @brief Checks whether the first value is worse than the second for a given optimization direction.
+ * @brief Checks whether the first individual is strictly better than the second.
  *
- * Strictly worse, i.e. isBetter() with the arguments swapped.
+ * The comparison uses the first (main) fitness criterion via minOnly_transformed_fitness(), so a
+ * larger fitness is better under MAXIMIZE. Both items are checked to share the same maxMode.
+ *
+ * @param x The individual tested for being the better one
+ * @param y The individual it is compared against
+ * @return true if x is strictly better than y (NaN is worse than every number and equal to NaN)
+ */
+bool isStrictlyBetter(const Genome::GGenome &x, const Genome::GGenome &y) {
+    Gem::Common::checkThat(
+        x.settings().max_mode == y.settings().max_mode,
+        "Got different maxMode-settings: ",
+        x.settings().max_mode,
+        " / ",
+        y.settings().max_mode
+    );
+    return Gem::Common::isStrictlyBetter(
+        minOnly_transformed_fitness(x),
+        minOnly_transformed_fitness(y),
+        Gem::Common::sortOrder::LOWERISBETTER
+    );
+}
+
+/**
+ * @brief Checks whether the first individual is strictly worse than the second.
+ * @param x The individual tested for being the worse one
+ * @param y The individual it is compared against
+ * @return isStrictlyBetter(y, x)
+ */
+bool isStrictlyWorse(const Genome::GGenome &x, const Genome::GGenome &y) {
+    return isStrictlyBetter(y, x);
+}
+
+/**
+ * @brief Checks whether the first individual is better than or equal to the second.
+ * @param x The individual tested for being at least as good
+ * @param y The individual it is compared against
+ * @return not isStrictlyBetter(y, x)
+ */
+bool isBetterOrEqual(const Genome::GGenome &x, const Genome::GGenome &y) {
+    return not isStrictlyBetter(y, x);
+}
+
+/**
+ * @brief Checks whether the first individual is worse than or equal to the second.
+ * @param x The individual tested for being at most as good
+ * @param y The individual it is compared against
+ * @return not isStrictlyBetter(x, y)
+ */
+bool isWorseOrEqual(const Genome::GGenome &x, const Genome::GGenome &y) {
+    return not isStrictlyBetter(x, y);
+}
+
+/******************************************************************************/
+/**
+ * @brief Checks whether the first individual is strictly better than the second (main fitness).
+ *
+ * @param x_ptr The work item tested for being the better one
+ * @param y_ptr The work item it is compared against
+ * @return isStrictlyBetter(*x_ptr, *y_ptr)
+ */
+bool isBetter(
+    const std::shared_ptr<Genome::GGenome> &x_ptr,
+    const std::shared_ptr<Genome::GGenome> &y_ptr
+) {
+    return isStrictlyBetter(*x_ptr, *y_ptr);
+}
+
+/******************************************************************************/
+/**
+ * @brief Checks whether the first individual is strictly worse than the second (main fitness).
+ *
+ * @param x_ptr The work item tested for being the worse one
+ * @param y_ptr The work item it is compared against
+ * @return isStrictlyWorse(*x_ptr, *y_ptr)
+ */
+bool isWorse(
+    const std::shared_ptr<Genome::GGenome> &x_ptr,
+    const std::shared_ptr<Genome::GGenome> &y_ptr
+) {
+    return isStrictlyWorse(*x_ptr, *y_ptr);
+}
+
+/******************************************************************************/
+/**
+ * @brief Checks whether the first value is strictly better than the second for a direction.
+ *
+ * @param x The value tested for being the better one
+ * @param y The value it is compared against
+ * @param m The optimization direction
+ * @return isStrictlyBetter(x, y, m)
+ */
+bool isBetter(const double x, const double y, const maxMode m) {
+    return isStrictlyBetter(x, y, m);
+}
+
+/******************************************************************************/
+/**
+ * @brief Checks whether the first value is strictly worse than the second for a direction.
  *
  * @param x The value tested for being the worse one
  * @param y The value it is compared against
- * @param m The optimization direction (MAXIMIZE: larger is better; MINIMIZE: smaller is better)
- * @return true if x is strictly worse than y under the given maxMode, false otherwise (also for equal
- *         values; NaN is worse than every number and equal to another NaN)
+ * @param m The optimization direction
+ * @return isStrictlyWorse(x, y, m)
  */
 bool isWorse(const double x, const double y, const maxMode m) {
-    return isBetter(y, x, m);
+    return isStrictlyWorse(x, y, m);
 }
 
 /******************************************************************************/

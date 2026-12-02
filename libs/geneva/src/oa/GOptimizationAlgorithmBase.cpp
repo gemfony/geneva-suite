@@ -266,6 +266,32 @@ void readCheckpointFile(
         );
     }
 }
+
+/**
+ * @brief Refuses an individual that is marked processed without the results process() gives it:
+ * process() stores a result for every criterion and applies the evaluation policy to each
+ * (the transformed fitness), whatever the outcome. An individual marked processed with raw
+ * results only (markAsProcessedWith()) would enter the run with a fitness no evaluation gave.
+ * @param ind The individual
+ * @param pos Its position in the population
+ */
+void requireCompleteEvaluation(Genome::GGenome const &ind, std::size_t pos) {
+    if(not ind.is_processed()) {
+        return;
+    }
+    for(auto const &[criterion, result] : ind.getStoredResults() | std::views::enumerate) {
+        if(not result.transformedFitnessSet()) {
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "The individual at position " << pos << " is marked as processed, but its"
+                << " result " << criterion << " has not been through the evaluation policy." << '\n'
+                << "Evaluate a known solution with process(), or with process(results) to "
+                << "hand over its raw results; or leave it due, and the algorithm evaluates it."
+                << '\n'
+            );
+        }
+    }
+}
 } // namespace
 
 /******************************************************************************/
@@ -506,8 +532,18 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
     // Store any *clean* individuals that have been added to this algorithm
     // in the priority queue. This happens so that best individuals from a
-    // previous "chained" optimization run aren't lost.
-    addCleanStoredBests(best_global_individuals_pq_);
+    // previous "chained" optimization run aren't lost. A run resumed from a checkpoint goes on
+    // with the archive the checkpoint holds: its population was offered to it in the iteration
+    // that wrote the checkpoint, and offering it again would admit individuals the archive left out.
+    if(not resumed_from_checkpoint_) {
+        addCleanStoredBests(best_global_individuals_pq_);
+    }
+
+    // An individual that arrives evaluated (a seed, a population handed over, a checkpoint) keeps
+    // its result and is not evaluated again, so its result must be complete
+    for(auto const &[pos, ind] : *this | std::views::enumerate) {
+        requireCompleteEvaluation(*ind, static_cast<std::size_t>(pos));
+    }
 
     // Resize the population to the desired size and do some error checks.
     // This function will also check that individuals have indeed been registered
@@ -587,8 +623,13 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // halt() before they start); throws if it does not, or if the algorithm cannot state its count
     bool first_of_job = true;
 
+    // A run resumed from a checkpoint goes on only while its halt criteria allow it: one resumed
+    // from the final checkpoint of a run that has ended, under the limits it ended by, does no
+    // further iteration
+    halted_ = continues_run_ && halt();
+
     //! [geneva.oa.cycle]
-    do {
+    while(not halted_) {
         // The evaluations this iteration may request, if a limit on evaluations is set
         std::uint64_t const announced =
             maxEvaluationsHaltSet() ? announcedEvaluations_(first_of_job) : 0;
@@ -642,9 +683,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
         // Ask the halt criteria whether to go on
         halted_ = halt();
     }
-    while(not halted_);
 
-    // Write the final checkpoint. halted_ is only set at the end of the loop body, AFTER the
+    // Write the final checkpoint. halted_ is set at the end of the loop body, AFTER the
     // in-loop checkpoint() call, so the in-loop calls never see halted() == true --
     // without this post-loop call the "final" checkpoint (see checkpoint()'s halted()
     // branch and the "final" file-name tag) would never be written at all. checkpoint()

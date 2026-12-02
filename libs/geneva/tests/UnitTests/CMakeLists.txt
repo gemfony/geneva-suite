@@ -53,6 +53,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GProgressPlotterTests.cpp
 	GMultiConstraintTests.cpp
 	GLateReturnIntegrationTests.cpp
+	GLostReturnTests.cpp
 	GFaultInjectorTests.cpp
 	GNeuralNetworkDataTests.cpp
 	GNeuralNetworkIndividualTests.cpp
@@ -96,6 +97,9 @@ SET(LIBRARIES_TO_LINK
 
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
+# GLostReturnTests runs an algorithm over courtier's in-process transport (GInProcessPeer.hpp, a
+# header of courtier's tests)
+TARGET_INCLUDE_DIRECTORIES(${EXECUTABLENAME} PRIVATE ${PROJECT_SOURCE_DIR}/libs/courtier/tests/UnitTests)
 
 # The tests of the "mpi" options and of the GPU consumer are compiled only when that consumer is built
 IF (GEM_MPI_CONSUMER_ENABLED)
@@ -214,6 +218,15 @@ FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-pro
 		FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error")
 	GEM_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)
 ENDFOREACH()
+
+# A lost return of an EA's parent ends the process through the consumer's fatal exit, so the case
+# runs in a process of its own and its output decides (not its exit status): the fatal end, then the
+# number of checkpoints written before it (none).
+ADD_TEST(NAME ${EXECUTABLENAME}-lost-return-parent
+	COMMAND ${EXECUTABLENAME} "[.lost-return-parent]")
+SET_TESTS_PROPERTIES(${EXECUTABLENAME}-lost-return-parent PROPERTIES LABELS "geneva"
+	PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted.*checkpoints written before the end: 0")
+GEM_TEST_SIZE(${EXECUTABLENAME}-lost-return-parent S)
 
 # The guard that keeps the sharding honest: it fails if any case is selected by no shard or by more
 # than one. Cheap -- it only lists test cases, it does not run them.

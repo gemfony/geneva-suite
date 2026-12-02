@@ -572,7 +572,7 @@ TEST_CASE(
 ) {
     // Removing one member at a time, the trim keeps what the brute-force greedy removal keeps, also
     // where the shares and the hypervolumes come from the WFG algorithm
-    for(auto const [n_crit, n_points] : {std::pair{4UZ, 12UZ}, std::pair{5UZ, 10UZ}}) {
+    for(auto const &[n_crit, n_points] : {std::pair{4UZ, 12UZ}, std::pair{5UZ, 10UZ}}) {
         TradeOffs const t(spherePoints(n_crit, n_points));
         for(std::size_t const n_keep : {n_points - 1, n_points / 2, 3UZ}) {
             auto const reference = OA::Detail::trimReference(criteriaOf(t.members), n_keep);
