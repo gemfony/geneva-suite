@@ -458,6 +458,39 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
 
 /******************************************************************************/
 /**
+ * @brief Brings the population to @p n_slots individuals: cuts slots from the end, or appends clones
+ * of the first individual, due for evaluation, and with SlotFill::RANDOM randomly initialised. The
+ * slots that stay are not touched.
+ *
+ * @param n_slots The number of individuals the population holds afterwards (at least one)
+ * @param fill How the appended slots are filled
+ */
+void GOptimizationAlgorithmBase::resizePopulation_(std::size_t n_slots, SlotFill fill) {
+    Gem::Common::checkThat(
+        not this->empty() && this->front() != nullptr,
+        "The algorithm \"",
+        this->getAlgorithmName(),
+        "\" got no individual to start from. Add at least one before the call to optimize()."
+    );
+    Gem::Common::checkThat(
+        n_slots > 0,
+        "The algorithm \"",
+        this->getAlgorithmName(),
+        "\" was asked for a population of size 0."
+    );
+
+    std::size_t const n_before = this->size();
+    this->resize_clone(n_slots, this->front());
+    for(auto const &slot : data_cnt_ | std::views::drop(n_before)) {
+        if(fill == SlotFill::RANDOM) {
+            slot->randomInit(activityMode::ACTIVEONLY);
+        }
+        slot->mark_as_due_for_processing();
+    }
+}
+
+/******************************************************************************/
+/**
  * @brief Resets the class to the state before the optimize call.
  */
 void GOptimizationAlgorithmBase::resetToOptimizationStart() {

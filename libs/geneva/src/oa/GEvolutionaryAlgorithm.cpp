@@ -811,13 +811,11 @@ void GType::recombine() {
 /******************************************************************************/
 
 void GType::sortMuPlusNuMode() {
-    std::ranges::partial_sort(
-        GOptimizationAlgorithmBase::data_cnt_.begin(),
-        GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-        GOptimizationAlgorithmBase::data_cnt_.end(),
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
-    );
+    // Best first over parents and children; of a tied parent and child the child wins, because the
+    // children are moved in front of the parents before the stable sort
+    auto &population = GOptimizationAlgorithmBase::data_cnt_;
+    std::ranges::rotate(population, population.begin() + settings_.n_parents);
+    std::ranges::stable_sort(population, GBestFirst{});
 }
 
 /******************************************************************************/

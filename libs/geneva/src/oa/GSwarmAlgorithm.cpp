@@ -923,12 +923,11 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
             continue;
         }
 
-        // Only partially sort the arrays
-        std::ranges::sort(
+        // The neighborhood best first; tied particles keep their order
+        std::ranges::stable_sort(
             this->begin() + first_counter,
             this->begin() + last_counter,
-            Gem::Common::ascendingNaNLast,
-            [](const auto &x_ptr) { return minOnly_transformed_fitness((*x_ptr)); }
+            GBestFirst{}
         );
 
         // Check whether the best individual of the neighborhood is better than

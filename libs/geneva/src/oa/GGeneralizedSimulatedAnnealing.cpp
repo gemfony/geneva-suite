@@ -48,6 +48,7 @@
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 
 GEM_REGISTER_ARCHIVABLE(
     Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing
@@ -472,27 +473,8 @@ std::tuple<double, double> GGeneralizedSimulatedAnnealing::cycleLogic_() {
 
     evaluatePopulation_();
 
-    // Report the best (raw, transformed) fitness among all evaluated individuals this
-    // iteration, using the standard EA/ES ranking helpers (isBetter / settings().max_mode).
-    const auto m = this->at(0)->settings().max_mode;
-
-    std::tuple<double, double> best_fitness = std::make_tuple(
-        this->at(0)->getWorstCase(),
-        this->at(0)->getWorstCase()
-    );
-
-    for(const auto & pos : *this) {
-        const auto &ind = (*pos);
-        if(isBetter(
-               ind.transformed_fitness(0),
-               std::get<G_TRANSFORMED_FITNESS>(best_fitness),
-               m
-           )) {
-            best_fitness = ind.getFitnessTuple();
-        }
-    }
-
-    return best_fitness;
+    // Report the best (raw, transformed) fitness among all individuals of this iteration
+    return bestFitness(*this);
 }
 //! [gsa-cycle-logic]
 // clang-format on

@@ -44,6 +44,7 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -154,29 +155,14 @@ std::tuple<double, double> GNelderMead::cycleLogic_() {
 
     evaluatePopulation_();
 
-    std::tuple<double, double> best_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-    std::tuple<double, double> fitness_candidate =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-
-    const auto m = this->at(0)->settings().max_mode;
-    for(std::size_t s = 0; s < settings_.n_simplices; s++) {
-        for(std::size_t v = 0; v <= n_fp_parms_first_; v++) {
-            auto &ind = this->at(vertexPos(s, v));
-            std::get<G_RAW_FITNESS>(fitness_candidate) = ind->raw_fitness(0);
-            std::get<G_TRANSFORMED_FITNESS>(fitness_candidate) = ind->transformed_fitness(0);
-
-            if(isBetter(
-                   std::get<G_TRANSFORMED_FITNESS>(fitness_candidate),
-                   std::get<G_TRANSFORMED_FITNESS>(best_fitness),
-                   m
-               )) {
-                best_fitness = fitness_candidate;
-            }
-        }
-    }
-
-    return best_fitness;
+    // The best of the vertices of all simplices; the trial slots are not reported
+    std::size_t const n_vertices = n_fp_parms_first_ + 1;
+    return bestFitness(
+        std::views::iota(std::size_t{0}, settings_.n_simplices * n_vertices) |
+        std::views::transform([this, n_vertices](std::size_t i) {
+            return this->at(vertexPos(i / n_vertices, i % n_vertices)).get();
+        })
+    );
 }
 
 /******************************************************************************/

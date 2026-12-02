@@ -118,14 +118,6 @@ void GAntColonyOptimization::resetToOptimizationStart_() {
  * thereafter, the m ants in its first m slots).
  */
 void GAntColonyOptimization::adjustPopulation_() {
-    if(this->empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "No individuals found in the population. You need to add at least" << '\n'
-            << "one individual before the call to optimize()." << '\n'
-        );
-    }
-
     if(settings_.n_ants > settings_.archive_size) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
@@ -134,12 +126,7 @@ void GAntColonyOptimization::adjustPopulation_() {
         );
     }
 
-    while(this->size() < settings_.archive_size) {
-        this->push_back(this->at(0)->clone());
-    }
-    if(this->size() > settings_.archive_size) {
-        this->resize(settings_.archive_size);
-    }
+    this->resizePopulation_(settings_.archive_size, SlotFill::CLONE);
 }
 
 /******************************************************************************/

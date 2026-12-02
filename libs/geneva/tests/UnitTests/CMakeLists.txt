@@ -65,6 +65,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GMetaOptimizerTests.cpp
 	GSelfRegistrationTests.cpp
 	GParetoTests.cpp
+	GPopulationToolsTests.cpp
 )
 
 ADD_EXECUTABLE(${EXECUTABLENAME}

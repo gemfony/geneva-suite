@@ -208,6 +208,9 @@ public:
 private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
+    // The test-access point: the unit tests pin the order of tied particles in the sort of a
+    // neighborhood on a hand-made population (GPopulationToolsTests.cpp); no public function runs it alone.
+    friend struct GSwarmAlgorithmTestAccess;
 
     /** @brief Single declaration of ALL this class's local data members, driving the
      * GReflectiveInterfaceBaseT-generated serialize(), load_(), compare_() and name_() from one source.
