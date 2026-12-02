@@ -266,14 +266,12 @@ CMAKE_CXX_COMPILER. The simplest way to see the full command for a given
 configuration is to run "build.sh ./my.gcfg --dryrun".
 
 If Boost was installed in a non-standard location (for instance /opt/boost),
-make it known to cmake either by its prefix:
+make it known to cmake by its prefix:
 
 cmake $GENEVAHOME -DBOOST_ROOT="/opt/boost"
 
-or, if headers and libraries do not share a prefix, by both locations:
-
-cmake $GENEVAHOME -DBOOST_INCLUDEDIR="/opt/boost/include" \
-                   -DBOOST_LIBRARYDIR="/opt/boost/lib"
+The prefix decides for headers and libraries alike, also when the
+distribution's Boost is installed as well.
 
 Adding -DCMAKE_VERBOSE_MAKEFILE="1" shows the compiler command lines.
 
