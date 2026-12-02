@@ -90,10 +90,33 @@ std::string lineWidthArgument(const GBasePlotter &p) {
     return p.lineWidth() > 0 ? ", linewidth=" + std::to_string(p.lineWidth()) : std::string{};
 }
 
-/** @brief The keyword arguments of a line plot drawn as a style says: a line, markers, or both */
+/** @brief matplotlib's line style of a gLineStyle, as a Python literal: a named style, or an
+ *  (offset, (on, off, ...)) dash pattern for those it has no name for */
+std::string_view mplLineStyle(gLineStyle line_style) {
+    // In the order of gLineStyle's values, straight (1) to longdashed (7)
+    static constexpr std::array<std::string_view, 7> STYLES{
+        R"("-")",
+        R"("--")",
+        R"(":")",
+        R"("-.")",
+        "(0, (8, 3, 1, 3))",
+        "(0, (8, 3, 1, 3, 1, 3))",
+        "(0, (8, 3))"
+    };
+    return STYLES.at(static_cast<std::size_t>(line_style) - 1);
+}
+
+/** @brief The keyword arguments of a line plot drawn as a style says: a line in its style,
+ *  markers, or both */
 std::string mplLineAndMarker(const GDrawStyle &style) {
-    return std::string(", marker=\"") + (style.markers ? "o" : "none") + "\"" +
-           (style.line ? "" : ", linestyle=\"none\"");
+    std::string args = std::string(", marker=\"") + (style.markers ? "o" : "none") + "\"";
+    if(not style.line) {
+        args += ", linestyle=\"none\"";
+    }
+    else if(style.line_style != gLineStyle::straight) {
+        args += ", linestyle=" + std::string(mplLineStyle(style.line_style));
+    }
+    return args;
 }
 
 /** @brief matplotlib's format string of a style: "-o", "o", "-", or "none" */
@@ -158,10 +181,15 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
         }
     } break;
     case ScriptKind::G2ED: {
+        // A format string cannot say every line style, and a style given twice draws a warning:
+        // a dashed line is given by the keywords alone.
+        const std::string format = (style.line and style.line_style != gLineStyle::straight)
+                                     ? "\"\"" + mplLineAndMarker(style)
+                                     : "\"" + std::string(mplFormat(style)) + "\"";
         call << "_a = " << ax << ".errorbar(" << bracketedRowCol(cols[0]) << ", "
              << bracketedRowCol(cols[2]) << ", xerr=" << bracketedRowCol(cols[1])
-             << ", yerr=" << bracketedRowCol(cols[3]) << ", fmt=\"" << mplFormat(style)
-             << "\", label=\"" << label << "\"" << lineWidthArgument(p) << ")" << '\n'
+             << ", yerr=" << bracketedRowCol(cols[3]) << ", fmt=" << format << ", label=\"" << label
+             << "\"" << lineWidthArgument(p) << ")" << '\n'
              << "_c = _a[0].get_color()" << '\n';
     } break;
     case ScriptKind::G3D: {
@@ -299,15 +327,15 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
            << "from mpl_toolkits.mplot3d import Axes3D  # noqa: F401 (registers the 3d projection)"
            << '\n'
            << '\n'
-           // A legend sample made from the pad's legend description: a line, markers, both, or a
-           // filled box, in the colour its series is drawn in.
-           << "def _legend_sample(colour, sample, width):" << '\n'
+           // A legend sample made from the pad's legend description: a line (in the series' width
+           // and style), markers, both, or a filled box, in the colour its series is drawn in.
+           << "def _legend_sample(colour, sample, width, style):" << '\n'
            << R"(    if sample in ("fill", "colour_map"):)" << '\n'
            << "        return Patch(facecolor=colour)" << '\n'
            << R"(    line = sample in ("line", "line_and_marker"))" << '\n'
            << R"(    marker = sample in ("marker", "line_and_marker"))" << '\n'
            << "    extra = {\"linewidth\": width} if width > 0 else {}" << '\n'
-           << R"(    return Line2D([], [], color=colour, linestyle="-" if line else "none",)"
+           << R"(    return Line2D([], [], color=colour, linestyle=style if line else "none",)"
            << R"( marker="o" if marker else "none", **extra))" << '\n'
            << '\n'
            << "fig = plt.figure(figsize=(" << (cols == 0 ? 1 : cols) * 5 << ", "
@@ -371,7 +399,8 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
             result << "ax.legend(handles=[";
             for(const auto &[i, e] : entries | std::views::enumerate) {
                 result << (i == 0 ? "" : ", ") << "_legend_sample(_colours[" << e.series << "], \""
-                       << Gem::Common::enumName(e.sample) << "\", " << e.line_width << ")";
+                       << Gem::Common::enumName(e.sample) << "\", " << e.line_width << ", "
+                       << mplLineStyle(e.line_style) << ")";
             }
             result << "], labels=[";
             for(const auto &[i, e] : entries | std::views::enumerate) {

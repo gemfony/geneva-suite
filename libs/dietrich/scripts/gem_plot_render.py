@@ -133,6 +133,7 @@ def _load_csv(path):
                     "secondary": bool(_kv(stripped, "secondary", int, 0)),
                     "draw_style": _kv(stripped, "draw_style", str, "markers"),
                     "line_width": _kv(stripped, "line_width", int, 0),
+                    "line_style": _kv(stripped, "line_style", str, "straight"),
                     "legend_sample": _kv(stripped, "legend_sample", str, None),
                     "columns": None,   # filled from the next (column-name) row
                     "data": None,
@@ -172,8 +173,32 @@ def load(path):
 _THREE_D = {"graph_3d", "graph_4d"}
 
 
-def _legend_sample(colour, sample, width=0):
-    """A legend sample as the manifest describes it: a line, markers, both, or a filled box."""
+# matplotlib's line style of each gLineStyle name, as the C++ MatplotlibEmitter draws it.
+_LINE_STYLES = {
+    "straight": "-",
+    "shortdashed": "--",
+    "dotted": ":",
+    "shortdashdot": "-.",
+    "longdashdot": (0, (8, 3, 1, 3)),
+    "longdashdotdot": (0, (8, 3, 1, 3, 1, 3)),
+    "longdashed": (0, (8, 3)),
+}
+
+
+def _line_style(s):
+    """matplotlib's style of the series' line: a 2-d graph's line takes the series' line_style,
+    every other line is solid (as drawStyleOf() decides in the library)."""
+    if s.get("kind") not in ("graph_2d", "graph_2d_err"):
+        return "-"
+    name = s.get("line_style") or "straight"
+    if name not in _LINE_STYLES:
+        raise ValueError("unknown line_style %r" % name)
+    return _LINE_STYLES[name]
+
+
+def _legend_sample(colour, sample, width=0, style="-"):
+    """A legend sample as the manifest describes it: a line (in its width and style), markers,
+    both, or a filled box."""
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
     if sample in ("fill", "colour_map"):
@@ -181,7 +206,7 @@ def _legend_sample(colour, sample, width=0):
     line = sample in ("line", "line_and_marker")
     marker = sample in ("marker", "line_and_marker")
     extra = {"linewidth": width} if width else {}
-    return Line2D([], [], color=colour, linestyle="-" if line else "none",
+    return Line2D([], [], color=colour, linestyle=style if line else "none",
                   marker="o" if marker else "none", **extra)
 
 
@@ -196,6 +221,8 @@ def _line_and_marker(style, s):
     kw = {"marker": "o" if "markers" in style else "none"}
     if "line" not in style:
         kw["linestyle"] = "none"
+    elif _line_style(s) != "-":
+        kw["linestyle"] = _line_style(s)
     if s.get("line_width"):
         kw["linewidth"] = s["line_width"]
     return kw
@@ -215,9 +242,13 @@ def _draw_series(ax, fig, s):
         return ax.plot(data[0], data[1], label=label, **_line_and_marker(style, s))[0].get_color()
     elif kind == "graph_2d_err":
         # stored (x, ex, y, ey) -> errorbar wants x, y, xerr, yerr.
-        fmt = ("-" if "line" in style else "") + ("o" if "markers" in style else "")
+        fmt = ("-" if "line" in style else "") + ("o" if "markers" in style else "") or "none"
         extra = {"linewidth": s["line_width"]} if s.get("line_width") else {}
-        return ax.errorbar(data[0], data[2], xerr=data[1], yerr=data[3], fmt=fmt or "none",
+        if "line" in style and _line_style(s) != "-":
+            # A format string cannot say every line style; the keywords say it instead.
+            fmt = ""
+            extra.update(_line_and_marker(style, s))
+        return ax.errorbar(data[0], data[2], xerr=data[1], yerr=data[3], fmt=fmt,
                            label=label, **extra)[0].get_color()
     elif kind == "graph_3d":
         if "colour_map" in style:
@@ -297,7 +328,8 @@ def build_figure(canvas, series):
         if listed:
             # On a 3-d Axes the legend lies at the upper left, as in the C++ backends.
             extra = {"loc": "upper left"} if three_d else {}
-            ax.legend(handles=[_legend_sample(c, s["legend_sample"], s.get("line_width") or 0)
+            ax.legend(handles=[_legend_sample(c, s["legend_sample"], s.get("line_width") or 0,
+                                              _line_style(s))
                                for s, c in listed],
                       labels=[s.get("name", "") for s, _ in listed], **extra)
 

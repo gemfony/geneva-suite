@@ -135,11 +135,27 @@ std::string_view octaveLegendLocation(legendPosition position) {
     return {};
 }
 
-/** @brief Octave's line specification of a style: "-o", "-", or "o" (also for a style of
- *  neither, which no plotter reports) */
-std::string_view octaveFormat(const GDrawStyle &style) {
+/** @brief Octave's line style of a gLineStyle: "-", "--", ":" or "-.". Octave has no long dashes,
+ *  so a long-dashed style is refused rather than drawn as a short one. */
+std::string_view octaveLineStyle(gLineStyle line_style) {
+    // In the order of gLineStyle's values, straight (1) to longdashed (7); empty: none in Octave
+    static constexpr std::array<std::string_view, 7> STYLES{"-", "--", ":", "-.", "", "", ""};
+    if(const auto style = STYLES.at(static_cast<std::size_t>(line_style) - 1); not style.empty()) {
+        return style;
+    }
+    throw gem_exception(
+        g_error_streamer() << "OctaveEmitter: Octave has no line style \""
+                           << Gem::Common::enumName(line_style)
+                           << "\" (its styles are straight, shortdashed, dotted and shortdashdot)"
+                           << '\n'
+    );
+}
+
+/** @brief Octave's line specification of a style: its line in its style ("-", "--", ...) with "o"
+ *  for markers, or "o" alone (also for a style of neither, which no plotter reports) */
+std::string octaveFormat(const GDrawStyle &style) {
     if(style.line) {
-        return style.markers ? "-o" : "-";
+        return std::string(octaveLineStyle(style.line_style)) + (style.markers ? "o" : "");
     }
     return "o";
 }
@@ -378,8 +394,9 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
                     const bool marker = e.sample != legendSample::LINE;
                     result << "s_(end + 1) = "
                            << (three_d ? "plot3(NaN, NaN, NaN" : "plot(NaN, NaN")
-                           << ", 'LineStyle', '" << (line ? "-" : "none") << "', 'Marker', '"
-                           << (marker ? "o" : "none") << "', 'Color', " << colour
+                           << ", 'LineStyle', '" << (line ? octaveLineStyle(e.line_style) : "none")
+                           << "', 'Marker', '" << (marker ? "o" : "none") << "', 'Color', "
+                           << colour
                            << (e.line_width > 0 ? ", 'LineWidth', " + std::to_string(e.line_width)
                                                 : std::string{})
                            << ");" << '\n';

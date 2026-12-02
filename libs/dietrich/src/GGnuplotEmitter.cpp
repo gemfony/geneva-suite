@@ -104,6 +104,14 @@ const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
 // command. The graph plotters expose their columns via the public const
 // column<I>() accessor added to GDataCollectorT.
 
+/** @brief gnuplot's dash pattern of a line style ("-" a short dash, "_" a long one, "." a dot);
+ *  empty for a solid line */
+std::string_view gnuplotDashType(gLineStyle line_style) {
+    // In the order of gLineStyle's values, straight (1) to longdashed (7)
+    static constexpr std::array<std::string_view, 7> DASHES{"", "-", ".", "-.", "_.", "_..", "_"};
+    return DASHES.at(static_cast<std::size_t>(line_style) - 1);
+}
+
 /** @brief The `with <style> ...` spec for a plotter's dataset (the dataset source -- a named
  *  datablock -- is prepended by the caller). gnuplot cannot read inline `'-'` data inside a
  *  `set multiplot` block, so each dataset is emitted as a `$Dn` datablock and referenced here.
@@ -139,6 +147,9 @@ std::string datasetSpec(const GBasePlotter &p, ScriptKind k, const std::string &
     }
     if(p.lineWidth() > 0 && (k == ScriptKind::G2D || k == ScriptKind::G2ED)) {
         spec << " linewidth " << p.lineWidth();
+    }
+    if(const auto dashes = gnuplotDashType(style.line_style); not dashes.empty()) {
+        spec << " dashtype \"" << dashes << "\"";
     }
     return spec.str();
 }

@@ -84,6 +84,7 @@ class GBasePlotter
             Gem::Common::make_member("legend_position_", self.legend_position_),
             Gem::Common::make_member("legend_room_", self.legend_room_),
             Gem::Common::make_member("line_width_", self.line_width_),
+            Gem::Common::make_member("line_style_", self.line_style_),
             Gem::Common::make_cloneable_container_member(
                 "secondary_plotter_",
                 self.secondary_plotter_
@@ -250,6 +251,16 @@ public:
      */
     [[nodiscard]] std::uint32_t lineWidth() const;
     /**
+     * @brief Sets the style of the line this plotter draws: solid (the default), dashed, dotted
+     * or dash-dotted. It takes effect where a line is drawn through the points of a 2-d graph
+     * (with or without errors) or along a 1-d function; its legend sample follows it.
+     */
+    void setLineStyle(gLineStyle line_style);
+    /**
+     * @brief The style of the line this plotter draws
+     */
+    [[nodiscard]] gLineStyle lineStyle() const;
+    /**
      * @brief Allows to assign a marker to data structures
      */
     void setDataStructureMarker(std::string ds_marker);
@@ -366,6 +377,8 @@ public:
         pad_title_ += "_m";
         legend_room_ = not legend_room_;
         line_width_ += 1;
+        line_style_ =
+            line_style_ == gLineStyle::straight ? gLineStyle::dotted : gLineStyle::straight;
         ++id_;
         return true;
     }
@@ -400,6 +413,7 @@ protected:
     legendPosition legend_position_ = legendPosition::AUTO; ///< Where the pad's legend lies
     bool legend_room_ = false;     ///< Whether the pad's frame leaves the legend a band of its own
     std::uint32_t line_width_ = 0; ///< The width of the drawn line (0: the backend's default)
+    gLineStyle line_style_ = gLineStyle::straight; ///< The style of the drawn line
 
 private:
     /***************************************************************************/

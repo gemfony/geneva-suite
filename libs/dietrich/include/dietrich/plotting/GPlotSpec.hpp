@@ -46,7 +46,7 @@
 #include <boost/json/object.hpp>
 
 #include "common/GJsonIO.hpp"               // prettyPrintJson()
-#include "dietrich/plotting/GPlotEnums.hpp" // graphPlotMode, surfaceProjection, legendPosition
+#include "dietrich/plotting/GPlotEnums.hpp" // graphPlotMode, surfaceProjection, legendPosition, gLineStyle
 
 namespace Gem::Dietrich {
 
@@ -194,6 +194,9 @@ struct GPlotSpec {
     std::optional<std::uint32_t>
         line_width; ///< 2-d graphs: the width of the line (absent: default)
 
+    std::optional<gLineStyle> line_style; ///< 2-d graphs and 1-d functions: the style of the line
+                                          ///< (absent: straight, a solid line)
+
     std::optional<bool>
         arrows; ///< 2-d graphs: true joins consecutive points by arrows (ROOT alone draws them)
 
@@ -294,6 +297,9 @@ struct GPlotSpec {
         if(line_width.has_value()) {
             out["line_width"] = *line_width;
         }
+        if(line_style.has_value()) {
+            out["line_style"] = Gem::Common::enumName(*line_style);
+        }
         if(arrows.value_or(false)) {
             out["arrows"] = true;
         }
@@ -358,6 +364,8 @@ struct GLegendEntry {
     legendSample sample = legendSample::LINE; ///< what the sample shows (legendSampleOf())
     std::uint32_t line_width =
         0; ///< the width of the series' line, which a line sample takes (0: the backend's default)
+    gLineStyle line_style =
+        gLineStyle::straight; ///< the style of the series' line, which a line sample takes
 };
 
 /**
@@ -382,15 +390,16 @@ struct GDrawStyle {
     bool colour_map = false;      ///< a surface or map coloured by the palette
     bool arrows = false;          ///< arrows between consecutive points (ROOT alone draws them)
     std::uint32_t line_width = 0; ///< the width of the line (0: the backend's default)
+    gLineStyle line_style = gLineStyle::straight; ///< the style of the line
 };
 
 /**
  * The one decision of how a series is drawn, for every plotter type, from its kind, its plot mode
- * (scatter or curve), its arrows, its projection, its line width, and its drawing arguments where
- * it has its own -- ROOT's draw options, which the plotters report in their spec also where they
- * choose them themselves (a 2-d histogram's set2DOpt()): "L"/"C" draw a line, "P"/"*" markers,
- * "B"/"F" a fill, "E" error bars, "SURF", "COL", "CONT", "LEGO", "TRI" a colour map, "BOX" boxes,
- * "SCAT" points, "LINE" a 3-d line.
+ * (scatter or curve), its arrows, its projection, its line width and style, and its drawing
+ * arguments where it has its own -- ROOT's draw options, which the plotters report in their spec
+ * also where they choose them themselves (a 2-d histogram's set2DOpt()): "L"/"C" draw a line,
+ * "P"/"*" markers, "B"/"F" a fill, "E" error bars, "SURF", "COL", "CONT", "LEGO", "TRI" a colour
+ * map, "BOX" boxes, "SCAT" points, "LINE" a 3-d line.
  *
  * - a 2-d graph: markers for a scatter plot (and where arrows join the points), a line through
  *   markers for a curve; a graph with errors adds its error bars;
@@ -402,6 +411,9 @@ struct GDrawStyle {
  *   "ARR" and "TEXT";
  *   a 2-d function: the colour map;
  * - a 1-d function: a line.
+ *
+ * The line of a 2-d graph and of a 1-d function takes the spec's line style; every other line
+ * is solid.
  *
  * @param spec The series' plot spec (GBasePlotter::plotSpec())
  * @return How the series is drawn
@@ -485,6 +497,14 @@ struct GDrawStyle {
         style.markers = has("P");
         style.line = not style.markers;
         break;
+    }
+    // A line style dashes the line of a 2-d graph or a 1-d function; the line through the points
+    // of a 3-d graph stays solid.
+    const bool two_d_line = spec.kind == plotKind::graph_2d or
+                            spec.kind == plotKind::graph_2d_err or
+                            spec.kind == plotKind::function_1d;
+    if(style.line and two_d_line) {
+        style.line_style = spec.line_style.value_or(gLineStyle::straight);
     }
     return style;
 }

@@ -144,6 +144,27 @@ inline void emitRootSeriesColour(
 
 /******************************************************************************/
 /**
+ * Emits the ROOT line that gives an object the style of its line; a solid line, ROOT's default,
+ * needs none. The values of gLineStyle are ROOT's line styles.
+ *
+ * @param s The stream the ROOT macro lines are written to
+ * @param indent The indentation prefix of the emitted lines
+ * @param obj The ROOT object variable name
+ * @param line_style The style of the line
+ */
+inline void emitRootLineStyle(
+    std::ostream &s,
+    const std::string &indent,
+    const std::string &obj,
+    gLineStyle line_style
+) {
+    if(line_style != gLineStyle::straight) {
+        s << indent << obj << "->SetLineStyle(" << static_cast<int>(line_style) << ");" << '\n';
+    }
+}
+
+/******************************************************************************/
+/**
  * One entry of a ROOT legend: the entry of the description (GLegendEntry) together with the
  * name of the object in the script whose look its sample copies.
  */
@@ -155,6 +176,7 @@ struct RootLegendEntry {
     std::size_t series =
         0; ///< the series' place in its pad (0 the primary), for the colour of a sample object
     std::uint32_t line_width = 0; ///< the width of a sample object's line (0: ROOT's default)
+    gLineStyle line_style = gLineStyle::straight; ///< the style of a sample object's line
 };
 
 /**
@@ -282,6 +304,7 @@ inline void emitRootLegend(
             if(e.line_width > 0) {
                 s << indent << "      sample->SetLineWidth(" << e.line_width << ");" << '\n';
             }
+            emitRootLineStyle(s, indent + "      ", "sample", e.line_style);
             s << indent << "      legend->AddEntry(sample, " << label << ", \""
               << rootLegendOption(e.sample) << "\");" << '\n'
               << indent << "   }" << '\n';

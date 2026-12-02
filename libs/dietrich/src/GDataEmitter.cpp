@@ -172,7 +172,8 @@ std::string csvComment(const std::string &in) {
 
 /** @brief Render all captured series as the CSV document: one section per series separated
  *  by a blank line; each section a `# series ...` comment header (with the series' `draw_style`,
- *  its `line_width` if set and, if the pad's legend lists it, its `legend_sample`), a
+ *  its `line_width` and `line_style` if set and, if the pad's legend lists it, its
+ *  `legend_sample`), a
  *  column-name header row, then the data rows. Values are full-precision and locale-independent
  *  (GClassicStream). */
 std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &canvas) {
@@ -201,6 +202,9 @@ std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &can
         out << " draw_style=" << styleTokens(s.style);
         if(s.style.line_width > 0) {
             out << " line_width=" << s.style.line_width;
+        }
+        if(s.style.line_style != gLineStyle::straight) {
+            out << " line_style=" << Gem::Common::enumName(s.style.line_style);
         }
         if(s.legend.has_value()) {
             out << " legend_sample=" << Gem::Common::enumName(*s.legend);

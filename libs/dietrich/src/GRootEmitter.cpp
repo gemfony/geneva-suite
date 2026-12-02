@@ -376,7 +376,8 @@ std::string graphBody(const RootSeries &s, const std::string &indent) {
 }
 
 /**
- * The axis titles, the plot title, the colour of the series in a shared pad and its line width.
+ * The axis titles, the plot title, the colour of the series in a shared pad, and the width and
+ * style of its line.
  *
  * @param out The macro text
  * @param s A 2-d graph
@@ -401,10 +402,11 @@ void graph2DLook(
     if(s.spec.line_width.has_value()) {
         out << indent << graph << "->SetLineWidth(" << *s.spec.line_width << ");" << '\n';
     }
+    const GDrawStyle style = s.plotter->drawStyle();
+    emitRootLineStyle(out, indent, graph, style.line_style);
     // The points of a scatter plot are small filled circles. ROOT's own default marker is a dot of
     // one pixel: a cloud of points came out faint and its legend sample invisible. A draw option of
     // the plotter's own that names ROOT's star marker ("*") still decides, in shape and size.
-    const GDrawStyle style = s.plotter->drawStyle();
     if(style.markers and not style.line and not s.spec.drawing_args.contains('*')) {
         out << indent << graph << "->SetMarkerStyle(" << SCATTERMARKERSTYLE << ");" << '\n'
             << indent << graph << "->SetMarkerSize(" << SCATTERMARKERSIZE << ");" << '\n';
@@ -1009,6 +1011,7 @@ std::string functionFooter(const RootSeries &s, const std::string &indent) {
         out << indent << function << "->SetNpy(" << s.spec.n_bins_y.value_or(DEFNSAMPLES) << ");"
             << '\n';
     }
+    emitRootLineStyle(out, indent, function, s.plotter->drawStyle().line_style);
     emitRootTitle(out, indent, function, s.spec.name);
     out << indent << function << "->Draw(\"" << drawOptionOf(s) << "\");" << comment << '\n'
         << '\n';
@@ -1200,7 +1203,8 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
                  .label = e.label,
                  .sample = e.sample,
                  .series = e.series,
-                 .line_width = e.line_width}
+                 .line_width = e.line_width,
+                 .line_style = e.line_style}
             );
         }
         emitRootOverlayFrameAndLegend(
