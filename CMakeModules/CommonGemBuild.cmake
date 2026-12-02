@@ -478,16 +478,10 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	# Runtime-loadable / compiled-in individual packaging helpers
 	# (GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_INDIVIDUAL). The function bodies live in the shared,
 	# installable GenevaIndividualModule.cmake so the SAME helpers are available to an out-of-tree project
-	# that consumes an installed Geneva via find_package(Geneva). Here (the in-tree build) we point them at
-	# the in-tree source include layout; the installed GenevaConfig.cmake points them at the install prefix.
-	SET(GENEVA_INDIVIDUAL_INCLUDE_DIRS
-		${PROJECT_SOURCE_DIR}/libs/weft/include
-		${PROJECT_SOURCE_DIR}/libs/common/include
-		${PROJECT_SOURCE_DIR}/libs/hap/include
-		${PROJECT_SOURCE_DIR}/libs/courtier/include
-		${PROJECT_SOURCE_DIR}/libs/dietrich/include
-		${PROJECT_SOURCE_DIR}/libs/geneva/include)
-	SET(GENEVA_INDIVIDUAL_CXX_STANDARD ${CMAKE_CXX_STANDARD})
+	# that consumes an installed Geneva via find_package(Geneva). The targets they make compile with the
+	# compile requirements of the geneva library target: here the in-tree one, in the installed
+	# GenevaConfig.cmake Geneva::geneva.
+	SET(GENEVA_INDIVIDUAL_TARGET ${GENEVA_LIBNAME})
 
 	# ABI-affecting compile options a loadable individual module MUST match: it links none of the Geneva
 	# libraries, so it inherits none of their build flags and would otherwise pick up the consumer's toolchain

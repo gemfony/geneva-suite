@@ -84,14 +84,11 @@ include("${CMAKE_CURRENT_LIST_DIR}/GenevaTargets.cmake")
 
 # Individual-packaging helpers (GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_INDIVIDUAL) for a downstream
 # project that packages its own optimization individuals as a compiled-in object library and/or a
-# runtime-loadable module (like the GLoadableIndividual example / the quickstart). The helpers need the Geneva header include
-# directory; take it from the imported Geneva::geneva target's interface (the concrete installed include
-# prefix). Boost's include dirs are added by the helpers at call time (find_dependency(Boost) above set
-# Boost_INCLUDE_DIRS). This is the same GenevaIndividualModule.cmake the in-tree build uses.
-get_target_property(GENEVA_INDIVIDUAL_INCLUDE_DIRS Geneva::geneva INTERFACE_INCLUDE_DIRECTORIES)
-# The C++ standard Geneva was built with (a loadable module links no Geneva libs, so it must pin the
-# standard on itself; the consumer project need not set CMAKE_CXX_STANDARD at all).
-set(GENEVA_INDIVIDUAL_CXX_STANDARD @CMAKE_CXX_STANDARD@)
+# runtime-loadable module (like the GLoadableIndividual example / the quickstart). The targets they make
+# compile with the compile requirements of Geneva::geneva (its include directories, its C++ standard,
+# hap's definition of the default random source, Boost's include directories) and link none of its
+# libraries. This is the same GenevaIndividualModule.cmake the in-tree build uses.
+set(GENEVA_INDIVIDUAL_TARGET Geneva::geneva)
 # The ABI-affecting compile options Geneva was built with (e.g. -DNDEBUG, which controls _GLIBCXX_ASSERTIONS).
 # A loadable module inherits none of Geneva's flags, so applying these makes its module-compat fingerprint
 # (abi_flags) match this Geneva regardless of the consumer's own build type / toolchain defaults.

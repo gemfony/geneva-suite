@@ -901,6 +901,19 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(BuildTypeCached PROPERTIES LABELS "conventions" TIMEOUT 60)
 	GEM_TEST_SIZE(BuildTypeCached S)
 
+	# Every translation unit below libs/geneva/, the individual modules and object libraries
+	# included, is compiled with hap's definition of the default random source
+	# (CMakeModules/CheckModuleHapDefinition.cmake configures the sources once more to see it).
+	ADD_TEST(
+		NAME ModulesSeeHapDefinition
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-DWORK_DIR=${CMAKE_BINARY_DIR}/ModulesSeeHapDefinition
+			-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckModuleHapDefinition.cmake
+	)
+	SET_TESTS_PROPERTIES(ModulesSeeHapDefinition PROPERTIES LABELS "conventions" TIMEOUT 120)
+	GEM_TEST_SIZE(ModulesSeeHapDefinition M)
+
 	# Every source under libs/ is laid out as .clang-format says. Formatters of different major
 	# versions lay out the same code differently, so the test needs the major version the tree is
 	# formatted with; GEM_CLANG_FORMAT (genevaConfig.gcfg: CLANG_FORMAT) names the binary.
