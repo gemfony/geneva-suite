@@ -199,7 +199,9 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
  * a one-iteration evaluation lag (the same approximation style as GConjugateGradientDescent's difference
  * quotients) but lets the method exploit the batch evaluation model and converge to a local
  * optimum without any gradient information. \f$ n_\text{simplices} \f$ such blocks run simultaneously
- * (analogous to the multiple starting points of the gradient descents).
+ * (analogous to the multiple starting points of the gradient descents). A simplex whose vertices were
+ * moved by a shrink or a restart proposes its next trials only after they are evaluated, one iteration
+ * later, so that its trials are always built for its worst vertex.
  *
  * @par Oriented restart
  * An optional oriented restart (the setting restart_threshold) rebuilds every
@@ -369,9 +371,9 @@ private:
     std::size_t n_fp_parms_first_ =
         0; ///< The amount of active floating point values per individual
 
-    /// Whether the trial slots hold trial points proposed in the previous iteration (gates the
-    /// decision); initRunState_() clears it for a new run
-    bool trials_pending_ = false;
+    /// Per simplex: whether its trial slots hold trial points proposed in the previous iteration
+    /// from evaluated vertices (gates the decision); empty when no simplex has any
+    std::vector<bool> trials_pending_;
 
 private:
     /** @brief Checks the settings (settings_type::check()) */

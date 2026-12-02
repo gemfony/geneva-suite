@@ -3022,6 +3022,101 @@ TEST_CASE("Nelder-Mead optimizes a 1-D individual", "[flat][oa][nm]") {
 
 /******************************************************************************/
 
+namespace {
+
+/** @brief f(x, y) = x^2 + 4 y^2 on the internal coordinate of two unbounded doubles, so that the vertices
+ *  and trial points of a hand-built simplex are the points the test names. */
+class ElongatedBowl2D : public Genome::GGenomeT<ElongatedBowl2D> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "ElongatedBowl2D";
+
+    ElongatedBowl2D() {
+        Genome::GGenomeBuilder b;
+        b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 1.}}).init(0.);
+        this->setGenome(b.build());
+    }
+    ElongatedBowl2D(const ElongatedBowl2D &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        auto const v = this->internalFPValues(activityMode::ACTIVEONLY);
+        return {(v[0] * v[0]) + (4. * v[1] * v[1])};
+    }
+};
+
+/** @brief Opens the two Nelder-Mead steps of an iteration, so that a simplex can be driven by hand. */
+class SteppedNelderMead : public OA::GNelderMead {
+public:
+    using OA::GNelderMead::applyNelderMeadDecision;
+    using OA::GNelderMead::proposeTrials;
+
+    /** @brief One simplex of three vertices in two dimensions, plus its four trial slots, laid out
+     *  by a run of one iteration */
+    SteppedNelderMead() {
+        this->settings().n_simplices = 1;
+        this->settings().max_iterations = 1;
+        this->settings().report_interval = 0;
+        this->push_back(ElongatedBowl2D().clone());
+        this->optimize();
+        // The end of a run takes the personalities away; an accepted trial records its position in one
+        for(std::size_t i = 0; i < this->size(); ++i) {
+            auto personality = std::make_shared<OA::GPositionPersonalityTraits>();
+            personality->setPopulationPosition(i);
+            this->at(i)->setPersonality(personality);
+        }
+    }
+
+    void place(std::size_t pos, double x, double y) {
+        this->at(pos)->assignFPValueVectorInternal({x, y}, activityMode::ACTIVEONLY);
+    }
+
+    /** @brief What the consumer does in an iteration: every individual that is due is evaluated */
+    void evaluateDue() {
+        for(auto &ind : *this) {
+            if(ind->is_due_for_processing()) {
+                ind->process();
+            }
+        }
+    }
+
+    std::vector<double> vertex(std::size_t v) const {
+        return this->at(v)->internalFPValues(activityMode::ACTIVEONLY);
+    }
+};
+
+} // namespace
+
+TEST_CASE("Nelder-Mead applies trials only to the vertex they were built for", "[oa][nm]") {
+    // After a shrink (or a restart) the moved vertices are not evaluated yet. Their trials can only be
+    // built once their fitness is known: the worst vertex is chosen among real values, and the
+    // accepted trial replaces that same vertex. Guards against the trials of one unevaluated vertex
+    // being built and then loaded into another vertex that turned out to be the worst.
+    SteppedNelderMead nm;
+    nm.place(0, 0., 0.); // f = 0
+    nm.evaluateDue();
+    nm.place(1, 1., 0.); // f = 1, moved by a shrink: not yet evaluated
+    nm.place(2, 0., 1.); // f = 4, moved by a shrink: not yet evaluated
+
+    // The iteration of the shrink, and the next one
+    nm.proposeTrials();
+    nm.evaluateDue();
+    nm.applyNelderMeadDecision();
+    CHECK(nm.vertex(1) == std::vector<double>{1., 0.});
+    CHECK(nm.vertex(2) == std::vector<double>{0., 1.});
+
+    // With all vertices known, the worst (0, 1) is reflected to (1, -1) with f = 5 >= 4, and its inside
+    // contraction (0.25, 0.5) with f = 1.0625 < 4 replaces it (Lagarias et al. 1998, step 4).
+    nm.proposeTrials();
+    nm.evaluateDue();
+    nm.applyNelderMeadDecision();
+    CHECK(nm.vertex(0) == std::vector<double>{0., 0.});
+    CHECK(nm.vertex(1) == std::vector<double>{1., 0.});
+    CHECK(nm.vertex(2) == std::vector<double>{0.25, 0.5});
+}
+
+/******************************************************************************/
+
 TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
     auto pop = std::make_shared<OA::GParameterScan>();
     // A 5-step grid per dimension over [-5, 5] includes 0, so the sphere optimum is on the grid.
