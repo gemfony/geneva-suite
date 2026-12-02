@@ -27,10 +27,13 @@
 #
 ################################################################################
 #
-# GGlobalDefines.hpp is a regular, manually maintained header; the Geneva version
-# and the minimum Boost version are written there (see the comments there for the
-# encoding rules).
+# GGlobalDefines.hpp is generated from GGlobalDefines.hpp.in into the build tree, with the minimum
+# Boost version of CMakeModules/GemRequirements.cmake; the Geneva version is written in the
+# template (see the comments there for the encoding rules). It is installed with the other headers.
 #
+CONFIGURE_FILE(GGlobalDefines.hpp.in ${GEM_COMMON_GENERATED_INCLUDES}/common/GGlobalDefines.hpp @ONLY)
+INSTALL(FILES ${GEM_COMMON_GENERATED_INCLUDES}/common/GGlobalDefines.hpp
+	DESTINATION ${INSTALL_PREFIX_INCLUDES}/common)
 
 # The IDE's header target (a workaround for a CLion problem, CPP270 in the JetBrains issue tracker):
 # every header below this directory, found again whenever one is added or removed.

@@ -78,7 +78,8 @@
  * literal, and an invalid one as soon as a minor/patch digit is 8 or 9.
  *
  * This is the only place where the version is written: the top-level CMakeLists.txt reads it
- * from the macros below.
+ * from the macros below, in the template common/GGlobalDefines.hpp.in, from which the build
+ * generates this header.
  */
 // Macros, not enumerators: CMake reads them from this file, and GEM_VERSION_STRING stringizes them.
 // NOLINTBEGIN(modernize-macro-to-enum)
@@ -97,10 +98,10 @@
  * Encoding: major(1 digit) + "0" + minor(2 digits) + "00"
  * Example:  1.91  →  "1" + "0" + "91" + "00"  =  109100
  *
- * This is the only place where the minimum is written: CMakeModules/CommonGemBuild.cmake reads
- * it from this macro.
+ * The minimum is written only in CMakeModules/GemRequirements.cmake (GEM_MIN_BOOST_VERSION), from
+ * which the build fills in this number when it generates this header.
  */
-#define GEM_MIN_BOOST_VERSION_NUMBER 109100
+#define GEM_MIN_BOOST_VERSION_NUMBER @GEM_MIN_BOOST_VERSION_NUMBER@
 
 #if BOOST_VERSION < GEM_MIN_BOOST_VERSION_NUMBER
 #error "Error: Boost is older than GEM_MIN_BOOST_VERSION_NUMBER in common/GGlobalDefines.hpp !"

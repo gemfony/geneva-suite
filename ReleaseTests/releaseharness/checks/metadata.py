@@ -2,7 +2,7 @@
 and release metadata").
 
 These are static, host-side checks (no container needed): the version the
-build uses is parsed from GGlobalDefines.hpp, where it is written, and the CHANGES
+build uses is parsed from GGlobalDefines.hpp.in, where it is written, and the CHANGES
 file is confirmed to carry a matching entry. ``make doc`` itself runs as a build check (build.py).
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ..model import CheckResult, Status, Tier
 
-_VERSION_HEADER = Path("libs/common/include/common/GGlobalDefines.hpp")
+_VERSION_HEADER = Path("libs/common/include/common/GGlobalDefines.hpp.in")
 
 _VER_RE = {
     "major": re.compile(r"^#define[ \t]+GEM_VERSION_MAJOR[ \t]+(\d+)", re.MULTILINE),
@@ -30,7 +30,7 @@ def _result(check: str, status: Status, message: str, started: float) -> CheckRe
 
 
 def cmake_version(source_dir: Path) -> tuple[str | None, CheckResult]:
-    """Parse the version from GGlobalDefines.hpp (the top-level CMakeLists.txt reads it there)."""
+    """Parse the version from GGlobalDefines.hpp.in (the top-level CMakeLists.txt reads it there)."""
     started = time.monotonic()
     header = source_dir / _VERSION_HEADER
     if not header.exists():

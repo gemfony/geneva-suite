@@ -419,6 +419,13 @@ $(printf '        %-34s { "type": %-11s "value": "%s" }' "\"${1}\":" "\"${2}\","
 
 # _print_preset <name> <display name> <description> <binary dir>
 _print_preset() {
+	# The minimum CMake version is that of the top-level CMakeLists.txt
+	_CMAKE_MIN=$(sed -n 's/^CMAKE_MINIMUM_REQUIRED(VERSION \([0-9]*\)\.\([0-9]*\).*/"major": \1, "minor": \2/p' \
+		"${PROJECTROOT}/CMakeLists.txt")
+	if [ -z "${_CMAKE_MIN}" ]; then
+		echo -e "\nError: no CMAKE_MINIMUM_REQUIRED(VERSION <major>.<minor>) in ${PROJECTROOT}/CMakeLists.txt\n" >&2
+		exit 1
+	fi
 	_PRESET_VARS=""
 	_preset_add "CMAKE_INSTALL_PREFIX"         "PATH"   "${INSTALLDIR}"
 	_preset_add "CMAKE_VERBOSE_MAKEFILE"       "BOOL"   "${VERBOSEMAKEFILE}"
@@ -453,7 +460,7 @@ _print_preset() {
 	cat <<ENDOFPRESET
 {
   "version": 3,
-  "cmakeMinimumRequired": { "major": 3, "minor": 27, "patch": 0 },
+  "cmakeMinimumRequired": { ${_CMAKE_MIN}, "patch": 0 },
   "configurePresets": [
     {
       "name": "${1}",

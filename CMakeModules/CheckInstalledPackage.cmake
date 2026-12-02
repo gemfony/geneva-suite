@@ -101,11 +101,12 @@
 #   JOBS             parallel build jobs for each probe
 #   BINDIR           CMAKE_INSTALL_BINDIR of the build: where the programs are installed
 #   LAYOUT           "relative" (the default) or "absolute", see above
+#   CMAKE_MIN        the minimum CMake version of the build (CMAKE_MINIMUM_REQUIRED_VERSION)
 # and, set by this script for a lane only: LANE, ROOT, GENERATOR.
 #
 ################################################################################
 
-FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER BUILD_TYPE BOOST_DIR JOBS BINDIR)
+FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER BUILD_TYPE BOOST_DIR JOBS BINDIR CMAKE_MIN)
 	IF(NOT DEFINED ${_var} OR "${${_var}}" STREQUAL "")
 		MESSAGE(FATAL_ERROR "CheckInstalledPackage.cmake needs -D${_var}=...")
 	ENDIF()
@@ -396,7 +397,7 @@ FUNCTION(gip_lane_flags)
 	SET(_flags_src "${ROOT}/flags-src")
 	FILE(MAKE_DIRECTORY "${_flags_src}")
 	STRING(CONCAT _flags_lists
-		"cmake_minimum_required(VERSION 4.0)\n"
+		"cmake_minimum_required(VERSION ${CMAKE_MIN})\n"
 		"project(GenevaFlagsProbe CXX)\n"
 		"find_package(Geneva CONFIG REQUIRED)\n"
 		"foreach(_f MPI GPU)\n"
@@ -533,7 +534,7 @@ ENDIF()
 # The ldd check of step 2 and steps 3 to 5: the lanes, all at the same time.
 SET(_lane_args "")
 FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER CXX_LAUNCHER BUILD_TYPE BOOST_DIR CATCH2_DIR
-		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT)
+		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
 	STRING(APPEND _lane_args " '-D${_var}=${${_var}}'")
 ENDFOREACH()
 STRING(APPEND _lane_args " '-DGENERATOR=${_generator}' -P '${CMAKE_CURRENT_LIST_FILE}'")

@@ -41,6 +41,9 @@ PROJECT (Geneva_Library_Collection LANGUAGES C CXX)
 # at build time (just writes one JSON next to the Makefiles).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# The minimum versions of Boost, the compilers and CUDA, each written once
+include(${PROJECT_SOURCE_DIR}/CMakeModules/GemRequirements.cmake)
+
 # Set ON to skip all CUDA compilation regardless of whether nvcc is present.
 # Overrides GEM_USE_CUDA_RNG, CUDA_NVCC, and CUDA_ROOT.  Useful when a
 # system CUDA installation is broken or incompatible (e.g. CUDA 13.1 + glibc 2.39).
@@ -244,13 +247,8 @@ if(NOT GEM_SKIP_CUDA)
         unset(_gem_cuda_root)
     endif()
 
-    # The minimum supported CUDA version (toolkit AND device driver). 13.3 is the first CUDA Geneva
-    # targets: its host front end consumes the C++23 code base, and earlier versions are no longer
-    # validated against. Bump this in lock-step with the documented requirement (README, docs,
-    # scripts/genevaConfig.gcfg). Overridable via -DGEM_MIN_CUDA_VERSION for advanced users/tests.
-    if(NOT DEFINED GEM_MIN_CUDA_VERSION)
-        set(GEM_MIN_CUDA_VERSION 13.3)
-    endif()
+    # The minimum supported CUDA version (toolkit AND device driver) is GEM_MIN_CUDA_VERSION
+    # (CMakeModules/GemRequirements.cmake).
 
     include(CheckLanguage)
     check_language(CUDA)
@@ -497,14 +495,14 @@ endif()
 ###############################################################################
 # The library/package version. Uneven minor numbers denote development versions
 # while even minor numbers stand for production releases. The version is written
-# only in libs/common/include/common/GGlobalDefines.hpp and is read from there.
+# only in libs/common/include/common/GGlobalDefines.hpp.in and is read from there.
 #
 # The pre-release tag (e.g. "beta1", the header's GEM_VERSION_PRERELEASE without
 # its dash) rides only in the human-facing strings (full version, install prefix,
 # Doxygen, CPack) -- GEM_VERSION stays pure x.y.z, as required by the library
 # VERSION property and WRITE_BASIC_PACKAGE_VERSION_FILE.
 
-SET(_GEM_VERSION_HEADER "${PROJECT_SOURCE_DIR}/libs/common/include/common/GGlobalDefines.hpp")
+SET(_GEM_VERSION_HEADER "${PROJECT_SOURCE_DIR}/libs/common/include/common/GGlobalDefines.hpp.in")
 FILE(STRINGS "${_GEM_VERSION_HEADER}" _GEM_VERSION_LINES
 	REGEX "^#define[ \t]+GEM_VERSION_(MAJOR|MINOR|PATCH|PRERELEASE)[ \t]")
 FOREACH(_comp MAJOR MINOR PATCH)
@@ -801,7 +799,8 @@ IF (GEM_BUILD_TESTS)
 			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
 			-DGIT=${GIT_EXECUTABLE}
 			-DJOBS=4
-			-DBINDIR=${CMAKE_INSTALL_BINDIR})
+			-DBINDIR=${CMAKE_INSTALL_BINDIR}
+			-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
 		ADD_TEST(
 			NAME GenevaInstalledPackageProbes
 			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
@@ -1003,6 +1002,7 @@ IF (GEM_BUILD_TESTS)
 			COMMAND ${CMAKE_COMMAND} -DPART=${_part} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/gate.sh
 				-DVERIFY_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/verify.sh
 				-DWORK_DIR=${PROJECT_BINARY_DIR}/${_part}ScriptVerdicts
+				-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGateScript.cmake
 		)
 		SET_TESTS_PROPERTIES(${_test_${_part}} PROPERTIES LABELS "conventions")
@@ -1187,6 +1187,7 @@ IF (GEM_BUILD_TESTS)
 			COMMAND ${CMAKE_COMMAND} -DMODULE=${PROJECT_SOURCE_DIR}/CMakeModules/GemProgramStamp.cmake
 				-DGIT=${GIT_EXECUTABLE} -DCXX_COMPILER=${CMAKE_CXX_COMPILER}
 				-DWORK=${CMAKE_BINARY_DIR}/GemProgramStamp
+				-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGemProgramStamp.cmake
 		)
 		SET_TESTS_PROPERTIES(GemProgramStamp PROPERTIES LABELS "conventions" TIMEOUT 120)

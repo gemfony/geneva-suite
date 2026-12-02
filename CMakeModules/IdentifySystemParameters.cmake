@@ -122,14 +122,14 @@ FUNCTION (
             "not on ${CMAKE_SYSTEM_NAME} (INSTALL)")
     ENDIF()
 
-    # The compiler floor is the GCC and Clang that Ubuntu 26.10, the recommended platform, ships:
-    # GCC 15 and Clang 22. Both cover the C++23 library surface Geneva relies on.
+    # The compiler floor: GEM_MIN_GCC_VERSION and GEM_MIN_CLANG_VERSION (GemRequirements.cmake)
     IF(${CMAKE_CXX_COMPILER_ID} STREQUAL ${CLANG_DEF_IDENTIFIER})
-        SET(COMPILER_MIN_VER 22.0)
+        SET(COMPILER_MIN_VER ${GEM_MIN_CLANG_VERSION})
     ELSEIF(${CMAKE_CXX_COMPILER_ID} STREQUAL ${GNU_DEF_IDENTIFIER})
-        SET(COMPILER_MIN_VER 15.0)
+        SET(COMPILER_MIN_VER ${GEM_MIN_GCC_VERSION})
     ELSE()
-        MESSAGE(FATAL_ERROR "Unsupported compiler: ${CMAKE_CXX_COMPILER_ID}. Geneva requires GCC >= 15 or Clang >= 22.")
+        MESSAGE(FATAL_ERROR "Unsupported compiler: ${CMAKE_CXX_COMPILER_ID}. Geneva requires "
+            "GCC >= ${GEM_MIN_GCC_VERSION} or Clang >= ${GEM_MIN_CLANG_VERSION}.")
     ENDIF()
 
     IF(${CMAKE_CXX_COMPILER_VERSION} VERSION_LESS ${COMPILER_MIN_VER})

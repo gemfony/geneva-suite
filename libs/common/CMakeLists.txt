@@ -42,6 +42,9 @@
 # minimal build still only descends into include and src.
 ################################################################################
 
+# Where the headers generated from templates (common/GGlobalDefines.hpp) are written; a public
+# include directory of the library in the build tree (src/CMakeLists.txt)
+SET ( GEM_COMMON_GENERATED_INCLUDES ${CMAKE_CURRENT_BINARY_DIR}/generated )
 ADD_SUBDIRECTORY ( include/common )
 ADD_SUBDIRECTORY ( src )
 # Core build-time tooling (the config-overlay helper), built unconditionally after the library it links.

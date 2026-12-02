@@ -136,10 +136,9 @@ that builds Debug with ThreadSanitizer (`SANITIZER=thread`); matching is
 case-insensitive.
 
 Geneva's requirements are GCC >= 15, Clang >= 22, CMake >= 4.0 and
-Boost >= 1.91; at configure time the compiler floor is enforced by
-`CMakeModules/IdentifySystemParameters.cmake`, the Boost floor by the Boost
-search in `CMakeModules/CommonGemBuild.cmake`. Every in-image toolchain meets
-it.
+Boost >= 1.91; the floors of Boost, the compilers and CUDA are written in
+`CMakeModules/GemRequirements.cmake`, from which the configure checks them.
+Every in-image toolchain meets them.
 
 ---
 
