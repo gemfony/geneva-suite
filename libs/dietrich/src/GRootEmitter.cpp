@@ -501,16 +501,21 @@ std::string floorShadow(const RootSeries &s, const std::string &graph, const std
  * onto the floor plane through the view and filled with the palette colour of its value. The surface
  * is then painted again on top, so it hides the parts of the map that lie behind it.
  *
- * The z range of the box is pinned to the data's own minimum and maximum, so that the map lies at
- * exactly those heights and an overlay drawn there sits on it.
+ * The z range of the box is pinned to the lowest and highest value of the pad's 3-d graphs, so that
+ * the map lies at exactly those heights and an overlay drawn there sits on it.
  *
  * @param s A 3-d graph with a projection (the primary of its pad)
  * @param graph The name of its graph
+ * @param z_range The lowest and highest value of the pad's 3-d graphs (zRangeOfPad())
  * @param indent The indentation of every line
  * @return The statements that draw the projected surface
  */
-std::string
-projectedSurface(const RootSeries &s, const std::string &graph, const std::string &indent) {
+std::string projectedSurface(
+    const RootSeries &s,
+    const std::string &graph,
+    std::pair<double, double> z_range,
+    const std::string &indent
+) {
     if(s.secondary) {
         throw gem_exception(
             g_error_streamer()
@@ -533,9 +538,7 @@ projectedSurface(const RootSeries &s, const std::string &graph, const std::strin
         );
     }
 
-    const auto [z_min_it, z_max_it] = std::ranges::minmax_element(doublesOf(s, 2));
-    const double z_min = *z_min_it;
-    const double z_max = *z_max_it;
+    const auto [z_min, z_max] = z_range;
     const surfaceProjection projection = s.spec.projection.value_or(surfaceProjection::NONE);
     const bool surface = s.spec.surface.value_or(true);
 
@@ -610,12 +613,38 @@ projectedSurface(const RootSeries &s, const std::string &graph, const std::strin
 }
 
 /**
+ * The z range of a pad whose primary is a 3-d graph: from the lowest to the highest value of the
+ * primary and of the 3-d graphs laid over it. ROOT draws a pad's box over the primary's values alone
+ * and leaves out the points of an overlay that lie below or above it.
+ *
+ * @param pad The series of the pad, the primary first
+ * @return The lowest and the highest value (0 and 0 for a primary without a z column)
+ */
+std::pair<double, double> zRangeOfPad(const std::vector<RootSeries> &pad) {
+    if(pad.empty() or pad.front().columns.size() < 3) {
+        return {0., 0.};
+    }
+    auto [z_lo, z_hi] = columnRange(pad.front().columns[2]);
+    for(const auto &overlay : pad | std::views::drop(1)) {
+        if(overlay.spec.kind != plotKind::graph_3d or pointsOf(overlay) == 0) {
+            continue;
+        }
+        const auto [o_lo, o_hi] = columnRange(overlay.columns[2]);
+        z_lo = std::min(z_lo, o_lo);
+        z_hi = std::max(z_hi, o_hi);
+    }
+    return {z_lo, z_hi};
+}
+
+/**
  * @param s A 3-d graph
+ * @param pad The series of its pad (the box of the primary holds the points of its overlays)
  * @param indent The indentation of every line
  * @return The statements that draw it: its points, their shadows, a projected surface, a line
  *         through the points
  */
-std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
+std::string
+graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std::string &indent) {
     GClassicStream out;
     const auto arrays = arraysOf(s);
     const std::string graph = "graph_" + suffixOf(s);
@@ -659,6 +688,16 @@ std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
         out << indent << "gPad->SetRightMargin(" << FLATPALETTEMARGIN << ");" << '\n';
     }
     if(s.spec.projection.value_or(surfaceProjection::NONE) == surfaceProjection::NONE) {
+        // The box of a primary is widened where an overlay's points lie below or above it; otherwise
+        // ROOT keeps its own range.
+        if(not s.secondary and n > 0) {
+            const auto own = columnRange(s.columns[2]);
+            const auto all = zRangeOfPad(pad);
+            if(all != own) {
+                out << indent << graph << "->SetMinimum(" << all.first << ");" << '\n'
+                    << indent << graph << "->SetMaximum(" << all.second << ");" << '\n';
+            }
+        }
         if(shadow and s.secondary) {
             out << floorShadow(s, graph, indent);
         }
@@ -670,7 +709,7 @@ std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
         }
     }
     else {
-        out << projectedSurface(s, graph, indent);
+        out << projectedSurface(s, graph, zRangeOfPad(pad), indent);
     }
     // The titles of the two floor axes are centred on their axis and set clear of the tick labels:
     // ROOT puts them at the far end of the axis by default, where the x title ran into the colour
@@ -1093,7 +1132,7 @@ footerOf(const RootSeries &s, const std::vector<RootSeries> &pad, const std::str
     case plotKind::graph_2d_err:
         return graph2EDFooter(s, indent);
     case plotKind::graph_3d:
-        return graph3DFooter(s, indent);
+        return graph3DFooter(s, pad, indent);
     case plotKind::graph_4d:
         return graph4DFooter(s, pad, indent);
     case plotKind::hist_1d:

@@ -1510,6 +1510,35 @@ TEST_CASE(
     CHECK(floor.contains("Draw(\"SURF1 same\")"));
 }
 
+TEST_CASE("ROOT's box of a 3-d graph holds the points laid over it", "[plotting]") {
+    // One point at the height z over the 3 x 3 surface, whose values run from 0 to 4.
+    const auto withPoint = [](surfaceProjection where, double z) {
+        auto surface = smallSurface(where);
+        auto point = std::make_shared<GGraph3D>();
+        (*point) & std::tuple<double, double, double>(0.5, 0.5, z);
+        surface->registerSecondaryPlotter(point);
+        return render(surface, plotBackend::ROOT);
+    };
+
+    // Within the surface's range ROOT keeps its own box.
+    CHECK_FALSE(render(smallSurface(surfaceProjection::NONE), plotBackend::ROOT)
+                    .contains("graph__0->SetMinimum"));
+    CHECK_FALSE(withPoint(surfaceProjection::NONE, 1.).contains("graph__0->SetMinimum"));
+
+    // Below or above it the box reaches the point, which ROOT would otherwise leave out.
+    const std::string below = withPoint(surfaceProjection::NONE, -3.);
+    CHECK(below.contains("graph__0->SetMinimum(-3);"));
+    CHECK(below.contains("graph__0->SetMaximum(4);"));
+    const std::string above = withPoint(surfaceProjection::NONE, 7.);
+    CHECK(above.contains("graph__0->SetMinimum(0);"));
+    CHECK(above.contains("graph__0->SetMaximum(7);"));
+
+    // A projected map lies at the bottom of the box, below the point.
+    const std::string projected = withPoint(surfaceProjection::FLOOR, -3.);
+    CHECK(projected.contains("graph__0->SetMinimum(-3);"));
+    CHECK(projected.contains("const double z_p = -3;"));
+}
+
 TEST_CASE(
     "A 3-d graph's surface resolution reaches the spec and the interpolating backends",
     "[plotting]"
