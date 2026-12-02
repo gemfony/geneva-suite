@@ -253,7 +253,9 @@ public:
     /**
      * @brief Sets the style of the line this plotter draws: solid (the default), dashed, dotted
      * or dash-dotted. It takes effect where a line is drawn through the points of a 2-d graph
-     * (with or without errors) or along a 1-d function; its legend sample follows it.
+     * (with or without errors) or along a 1-d function; its legend sample follows it. ROOT's PNG
+     * output starts the pattern anew at every segment of the line, so a line of segments only a
+     * pixel or two long looks solid there; such a line is best drawn through fewer points.
      */
     void setLineStyle(gLineStyle line_style);
     /**
