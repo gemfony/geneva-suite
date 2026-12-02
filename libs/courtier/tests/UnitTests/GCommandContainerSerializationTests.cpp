@@ -30,8 +30,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <cstddef>
+#include <cstdlib>
 #include <initializer_list>
 #include <memory>
+#include <new>
 #include <string>
 #include <string_view>
 
@@ -335,4 +338,70 @@ TEST_CASE("The binary layout of a HELLO is fixed", "[courtier][serialization]") 
     CHECK(got.program() == "P2");
     CHECK(got.keepAlive() == std::chrono::milliseconds(0x0102));
     CHECK(got.release() == "V3");
+}
+
+/******************************************************************************/
+// --- a message is built in one buffer ---------------------------------------------------------
+// container_to_string() runs once per message a client or a server sends. The payload (the work
+// item, as large as the individual) is written behind the head into the buffer of the message;
+// before, it was copied out of its archive and then into the message. The allocations at least as
+// large as the payload are counted by replacing the global allocation functions in this executable.
+
+namespace {
+/// The allocations of this thread of at least largeAllocationSize() bytes (while counting)
+std::size_t &largeAllocationsCounted() {
+    thread_local std::size_t n = 0;
+    return n;
+}
+/// The size from which this thread counts an allocation; 0 counts none
+std::size_t &largeAllocationSize() {
+    thread_local std::size_t size = 0;
+    return size;
+}
+} // namespace
+
+// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
+// operator new with operator delete and warns of a mismatched pair.
+[[gnu::noinline]] void *operator new(std::size_t size) {
+    if(largeAllocationSize() != 0 && size >= largeAllocationSize()) {
+        ++largeAllocationsCounted();
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+    if(void *p = std::malloc(size == 0 ? 1 : size)) {
+        return p;
+    }
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void *p) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+
+TEST_CASE("A binary message is built without copying its payload", "[courtier][serialization]") {
+    using large_container_type = GCommandContainerT<GRandomNumberContainer>;
+    constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+    const large_container_type sent{
+        GFrameKind::WORK,
+        std::make_unique<GRandomNumberContainer>(100000)
+    };
+    const std::size_t payload_size = sent.payloadToString(BIN).size();
+    REQUIRE(payload_size > 100000 * sizeof(double));
+
+    const std::size_t before = largeAllocationsCounted();
+    largeAllocationSize() = payload_size;
+    const std::string message = container_to_string(sent, BIN);
+    largeAllocationSize() = 0;
+
+    CHECK(largeAllocationsCounted() - before == 1);
+    const std::size_t head_size = sent.headToString(BIN).size();
+    REQUIRE(message.size() == 4 + head_size + payload_size);
+    CHECK(message.substr(4 + head_size) == sent.payloadToString(BIN));
+
+    large_container_type got{GFrameKind::NONE};
+    REQUIRE_NOTHROW(container_from_string(message, got, BIN));
+    CHECK(got.kind() == GFrameKind::WORK);
+    REQUIRE(got.item() != nullptr);
+    CHECK(got.item()->getSubmissionUuid() == sent.item()->getSubmissionUuid());
 }
