@@ -34,6 +34,7 @@
 
 // Standard headers
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
@@ -48,17 +49,33 @@
 /**
  * Shared CPU math for the Mona-Lisa problem of the example cuda-worker. The fitness of a candidate
  * is the deviation of the alpha-blended triangle superimposition from a TARGET image, summed per
- * pixel and channel through a rational saturation function -- exactly the metric example
- * cuda-worker's GPU kernel uses.
+ * pixel and channel through a rational saturation function.
  *
- * These pure host functions back the individual's evaluate() (CPU); the runtime CUDA kernel
- * (kernels/monalisa_eval_*.cu) replicates the SAME formulas, so a CPU run (via a CPU consumer such as
- * --consumer stc) and a GPU run give the same fitness and the GPU can be cross-checked against the CPU.
+ * These pure host functions back the individual's evaluate() (CPU); the runtime CUDA kernels
+ * (kernels/monalisa_eval_*.cu) take the SAME steps in the same order, so a CPU run (via a CPU
+ * consumer such as --consumer stc) and a GPU run stay comparable and the GPU can be cross-checked
+ * against the CPU:
  *
- * The scalar type is selected at COMPILE TIME via gimage_fp_t (GImageScalar.hpp): FLOAT by default
- * (the CMake option GIMAGE_USE_FLOAT is ON), or DOUBLE when that option is OFF. Double precision
- * makes the CPU/GPU cross-check tight (parity to ~1e-9); float is the faster FP32 path. The
- * matching device kernel is selected through the default GPU-consumer config.
+ *  1. Per triangle once: its circumcircle in pixels (centre, squared radius) and its three corners
+ *     (circleOf(), cornersOf()).
+ *  2. The image is cut into tiles of TILE x TILE pixels, visited row by row. Per tile, the list of
+ *     the triangles whose circumcircle can touch the tile (circleTouchesTile()), in genome order.
+ *     The test is conservative: every triangle the per-pixel circle test of a pixel of the tile
+ *     accepts is in the list, so the list changes no pixel's colour.
+ *  3. Per pixel of the tile, the triangles of the list in their order: the circumcircle test
+ *     (insideCircle()), then the exact edge test (insideTriangle()), then the blend (blend()).
+ *  4. The sum: the deviation of a pixel (deviation(), three channels) is added to the part of its
+ *     index inside the tile (TILE_PARTS parts -- on the GPU one thread each); the parts are joined
+ *     in double in a fixed tree (joinParts()). The value is a function of the genome alone.
+ *
+ * What remains different between the two sides is the rounding of single operations: nvcc
+ * contracts a multiply and an add into one fused operation, and the device sine and cosine may
+ * differ from the host's in the last bit. The parity test in GImageIndividualTests.cpp states the
+ * largest deviation measured.
+ *
+ * The functions are templates over the scalar, so that the tests can check both kernels; the
+ * example itself uses gimage_fp_t (GImageScalar.hpp), FLOAT by default (the CMake option
+ * GIMAGE_USE_FLOAT is ON), or DOUBLE when that option is OFF.
  *
  * Genome layout (flat, == the GGenome::parameterValues() order; alpha-sort disabled so order is canonical):
  *   per triangle (10 scalars): cx, cy, radius, angle1, angle2, angle3, r, g, b, alpha   (all in [0,1])
@@ -66,8 +83,24 @@
  */
 namespace Gem::Geneva::MonaLisa {
 
-constexpr gimage_fp_t RSF_FACTOR =
-    gimage_fp_t(0.04); ///< rational-saturation-function factor (matches example cuda-worker)
+/** @brief The edge of a square tile, in pixels. */
+constexpr int TILE = 16;
+/** @brief The pixels of a tile = the parts of the sum = the threads of a block on the GPU. */
+constexpr int TILE_PARTS = TILE * TILE;
+/** @brief The parts that are joined first, one group each (a warp on the GPU). */
+constexpr int PART_GROUP = 32;
+
+/** @brief The factor of the rational saturation function. */
+template <typename T>
+constexpr T RSF_FACTOR = T(0.04);
+
+/**
+ * @brief The relative margin of the tile test: a squared distance computed in T is within a few
+ * units of rounding of the exact value, far less than 2^-16, so with this margin the tile test
+ * never misses a triangle the per-pixel circle test accepts.
+ */
+template <typename T>
+constexpr T TILE_MARGIN = T(1) + T(1) / T(65536);
 
 /** @brief The target image, loaded once from a PNG: width/height and W*H*3 RGB scalars in [0,1]. */
 struct Target {
@@ -100,130 +133,208 @@ inline void loadTarget(const std::string &path) {
     t.rgb.assign(rgbf.begin(), rgbf.end());
 }
 
-/** @brief The three corner coordinates of a circle-triangle, scaled to image space. */
-inline void calculateCorners(const gimage_fp_t *tri, int width, int height, gimage_fp_t *out6) {
-    const gimage_fp_t cx = tri[0] * width;
-    const gimage_fp_t cy = tri[1] * height;
-    const gimage_fp_t radius = tri[2];
-    const gimage_fp_t scale = static_cast<gimage_fp_t>(width < height ? width : height);
-    const gimage_fp_t twoPi = gimage_fp_t(2) * std::numbers::pi_v<gimage_fp_t>;
-    for(int k = 0; k < 3; ++k) {
-        const gimage_fp_t ang = tri[3 + k] * twoPi;
-        out6[k * 2 + 0] = cx + radius * std::cos(ang) * scale;
-        out6[k * 2 + 1] = cy + radius * std::sin(ang) * scale;
-    }
+/** @brief The circumcircle of a triangle, in pixels: centre and squared radius. */
+template <typename T>
+struct Circle {
+    T cx;
+    T cy;
+    T r2;
+};
+
+/** @brief The circumcircle of the triangle @p tri (10 genome scalars) on a @p W x @p H canvas. */
+template <typename T>
+Circle<T> circleOf(const T *tri, int W, int H) {
+    const T radius = tri[2] * static_cast<T>(W < H ? W : H);
+    return {tri[0] * static_cast<T>(W), tri[1] * static_cast<T>(H), radius * radius};
 }
 
-/** @brief Point-in-triangle test (bounding-box reject + three edge signs), matching the kernel. */
-inline bool pointInTriangle(gimage_fp_t px, gimage_fp_t py, const gimage_fp_t *c) {
-    const gimage_fp_t x1 = c[0], y1 = c[1], x2 = c[2], y2 = c[3], x3 = c[4], y3 = c[5];
-    const gimage_fp_t minx = std::min(x1, std::min(x2, x3));
-    const gimage_fp_t maxx = std::max(x1, std::max(x2, x3));
-    const gimage_fp_t miny = std::min(y1, std::min(y2, y3));
-    const gimage_fp_t maxy = std::max(y1, std::max(y2, y3));
-    if(px < minx || px > maxx || py < miny || py > maxy) {
-        return false;
+/** @brief The three corners (x1, y1, x2, y2, x3, y3) of the triangle @p tri, in pixels. */
+template <typename T>
+std::array<T, 6> cornersOf(const T *tri, int W, int H) {
+    const T cx = tri[0] * static_cast<T>(W);
+    const T cy = tri[1] * static_cast<T>(H);
+    const T radius = tri[2] * static_cast<T>(W < H ? W : H);
+    const T twoPi = T(2) * std::numbers::pi_v<T>;
+    std::array<T, 6> c{};
+    for(int k = 0; k < 3; ++k) {
+        const T ang = tri[3 + k] * twoPi;
+        c[k * 2 + 0] = cx + radius * std::cos(ang);
+        c[k * 2 + 1] = cy + radius * std::sin(ang);
     }
-    const gimage_fp_t d1 = (px - x2) * (y1 - y2) - (py - y2) * (x1 - x2);
-    const gimage_fp_t d2 = (px - x3) * (y2 - y3) - (py - y3) * (x2 - x3);
-    const gimage_fp_t d3 = (px - x1) * (y3 - y1) - (py - y1) * (x3 - x1);
+    return c;
+}
+
+/** @brief Whether the circle @p c can touch a pixel centre of the tile whose top left pixel is
+ *  (@p x0, @p y0): its squared distance from the rectangle of the tile's pixel centres, with the
+ *  margin TILE_MARGIN (conservative, see there). */
+template <typename T>
+bool circleTouchesTile(int x0, int y0, const Circle<T> &c) {
+    const T loX = static_cast<T>(x0) + T(0.5);
+    const T hiX = static_cast<T>(x0 + TILE) - T(0.5);
+    const T loY = static_cast<T>(y0) + T(0.5);
+    const T hiY = static_cast<T>(y0 + TILE) - T(0.5);
+    const T ex = std::max(T(0), std::max(loX - c.cx, c.cx - hiX));
+    const T ey = std::max(T(0), std::max(loY - c.cy, c.cy - hiY));
+    return ex * ex + ey * ey <= c.r2 * TILE_MARGIN<T>;
+}
+
+/** @brief The circumcircle test of the pixel centre (@p px, @p py). */
+template <typename T>
+bool insideCircle(T px, T py, const Circle<T> &c) {
+    const T dx = px - c.cx;
+    const T dy = py - c.cy;
+    return dx * dx + dy * dy <= c.r2;
+}
+
+/** @brief The exact test of the pixel centre (@p px, @p py) against the triangle with the corners
+ *  @p c: the three edge signs (a point on an edge is inside). */
+template <typename T>
+bool insideTriangle(T px, T py, const T *c) {
+    const T x1 = c[0], y1 = c[1], x2 = c[2], y2 = c[3], x3 = c[4], y3 = c[5];
+    const T d1 = (px - x2) * (y1 - y2) - (py - y2) * (x1 - x2);
+    const T d2 = (px - x3) * (y2 - y3) - (py - y3) * (x2 - x3);
+    const T d3 = (px - x1) * (y3 - y1) - (py - y1) * (x3 - x1);
     const bool hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
     const bool hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
     return not(hasNeg && hasPos);
 }
 
+/** @brief Blends the colour of the triangle @p tri over the colour (@p r, @p g, @p b). */
+template <typename T>
+void blend(T &r, T &g, T &b, const T *tri) {
+    const T a = tri[9];
+    r = (T(1) - a) * r + a * tri[6];
+    g = (T(1) - a) * g + a * tri[7];
+    b = (T(1) - a) * b + a * tri[8];
+}
+
+/** @brief The deviation of one channel: the rational saturation of the difference. */
+template <typename T>
+T deviation(T target, T colour) {
+    const T d = target - colour;
+    return d * d / (d * d + RSF_FACTOR<T>);
+}
+
 /**
- * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p W x @p H canvas and returns the
- * rational-saturation deviation from @p targetRGB (W*H*3). Corners are precomputed once per triangle.
+ * @brief Joins the parts of the sum in double, in a fixed tree: inside each group of PART_GROUP
+ * parts pairwise at the distances 16, 8, 4, 2, 1 (on the GPU a warp's shuffle), then the group
+ * sums at the distances 4, 2, 1.
  */
-inline gimage_fp_t score(
-    const gimage_fp_t *params,
+template <typename T>
+double joinParts(const std::array<T, TILE_PARTS> &parts) {
+    std::array<double, TILE_PARTS> v{};
+    std::copy(parts.begin(), parts.end(), v.begin());
+    constexpr int N_GROUPS = TILE_PARTS / PART_GROUP;
+    std::array<double, N_GROUPS> groups{};
+    for(int g = 0; g < N_GROUPS; ++g) {
+        double *const w = v.data() + g * PART_GROUP;
+        for(int s = PART_GROUP / 2; s > 0; s /= 2) {
+            for(int i = 0; i < s; ++i) {
+                w[i] += w[i + s];
+            }
+        }
+        groups[g] = w[0];
+    }
+    for(int s = N_GROUPS / 2; s > 0; s /= 2) {
+        for(int i = 0; i < s; ++i) {
+            groups[i] += groups[i + s];
+        }
+    }
+    return groups[0];
+}
+
+/** @brief The per-call storage of the renderer, kept between calls to save allocations. */
+template <typename T>
+struct RenderScratch {
+    std::vector<Circle<T>> circles;
+    std::vector<std::array<T, 6>> corners;
+    std::vector<int> tileList; ///< the triangles of the current tile, in genome order
+};
+
+/**
+ * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p W x @p H canvas, tile by tile,
+ * and hands every pixel to @p pixel as (x, y, index inside the tile, r, g, b).
+ */
+template <typename T, typename PixelFunction>
+void renderTiles(
+    const T *params,
     int dim,
     int W,
     int H,
-    const gimage_fp_t *targetRGB,
-    std::vector<gimage_fp_t> &cornerScratch
+    RenderScratch<T> &scratch,
+    PixelFunction &&pixel
 ) {
     const int NT = (dim - 3) / 10;
-    const gimage_fp_t bgR = params[10 * NT + 0];
-    const gimage_fp_t bgG = params[10 * NT + 1];
-    const gimage_fp_t bgB = params[10 * NT + 2];
-
-    cornerScratch.resize(static_cast<std::size_t>(NT) * 6);
+    const T *const bg = params + 10 * NT;
+    scratch.circles.resize(static_cast<std::size_t>(NT));
+    scratch.corners.resize(static_cast<std::size_t>(NT));
     for(int t = 0; t < NT; ++t) {
-        calculateCorners(params + t * 10, W, H, cornerScratch.data() + t * 6);
+        scratch.circles[t] = circleOf(params + t * 10, W, H);
+        scratch.corners[t] = cornersOf(params + t * 10, W, H);
     }
-
-    gimage_fp_t sum = gimage_fp_t(0);
-    for(int y = 0; y < H; ++y) {
-        for(int x = 0; x < W; ++x) {
-            const gimage_fp_t px = x + gimage_fp_t(0.5);
-            const gimage_fp_t py = y + gimage_fp_t(0.5);
-            gimage_fp_t r = bgR, g = bgG, b = bgB;
+    for(int y0 = 0; y0 < H; y0 += TILE) {
+        for(int x0 = 0; x0 < W; x0 += TILE) {
+            scratch.tileList.clear();
             for(int t = 0; t < NT; ++t) {
-                if(pointInTriangle(px, py, cornerScratch.data() + t * 6)) {
-                    const gimage_fp_t *tri = params + t * 10;
-                    const gimage_fp_t a = tri[9];
-                    r = (gimage_fp_t(1) - a) * r + a * tri[6];
-                    g = (gimage_fp_t(1) - a) * g + a * tri[7];
-                    b = (gimage_fp_t(1) - a) * b + a * tri[8];
+                if(circleTouchesTile(x0, y0, scratch.circles[t])) {
+                    scratch.tileList.push_back(t);
                 }
             }
-            const std::size_t idx = (static_cast<std::size_t>(y) * W + x) * 3;
-            const gimage_fp_t dr = targetRGB[idx] - r;
-            const gimage_fp_t dg = targetRGB[idx + 1] - g;
-            const gimage_fp_t db = targetRGB[idx + 2] - b;
-            sum += dr * dr / (dr * dr + RSF_FACTOR);
-            sum += dg * dg / (dg * dg + RSF_FACTOR);
-            sum += db * db / (db * db + RSF_FACTOR);
+            for(int k = 0; k < TILE_PARTS; ++k) {
+                const int x = x0 + k % TILE;
+                const int y = y0 + k / TILE;
+                if(x >= W || y >= H) {
+                    continue;
+                }
+                const T px = static_cast<T>(x) + T(0.5);
+                const T py = static_cast<T>(y) + T(0.5);
+                T r = bg[0], g = bg[1], b = bg[2];
+                for(const int t : scratch.tileList) {
+                    if(insideCircle(px, py, scratch.circles[t]) &&
+                       insideTriangle(px, py, scratch.corners[t].data())) {
+                        blend(r, g, b, params + t * 10);
+                    }
+                }
+                pixel(x, y, k, r, g, b);
+            }
         }
     }
-    return sum;
+}
+
+/**
+ * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p W x @p H canvas and returns the
+ * rational-saturation deviation from @p targetRGB (W*H*3), summed as described above.
+ */
+template <typename T>
+T score(const T *params, int dim, int W, int H, const T *targetRGB, RenderScratch<T> &scratch) {
+    std::array<T, TILE_PARTS> parts{};
+    renderTiles(params, dim, W, H, scratch, [&](int x, int y, int k, T r, T g, T b) {
+        const std::size_t idx = (static_cast<std::size_t>(y) * W + x) * 3;
+        parts[k] += deviation(targetRGB[idx], r);
+        parts[k] += deviation(targetRGB[idx + 1], g);
+        parts[k] += deviation(targetRGB[idx + 2], b);
+    });
+    return static_cast<T>(joinParts(parts));
 }
 
 /**
  * @brief Renders the flat genome @p params (dim = 10*NT+3) into an 8-bit RGB buffer (W*H*3 bytes,
- * row-major, 3 bytes per pixel) using the SAME alpha-blend rasterisation as score(). This is what the
+ * row-major, 3 bytes per pixel) using the SAME rasterisation as score(). This is what the
  * image-output monitor saves to disk so the evolving candidate can be watched as a picture.
  */
-inline void
-renderToRGB(const gimage_fp_t *params, int dim, int W, int H, std::vector<unsigned char> &rgb_out) {
-    const int NT = (dim - 3) / 10;
-    const gimage_fp_t bgR = params[10 * NT + 0];
-    const gimage_fp_t bgG = params[10 * NT + 1];
-    const gimage_fp_t bgB = params[10 * NT + 2];
-
-    std::vector<gimage_fp_t> corners(static_cast<std::size_t>(NT) * 6);
-    for(int t = 0; t < NT; ++t) {
-        calculateCorners(params + t * 10, W, H, corners.data() + t * 6);
-    }
-
+template <typename T>
+void renderToRGB(const T *params, int dim, int W, int H, std::vector<unsigned char> &rgb_out) {
     rgb_out.resize(static_cast<std::size_t>(W) * H * 3);
-    auto toByte = [](gimage_fp_t v) -> unsigned char {
-        return static_cast<unsigned char>(
-            std::clamp(v, gimage_fp_t(0), gimage_fp_t(1)) * gimage_fp_t(255) + gimage_fp_t(0.5)
-        );
+    auto toByte = [](T v) -> unsigned char {
+        return static_cast<unsigned char>(std::clamp(v, T(0), T(1)) * T(255) + T(0.5));
     };
-    for(int y = 0; y < H; ++y) {
-        for(int x = 0; x < W; ++x) {
-            const gimage_fp_t px = x + gimage_fp_t(0.5);
-            const gimage_fp_t py = y + gimage_fp_t(0.5);
-            gimage_fp_t r = bgR, g = bgG, b = bgB;
-            for(int t = 0; t < NT; ++t) {
-                if(pointInTriangle(px, py, corners.data() + t * 6)) {
-                    const gimage_fp_t *tri = params + t * 10;
-                    const gimage_fp_t a = tri[9];
-                    r = (gimage_fp_t(1) - a) * r + a * tri[6];
-                    g = (gimage_fp_t(1) - a) * g + a * tri[7];
-                    b = (gimage_fp_t(1) - a) * b + a * tri[8];
-                }
-            }
-            const std::size_t idx = (static_cast<std::size_t>(y) * W + x) * 3;
-            rgb_out[idx + 0] = toByte(r);
-            rgb_out[idx + 1] = toByte(g);
-            rgb_out[idx + 2] = toByte(b);
-        }
-    }
+    RenderScratch<T> scratch;
+    renderTiles(params, dim, W, H, scratch, [&](int x, int y, int, T r, T g, T b) {
+        const std::size_t idx = (static_cast<std::size_t>(y) * W + x) * 3;
+        rgb_out[idx + 0] = toByte(r);
+        rgb_out[idx + 1] = toByte(g);
+        rgb_out[idx + 2] = toByte(b);
+    });
 }
 
 /** @brief Convenience: score a genome against the process-wide target. Throws a std::runtime_error
@@ -237,7 +348,7 @@ inline gimage_fp_t scoreAgainstTarget(const gimage_fp_t *params, int dim) {
             " before any evaluation (in a networked run also in every client)"
         );
     }
-    static thread_local std::vector<gimage_fp_t> scratch;
+    static thread_local RenderScratch<gimage_fp_t> scratch;
     return score(params, dim, t.width, t.height, t.rgb.data(), scratch);
 }
 

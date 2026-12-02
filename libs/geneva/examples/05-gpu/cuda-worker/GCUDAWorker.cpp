@@ -65,11 +65,11 @@
  * program does NOT optimise. Instead it draws N random individuals from the loaded factory and, for each,
  * compares the CPU reference fitness (the individual's own evaluate(), the SAME render+score the kernel
  * replicates) against the GPU fitness (the CUDA kernel via the device consumer). It prints per-item and
- * summary RELATIVE errors and a PARITY PASS/FAIL verdict, then exits with 0 (pass) or 1 (fail). Parity is
- * tolerance-based, not exact: the kernel accumulates in parallel (atomic/reordered reduction) while
- * evaluate() sums sequentially, so identical genomes differ by floating-point rounding. Combined with the
- * non-deterministic RNG (a fresh random population each run), the verdict is a best-of-N fraction within a
- * generous relative tolerance -- never an exact-match assertion.
+ * summary RELATIVE errors and a PARITY PASS/FAIL verdict, then exits with 0 (pass) or 1 (fail). The kernel
+ * and evaluate() take the same steps and sum in the same fixed order (GMonaLisaProblem.hpp); what remains
+ * is the rounding of single operations (fused multiply-adds on the device, the device sine and cosine),
+ * which can put a pixel lying exactly on an edge on the other side. The verdict is therefore a fraction
+ * of items within a tolerance, not an exact match.
  */
 
 // Standard headers
@@ -121,9 +121,8 @@ namespace {
  *      builds) and evaluate the whole batch in one bulk launch via processBatch(); read raw_fitness(0) back.
  *   5. Report per-item and summary RELATIVE errors and a best-of-N PASS/FAIL verdict.
  *
- * Parity is tolerance-based (float rounding + parallel/atomic reduction order on the device vs sequential
- * summation on the host) and the RNG is non-deterministic, so the criterion is a fraction of items within a
- * generous relative tolerance -- not an exact match.
+ * Parity is tolerance-based (see the head of the file), so the criterion is a fraction of items within
+ * a tolerance -- not an exact match.
  *
  * @param factory The loaded content-creator factory producing random individuals
  * @param n The number of random individuals to check (> 0)
@@ -177,12 +176,10 @@ int runParityCheck(
 ) {
     using Genome::GGenome;
 
-    // Generous RELATIVE tolerance: the device kernel accumulates in the selected scalar (float by default)
-    // with a parallel/atomic reduction, while evaluate() sums sequentially, so even identical genomes differ
-    // by floating-point rounding whose magnitude grows with the pixel/triangle count. 1e-2 (1%) comfortably
-    // absorbs that reordering noise without hiding a genuine kernel/evaluate mismatch (which would show up as
-    // errors orders of magnitude larger).
-    constexpr double kRelTol = 1.0e-2;
+    // The RELATIVE tolerance: the rounding of the result and a few pixels on an edge, which change the
+    // score by at most 3 each (GImageIndividualTests.cpp, the parity test, states the measured
+    // deviations). On the example's canvas (633 x 577) one pixel is 2e-5 of a score of 150000.
+    constexpr double kRelTol = 1.0e-4;
     // At least this fraction of items must land within kRelTol for an overall PASS (best-of-N, Inv 18).
     constexpr double kPassFraction = 0.90;
     // Floor for the relative-error denominator, so a near-zero CPU fitness cannot blow the ratio up.
@@ -362,9 +359,20 @@ int main(int argc, char **argv) {
              // Config key "parity_check_n" (0 == off). When positive, do NOT optimize: draw that many random
              // individuals and compare each individual's CPU evaluate() against the device kernel on identical
              // genomes, print the relative errors + a PASS/FAIL verdict, and return the verdict as the exit code.
+             // The launch the kernel needs, checked before the first one: the block size the GPU
+             // consumer's configuration sets and the shared memory of the individual's triangles
+             // (the parity check builds its consumer from gpu_config, "--consumer gpu" from the
+             // marshaller's registered configuration)
+             const std::size_t n_triangles =
+                 (factory->get()->parameterValues<gimage_fp_t>().size() - 3) / 10;
              if(parityCheckN > 0) {
+                 MonaLisa::GMonaLisaGPUMarshaller::checkLaunchConfig(consumerConfig, n_triangles);
                  return runParityCheck(factory, parityCheckN, consumerConfig);
              }
+             MonaLisa::GMonaLisaGPUMarshaller::checkLaunchConfig(
+                 GIMAGE_DEFAULT_GPUCONFIG,
+                 n_triangles
+             );
 
              // ---- register the image-emitting pluggable optimization monitor --------------------------
              if(logImages) {

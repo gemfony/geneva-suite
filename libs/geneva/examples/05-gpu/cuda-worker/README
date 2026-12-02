@@ -21,14 +21,19 @@ The kernel (kernels/monalisa_eval_{double,float}.cu) is compiled at RUN TIME (NV
   * the example builds with an ordinary C++ toolchain -- no CUDA language is enabled at build time;
   * the kernel is chosen in config/GGPUConsumer.json, so you can switch it without recompiling.
 
-The kernel is pixel-parallel (256 threads cooperate on each candidate and atomic-accumulate its
-fitness), so even a modest population fills the GPU. Each candidate's triangles are cached in shared
+The kernel is pixel-parallel: one block of 256 threads per candidate, one pixel each of a tile of
+16 x 16 pixels, so even a modest population fills the GPU. Per tile it first lists the triangles that
+can touch the tile, so a pixel tests only those. Each candidate's triangles are cached in shared
 memory sized for the triangles it has (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()): the fewer
 triangles, the more candidates are evaluated at once. At 300 triangles the float kernel evaluates six
 candidates at once on each multiprocessor (768 on an RTX 4090, the size of one "wave"), at 1000
-triangles two. The SAME render+score math is also implemented on
-the CPU (GImageIndividual::evaluate() and the shared host renderer in GMonaLisaProblem.hpp), so a CPU
-run cross-checks the GPU result (see the parity-check mode below).
+triangles two. A GPU consumer configuration with another block size than 256 (block_x) is refused
+before the run.
+
+The CPU (GImageIndividual::evaluate() and the host renderer in GMonaLisaProblem.hpp) takes the same
+steps as the kernel, and both sum the pixels in the same fixed order, so the same candidate always
+gets the same fitness, and a CPU run cross-checks the GPU result (see the parity-check mode below):
+they differ only where the GPU rounds single operations differently.
 
 Because there is no network involved, this example doubles as a convenient stress-test harness for the
 courtier consumer framework and Hap.

@@ -27,35 +27,128 @@
  *
  ********************************************************************************/
 
-// CUDA Mona-Lisa fitness kernel for example cuda-worker -- PIXEL-PARALLEL, FP32 version.
+// CUDA Mona-Lisa fitness kernel for example cuda-worker -- FP32 version.
 //
-// Runtime-compiled by the GGPUConsumer's CUDA backend (NVRTC). The batch is evaluated in ONE launch
-// of n_items * threads_per_item threads: each item is handled by `threads_per_item` cooperating
-// threads, each rendering a STRIPE of the image's pixels and atomic-accumulating its partial deviation
-// into the item's fitness. The backend zeroes the fitness buffer before launch. This gives strong GPU
-// utilisation even for SMALL populations on a large canvas (where one-thread-per-individual would
-// leave the GPU mostly idle); for large populations threads_per_item can be 1 and per-individual
-// parallelism already saturates the device.
+// Runtime-compiled by the GGPUConsumer's CUDA backend (NVRTC). The batch is evaluated in ONE launch:
+// one block of 256 threads per item. The kernel takes the steps of the host renderer in
+// GMonaLisaProblem.hpp in the same order (see there for the algorithm), so a CPU run and a GPU run
+// stay comparable; the names of the device functions below are those of the host functions:
 //
-// This is the FP32 path: params/fitness/target are all float (the genome and the target image are
-// float on the host too), so the whole device pipeline runs in single precision -- the actual FP32
-// speedup. The math mirrors the host float score() in GMonaLisaProblem.hpp, so a CPU run and a GPU run
-// agree closely (not bit-identical: the parallel-stripe atomic sum reassociates the per-pixel terms).
+//  1. The block computes each triangle's circumcircle (centre, squared radius, in pixels) and its
+//     corners once, into shared memory. The corners use the precise sinf/cosf, and their sums and
+//     products are rounded one by one (__fadd_rn/__fmul_rn), as on the host.
+//  2. The image is cut into tiles of 16 x 16 pixels, one pixel per thread, visited row by row. Per
+//     tile each warp tests 32 triangles against the tile and records the result with a ballot: one
+//     bit per triangle, in genome order.
+//  3. Each thread colours its pixel: the triangles whose bit is set, in order -- the circumcircle
+//     test, the exact edge test, the blend.
+//  4. Each thread adds the deviation of its pixels to its own part (float). At the end the 256
+//     parts are joined in double in a fixed tree: within each warp by shuffles at the distances 16
+//     ... 1, then the eight warp sums at the distances 4, 2, 1. One write per item, no atomics: the
+//     same item gives the same value at every launch.
+//
+// Only nvcc's contraction of a multiply and an add into one fused operation in the per-pixel steps,
+// and the device sine and cosine, can make a pixel's value differ from the host's.
 //
 // problem-constant blob (floats): [W, H, target(W*H*3)].
 // per-item parameters (dim = 10*NT + 3): per triangle [cx cy radius a1 a2 a3 r g b alpha], then bg[3].
 //
-// Triangle-corner caching: in the default launch geometry the backend maps ONE CUDA BLOCK to ONE item
-// (blockDim.x == threads_per_item, see GCUDABackend.cpp). In that fast path the item's triangle corners
-// are computed ONCE into SHARED memory cooperatively by the block's threads, so all pixel-threads of the
-// item read them -- this is what lets each item carry ~1000 triangles (a per-thread corner array of that
-// size would be infeasible). A general (any-geometry) fallback computes each triangle's corners inline
-// per pixel with no cache.
+// Shared memory (dynamic, sized at launch by GMonaLisaGPUMarshaller::sharedMemoryPerBlock()):
+// 8 doubles for the warp sums, the tile's bit mask (one 32-bit word per 32 triangles, padded to an
+// even number of words), then 9 floats per triangle (cx, cy, r^2, x1, y1, x2, y2, x3, y3).
 //
-// The cache is DYNAMIC shared memory (extern __shared__), sized at launch for the item's triangles
-// (9 floats per triangle, GMonaLisaGPUMarshaller::sharedMemoryPerBlock()) rather than for the most
-// triangles an individual may have, so that more blocks fit on a multiprocessor. A launch whose
-// cache is too small for the item's triangles takes the fallback, so no triangle is ever dropped.
+// The host checks the launch before it starts (GMonaLisaGPUMarshaller::checkLaunch()): a block of
+// 256 threads per item and the shared memory above. A launch without them anyway scores nothing:
+// every item gets NaN, which Geneva treats as an evaluation error.
+
+#define TILE        16
+#define TILE_PARTS  (TILE * TILE)
+#define WARPS       (TILE_PARTS / 32)
+#define TRI_SCALARS 9
+
+__device__ __forceinline__ void circleOf(const float *tri, int W, int H, float *out) {
+    const float radius = __fmul_rn(tri[2], (float)(W < H ? W : H));
+    out[0] = __fmul_rn(tri[0], (float)W);
+    out[1] = __fmul_rn(tri[1], (float)H);
+    out[2] = __fmul_rn(radius, radius);
+}
+
+__device__ __forceinline__ void cornersOf(const float *tri, int W, int H, float *out) {
+    const float cx = __fmul_rn(tri[0], (float)W);
+    const float cy = __fmul_rn(tri[1], (float)H);
+    const float radius = __fmul_rn(tri[2], (float)(W < H ? W : H));
+    const float twoPi = 2.0f * 3.14159265358979323846f;
+    for(int k = 0; k < 3; ++k) {
+        const float ang = __fmul_rn(tri[3 + k], twoPi);
+        float s, c;
+        sincosf(ang, &s, &c);
+        out[k * 2 + 0] = __fadd_rn(cx, __fmul_rn(radius, c));
+        out[k * 2 + 1] = __fadd_rn(cy, __fmul_rn(radius, s));
+    }
+}
+
+// The host's TILE_MARGIN: 1 + 2^-16
+__device__ __forceinline__ bool circleTouchesTile(int x0, int y0, const float *circle) {
+    const float loX = (float)x0 + 0.5f, hiX = (float)(x0 + TILE) - 0.5f;
+    const float loY = (float)y0 + 0.5f, hiY = (float)(y0 + TILE) - 0.5f;
+    const float ex = fmaxf(0.0f, fmaxf(loX - circle[0], circle[0] - hiX));
+    const float ey = fmaxf(0.0f, fmaxf(loY - circle[1], circle[1] - hiY));
+    return ex * ex + ey * ey <= circle[2] * (1.0f + 1.0f / 65536.0f);
+}
+
+__device__ __forceinline__ bool insideCircle(float px, float py, const float *circle) {
+    const float dx = px - circle[0];
+    const float dy = py - circle[1];
+    return dx * dx + dy * dy <= circle[2];
+}
+
+__device__ __forceinline__ bool insideTriangle(float px, float py, const float *c) {
+    const float x1 = c[0], y1 = c[1], x2 = c[2], y2 = c[3], x3 = c[4], y3 = c[5];
+    const float d1 = (px - x2) * (y1 - y2) - (py - y2) * (x1 - x2);
+    const float d2 = (px - x3) * (y2 - y3) - (py - y3) * (x2 - x3);
+    const float d3 = (px - x1) * (y3 - y1) - (py - y1) * (x3 - x1);
+    const bool hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+    const bool hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+    return !(hasNeg && hasPos);
+}
+
+__device__ __forceinline__ void blend(float &r, float &g, float &b, const float *tri) {
+    const float a = tri[9];
+    r = (1.0f - a) * r + a * tri[6];
+    g = (1.0f - a) * g + a * tri[7];
+    b = (1.0f - a) * b + a * tri[8];
+}
+
+__device__ __forceinline__ float deviation(float target, float colour) {
+    const float d = target - colour;
+    return d * d / (d * d + 0.04f);
+}
+
+// The deviation of the pixel (x, y) of the colour (r, g, b), added to the part, channel by channel
+__device__ __forceinline__ void
+addDeviation(float &part, const float *target, int W, int x, int y, float r, float g, float b) {
+    const float *t = target + ((long long)y * W + x) * 3;
+    part += deviation(t[0], r);
+    part += deviation(t[1], g);
+    part += deviation(t[2], b);
+}
+
+// The group sums of the parts at the distances 4, 2, 1 (the warp sums are in w[0..WARPS-1])
+__device__ __forceinline__ double joinGroups(double *w) {
+    for(int s = WARPS / 2; s > 0; s /= 2) {
+        for(int i = 0; i < s; ++i) {
+            w[i] += w[i + s];
+        }
+    }
+    return w[0];
+}
+
+// The number of bytes of shared memory the kernel needs for NT triangles
+__device__ __forceinline__ long long sharedBytes(int NT) {
+    const int words = (NT + 31) / 32;
+    return 8LL * sizeof(double) + (long long)(words + words % 2) * 4 +
+           (long long)NT * TRI_SCALARS * sizeof(float);
+}
 
 extern "C" __global__ void evaluate(
     const float *params,
@@ -74,169 +167,87 @@ extern "C" __global__ void evaluate(
     const int W = (int)pc[0];
     const int H = (int)pc[1];
     const float *target = pc + 2;
-
-    const float scale = (float)(W < H ? W : H);
-    const float twoPi = 2.0f * 3.14159265358979323846f;
-    const long long nPixels = (long long)W * H;
-    const int NT_full = (dim - 3) / 10;
+    const int NT = (dim - 3) / 10;
 
     // The bytes of dynamic shared memory this launch gave each block (the PTX special register)
     unsigned int cache_bytes = 0;
     asm("mov.u32 %0, %%dynamic_smem_size;" : "=r"(cache_bytes));
-    const bool cache_fits = (long long)NT_full * 9 * sizeof(float) <= (long long)cache_bytes;
 
-    // Fast path: one block == one item (blockDim.x == threads_per_item), and the cache holds the
-    // item's triangles. Cache this item's triangle corners once into shared memory, then every
-    // pixel-thread of the block reads them.
-    if(blockDim.x == (unsigned)threads_per_item && cache_fits) {
-        const int item = blockIdx.x;
-        if(item >= n_items) {
-            return;
+    if(blockDim.x != TILE_PARTS || threads_per_item != TILE_PARTS ||
+       sharedBytes(NT) > (long long)cache_bytes) {
+        const long long gid = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+        if(gid % threads_per_item == 0 && gid / threads_per_item < n_items) {
+            fitness[gid / threads_per_item] = __int_as_float(0x7fc00000); // NaN
         }
-        const int stripe = threadIdx.x;
-        const float *p = params + (long long)item * dim;
-        const int NT = NT_full;
-        const float bgR = p[10 * NT + 0];
-        const float bgG = p[10 * NT + 1];
-        const float bgB = p[10 * NT + 2];
-
-        extern __shared__ float s_cache[];
-        float *const s_corners = s_cache; // 6 per triangle
-        // The triangle is inscribed in a circle (its three vertices lie on it), so a pixel can be inside
-        // the triangle only if it is inside that circumcircle. Cache the circle (centre + radius^2, in
-        // pixels) alongside the corners and use it as the per-pixel reject: it is cheaper than the
-        // axis-aligned bounding box (no fminf/fmaxf, just one squared-distance test) and measured ~1.29x
-        // faster than the bbox cull at 1000 triangles. The DOUBLE kernel cannot afford this extra cache
-        // (1000 triangles of 9 doubles would not fit the 48 KB of shared memory a block gets), so it
-        // keeps the bbox cull.
-        float *const s_circle = s_cache + 6 * NT; // cx, cy, radius^2 (pixels), 3 per triangle
-        // Cooperatively compute the corners and the bounding circle of every triangle once. The FLOAT
-        // kernel uses the fast __cosf/__sinf intrinsics (the double kernel has no such intrinsic): corners
-        // are computed only once per item, not per pixel, so the reduced precision barely shifts edge
-        // pixels while giving the best GPU time for this FP32 personality.
-        for(int t = threadIdx.x; t < NT; t += blockDim.x) {
-            const float *tri = p + t * 10;
-            const float cx = tri[0] * W;
-            const float cy = tri[1] * H;
-            const float radius = tri[2];
-            const float radius_px = radius * scale;
-            s_circle[t * 3 + 0] = cx;
-            s_circle[t * 3 + 1] = cy;
-            s_circle[t * 3 + 2] = radius_px * radius_px;
-            for(int k = 0; k < 3; ++k) {
-                const float ang = tri[3 + k] * twoPi;
-                s_corners[t * 6 + k * 2 + 0] = cx + radius * __cosf(ang) * scale;
-                s_corners[t * 6 + k * 2 + 1] = cy + radius * __sinf(ang) * scale;
-            }
-        }
-        __syncthreads();
-
-        // This thread renders the pixels pix where (pix % threads_per_item == stripe).
-        float partial = 0.0f;
-        for(long long pix = stripe; pix < nPixels; pix += threads_per_item) {
-            const int x = (int)(pix % W);
-            const int y = (int)(pix / W);
-            const float px = x + 0.5f;
-            const float py = y + 0.5f;
-            float r = bgR, g = bgG, b = bgB;
-            for(int t = 0; t < NT; ++t) {
-                // Circumcircle reject: skip this triangle unless the pixel lies inside its bounding circle.
-                const float ccx = s_circle[t * 3 + 0];
-                const float ccy = s_circle[t * 3 + 1];
-                const float cr2 = s_circle[t * 3 + 2];
-                const float ddx = px - ccx, ddy = py - ccy;
-                if(ddx * ddx + ddy * ddy > cr2) {
-                    continue;
-                }
-                const float *c = s_corners + t * 6;
-                const float x1 = c[0], y1 = c[1], x2 = c[2], y2 = c[3], x3 = c[4], y3 = c[5];
-                const float d1 = (px - x2) * (y1 - y2) - (py - y2) * (x1 - x2);
-                const float d2 = (px - x3) * (y2 - y3) - (py - y3) * (x2 - x3);
-                const float d3 = (px - x1) * (y3 - y1) - (py - y1) * (x3 - x1);
-                const bool hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
-                const bool hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
-                if(!(hasNeg && hasPos)) {
-                    const float *tri = p + t * 10;
-                    const float a = tri[9];
-                    r = (1.0f - a) * r + a * tri[6];
-                    g = (1.0f - a) * g + a * tri[7];
-                    b = (1.0f - a) * b + a * tri[8];
-                }
-            }
-            const long long idx = pix * 3;
-            const float dr = target[idx] - r;
-            const float dg = target[idx + 1] - g;
-            const float db = target[idx + 2] - b;
-            const float f = 0.04f;
-            partial += dr * dr / (dr * dr + f);
-            partial += dg * dg / (dg * dg + f);
-            partial += db * db / (db * db + f);
-        }
-        atomicAdd(&fitness[item], partial);
         return;
     }
-
-    // Fallback path: arbitrary launch geometry (a block may span multiple items), or a cache too small
-    // for the item's triangles. No corner cache -- corners are recomputed inline per pixel. Slower, but
-    // correct for any geometry. Not used by the default config.
-    const long long gid = (long long)blockIdx.x * blockDim.x + threadIdx.x;
-    const int item = (int)(gid / threads_per_item);
-    const int stripe = (int)(gid % threads_per_item);
+    const int item = blockIdx.x;
     if(item >= n_items) {
         return;
     }
     const float *p = params + (long long)item * dim;
-    const int NT = NT_full;
-    const float bgR = p[10 * NT + 0];
-    const float bgG = p[10 * NT + 1];
-    const float bgB = p[10 * NT + 2];
+    const int tid = threadIdx.x;
+    const int lane = tid % 32;
+    const int warp = tid / 32;
+    const int words = (NT + 31) / 32;
 
-    float partial = 0.0f;
-    for(long long pix = stripe; pix < nPixels; pix += threads_per_item) {
-        const int x = (int)(pix % W);
-        const int y = (int)(pix / W);
-        const float px = x + 0.5f;
-        const float py = y + 0.5f;
-        float r = bgR, g = bgG, b = bgB;
-        for(int t = 0; t < NT; ++t) {
-            const float *tri = p + t * 10;
-            const float cx = tri[0] * W;
-            const float cy = tri[1] * H;
-            const float radius = tri[2];
-            const float a0 = tri[3] * twoPi, a1 = tri[4] * twoPi, a2 = tri[5] * twoPi;
-            const float x1 = cx + radius * __cosf(a0) * scale,
-                        y1 = cy + radius * __sinf(a0) * scale;
-            const float x2 = cx + radius * __cosf(a1) * scale,
-                        y2 = cy + radius * __sinf(a1) * scale;
-            const float x3 = cx + radius * __cosf(a2) * scale,
-                        y3 = cy + radius * __sinf(a2) * scale;
-            const float minx = fminf(x1, fminf(x2, x3));
-            const float maxx = fmaxf(x1, fmaxf(x2, x3));
-            const float miny = fminf(y1, fminf(y2, y3));
-            const float maxy = fmaxf(y1, fmaxf(y2, y3));
-            if(px < minx || px > maxx || py < miny || py > maxy) {
-                continue;
-            }
-            const float d1 = (px - x2) * (y1 - y2) - (py - y2) * (x1 - x2);
-            const float d2 = (px - x3) * (y2 - y3) - (py - y3) * (x2 - x3);
-            const float d3 = (px - x1) * (y3 - y1) - (py - y1) * (x3 - x1);
-            const bool hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
-            const bool hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
-            if(!(hasNeg && hasPos)) {
-                const float a = tri[9];
-                r = (1.0f - a) * r + a * tri[6];
-                g = (1.0f - a) * g + a * tri[7];
-                b = (1.0f - a) * b + a * tri[8];
-            }
-        }
-        const long long idx = pix * 3;
-        const float dr = target[idx] - r;
-        const float dg = target[idx + 1] - g;
-        const float db = target[idx + 2] - b;
-        const float f = 0.04f;
-        partial += dr * dr / (dr * dr + f);
-        partial += dg * dg / (dg * dg + f);
-        partial += db * db / (db * db + f);
+    extern __shared__ double s_mem[];
+    double *const s_warp = s_mem;
+    unsigned int *const s_mask = reinterpret_cast<unsigned int *>(s_mem + WARPS);
+    float *const s_tri = reinterpret_cast<float *>(s_mask + words + words % 2);
+
+    for(int t = tid; t < NT; t += TILE_PARTS) {
+        circleOf(p + t * 10, W, H, s_tri + t * TRI_SCALARS);
+        cornersOf(p + t * 10, W, H, s_tri + t * TRI_SCALARS + 3);
     }
-    atomicAdd(&fitness[item], partial);
+    __syncthreads();
+
+    float part = 0.0f;
+    for(int y0 = 0; y0 < H; y0 += TILE) {
+        for(int x0 = 0; x0 < W; x0 += TILE) {
+            // The tile's list: bit t%32 of word t/32 is set if triangle t can touch the tile
+            for(int w = warp; w < words; w += WARPS) {
+                const int t = w * 32 + lane;
+                const bool touches = t < NT && circleTouchesTile(x0, y0, s_tri + t * TRI_SCALARS);
+                const unsigned int bits = __ballot_sync(0xffffffffu, touches);
+                if(lane == 0) {
+                    s_mask[w] = bits;
+                }
+            }
+            __syncthreads();
+
+            const int x = x0 + tid % TILE;
+            const int y = y0 + tid / TILE;
+            if(x < W && y < H) {
+                const float px = x + 0.5f;
+                const float py = y + 0.5f;
+                float r = p[10 * NT + 0], g = p[10 * NT + 1], b = p[10 * NT + 2];
+                for(int w = 0; w < words; ++w) {
+                    unsigned int bits = s_mask[w];
+                    while(bits != 0u) {
+                        const int t = w * 32 + __ffs(bits) - 1;
+                        bits &= bits - 1u;
+                        const float *tri = s_tri + t * TRI_SCALARS;
+                        if(insideCircle(px, py, tri) && insideTriangle(px, py, tri + 3)) {
+                            blend(r, g, b, p + t * 10);
+                        }
+                    }
+                }
+                addDeviation(part, target, W, x, y, r, g, b);
+            }
+            __syncthreads(); // the next tile's list overwrites the mask
+        }
+    }
+
+    double sum = part;
+    for(int s = 16; s > 0; s /= 2) {
+        sum += __shfl_down_sync(0xffffffffu, sum, s);
+    }
+    if(lane == 0) {
+        s_warp[warp] = sum;
+    }
+    __syncthreads();
+    if(tid == 0) {
+        fitness[item] = (float)joinGroups(s_warp);
+    }
 }
