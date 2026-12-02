@@ -32,7 +32,7 @@
 # cuda-worker uses -- a whole population scored in one bulk,
 # runtime-compiled kernel launch. The kernel (kernels/benchmark_eval.cu via NVRTC)
 # is loaded at run time, so this target no longer enables the CUDA language at build time: it builds
-# with an ordinary C++ toolchain and the backend (cpu/cuda) is chosen in config/GGPUConsumer.json.
+# with an ordinary C++ toolchain.
 
 SET ( EXECUTABLENAME GCUDAOptBenchmark )
 

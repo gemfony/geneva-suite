@@ -93,11 +93,11 @@ set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 
 # Tri-state opt-in for the GPU consumer (GGPUConsumerT) built INTO the courtier library, exposing
 # the "gpu" consumer mnemonic: auto|on|off (legacy 0/1 still accepted). Like the MPI consumer this
-# is an opt-in add-on: when enabled the courtier library dynamically links the CUDA (NVRTC + driver
-# API) device backend when present; when disabled no GPU code is compiled and "gpu" is not a
-# selectable consumer (example cuda-worker and the GPU benchmark are skipped too). A CPU backend is
-# always available when the consumer is built. Independent of GEM_USE_CUDA_RNG (a separate Hap
-# feature); honours GEM_SKIP_CUDA, which forces the whole consumer off.
+# is an opt-in add-on: when enabled the courtier library carries the CUDA (NVRTC + driver API)
+# device backend, its only backend; when disabled no GPU code is compiled and "gpu" is not a
+# selectable consumer (example cuda-worker and the GPU benchmark are skipped too). Independent of
+# GEM_USE_CUDA_RNG (a separate Hap feature); honours GEM_SKIP_CUDA, which forces the whole consumer
+# off.
 #   auto -> build the consumer when a CUDA toolkit is present (and GEM_SKIP_CUDA is OFF), else off
 #   on   -> require CUDA (FATAL_ERROR if no toolkit / SKIPALLCUDA)
 #   off  -> never build the GPU consumer
@@ -319,21 +319,6 @@ if(NOT GEM_SKIP_CUDA)
                 message(STATUS "CUDA ${CUDAToolkit_VERSION} enabled — toolkit and GPU driver (supports CUDA ${_gem_driver_cuda}) are both >= ${GEM_MIN_CUDA_VERSION}")
             endif()
             message(STATUS "  Toolkit root: ${CUDAToolkit_ROOT}")
-
-            # Suppress known Boost-internal false positives from NVCC.
-            # NVCC does not honour -isystem suppression the way GCC does, so these
-            # diagnostics fire on every Boost TU that pulls in mpl, mp11, fusion,
-            # or the Boost.Archive serialization headers:
-            #   68    – integer conversion sign change   (boost/mpl/print.hpp)
-            #   186   – unsigned comparison with zero    (boost/mp11/detail/mp_count.hpp)
-            #   191   – meaningless cast qualifier       (boost/archive/detail/iserializer.hpp)
-            #   20012 – __host__/__device__ annotation ignored on defaulted function
-            #           (boost/fusion/container/vector/vector.hpp, boost/fusion/tuple/tuple.hpp,
-            #            boost/fusion/support/unused.hpp)
-            add_compile_options($<$<COMPILE_LANGUAGE:CUDA>:-diag-suppress=68>
-                                $<$<COMPILE_LANGUAGE:CUDA>:-diag-suppress=186>
-                                $<$<COMPILE_LANGUAGE:CUDA>:-diag-suppress=191>
-                                $<$<COMPILE_LANGUAGE:CUDA>:-diag-suppress=20012>)
 
             # Detect the CXX compiler's libstdc++.so location and cache it.
             # CUDA targets link it by full path to prevent the CUDA toolkit's bundled

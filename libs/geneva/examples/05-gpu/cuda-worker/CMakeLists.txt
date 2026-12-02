@@ -31,7 +31,7 @@
 # (folded into gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON, which gates this whole
 # example -- see geneva/examples/CMakeLists.txt). Unlike its predecessor it does NOT enable the CUDA
 # language: the kernel is runtime-compiled by NVRTC at run time, so the example builds with an
-# ordinary C++ toolchain and selects CPU / CUDA at run time via config/GGPUConsumer.json. It only
+# ordinary C++ toolchain. It only
 # needs libpng to load the target image and write result pictures; if libpng is missing the example
 # is skipped.
 

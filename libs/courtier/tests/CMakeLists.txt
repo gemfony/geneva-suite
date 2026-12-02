@@ -53,7 +53,7 @@ GEM_TEST_SIZE ( CourtierNeedsOnlyCommon S )
 # need the CUDA driver library at load time, so that a CUDA build still starts on machines without
 # an NVIDIA driver. (ldd lists the whole closure, so common and weft are covered; hap and geneva
 # are checked by GenevaNoDriverLink in libs/geneva/tests, whose closure holds them.)
-IF ( GEM_GPU_CONSUMER_ENABLED AND CMAKE_CUDA_COMPILER )
+IF ( GEM_GPU_CONSUMER_ENABLED )
 	ADD_TEST ( NAME CourtierNoDriverLink
 		COMMAND ${CMAKE_COMMAND}
 			"-DLIBS=$<TARGET_FILE:${COURTIER_LIBNAME}>"
