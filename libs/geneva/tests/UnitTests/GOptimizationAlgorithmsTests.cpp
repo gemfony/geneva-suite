@@ -105,6 +105,7 @@
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
@@ -3782,31 +3783,8 @@ TEST_CASE(
     // hypervolume of the surviving front (which rewards BOTH convergence and coverage).
     constexpr std::size_t MU = 20;
 
-    // 2-D hypervolume w.r.t. a reference point, minimisation: keep the non-dominated points (f1 ascending,
-    // f2 strictly decreasing), then sum the dominated rectangles up to the reference.
-    auto hypervolume = [](std::vector<std::pair<double, double>> p, double rx, double ry) {
-        std::sort(p.begin(), p.end()); // by f1 ascending, then f2
-        std::vector<std::pair<double, double>> nd;
-        double best_f2 = std::numeric_limits<double>::infinity();
-        for(const auto &q : p) {
-            if(q.first >= rx || q.second >= ry) {
-                continue; // outside the reference box -> contributes nothing
-            }
-            if(q.second < best_f2) {
-                nd.push_back(q);
-                best_f2 = q.second;
-            }
-        }
-        double area = 0.;
-        for(std::size_t i = 0; i < nd.size(); ++i) {
-            const double next_f1 = (i + 1 < nd.size()) ? nd[i + 1].first : rx;
-            area += (next_f1 - nd[i].first) * (ry - nd[i].second);
-        }
-        return area;
-    };
-
     // One full optimization run; returns (spread, hypervolume) of the mu surviving parents.
-    auto run = [&hypervolume]() {
+    auto run = []() {
         auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 3 * MU;
         pop->settings().n_parents = MU;
@@ -3847,7 +3825,11 @@ TEST_CASE(
             min_f1 = (std::min)(min_f1, p.first);
             max_f1 = (std::max)(max_f1, p.first);
         }
-        return std::make_pair(max_f1 - min_f1, hypervolume(pts, 20.0, 20.0));
+        std::vector<std::vector<double>> points;
+        for(const auto &[f1, f2] : pts) {
+            points.push_back({f1, f2});
+        }
+        return std::make_pair(max_f1 - min_f1, OA::hypervolume(points, {20.0, 20.0}));
     };
 
     // The SPREAD assertion pins NSGA-II's boundary retention and is DETERMINISTIC by construction:

@@ -28,7 +28,8 @@
  ********************************************************************************/
 
 /**
- * The tools of multi-criterion optimization: the benchmark problems with a known Pareto front.
+ * The tools of multi-criterion optimization: the benchmark problems with a known Pareto front and the
+ * hypervolume.
  */
 
 #include <catch2/catch_approx.hpp>
@@ -42,8 +43,10 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
+#include "geneva/oa/GParetoTools.hpp"
 
 namespace Individuals = Gem::Geneva::Individuals;
+namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Catch::Approx;
 using Individuals::GParetoBenchmarkIndividual;
 using Individuals::paretoBenchmark;
@@ -131,6 +134,51 @@ TEST_CASE("a benchmark individual keeps its problem through an archive", "[paret
         CHECK(restored.getProblem() == paretoBenchmark::DTLZ2);
         CHECK(restored.parameterValues<double>().size() == 5);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("the hypervolume of two criteria is the area of the dominated staircase", "[pareto]") {
+    // Three steps of the staircase below (4, 4): 3 * 1 + 2 * 1 + 1 * 1
+    std::vector<std::vector<double>> points{{1., 3.}, {2., 2.}, {3., 1.}};
+    CHECK(OA::hypervolume(points, {4., 4.}) == Approx(6.));
+
+    // A dominated point, a repeated one and points not below the reference add nothing
+    points.insert(points.end(), {{3., 3.}, {2., 2.}, {5., 0.}, {4., 0.5}});
+    CHECK(OA::hypervolume(points, {4., 4.}) == Approx(6.));
+    CHECK(OA::hypervolume({}, {4., 4.}) == 0.);
+
+    // The convex ZDT1 front 1 - sqrt(f1), sampled densely, covers 2/3 of the unit square
+    std::vector<std::vector<double>> front;
+    constexpr std::size_t N = 2000;
+    for(std::size_t i = 0; i < N; ++i) {
+        double const f1 = static_cast<double>(i) / N;
+        front.push_back({f1, 1. - std::sqrt(f1)});
+    }
+    CHECK(OA::hypervolume(front, {1., 1.}) == Approx(2. / 3.).margin(1e-3));
+}
+
+/******************************************************************************/
+
+TEST_CASE("the hypervolume of three criteria is the volume of the union of the boxes", "[pareto]") {
+    CHECK(OA::hypervolume({{0., 0., 0.}}, {1., 2., 3.}) == Approx(6.));
+
+    // Box [0,2]x[0,2]x[1,2] (volume 4) and box [1,2]x[1,2]x[0,2] (volume 2) overlap in a unit cube
+    std::vector<std::vector<double>> points{{0., 0., 1.}, {1., 1., 0.}};
+    CHECK(OA::hypervolume(points, {2., 2., 2.}) == Approx(5.));
+    points.push_back({1., 1., 1.}); // dominated
+    CHECK(OA::hypervolume(points, {2., 2., 2.}) == Approx(5.));
+}
+
+/******************************************************************************/
+
+TEST_CASE("the hypervolume refuses what it cannot compute exactly", "[pareto]") {
+    CHECK_THROWS_AS(OA::hypervolume({{0.}}, {1.}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(
+        OA::hypervolume({{0., 0., 0., 0.}}, {1., 1., 1., 1.}),
+        Gem::Common::gem_exception
+    );
+    CHECK_THROWS_AS(OA::hypervolume({{0., 0.}}, {1., 1., 1.}), Gem::Common::gem_exception);
 }
 
 /******************************************************************************/

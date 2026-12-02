@@ -36,9 +36,11 @@
 #include <cstddef>
 #include <limits>
 #include <numeric>
+#include <utility>
 #include <vector>
 
 // Geneva headers go here
+#include "common/GChecks.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp" // isBetter(double, double, maxMode)
 #include "geneva/genome/GGenome.hpp"
@@ -197,6 +199,93 @@ nonDominatedRank(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
         Detail::appendFrontByCrowding(pop, front, n_crit, order);
     }
     return order;
+}
+
+/******************************************************************************/
+namespace Detail {
+/**
+ * @brief The area that a set of points dominates in the plane of the first two criteria, bounded by the
+ * reference values, both criteria minimized. Every point must lie below both reference values.
+ *
+ * @param points The points; only their first two values are read
+ * @param ref_0 The reference value of the first criterion
+ * @param ref_1 The reference value of the second criterion
+ * @return The dominated area
+ */
+inline double dominatedArea(std::vector<std::vector<double>> points, double ref_0, double ref_1) {
+    // Swept by ascending first criterion: a point lower in the second criterion than every point before
+    // it adds the rectangle between it, the reference and the lowest second criterion so far
+    std::ranges::sort(points, [](auto const &a, auto const &b) {
+        return a[0] < b[0] || (a[0] == b[0] && a[1] < b[1]);
+    });
+    double area = 0.;
+    double lowest_1 = ref_1;
+    for(auto const &p : points) {
+        if(p[1] < lowest_1) {
+            area += (ref_0 - p[0]) * (lowest_1 - p[1]);
+            lowest_1 = p[1];
+        }
+    }
+    return area;
+}
+} /* namespace Detail */
+
+/******************************************************************************/
+/**
+ * @brief The hypervolume of a set of points in criterion space: the volume of the region that at least
+ * one point dominates and that the reference point bounds, all criteria minimized (an algorithm reads a
+ * maximized criterion through minOnly_transformed_fitness(), which turns it into a minimized one).
+ * Exact for two and three criteria; other numbers are refused. A point that does not lie below the
+ * reference on every criterion adds nothing, and neither does a dominated or a repeated point.
+ * (Three criteria: the sum of the slabs between successive values of the third criterion, each the
+ * area the points below it dominate in the first two.)
+ *
+ * @param points The points, each with as many values as the reference point
+ * @param reference The reference point
+ * @return The hypervolume
+ */
+inline double
+hypervolume(std::vector<std::vector<double>> points, std::vector<double> const &reference) {
+    std::size_t const n_crit = reference.size();
+    Gem::Common::checkThat(
+        n_crit == 2 || n_crit == 3,
+        "the hypervolume is computed for two or three criteria, not for ",
+        n_crit
+    );
+    for(auto const &p : points) {
+        Gem::Common::checkThat(
+            p.size() == n_crit,
+            "a point has ",
+            p.size(),
+            " values, the reference point ",
+            n_crit
+        );
+    }
+    std::erase_if(points, [&reference](auto const &p) {
+        for(std::size_t c = 0; c < p.size(); ++c) {
+            if(not(p[c] < reference[c])) {
+                return true;
+            }
+        }
+        return false;
+    });
+
+    if(n_crit == 2) {
+        return Detail::dominatedArea(std::move(points), reference[0], reference[1]);
+    }
+
+    std::ranges::sort(points, std::ranges::less{}, [](auto const &p) { return p[2]; });
+    double volume = 0.;
+    std::vector<std::vector<double>> below;
+    for(std::size_t i = 0; i < points.size(); ++i) {
+        below.push_back(points[i]);
+        double const next_2 = i + 1 < points.size() ? points[i + 1][2] : reference[2];
+        if(next_2 > points[i][2]) {
+            volume +=
+                Detail::dominatedArea(below, reference[0], reference[1]) * (next_2 - points[i][2]);
+        }
+    }
+    return volume;
 }
 
 /******************************************************************************/
