@@ -95,6 +95,14 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
+# The tests of the "mpi" options and of the GPU consumer are compiled only when that consumer is built
+IF (GEM_MPI_CONSUMER_ENABLED)
+	TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE GEM_BUILD_WITH_MPI_CONSUMER)
+ENDIF ()
+IF (GEM_GPU_CONSUMER_ENABLED)
+	TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE GEM_BUILD_WITH_GPU_CONSUMER)
+ENDIF ()
+
 
 #
 # Deliberately broken modules, for the loader's negative paths. Each is a real shared object, built with

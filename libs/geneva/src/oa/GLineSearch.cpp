@@ -35,6 +35,7 @@
 #include "common/GLogger.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -137,7 +138,7 @@ GLineSearchResult GLineSearch::search(
             const double armijo_rhs = f0 + (opts.c1 * alphas[j] * g0_dot_dir);
             if(values[j] <= armijo_rhs) {
                 result.alpha = alphas[j];
-                result.x_new = points[j];
+                result.x_new = std::move(points[j]);
                 result.f_new = values[j];
                 result.n_evaluations = n_evals;
                 result.success = true;

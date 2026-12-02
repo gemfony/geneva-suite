@@ -989,7 +989,7 @@ TEST_CASE(
     best->process(); // registerPersonalBest() wants a processed individual
 
     OA::GSwarmAlgorithm_PersonalityTraits source;
-    source.registerPersonalBest(best);
+    source.registerPersonalBest(*best);
 
     OA::GSwarmAlgorithm_PersonalityTraits assigned;
     assigned = source;

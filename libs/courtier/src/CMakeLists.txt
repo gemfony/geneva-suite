@@ -45,14 +45,16 @@ SET(COMMUNICATIONSOURCES
 # same: they make their MPI calls through transport/GMPICallsI.hpp, whose binding to MPI is part of
 # courtier's MPI library.
 
-# The GPU consumer is optional, and is folded into this one courtier library: the device backends compile in (and CUDA links in) only when requested. The backend
-# source list + toolkit detection come from gpu/GPUBackends.cmake (which sets COURTIER_GPU_SRCS and the
-# COURTIER_GPU_HAVE_CUDA flag used in the link/definitions block below).
+# The GPU consumer is optional and is folded into this one courtier library, built only when
+# GEM_GPU_CONSUMER_ENABLED, which a usable CUDA toolkit implies (top-level CMakeLists.txt). It is
+# device-only, with one backend, CUDA (NVRTC + the driver API; no nvcc compilation here). The CUDA
+# headers are confined to these .cpp, so they do not leak into courtier's public interface.
 IF (GEM_GPU_CONSUMER_ENABLED)
-    INCLUDE( ${CMAKE_CURRENT_SOURCE_DIR}/gpu/GPUBackends.cmake )
     SET( COMMUNICATIONSOURCES
             ${COMMUNICATIONSOURCES}
-            ${COURTIER_GPU_SRCS})
+            gpu/GGPUBackendFactory.cpp
+            gpu/GCUDABackend.cpp
+            gpu/GCUDADriver.cpp)
 ENDIF ()
 
 # The MQTT transport is optional (GEM_MQTT_CONSUMER_ENABLED, see CMakeModules/CommonGemBuild.cmake):
@@ -98,25 +100,14 @@ TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PUBLIC ${COMMON_LIBNAME})
 # unit) switches on them to register the available backends; no public GPU header references them, so a
 # program that builds a GPU marshaller (e.g. example cuda-worker) does not need them.
 IF (GEM_GPU_CONSUMER_ENABLED)
-    IF (COURTIER_GPU_HAVE_CUDA)
-        TARGET_COMPILE_DEFINITIONS(${COURTIER_LIBNAME} PRIVATE GPUGEN_HAVE_CUDA)
-        # NVRTC (a toolkit library) for runtime kernel compilation is linked. The CUDA driver API is
-        # NOT: libcuda.so.1 comes with the NVIDIA driver, so linking it would keep every Geneva program
-        # from starting on a machine without one, even for a run on the CPU consumers. gpu/GCUDADriver
-        # loads it with Boost.DLL when a CUDA backend is first initialized; the CUDA headers come with
-        # CUDA::nvrtc, and Boost.DLL needs only the dynamic loading library.
-        TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PRIVATE CUDA::nvrtc ${CMAKE_DL_LIBS})
-        MESSAGE(STATUS "${COURTIER_LIBNAME}: GPU consumer CUDA backend enabled (NVRTC; CUDA driver loaded at run time)")
-    ELSE ()
-        MESSAGE(STATUS "${COURTIER_LIBNAME}: GPU consumer CUDA backend DISABLED (no CUDA toolkit)")
-    ENDIF ()
-    # The CUDA toolkit's bundled host compiler can inject an older libstdc++ into the link step; link
-    # the CXX compiler's own libstdc++.so by full path to satisfy the required CXXABI (see top-level
-    # CMakeLists notes on the CUDA link fix).
-    IF (COURTIER_GPU_HAVE_CUDA AND DEFINED GEM_CXX_RUNTIME_LIB_DIR
-        AND EXISTS "${GEM_CXX_RUNTIME_LIB_DIR}/libstdc++.so")
-        TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PRIVATE "${GEM_CXX_RUNTIME_LIB_DIR}/libstdc++.so")
-    ENDIF ()
+    TARGET_COMPILE_DEFINITIONS(${COURTIER_LIBNAME} PRIVATE GPUGEN_HAVE_CUDA)
+    # NVRTC (a toolkit library) for runtime kernel compilation is linked. The CUDA driver API is
+    # NOT: libcuda.so.1 comes with the NVIDIA driver, so linking it would keep every Geneva program
+    # from starting on a machine without one, even for a run on the CPU consumers. gpu/GCUDADriver
+    # loads it with Boost.DLL when a CUDA backend is first initialized; the CUDA headers come with
+    # CUDA::nvrtc, and Boost.DLL needs only the dynamic loading library.
+    TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PRIVATE CUDA::nvrtc ${CMAKE_DL_LIBS})
+    MESSAGE(STATUS "${COURTIER_LIBNAME}: GPU consumer CUDA backend enabled (NVRTC; CUDA driver loaded at run time)")
     MESSAGE(STATUS "${COURTIER_LIBNAME}: GPU consumer built in (consumer mnemonic 'gpu' available)")
 ENDIF ()
 

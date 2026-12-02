@@ -115,6 +115,39 @@ private:
 };
 
 /******************************************************************************/
+/** A flat individual with n_double doubles and n_float floats, both in [-2, 6). */
+class NgFpIndividual : public GGenomeT<NgFpIndividual> {
+public:
+    using genome_only =
+        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "NgFpIndividual";
+
+public:
+    NgFpIndividual() {
+        build(1, 0);
+    }
+    NgFpIndividual(std::size_t n_double, std::size_t n_float) {
+        build(n_double, n_float);
+    }
+    NgFpIndividual(const NgFpIndividual &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+
+private:
+    void build(std::size_t n_double, std::size_t n_float) {
+        GGenomeBuilder b;
+        b.addDoubles(n_double, Genome::Bounds{-2., 6.});
+        if(n_float > 0) {
+            b.addFloats(n_float, Genome::Bounds{-2.F, 6.F});
+        }
+        this->setGenome(b.build());
+    }
+};
+
+/******************************************************************************/
 /** A flat individual mixing a constrained group and an unbounded (plain) group on ONE
  *  genome -- exercising bounded/unbounded coexistence (§2.5). */
 class NgMixedIndividual : public GGenomeT<NgMixedIndividual> {
@@ -190,6 +223,7 @@ protected:
 
 using Gem::Tests::NgBoxIndividual;
 using Gem::Tests::NgErgoIndividual;
+using Gem::Tests::NgFpIndividual;
 using Gem::Tests::NgMixedIndividual;
 
 namespace {
@@ -568,4 +602,54 @@ TEST_CASE(
     CHECK(ngAnchor(ch, 0) == 1.);
     CHECK(ngScale(ch, 2) == 20.);
     CHECK(ngAnchor(ch, 2) == 0.);
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "normalized-genome: a combined FP vector is written as its double and float parts are",
+    "[normalized-genome]"
+) {
+    // assignFPValueVector() and assignFPValueVectorInternal() write the head of the vector to the doubles
+    // and the rest to the floats; the doubles are written from the vector itself, not from a copy of it.
+    for(const std::size_t n_float : {std::size_t{0}, std::size_t{2}}) {
+        INFO("floats: " << n_float);
+        const std::size_t n_double = 3;
+        const std::vector<double> all{-1.5, 0.25, 5.5, 1.0, -0.75};
+        const std::vector<double> x(
+            all.begin(),
+            all.begin() + static_cast<std::ptrdiff_t>(n_double + n_float)
+        );
+
+        NgFpIndividual combined(n_double, n_float);
+        NgFpIndividual parts(combined);
+        combined.assignFPValueVector(x);
+        parts.assignValueVector<double>(
+            std::vector<double>(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(n_double))
+        );
+        if(n_float > 0) {
+            std::vector<float> xf;
+            for(std::size_t i = n_double; i < x.size(); ++i) {
+                xf.push_back(static_cast<float>(x[i]));
+            }
+            parts.assignValueVector<float>(xf);
+        }
+        CHECK(std::ranges::equal(combined.internalDoubleValues(), parts.internalDoubleValues()));
+        CHECK(std::ranges::equal(combined.internalFloatValues(), parts.internalFloatValues()));
+        CHECK(combined.is_due_for_processing());
+
+        // Internal coordinates inside the canonical interval, exact as floats: they are stored as given
+        const std::vector<double> u_all{0.25, -0.375, 0.125, -0.25, 0.0625};
+        const std::vector<double> u(
+            u_all.begin(),
+            u_all.begin() + static_cast<std::ptrdiff_t>(n_double + n_float)
+        );
+        combined.assignFPValueVectorInternal(u);
+        CHECK(combined.internalFPValues() == u);
+
+        // A vector of the wrong length is refused
+        CHECK_THROWS(combined.assignFPValueVector(std::vector<double>(n_double + n_float + 1, 0.)));
+        CHECK_THROWS(
+            combined.assignFPValueVectorInternal(std::vector<double>(n_double + n_float - 1, 0.))
+        );
+    }
 }

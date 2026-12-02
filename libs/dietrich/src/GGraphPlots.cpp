@@ -280,6 +280,28 @@ bool GGraph3D::getFloorShadow() const {
 
 /******************************************************************************/
 /**
+ * Sets the nodes per axis of the grid onto which the points are interpolated for a surface.
+ *
+ * @param n_x The number of nodes along x (0: the backend's default)
+ * @param n_y The number of nodes along y (0: the backend's default)
+ */
+void GGraph3D::setSurfaceResolution(std::size_t n_x, std::size_t n_y) {
+    surface_n_x_ = n_x;
+    surface_n_y_ = n_y;
+}
+
+/******************************************************************************/
+/**
+ * Retrieves the nodes per axis of the interpolated surface.
+ *
+ * @return The nodes along x and along y (0: the backend's default)
+ */
+std::tuple<std::size_t, std::size_t> GGraph3D::getSurfaceResolution() const {
+    return {surface_n_x_, surface_n_y_};
+}
+
+/******************************************************************************/
+/**
  * Retrieves a unique name for this plotter
  *
  * @return A unique name identifying this plotter type
@@ -310,6 +332,12 @@ GPlotSpec GGraph3D::plotSpec() const {
     }
     if(floor_shadow_) {
         spec.floor_shadow = true;
+    }
+    if(surface_n_x_ > 0) {
+        spec.n_bins_x = surface_n_x_;
+    }
+    if(surface_n_y_ > 0) {
+        spec.n_bins_y = surface_n_y_;
     }
     return spec;
 }

@@ -1682,6 +1682,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   of each value channel of `other`; the algorithms fill a child slot from the best parent and cross it
   there. `crossOverWith(other)` stays and returns a crossed copy, but is no longer virtual: a problem
   that customized cross-over overrides `crossOverInPlace()`, which serves both.
+- **The swarm registers a personal best without cloning it.**
+  `GSwarmAlgorithm_PersonalityTraits::registerPersonalBest()` takes `const GGenome &` (was
+  `const std::shared_ptr<GGenome> &`) and loads the individual into the stored best in place; the
+  caller keeps it. A caller that passed a clone passes the individual: `registerPersonalBest(*p)`.
 
 ## 8. Checkpointing
 

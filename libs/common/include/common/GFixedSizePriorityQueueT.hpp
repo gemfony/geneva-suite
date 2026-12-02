@@ -669,7 +669,8 @@ protected:
      * items that differ in it.
      *
      * @param kept The stored handle of the item the queue keeps
-     * @param item The stored handle of a later item of the same evaluation
+     * @param item The handle offered for a later item of the same evaluation, before it is taken
+     * (the caller's handle, also for addClone())
      * @return A boolean indicating whether item is the same entry as kept and is dropped
      */
     [[nodiscard]] virtual bool isSameEntry(StoredType const &kept, StoredType const &item) const {
@@ -839,17 +840,17 @@ private:
                 break; // no place for it, nor for any later (not better) candidate
             }
 
-            StoredType item = take(*it);
+            // A same entry is dropped before it is taken: it is neither copied nor moved out
             auto const held_equal =
                 static_cast<std::size_t>(std::ranges::partition_point(held, better) - held.begin());
             auto const taken_equal = static_cast<std::size_t>(
                 std::ranges::partition_point(taken, better) - taken.begin()
             );
-            if(holdsSameEntry_(item, held_equal, held_before) ||
-               holdsSameEntry_(item, n_held + taken_equal, data_cnt_.size())) {
+            if(holdsSameEntry_(*it, held_equal, held_before) ||
+               holdsSameEntry_(*it, n_held + taken_equal, data_cnt_.size())) {
                 continue;
             }
-            data_cnt_.push_back(std::move(item));
+            data_cnt_.push_back(take(*it));
             evaluations.push_back(value);
         }
 
@@ -869,7 +870,7 @@ private:
      * @brief Checks whether an item is the same entry (isSameEntry()) as one of a span of
      * the items held
      *
-     * @param item The stored handle of the item to be checked
+     * @param item The handle offered for the item to be checked, before it is taken
      * @param begin The position of the first item held to compare with
      * @param end One past the position of the last item held to compare with
      * @return A boolean indicating whether item is the same entry as one of them

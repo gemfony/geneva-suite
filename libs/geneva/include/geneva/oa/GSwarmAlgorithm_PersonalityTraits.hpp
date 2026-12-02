@@ -121,9 +121,10 @@ public:
     bool checkNoPositionUpdateAndReset();
 
     /**
-     * @brief Allows to add a new personal best to the individual
+     * @brief Registers a new personal best of the individual: a copy of an individual without its
+     * personality, and its quality
      */
-    void registerPersonalBest(const std::shared_ptr<Genome::GGenome> &p);
+    void registerPersonalBest(const Genome::GGenome &p);
     /**
      * @brief Allows to retrieve the personal best individual
      */

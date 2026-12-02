@@ -43,6 +43,7 @@
 #include <ranges>
 #include <sstream>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 // Boost header files go here
@@ -1263,11 +1264,13 @@ public:
             // of this very container (e.g. resize_clone(n, data_cnt_[0])), and the reserve()/push_back()
             // below may reallocate the container, which would leave that reference dangling. The local
             // owning copy is immune to the reallocation.
-            StoredType const prototype = clone_into_stored(item_ptr);
+            StoredType prototype = clone_into_stored(item_ptr);
             data_cnt_.reserve(amount);
-            for(std::size_t i = data_size; i < amount; ++i) {
+            for(std::size_t i = data_size; i < amount - 1; ++i) {
                 data_cnt_.push_back(clone_into_stored(prototype));
             }
+            // The last new slot gets the prototype itself
+            data_cnt_.push_back(std::move(prototype));
         }
     }
 

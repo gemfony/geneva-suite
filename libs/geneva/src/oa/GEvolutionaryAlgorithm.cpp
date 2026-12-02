@@ -571,7 +571,7 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
  * run -- is pushed into every slot.
  */
 void GType::installStepController() {
-    const auto cfg = this->adaption_config_;
+    const auto &cfg = this->adaption_config_;
     if(not cfg) {
         return; // a non-adapting / non-flat individual: nothing to install
     }
@@ -663,7 +663,7 @@ void GType::driveGlobalSigmaController() {
        settings_.step_control != stepControl::CSA) {
         return;
     }
-    const auto cfg = this->adaption_config_;
+    const auto &cfg = this->adaption_config_;
     if(not cfg || this->empty()) {
         return;
     }
@@ -734,7 +734,7 @@ void GType::recombine() {
        settings_.step_control != stepControl::SELF_ADAPT_SCALED) {
         return; // the global-sigma modes share one sigma already
     }
-    const auto cfg = this->adaption_config_;
+    const auto &cfg = this->adaption_config_;
     if(not cfg || this->empty()) {
         return;
     }

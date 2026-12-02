@@ -903,7 +903,7 @@ private:
         else if constexpr(Detail::is_path_v<U>) {
             std::string s;
             d().get_string(s);
-            v = std::filesystem::path{s};
+            v = std::filesystem::path{std::move(s)};
         }
         else if constexpr(Detail::is_atomic<U>::value) {
             typename U::value_type held{};

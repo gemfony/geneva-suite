@@ -39,7 +39,7 @@ ENDIF ()
 # With the CUDA backend of the GPU consumer built in: no library of geneva's closure (geneva,
 # courtier, hap, dietrich, common, weft -- ldd lists them all) may need the CUDA driver library at
 # load time, so that a CUDA build still starts on machines without an NVIDIA driver.
-IF ( GEM_GPU_CONSUMER_ENABLED AND CMAKE_CUDA_COMPILER )
+IF ( GEM_GPU_CONSUMER_ENABLED )
 	ADD_TEST ( NAME GenevaNoDriverLink
 		COMMAND ${CMAKE_COMMAND}
 			"-DLIBS=$<TARGET_FILE:${GENEVA_LIBNAME}>"

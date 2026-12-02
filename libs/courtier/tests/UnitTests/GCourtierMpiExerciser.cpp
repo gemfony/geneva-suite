@@ -81,8 +81,6 @@
 #include "common/GFatalReport.hpp"
 #include "common/GGlobalDefines.hpp"
 
-#ifdef GEM_BUILD_WITH_MPI_CONSUMER
-
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -668,12 +666,3 @@ int main(int argc, char **argv) {
         )
     );
 }
-
-#else
-
-int main() {
-    // MPI consumer not built -- nothing to exercise.
-    return 0;
-}
-
-#endif /* GEM_BUILD_WITH_MPI_CONSUMER */

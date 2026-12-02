@@ -183,12 +183,18 @@ struct TestDerived : TestBase {
 /******************************************************************************/
 // Concrete GValueContainerT subclass for tests (GContainerT is abstract)
 
+// The test containers that are moved declare all special members: declaring the destructor alone
+// would suppress the implicit move operations, and std::move() would copy.
 class ConcreteValueVec : public Gem::Common::GValueContainerT<int> {
 public:
     ConcreteValueVec() = default;
     explicit ConcreteValueVec(std::size_t n, int v = 0)
       : Gem::Common::GValueContainerT<int>(n, v) {
     }
+    ConcreteValueVec(const ConcreteValueVec &) = default;
+    ConcreteValueVec(ConcreteValueVec &&) noexcept = default;
+    ConcreteValueVec &operator=(const ConcreteValueVec &) = default;
+    ConcreteValueVec &operator=(ConcreteValueVec &&) noexcept = default;
     ~ConcreteValueVec() override = default;
 };
 
@@ -212,6 +218,10 @@ public:
 class ConcretePtrVec : public Gem::Common::GPtrContainerT<TestBase> {
 public:
     ConcretePtrVec() = default;
+    ConcretePtrVec(const ConcretePtrVec &) = default;
+    ConcretePtrVec(ConcretePtrVec &&) noexcept = default;
+    ConcretePtrVec &operator=(const ConcretePtrVec &) = default;
+    ConcretePtrVec &operator=(ConcretePtrVec &&) noexcept = default;
     ~ConcretePtrVec() override = default;
 };
 
@@ -233,6 +243,10 @@ class ConcreteValueList
   : public Gem::Common::GContainerT<int, Gem::Common::ValueStorage<int, std::list<int>>> {
 public:
     ConcreteValueList() = default;
+    ConcreteValueList(const ConcreteValueList &) = default;
+    ConcreteValueList(ConcreteValueList &&) noexcept = default;
+    ConcreteValueList &operator=(const ConcreteValueList &) = default;
+    ConcreteValueList &operator=(ConcreteValueList &&) noexcept = default;
     ~ConcreteValueList() override = default;
 };
 
@@ -279,10 +293,12 @@ TEST_CASE(
     }
 
     SECTION("Move construction") {
-        ConcreteValueVec const src(4, 1);
+        ConcreteValueVec src(4, 1);
+        const int *const data = &src[0];
         ConcreteValueVec dst(std::move(src));
         CHECK(dst.size() == 4u);
         CHECK(dst[0] == 1);
+        CHECK(&dst[0] == data); // the elements were moved, not copied
     }
 
     SECTION("Copy assignment") {
@@ -294,10 +310,12 @@ TEST_CASE(
     }
 
     SECTION("Move assignment") {
-        ConcreteValueVec const src(3, 5);
+        ConcreteValueVec src(3, 5);
+        const int *const data = &src[0];
         ConcreteValueVec dst;
         dst = std::move(src);
         CHECK(dst.size() == 3u);
+        CHECK(&dst[0] == data); // the elements were moved, not copied
     }
 
     SECTION("assign() — count + value") {
@@ -812,9 +830,11 @@ TEST_CASE(
 
     SECTION("Move construction") {
         ConcretePtrVec src;
-        src.push_back_noclone(std::make_shared<TestBase>(1));
+        auto const item = std::make_shared<TestBase>(1);
+        src.push_back_noclone(item);
         ConcretePtrVec const dst(std::move(src));
         CHECK(dst.size() == 1u);
+        CHECK(dst[0].get() == item.get()); // moved, not deep-copied
     }
 
     SECTION("push_backClone — independence") {
@@ -1422,8 +1442,10 @@ TEST_CASE(
     SECTION("move construction") {
         ConcreteValueList src;
         src.assign({1, 2, 3});
+        const int *const first = &src.front();
         ConcreteValueList const dst(std::move(src));
         CHECK(dst.size() == 3u);
+        CHECK(&dst.front() == first); // the nodes were moved, not copied
     }
 
     SECTION("copy assignment") {
@@ -1438,9 +1460,11 @@ TEST_CASE(
     SECTION("move assignment") {
         ConcreteValueList a;
         a.assign({1, 2, 3});
+        const int *const first = &a.front();
         ConcreteValueList b;
         b = std::move(a);
         CHECK(b.size() == 3u);
+        CHECK(&b.front() == first); // the nodes were moved, not copied
     }
 
     SECTION("GArchive round-trip via GContainerT::serialize()") {

@@ -40,3 +40,19 @@ noisy_parabola_scan   Scans the two-dimensional Berlich noisy parabola on a
                       random numbers are not reproducible from a seed --
                       DEVELOPMENT-INVARIANTS.md, Invariant 18), so a rerun draws
                       a different but equivalent path.
+
+benchmark_function_plots
+                      Draws the benchmark functions of the manual's appendix
+                      from GBenchmarkFunctions.hpp, the code the optimizers
+                      evaluate. The radially symmetric ones (parabola, noisy
+                      parabola, Salomon) as a cut along one axis, with their
+                      envelopes and the global minimum marked:
+                        benchmark-{parabola,noisy-parabola,salomon}.C
+                      the others over two parameters, as a colour map and a
+                      surface side by side:
+                        benchmark-{rosenbrock,ackley,rastrigin,schwefel,
+                        negative-parabola,ackley-canonical,griewank}.C
+                      and the parabola once more that way, for the chapter
+                      that defines a problem:
+                        benchmark-parabola-2d.C
+                      Nothing is random; a rerun writes the same figures.

@@ -27,7 +27,7 @@
 #
 ################################################################################
 
-CMAKE_MINIMUM_REQUIRED(VERSION 4.0 FATAL_ERROR)
+CMAKE_MINIMUM_REQUIRED(VERSION 4.0)
 
 MESSAGE ("")
 
@@ -93,11 +93,11 @@ set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 
 # Tri-state opt-in for the GPU consumer (GGPUConsumerT) built INTO the courtier library, exposing
 # the "gpu" consumer mnemonic: auto|on|off (legacy 0/1 still accepted). Like the MPI consumer this
-# is an opt-in add-on: when enabled the courtier library dynamically links the CUDA (NVRTC + driver
-# API) device backend when present; when disabled no GPU code is compiled and "gpu" is not a
-# selectable consumer (example cuda-worker and the GPU benchmark are skipped too). A CPU backend is
-# always available when the consumer is built. Independent of GEM_USE_CUDA_RNG (a separate Hap
-# feature); honours GEM_SKIP_CUDA, which forces the whole consumer off.
+# is an opt-in add-on: when enabled the courtier library carries the CUDA (NVRTC + driver API)
+# device backend, its only backend; when disabled no GPU code is compiled and "gpu" is not a
+# selectable consumer (example cuda-worker and the GPU benchmark are skipped too). Independent of
+# GEM_USE_CUDA_RNG (a separate Hap feature); honours GEM_SKIP_CUDA, which forces the whole consumer
+# off.
 #   auto -> build the consumer when a CUDA toolkit is present (and GEM_SKIP_CUDA is OFF), else off
 #   on   -> require CUDA (FATAL_ERROR if no toolkit / SKIPALLCUDA)
 #   off  -> never build the GPU consumer
@@ -319,39 +319,6 @@ if(NOT GEM_SKIP_CUDA)
                 message(STATUS "CUDA ${CUDAToolkit_VERSION} enabled — toolkit and GPU driver (supports CUDA ${_gem_driver_cuda}) are both >= ${GEM_MIN_CUDA_VERSION}")
             endif()
             message(STATUS "  Toolkit root: ${CUDAToolkit_ROOT}")
-
-            # Suppress known Boost-internal false positives from NVCC.
-            # NVCC does not honour -isystem suppression the way GCC does, so these
-            # diagnostics fire on every Boost TU that pulls in mpl, mp11, fusion,
-            # or the Boost.Archive serialization headers:
-            #   68    – integer conversion sign change   (boost/mpl/print.hpp)
-            #   186   – unsigned comparison with zero    (boost/mp11/detail/mp_count.hpp)
-            #   191   – meaningless cast qualifier       (boost/archive/detail/iserializer.hpp)
-            #   20012 – __host__/__device__ annotation ignored on defaulted function
-            #           (boost/fusion/container/vector/vector.hpp, boost/fusion/tuple/tuple.hpp,
-            #            boost/fusion/support/unused.hpp)
-            add_compile_options($<$<COMPILE_LANGUAGE:CUDA>:-diag-suppress=68>
-                                $<$<COMPILE_LANGUAGE:CUDA>:-diag-suppress=186>
-                                $<$<COMPILE_LANGUAGE:CUDA>:-diag-suppress=191>
-                                $<$<COMPILE_LANGUAGE:CUDA>:-diag-suppress=20012>)
-
-            # Detect the CXX compiler's libstdc++.so location and cache it.
-            # CUDA targets link it by full path to prevent the CUDA toolkit's bundled
-            # (older) GCC from injecting an incompatible libstdc++ into the link step,
-            # which would cause "undefined reference to __cxa_*@CXXABI_X.Y" failures.
-            if(CMAKE_CXX_COMPILER)
-                execute_process(
-                    COMMAND "${CMAKE_CXX_COMPILER}" -print-file-name=libstdc++.so
-                    OUTPUT_VARIABLE _cxx_libstdcxx_path
-                    OUTPUT_STRIP_TRAILING_WHITESPACE
-                )
-                if(_cxx_libstdcxx_path AND NOT _cxx_libstdcxx_path STREQUAL "libstdc++.so")
-                    get_filename_component(_cxx_lib_dir "${_cxx_libstdcxx_path}" DIRECTORY)
-                    set(GEM_CXX_RUNTIME_LIB_DIR "${_cxx_lib_dir}" CACHE INTERNAL "CXX runtime lib dir for CUDA link fix")
-                endif()
-                unset(_cxx_libstdcxx_path)
-                unset(_cxx_lib_dir)
-            endif()
         else()
             # AUTO-DISABLE: behave exactly as if no CUDA toolkit were present, so every downstream gate
             # (CUDA RNG, GPU consumer, CUDA examples/benchmark) uniformly turns off. We deliberately do
@@ -513,25 +480,6 @@ if(_gem_cuda_available)
 endif()
 message(STATUS "  CUDA device on this host: ${GEM_CUDA_DEVICE_FOUND}")
 
-# Detect the CXX compiler's libstdc++.so location and cache it.
-# The GCUDAWorker example uses this to link explicitly against the right
-# libstdc++.so version when the CUDA toolkit's bundled host compiler (an
-# older GCC) would otherwise inject an older libstdc++ into the link path,
-# causing "undefined reference to __cxa_*@CXXABI_X.Y" link failures.
-if(CMAKE_CUDA_COMPILER_LOADED AND CMAKE_CXX_COMPILER)
-    execute_process(
-        COMMAND "${CMAKE_CXX_COMPILER}" -print-file-name=libstdc++.so
-        OUTPUT_VARIABLE _cxx_libstdcxx_path
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
-    if(_cxx_libstdcxx_path AND NOT _cxx_libstdcxx_path STREQUAL "libstdc++.so")
-        get_filename_component(_cxx_lib_dir "${_cxx_libstdcxx_path}" DIRECTORY)
-        set(GEM_CXX_RUNTIME_LIB_DIR "${_cxx_lib_dir}" CACHE INTERNAL "CXX runtime lib dir for CUDA link fix")
-    endif()
-    unset(_cxx_libstdcxx_path)
-    unset(_cxx_lib_dir)
-endif()
-
 ################################################################################
 # Test sizes.
 #
@@ -587,20 +535,6 @@ ENDIF()
 # Make sure we first check our local modules directory
 
 SET(CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/CMakeModules")
-
-################################################################################
-# Set preprocessor define to use in source code if building with MPI consumer
-IF (GEM_MPI_CONSUMER_ENABLED)
-	ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_MPI_CONSUMER)
-ENDIF ()
-
-# Set preprocessor define to use in source code if building with the GPU consumer.
-# Whether a consumer exists is decided by its module alone (libs/geneva/src/CMakeLists.txt); the
-# definition gates the tests that need the GPU consumer. The CUDA backend selection inside courtier
-# uses the separate GPUGEN_HAVE_CUDA feature macro (see libs/courtier/src/CMakeLists.txt).
-IF (GEM_GPU_CONSUMER_ENABLED)
-	ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_GPU_CONSUMER)
-ENDIF ()
 
 ###############################################################################
 # Include the shared functionality module for any Geneva build
@@ -946,6 +880,7 @@ IF (GEM_BUILD_TESTS)
 	#   GemBuildType        the former second name of the build type
 	#   MpiOnWithoutMpi     the MPI consumer required (on), but no MPI found
 	#   MpiNotAutoOnOff     GEM_BUILD_WITH_MPI_CONSUMER other than auto, on or off
+	#   CxxStandard98       a C++ standard below 23 whose number is larger (98)
 	SET(_refuse_MpiWithoutLauncher
 		"-DGEM_BUILD_WITH_MPI_CONSUMER=ON|-DGEM_BUILD_TESTS=ON|-DMPIEXEC_EXECUTABLE=" "openmpi-bin")
 	SET(_refuse_OtherSystem "-DCMAKE_SYSTEM_NAME=FreeBSD" "not on FreeBSD")
@@ -954,7 +889,9 @@ IF (GEM_BUILD_TESTS)
 	SET(_refuse_MpiOnWithoutMpi "-DGEM_BUILD_WITH_MPI_CONSUMER=on|-DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON"
 		"GEM_BUILD_WITH_MPI_CONSUMER=on, but no MPI for C.. was found .Debian/Ubuntu: libopenmpi-dev")
 	SET(_refuse_MpiNotAutoOnOff "-DGEM_BUILD_WITH_MPI_CONSUMER=maybe" "GEM_BUILD_WITH_MPI_CONSUMER must be auto.on.off, got 'maybe'")
-	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff GemBuildType MpiOnWithoutMpi MpiNotAutoOnOff)
+	SET(_refuse_CxxStandard98 "-DCMAKE_CXX_STANDARD=98" "Geneva requires C..23 or newer, but CMAKE_CXX_STANDARD=98 was requested")
+	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff GemBuildType MpiOnWithoutMpi MpiNotAutoOnOff
+			CxxStandard98)
 		LIST(GET _refuse_${_case} 0 _args)
 		LIST(GET _refuse_${_case} 1 _expect)
 		ADD_TEST(
@@ -985,7 +922,7 @@ IF (GEM_BUILD_TESTS)
 		ADD_TEST(
 			NAME FormatClean
 			COMMAND ${CMAKE_COMMAND} -DCLANG_FORMAT=${GEM_CLANG_FORMAT}
-				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DSTYLE=${PROJECT_SOURCE_DIR}/.clang-format
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFormatClean.cmake
 		)
 		SET_TESTS_PROPERTIES(FormatClean PROPERTIES LABELS "conventions")
@@ -1037,6 +974,16 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(PresetsFromDefaultConfig PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(PresetsFromDefaultConfig S)
 
+	# The container build (containers/geneva/Containerfile) copies what .dockerignore lets in: every
+	# top-level entry that the build and its tests read must be among it.
+	ADD_TEST(
+		NAME ContainerContextComplete
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckContainerContext.cmake
+	)
+	SET_TESTS_PROPERTIES(ContainerContextComplete PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(ContainerContextComplete S)
+
 	# The host-list helpers end with a status other than 0 when they stop at an error.
 	ADD_TEST(
 		NAME HostListScriptsReportErrors
@@ -1059,7 +1006,10 @@ IF (GEM_BUILD_TESTS)
 				-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGateScript.cmake
 		)
-		SET_TESTS_PROPERTIES(${_test_${_part}} PROPERTIES LABELS "conventions")
+		# Run as verify.sh runs the tests of a sanitizer build: with GEM_GATE_TESTS_ONLY=1, which the
+		# gate.sh and verify.sh of the probes must not inherit
+		SET_TESTS_PROPERTIES(${_test_${_part}} PROPERTIES LABELS "conventions"
+			ENVIRONMENT "GEM_GATE_TESTS_ONLY=1")
 		GEM_TEST_SIZE(${_test_${_part}} S)
 	ENDFOREACH()
 
@@ -1351,7 +1301,6 @@ ENDIF ()
 #
 # RPM or DEB packages can be created using umask 022 && fakeroot make package.
 
-INCLUDE(InstallRequiredSystemLibraries)
 SET(CPACK_PACKAGE_NAME "geneva-opt")
 SET(CPACK_PACKAGE_DESCRIPTION_SUMMARY "The Geneva optimization library")
 

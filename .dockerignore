@@ -1,11 +1,16 @@
 # The build context of containers/geneva/Containerfile is the whole checkout. Only what a Geneva
 # build reads goes into it: everything is excluded, then the build's inputs are let back in. Docker
-# and Podman both read this file (Podman prefers a .containerignore, and there is none).
+# and Podman both read this file (Podman prefers a .containerignore, and there is none). The test
+# ContainerContextComplete fails when the build or a registered test reads an entry kept out here.
 *
 !CMakeLists.txt
+!CMakePresets.json
 !CMakeModules
 !libs
 !scripts
+!ReleaseTests
+!.clang-format
+!.dockerignore
 !licenses
 !docs
 !LICENSE

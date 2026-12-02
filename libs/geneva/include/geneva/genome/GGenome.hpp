@@ -41,6 +41,7 @@
 #include <limits>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -236,9 +237,9 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         bool interned = false;
         archive_named(ar, "layout_interned", interned);
         if(not interned) {
-            const auto fresh = std::make_shared<GGenomeLayout>();
+            auto fresh = std::make_shared<GGenomeLayout>();
             archive_named(ar, "layout_", *fresh);
-            this->setLayout(fresh);
+            this->setLayout(std::move(fresh));
             return;
         }
 
@@ -645,7 +646,7 @@ private:
      *  @param ch The channel layout. @param store The storage to update. @param am The activity mode */
     template <typename T>
     void assignImpl(
-        std::vector<T> const &in,
+        std::span<T const> in,
         ChannelLayout<T> const &ch,
         std::vector<T> &store,
         activityMode const &am
@@ -684,7 +685,7 @@ private:
      *  @param ch The channel layout. @param store The storage to update. @param am The activity mode */
     template <typename T>
     void assignInternalImpl(
-        std::vector<T> const &in,
+        std::span<T const> in,
         ChannelLayout<T> const &ch,
         std::vector<T> &store,
         activityMode const &am
@@ -693,7 +694,10 @@ private:
         std::size_t pos = 0;
         for(std::size_t k = 0; k < store.size(); ++k) {
             if(amMatch(ch.active[k], am)) {
-                const T u = in.at(pos++);
+                if(pos >= in.size()) {
+                    throw std::out_of_range("assignInternalImpl(): fewer values than parameters");
+                }
+                const T u = in[pos++];
                 store[k] = ch.fold[k] ? ngFoldInternal<T>(u) : u;
             }
         }
@@ -1310,11 +1314,9 @@ public:
         );
 
         if(n_double > 0) {
-            std::vector<double> const double_vec(
-                par_vec.begin(),
-                par_vec.begin() + static_cast<std::ptrdiff_t>(n_double)
-            );
-            this->assignValueVector<double>(double_vec, am);
+            // The double values are the head of par_vec, whose length was checked above: written in place
+            assignImpl<double>(std::span(par_vec).first(n_double), layout_->d, dv_, am);
+            this->mark_as_due_for_processing();
         }
         if(n_float > 0) {
             std::vector<float> float_vec;
@@ -1383,11 +1385,7 @@ public:
         );
 
         if(n_double > 0) {
-            std::vector<double> const double_vec(
-                par_vec.begin(),
-                par_vec.begin() + static_cast<std::ptrdiff_t>(n_double)
-            );
-            assignInternalImpl<double>(double_vec, layout_->d, dv_, am);
+            assignInternalImpl<double>(std::span(par_vec).first(n_double), layout_->d, dv_, am);
         }
         if(n_float > 0) {
             std::vector<float> float_vec;

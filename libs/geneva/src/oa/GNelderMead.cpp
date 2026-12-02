@@ -52,6 +52,7 @@
 #include <ranges>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GNelderMead) // NOLINT
@@ -459,8 +460,8 @@ void GNelderMead::initRunState_() {
 
     // The seeds currently sit at positions 0 .. settings_.n_simplices-1. Re-order them so
     // that seed s ends up at vertexPos(s,0) and fill the rest of every block
-    // with clones.
-    std::vector<std::shared_ptr<Genome::GGenome>> seeds;
+    // with clones; the last slot of a block gets the seed itself.
+    std::vector<std::unique_ptr<Genome::GGenome>> seeds;
     seeds.reserve(settings_.n_simplices);
     for(std::size_t s = 0; s < settings_.n_simplices; s++) {
         seeds.push_back(this->at(s)->clone<Genome::GGenome>());
@@ -468,10 +469,10 @@ void GNelderMead::initRunState_() {
 
     this->clear();
     for(std::size_t s = 0; s < settings_.n_simplices; s++) {
-        this->push_back(seeds[s]->clone()); // vertex 0 of simplex s
-        for(std::size_t r = 1; r < block_size; r++) {
-            this->push_back(seeds[s]->clone());
+        for(std::size_t r = 0; r + 1 < block_size; r++) {
+            this->push_back(seeds[s]->clone()); // vertex 0 of simplex s first
         }
+        this->push_back(std::move(seeds[s]));
     }
 
     trials_pending_ = false;

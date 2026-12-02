@@ -2718,8 +2718,8 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Swarm: a stored personal best carries no personality of its own", "[flat][oa]") {
-    // Regression: on every improvement the swarm registers a clone of the particle as its personal best.
-    // The clone carries the particle's OA scratch (Inv 6), i.e. the personality holding the previous
+    // Regression: on every improvement the swarm registers the particle as its personal best. A copy of
+    // it carries the particle's OA scratch (Inv 6), i.e. the personality holding the previous
     // personal best, so each improvement nested the previous best one level deeper and every copy of
     // the particle grew for the rest of the run. The stored best must be a bare individual.
     SphereOA particle;
@@ -2728,9 +2728,7 @@ TEST_CASE("Swarm: a stored personal best carries no personality of its own", "[f
     auto traits = particle.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>();
 
     for(std::size_t k = 0; k < 5; k++) {
-        traits->registerPersonalBest(
-            particle.clone<Genome::GGenome>()
-        ); // what each improvement does
+        traits->registerPersonalBest(particle); // what each improvement does
         REQUIRE(traits->getPersonalBest());
         CHECK(traits->getPersonalBest()->getPersonality() == "PERSONALITY_NONE");
     }

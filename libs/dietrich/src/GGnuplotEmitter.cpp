@@ -80,7 +80,8 @@ std::string GnuplotEmitter::fileExtension() const {
 
 namespace {
 
-/** Grid nodes per axis onto which a projected surface's scattered points are interpolated. */
+/** Grid nodes per axis onto which a projected surface's scattered points are interpolated, unless
+ *  the graph sets a resolution of its own (GGraph3D::setSurfaceResolution()). */
 constexpr int GNUPLOT_SURFACE_GRID = 50;
 
 /******************************************************************************/
@@ -102,6 +103,14 @@ const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
 // `'-' with <style> title "..."` fragment naming that dataset inside a (s)plot
 // command. The graph plotters expose their columns via the public const
 // column<I>() accessor added to GDataCollectorT.
+
+/** @brief gnuplot's dash pattern of a line style ("-" a short dash, "_" a long one, "." a dot);
+ *  empty for a solid line */
+std::string_view gnuplotDashType(gLineStyle line_style) {
+    // In the order of gLineStyle's values, straight (1) to longdashed (7)
+    static constexpr std::array<std::string_view, 7> DASHES{"", "-", ".", "-.", "_.", "_..", "_"};
+    return DASHES.at(static_cast<std::size_t>(line_style) - 1);
+}
 
 /** @brief The `with <style> ...` spec for a plotter's dataset (the dataset source -- a named
  *  datablock -- is prepended by the caller). gnuplot cannot read inline `'-'` data inside a
@@ -138,6 +147,9 @@ std::string datasetSpec(const GBasePlotter &p, ScriptKind k, const std::string &
     }
     if(p.lineWidth() > 0 && (k == ScriptKind::G2D || k == ScriptKind::G2ED)) {
         spec << " linewidth " << p.lineWidth();
+    }
+    if(const auto dashes = gnuplotDashType(style.line_style); not dashes.empty()) {
+        spec << " dashtype \"" << dashes << "\"";
     }
     return spec.str();
 }
@@ -265,8 +277,10 @@ void emitDatablocks(
             // are interpolated onto a regular grid ONCE, into $Gn, and the gridding is switched off
             // again so that the pad's overlays keep their own points.
             if(projectionOf(*dp) != surfaceProjection::NONE) {
-                result << "set dgrid3d " << GNUPLOT_SURFACE_GRID << "," << GNUPLOT_SURFACE_GRID
-                       << '\n'
+                const GPlotSpec spec = dp->plotSpec();
+                // gnuplot's "rows" run along x, its "columns" along y.
+                result << "set dgrid3d " << spec.n_bins_x.value_or(GNUPLOT_SURFACE_GRID) << ","
+                       << spec.n_bins_y.value_or(GNUPLOT_SURFACE_GRID) << '\n'
                        << "set table $G" << db_idx << '\n'
                        << "splot $D" << db_idx << " using 1:2:3" << '\n'
                        << "unset table" << '\n'

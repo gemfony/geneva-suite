@@ -34,7 +34,7 @@
 # example cuda-worker it drives the courtier GPU consumer, so it is built only when that consumer is
 # (GEM_BUILD_WITH_GPU_CONSUMER -- see geneva/examples/CMakeLists.txt). The kernel is
 # runtime-compiled by NVRTC, so no CUDA language is enabled at build time -- it builds with an
-# ordinary C++ toolchain and selects CPU / CUDA at run time via config/GGPUConsumer.json.
+# ordinary C++ toolchain.
 
 # Headers, listed for CLion indexing.
 SET ( GFUNCTIONGPUINCLUDES

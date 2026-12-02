@@ -151,7 +151,9 @@ public:
 
     /**
      * @brief Installs the four serialize thunks for concrete type @p derived_type
-     * under wire tag @p tag. Idempotent for a repeated identical registration.
+     * under wire tag @p tag. Idempotent for a repeated identical registration: the first one
+     * stays, as an entry is never changed once in the table (@ref lookup hands out a reference
+     * to it, which a concurrent replacement would race).
      * @tparam derived_type The concrete type (must derive from @p root_type and be reachable via @c Weft::access).
      * @param tag The wire tag (the same one used for the identity registry).
      */
@@ -176,7 +178,7 @@ public:
             },
         };
         const std::scoped_lock lock{instance().mutex_};
-        instance().map_.insert_or_assign(std::string{tag}, e);
+        instance().map_.try_emplace(std::string{tag}, e);
     }
 
     /**
@@ -214,7 +216,7 @@ public:
     /** @brief Whether a dispatch thunk is registered under @p tag. @param tag The wire tag to probe. */
     static bool contains(std::string_view tag) {
         const std::scoped_lock lock{instance().mutex_};
-        return instance().map_.contains(std::string{tag});
+        return instance().map_.contains(tag);
     }
 
     /**
@@ -239,9 +241,11 @@ public:
     }
 
 private:
+    // The entry is returned by reference and used after the lock is released: an entry is never
+    // erased or changed once in the table, and keeps its address when the map rehashes
     static const entry_t &lookup(std::string_view tag) {
         const std::scoped_lock lock{instance().mutex_};
-        const auto it = instance().map_.find(std::string{tag});
+        const auto it = instance().map_.find(tag);
         if(it == instance().map_.end()) {
             throw weft_exception(
                 weft_error_streamer()
@@ -273,7 +277,7 @@ private:
     /** @brief Guards @c map_. Invariant 2 exception for the same reason as
      *  @ref Detail::rootCheckMutex(): a leaked, static-initialization-safe registry. */
     std::mutex mutex_;
-    std::unordered_map<std::string, entry_t> map_;
+    Detail::tag_map_t<entry_t> map_;
 };
 
 /******************************************************************************/
@@ -313,10 +317,12 @@ void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
         ar.member("present");
         ar & present;
         if(present) {
-            const std::string tag =
+            // A view into the registry, valid for the life of the process (see tagOf()); it is
+            // written through the hook that `ar & std::string` calls, the same bytes without a copy
+            const std::string_view tag =
                 GPolymorphicRegistry<Root>::tagOf(static_cast<const Root &>(*p));
             ar.member("tag");
-            ar & tag;
+            ar.put_string(tag);
             ar.member("data");
             ar.begin_object();
             GArchivePointerDispatch<Root>::invoke(tag, static_cast<Root &>(*p), ar);

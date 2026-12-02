@@ -29,11 +29,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <new>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -401,4 +403,46 @@ TEST_CASE("Individual scratch: a load into a same-shaped store keeps its storage
     // Before, the store, every POD block (map node and bytes) and the personality were allocated anew;
     // now the reload allocates nothing for the scratch, so its count does not depend on its size
     CHECK(reloadAllocations(4) == reloadAllocations(1));
+}
+
+TEST_CASE("Swarm: a personal best is registered for less than a clone of the particle", "[aux]") {
+    // Regression: the swarm cloned the particle to register it, and the registration copied the clone
+    // again -- with the particle's personality, which deep-cloned the previous personal best -- and threw
+    // the clone away. The best is now loaded from the particle in place, without the previous best.
+    using Gem::Geneva::Individuals::GTestIndividual3;
+    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits;
+
+    GTestIndividual3 particle;
+    shapeStore(particle.scratch(), 2, 3.F, false);
+    particle.setPersonality(std::make_shared<Swarm>());
+    particle.process();
+    auto traits = particle.getPersonalityTraits<Swarm>();
+    traits->registerPersonalBest(particle); // the first: a clone, there is no best yet
+    REQUIRE(traits->getPersonalBest());
+    const auto *const stored = traits->getPersonalBest().get();
+
+    const auto allocationsOf = [](auto &&f) {
+        allocationsCounted() = 0;
+        countingAllocations() = true;
+        f();
+        countingAllocations() = false;
+        return allocationsCounted();
+    };
+    const std::size_t clone = allocationsOf([&particle] {
+        std::ignore = particle.clone<Gem::Geneva::Genome::GGenome>();
+    });
+    const std::size_t registration =
+        allocationsOf([&traits, &particle] { traits->registerPersonalBest(particle); });
+    CHECK(registration < clone);
+
+    // The same result as before: the stored best equals the particle, without a personality
+    const auto best = traits->getPersonalBest();
+    CHECK(best.get() == stored); // loaded in place
+    CHECK(best->getPersonality() == "PERSONALITY_NONE");
+    CHECK(std::ranges::equal(best->internalDoubleValues(), particle.internalDoubleValues()));
+    CHECK(std::ranges::equal(best->internalFloatValues(), particle.internalFloatValues()));
+    CHECK(std::ranges::equal(best->internalInt32Values(), particle.internalInt32Values()));
+    CHECK(std::ranges::equal(best->internalBoolValues(), particle.internalBoolValues()));
+    CHECK(traits->getPersonalBestQuality() == particle.getFitnessTuple());
+    CHECK(particle.getPersonalityTraits<Swarm>() == traits); // the particle keeps its personality
 }

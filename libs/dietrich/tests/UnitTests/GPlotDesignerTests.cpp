@@ -1510,6 +1510,65 @@ TEST_CASE(
     CHECK(floor.contains("Draw(\"SURF1 same\")"));
 }
 
+TEST_CASE(
+    "A 3-d graph's surface resolution reaches the spec and the interpolating backends",
+    "[plotting]"
+) {
+    // The default: no resolution of its own, so the backends keep theirs.
+    auto plain = smallSurface(surfaceProjection::FLOOR);
+    CHECK(plain->getSurfaceResolution() == std::make_tuple(std::size_t(0), std::size_t(0)));
+    CHECK(not plain->plotSpec().n_bins_x.has_value());
+    CHECK_FALSE(render(plain, plotBackend::ROOT).contains("SetNpx("));
+
+    auto fine = smallSurface(surfaceProjection::FLOOR);
+    fine->setSurfaceResolution(150, 120);
+    const GPlotSpec spec = fine->plotSpec();
+    CHECK(spec.n_bins_x == std::size_t(150));
+    CHECK(spec.n_bins_y == std::size_t(120));
+
+    // ROOT interpolates its TGraph2D onto that grid, gnuplot grids the data with dgrid3d.
+    const std::string root = render(fine, plotBackend::ROOT);
+    CHECK(root.contains("->SetNpx(150);"));
+    CHECK(root.contains("->SetNpy(120);"));
+    CHECK(render(fine, plotBackend::GNUPLOT).contains("set dgrid3d 150,120"));
+
+    // makePlotter() rebuilds it from the spec, and a copy carries it along.
+    auto rebuilt = makePlotter(spec);
+    auto *g3d = dynamic_cast<GGraph3D *>(rebuilt.get());
+    REQUIRE(g3d != nullptr);
+    CHECK(g3d->getSurfaceResolution() == std::make_tuple(std::size_t(150), std::size_t(120)));
+    const GGraph3D copy(*fine);
+    CHECK(copy.getSurfaceResolution() == fine->getSurfaceResolution());
+}
+
+TEST_CASE(
+    "ROOT names each 3-d graph and keeps the axis titles of one seen from above",
+    "[plotting]"
+) {
+    // Two 3-d graphs in one macro: each gets a name of its own, or the second would replace the
+    // first in ROOT's current directory.
+    auto map = smallSurface(surfaceProjection::NONE);
+    map->setDrawingArguments("CONT4Z");
+    auto surface = smallSurface(surfaceProjection::NONE);
+    surface->setDrawingArguments("SURF1");
+    GPlotDesigner gpd("two views", 2, 1);
+    gpd.setPlotBackend(plotBackend::ROOT);
+    gpd.registerPlotter(map);
+    gpd.registerPlotter(surface);
+    const std::string m = gpd.plot();
+    CHECK(m.contains("graph__0->SetName(\"graph__0\");"));
+    CHECK(m.contains("graph__1->SetName(\"graph__1\");"));
+
+    // Seen from above the frame is flat: the titles stand at the usual distance, not at the far
+    // offsets of a 3-d box, which would push them out of the pad.
+    CHECK(m.contains("graph__0->GetXaxis()->SetTitleOffset(1.25);"));
+    CHECK(m.contains("graph__0->GetYaxis()->SetTitleOffset(1.25);"));
+    CHECK(m.contains("graph__1->GetXaxis()->SetTitleOffset(2);"));
+    CHECK(m.contains("graph__1->GetYaxis()->SetTitleOffset(2.5);"));
+    // ... and its colour scale gets a margin wide enough for its labels.
+    CHECK(occurrences(m, "gPad->SetRightMargin(0.17);") == 1);
+}
+
 TEST_CASE("A projection refuses custom drawing arguments and being an overlay", "[plotting]") {
     auto g = smallSurface(surfaceProjection::FLOOR);
     g->setDrawingArguments("SURF2Z");
@@ -2129,7 +2188,8 @@ TEST_CASE(
         CHECK(map->legendEntries()[0].sample == legendSample::COLOUR_MAP);
         const std::string mpl = render(map, plotBackend::MATPLOTLIB);
         CHECK(mpl.contains(
-            "ax.legend(handles=[_legend_sample(_colours[0], \"colour_map\", 0)], labels=[\"the "
+            "ax.legend(handles=[_legend_sample(_colours[0], \"colour_map\", 0, \"-\")], "
+            "labels=[\"the "
             "landscape\"], loc=\"upper left\")"
         ));
         CHECK_FALSE(mpl.contains("ax.legend()"));
@@ -2157,8 +2217,8 @@ TEST_CASE(
         const std::string mpl = render(scatter, plotBackend::MATPLOTLIB);
         CHECK(mpl.contains("marker=\"o\", linestyle=\"none\", label=\"points\""));
         CHECK(mpl.contains(
-            "_legend_sample(_colours[0], \"marker\", 0), _legend_sample(_colours[1], "
-            "\"line_and_marker\", 0)"
+            "_legend_sample(_colours[0], \"marker\", 0, \"-\"), _legend_sample(_colours[1], "
+            "\"line_and_marker\", 0, \"-\")"
         ));
         const std::string oct = render(scatter, plotBackend::OCTAVE);
         CHECK(oct.contains("], 'o');"));
@@ -2308,7 +2368,7 @@ TEST_CASE(
         CHECK(first->drawStyle().error_bars);
         const std::string mpl = render(first, plotBackend::MATPLOTLIB);
         CHECK(mpl.contains("fmt=\"-o\""));
-        CHECK(mpl.contains("_legend_sample(_colours[0], \"line_and_marker\", 0)"));
+        CHECK(mpl.contains("_legend_sample(_colours[0], \"line_and_marker\", 0, \"-\")"));
         const std::string oct = render(first, plotBackend::OCTAVE);
         CHECK(oct.contains("], '-o');"));
         CHECK(render(first, plotBackend::GNUPLOT).contains("with xyerrorlines title \"first\""));
@@ -2330,7 +2390,7 @@ TEST_CASE(
         second->setLineWidth(2);
         first->registerSecondaryPlotter(second);
         CHECK(render(first, plotBackend::MATPLOTLIB)
-                  .contains("_legend_sample(_colours[0], \"line_and_marker\", 2)"));
+                  .contains("_legend_sample(_colours[0], \"line_and_marker\", 2, \"-\")"));
         CHECK(render(first, plotBackend::OCTAVE).contains("'Color', cs_{1}, 'LineWidth', 2);"));
     }
 
@@ -2729,4 +2789,142 @@ TEST_CASE("A 2-d scatter plot draws visible markers in ROOT", "[plotting]") {
     (*stars) & std::tuple<double, double>(1.0, 2.0);
     (*stars) & std::tuple<double, double>(2.0, 3.0);
     CHECK_FALSE(rootMacroOf(stars).contains(size));
+}
+
+/******************************************************************************/
+// The line of a 2-d graph and of a 1-d function takes the plotter's line style in every backend,
+// and so does its legend sample; a plotter that sets none draws a solid line as before.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one section per backend; the count comes from the assertion macros
+TEST_CASE("A line style reaches every backend and the legend", "[plotting][linestyle]") {
+    const auto pad = [](bool set) {
+        auto first = decadesGraph(false, false);
+        first->setPlotLabel("upper");
+        auto second = decadesGraph(false, false);
+        second->setPlotLabel("lower");
+        first->registerSecondaryPlotter(second);
+        if(set) {
+            first->setLineStyle(gLineStyle::shortdashed);
+            second->setLineStyle(gLineStyle::dotted);
+        }
+        return first;
+    };
+
+    SECTION("ROOT sets the style of each graph") {
+        const std::string s = render(pad(true), plotBackend::ROOT);
+        CHECK(s.contains("->SetLineStyle(2);"));
+        CHECK(s.contains("->SetLineStyle(3);"));
+    }
+
+    SECTION("gnuplot gives each dataset its dash pattern, which its key takes") {
+        const std::string s = render(pad(true), plotBackend::GNUPLOT);
+        CHECK(s.contains("title \"upper\" dashtype \"-\""));
+        CHECK(s.contains("title \"lower\" dashtype \".\""));
+    }
+
+    SECTION("matplotlib draws each line and its legend sample in its style") {
+        const std::string s = render(pad(true), plotBackend::MATPLOTLIB);
+        CHECK(s.contains(R"(marker="o", linestyle="--", label="upper")"));
+        CHECK(s.contains(R"(marker="o", linestyle=":", label="lower")"));
+        CHECK(s.contains(R"(_legend_sample(_colours[0], "line_and_marker", 0, "--"))"));
+        CHECK(s.contains(R"(_legend_sample(_colours[1], "line_and_marker", 0, ":"))"));
+        auto first = pad(true);
+        first->setLineStyle(gLineStyle::longdashed);
+        CHECK(render(first, plotBackend::MATPLOTLIB).contains("linestyle=(0, (8, 3)), label="));
+    }
+
+    SECTION("Octave draws each line and its legend sample in its style, and refuses a long dash") {
+        const std::string s = render(pad(true), plotBackend::OCTAVE);
+        CHECK(s.contains("], '--o');"));
+        CHECK(s.contains("], ':o');"));
+        CHECK(s.contains("'LineStyle', '--', 'Marker', 'o', 'Color', cs_{1});"));
+        CHECK(s.contains("'LineStyle', ':', 'Marker', 'o', 'Color', cs_{2});"));
+        auto first = pad(true);
+        first->setLineStyle(gLineStyle::longdashdot);
+        CHECK_THROWS_AS(render(first, plotBackend::OCTAVE), gem_exception);
+    }
+
+    SECTION("the data export names the style of each series") {
+        GPlotDesigner gpd("data", 1, 1);
+        gpd.setDataFormat(dataFormat::CSV);
+        gpd.registerPlotter(pad(true));
+        const std::string s = gpd.plot();
+        CHECK(s.contains("line_style=shortdashed"));
+        CHECK(s.contains("line_style=dotted"));
+    }
+
+    SECTION("a graph with errors draws its line in its style") {
+        auto g = std::make_shared<GGraph2ED>();
+        (*g) & std::tuple<double, double, double, double>(1., 0.1, 2., 0.2);
+        (*g) & std::tuple<double, double, double, double>(2., 0.1, 3., 0.2);
+        g->setLineStyle(gLineStyle::shortdashdot);
+        CHECK(rootMacroOf(g).contains("->SetLineStyle(4);"));
+        CHECK(
+            render(g, plotBackend::GNUPLOT).contains("with xyerrorlines notitle dashtype \"-.\"")
+        );
+        CHECK(render(g, plotBackend::MATPLOTLIB)
+                  .contains(R"(fmt="", marker="o", linestyle="-.", label=)"));
+        CHECK(render(g, plotBackend::OCTAVE).contains("], '-.o');"));
+    }
+
+    SECTION("a 1-d function draws its line in its style") {
+        auto f = std::make_shared<GFunctionPlotter1D>("x*x", std::tuple<double, double>(-1., 1.));
+        f->setLineStyle(gLineStyle::longdashdotdot);
+        CHECK(rootMacroOf(f).contains("->SetLineStyle(6);"));
+    }
+
+    SECTION("a sample object of a ROOT legend takes the style") {
+        std::ostringstream out;
+        emitRootLegend(
+            out,
+            "",
+            legendPosition::TOP_LEFT,
+            {{.object = "",
+              .label = "mine",
+              .sample = legendSample::LINE,
+              .series = 1,
+              .line_style = gLineStyle::dotted}},
+            false
+        );
+        CHECK(out.str().contains("sample->SetLineStyle(3);"));
+    }
+
+    SECTION("the style travels through a GPlotSpec, its JSON, a clone and a GDataLog") {
+        const auto first = pad(true);
+        const GPlotSpec spec = first->plotSpec();
+        CHECK(spec.line_style == gLineStyle::shortdashed);
+        CHECK(spec.toJson().contains("\"line_style\": \"shortdashed\""));
+        CHECK(makePlotter(spec)->lineStyle() == gLineStyle::shortdashed);
+        CHECK(first->clone<GGraph2D>()->lineStyle() == gLineStyle::shortdashed);
+        CHECK(first->legendEntries().at(1).line_style == gLineStyle::dotted);
+
+        GDataLog log("log", 1, 1);
+        GPlotSpec s(plotKind::graph_2d);
+        s.plot_mode = graphPlotMode::CURVE;
+        s.columns = {"x", "y"};
+        s.line_style = gLineStyle::dotted;
+        const auto id = log.declareSeries(s);
+        log.append(id, 1., 2.);
+        log.append(id, 2., 3.);
+        CHECK(log.toDesigner().plot().contains("->SetLineStyle(3);"));
+    }
+
+    SECTION("without a style every line is solid, as before") {
+        const auto first = pad(false);
+        CHECK_FALSE(first->plotSpec().line_style.has_value());
+        CHECK_FALSE(first->plotSpec().toJson().contains("line_style"));
+        CHECK_FALSE(render(first, plotBackend::ROOT).contains("SetLineStyle"));
+        CHECK_FALSE(render(first, plotBackend::GNUPLOT).contains("dashtype"));
+        CHECK_FALSE(render(first, plotBackend::MATPLOTLIB).contains("linestyle=\""));
+        CHECK(render(first, plotBackend::OCTAVE).contains("], '-o');"));
+    }
+
+    SECTION("the line through the points of a 3-d graph stays solid") {
+        auto curve = std::make_shared<GGraph3D>();
+        (*curve) & std::tuple<double, double, double>(0., 0., 1.);
+        (*curve) & std::tuple<double, double, double>(1., 1., 2.);
+        curve->setDrawLines(true);
+        curve->setLineStyle(gLineStyle::dotted);
+        CHECK(curve->drawStyle().line);
+        CHECK(curve->drawStyle().line_style == gLineStyle::straight);
+    }
 }

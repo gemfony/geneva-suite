@@ -44,8 +44,6 @@
 #include "common/GGlobalDefines.hpp"
 #include "weft/GBinaryArchive.hpp" // Gem::Weft::GBinary[IO]Archive
 
-#ifdef GEM_BUILD_WITH_MPI_CONSUMER
-
 #include <cstddef>
 #include <memory>
 #include <print>
@@ -154,12 +152,3 @@ int main(int argc, char **argv) {
     std::println("FAIL: only {}/{} large items processed", processed, N_ITEMS);
     return 1;
 }
-
-#else
-
-int main() {
-    // MPI consumer not built -- nothing to exercise.
-    return 0;
-}
-
-#endif /* GEM_BUILD_WITH_MPI_CONSUMER */

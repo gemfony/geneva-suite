@@ -228,10 +228,9 @@ void GSwarmAlgorithm::updatePersonalBest(const std::unique_ptr<Genome::GGenome> 
     // First-iteration seed: each particle's personal best is initialised unconditionally from its own
     // freshly-evaluated position (there is no prior best to compare against yet). The steady-state,
     // guarded update -- only re-register when strictly better -- lives in updatePersonalBestIfBetter().
-    // The archive (personal_best_) keeps its own shared_ptr copy; the population owns the live
-    // individual by unique_ptr, so we hand registerPersonalBest a clone across the ownership boundary.
+    // The traits keep a copy of their own, loaded into the stored best in place once there is one.
     ind_ptr->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()->registerPersonalBest(
-        ind_ptr->clone<Genome::GGenome>()
+        *ind_ptr
     );
 }
 
@@ -263,7 +262,7 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
            m
        )) {
         ind_ptr->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()->registerPersonalBest(
-            ind_ptr->clone<Genome::GGenome>()
+            *ind_ptr
         );
     }
 }

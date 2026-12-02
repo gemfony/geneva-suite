@@ -233,6 +233,30 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 		# The rules of GPeerI.hpp on the MQTT transport too
 		TARGET_COMPILE_DEFINITIONS(GCourtierPeerRulesTests PRIVATE ${_mqtt_test_definitions})
 		SET_PROPERTY(TEST GCourtierPeerRulesTests APPEND PROPERTY FIXTURES_REQUIRED courtier_mqtt_broker)
+		# The cases with a broker of their own, run as in a container that runc started: under
+		# AppArmor's label runc, from which a profile of mosquitto takes no signal
+		# (tests/mqttTestBroker.sh). Registered where aa-exec can give a process that label.
+		FIND_PROGRAM(GEM_AA_EXEC aa-exec DOC "aa-exec, for the MQTT tests under the label runc")
+		SET(_aa_runc_rc 1)
+		IF(GEM_AA_EXEC)
+			EXECUTE_PROCESS(COMMAND ${GEM_AA_EXEC} -p runc -- true RESULT_VARIABLE _aa_runc_rc
+				OUTPUT_QUIET ERROR_QUIET)
+		ENDIF()
+		IF(_aa_runc_rc EQUAL 0)
+			SET(_case_GCourtierMqttTransportTests
+				"MQTT transport: a close loses nothing while the broker lags behind")
+			SET(_case_GCourtierMqttConsumerTests "MQTT consumer: a run goes on when its broker restarts")
+			FOREACH(_exe GCourtierMqttTransportTests GCourtierMqttConsumerTests)
+				ADD_TEST(NAME ${_exe}UnderRunc
+					COMMAND ${GEM_AA_EXEC} -p runc -- $<TARGET_FILE:${_exe}> "${_case_${_exe}}")
+				SET_TESTS_PROPERTIES(${_exe}UnderRunc PROPERTIES LABELS "courtier"
+					TIMEOUT ${GEM_COURTIER_TEST_TIMEOUT} FIXTURES_REQUIRED courtier_mqtt_broker)
+				GEM_TEST_SIZE(${_exe}UnderRunc S)
+			ENDFOREACH()
+		ELSE()
+			MESSAGE(STATUS "The MQTT tests under AppArmor's label runc are not registered: "
+				"no aa-exec, or no profile runc")
+		ENDIF()
 	ELSE()
 		MESSAGE(STATUS "The tests of the MQTT transport are not registered: no mosquitto found")
 	ENDIF()

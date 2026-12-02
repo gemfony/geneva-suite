@@ -27,35 +27,6 @@
 #
 ################################################################################
 
-# Include guard
-IF(NOT IDENTIFY_SYSTEM_PARAMETERS_INCLUDED)
-SET(IDENTIFY_SYSTEM_PARAMETERS_INCLUDED TRUE)
-
-###############################################################################
-# Includes
-
-INCLUDE(CheckCXXCompilerFlag)
-
-###############################################################################
-# Global variables
-
-# Clang settings
-SET(CLANG_DEF_IDENTIFIER "Clang")
-SET(CLANG_DEF_MIN_CXX14_VERSION "3.4")
-SET(CLANG_DEF_MIN_CXX1Z_VERSION "3.9")
-SET(CLANG_DEF_CXX14_STANDARD_FLAG "-std=c++14")
-SET(CLANG_DEF_CXX1Z_STANDARD_FLAG "-std=c++1z")
-
-# GCC settings
-SET(GNU_DEF_IDENTIFIER "GNU")
-SET(GNU_DEF_MIN_CXX14_VERSION "4.9")
-SET(GNU_DEF_MIN_CXX1Z_VERSION "6.0")
-SET(GNU_DEF_CXX14_STANDARD_FLAG "-std=c++14")
-SET(GNU_DEF_CXX1Z_STANDARD_FLAG "-std=c++1z")
-
-# Default compiler settings
-SET(NONE_DEF_STANDARD_FLAG "")
-
 ###############################################################################
 # The build type is CMAKE_BUILD_TYPE alone (build.sh passes BUILDMODE as it): one of
 # GEM_BUILD_TYPES, Debug when none is given (the default of scripts/genevaConfig.gcfg). The cache holds the type in effect, so that whatever
@@ -90,17 +61,16 @@ FUNCTION (
 )
     SET(FLAGS_LOCAL "${CMAKE_CXX_FLAGS}")
 
-    IF(CMAKE_CXX_COMPILER_ID MATCHES ${CLANG_DEF_IDENTIFIER})
-        SET(FLAGS_LOCAL "${FLAGS_LOCAL} -Wall -Wno-unused -Wno-attributes -Wno-parentheses-equality -Wno-deprecated-register")
+    # FLAG_UNSUPPORTED_SETUPS has admitted only these two compilers
+    IF(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        SET(FLAGS_LOCAL "${FLAGS_LOCAL} -Wall -Wno-unused -Wno-attributes -Wno-parentheses-equality")
         SET(FLAGS_LOCAL "${FLAGS_LOCAL} -ftemplate-depth=512 -pthread")
-    ELSEIF(CMAKE_CXX_COMPILER_ID MATCHES ${GNU_DEF_IDENTIFIER})
+    ELSE()
         # As for clang: every warning of -Wall except those about unused code, which a library has by
         # nature (a function no example calls is not a defect)
         SET(FLAGS_LOCAL "${FLAGS_LOCAL} -Wall -Wno-unused")
         SET(FLAGS_LOCAL "${FLAGS_LOCAL} -fno-unsafe-math-optimizations -fno-finite-math-only")
         SET(FLAGS_LOCAL "${FLAGS_LOCAL} -fmessage-length=0 -ftemplate-depth=1024 -pthread")
-    ELSE()
-        MESSAGE(FATAL_ERROR "Unsupported compiler: ${CMAKE_CXX_COMPILER_ID}. Geneva requires GCC or Clang on Linux.")
     ENDIF()
 
     SET(CMAKE_CXX_FLAGS "${FLAGS_LOCAL}" PARENT_SCOPE)
@@ -123,9 +93,9 @@ FUNCTION (
     ENDIF()
 
     # The compiler floor: GEM_MIN_GCC_VERSION and GEM_MIN_CLANG_VERSION (GemRequirements.cmake)
-    IF(${CMAKE_CXX_COMPILER_ID} STREQUAL ${CLANG_DEF_IDENTIFIER})
+    IF(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         SET(COMPILER_MIN_VER ${GEM_MIN_CLANG_VERSION})
-    ELSEIF(${CMAKE_CXX_COMPILER_ID} STREQUAL ${GNU_DEF_IDENTIFIER})
+    ELSEIF(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         SET(COMPILER_MIN_VER ${GEM_MIN_GCC_VERSION})
     ELSE()
         MESSAGE(FATAL_ERROR "Unsupported compiler: ${CMAKE_CXX_COMPILER_ID}. Geneva requires "
@@ -136,11 +106,6 @@ FUNCTION (
         MESSAGE(FATAL_ERROR "Compiler version ${CMAKE_CXX_COMPILER_VERSION} is too old. Need >= ${COMPILER_MIN_VER}.")
     ENDIF()
 ENDFUNCTION()
-
-###############################################################################
-# End of the include-guard
-
-ENDIF(NOT IDENTIFY_SYSTEM_PARAMETERS_INCLUDED)
 
 ###############################################################################
 # Done
