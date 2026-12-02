@@ -1,0 +1,258 @@
+/**
+ * @file benchmark_function_plots.cpp
+ */
+
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+/**
+ * The pictures of the benchmark functions in the manual's appendix, drawn by dietrich.
+ *
+ * Every value drawn comes from GBenchmarkFunctions.hpp, through the dispatcher the optimizers
+ * evaluate with, so a figure shows the function as the code computes it and never a formula typed
+ * a second time. A radially symmetric function is shown as a cut along one axis, with the curves
+ * that bound it from below and above where it has them and its global minimum marked. Every other
+ * function is shown over two parameters, as a colour map seen from above and as a surface. The axes
+ * are numbered from 1, as in the appendix's formulas.
+ *
+ * The programme writes ROOT macros; the manual's `make figures` target renders them. Nothing here
+ * is random, so a rerun writes the same figures.
+ */
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "dietrich/GPlotDesigner.hpp"
+#include "geneva/individuals/GBenchmarkFunctions.hpp"
+
+using namespace Gem::Geneva;
+using namespace Gem::Dietrich;
+
+namespace {
+
+/**
+ * @brief The function @p id at the point (x0, x1), evaluated by the code the optimizers use.
+ * @param id The function's identifier (one of the Benchmarks::FUNC_* constants)
+ * @param x0 The first parameter
+ * @param x1 The second parameter
+ * @return The function's value
+ */
+double f(int id, double x0, double x1) {
+    const std::array<double, 2> x{x0, x1};
+    return Benchmarks::eval(id, x.data(), 2);
+}
+
+/** A curve that bounds a cut from below or above, with its legend entry. */
+struct Envelope {
+    std::string name;
+    std::function<double(double)> bound;
+};
+
+/** A radially symmetric function, drawn as a cut along the first axis through the origin. */
+struct Cut {
+    int id;
+    std::string file;
+    std::string name;
+    double half_width;               ///< the cut covers [-half_width, half_width]
+    std::vector<Envelope> envelopes; ///< empty where the function has none
+};
+
+/** A function drawn over two parameters. */
+struct Landscape {
+    int id;
+    std::string file;
+    std::string name;
+    std::array<double, 4> box; ///< the rectangle drawn: lower and upper x0, lower and upper x1
+    std::size_t nodes;         ///< evaluations per axis
+    std::size_t surface_nodes; ///< the surface's grid; coarser, so its mesh stays readable
+    bool log_map = false;      ///< the map shows log10(1 + f): for f >= 0 spanning decades
+};
+
+/** Evaluations along a cut: fine enough for the shells of the noisy parabola near the edge. */
+constexpr std::size_t CUT_NODES = 1601;
+
+/**
+ * @brief Draws one cut, its envelopes and its minimum at the origin into a ROOT macro.
+ * @param c The function and how to draw it
+ * @return The value at the origin (the global minimum the figure marks)
+ */
+double drawCut(const Cut &c) {
+    const std::string title = c.name + " along the first axis";
+    GDataLog log(title, 1, 1);
+    log.setShowCanvasLabel(false); // a figure of one pad has one title, the pad's
+
+    GPlotSpec curve(plotKind::graph_2d);
+    curve.plot_mode = graphPlotMode::CURVE;
+    curve.name = "f(x_{1}, 0)";
+    curve.pad_title = title;
+    curve.x_label = "x_{1}";
+    curve.y_label = "f(x_{1}, 0)";
+    curve.columns = {"x", "y"};
+    curve.line_width = 2;
+    curve.legend = legendPosition::TOP_LEFT;
+    curve.legend_room = true; // the curve leaves no corner free
+    const auto curve_id = log.declareSeries(curve);
+
+    std::vector<GDataLog::SeriesId> envelope_ids;
+    for(auto const &e : c.envelopes) {
+        GPlotSpec spec(plotKind::graph_2d);
+        spec.plot_mode = graphPlotMode::CURVE;
+        spec.name = e.name;
+        spec.columns = {"x", "y"};
+        spec.line_width = 2;
+        envelope_ids.push_back(log.overlaySeries(curve_id, spec));
+    }
+
+    for(std::size_t i = 0; i < CUT_NODES; ++i) {
+        const double x = -c.half_width + 2. * c.half_width * double(i) / double(CUT_NODES - 1);
+        log.append(curve_id, x, f(c.id, x, 0.));
+        for(std::size_t e = 0; e < c.envelopes.size(); ++e) {
+            log.append(envelope_ids[e], x, c.envelopes[e].bound(x));
+        }
+    }
+
+    const double f_0 = f(c.id, 0., 0.);
+    GPlotSpec minimum(plotKind::graph_2d);
+    minimum.plot_mode = graphPlotMode::SCATTER;
+    minimum.drawing_args = "P*,same"; // a star, drawn onto the curve
+    minimum.name = "global minimum, f(0, 0) = " + std::to_string(int(f_0));
+    minimum.columns = {"x", "y"};
+    log.append(log.overlaySeries(curve_id, minimum), 0., f_0);
+
+    log.writeToFile(c.file + ".C", plotBackend::ROOT);
+    return f_0;
+}
+
+/**
+ * @brief Draws one function over two parameters: a colour map seen from above, and a surface.
+ * @param l The function and the rectangle it is drawn over
+ */
+void drawLandscape(const Landscape &l) {
+    GDataLog log(l.name, 2, 1);
+    log.setShowCanvasLabel(false); // the two pads carry the titles
+    log.setCanvasDimensions(1400, 600);
+
+    const auto declare =
+        [&](const std::string &pad_title, const char *how, std::size_t n, bool lg) {
+            GPlotSpec spec(plotKind::graph_3d);
+            spec.name = l.name;
+            spec.pad_title = pad_title;
+            spec.x_label = "x_{1}";
+            spec.y_label = "x_{2}";
+            spec.z_label = lg ? "log_{10}(1 + f(x_{1}, x_{2}))" : "f(x_{1}, x_{2})";
+            spec.columns = {"x", "y", "z"};
+            spec.drawing_args = how;
+            spec.n_bins_x = n; // the grid ROOT interpolates onto: the resolution of the evaluations
+            spec.n_bins_y = n;
+            return log.declareSeries(spec);
+        };
+    const auto map_id = declare(l.name + ", seen from above", "CONT4Z", l.nodes, l.log_map);
+    const auto surface_id = declare(l.name + " as a surface", "SURF1", l.surface_nodes, false);
+
+    const auto sample = [&](GDataLog::SeriesId id, std::size_t n, bool lg) {
+        for(std::size_t i = 0; i < n; ++i) {
+            const double x0 = l.box[0] + (l.box[1] - l.box[0]) * double(i) / double(n - 1);
+            for(std::size_t j = 0; j < n; ++j) {
+                const double x1 = l.box[2] + (l.box[3] - l.box[2]) * double(j) / double(n - 1);
+                const double v = f(l.id, x0, x1);
+                log.append(id, x0, x1, lg ? std::log10(1. + v) : v);
+            }
+        }
+    };
+    sample(map_id, l.nodes, l.log_map);
+    sample(surface_id, l.surface_nodes, false);
+
+    log.writeToFile(l.file + ".C", plotBackend::ROOT);
+}
+
+} // anonymous namespace
+
+/******************************************************************************/
+
+int main() {
+    using namespace Benchmarks;
+
+    // The noisy parabola (cos(r^2) + 2) r^2 lies between r^2 and 3 r^2; Salomon's
+    // 1 + 0.1 r - cos(2 pi r) between 0.1 r and 2 + 0.1 r. On the cut, r = |x_1|.
+    const std::vector<Cut> cuts{
+        {FUNC_PARABOLA, "benchmark-parabola", "Parabola", 8., {}},
+        {FUNC_NOISYPARABOLA,
+         "benchmark-noisy-parabola",
+         "Berlich noisy parabola",
+         8.,
+         {{"upper envelope 3x_{1}^{2}", [](double x) { return 3. * x * x; }},
+          {"lower envelope x_{1}^{2}", [](double x) { return x * x; }}}},
+        {FUNC_SALOMON,
+         "benchmark-salomon",
+         "Salomon function",
+         8.,
+         {{"upper envelope 2 + 0.1|x_{1}|", [](double x) { return 2. + 0.1 * std::abs(x); }},
+          {"lower envelope 0.1|x_{1}|", [](double x) { return 0.1 * std::abs(x); }}}},
+    };
+    // The rectangle drawn: [-h, h] in both parameters, or a box of its own.
+    const auto sq = [](double h) { return std::array<double, 4>{-h, h, -h, h}; };
+    const std::vector<Landscape> landscapes{
+        {FUNC_PARABOLA, "benchmark-parabola-2d", "Parabola", sq(10.), 101, 41},
+        {FUNC_ROSENBROCK,
+         "benchmark-rosenbrock",
+         "Rosenbrock function",
+         {-2., 2., -1., 3.},
+         161,
+         61,
+         true},
+        {FUNC_ACKLEY, "benchmark-ackley", "Ackley function (pairwise)", sq(10.), 161, 81},
+        {FUNC_RASTRIGIN, "benchmark-rastrigin", "Rastrigin function", sq(5.12), 161, 81},
+        {FUNC_SCHWEFEL, "benchmark-schwefel", "Schwefel function", sq(500.), 161, 81},
+        {FUNC_NEGPARABOLA, "benchmark-negative-parabola", "Negative parabola", sq(10.), 101, 41},
+        {FUNC_ACKLEY_CANONICAL, "benchmark-ackley-canonical", "Ackley function", sq(10.), 201, 81},
+        {FUNC_GRIEWANK, "benchmark-griewank", "Griewank function", sq(40.), 201, 81},
+    };
+
+    // Each minimum the figures mark is the global one the appendix states: f = 0 at the origin.
+    bool minima_hold = true;
+    for(auto const &c : cuts) {
+        minima_hold = minima_hold && drawCut(c) == 0.;
+    }
+    for(auto const &l : landscapes) {
+        drawLandscape(l);
+    }
+
+    std::cout << "benchmark_function_plots: wrote " << cuts.size() << " cuts and "
+              << landscapes.size() << " landscapes\n";
+    if(not minima_hold) {
+        std::cerr << "benchmark_function_plots: a marked minimum is not f(0, 0) = 0\n";
+        return 1;
+    }
+    return 0;
+}
