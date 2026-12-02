@@ -328,10 +328,11 @@ that turns out to be wrong is an ordinary review fix: correct the letter, do not
 work around it. Sizes are re-measured when a test's cost genuinely changes.
 
 A handful of tests are registered only when what they need was actually found at
-configure time -- the two MPI examples need an MPI launcher, example external-evaluator needs a
-Python 3 interpreter, and the GPU examples and the GPU benchmark exist only in a
+configure time -- example external-evaluator needs a Python 3 interpreter, and the GPU examples and the GPU benchmark exist only in a
 build with the GPU consumer enabled. Configure says so for each one it leaves
-out, so a missing test always has a stated reason.
+out, so a missing test always has a stated reason. The MPI consumer's tests
+need the MPI launcher (openmpi-bin): built with tests and without a launcher,
+the configure stops and says so.
 
 
 Building during development

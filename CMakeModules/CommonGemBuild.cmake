@@ -219,11 +219,17 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 		MESSAGE(STATUS "MQTT consumer (GEM_BUILD_WITH_MQTT_CONSUMER=off): not built")
 	ENDIF()
 
-	# Optionally Search for MPI
+	# The MPI consumer needs MPI for C++, and its tests and examples are run by the MPI launcher
+	# (MPIEXEC_EXECUTABLE), which FindMPI does not require: without one, every MPI test would be
+	# registered with the command MPIEXEC_EXECUTABLE-NOTFOUND. With tests, a missing launcher stops
+	# the configure here; every registration below may rely on MPIEXEC_EXECUTABLE.
 	IF(GEM_BUILD_WITH_MPI_CONSUMER)
-		MESSAGE("Searching for MPI...\n")
-		FIND_PACKAGE(MPI REQUIRED)
-		MESSAGE("")
+		FIND_PACKAGE(MPI REQUIRED COMPONENTS CXX)
+		IF(GEM_BUILD_TESTS AND NOT MPIEXEC_EXECUTABLE)
+			MESSAGE(FATAL_ERROR "The tests of the MPI consumer need an MPI launcher (mpiexec), which "
+				"was not found: install it (Debian/Ubuntu: openmpi-bin), name it with "
+				"-DMPIEXEC_EXECUTABLE=<path>, or build without the MPI consumer or without tests")
+		ENDIF()
 	ENDIF()
 
 	################################################################################

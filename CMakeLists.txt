@@ -914,6 +914,26 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(ModulesSeeHapDefinition PROPERTIES LABELS "conventions" TIMEOUT 120)
 	GEM_TEST_SIZE(ModulesSeeHapDefinition M)
 
+	# Settings the build cannot honour stop the configure with a message that says what to do
+	# (CMakeModules/CheckConfigureRefuses.cmake configures the sources once more per case):
+	#   MpiWithoutLauncher  the MPI consumer with tests, but no MPI launcher
+	SET(_refuse_MpiWithoutLauncher
+		"-DGEM_BUILD_WITH_MPI_CONSUMER=ON|-DGEM_BUILD_TESTS=ON|-DMPIEXEC_EXECUTABLE=" "openmpi-bin")
+	FOREACH(_case MpiWithoutLauncher)
+		LIST(GET _refuse_${_case} 0 _args)
+		LIST(GET _refuse_${_case} 1 _expect)
+		ADD_TEST(
+			NAME ConfigureRefuses_${_case}
+			COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+				-DWORK_DIR=${CMAKE_BINARY_DIR}/ConfigureRefuses_${_case}
+				-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR}
+				"-DARGS=${_args}" "-DEXPECT=${_expect}"
+				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckConfigureRefuses.cmake
+		)
+		SET_TESTS_PROPERTIES(ConfigureRefuses_${_case} PROPERTIES LABELS "conventions" TIMEOUT 120)
+		GEM_TEST_SIZE(ConfigureRefuses_${_case} M)
+	ENDFOREACH()
+
 	# Every source under libs/ is laid out as .clang-format says. Formatters of different major
 	# versions lay out the same code differently, so the test needs the major version the tree is
 	# formatted with; GEM_CLANG_FORMAT (genevaConfig.gcfg: CLANG_FORMAT) names the binary.

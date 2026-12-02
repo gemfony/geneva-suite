@@ -28,8 +28,8 @@
 ################################################################################
 
 # Tests of Geneva's MPI module that need several ranks. The directory is only added when the MPI
-# consumer is built (geneva/tests/CMakeLists.txt), which implies FIND_PACKAGE(MPI), so
-# MPIEXEC_EXECUTABLE is a real, configure-time-detected dependency here.
+# consumer is built (geneva/tests/CMakeLists.txt); with tests, the configure then requires the MPI
+# launcher MPIEXEC_EXECUTABLE (CMakeModules/CommonGemBuild.cmake).
 
 # An MPI cascade on a base communicator whose rank 0 is not rank 0 of MPI_COMM_WORLD: the roles of
 # the cascade and of Geneva's MPI module, loaded at run time, follow the base ranks; then one
