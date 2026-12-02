@@ -73,10 +73,11 @@ double f(int id, double x0, double x1) {
     return Benchmarks::eval(id, x.data(), 2);
 }
 
-/** A curve that bounds a cut from below or above, with its legend entry. */
+/** A curve that bounds a cut from below or above, with its legend entry and its line style. */
 struct Envelope {
     std::string name;
     std::function<double(double)> bound;
+    gLineStyle style; ///< the upper envelope dashed, the lower one dotted
 };
 
 /** A radially symmetric function, drawn as a cut along the first axis through the origin. */
@@ -131,6 +132,7 @@ double drawCut(const Cut &c) {
         spec.name = e.name;
         spec.columns = {"x", "y"};
         spec.line_width = 2;
+        spec.line_style = e.style;
         envelope_ids.push_back(log.overlaySeries(curve_id, spec));
     }
 
@@ -211,14 +213,20 @@ int main() {
          "benchmark-noisy-parabola",
          "Berlich noisy parabola",
          8.,
-         {{"upper envelope 3x_{1}^{2}", [](double x) { return 3. * x * x; }},
-          {"lower envelope x_{1}^{2}", [](double x) { return x * x; }}}},
+         {{"upper envelope 3x_{1}^{2}",
+           [](double x) { return 3. * x * x; },
+           gLineStyle::shortdashed},
+          {"lower envelope x_{1}^{2}", [](double x) { return x * x; }, gLineStyle::dotted}}},
         {FUNC_SALOMON,
          "benchmark-salomon",
          "Salomon function",
          8.,
-         {{"upper envelope 2 + 0.1|x_{1}|", [](double x) { return 2. + 0.1 * std::abs(x); }},
-          {"lower envelope 0.1|x_{1}|", [](double x) { return 0.1 * std::abs(x); }}}},
+         {{"upper envelope 2 + 0.1|x_{1}|",
+           [](double x) { return 2. + 0.1 * std::abs(x); },
+           gLineStyle::shortdashed},
+          {"lower envelope 0.1|x_{1}|",
+           [](double x) { return 0.1 * std::abs(x); },
+           gLineStyle::dotted}}},
     };
     // The rectangle drawn: [-h, h] in both parameters, or a box of its own.
     const auto sq = [](double h) { return std::array<double, 4>{-h, h, -h, h}; };
