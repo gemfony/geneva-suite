@@ -3723,7 +3723,58 @@ protected:
     }
 };
 
+/**
+ * @brief Two opposed criteria, f1 = sum x_i^2 and f2 = -f1, both minimized: no individual dominates
+ * another, so every population is one front whose two ends are the best and the worst by f1.
+ */
+class OpposedCriteria : public Genome::GGenomeT<OpposedCriteria> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "OpposedCriteria";
+
+    OpposedCriteria() {
+        Genome::GGenomeBuilder b;
+        b.addDoubles(2, Genome::Bounds{-5., 5.}).init(1.0);
+        this->setGenome(b.build());
+        this->setNumberOfResults(2);
+    }
+    OpposedCriteria(const OpposedCriteria &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        auto const v = this->parameterValues<double>();
+        double const f1 = (v[0] * v[0]) + (v[1] * v[1]);
+        return {f1, -f1};
+    }
+};
+
 } /* anonymous namespace */
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Separable CMA-ES in the Pareto mode reports the iteration's best by the first criterion",
+    "[flat][oa][sepcma][pareto]"
+) {
+    // Both ends of the front have an infinite crowding distance, so the Pareto ranking puts either of
+    // them first. Guards against the iteration reporting the first-ranked individual, the worst by the
+    // first criterion half of the time, which the stall counter and the quality halt then read. Each
+    // run's chance to pass by luck is one half; twenty runs must all report the best.
+    for(int run = 0; run < 20; ++run) {
+        auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        pop->settings().pareto_mode = true;
+        pop->settings().max_iterations = 1;
+        pop->settings().report_interval = 0;
+        pop->push_back(OpposedCriteria().clone());
+        pop->optimize();
+
+        double best_f1 = std::numeric_limits<double>::max();
+        for(auto const &ind : *pop) {
+            best_f1 = std::min(best_f1, ind->raw_fitness(0));
+        }
+        CHECK(std::get<0>(pop->getBestCurrentPrimaryFitness()) == best_f1);
+    }
+}
 
 /******************************************************************************/
 
