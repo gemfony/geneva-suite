@@ -266,6 +266,32 @@ void readCheckpointFile(
         );
     }
 }
+
+/**
+ * @brief Refuses an individual that is marked processed without the results process() gives it:
+ * process() stores a result for every criterion and applies the evaluation policy to each
+ * (the transformed fitness), whatever the outcome. An individual marked processed with raw
+ * results only (markAsProcessedWith()) would enter the run with a fitness no evaluation gave.
+ * @param ind The individual
+ * @param pos Its position in the population
+ */
+void requireCompleteEvaluation(Genome::GGenome const &ind, std::size_t pos) {
+    if(not ind.is_processed()) {
+        return;
+    }
+    for(auto const &[criterion, result] : ind.getStoredResults() | std::views::enumerate) {
+        if(not result.transformedFitnessSet()) {
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "The individual at position " << pos << " is marked as processed, but its"
+                << " result " << criterion << " has not been through the evaluation policy." << '\n'
+                << "Evaluate a known solution with process(), or with process(results) to "
+                << "hand over its raw results; or leave it due, and the algorithm evaluates it."
+                << '\n'
+            );
+        }
+    }
+}
 } // namespace
 
 /******************************************************************************/
@@ -508,6 +534,12 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // in the priority queue. This happens so that best individuals from a
     // previous "chained" optimization run aren't lost.
     addCleanStoredBests(best_global_individuals_pq_);
+
+    // An individual that arrives evaluated (a seed, a population handed over, a checkpoint) keeps
+    // its result and is not evaluated again, so its result must be complete
+    for(auto const &[pos, ind] : *this | std::views::enumerate) {
+        requireCompleteEvaluation(*ind, static_cast<std::size_t>(pos));
+    }
 
     // Resize the population to the desired size and do some error checks.
     // This function will also check that individuals have indeed been registered

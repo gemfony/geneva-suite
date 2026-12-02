@@ -463,6 +463,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   new one, or one marked due -- every change of an individual marks it) and leaves processed ones
   untouched; GSA, Nelder-Mead and gradient descent no longer evaluate their unchanged points again
   (gradient descent keeps the evaluated difference quotients of a starting point that did not move).
+  An evaluated seed is kept as it is; one marked processed with raw results only
+  (`markAsProcessedWith()`) is refused when the run starts.
 - **Meta-optimization** (tuning an algorithm's own parameters) is now the single facility
   `GMetaEvolutionaryAlgorithm` (example meta-optimizer), which evaluates its umbrella individuals on
   its own orchestration pool while their sub-optimizations submit to the one process

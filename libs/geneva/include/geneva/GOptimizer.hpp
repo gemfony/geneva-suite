@@ -113,7 +113,10 @@ public:
     /**
      * @brief Adds a seed: an individual that stands first and unchanged in the start population
      * of the run (registerContentCreator() says how the rest is filled). The individual is shared,
-     * not copied; a null pointer is refused.
+     * not copied; a null pointer is refused. A seed that is due is evaluated in the first
+     * iteration; one evaluated with process() (or process(results), with its known raw results)
+     * keeps its result and is not evaluated again. One marked processed with results that have not
+     * been through the evaluation policy (markAsProcessedWith()) is refused when the run starts.
      * @param seed The individual
      */
     void push_back(std::shared_ptr<Genome::GGenome> seed);

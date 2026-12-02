@@ -5801,3 +5801,78 @@ TEST_CASE("an EA that evaluates inline starts on an evaluated individual", "[oa]
     CHECK(repeat_probe_repeats == 0);
     CHECK(ea->getNEvaluations() == repeat_probe_evaluations);
 }
+
+/******************************************************************************/
+// A seed is an individual handed to the first algorithm. One that is due is evaluated in the first
+// iteration; one that is evaluated keeps its result and is not evaluated again, which needs the result
+// process() gives it.
+
+namespace {
+
+/** @brief An EA of six individuals and two parents, one iteration, on @p seed */
+std::shared_ptr<OA::GEvolutionaryAlgorithm> oneIterationOn(RepeatProbe const &seed) {
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 6;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 1;
+    ea->settings().max_stall_iterations = 0;
+    ea->settings().report_interval = 0;
+    ea->push_back(seed.clone());
+    repeat_probe_evaluations = 0;
+    repeat_probe_repeats = 0;
+    return ea;
+}
+
+} // namespace
+
+TEST_CASE("a seed with a result set by hand is evaluated", "[oa][due][seed]") {
+    // setResult() stores a raw result and leaves the seed due: the value is not trusted
+    RepeatProbe seed;
+    seed.setResult(0, -1.);
+    REQUIRE(seed.is_due_for_processing());
+    auto ea = oneIterationOn(seed);
+    ea->optimize();
+    CHECK(repeat_probe_evaluations == 6); // the seed and the five individuals made from it
+    for(auto const &ind : *ea) {
+        REQUIRE(ind->is_processed());
+        CHECK(ind->raw_fitness(0) >= 0.); // the sphere; -1 would be the value set by hand
+    }
+    CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) >= 0.);
+}
+
+TEST_CASE("a seed marked processed with raw results only is refused", "[oa][due][seed]") {
+    // markAsProcessedWith() takes results as they are; a raw result that has not been through the
+    // evaluation policy would enter the run with a fitness no evaluation gave (here the minimum)
+    RepeatProbe seed;
+    seed.markAsProcessedWith({Genome::individual_processing_result(-1.)});
+    REQUIRE(seed.is_processed());
+    auto ea = oneIterationOn(seed);
+    CHECK_THROWS_WITH(
+        ea->optimize(),
+        Catch::Matchers::ContainsSubstring("position 0 is marked as processed") &&
+            Catch::Matchers::ContainsSubstring("has not been through the evaluation policy")
+    );
+    CHECK(repeat_probe_evaluations == 0);
+}
+
+TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][due][seed]") {
+    SECTION("evaluated with process()") {
+        RepeatProbe seed;
+        seed.process();
+        auto ea = oneIterationOn(seed);
+        ea->optimize();
+        CHECK(repeat_probe_evaluations == 5); // only the individuals made from the seed
+        CHECK(repeat_probe_repeats == 0);
+        CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) <= N_DIM * 9.);
+    }
+    SECTION("its known raw result handed over with process(results)") {
+        // A known solution whose value the user has: process(results) applies the evaluation
+        // policy as an evaluation does, and the run keeps the value
+        RepeatProbe seed;
+        seed.process({Genome::individual_processing_result(0.5)});
+        auto ea = oneIterationOn(seed);
+        ea->optimize();
+        CHECK(repeat_probe_evaluations == 5);
+        CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) <= 0.5);
+    }
+}
