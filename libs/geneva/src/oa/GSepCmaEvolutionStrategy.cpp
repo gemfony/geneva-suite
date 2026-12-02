@@ -37,6 +37,7 @@
 #include <numeric>
 #include <random>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "common/GChecks.hpp"
@@ -431,7 +432,6 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
     }
 
     // --- weighted recombination of the mu best -> new mean ----------------------
-    std::vector<double> m_old = m_;
     std::vector<std::vector<double>> selected(mu);
     double w_used = 0.;
     for(std::size_t i = 0; i < mu; ++i) {
@@ -449,12 +449,12 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
             m_new[j] += w * selected[i][j];
         }
     }
-    m_ = m_new;
+    const std::vector<double> m_old = std::exchange(m_, std::move(m_new));
 
-    // y_w = (m_new - m_old) / sigma  -- the weighted mean step in N(0,I) units.
+    // y_w = (m_new - m_old) / sigma  -- the weighted mean step in N(0,I) units; m_ is m_new now.
     std::vector<double> y_w(n_, 0.);
     for(std::size_t j = 0; j < n_; ++j) {
-        y_w[j] = (m_new[j] - m_old[j]) / sigma_;
+        y_w[j] = (m_[j] - m_old[j]) / sigma_;
     }
 
     // --- CSA step-size path: p_sigma = (1-c_sigma) p_sigma

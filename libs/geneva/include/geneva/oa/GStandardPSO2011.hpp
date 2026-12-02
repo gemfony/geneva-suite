@@ -334,7 +334,7 @@ private:
     /** @brief Updates the personal bests and the global best; returns the best fitness of this iteration */
     std::tuple<double, double> updateBests();
     /** @brief Determines the local best position of a particle from its informants */
-    std::vector<double> localBest(std::size_t particle) const;
+    const std::vector<double> &localBest(std::size_t particle) const;
 
     /***************************************************************************/
     // User-facing strategy parameters (configured by the user / factory)

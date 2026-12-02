@@ -236,9 +236,9 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         bool interned = false;
         archive_named(ar, "layout_interned", interned);
         if(not interned) {
-            const auto fresh = std::make_shared<GGenomeLayout>();
+            auto fresh = std::make_shared<GGenomeLayout>();
             archive_named(ar, "layout_", *fresh);
-            this->setLayout(fresh);
+            this->setLayout(std::move(fresh));
             return;
         }
 

@@ -304,7 +304,7 @@ void GStandardPSO2011::buildTopology() {
  * Determines the local best position of a particle: the best personal best among all particles that
  * inform it (including itself).
  */
-std::vector<double> GStandardPSO2011::localBest(std::size_t particle) const {
+const std::vector<double> &GStandardPSO2011::localBest(std::size_t particle) const {
     std::size_t best = particle;
     double best_fit = std::numeric_limits<double>::max();
     bool found = false;
@@ -334,7 +334,7 @@ void GStandardPSO2011::updatePositions() {
         auto x = this->at(i)->internalFPValues(activityMode::ACTIVEONLY);
 
         const std::vector<double> &p = personal_bests_[i];
-        const std::vector<double> l = localBest(i);
+        const std::vector<double> &l = localBest(i);
 
         // The particle is its own best informant iff its local best position equals its personal best.
         const bool p_is_local = (l == p);
