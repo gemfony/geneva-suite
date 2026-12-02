@@ -39,6 +39,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -59,6 +60,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "courtier/GWireSerializationContext.hpp" // the worker-side wire scope
+#include "geneva/GenevaHelperFunctions.hpp"       // minOnly_transformed_fitness
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -583,6 +585,37 @@ TEST_CASE("GGenome: a result that is not a number is an evaluation error", "[can
         Gem::Courtier::g_processing_exception
     );
     CHECK(external.has_errors());
+}
+
+TEST_CASE(
+    "GGenome: an infinite result has a transformed fitness that can be ordered",
+    "[candidate][status]"
+) {
+    // An infinite result is a number: it is kept, and under every evaluation policy and direction its
+    // transformed and min-only fitness are numbers too. Guards against the sigmoid turning it into
+    // NaN (infinity divided by infinity), which no sort by fitness can order.
+    double const inf = std::numeric_limits<double>::infinity();
+    for(auto const policy :
+        {evaluationPolicy::USESIMPLEEVALUATION,
+         evaluationPolicy::USEWORSTCASEFORINVALID,
+         evaluationPolicy::USESIGMOID}) {
+        for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+            for(double const raw : {inf, -inf}) {
+                NewSphere ind(2, 0, 0);
+                ind.settings().eval_policy = policy;
+                ind.settings().max_mode = m;
+                REQUIRE_NOTHROW(ind.process([raw](const Gem::Geneva::Genome::GGenome &) {
+                    return std::vector<double>{raw};
+                }));
+                CHECK(ind.raw_fitness(0) == raw);
+                double const expected = (policy == evaluationPolicy::USESIGMOID)
+                                          ? std::copysign(ind.settings().barrier, raw)
+                                          : raw;
+                CHECK(ind.transformed_fitness(0) == expected);
+                CHECK_FALSE(std::isnan(minOnly_transformed_fitness(ind)));
+            }
+        }
+    }
 }
 
 /******************************************************************************/

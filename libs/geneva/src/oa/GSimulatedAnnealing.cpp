@@ -30,6 +30,7 @@
 #include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -252,7 +253,7 @@ void GSimulatedAnnealing::sortSAMode() {
         this->begin() + settings_.n_parents,
         this->begin() + 2 * settings_.n_parents,
         this->end(),
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 
@@ -280,7 +281,7 @@ void GSimulatedAnnealing::sortSAMode() {
     std::ranges::sort(
         this->begin(),
         this->begin() + settings_.n_parents,
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 

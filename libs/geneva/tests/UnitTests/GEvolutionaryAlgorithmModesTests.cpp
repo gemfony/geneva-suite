@@ -999,6 +999,29 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE("an infinite criterion value leaves the crowding distances defined", "[oa][pareto]") {
+    // On the front (0, inf), (1, 1), (inf, 0) both criteria span an infinite range. The ends of each
+    // criterion are infinitely far from the rest; the member between them gets a number, not NaN
+    // (infinity divided by infinity), which the ranking could not order.
+    double const inf = std::numeric_limits<double>::infinity();
+    std::vector<std::unique_ptr<ParetoPoint>> owned;
+    for(auto const &[c0, c1] : std::vector<Point>{{0., inf}, {1., 1.}, {inf, 0.}}) {
+        auto ind = std::make_unique<ParetoPoint>();
+        ind->process([c0, c1](const Genome::GGenome &) { return std::vector<double>{c0, c1}; });
+        owned.push_back(std::move(ind));
+    }
+    std::vector<Genome::GGenome const *> front;
+    for(auto const &ind : owned) {
+        front.push_back(ind.get());
+    }
+
+    auto const crowd = OA::crowdingDistances(front);
+    CHECK(crowd == std::vector<double>{inf, 0., inf});
+    CHECK(OA::nonDominatedRank(front).back() == 1);
+}
+
+/******************************************************************************/
+
 TEST_CASE("an individual dominated through a tie falls behind its dominator", "[ea][oa][pareto]") {
     // (1, 3) is dominated by (1, 2) although both share the first criterion; (3, 1) is on the front.
     // Guards against the ranking, the current front and the run-wide archive keeping (1, 3).

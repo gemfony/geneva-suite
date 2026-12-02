@@ -33,6 +33,7 @@
 
 // Standard headers go here
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <numeric>
@@ -41,6 +42,7 @@
 
 // Geneva headers go here
 #include "common/GChecks.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp" // ascendingNaNLast
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp" // isBetter(double, double, maxMode)
 #include "geneva/genome/GGenome.hpp"
@@ -112,11 +114,12 @@ crowdingDistances(const std::vector<const Gem::Geneva::Genome::GGenome *> &membe
         std::vector<std::size_t> by_c(n);
         std::ranges::iota(by_c, 0);
         const auto val = [&](std::size_t i) { return members[i]->transformed_fitness(c); };
-        std::ranges::sort(by_c, std::ranges::less{}, val);
+        std::ranges::sort(by_c, Gem::Common::ascendingNaNLast, val);
         crowd[by_c.front()] = std::numeric_limits<double>::infinity();
         crowd[by_c.back()] = std::numeric_limits<double>::infinity();
+        // An infinite (or NaN) value leaves no finite span: its criterion adds nothing in between
         const double span = val(by_c.back()) - val(by_c.front());
-        if(span <= 0.) {
+        if(not std::isfinite(span) || span <= 0.) {
             continue;
         }
         for(std::size_t j = 1; j + 1 < n; ++j) {

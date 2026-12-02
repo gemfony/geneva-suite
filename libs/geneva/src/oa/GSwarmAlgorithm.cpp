@@ -926,7 +926,7 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
         std::ranges::sort(
             this->begin() + first_counter,
             this->begin() + last_counter,
-            std::ranges::less{},
+            Gem::Common::ascendingNaNLast,
             [](const auto &x_ptr) { return minOnly_transformed_fitness((*x_ptr)); }
         );
 

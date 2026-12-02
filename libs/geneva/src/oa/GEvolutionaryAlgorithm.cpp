@@ -35,6 +35,7 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonInterfaceT.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -818,7 +819,7 @@ void GType::sortMuPlusNuMode() {
         GOptimizationAlgorithmBase::data_cnt_.begin(),
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 }
@@ -831,7 +832,7 @@ void GType::sortMuCommaNuMode() {
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.begin() + 2 * settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 
@@ -850,7 +851,7 @@ void GType::sortMunu1pretainMode() {
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.begin() + 2 * settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 
@@ -915,7 +916,7 @@ void GType::selectParetoParents(bool include_parents) {
     std::ranges::sort(
         this->begin(),
         this->begin() + settings_.n_parents,
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 }
