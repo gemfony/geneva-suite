@@ -1036,6 +1036,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   single-criterion sorting modes `getBestIterationIndividual(s)()` returned the best of all
   iterations so far, as the global accessors do; the iteration archive is now replaced in every
   iteration, as in the other algorithms and the Pareto modes.
+- **The EA's global archive in the Pareto modes keeps the run's non-dominated individuals**
+  (behaviour change): it was replaced by the current front in every iteration, which dropped the
+  bests a chain handed over and, under comma selection, earlier trade-offs. Each front is now merged
+  in and only what is dominated drops out (`GFixedSizePriorityQueueT::eraseIf()` is new).
+- **Pareto dominance counts a tie on a criterion as neutral** (behaviour change, a defect):
+  `paretoDominates()` took equal values for "worse", so (1, 2) did not dominate (1, 3). The current
+  front, the NSGA-II ranking of the EA and sep-CMA-ES and the EA's archive kept such individuals.
 - **`n_record_best_individuals` sets the capacity of both archives** (behaviour change): the
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
   well. In code it is `settings().n_record_best_individuals`.
@@ -1056,11 +1063,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   through `Gem::Common::isBetter(x, y, sortOrder)`, which geneva's `isBetter()` / `isWorse()` use too.
   An insertion is all or nothing: an item that fails to be taken (a clone that throws) leaves the
   queue as it was, and the queue's own items may be offered to it.
-- **`GFixedSizePriorityQueueT::best()` / `worst()` / `at()` hand out the item read-only**
-  (source-breaking): they return `T const &` for every storage policy (they returned the stored
-  handle, through which a pointer policy's item could be changed behind the queue's order).
-  *Migration*: `q.best()->f()` is `q.best().f()`, `q.best().get()` is `&q.best()`; a caller that
-  needs a handle iterates (`begin()` / `end()` still yield the stored handles).
+- **`GFixedSizePriorityQueueT::best()` / `worst()` / `at()` and its iteration hand out the item
+  read-only** (source-breaking): they return or yield `T const &` for every storage policy (they
+  handed out the stored handle, through which a pointer policy's item could be changed behind the
+  queue's order). For the pointer policies `const_iterator` is a forward iterator over the items
+  (rank access is `at()`); `addClone(q.begin(), q.end(), replace)` copies a queue's items, also
+  into the queue itself. *Migration*: `q.best()->f()` is `q.best().f()`, `q.best().get()` is
+  `&q.best()`; in a loop over a queue `item->f()` is `item.f()` and `item.get()` is `&item`.
 - **Several public headers moved to sit with the layer they belong to** (source-breaking
   `#include`-path changes; update the paths). The flat-genome / entity headers moved from
   `geneva/ind/` to `geneva/genome/`; the entity multi-constraint headers (`GMultiConstraintT`,

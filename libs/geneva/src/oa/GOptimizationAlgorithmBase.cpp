@@ -1280,8 +1280,8 @@ GOptimizationAlgorithmBase::getBestGlobalIndividuals_() const {
     std::vector<std::unique_ptr<Genome::GGenome>> best_individuals_vec;
     best_individuals_vec.reserve(best_global_individuals_pq_.size());
 
-    for(const auto &ind_ptr : best_global_individuals_pq_) {
-        best_individuals_vec.push_back(ind_ptr->clone<Genome::GGenome>());
+    for(const auto &ind : best_global_individuals_pq_) {
+        best_individuals_vec.push_back(ind.clone<Genome::GGenome>());
     }
 
     return best_individuals_vec;
@@ -1317,8 +1317,8 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
 
     // Clone, exactly like the global-best accessor above: the documented contract hands out copies,
     // and the archive owns its individuals outright.
-    for(const auto &ind_ptr : best_iteration_individuals_pq_) {
-        best_individuals_vec.push_back(ind_ptr->clone<Genome::GGenome>());
+    for(const auto &ind : best_iteration_individuals_pq_) {
+        best_individuals_vec.push_back(ind.clone<Genome::GGenome>());
     }
 
     return best_individuals_vec;

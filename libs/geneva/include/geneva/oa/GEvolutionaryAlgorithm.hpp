@@ -176,6 +176,15 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * of GSepCmaEvolutionStrategy, so every Pareto-capable algorithm in Geneva shares one dominance test and
  * one ranking.
  *
+ * @par The archives of the bests in the Pareto modes
+ * The iteration archive (getBestIterationIndividuals()) holds the current Pareto front of the
+ * population. The global archive (getBestGlobalIndividuals()) holds the non-dominated individuals of
+ * the whole run, including the bests a previous algorithm of a chain handed over: in every iteration
+ * the current front is merged in, and what an individual of the archive or of the front dominates
+ * drops out. Under comma selection the archive thus keeps a trade-off that later populations lost.
+ * Both archives hold at most \c n_record_best_individuals entries; a larger set is trimmed by the
+ * primary criterion, and the individuals trimmed away are forgotten.
+ *
  * @par Mutation and classic step-size self-adaption (σSA)
  * Each coordinate \f$x_j\f$ of a child is perturbed, with per-group probability \f$p_{\mathrm{ad}}\f$, by
  * an isotropic Gaussian scaled by that parameter's range \f$r\f$, and \f$\sigma\f$ itself self-adapts
@@ -398,8 +407,9 @@ protected:
     /** @brief Recombination + (optionally) intermediate sigma-recombination of children. */
     void recombine() override;
 
-    /** @brief Adds the iteration's individuals to the global-best priority queue; protected so that
-     *  a derived algorithm can skip it (GMetaEvolutionaryAlgorithm, for a dropped first iteration) */
+    /** @brief Adds the iteration's bests to the global archive (in the Pareto modes: keeps the run's
+     *  non-dominated individuals); protected so that a derived algorithm can skip it
+     *  (GMetaEvolutionaryAlgorithm, for a dropped first iteration) */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
     /** @brief Adds the iteration's individuals to this iteration's best priority queue; protected as
      *  updateGlobalBestsPQ_() */

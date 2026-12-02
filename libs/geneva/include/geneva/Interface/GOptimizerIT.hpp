@@ -121,6 +121,11 @@ public:
 	  * The individuals handed back are fresh copies, solely owned by the caller: they cannot be used to
 	  * modify the optimizer's own bests. Throws if none was recorded or if any cast fails.
 	  *
+	  * The list is ordered by the primary criterion, best first, and holds at most as many
+	  * individuals as the algorithm records. Which individuals count as the bests is the
+	  * algorithm's to say: in its Pareto modes, GEvolutionaryAlgorithm keeps the non-dominated
+	  * individuals of the whole run.
+	  *
 	  * @tparam individual_type The concrete individual type to cast each best individual to (must derive from Genome::GGenome)
 	  * @return A list of copies of the best individuals found in the optimization run
 	  */

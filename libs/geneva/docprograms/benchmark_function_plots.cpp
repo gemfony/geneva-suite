@@ -38,18 +38,23 @@
  * evaluate with, so a figure shows the function as the code computes it and never a formula typed
  * a second time. A radially symmetric function is shown as a cut along one axis, with the curves
  * that bound it from below and above where it has them and its global minimum marked. Every other
- * function is shown over two parameters, as a colour map seen from above and as a surface. The axes
- * are numbered from 1, as in the appendix's formulas.
+ * function is shown over two parameters, as a colour map seen from above and as a surface, with its
+ * global minimum marked on the surface where the minimum lies away from the origin. The axes are
+ * numbered from 1, as in the appendix's formulas.
  *
  * The programme writes ROOT macros; the manual's `make figures` target renders them. Nothing here
  * is random, so a rerun writes the same figures.
  */
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <functional>
 #include <iostream>
+#include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -98,6 +103,7 @@ struct Landscape {
     std::size_t nodes;         ///< evaluations per axis
     std::size_t surface_nodes; ///< the surface's grid; coarser, so its mesh stays readable
     bool log_map = false;      ///< the map shows log10(1 + f): for f >= 0 spanning decades
+    std::optional<std::array<double, 2>> minimum = {}; ///< a point marked on the surface
 };
 
 /** Evaluations along a cut: fine enough for the shells of the noisy parabola near the edge. */
@@ -165,8 +171,9 @@ double drawCut(const Cut &c) {
 /**
  * @brief Draws one function over two parameters: a colour map seen from above, and a surface.
  * @param l The function and the rectangle it is drawn over
+ * @return The smallest value among the evaluations drawn
  */
-void drawLandscape(const Landscape &l) {
+double drawLandscape(const Landscape &l) {
     GDataLog log(l.name, 2, 1);
     log.setShowCanvasLabel(false); // the two pads carry the titles
     log.setCanvasDimensions(1400, 600);
@@ -188,6 +195,7 @@ void drawLandscape(const Landscape &l) {
     const auto map_id = declare(l.name + ", seen from above", "CONT4Z", l.nodes, l.log_map);
     const auto surface_id = declare(l.name + " as a surface", "SURF1", l.surface_nodes, false);
 
+    double lowest = std::numeric_limits<double>::infinity();
     const auto sample = [&](GDataLog::SeriesId id, std::size_t n, bool lg) {
         for(std::size_t i = 0; i < n; ++i) {
             const double x0 = l.box[0] + (l.box[1] - l.box[0]) * double(i) / double(n - 1);
@@ -195,13 +203,26 @@ void drawLandscape(const Landscape &l) {
                 const double x1 = l.box[2] + (l.box[3] - l.box[2]) * double(j) / double(n - 1);
                 const double v = f(l.id, x0, x1);
                 log.append(id, x0, x1, lg ? std::log10(1. + v) : v);
+                lowest = std::min(lowest, v);
             }
         }
     };
     sample(map_id, l.nodes, l.log_map);
     sample(surface_id, l.surface_nodes, false);
 
+    if(l.minimum.has_value()) {
+        const auto [m0, m1] = *l.minimum;
+        const double v = f(l.id, m0, m1);
+        GPlotSpec mark(plotKind::graph_3d);
+        mark.name = std::format("global minimum, f = {:.2f}", v);
+        mark.columns = {"x", "y", "z"};
+        // On the surface, not the map: ROOT draws the points of a 3-d graph in a 3-d frame, which
+        // over a map seen from above would be a second box at a different scale.
+        log.append(log.overlaySeries(surface_id, mark), m0, m1, v);
+    }
+
     log.writeToFile(l.file + ".C", plotBackend::ROOT);
+    return lowest;
 }
 
 } // anonymous namespace
@@ -251,21 +272,61 @@ int main() {
         {FUNC_NEGPARABOLA, "benchmark-negative-parabola", "Negative parabola", sq(10.), 101, 41},
         {FUNC_ACKLEY_CANONICAL, "benchmark-ackley-canonical", "Ackley function", sq(10.), 201, 81},
         {FUNC_GRIEWANK, "benchmark-griewank", "Griewank function", sq(40.), 201, 81},
+        {FUNC_LEVY, "benchmark-levy", "Levy function", sq(10.), 201, 101},
+        // The minimum of x^4 - 16 x^2 + 5 x, the root of 4 x^3 - 32 x + 5 near -2.9, in each axis.
+        {FUNC_STYBLINSKI_TANG,
+         "benchmark-styblinski-tang",
+         "Styblinski-Tang function",
+         sq(5.),
+         161,
+         61,
+         false,
+         std::array<double, 2>{-2.903534, -2.903534}},
+        // With n = 2 the weights are 1 and 10^6, so over [-5, 5] in both parameters the function
+        // is a valley along x_1 a few pixels wide. Over a hundredth of that range in x_2 its level
+        // lines are visible as ellipses, ten times as long as wide on the drawn axes; the map
+        // shows log10(1 + f), as the values still span three decades.
+        {FUNC_ELLIPSOID,
+         "benchmark-ellipsoid",
+         "Ellipsoid function",
+         {-5., 5., -0.05, 0.05},
+         201,
+         81,
+         true},
+        // Its narrowest ridge, near x_2 = pi, is about 0.2 wide: a dozen evaluations across it.
+        {FUNC_MICHALEWICZ,
+         "benchmark-michalewicz",
+         "Michalewicz function",
+         {0., GBM_PI, 0., GBM_PI},
+         201,
+         81},
+        // The quartic term makes the values span five decades over the domain.
+        {FUNC_ZAKHAROV,
+         "benchmark-zakharov",
+         "Zakharov function",
+         {-5., 10., -5., 10.},
+         201,
+         81,
+         true},
     };
 
-    // Each minimum the figures mark is the global one the appendix states: f = 0 at the origin.
+    // Each minimum a cut marks is the global one the appendix states, f = 0 at the origin; a point
+    // marked on a surface lies no higher than any evaluation drawn of that function.
     bool minima_hold = true;
     for(auto const &c : cuts) {
         minima_hold = minima_hold && drawCut(c) == 0.;
     }
     for(auto const &l : landscapes) {
-        drawLandscape(l);
+        const double lowest = drawLandscape(l);
+        if(l.minimum.has_value()) {
+            minima_hold = minima_hold && f(l.id, (*l.minimum)[0], (*l.minimum)[1]) <= lowest;
+        }
     }
 
     std::cout << "benchmark_function_plots: wrote " << cuts.size() << " cuts and "
               << landscapes.size() << " landscapes\n";
     if(not minima_hold) {
-        std::cerr << "benchmark_function_plots: a marked minimum is not f(0, 0) = 0\n";
+        std::cerr << "benchmark_function_plots: a marked minimum is not the lowest value drawn\n";
         return 1;
     }
     return 0;
