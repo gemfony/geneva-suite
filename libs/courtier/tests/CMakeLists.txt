@@ -35,7 +35,7 @@ ADD_SUBDIRECTORY ( ManualTests )
 
 # courtier builds on common only: neither the library nor courtier's MPI library needs a library of
 # hap, dietrich or geneva at load time.
-IF ( GEM_BUILD_WITH_MPI_CONSUMER )
+IF ( GEM_MPI_CONSUMER_ENABLED )
 	SET ( _courtier_libs $<TARGET_FILE:${COURTIER_LIBNAME}> $<TARGET_FILE:${COURTIER_MPI_LIBNAME}> )
 ELSE ()
 	SET ( _courtier_libs $<TARGET_FILE:${COURTIER_LIBNAME}> )
@@ -66,7 +66,7 @@ ENDIF ()
 # closure) needs no MPI library at load time, so that a courtier program that does not use MPI
 # starts on a machine without it; MPI is linked by courtier's MPI library only, which in turn must
 # link it (it holds the process's MPI environment). hap and geneva: GenevaNoMpiLink.
-IF ( GEM_BUILD_WITH_MPI_CONSUMER )
+IF ( GEM_MPI_CONSUMER_ENABLED )
 	ADD_TEST ( NAME CourtierNoMpiLink
 		COMMAND ${CMAKE_COMMAND}
 			"-DLIBS=$<TARGET_FILE:${COURTIER_LIBNAME}>"

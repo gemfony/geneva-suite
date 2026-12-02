@@ -41,6 +41,34 @@ PROJECT (Geneva_Library_Collection LANGUAGES C CXX)
 # at build time (just writes one JSON next to the Makefiles).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# The minimum versions of Boost, the compilers and CUDA, each written once
+include(${PROJECT_SOURCE_DIR}/CMakeModules/GemRequirements.cmake)
+
+################################################################################
+# The switches of the build, each declared once, with its help and its default. The defaults are
+# those of scripts/genevaConfig.gcfg, so that a direct cmake call builds what build.sh builds
+# without a .gcfg (test DirectConfigureAsDefaultConfig compares them). The build type is
+# CMAKE_BUILD_TYPE, Debug by default (VALIDATE_BUILD_TYPE, IdentifySystemParameters.cmake); the
+# switches of CUDA, the consumers, the random source, the sanitizer and coverage are declared
+# below, next to what they configure.
+option(GEM_BUILD_TESTS "Build the tests" ON)
+option(GEM_BUILD_EXAMPLES "Build the examples" ON)
+option(GEM_BUILD_BENCHMARKS "Build the benchmarks" ON)
+# The MPI consumer: auto (the default; built when it can be, see GEM_MPI_CONSUMER_ENABLED below),
+# on (required) or off
+set(GEM_BUILD_WITH_MPI_CONSUMER "auto" CACHE STRING "Build the MPI consumer (the 'mpi' mnemonic): auto|on|off")
+set_property(CACHE GEM_BUILD_WITH_MPI_CONSUMER PROPERTY STRINGS auto on off)
+# The installation: below CMAKE_INSTALL_PREFIX, /opt/geneva unless one is given, with paths relative
+# to it, so that it can be moved; or, when all four INSTALL_PREFIX_* are given, in these absolute
+# directories (CMakeModules/CommonGemBuild.cmake).
+IF(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+	SET(CMAKE_INSTALL_PREFIX /opt/geneva CACHE PATH "Where Geneva is installed" FORCE)
+ENDIF()
+SET(INSTALL_PREFIX_INCLUDES "" CACHE PATH "With the other INSTALL_PREFIX_*: the directory of the headers")
+SET(INSTALL_PREFIX_LIBS "" CACHE PATH "With the other INSTALL_PREFIX_*: the directory of the libraries")
+SET(INSTALL_PREFIX_DOCS "" CACHE PATH "With the other INSTALL_PREFIX_*: the directory of the documentation")
+SET(INSTALL_PREFIX_DATA "" CACHE PATH "With the other INSTALL_PREFIX_*: the directory of the other files")
+
 # Set ON to skip all CUDA compilation regardless of whether nvcc is present.
 # Overrides GEM_USE_CUDA_RNG, CUDA_NVCC, and CUDA_ROOT.  Useful when a
 # system CUDA installation is broken or incompatible (e.g. CUDA 13.1 + glibc 2.39).
@@ -77,15 +105,11 @@ set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 set(GEM_BUILD_WITH_GPU_CONSUMER "auto" CACHE STRING "Build the GPU consumer (GGPUConsumerT) into courtier and expose the 'gpu' mnemonic: auto|on|off")
 set_property(CACHE GEM_BUILD_WITH_GPU_CONSUMER PROPERTY STRINGS auto on off)
 
-# Whether to build the MQTT transport (GMqttConsumerT, the "mqtt" consumer mnemonic) into courtier.
-# It needs Boost.MQTT5, a header-only part of Boost that not every Boost has:
-#   auto -> build it when the Boost found has boost/mqtt5/mqtt_client.hpp
-#   on   -> require it (FATAL_ERROR if the header is missing)
-#   off  -> never build it
-# Resolved in CMakeModules/CommonGemBuild.cmake, once Boost is found, into the boolean
-# GEM_MQTT_CONSUMER_ENABLED used downstream.
-set(GEM_BUILD_WITH_MQTT_CONSUMER "auto" CACHE STRING "Build the MQTT transport into courtier and expose the 'mqtt' mnemonic: auto|on|off")
-set_property(CACHE GEM_BUILD_WITH_MQTT_CONSUMER PROPERTY STRINGS auto on off)
+# Whether to build the MQTT transport (GMqttConsumerT, the "mqtt" consumer mnemonic) into courtier:
+# on (the default) or off. It needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts (Boost 1.88 release notes, "New
+# Libraries"); a Boost without it, or another value than on/off, stops the configure
+# (CMakeModules/CommonGemBuild.cmake, once Boost is found, which also sets GEM_MQTT_CONSUMER_ENABLED).
+option(GEM_BUILD_WITH_MQTT_CONSUMER "Build the MQTT transport into courtier and expose the 'mqtt' mnemonic" ON)
 
 # Build example cuda-worker (the Mona-Lisa problem) with FLOAT parameters + a float GPU kernel. This
 # is the DEFAULT (ON): FP32 is ~14x faster than FP64 at the 1000-triangle workload on consumer GPUs.
@@ -111,8 +135,8 @@ if(NOT HAP_RANDOM_SOURCE MATCHES "^(queue|local|staged|quarantine)$")
 endif()
 # The compile definition that makes <hap/GRandomT.hpp> pick the source; none for queue, the header's
 # default. Every consumer of hap must see the same one (else GRandom differs between the library
-# and the program): hap's PUBLIC compile definition (libs/hap/src/CMakeLists.txt), and the one of
-# Geneva::hap in the installed FindGeneva.cmake (CMakeModules/CMakeLists.txt).
+# and the program): hap's PUBLIC compile definition (libs/hap/src/CMakeLists.txt), which the
+# exported Geneva::hap carries too.
 set(GEM_HAP_PUBLIC_DEFINE "")
 if(NOT HAP_RANDOM_SOURCE STREQUAL "queue")
 	string(TOUPPER "HAP_DEFAULT_SOURCE_${HAP_RANDOM_SOURCE}=1" GEM_HAP_PUBLIC_DEFINE)
@@ -248,13 +272,8 @@ if(NOT GEM_SKIP_CUDA)
         unset(_gem_cuda_root)
     endif()
 
-    # The minimum supported CUDA version (toolkit AND device driver). 13.3 is the first CUDA Geneva
-    # targets: its host front end consumes the C++23 code base, and earlier versions are no longer
-    # validated against. Bump this in lock-step with the documented requirement (README, docs,
-    # scripts/genevaConfig.gcfg). Overridable via -DGEM_MIN_CUDA_VERSION for advanced users/tests.
-    if(NOT DEFINED GEM_MIN_CUDA_VERSION)
-        set(GEM_MIN_CUDA_VERSION 13.3)
-    endif()
+    # The minimum supported CUDA version (toolkit AND device driver) is GEM_MIN_CUDA_VERSION
+    # (CMakeModules/GemRequirements.cmake).
 
     include(CheckLanguage)
     check_language(CUDA)
@@ -373,37 +392,28 @@ if((NOT GEM_SKIP_CUDA) AND CMAKE_CUDA_COMPILER)
     set(_gem_cuda_available TRUE)
 endif()
 
-# Resolve one tri-state cache STRING (<in_var>) into a normal boolean (<out_var>), naming the
-# feature (<label>) and its fallback (<fallback>) in the messages.
-function(_gem_resolve_cuda_tristate in_var out_var label fallback)
+# gem_resolve_tristate(<in_var> <out_var> <label> <available> <why_not>): resolves the auto|on|off
+# cache STRING <in_var> (legacy 1/TRUE/YES/ON and 0/FALSE/NO/OFF/empty are taken as on and off)
+# into the normal boolean <out_var>. <available> says whether the feature can be built; <why_not>
+# says why not, for the messages: on without it stops the configure, auto without it says so in a
+# STATUS line, any other value stops the configure.
+function(gem_resolve_tristate in_var out_var label available why_not)
     string(TOUPPER "${${in_var}}" _v)
     if(_v MATCHES "^(1|TRUE|YES|ON)$")
         set(_v "ON")
     elseif(_v STREQUAL "" OR _v MATCHES "^(0|FALSE|NO|OFF)$")
         set(_v "OFF")
     endif()
-
-    if(GEM_SKIP_CUDA)
-        if(_v STREQUAL "ON")
-            message(WARNING "${label}=on but GEM_SKIP_CUDA=ON overrides it — ${label} disabled")
+    if(_v STREQUAL "ON")
+        if(NOT ${available})
+            message(FATAL_ERROR "${label}=on, but ${why_not}; set ${label}=auto|off otherwise")
         endif()
-        set(${out_var} FALSE PARENT_SCOPE)
-    elseif(_v STREQUAL "ON")
-        if(_gem_cuda_available)
-            set(${out_var} TRUE PARENT_SCOPE)
-        elseif(GEM_CUDA_AUTODISABLED)
-            message(FATAL_ERROR
-                "${label}=on, but CUDA was auto-disabled: ${GEM_CUDA_DISABLE_REASON}. "
-                "Fix the toolkit/driver to CUDA >= ${GEM_MIN_CUDA_VERSION}, set GEM_FORCE_CUDA=ON, "
-                "or set ${label}=auto|off.")
-        else()
-            message(FATAL_ERROR "${label}=on but no CUDA toolkit found (or SKIPALLCUDA on)")
-        endif()
+        set(${out_var} TRUE PARENT_SCOPE)
     elseif(_v STREQUAL "AUTO")
-        if(_gem_cuda_available)
+        if(${available})
             set(${out_var} TRUE PARENT_SCOPE)
         else()
-            message(STATUS "${label}=auto: no CUDA toolkit — using ${fallback}")
+            message(STATUS "${label}=auto: not built, ${why_not}")
             set(${out_var} FALSE PARENT_SCOPE)
         endif()
     elseif(_v STREQUAL "OFF")
@@ -413,8 +423,52 @@ function(_gem_resolve_cuda_tristate in_var out_var label fallback)
     endif()
 endfunction()
 
-_gem_resolve_cuda_tristate(GEM_USE_CUDA_RNG          GEM_USE_CUDA_RNG_ENABLED "GEM_USE_CUDA_RNG"          "the SIMD/CPU RNG engine")
-_gem_resolve_cuda_tristate(GEM_BUILD_WITH_GPU_CONSUMER GEM_GPU_CONSUMER_ENABLED "GEM_BUILD_WITH_GPU_CONSUMER" "no GPU consumer")
+# The CUDA features: GEM_SKIP_CUDA switches them off before anything else (with a warning for on)
+function(_gem_resolve_cuda_tristate in_var out_var label)
+    if(GEM_SKIP_CUDA)
+        string(TOUPPER "${${in_var}}" _v)
+        if(_v MATCHES "^(1|TRUE|YES|ON)$")
+            message(WARNING "${label}=on but GEM_SKIP_CUDA=ON overrides it — ${label} disabled")
+        endif()
+        set(${out_var} FALSE PARENT_SCOPE)
+        return()
+    endif()
+    if(GEM_CUDA_AUTODISABLED)
+        string(CONCAT _why "CUDA was auto-disabled: ${GEM_CUDA_DISABLE_REASON} (fix the toolkit/driver "
+            "to CUDA >= ${GEM_MIN_CUDA_VERSION}, or set GEM_FORCE_CUDA=ON)")
+    else()
+        set(_why "no CUDA toolkit was found")
+    endif()
+    gem_resolve_tristate(${in_var} _resolved ${label} _gem_cuda_available "${_why}")
+    set(${out_var} ${_resolved} PARENT_SCOPE)
+endfunction()
+
+_gem_resolve_cuda_tristate(GEM_USE_CUDA_RNG          GEM_USE_CUDA_RNG_ENABLED "GEM_USE_CUDA_RNG")
+_gem_resolve_cuda_tristate(GEM_BUILD_WITH_GPU_CONSUMER GEM_GPU_CONSUMER_ENABLED "GEM_BUILD_WITH_GPU_CONSUMER")
+
+# The MPI consumer (GEM_BUILD_WITH_MPI_CONSUMER) resolved into GEM_MPI_CONSUMER_ENABLED, which every
+# part of the build reads. It can be built when MPI for C++ is found and, with tests, its launcher
+# (MPIEXEC_EXECUTABLE, which FindMPI does not require but which runs the MPI tests and examples: a
+# test registered without it would run MPIEXEC_EXECUTABLE-NOTFOUND), and not in a sanitizer build
+# (MPI internals flood ThreadSanitizer). So "auto" without a launcher builds no MPI consumer at all
+# rather than one whose tests cannot run, and says why.
+set(_gem_mpi_available FALSE)
+set(_gem_mpi_why "")
+string(TOUPPER "${GEM_MPI_CONSUMER_ENABLED}" _gem_mpi_choice)
+if(DEFINED GEM_SANITIZER AND NOT GEM_SANITIZER STREQUAL "none")
+    set(_gem_mpi_why "a sanitizer build (GEM_SANITIZER=${GEM_SANITIZER}) excludes MPI")
+elseif(NOT _gem_mpi_choice MATCHES "^(0|FALSE|NO|OFF)$")
+    find_package(MPI QUIET COMPONENTS CXX)
+    if(NOT MPI_CXX_FOUND)
+        set(_gem_mpi_why "no MPI for C++ was found (Debian/Ubuntu: libopenmpi-dev openmpi-bin; MPI_HOME names another)")
+    elseif(GEM_BUILD_TESTS AND NOT MPIEXEC_EXECUTABLE)
+        set(_gem_mpi_why "its tests need an MPI launcher (mpiexec), which was not found (Debian/Ubuntu: openmpi-bin; -DMPIEXEC_EXECUTABLE=<path> names one)")
+    else()
+        set(_gem_mpi_available TRUE)
+    endif()
+endif()
+gem_resolve_tristate(GEM_BUILD_WITH_MPI_CONSUMER GEM_MPI_CONSUMER_ENABLED "GEM_BUILD_WITH_MPI_CONSUMER"
+    _gem_mpi_available "${_gem_mpi_why}")
 
 # Unified, no-surprise configure summary for the CUDA/GPU features.
 if(_gem_cuda_available)
@@ -501,14 +555,14 @@ endif()
 ###############################################################################
 # The library/package version. Uneven minor numbers denote development versions
 # while even minor numbers stand for production releases. The version is written
-# only in libs/common/include/common/GGlobalDefines.hpp and is read from there.
+# only in libs/common/include/common/GGlobalDefines.hpp.in and is read from there.
 #
 # The pre-release tag (e.g. "beta1", the header's GEM_VERSION_PRERELEASE without
 # its dash) rides only in the human-facing strings (full version, install prefix,
 # Doxygen, CPack) -- GEM_VERSION stays pure x.y.z, as required by the library
 # VERSION property and WRITE_BASIC_PACKAGE_VERSION_FILE.
 
-SET(_GEM_VERSION_HEADER "${PROJECT_SOURCE_DIR}/libs/common/include/common/GGlobalDefines.hpp")
+SET(_GEM_VERSION_HEADER "${PROJECT_SOURCE_DIR}/libs/common/include/common/GGlobalDefines.hpp.in")
 FILE(STRINGS "${_GEM_VERSION_HEADER}" _GEM_VERSION_LINES
 	REGEX "^#define[ \t]+GEM_VERSION_(MAJOR|MINOR|PATCH|PRERELEASE)[ \t]")
 FOREACH(_comp MAJOR MINOR PATCH)
@@ -530,32 +584,13 @@ ELSE()
 ENDIF()
 
 ################################################################################
-# Different subcomponents of the Geneva binary tree can be installed in
-# customized locations, by setting the "INSTALL_PREFIX_*" variables:
-#   INSTALL_PREFIX_INCLUDES -> installation folder for the header files
-#   INSTALL_PREFIX_LIBS     -> installation folder for the libraries
-#   INSTALL_PREFIX_DOCS     -> installation folder for the documentation files
-#   INSTALL_PREFIX_DATA     -> installation folder for other files like
-#                              examples, tests and other scripts
-# If none of these variables is set, the whole Geneva binary tree is installed
-# (as expected) in "CMAKE_INSTALL_PREFIX", with destinations relative to it, so
-# that the installation can be moved (see the 'CommonGemBuild' module). The
-# default value for this last variable is set here.
-# Generally, this can be provided through a custom genevaConfig.gcfg, in
-# conjunction with the build.sh script.
-
-IF( NOT CMAKE_INSTALL_PREFIX )
-	SET( INSTALL_PREFIX_ROOT "/opt/geneva-${GEM_VERSION_FULL}" )
-ENDIF()
-
-################################################################################
 # Make sure we first check our local modules directory
 
 SET(CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/CMakeModules")
 
 ################################################################################
 # Set preprocessor define to use in source code if building with MPI consumer
-IF (GEM_BUILD_WITH_MPI_CONSUMER)
+IF (GEM_MPI_CONSUMER_ENABLED)
 	ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_MPI_CONSUMER)
 ENDIF ()
 
@@ -579,8 +614,9 @@ INCLUDE(CommonGemBuild)
 # C++ build (compile + every link kind, including the shared libraries). CUDA
 # and MPI are deliberately EXCLUDED: nvcc cannot compile device code with
 # -fsanitize, and MPI internals flood ThreadSanitizer. The caller (build.sh)
-# forces GEM_SKIP_CUDA=ON and GEM_BUILD_WITH_MPI_CONSUMER=OFF when a
-# sanitizer is selected; we hard-fail here if that contract is violated.
+# forces GEM_SKIP_CUDA=ON and GEM_BUILD_WITH_MPI_CONSUMER=off when a
+# sanitizer is selected; we hard-fail here if CUDA is not skipped (the MPI
+# consumer refuses a sanitizer build where it is resolved, above).
 SET(GEM_SANITIZER "none" CACHE STRING
     "Build with a sanitizer: none | thread | address | undefined (default: none)")
 SET_PROPERTY(CACHE GEM_SANITIZER PROPERTY STRINGS none thread address undefined)
@@ -593,11 +629,6 @@ IF(NOT GEM_SANITIZER STREQUAL "none")
         MESSAGE(FATAL_ERROR
             "GEM_SANITIZER=${GEM_SANITIZER} requires GEM_SKIP_CUDA=ON "
             "(CUDA device code cannot be built with -fsanitize).")
-    ENDIF()
-    IF(GEM_BUILD_WITH_MPI_CONSUMER)
-        MESSAGE(FATAL_ERROR
-            "GEM_SANITIZER=${GEM_SANITIZER} requires GEM_BUILD_WITH_MPI_CONSUMER=OFF "
-            "(MPI is excluded from sanitizing).")
     ENDIF()
     SET(_gem_san "-fsanitize=${GEM_SANITIZER} -g -fno-omit-frame-pointer")
     STRING(APPEND CMAKE_CXX_FLAGS           " ${_gem_san}")
@@ -644,13 +675,6 @@ INCLUDE_DIRECTORIES (
 	${PROJECT_SOURCE_DIR}/libs/geneva/include
 )
 
-# Custom targets for building single libraries only
-ADD_CUSTOM_TARGET( "common"             DEPENDS ${COMMON_LIBNAME}            COMMENT "Building only the Common library." )
-ADD_CUSTOM_TARGET( "dietrich"           DEPENDS ${DIETRICH_LIBNAME}          COMMENT "Building only the Dietrich plotting library." )
-ADD_CUSTOM_TARGET( "hap"                DEPENDS ${HAP_LIBNAME}               COMMENT "Building only the Hap library." )
-ADD_CUSTOM_TARGET( "courtier"           DEPENDS ${COURTIER_LIBNAME}          COMMENT "Building only the Courtier library." )
-ADD_CUSTOM_TARGET( "geneva"             DEPENDS ${GENEVA_LIBNAME}            COMMENT "Building only the Geneva library (now includes the former geneva-individuals sources)." )
-
 # Custom target for building all the libraries but no examples nor tests
 ADD_CUSTOM_TARGET( "core"               DEPENDS ${GEM_LIBNAMES}           COMMENT "Building all the Geneva libraries.")
 
@@ -658,7 +682,6 @@ ADD_CUSTOM_TARGET( "core"               DEPENDS ${GEM_LIBNAMES}           COMMEN
 # Add sub-directories
 
 # Accessory files just get copied
-ADD_SUBDIRECTORY (CMakeModules)
 ADD_SUBDIRECTORY (licenses)
 ADD_SUBDIRECTORY (scripts)
 
@@ -735,7 +758,7 @@ INSTALL(
 
 # Record whether this install was built with the MPI consumer: Geneva::courtier-mpi (and the MPI
 # module) then carry MPI::MPI_CXX in their interface, and the config package must find MPI for it.
-IF (GEM_BUILD_WITH_MPI_CONSUMER)
+IF (GEM_MPI_CONSUMER_ENABLED)
 	SET(GEM_INSTALLED_WITH_MPI TRUE)
 ELSE ()
 	SET(GEM_INSTALLED_WITH_MPI FALSE)
@@ -792,8 +815,8 @@ INSTALL(
 
 ################################################################################
 # The installation serves programs outside the tree: the build is installed into a fresh
-# directory, the installation is moved, and the quickstart, the MPI module probe and a project
-# that uses FindGeneva.cmake are built against the moved installation, at the same time, and
+# directory, the installation is moved, and the quickstart, the MPI module probe and small
+# projects that use find_package(Geneva) are built against the moved installation, at the same time, and
 # run, without LD_LIBRARY_PATH (CMakeModules/CheckInstalledPackage.cmake says how). Not registered in a
 # sanitizer build: a program built without -fsanitize cannot run against instrumented libraries.
 IF (GEM_BUILD_TESTS)
@@ -808,12 +831,13 @@ IF (GEM_BUILD_TESTS)
 			-DBUILD_TYPE=${CMAKE_BUILD_TYPE}
 			-DBOOST_DIR=${Boost_DIR}
 			-DCATCH2_DIR=${Catch2_DIR}
-			-DWITH_MPI=${GEM_BUILD_WITH_MPI_CONSUMER}
+			-DWITH_MPI=${GEM_MPI_CONSUMER_ENABLED}
 			-DWITH_GPU=${GEM_INSTALLED_WITH_GPU}
 			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
 			-DGIT=${GIT_EXECUTABLE}
 			-DJOBS=4
-			-DBINDIR=${CMAKE_INSTALL_BINDIR})
+			-DBINDIR=${CMAKE_INSTALL_BINDIR}
+			-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
 		ADD_TEST(
 			NAME GenevaInstalledPackageProbes
 			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
@@ -901,6 +925,50 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(BuildTypeCached PROPERTIES LABELS "conventions" TIMEOUT 60)
 	GEM_TEST_SIZE(BuildTypeCached S)
 
+	# Every translation unit below libs/geneva/, the individual modules and object libraries
+	# included, is compiled with hap's definition of the default random source
+	# (CMakeModules/CheckModuleHapDefinition.cmake configures the sources once more to see it).
+	ADD_TEST(
+		NAME ModulesSeeHapDefinition
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-DWORK_DIR=${CMAKE_BINARY_DIR}/ModulesSeeHapDefinition
+			-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckModuleHapDefinition.cmake
+	)
+	SET_TESTS_PROPERTIES(ModulesSeeHapDefinition PROPERTIES LABELS "conventions" TIMEOUT 120)
+	GEM_TEST_SIZE(ModulesSeeHapDefinition M)
+
+	# Settings the build cannot honour stop the configure with a message that says what to do
+	# (CMakeModules/CheckConfigureRefuses.cmake configures the sources once more per case):
+	#   MpiWithoutLauncher  the MPI consumer required (on) with tests, but no MPI launcher
+	#   OtherSystem         a system other than Linux (or, with a warning, macOS)
+	#   MqttNotOnOrOff      GEM_BUILD_WITH_MQTT_CONSUMER other than on or off
+	#   GemBuildType        the former second name of the build type
+	#   MpiOnWithoutMpi     the MPI consumer required (on), but no MPI found
+	#   MpiNotAutoOnOff     GEM_BUILD_WITH_MPI_CONSUMER other than auto, on or off
+	SET(_refuse_MpiWithoutLauncher
+		"-DGEM_BUILD_WITH_MPI_CONSUMER=ON|-DGEM_BUILD_TESTS=ON|-DMPIEXEC_EXECUTABLE=" "openmpi-bin")
+	SET(_refuse_OtherSystem "-DCMAKE_SYSTEM_NAME=FreeBSD" "not on FreeBSD")
+	SET(_refuse_MqttNotOnOrOff "-DGEM_BUILD_WITH_MQTT_CONSUMER=auto" "is on or off, not 'auto'")
+	SET(_refuse_GemBuildType "-DGEM_BUILD_TYPE=Debug" "GEM_BUILD_TYPE is gone: give the build type as CMAKE_BUILD_TYPE")
+	SET(_refuse_MpiOnWithoutMpi "-DGEM_BUILD_WITH_MPI_CONSUMER=on|-DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON"
+		"GEM_BUILD_WITH_MPI_CONSUMER=on, but no MPI for C.. was found .Debian/Ubuntu: libopenmpi-dev")
+	SET(_refuse_MpiNotAutoOnOff "-DGEM_BUILD_WITH_MPI_CONSUMER=maybe" "GEM_BUILD_WITH_MPI_CONSUMER must be auto.on.off, got 'maybe'")
+	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff GemBuildType MpiOnWithoutMpi MpiNotAutoOnOff)
+		LIST(GET _refuse_${_case} 0 _args)
+		LIST(GET _refuse_${_case} 1 _expect)
+		ADD_TEST(
+			NAME ConfigureRefuses_${_case}
+			COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+				-DWORK_DIR=${CMAKE_BINARY_DIR}/ConfigureRefuses_${_case}
+				-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR}
+				"-DARGS=${_args}" "-DEXPECT=${_expect}"
+				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckConfigureRefuses.cmake
+		)
+		SET_TESTS_PROPERTIES(ConfigureRefuses_${_case} PROPERTIES LABELS "conventions" TIMEOUT 120)
+		GEM_TEST_SIZE(ConfigureRefuses_${_case} M)
+	ENDFOREACH()
+
 	# Every source under libs/ is laid out as .clang-format says. Formatters of different major
 	# versions lay out the same code differently, so the test needs the major version the tree is
 	# formatted with; GEM_CLANG_FORMAT (genevaConfig.gcfg: CLANG_FORMAT) names the binary.
@@ -947,6 +1015,18 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(BuildScriptReadsDefaultConfig PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(BuildScriptReadsDefaultConfig S)
 
+	# A direct cmake call has the defaults of scripts/genevaConfig.gcfg (configures the sources once
+	# more, without settings).
+	ADD_TEST(
+		NAME DirectConfigureAsDefaultConfig
+		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh
+			-DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${PROJECT_BINARY_DIR}/DirectConfigureAsDefaultConfig
+			-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckDirectConfigureDefaults.cmake
+	)
+	SET_TESTS_PROPERTIES(DirectConfigureAsDefaultConfig PROPERTIES LABELS "conventions" TIMEOUT 180)
+	GEM_TEST_SIZE(DirectConfigureAsDefaultConfig M)
+
 	# The tracked CMakePresets.json is what build.sh generates from scripts/genevaConfig.gcfg, the one
 	# home of the default settings.
 	ADD_TEST(
@@ -976,11 +1056,21 @@ IF (GEM_BUILD_TESTS)
 			COMMAND ${CMAKE_COMMAND} -DPART=${_part} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/gate.sh
 				-DVERIFY_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/verify.sh
 				-DWORK_DIR=${PROJECT_BINARY_DIR}/${_part}ScriptVerdicts
+				-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGateScript.cmake
 		)
 		SET_TESTS_PROPERTIES(${_test_${_part}} PROPERTIES LABELS "conventions")
 		GEM_TEST_SIZE(${_test_${_part}} S)
 	ENDFOREACH()
+
+	# Every test carries the label of its owner: its library, or conventions, install or harness.
+	ADD_TEST(
+		NAME TestsCarryOwner
+		COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckTestLabels.cmake
+	)
+	SET_TESTS_PROPERTIES(TestsCarryOwner PROPERTIES LABELS "conventions" TIMEOUT 60)
+	GEM_TEST_SIZE(TestsCarryOwner M)
 
 	# Every Catch2 test case can be selected by its full name (no , [ ] " or \ in a name).
 	ADD_TEST(
@@ -1126,6 +1216,7 @@ IF (GEM_BUILD_TESTS)
 		ADD_TEST(NAME CheckFigureTitlesRule_${_case}
 			COMMAND ${CMAKE_COMMAND} -DFIGURES=${_titles_dir}/${_case}.C
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFigureTitles.cmake)
+		SET_TESTS_PROPERTIES(CheckFigureTitlesRule_${_case} PROPERTIES LABELS "conventions")
 		GEM_TEST_SIZE(CheckFigureTitlesRule_${_case} S)
 	ENDFOREACH()
 	SET_TESTS_PROPERTIES(CheckFigureTitlesRule_labelled PROPERTIES
@@ -1150,6 +1241,7 @@ IF (GEM_BUILD_TESTS)
 			COMMAND ${CMAKE_COMMAND} -DMODULE=${PROJECT_SOURCE_DIR}/CMakeModules/GemProgramStamp.cmake
 				-DGIT=${GIT_EXECUTABLE} -DCXX_COMPILER=${CMAKE_CXX_COMPILER}
 				-DWORK=${CMAKE_BINARY_DIR}/GemProgramStamp
+				-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGemProgramStamp.cmake
 		)
 		SET_TESTS_PROPERTIES(GemProgramStamp PROPERTIES LABELS "conventions" TIMEOUT 120)
@@ -1224,15 +1316,6 @@ ADD_CUSTOM_TARGET(
 	courtier-all    # lib + tests + examples-stub + docprograms + benchmarks
 	geneva-all      # lib + tests + examples + benchmarks (the largest subtree)
 	COMMENT "Build the entire Gemfony library collection"
-)
-
-################################################################################
-# Custom target for all compilable items in the distribution
-ADD_CUSTOM_TARGET(
-	"install_gemfony-build-all"
-	"${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target install
-	DEPENDS gemfony-build-all
-	COMMENT "Installing gemfony-build-all"
 )
 
 ################################################################################

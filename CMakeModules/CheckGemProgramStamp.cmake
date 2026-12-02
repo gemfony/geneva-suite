@@ -42,13 +42,14 @@
 #   GIT           the git executable
 #   CXX_COMPILER  the C++ compiler of the build (the projects are configured, not compiled)
 #   WORK          a scratch directory in the build tree
+#   CMAKE_MIN     the minimum CMake version of the build (CMAKE_MINIMUM_REQUIRED_VERSION)
 #
 ################################################################################
 
-IF(NOT MODULE OR NOT GIT OR NOT CXX_COMPILER OR NOT WORK)
+IF(NOT MODULE OR NOT GIT OR NOT CXX_COMPILER OR NOT WORK OR NOT CMAKE_MIN)
 	MESSAGE(FATAL_ERROR
 		"CheckGemProgramStamp.cmake needs -DMODULE=<GemProgramStamp.cmake> -DGIT=<git> "
-		"-DCXX_COMPILER=<compiler> -DWORK=<dir>")
+		"-DCXX_COMPILER=<compiler> -DWORK=<dir> -DCMAKE_MIN=<version>")
 ENDIF()
 
 FILE(REMOVE_RECURSE "${WORK}")
@@ -60,7 +61,7 @@ FUNCTION(_project _tree)
 	FILE(WRITE "${_tree}/main.cpp" "int main() { return 0; }\n")
 	STRING(JOIN "\n" _lines ${ARGN})
 	FILE(WRITE "${_tree}/CMakeLists.txt"
-		"cmake_minimum_required(VERSION 4.0)\n"
+		"cmake_minimum_required(VERSION ${CMAKE_MIN})\n"
 		"project(StampProbe CXX)\n"
 		"include(\"${MODULE}\")\n"
 		"${_lines}\n")

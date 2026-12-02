@@ -152,7 +152,7 @@ RUN set -eu; \
         -e "s|^BOOSTROOT=.*|BOOSTROOT=\"/opt/boost\"|" \
         -e "s|^INSTALLDIR=.*|INSTALLDIR=\"/opt/geneva\"|" \
         -e "s|^BUILDTESTCODE=.*|BUILDTESTCODE=\"1\"|" \
-        -e "s|^BUILDMPICONSUMER=.*|BUILDMPICONSUMER=\"1\"|" \
+        -e "s|^BUILDMPICONSUMER=.*|BUILDMPICONSUMER=\"on\"|" \
         -e "s|^BUILDGPUCONSUMER=.*|BUILDGPUCONSUMER=\"${gpu}\"|" \
         -e "s|^USECUDARNG=.*|USECUDARNG=\"${gpu}\"|" \
         -e "s|^SKIPALLCUDA=.*|SKIPALLCUDA=\"${skip}\"|" \

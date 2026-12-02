@@ -310,7 +310,9 @@ public:
         // Owned at once, so the clone is released on every exit path (Inv 21)
         std::unique_ptr<g_class_type> raw = this->clone();
         auto *converted = dynamic_cast<clone_type *>(raw.get());
-        checkThat(converted != nullptr, "Invalid conversion to type ", typeName<clone_type>());
+        if(converted == nullptr) [[unlikely]] { // the type name is built only for the message
+            checkThat(false, "Invalid conversion to type ", typeName<clone_type>());
+        }
         raw.release(); // ownership passes to the converted pointer
         return std::unique_ptr<clone_type>(converted);
     }

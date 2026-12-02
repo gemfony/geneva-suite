@@ -508,13 +508,16 @@ public:
     /**
      * @brief Loads the state of a run from a checkpoint file; the settings of this job
      * (jobSettings_(): halt criteria, checkpoint settings, pluggable monitors, ...) stay as they are.
-     * A checkpoint of another algorithm is refused (its type is the file's first field).
+     * A checkpoint of another algorithm is refused (its type is the file's first field). One
+     * written by another version or commit of Geneva is read all the same; if it cannot be read,
+     * the message begins with both ("written by Geneva <version> (<commit>), this is ...").
      */
     void loadCheckpoint(std::filesystem::path const &cp_file);
 
     /**
-     * @brief Writes a checkpoint of this algorithm to a file: its mnemonic first, then the
-     * algorithm with its population (checkpoint() calls it with the conventional file name).
+     * @brief Writes a checkpoint of this algorithm to a file: its mnemonic first, then the version
+     * and the commit of this Geneva, then the algorithm with its population (checkpoint() calls it
+     * with the conventional file name).
      */
     void saveCheckpoint(std::filesystem::path const &output_file) const;
 

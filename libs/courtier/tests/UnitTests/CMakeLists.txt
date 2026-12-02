@@ -279,7 +279,7 @@ GEM_TEST_SIZE(GCourtierFatal_fatal-not-substitutable S)
 # under mpirun (1 master + 2 workers, unless an entry says otherwise) rather than as an in-process
 # Catch2 test. Every entry runs the items without a time limit (the default): an item that is lost
 # makes the entry hang until ctest ends it.
-IF(GEM_BUILD_WITH_MPI_CONSUMER)
+IF(GEM_MPI_CONSUMER_ENABLED)
 	ADD_EXECUTABLE(GCourtierMpiExerciser GCourtierMpiExerciser.cpp)
 	# The exercisers build the MPI consumer and its client directly, so they -- and only they -- link
 	# courtier's MPI library and MPI.

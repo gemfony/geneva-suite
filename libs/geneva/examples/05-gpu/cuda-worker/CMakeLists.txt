@@ -235,7 +235,7 @@ ENDIF ()
 # evaluation without a target throws, and a best fitness of exactly 0 -- what an empty target
 # scores -- fails the test as well. One generation covers the path (Inv 22); three clients rather
 # than one keep a Debug run of it below a minute.
-IF ( GEM_BUILD_WITH_MPI_CONSUMER )
+IF ( GEM_MPI_CONSUMER_ENABLED )
 	GEM_ADD_MPI_TEST (
 		NAME GCUDAWorker_NetworkedClient
 		TIMEOUT 300

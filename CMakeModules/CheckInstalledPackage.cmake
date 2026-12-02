@@ -34,8 +34,8 @@
 #  1. "cmake --install" of the build into a fresh directory (mktemp -d) as prefix;
 #  2. that installation is renamed: nothing in it may still name the prefix it
 #     was installed to (the exported targets, the config package, the run paths);
-#     a staged install (DESTDIR) is usable in the same way; of the collection's
-#     CMake modules it carries FindGeneva.cmake only (not CommonGemBuild.cmake,
+#     a staged install (DESTDIR) is usable in the same way; it carries none of the
+#     collection's CMake modules outside the config package (not CommonGemBuild.cmake,
 #     which builds the collection itself);
 #     every installed library, module and program must then resolve all its
 #     dependencies through its own run path (ldd, without LD_LIBRARY_PATH);
@@ -59,20 +59,11 @@
 #     (libs/geneva/tests/OutOfTree/MpiModuleProbe) is configured, built and run,
 #     without LD_LIBRARY_PATH, so the run paths of the installed libraries and of
 #     the module have to suffice;
-#  5. FindGeneva.cmake, the module-mode fallback, is used against the moved
-#     installation (the module the installation carries) by a small project
-#     written here: it must define the same targets the config package exports
-#     (with the MPI consumer also Geneva::courtier-mpi,
-#     and GENEVA_MPI), and GENEVA_LIBS must not hold the MPI module, which no
-#     program links; with the MPI consumer the probe's source is built and run
-#     against those targets. The module and the config package must ask for the
-#     same Boost version and components;
-#  6. both the config package and FindGeneva.cmake say whether the installation has
-#     the MPI consumer (GENEVA_MPI) and the GPU consumer (GENEVA_GPU), as the build
-#     was configured, both give Geneva::hap the compile definition the libraries
-#     were compiled with (the source of Gem::Hap::GRandom), and both keep the
-#     layers: Geneva::courtier does not link Geneva::hap, Geneva::geneva does.
-# Configuring a project against the installation (steps 3, 5, 6) prints no CMake
+#  5. the config package says whether the installation has the MPI consumer
+#     (GENEVA_MPI) and the GPU consumer (GENEVA_GPU), as the build was configured,
+#     gives Geneva::hap the compile definition the libraries were compiled with (the
+#     source of Gem::Hap::GRandom), and keeps the layers: Geneva::courtier does not link Geneva::hap, Geneva::geneva does.
+# Configuring a project against the installation (steps 3 and 5) prints no CMake
 # warning.
 #
 # With -DLAYOUT=absolute (the test GenevaInstalledAbsoluteLayout) the four INSTALL_PREFIX_*
@@ -81,10 +72,10 @@
 # CUDA), with headers, libraries, documentation and data in four directories of their own beside
 # CMAKE_INSTALL_PREFIX (which then holds bin/ only). That build is built and installed, not moved
 # (such an installation names its absolute directories, INSTALL says so), and the lanes ldd,
-# quickstart, programs, handlinked and findgeneva run against it; the config package is found
-# through Geneva_DIR, FindGeneva.cmake through GENEVA_INCLUDEDIR and GENEVA_LIBRARYDIR.
+# quickstart, programs and handlinked run against it; the config package is found through
+# Geneva_DIR.
 #
-# The ldd check and steps 3 to 6 do not depend on each other. Each runs as a "lane": this script
+# The ldd check and steps 3 to 5 do not depend on each other. Each runs as a "lane": this script
 # started once more with -DLANE=<name>, all lanes at the same time, each writing
 # its own logs. The test then takes as long as its longest lane (the quickstart),
 # not as the sum of them. The probes are built with Ninja where it is found
@@ -110,11 +101,12 @@
 #   JOBS             parallel build jobs for each probe
 #   BINDIR           CMAKE_INSTALL_BINDIR of the build: where the programs are installed
 #   LAYOUT           "relative" (the default) or "absolute", see above
+#   CMAKE_MIN        the minimum CMake version of the build (CMAKE_MINIMUM_REQUIRED_VERSION)
 # and, set by this script for a lane only: LANE, ROOT, GENERATOR.
 #
 ################################################################################
 
-FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER BUILD_TYPE BOOST_DIR JOBS BINDIR)
+FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER BUILD_TYPE BOOST_DIR JOBS BINDIR CMAKE_MIN)
 	IF(NOT DEFINED ${_var} OR "${${_var}}" STREQUAL "")
 		MESSAGE(FATAL_ERROR "CheckInstalledPackage.cmake needs -D${_var}=...")
 	ENDIF()
@@ -126,7 +118,7 @@ ELSEIF(NOT LAYOUT MATCHES "^(relative|absolute)$")
 ENDIF()
 
 # Where the lanes find the installation under ROOT: the prefix (bin/), the headers, the libraries
-# (with the config package) and the data (with CMakeModules/FindGeneva.cmake).
+# (with the config package) and the data.
 MACRO(gip_layout_dirs)
 	IF(LAYOUT STREQUAL "absolute")
 		SET(GIP_PREFIX "${ROOT}/prefix")
@@ -134,16 +126,12 @@ MACRO(gip_layout_dirs)
 		SET(GIP_LIBDIR "${ROOT}/libraries")
 		SET(GIP_DOCDIR "${ROOT}/documentation")
 		SET(GIP_DATADIR "${ROOT}/data")
-		# How a project that uses FindGeneva.cmake names the installation: no single root here.
-		STRING(CONCAT _fg_hints "set(GENEVA_INCLUDEDIR \"${GIP_INCDIR}\")\n"
-			"set(GENEVA_LIBRARYDIR \"${GIP_LIBDIR}\")\n")
 	ELSE()
 		SET(GIP_PREFIX "${ROOT}/moved")
 		SET(GIP_INCDIR "${GIP_PREFIX}/include")
 		SET(GIP_LIBDIR "${GIP_PREFIX}/lib")
 		SET(GIP_DOCDIR "${GIP_PREFIX}")
 		SET(GIP_DATADIR "${GIP_PREFIX}")
-		SET(_fg_hints "set(GENEVA_ROOT \"${GIP_PREFIX}\")\n")
 	ENDIF()
 ENDMACRO()
 
@@ -175,7 +163,7 @@ FUNCTION(gip_no_warnings _what _log)
 ENDFUNCTION()
 
 ################################################################################
-# The lanes (steps 3 to 6). Each is run by a process of its own; see the end of the file.
+# The lanes (steps 3 to 5). Each is run by a process of its own; see the end of the file.
 
 # What every probe project is configured with.
 FUNCTION(gip_common_args _out)
@@ -390,79 +378,11 @@ FUNCTION(gip_lane_mpi_probe)
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/mpi-probe/GenevaMpiModuleProbe")
 ENDFUNCTION()
 
-# The Boost version and components a file of the moved installation asks find_dependency() for,
-# as a sorted list in _out ("<version>;<component>;...").
-FUNCTION(gip_boost_request _file _out)
-	FILE(READ "${_file}" _text)
-	STRING(REGEX MATCH "[Ff][Ii][Nn][Dd]_[Dd][Ee][Pp][Ee][Nn][Dd][Ee][Nn][Cc][Yy] *\\( *Boost ([^)]*)\\)"
-		_call "${_text}")
-	IF(NOT _call)
-		MESSAGE(FATAL_ERROR "${_file} asks for no Boost")
-	ENDIF()
-	STRING(REGEX REPLACE "[ \t\n]+" ";" _words "${CMAKE_MATCH_1}")
-	LIST(REMOVE_ITEM _words "" CONFIG REQUIRED COMPONENTS)
-	LIST(POP_FRONT _words _version)
-	LIST(SORT _words)
-	SET(${_out} "${_version};${_words}" PARENT_SCOPE)
-ENDFUNCTION()
-
-# 5. FindGeneva.cmake against the same installation.
-FUNCTION(gip_lane_findgeneva)
-	gip_common_args(_args)
-	gip_boost_request("${GIP_DATADIR}/CMakeModules/FindGeneva.cmake" _module_boost)
-	gip_boost_request("${GIP_LIBDIR}/cmake/Geneva/GenevaConfig.cmake" _package_boost)
-	IF(NOT _module_boost STREQUAL _package_boost)
-		MESSAGE(FATAL_ERROR "FindGeneva.cmake asks for Boost ${_module_boost}, the config "
-			"package for Boost ${_package_boost}")
-	ENDIF()
-	SET(_fg_src "${ROOT}/findgeneva-src")
-	FILE(MAKE_DIRECTORY "${_fg_src}")
-	SET(_probe_cpp "${SOURCE_DIR}/libs/geneva/tests/OutOfTree/MpiModuleProbe/GenevaMpiModuleProbe.cpp")
-	STRING(CONCAT _fg_lists
-		"cmake_minimum_required(VERSION 4.0)\n"
-		"project(FindGenevaProbe CXX)\n"
-		"list(APPEND CMAKE_MODULE_PATH \"${GIP_DATADIR}/CMakeModules\")\n"
-		"${_fg_hints}"
-		"find_package(Geneva MODULE REQUIRED)\n"
-		"foreach(_t weft common dietrich hap courtier geneva)\n"
-		"  if(NOT TARGET Geneva::\${_t})\n"
-		"    message(FATAL_ERROR \"FindGeneva defines no Geneva::\${_t}\")\n"
-		"  endif()\n"
-		"endforeach()\n"
-		"if(\"gemfony-geneva-mpi\" IN_LIST GENEVA_LIBS)\n"
-		"  message(FATAL_ERROR \"FindGeneva lists the MPI module in GENEVA_LIBS\")\n"
-		"endif()\n")
-	IF(WITH_MPI)
-		STRING(APPEND _fg_lists
-			"if(NOT GENEVA_MPI OR NOT TARGET Geneva::courtier-mpi)\n"
-			"  message(FATAL_ERROR \"FindGeneva does not know the MPI libraries\")\n"
-			"endif()\n"
-			"add_executable(GenevaMpiModuleProbe \"${_probe_cpp}\")\n"
-			"target_link_libraries(GenevaMpiModuleProbe\n"
-			"  PRIVATE Geneva::courtier-mpi Geneva::geneva)\n")
-	ELSE()
-		STRING(APPEND _fg_lists
-			"if(GENEVA_MPI)\n"
-			"  message(FATAL_ERROR \"FindGeneva reports MPI for an installation without it\")\n"
-			"endif()\n")
-	ENDIF()
-	FILE(WRITE "${_fg_src}/CMakeLists.txt" "${_fg_lists}")
-	gip_run("configure a project with FindGeneva.cmake" "${ROOT}/findgeneva-cmake.log"
-		"${CMAKE_COMMAND}" -S "${_fg_src}" -B "${ROOT}/findgeneva" ${_args})
-	gip_no_warnings("configure a project with FindGeneva.cmake" "${ROOT}/findgeneva-cmake.log")
-	IF(WITH_MPI)
-		gip_run("build the MPI module probe with FindGeneva's targets" "${ROOT}/findgeneva-build.log"
-			"${CMAKE_COMMAND}" --build "${ROOT}/findgeneva" -j ${JOBS})
-		gip_run("run it without LD_LIBRARY_PATH" "${ROOT}/findgeneva-run.log"
-			"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/findgeneva/GenevaMpiModuleProbe")
-	ENDIF()
-ENDFUNCTION()
-
-# 6. What the installation has: GENEVA_MPI and GENEVA_GPU, from the config package (_mode
-#    CONFIG) or from FindGeneva.cmake (MODULE), must say what the build was configured with; and
+# 5. What the installation has: GENEVA_MPI and GENEVA_GPU, from the config package, must say
+#    what the build was configured with; and
 #    Geneva::courtier must not link Geneva::hap, while Geneva::geneva must (a substring check: the
 #    exported list may hold generator expressions).
-FUNCTION(gip_lane_flags _mode)
+FUNCTION(gip_lane_flags)
 	gip_common_args(_args)
 	IF(WITH_MPI)
 		SET(_want_mpi TRUE)
@@ -474,14 +394,12 @@ FUNCTION(gip_lane_flags _mode)
 	ELSE()
 		SET(_want_gpu FALSE)
 	ENDIF()
-	SET(_flags_src "${ROOT}/flags-${_mode}-src")
+	SET(_flags_src "${ROOT}/flags-src")
 	FILE(MAKE_DIRECTORY "${_flags_src}")
 	STRING(CONCAT _flags_lists
-		"cmake_minimum_required(VERSION 4.0)\n"
+		"cmake_minimum_required(VERSION ${CMAKE_MIN})\n"
 		"project(GenevaFlagsProbe CXX)\n"
-		"list(APPEND CMAKE_MODULE_PATH \"${GIP_DATADIR}/CMakeModules\")\n"
-		"${_fg_hints}"
-		"find_package(Geneva ${_mode} REQUIRED)\n"
+		"find_package(Geneva CONFIG REQUIRED)\n"
 		"foreach(_f MPI GPU)\n"
 		"  if(GENEVA_\${_f})\n"
 		"    set(_have TRUE)\n"
@@ -493,29 +411,29 @@ FUNCTION(gip_lane_flags _mode)
 		"if(GENEVA_MPI)\n  set(_mpi TRUE)\nelse()\n  set(_mpi FALSE)\nendif()\n"
 		"if(GENEVA_GPU)\n  set(_gpu TRUE)\nelse()\n  set(_gpu FALSE)\nendif()\n"
 		"if(NOT _mpi STREQUAL \"${_want_mpi}\" OR NOT _gpu STREQUAL \"${_want_gpu}\")\n"
-		"  message(FATAL_ERROR \"${_mode}: GENEVA_MPI=\${_mpi} GENEVA_GPU=\${_gpu}, the build has "
+		"  message(FATAL_ERROR \"GENEVA_MPI=\${_mpi} GENEVA_GPU=\${_gpu}, the build has "
 		"MPI=${_want_mpi} GPU=${_want_gpu}\")\n"
 		"endif()\n"
 		"get_target_property(_hap_defines Geneva::hap INTERFACE_COMPILE_DEFINITIONS)\n"
 		"if(NOT _hap_defines)\n  set(_hap_defines \"\")\nendif()\n"
 		"if(NOT \"\${_hap_defines}\" STREQUAL \"${HAP_DEFINE}\")\n"
-		"  message(SEND_ERROR \"${_mode}: Geneva::hap has the compile definitions "
+		"  message(SEND_ERROR \"Geneva::hap has the compile definitions "
 		"'\${_hap_defines}', the libraries were compiled with '${HAP_DEFINE}'\")\n"
 		"endif()\n"
 		"get_target_property(_courtier_links Geneva::courtier INTERFACE_LINK_LIBRARIES)\n"
 		"get_target_property(_geneva_links Geneva::geneva INTERFACE_LINK_LIBRARIES)\n"
 		"if(\"\${_courtier_links}\" MATCHES \"Geneva::hap\")\n"
-		"  message(SEND_ERROR \"${_mode}: Geneva::courtier links Geneva::hap "
+		"  message(SEND_ERROR \"Geneva::courtier links Geneva::hap "
 		"(\${_courtier_links}); courtier builds on common and weft, not on hap\")\n"
 		"endif()\n"
 		"if(NOT \"\${_geneva_links}\" MATCHES \"Geneva::hap\")\n"
-		"  message(SEND_ERROR \"${_mode}: Geneva::geneva does not link Geneva::hap "
+		"  message(SEND_ERROR \"Geneva::geneva does not link Geneva::hap "
 		"(\${_geneva_links})\")\n"
 		"endif()\n")
 	FILE(WRITE "${_flags_src}/CMakeLists.txt" "${_flags_lists}")
-	gip_run("say MPI and GPU through find_package(Geneva ${_mode})" "${ROOT}/flags-${_mode}.log"
-		"${CMAKE_COMMAND}" -S "${_flags_src}" -B "${ROOT}/flags-${_mode}" ${_args})
-	gip_no_warnings("find_package(Geneva ${_mode})" "${ROOT}/flags-${_mode}.log")
+	gip_run("say MPI and GPU through find_package(Geneva)" "${ROOT}/flags.log"
+		"${CMAKE_COMMAND}" -S "${_flags_src}" -B "${ROOT}/flags" ${_args})
+	gip_no_warnings("find_package(Geneva)" "${ROOT}/flags.log")
 ENDFUNCTION()
 
 IF(DEFINED LANE)
@@ -530,10 +448,8 @@ IF(DEFINED LANE)
 		gip_lane_handlinked()
 	ELSEIF(LANE STREQUAL "mpi-probe")
 		gip_lane_mpi_probe()
-	ELSEIF(LANE STREQUAL "findgeneva")
-		gip_lane_findgeneva()
-	ELSEIF(LANE MATCHES "^flags-(CONFIG|MODULE)$")
-		gip_lane_flags(${CMAKE_MATCH_1})
+	ELSEIF(LANE STREQUAL "flags")
+		gip_lane_flags()
 	ELSE()
 		MESSAGE(FATAL_ERROR "Unknown lane ${LANE}")
 	ENDIF()
@@ -574,7 +490,7 @@ IF(LAYOUT STREQUAL "absolute")
 	LIST(FILTER _args EXCLUDE REGEX "^-D(CMAKE_PREFIX_PATH|CMAKE_BUILD_TYPE)=")
 	gip_run("configure a build with absolute INSTALL_PREFIX_* locations" "${ROOT}/build-cmake.log"
 		"${CMAKE_COMMAND}" -S "${SOURCE_DIR}" -B "${ROOT}/build" ${_args}
-		"-DGEM_BUILD_TYPE=${BUILD_TYPE}" -DGEM_BUILD_TESTS=OFF -DGEM_BUILD_EXAMPLES=OFF
+		"-DCMAKE_BUILD_TYPE=${BUILD_TYPE}" -DGEM_BUILD_TESTS=OFF -DGEM_BUILD_EXAMPLES=OFF
 		-DGEM_BUILD_BENCHMARKS=OFF -DGEM_BUILD_WITH_MPI_CONSUMER=OFF -DGEM_SKIP_CUDA=ON
 		"-DCMAKE_INSTALL_PREFIX=${GIP_PREFIX}" "-DINSTALL_PREFIX_INCLUDES=${GIP_INCDIR}"
 		"-DINSTALL_PREFIX_LIBS=${GIP_LIBDIR}" "-DINSTALL_PREFIX_DOCS=${GIP_DOCDIR}"
@@ -584,7 +500,7 @@ IF(LAYOUT STREQUAL "absolute")
 	# What the lanes check is this build's, without MPI or the GPU consumer.
 	SET(WITH_MPI OFF)
 	SET(WITH_GPU FALSE)
-	SET(_lanes ldd quickstart programs handlinked findgeneva)
+	SET(_lanes ldd quickstart programs handlinked)
 ELSE()
 	# 1. Install.
 	EXECUTE_PROCESS(
@@ -600,26 +516,25 @@ ELSE()
 
 	# 2. Move.
 	FILE(RENAME "${ROOT}/installed" "${GIP_PREFIX}")
-	SET(_lanes ldd quickstart programs handlinked findgeneva flags-CONFIG flags-MODULE)
+	SET(_lanes ldd quickstart programs handlinked flags)
 	IF(WITH_MPI)
 		LIST(APPEND _lanes mpi-probe)
 	ENDIF()
 ENDIF()
 
-# Of the collection's CMake modules the installation carries FindGeneva.cmake only. The modules that
-# build the collection itself (CommonGemBuild.cmake and what it includes) are not installed: a
-# project outside the tree finds Geneva with find_package(Geneva), as the lanes below do.
+# The installation carries none of the collection's CMake modules outside the config package. The
+# modules that build the collection itself (CommonGemBuild.cmake and what it includes) are not
+# installed: a project outside the tree finds Geneva with find_package(Geneva), as the lanes below do.
 FILE(GLOB_RECURSE _build_modules "${GIP_DATADIR}/*CommonGemBuild.cmake")
-FILE(GLOB _modules RELATIVE "${GIP_DATADIR}/CMakeModules" "${GIP_DATADIR}/CMakeModules/*")
-IF(_build_modules OR NOT _modules STREQUAL "FindGeneva.cmake")
-	gip_fail("The installation carries CMake modules beyond FindGeneva.cmake: ${_build_modules} "
-		"CMakeModules/{${_modules}}")
+IF(_build_modules OR EXISTS "${GIP_DATADIR}/CMakeModules")
+	gip_fail("The installation carries CMake modules outside its config package: ${_build_modules} "
+		"${GIP_DATADIR}/CMakeModules")
 ENDIF()
 
-# The ldd check of step 2 and steps 3 to 6: the lanes, all at the same time.
+# The ldd check of step 2 and steps 3 to 5: the lanes, all at the same time.
 SET(_lane_args "")
 FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER CXX_LAUNCHER BUILD_TYPE BOOST_DIR CATCH2_DIR
-		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT)
+		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
 	STRING(APPEND _lane_args " '-D${_var}=${${_var}}'")
 ENDFOREACH()
 STRING(APPEND _lane_args " '-DGENERATOR=${_generator}' -P '${CMAKE_CURRENT_LIST_FILE}'")

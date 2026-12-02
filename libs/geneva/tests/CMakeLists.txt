@@ -31,7 +31,7 @@ ADD_SUBDIRECTORY ( UnitTests )
 ADD_SUBDIRECTORY ( CompileFail )
 ADD_SUBDIRECTORY ( LifetimeTests )
 ADD_SUBDIRECTORY ( ManualTests )
-IF ( GEM_BUILD_WITH_MPI_CONSUMER )
+IF ( GEM_MPI_CONSUMER_ENABLED )
 	ADD_SUBDIRECTORY ( MPITests )
 	ADD_SUBDIRECTORY ( OutOfTree )
 ENDIF ()
@@ -54,7 +54,7 @@ ENDIF ()
 # MPI link, so that a Geneva program still starts on a machine without MPI. GenevaStandardTests
 # stands for the programs. ldd lists the whole closure, so hap, dietrich, common and weft are
 # covered with geneva.
-IF ( GEM_BUILD_WITH_MPI_CONSUMER )
+IF ( GEM_MPI_CONSUMER_ENABLED )
 	ADD_TEST ( NAME GenevaNoMpiLink
 		COMMAND ${CMAKE_COMMAND}
 			"-DLIBS=$<TARGET_FILE:${COURTIER_LIBNAME}>;$<TARGET_FILE:${GENEVA_LIBNAME}>;$<TARGET_FILE:GenevaStandardTests>"

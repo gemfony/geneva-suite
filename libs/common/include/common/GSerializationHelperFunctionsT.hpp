@@ -41,6 +41,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Boost headers go here
@@ -96,22 +97,34 @@ inline constexpr char const *OBJECT_STRING_TAG = "object";
  * @param name The name of the value in the archive (its root name; the binary codec writes no names)
  * @param value The value to be written
  * @param mode The codec (GEM_BINARY or GEM_JSON)
- * @return The text of the archive
+ * @param prefix Text the archive's text is appended to (empty by default). A caller that puts a
+ *        head before the archive (a message frame) passes the head here; the binary codec then
+ *        writes into the same buffer, and the archive's text is never copied.
+ * @return @p prefix followed by the text of the archive
  * @throws gem_exception for a serialization mode that is not one of the two
  */
 template <typename value_type>
-std::string archiveToString(char const *name, value_type const &value, serializationMode mode) {
+std::string archiveToString(
+    char const *name,
+    value_type const &value,
+    serializationMode mode,
+    std::string prefix = {}
+) {
     switch(mode) {
         using enum serializationMode;
     case GEM_BINARY: {
-        Gem::Weft::GBinaryOArchive oa;
+        Gem::Weft::GBinaryOArchive oa{std::move(prefix)};
         oa &Gem::Weft::make_nvp(name, value);
-        return oa.str();
+        return oa.take(); // moved out: the buffer is the result, not copied
     }
     case GEM_JSON: {
         Gem::Weft::GJsonOArchive oa;
         oa &Gem::Weft::make_nvp(name, value);
-        return oa.str();
+        if(prefix.empty()) {
+            return oa.str();
+        }
+        prefix += oa.str();
+        return prefix;
     }
     }
     Detail::refuseSerializationMode(mode);

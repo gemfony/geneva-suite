@@ -67,7 +67,7 @@ dietrich/scripts/gem_plot_render.py        the bundled external renderer
 
 ## Building and testing
 
-`dietrich` builds as part of the normal Geneva build (`make` / `make dietrich`). Its
+`dietrich` builds as part of the normal Geneva build (`make` / `make gemfony-dietrich`). Its
 tests run under CTest with the `dietrich` label, and the manual test additionally
 runs optional validity gates that feed the generated artifacts to the real
 `root` / `gnuplot` / `python3 + matplotlib` / `numpy` tools when those are present

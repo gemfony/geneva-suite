@@ -49,11 +49,9 @@ project.
 
        cmake -DGENEVA_ROOT=<geneva-install-prefix> ..
 
-   The build prefers the installed CMake config package
-   (find_package(Geneva CONFIG)). If that is not present it falls back
-   to the FindGeneva.cmake module of the installation (in its CMakeModules
-   directory). If Boost is in a
-   non-standard location, also pass -DBOOST_ROOT=<boost-prefix>.
+   The build finds the installed CMake config package
+   (find_package(Geneva CONFIG)). If Boost is in a non-standard location,
+   also pass -DBOOST_ROOT=<boost-prefix>.
 
 3. GStarter runs from the build directory as it is: CMake gives it a run
    path to the libraries of the Geneva installation (and of Boost) it was

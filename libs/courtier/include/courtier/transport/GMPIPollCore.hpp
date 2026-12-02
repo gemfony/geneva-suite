@@ -204,9 +204,11 @@ public:
     /** @brief Starts the chain. Once, after the receivers have been added. From any thread. */
     void start();
 
-    /** @brief Starts the send of one message and hands it to the poll. From any thread, also while
-     *  shutdown() runs; the calls of one sender are sent in the order they are made. */
-    void startSend(int, int, std::string);
+    /** @brief Starts the send of one message and hands it to the poll, which keeps a share of the
+     *  message until the send is over: the bytes are not copied, and the caller may let go of its
+     *  share at once. From any thread, also while shutdown() runs; the calls of one sender are
+     *  sent in the order they are made. */
+    void startSend(int, int, std::shared_ptr<const std::string>);
 
     /** @brief A receiver tells that it has ended and will send nothing more. Once per receiver,
      *  after its last startSend(). From any thread. */
@@ -232,7 +234,7 @@ private:
     /** @brief A send that has been started and whose completion the poll has yet to see */
     struct GStartedSend {
         GMPIRequest request = GMPIRequest::NONE;
-        std::unique_ptr<std::string> bytes; ///< Must stay where they are until the send is over
+        std::shared_ptr<const std::string> bytes; ///< Kept alive until the send is over
     };
 
     /** @brief What the keep-alive knows of one rank; on the strand */
@@ -296,11 +298,11 @@ private:
 
     // Touched by the chain only (on its strand), and by drainSends() and shutdown() when no handler
     // runs:
-    Gem::Common::Concurrency::GBackoff pause_;          ///< The pauses of the chain
-    std::vector<GMPIRequest> requests_;                 ///< Sends under way
-    std::vector<std::unique_ptr<std::string>> buffers_; ///< Their bytes, same order
-    std::vector<bool> ended_ranks_;                     ///< Receivers that have ended, by rank
-    std::size_t live_receivers_ = 0;                    ///< Receivers that have not ended
+    Gem::Common::Concurrency::GBackoff pause_;                ///< The pauses of the chain
+    std::vector<GMPIRequest> requests_;                       ///< Sends under way
+    std::vector<std::shared_ptr<const std::string>> buffers_; ///< Their bytes, same order
+    std::vector<bool> ended_ranks_;  ///< Receivers that have ended, by rank
+    std::size_t live_receivers_ = 0; ///< Receivers that have not ended
     /// Set when the last receiver has ended
     std::optional<std::chrono::steady_clock::time_point> drain_deadline_;
     std::chrono::milliseconds keep_alive_; ///< The interval of the ticks (0: none)

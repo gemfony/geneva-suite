@@ -66,6 +66,29 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **`scripts/build.sh` reads `scripts/genevaConfig.gcfg` first, then your `.gcfg`**, which overrides
   what it sets: a run without a `.gcfg` builds what `genevaConfig.gcfg` says (its built-in settings,
   which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs.
+- **The build type is `CMAKE_BUILD_TYPE` alone** (`build.sh` passes `BUILDMODE` as it). The second
+  name `GEM_BUILD_TYPE` (1.11: `GENEVA_BUILD_TYPE`) is refused with a message naming the
+  replacement; a build directory configured with it is configured again
+  (`build.sh <gcfg> --clean`). The build type `Sanitize` is gone: it was a second way to a
+  ThreadSanitizer build, which `SANITIZER="thread"` (`GEM_SANITIZER=thread`) with `BUILDMODE="Debug"`
+  makes, the way the gate and verification scripts know.
+- **A direct `cmake` call has the defaults of `genevaConfig.gcfg`**: a Debug build with tests,
+  examples and benchmarks, the MPI consumer when MPI and its launcher are found, installed below
+  `/opt/geneva` (it was Release, without examples, benchmarks and MPI, below `/usr/local`). Every
+  switch is declared once, with its help text, and shows in `cmake -L` and IDEs. The MPI consumer
+  (`BUILDMPICONSUMER`, `GEM_BUILD_WITH_MPI_CONSUMER`) is `auto` (the default: built when MPI for C++
+  and, with tests, its launcher are found, else the configure says why not), `on` (required) or
+  `off`, like the GPU consumer; 0 and 1 are still read as off and on.
+- **The minimum versions of Boost, the compilers and CUDA are written once**, in
+  `CMakeModules/GemRequirements.cmake`; `common/GGlobalDefines.hpp` (with the Boost check of a program
+  that includes it) is generated from `GGlobalDefines.hpp.in` into the build tree and installed as
+  before.
+- **Four build targets and one option are gone**, each a second way to what remains: `clean-cmake`
+  (use `scripts/build.sh <gcfg> --clean`), `install_gemfony-build-all` (`make gemfony-build-all`,
+  then `cmake --install <build>`), the short targets `common`, `dietrich`, `hap`, `courtier` and
+  `geneva` (the library targets `gemfony-common` ... `gemfony-geneva`, or `core` for all), and the
+  option `GENEVA_UPDATE_CONFIGS` with its target `geneva_update_configs` (every program that owns a
+  configuration writes it anew into the build tree at each build).
 
 ## 2. Defining a problem (the individual model)
 
@@ -698,7 +721,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   bytes; a larger one fails (`beast` and `mpi` carry larger ones). No encryption and no login, as
   with `beast`: the broker belongs on a trusted network and needs `set_tcp_nodelay` (`INSTALL`).
   With 402 clients it reached 71 % of `beast`'s speed-up at evaluations of 10 ms and the same
-  from about 1 s on. Built when the Boost in use has Boost.MQTT5 (`BUILDMQTTCONSUMER`).
+  from about 1 s on. Built by default (`BUILDMQTTCONSUMER`, on or off); it needs Boost.MQTT5,
+  part of every Boost Geneva accepts.
 - **0 threads means the hardware threads assigned to the process.** `getNHardwareThreads()`
   counts the hardware threads the process may run on -- on Linux its affinity mask, so a job that
   a batch system or `taskset` gives 4 cores of a 64-core node gets 4 -- and every request for 0
@@ -737,7 +761,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   human-readable JSON codec (`GEM_JSON`, the checkpoint default) — that depends on nothing from
   Geneva and only on Boost.JSON. It is the deepest layer of the collection: `gemfony-common`
   links it, and it is now Geneva's **only** wire and checkpoint codec. Geneva no longer links
-  `libboost_serialization` (dropped from the build, the installed `FindGeneva` config, and the
+  `libboost_serialization` (dropped from the build, the installed package, and the
   Debian dependency list). The change is transparent to problem code (`evaluate()` and the genome
   API are unaffected); a hand-written `serialize()` uses `Gem::Common::archive_named` /
   `archive_named_base` and a polymorphic wire/checkpoint type is registered with
@@ -749,7 +773,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   code uses `std::filesystem` throughout, and the plugin loader (Boost.DLL) is compiled with
   `BOOST_DLL_USE_STD_FS`, so it too uses `std::filesystem` / `std::system_error`.
   `Boost::filesystem` was removed from the library link lines, the `GEM_BOOST_LIBS` component
-  list, the installed `FindGeneva` config, and the `libboost-filesystem-dev` Debian dependency. An
+  list, the installed package, and the `libboost-filesystem-dev` Debian dependency. An
   installed Geneva library now links only `libboost_json`, `libboost_program_options` and, for
   starting external programs, `libboost_process` (Boost headers are still needed at build time,
   e.g. Boost.Asio/Beast for the networked consumers and Boost.DLL for module loading).
@@ -761,9 +785,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   test code of courtier's own tests and are neither installed nor exported.
 - **A project outside the tree finds Geneva with `find_package(Geneva)` only.** The installation
   no longer carries the modules that build the collection itself (`CommonGemBuild.cmake`,
-  the modules it includes, and `IndependentBuild.cmake` with its `SETUP_BUILD_SYSTEM` macro);
-  its `CMakeModules/` directory holds `FindGeneva.cmake`, the fallback of
-  `find_package(Geneva MODULE)`, and nothing else.
+  the modules it includes, and `IndependentBuild.cmake` with its `SETUP_BUILD_SYSTEM` macro),
+  and no `FindGeneva.cmake`: `find_package(Geneva MODULE)` and the quickstart's fallback to it are
+  gone, as every 2.0 installation carries the config package (`find_package(Geneva CONFIG)`;
+  `GENEVA_ROOT` names the prefix as for any package).
 - **The Geneva library ships no concrete optimization individual.** The reusable sample
   problems live in `Gem::Geneva::Individuals` and are packaged next to the library (object
   libraries and loadable modules), not compiled into `gemfony-geneva`; there is no separate
@@ -918,8 +943,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The libraries below geneva and the collection's build say `gem`, not `geneva`.** Their names
   are collection-neutral: inside a name `geneva` became `gem`, `Geneva` became `Gem`, `GENEVA`
   became `GEM`; nothing else changed. What a user changes:
-  - the CMake options and compile switches passed with `-D`: `GEM_BUILD_TYPE`,
-    `GEM_BUILD_TESTS`, `GEM_BUILD_EXAMPLES`, `GEM_BUILD_BENCHMARKS`,
+  - the CMake options and compile switches passed with `-D`: `GEM_BUILD_TESTS`, `GEM_BUILD_EXAMPLES`, `GEM_BUILD_BENCHMARKS`,
     `GEM_BUILD_WITH_MPI_CONSUMER`, `GEM_BUILD_WITH_GPU_CONSUMER`, `GEM_USE_CUDA_RNG`,
     `GEM_SKIP_CUDA`, `GEM_FORCE_CUDA`, `GEM_MIN_CUDA_VERSION`, `GEM_SANITIZER`,
     `GEM_BUILD_WITH_COVERAGE` (each was `GENEVA_...`). The keys of `genevaConfig.gcfg` are
@@ -1654,6 +1678,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | member `default_population_size` of the settings of evolutionary algorithms, simulated annealing and the parameter scan | `population_size` (the keys `population/size` and the scan's `size` stay) |
   | the swarm's group `swarm_size` with `n_neighborhoods` and `n_neighborhood_members`; member `default_n_neighborhood_members` | the group `neighborhoods` with `count` and `members`; member `n_neighborhood_members` (spso2011 keeps its number `swarm_size`) |
 
+- **Cross-over happens in place.** `GGenome::crossOverInPlace(other)` (new) lets a genome take the tail
+  of each value channel of `other`; the algorithms fill a child slot from the best parent and cross it
+  there. `crossOverWith(other)` stays and returns a crossed copy, but is no longer virtual: a problem
+  that customized cross-over overrides `crossOverInPlace()`, which serves both.
+
 ## 8. Checkpointing
 
 - **The checkpoint directory is created lazily**, at the first actual checkpoint write;
@@ -1663,6 +1692,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   field, and `loadCheckpoint()` / `cp_mnemonic_fits()` read it from there. The file name
   stays a convention, so a renamed checkpoint loads; `saveCheckpoint()` is public, and a
   checkpoint is no longer the plain `toFile()` archive of the algorithm.
+- **A checkpoint names the Geneva that wrote it**: its version and commit follow the mnemonic.
+  They are not compared -- a checkpoint of another commit loads when its format fits --, but a
+  checkpoint that does not load is reported with both ("written by Geneva <version> (<commit>),
+  this is <version> (<commit>)") before the underlying error. Checkpoints written before do not
+  load.
 - **A final checkpoint is written when a run halts** (file name tagged `final`) whenever
   checkpointing is enabled (`cp_interval != 0`); with checkpointing disabled a run
   performs no checkpoint I/O at all.

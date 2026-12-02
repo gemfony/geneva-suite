@@ -254,8 +254,8 @@ struct ser_wire_omitted_ptr {
  * @brief Builds a localMembers_() descriptor for a server-side, wire-omitted optional owned pointer.
  *
  * Serialized via ser_wire_omitted_ptr (by value on disk, omitted on the wire), deep-copied on an in-memory
- * load via load_copy_ptr (copy-constructing the pointee), and excluded from comparison (cmp_skip)
- * -- such state is not part of the item's identity.
+ * load via load_copy_ptr (into the target's pointee where it has one, else into a fresh one), and excluded
+ * from comparison (cmp_skip) -- such state is not part of the item's identity.
  *
  * @tparam T The (deduced) smart-pointer member type
  * @param name The serialization NVP tag

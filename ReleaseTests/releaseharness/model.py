@@ -39,6 +39,7 @@ class BuildType(enum.Enum):
     RELEASE = "Release"
     REL_WITH_DEB_INFO = "RelWithDebInfo"
     MIN_SIZE_REL = "MinSizeRel"
+    # A cell of the matrix, not a CMake build type: Debug with ThreadSanitizer (SANITIZER=thread)
     SANITIZE = "Sanitize"
 
 
@@ -77,6 +78,16 @@ class BuildSpec:
     boost_root: str = "/opt/boost"
     install_dir: str = "/opt/geneva"
 
+    @property
+    def cmake_build_type(self) -> str:
+        """The CMake build type of the cell: the Sanitize cell is a Debug build."""
+        return "Debug" if self.build_type is BuildType.SANITIZE else self.build_type.value
+
+    @property
+    def sanitizer(self) -> str:
+        """The ``SANITIZER`` setting of the cell: ThreadSanitizer for the Sanitize cell."""
+        return "thread" if self.build_type is BuildType.SANITIZE else "none"
+
     def gcfg_text(self) -> str:
         """Render a ``.gcfg`` file body consumable by ``build.sh``."""
         return (
@@ -84,15 +95,16 @@ class BuildSpec:
             f'COMPILER="{self.compiler.value}"\n'
             f'BOOSTROOT="{self.boost_root}"\n'
             'MPIROOT=""\n'
-            f'BUILDMODE="{self.build_type.value}"\n'
+            f'BUILDMODE="{self.cmake_build_type}"\n'
             f'BUILDTESTCODE="{int(self.build_tests)}"\n'
             f'BUILDEXAMPLES="{int(self.build_examples)}"\n'
             f'BUILDBENCHMARKS="{int(self.build_benchmarks)}"\n'
             'VERBOSEMAKEFILE="0"\n'
             f'INSTALLDIR="{self.install_dir}"\n'
             'LINKEREXTRAFLAGS=""\n'
-            f'BUILDMPICONSUMER="{int(self.with_mpi)}"\n'
+            f'BUILDMPICONSUMER="{"on" if self.with_mpi else "off"}"\n'
             'WITHCOVERAGE="0"\n'
+            f'SANITIZER="{self.sanitizer}"\n'
             f'SKIPALLCUDA="{int(self.skip_all_cuda)}"\n'
             'CUDA_NVCC=""\n'
             'CUDA_ROOT=""\n'

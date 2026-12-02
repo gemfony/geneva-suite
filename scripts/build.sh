@@ -279,10 +279,10 @@ _check_bool() {
 	fi
 }
 
-# The two CUDA opt-ins (USECUDARNG, BUILDGPUCONSUMER) and BUILDMQTTCONSUMER are tri-state:
+# The two CUDA opt-ins (USECUDARNG, BUILDGPUCONSUMER) and the MPI consumer (BUILDMPICONSUMER) are tri-state:
 # auto|on|off.
 # Legacy 0|1 values are still accepted (and forwarded as-is; CMake maps them).
-_check_cuda_tristate() {
+_check_tristate() {
 	case "${2}" in
 		auto|on|off|0|1) ;;
 		*) echo -e "\nError: Variable ${1} must be auto|on|off (or legacy 0|1). Got '${2}'\nLeaving...\n"; exit 1 ;;
@@ -322,7 +322,7 @@ else
 fi
 
 case "${BUILDMODE}" in
-	Release|Debug|RelWithDebInfo|MinSizeRel|Sanitize) ;;
+	Release|Debug|RelWithDebInfo|MinSizeRel) ;;
 	*) echo -e "\nError: Invalid build mode '${BUILDMODE}'. Leaving...\n"; exit 1 ;;
 esac
 
@@ -330,10 +330,10 @@ _check_bool BUILDTESTCODE    "${BUILDTESTCODE}"
 _check_bool BUILDEXAMPLES    "${BUILDEXAMPLES}"
 _check_bool BUILDBENCHMARKS  "${BUILDBENCHMARKS}"
 _check_bool VERBOSEMAKEFILE  "${VERBOSEMAKEFILE}"
-_check_bool BUILDMPICONSUMER "${BUILDMPICONSUMER}"
-_check_cuda_tristate USECUDARNG       "${USECUDARNG}"
-_check_cuda_tristate BUILDGPUCONSUMER "${BUILDGPUCONSUMER}"
-_check_cuda_tristate BUILDMQTTCONSUMER "${BUILDMQTTCONSUMER}"
+_check_tristate BUILDMPICONSUMER "${BUILDMPICONSUMER}"
+_check_tristate USECUDARNG       "${USECUDARNG}"
+_check_tristate BUILDGPUCONSUMER "${BUILDGPUCONSUMER}"
+_check_bool BUILDMQTTCONSUMER "${BUILDMQTTCONSUMER}"
 _check_bool SKIPALLCUDA      "${SKIPALLCUDA}"
 _check_bool FORCECUDA        "${FORCECUDA}"
 _check_bool GIMAGE_USE_FLOAT "${GIMAGE_USE_FLOAT}"
@@ -356,7 +356,7 @@ if [ "${SANITIZER}" != "none" ]; then
 	echo -e "\nSanitizer '${SANITIZER}' enabled — forcing CUDA, the MPI consumer and the GPU consumer OFF for this build."
 	SKIPALLCUDA="1"
 	USECUDARNG="off"
-	BUILDMPICONSUMER="0"
+	BUILDMPICONSUMER="off"
 	BUILDGPUCONSUMER="off"
 	CUDA_NVCC=""
 	CUDA_ROOT=""
@@ -419,16 +419,23 @@ $(printf '        %-34s { "type": %-11s "value": "%s" }' "\"${1}\":" "\"${2}\","
 
 # _print_preset <name> <display name> <description> <binary dir>
 _print_preset() {
+	# The minimum CMake version is that of the top-level CMakeLists.txt
+	_CMAKE_MIN=$(sed -n 's/^CMAKE_MINIMUM_REQUIRED(VERSION \([0-9]*\)\.\([0-9]*\).*/"major": \1, "minor": \2/p' \
+		"${PROJECTROOT}/CMakeLists.txt")
+	if [ -z "${_CMAKE_MIN}" ]; then
+		echo -e "\nError: no CMAKE_MINIMUM_REQUIRED(VERSION <major>.<minor>) in ${PROJECTROOT}/CMakeLists.txt\n" >&2
+		exit 1
+	fi
 	_PRESET_VARS=""
 	_preset_add "CMAKE_INSTALL_PREFIX"         "PATH"   "${INSTALLDIR}"
 	_preset_add "CMAKE_VERBOSE_MAKEFILE"       "BOOL"   "${VERBOSEMAKEFILE}"
-	_preset_add "GEM_BUILD_TYPE"               "STRING" "${BUILDMODE}"
+	_preset_add "CMAKE_BUILD_TYPE"             "STRING" "${BUILDMODE}"
 	_preset_add "GEM_BUILD_TESTS"              "BOOL"   "${BUILDTESTCODE}"
 	_preset_add "GEM_BUILD_EXAMPLES"           "BOOL"   "${BUILDEXAMPLES}"
 	_preset_add "GEM_BUILD_BENCHMARKS"         "BOOL"   "${BUILDBENCHMARKS}"
-	_preset_add "GEM_BUILD_WITH_MPI_CONSUMER"  "BOOL"   "${BUILDMPICONSUMER}"
+	_preset_add "GEM_BUILD_WITH_MPI_CONSUMER"  "STRING" "${BUILDMPICONSUMER}"
 	_preset_add "GEM_BUILD_WITH_GPU_CONSUMER"  "STRING" "${BUILDGPUCONSUMER}"
-	_preset_add "GEM_BUILD_WITH_MQTT_CONSUMER" "STRING" "${BUILDMQTTCONSUMER}"
+	_preset_add "GEM_BUILD_WITH_MQTT_CONSUMER" "BOOL"   "${BUILDMQTTCONSUMER}"
 	_preset_add "GEM_USE_CUDA_RNG"             "STRING" "${USECUDARNG}"
 	if [ -n "${BOOSTROOT}" ]; then
 		_preset_add "BOOST_ROOT"       "PATH" "${BOOSTROOT}"
@@ -453,7 +460,7 @@ _print_preset() {
 	cat <<ENDOFPRESET
 {
   "version": 3,
-  "cmakeMinimumRequired": { "major": 3, "minor": 27, "patch": 0 },
+  "cmakeMinimumRequired": { ${_CMAKE_MIN}, "patch": 0 },
   "configurePresets": [
     {
       "name": "${1}",
@@ -509,7 +516,7 @@ cmake_args=()
 [ -n "${BOOSTROOT}" ] && cmake_args+=("-DBOOST_ROOT=${BOOSTROOT}")
 [ -n "${BOOSTLIBS}" ] && cmake_args+=("-DBOOST_LIBRARYDIR=${BOOSTLIBS}" "-DBOOST_INCLUDEDIR=${BOOSTINCL}")
 cmake_args+=(
-	"-DGEM_BUILD_TYPE=${BUILDMODE}"
+	"-DCMAKE_BUILD_TYPE=${BUILDMODE}"
 	"-DGEM_BUILD_TESTS=${BUILDTESTCODE}"
 	"-DGEM_BUILD_EXAMPLES=${BUILDEXAMPLES}"
 	"-DGEM_BUILD_BENCHMARKS=${BUILDBENCHMARKS}"

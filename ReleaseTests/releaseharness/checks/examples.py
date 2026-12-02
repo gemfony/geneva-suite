@@ -19,7 +19,7 @@ from ..runner import GUEST_BUILD, JobContext
 # libs/geneva/quickstart/README). The in-tree "run an example to completion"
 # smoke therefore uses simple-optimizer, the canonical minimal in-tree
 # optimizer (the quickstart's out-of-tree role belongs to the
-# outoftree/findgeneva check).
+# outoftree/quickstart check).
 _SIMPLE_DIR = "libs/geneva/examples/01-getting-started/simple-optimizer"
 _SIMPLE = "./GSimpleOptimizer"
 _GCUDA_DIR = "libs/geneva/examples/05-gpu/cuda-worker"

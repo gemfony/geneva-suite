@@ -46,7 +46,7 @@ SET(DEPENDENCIES
 		GAlgorithmChaining
 		GLoadableParaboloid)
 
-IF(GEM_BUILD_WITH_MPI_CONSUMER)
+IF(GEM_MPI_CONSUMER_ENABLED)
 	SET(DEPENDENCIES
 			${DEPENDENCIES}
 			GMPIConsumer
@@ -86,7 +86,7 @@ ADD_SUBDIRECTORY( 01-getting-started )
 ADD_SUBDIRECTORY( 02-problems )
 ADD_SUBDIRECTORY( 03-controlling-runs )
 
-IF(GEM_BUILD_WITH_MPI_CONSUMER)
+IF(GEM_MPI_CONSUMER_ENABLED)
 	ADD_SUBDIRECTORY( 04-mpi )
 ENDIF()
 
@@ -97,62 +97,6 @@ IF(GEM_GPU_CONSUMER_ENABLED)
 ENDIF()
 
 ADD_SUBDIRECTORY( 06-modules )
-
-# ---------------------------------------------------------------------------------------------------
-# Optional: refresh every shipped example config in place via the GOptimizer --update_configs
-# switch.
-#
-# `make geneva_update_configs` runs each eligible example binary with --update_configs, which rewrites
-# the configs in that binary's BUILD directory in canonical form (drop keys no registered parameter
-# consumes, keep existing values, add newly-registered keys with their defaults). It touches ONLY the
-# build tree; copying the refreshed configs back into the source tree is a deliberate, separate step
-# (Development Invariant 17 -- a build never writes into the checkout).
-#
-# Only standard GOptimizer examples that (a) construct GOptimizer and reach optimize() and (b) build
-# their individual without an external tool/service or a device are eligible. Deliberately NOT
-# included, each for a STRUCTURAL reason (verified, not a convenience drop):
-#   parameter-usage                  -- a parameter-object demo; it never constructs GOptimizer, so
-#                                       the switch never engages (its lone config is unaffected either way);
-#   direct-{ea,sa,swarm}             -- drive an optimization algorithm directly, without GOptimizer;
-#   external-evaluator               -- building its individual EXECUTES an external evaluator program;
-#   cuda-worker / function-gpu       -- need a CUDA device;
-#   mpi-consumer                     -- needs mpirun;
-#   mpi-subclients                   -- refreshes its configs without mpirun (its MPI cascade makes no
-#                                       MPI call under --update_configs), but is not listed here yet;
-#   loadable-individual              -- a module only, run by geneva-optimize (needs --individual).
-# Those are refreshed by hand (or via their own run) when needed.
-OPTION(GENEVA_UPDATE_CONFIGS
-	"Add a 'geneva_update_configs' target that refreshes eligible example configs in place (build tree only) via GOptimizer --update_configs"
-	OFF)
-
-IF(GENEVA_UPDATE_CONFIGS)
-	SET(GENEVA_UPDATE_CONFIG_TARGETS
-			GQuickStart                    # quickstart
-			GSimpleOptimizer               # simple-optimizer
-			GParaboloid2D                  # paraboloid-2d
-			GMultiCriterionParabola        # multi-criterion
-			GFunctionMinimizer             # function-minimizer
-			GPostProcessing                # post-processing
-			GNeuralNetwork                 # neural-network
-			GMetaOptimizer                 # meta-optimizer
-			GPluggableOptimizationMonitors # monitors
-			GDependentConstraints          # dependent-constraints
-			GAlgorithmChaining)            # algorithm-chaining
-	ADD_CUSTOM_TARGET(geneva_update_configs
-			COMMENT "Refreshing eligible example configs in place via --update_configs (build tree only)")
-	FOREACH(_gpb_target IN LISTS GENEVA_UPDATE_CONFIG_TARGETS)
-		IF(TARGET ${_gpb_target})
-			# Run the built binary in its own build directory (where its config/ was copied), so it
-			# rewrites ./config/*.json there.
-			ADD_CUSTOM_COMMAND(TARGET geneva_update_configs POST_BUILD
-					COMMAND ${_gpb_target} --update_configs
-					WORKING_DIRECTORY $<TARGET_FILE_DIR:${_gpb_target}>
-					COMMENT "  ${_gpb_target} --update_configs"
-					VERBATIM)
-			ADD_DEPENDENCIES(geneva_update_configs ${_gpb_target})
-		ENDIF()
-	ENDFOREACH()
-ENDIF()
 
 # ---------------------------------------------------------------------------------------------------
 # config-reference: (re)generate the single, version-controlled configuration REFERENCE tree in

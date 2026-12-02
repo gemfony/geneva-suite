@@ -249,20 +249,23 @@ std::size_t GMPICalls::testSome(std::span<GMPIRequest> requests) {
  * Gives up a send that has not completed: MPI_Cancel, then MPI_Request_free. The send goes to a
  * rank that does not receive; whether the cancel succeeds is MPI's business, and a request that is
  * freed while active may still be read by MPI. So the bytes are kept for the rest of the process:
- * they are released from their owner on purpose and never freed. This happens only for a rank that
+ * this share of them is released from its owner on purpose and never freed (the sender may hold
+ * other shares; the bytes stay because this one never goes). This happens only for a rank that
  * hangs or left without reading, at the end of the transport's work.
  *
  * @param handle The send
- * @param bytes Its bytes
+ * @param bytes A share of its bytes
  */
-void GMPICalls::giveUp(GMPIRequest handle, std::unique_ptr<std::string> bytes) {
+void GMPICalls::giveUp(GMPIRequest handle, std::shared_ptr<const std::string> bytes) {
     MPI_Request request = toRequest(handle);
     if(request != MPI_REQUEST_NULL) {
         MPI_Cancel(&request);
         MPI_Request_free(&request);
     }
     // NOLINTNEXTLINE(bugprone-unused-return-value) -- kept on purpose, see above
-    static_cast<void>(bytes.release());
+    static_cast<void>(
+        std::make_unique<std::shared_ptr<const std::string>>(std::move(bytes)).release()
+    );
 }
 
 /******************************************************************************/

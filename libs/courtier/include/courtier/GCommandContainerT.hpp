@@ -370,11 +370,15 @@ public:
     [[nodiscard]] std::string headToString(Gem::Common::serializationMode mode) const {
         return Gem::Common::archiveToString("head", head_, mode);
     }
-    /** @brief Archives the payload @param mode The serialization format @return The bytes */
-    [[nodiscard]] std::string payloadToString(Gem::Common::serializationMode mode) const {
+    /** @brief Archives the payload @param mode The serialization format
+     *  @param prefix The bytes the payload follows (empty by default; container_to_string() passes
+     *  the frame's head, so the message is built in one buffer)
+     *  @return @p prefix followed by the archived payload */
+    [[nodiscard]] std::string
+    payloadToString(Gem::Common::serializationMode mode, std::string prefix = {}) const {
         // The blob send-once interning lives inside the work item's own save() (an ambient
         // GWireSerializationScope, if any, is honoured there).
-        return Gem::Common::archiveToString("payload", payload_, mode);
+        return Gem::Common::archiveToString("payload", payload_, mode, std::move(prefix));
     }
     /** @brief Reads the head; the payload is left as it is
      *  @param bytes The archived head @param mode The serialization format */
@@ -627,13 +631,12 @@ std::string container_to_string(
 ) {
     try {
         const std::string head = container.headToString(ser_mode);
-        const std::string payload = container.payloadToString(ser_mode);
-        std::string message;
-        message.reserve(4 + head.size() + payload.size());
-        Gem::Weft::appendLittleEndian(message, Gem::Common::narrow<std::uint32_t>(head.size()));
-        message += head;
-        message += payload;
-        return message;
+        std::string frame_head;
+        frame_head.reserve(4 + head.size());
+        Gem::Weft::appendLittleEndian(frame_head, Gem::Common::narrow<std::uint32_t>(head.size()));
+        frame_head += head;
+        // The payload is written behind the head into the same buffer: it is never copied
+        return container.payloadToString(ser_mode, std::move(frame_head));
     }
     catch(...) {
         throw Gem::Common::gem_exception(

@@ -61,11 +61,11 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/tests/geneva/
 # measurement, which reads it.
 ADD_TEST(NAME ${EXECUTABLENAME}Reference COMMAND ${EXECUTABLENAME} --reference)
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}Reference PROPERTIES
-		LABELS "benchmark" TIMEOUT 3600 FIXTURES_SETUP ${EXECUTABLENAME}ReferenceLine)
+		LABELS "geneva;benchmark" TIMEOUT 3600 FIXTURES_SETUP ${EXECUTABLENAME}ReferenceLine)
 GEM_TEST_SIZE(${EXECUTABLENAME}Reference XL)
 ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES
-		LABELS "benchmark" TIMEOUT 3600 FIXTURES_REQUIRED ${EXECUTABLENAME}ReferenceLine)
+		LABELS "geneva;benchmark" TIMEOUT 3600 FIXTURES_REQUIRED ${EXECUTABLENAME}ReferenceLine)
 GEM_TEST_SIZE(${EXECUTABLENAME} XL)
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )
@@ -90,14 +90,14 @@ IF (Python3_Interpreter_FOUND)
 	ADD_TEST(NAME GSpeedupFigureMeans
 		COMMAND ${SPEEDUP_TOOLS_CHECK} figure $<TARGET_FILE:GSpeedupFigure>
 			${CMAKE_CURRENT_BINARY_DIR}/check-figure)
-	SET_TESTS_PROPERTIES(GSpeedupFigureMeans PROPERTIES LABELS "benchmark" TIMEOUT 60)
+	SET_TESTS_PROPERTIES(GSpeedupFigureMeans PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60)
 	GEM_TEST_SIZE(GSpeedupFigureMeans S)
 
 	ADD_TEST(NAME ${EXECUTABLENAME}RunWithClients
 		COMMAND ${SPEEDUP_TOOLS_CHECK} run $<TARGET_FILE:${EXECUTABLENAME}>
 			${CMAKE_CURRENT_BINARY_DIR}/check-run-beast beast)
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}RunWithClients PROPERTIES
-		LABELS "benchmark" TIMEOUT 300 PROCESSORS 3
+		LABELS "geneva;benchmark" TIMEOUT 300 PROCESSORS 3
 		FIXTURES_SETUP ${EXECUTABLENAME}SharedReference)
 	GEM_TEST_SIZE(${EXECUTABLENAME}RunWithClients M)
 
@@ -107,7 +107,7 @@ IF (Python3_Interpreter_FOUND)
 		COMMAND ${SPEEDUP_TOOLS_CHECK} gate $<TARGET_FILE:${EXECUTABLENAME}>
 			${CMAKE_CURRENT_BINARY_DIR}/check-gate ${CMAKE_CURRENT_BINARY_DIR}/check-run-beast)
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}ClientGate PROPERTIES
-		LABELS "benchmark" TIMEOUT 300 PROCESSORS 3
+		LABELS "geneva;benchmark" TIMEOUT 300 PROCESSORS 3
 		FIXTURES_REQUIRED ${EXECUTABLENAME}SharedReference)
 	GEM_TEST_SIZE(${EXECUTABLENAME}ClientGate L)
 
@@ -124,7 +124,7 @@ IF (Python3_Interpreter_FOUND)
 	IF (EXISTS /proc/sys/kernel/ns_last_pid)
 		ADD_TEST(NAME SpeedupToolsPidPlacementUnderLoad COMMAND ${SPEEDUP_TOOLS_CHECK} placement 2)
 		SET_TESTS_PROPERTIES(SpeedupToolsPidPlacementUnderLoad PROPERTIES
-			LABELS "benchmark" TIMEOUT 240 PROCESSORS 18 SKIP_RETURN_CODE 77)
+			LABELS "geneva;benchmark" TIMEOUT 240 PROCESSORS 18 SKIP_RETURN_CODE 77)
 		GEM_TEST_SIZE(SpeedupToolsPidPlacementUnderLoad L)
 
 		ADD_TEST(NAME SpeedupToolsPidPlacementSmallPidMax
@@ -135,7 +135,7 @@ IF (Python3_Interpreter_FOUND)
 				${SPEEDUP_TOOLS_CHECK} samejobid ${CMAKE_CURRENT_BINARY_DIR}/no-program
 				${CMAKE_CURRENT_BINARY_DIR}/check-small-pid-max)
 		FOREACH (_entry SpeedupToolsPidPlacementSmallPidMax SpeedupToolsSameJobIdSmallPidMax)
-			SET_TESTS_PROPERTIES(${_entry} PROPERTIES LABELS "benchmark" TIMEOUT 60
+			SET_TESTS_PROPERTIES(${_entry} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60
 				PASS_REGULAR_EXPRESSION "SKIPPED: pid_max is 32768")
 			GEM_TEST_SIZE(${_entry} S)
 		ENDFOREACH ()
@@ -145,7 +145,7 @@ IF (Python3_Interpreter_FOUND)
 			COMMAND ${CMAKE_COMMAND} -E env SPEEDUP_TOOLS_PID_MAX=32768
 				${SPEEDUP_TOOLS_CHECK} placement-killed)
 		FOREACH (_entry SpeedupToolsPlacementKilled SpeedupToolsPlacementKilledSmallPidMax)
-			SET_TESTS_PROPERTIES(${_entry} PROPERTIES LABELS "benchmark" TIMEOUT 60 PROCESSORS 18
+			SET_TESTS_PROPERTIES(${_entry} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60 PROCESSORS 18
 				PASS_REGULAR_EXPRESSION "the placement check, killed, left no process behind")
 			GEM_TEST_SIZE(${_entry} S)
 		ENDFOREACH ()
@@ -157,21 +157,21 @@ IF (Python3_Interpreter_FOUND)
 		COMMAND ${CMAKE_COMMAND} -E env --unset=MPIRUN ${SPEEDUP_TOOLS_CHECK} groups
 			${CMAKE_CURRENT_BINARY_DIR}/no-program
 			${CMAKE_CURRENT_BINARY_DIR}/check-launcher-required)
-	SET_TESTS_PROPERTIES(SpeedupToolsLauncherRequired PROPERTIES LABELS "benchmark" TIMEOUT 60
+	SET_TESTS_PROPERTIES(SpeedupToolsLauncherRequired PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60
 		PASS_REGULAR_EXPRESSION "FAILED: MPIRUN is not set")
 	GEM_TEST_SIZE(SpeedupToolsLauncherRequired S)
 
 	# A job that runs into its limit is ended, and the failure carries its output and what still
 	# ran: a rare hang leaves its evidence
 	ADD_TEST(NAME SpeedupToolsBoundedOutput COMMAND ${SPEEDUP_TOOLS_CHECK} bounded)
-	SET_TESTS_PROPERTIES(SpeedupToolsBoundedOutput PROPERTIES LABELS "benchmark" TIMEOUT 60)
+	SET_TESTS_PROPERTIES(SpeedupToolsBoundedOutput PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60)
 	GEM_TEST_SIZE(SpeedupToolsBoundedOutput S)
 
 	ADD_TEST(NAME ${EXECUTABLENAME}ShortReferenceRefused
 		COMMAND ${SPEEDUP_TOOLS_CHECK} refusal $<TARGET_FILE:${EXECUTABLENAME}>
 			${CMAKE_CURRENT_BINARY_DIR}/check-refusal)
 	SET_TESTS_PROPERTIES(${EXECUTABLENAME}ShortReferenceRefused PROPERTIES
-		LABELS "benchmark" TIMEOUT 300 PROCESSORS 3)
+		LABELS "geneva;benchmark" TIMEOUT 300 PROCESSORS 3)
 	GEM_TEST_SIZE(${EXECUTABLENAME}ShortReferenceRefused M)
 
 	# The same run with the MQTT consumer, against the broker of courtier's tests (its fixture,
@@ -183,14 +183,14 @@ IF (Python3_Interpreter_FOUND)
 				${CMAKE_CURRENT_BINARY_DIR}/check-run-mqtt mqtt
 				${CMAKE_CURRENT_BINARY_DIR}/check-run-beast)
 		SET_TESTS_PROPERTIES(${EXECUTABLENAME}RunWithMQTTClients PROPERTIES
-			LABELS "benchmark" TIMEOUT 300 PROCESSORS 3
+			LABELS "geneva;benchmark" TIMEOUT 300 PROCESSORS 3
 			FIXTURES_REQUIRED "${EXECUTABLENAME}SharedReference;courtier_mqtt_broker")
 		GEM_TEST_SIZE(${EXECUTABLENAME}RunWithMQTTClients M)
 	ELSE ()
 		MESSAGE(STATUS "${EXECUTABLENAME}RunWithMQTTClients not registered: no MQTT consumer or test broker")
 	ENDIF ()
 
-	IF (GEM_BUILD_WITH_MPI_CONSUMER AND MPIEXEC_EXECUTABLE)
+	IF (GEM_MPI_CONSUMER_ENABLED)
 		GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME}RunWithMPIClients TIMEOUT 300
 			COMMAND ${CMAKE_COMMAND} -E env
 				"MPIRUN=${MPIEXEC_EXECUTABLE} ${MPIEXEC_PREFLAGS} ${MPIEXEC_NUMPROC_FLAG}"
@@ -198,7 +198,7 @@ IF (Python3_Interpreter_FOUND)
 				${CMAKE_CURRENT_BINARY_DIR}/check-run-mpi mpi
 				${CMAKE_CURRENT_BINARY_DIR}/check-run-beast)
 		SET_TESTS_PROPERTIES(${EXECUTABLENAME}RunWithMPIClients PROPERTIES
-			LABELS "benchmark" PROCESSORS 3
+			LABELS "geneva;benchmark" PROCESSORS 3
 			FIXTURES_REQUIRED ${EXECUTABLENAME}SharedReference)
 		GEM_TEST_SIZE(${EXECUTABLENAME}RunWithMPIClients M)
 	ELSE ()

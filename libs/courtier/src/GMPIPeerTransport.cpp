@@ -145,7 +145,7 @@ void GMPIPeer::send(GMessage message) {
         return;
     }
     if(const auto core = core_.lock()) {
-        core->startSend(rank_, TAG_PEER_MESSAGE, std::string(*message));
+        core->startSend(rank_, TAG_PEER_MESSAGE, std::move(message)); // shared, not copied
     }
 }
 
@@ -452,7 +452,7 @@ void GMPIPeer::tellOther_(GPeerClose word) {
  */
 void GMPIPeer::sendControl_(int tag, std::string payload) {
     if(const auto core = core_.lock()) {
-        core->startSend(rank_, tag, std::move(payload));
+        core->startSend(rank_, tag, makeMessage(std::move(payload)));
     }
 }
 
@@ -575,7 +575,7 @@ void GMPIListener::start(boost::asio::any_io_executor executor, on_peer_type on_
 
     // The greeting goes out before anything a peer sends: a client's end opens on it.
     for(const auto &peer : peers) {
-        core->startSend(peer->rank(), TAG_PEER_OPEN, std::string{});
+        core->startSend(peer->rank(), TAG_PEER_OPEN, makeMessage({}));
     }
     core->start();
     this->handOver_(std::move(peers));

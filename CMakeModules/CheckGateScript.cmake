@@ -43,19 +43,20 @@
 #   VERIFY_SCRIPT   the path of scripts/verify.sh
 #   WORK_DIR        a directory in the build tree this driver may remove and create
 #   PART            gate or verify
+#   CMAKE_MIN       the minimum CMake version of the build (CMAKE_MINIMUM_REQUIRED_VERSION)
 #
 ################################################################################
 
-IF(NOT SCRIPT OR NOT VERIFY_SCRIPT OR NOT WORK_DIR)
-	MESSAGE(FATAL_ERROR "CheckGateScript.cmake needs -DSCRIPT=<gate.sh> -DVERIFY_SCRIPT=<verify.sh> "
-		"and -DWORK_DIR=<directory>")
+IF(NOT SCRIPT OR NOT VERIFY_SCRIPT OR NOT WORK_DIR OR NOT CMAKE_MIN)
+	MESSAGE(FATAL_ERROR "CheckGateScript.cmake needs -DSCRIPT=<gate.sh> -DVERIFY_SCRIPT=<verify.sh>, "
+		"-DWORK_DIR=<directory> and -DCMAKE_MIN=<version>")
 ENDIF()
 
 FILE(REMOVE_RECURSE "${WORK_DIR}")
 # The tree under test is the one gate.sh lives in, so it gets a copy of the script
 FILE(COPY "${SCRIPT}" "${VERIFY_SCRIPT}" DESTINATION "${WORK_DIR}/src/scripts")
-FILE(WRITE "${WORK_DIR}/src/CMakeLists.txt" [=[
-CMAKE_MINIMUM_REQUIRED(VERSION 3.27)
+FILE(WRITE "${WORK_DIR}/src/CMakeLists.txt" "CMAKE_MINIMUM_REQUIRED(VERSION ${CMAKE_MIN})\n")
+FILE(APPEND "${WORK_DIR}/src/CMakeLists.txt" [=[
 PROJECT(GateProbe LANGUAGES NONE)
 ENABLE_TESTING()
 IF(CASE STREQUAL "warning")

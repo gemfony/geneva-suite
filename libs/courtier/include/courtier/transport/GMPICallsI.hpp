@@ -120,8 +120,9 @@ public:
     virtual std::size_t testSome(std::span<GMPIRequest>) = 0;
 
     /** @brief Gives up a send that has not completed (MPI_Cancel, then MPI_Request_free) and takes
-     *  its bytes, which the binding keeps for as long as the transport may still read them */
-    virtual void giveUp(GMPIRequest, std::unique_ptr<std::string>) = 0;
+     *  a share of its bytes, which the binding keeps for as long as the transport may still read
+     *  them */
+    virtual void giveUp(GMPIRequest, std::shared_ptr<const std::string>) = 0;
 
     /** @brief Notes that a rank has fallen silent (the poll's keep-alive): MPI_Finalize would wait
      *  for it, so the binding has the job ended instead (GMPIEnvironment). Called by the poll's

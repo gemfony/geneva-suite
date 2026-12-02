@@ -19,7 +19,8 @@ containers/geneva/README.md explains how to build and use it.
 Geneva has also been built experimentally on macOS using the bundled Clang
 compiler, and much older versions were known to compile under Windows with the
 Microsoft Visual C++ compiler. Neither is covered by regular testing today, so
-your mileage may vary. Broader, regularly tested platform support is planned for
+your mileage may vary: a configure on macOS warns, one on any system other than
+Linux and macOS stops. Broader, regularly tested platform support is planned for
 the future.
 
 The authors would very much appreciate your feedback through the Geneva GitHub
@@ -87,9 +88,9 @@ Optional:
 
  - A CUDA toolkit, for the GPU consumer and/or the CUDA random-number backend.
  - An MPI implementation, for the MPI consumer.
- - An MQTT broker, for the MQTT consumer (built when the Boost in use has
-   Boost.MQTT5, which is part of every Boost Geneva accepts; BUILDMQTTCONSUMER in
-   genevaConfig.gcfg). Its tests start a mosquitto of their own (Debian/Ubuntu:
+ - An MQTT broker, for the MQTT consumer (built by default; it needs
+   Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts;
+   BUILDMQTTCONSUMER in genevaConfig.gcfg). Its tests start a mosquitto of their own (Debian/Ubuntu:
    the package mosquitto) and are registered when configure finds it.
  - A plotting viewer -- ROOT (http://root.cern), gnuplot, matplotlib or octave --
    to render the plot scripts that some examples emit. None of these is required to
@@ -108,8 +109,9 @@ The Boost package of Ubuntu 26.10 (libboost-dev) is version 1.90, older than the
 required 1.91, which is one more reason to compile Boost yourself.
 
 The optional components, as far as the distribution provides them -- an MPI
-implementation for the MPI consumer, and plot viewers for the scripts the
-examples emit:
+implementation for the MPI consumer (built when it and its launcher are found;
+BUILDMPICONSUMER="on" requires them, "off" leaves the consumer out), and plot
+viewers for the scripts the examples emit:
 
 sudo apt-get install --no-install-recommends libopenmpi-dev openmpi-bin
 sudo apt-get install --no-install-recommends gnuplot octave python3-matplotlib
@@ -240,18 +242,25 @@ Everything the script does reduces to a cmake invocation, which can be issued by
 hand. From the build directory, point cmake at the source tree:
 
 cd $HOME/build
-cmake $GENEVAHOME -DGEM_BUILD_TYPE="Release"
+cmake $GENEVAHOME -DCMAKE_BUILD_TYPE="Release"
 make -j$(nproc)
 sudo make install
+
+Without settings, a direct call builds what build.sh builds without a .gcfg:
+the defaults of scripts/genevaConfig.gcfg -- a Debug build with tests,
+examples and benchmarks, the MPI consumer when MPI and its launcher are found,
+installed below /opt/geneva (the test DirectConfigureAsDefaultConfig keeps the
+two equal). Every switch is declared with its help text, so "cmake -L" or an
+IDE lists them.
 
 To choose a custom installation directory (the default is /opt/geneva):
 
 cmake $GENEVAHOME -DCMAKE_INSTALL_PREFIX="/where/the/library/goes"
 
 The configuration variables map onto the .gcfg settings: INSTALLDIR becomes
-CMAKE_INSTALL_PREFIX, BUILDMODE becomes GEM_BUILD_TYPE (Release, Debug,
-RelWithDebInfo, MinSizeRel or Sanitize), BUILDTESTCODE becomes
-GEM_BUILD_TESTS, and so on; the compiler is selected with CMAKE_C_COMPILER /
+CMAKE_INSTALL_PREFIX, BUILDMODE becomes CMAKE_BUILD_TYPE (Release, Debug,
+RelWithDebInfo or MinSizeRel), SANITIZER becomes GEM_SANITIZER, BUILDTESTCODE
+becomes GEM_BUILD_TESTS, and so on; the compiler is selected with CMAKE_C_COMPILER /
 CMAKE_CXX_COMPILER. The simplest way to see the full command for a given
 configuration is to run "build.sh ./my.gcfg --dryrun".
 
@@ -301,8 +310,10 @@ ctest -j$(nproc) -L XL          once per larger piece of work, and not before
                                 a push -- it is a rot check, not a gate
 
 Tests also carry descriptive labels, which are informational only and never
-decide whether a test runs: the owning library (common, hap, weft, dietrich,
-courtier, geneva), "example" for the end-to-end runs of libs/*/examples/,
+decide whether a test runs: the owner -- the library a test belongs to (common,
+hap, weft, dietrich, courtier, geneva), or "conventions", "install" or
+"harness" for a test of the tree as a whole; every test carries one, and the
+test TestsCarryOwner checks it --, "example" for the end-to-end runs of libs/*/examples/,
 and "benchmark" for the runs of the programs whose whole purpose is a
 convergence- or throughput-scale measurement and for the checks of their tools.
 The longest of them (GOptimizationBenchmark, GParallelisationOverhead with its
@@ -328,10 +339,11 @@ that turns out to be wrong is an ordinary review fix: correct the letter, do not
 work around it. Sizes are re-measured when a test's cost genuinely changes.
 
 A handful of tests are registered only when what they need was actually found at
-configure time -- the two MPI examples need an MPI launcher, example external-evaluator needs a
-Python 3 interpreter, and the GPU examples and the GPU benchmark exist only in a
+configure time -- example external-evaluator needs a Python 3 interpreter, and the GPU examples and the GPU benchmark exist only in a
 build with the GPU consumer enabled. Configure says so for each one it leaves
-out, so a missing test always has a stated reason.
+out, so a missing test always has a stated reason. The MPI consumer's tests
+need the MPI launcher (openmpi-bin): built with tests and without a launcher,
+the configure stops and says so.
 
 
 Building during development

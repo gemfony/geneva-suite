@@ -239,6 +239,34 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+TEST_CASE(
+    "GGenomeBuilder: randomInit() never draws the excluded upper end of a range",
+    "[flat][builder]"
+) {
+    // Regression: std::uniform_real_distribution may return its upper end (lower + (upper - lower)
+    // * u rounds up), and randomInit() then refused the value as outside the half-open range
+    // ("External value 0.6 is outside the half-open range [0.3, 0.6)", once in a while in the
+    // Mona Lisa example's tests). A range one unit of the last place wide rounds up for about half
+    // of the draws, so 200 draws of each type find it with certainty.
+    const float f_lower = 1.F;
+    const float f_upper = std::nextafter(f_lower, 2.F);
+    const double d_lower = 1.;
+    const double d_upper = std::nextafter(d_lower, 2.);
+    GGenomeBuilder b;
+    b.addFloats(200, Genome::Bounds{f_lower, f_upper});
+    b.addDoubles(200, Genome::Bounds{d_lower, d_upper});
+    GBuilderFormsIndividual ind(b.build());
+
+    REQUIRE_NOTHROW(ind.randomInit(activityMode::ALLPARAMETERS));
+    for(const float x : ind.parameterValues<float>()) {
+        CHECK(x == f_lower);
+    }
+    for(const double x : ind.parameterValues<double>()) {
+        CHECK(x == d_lower);
+    }
+}
+
+/******************************************************************************/
 TEST_CASE("GGenomeBuilder: the calls of a handle may come in any order", "[flat][builder]") {
     const std::vector<double> starts{0.1, 0.2, 0.3};
 

@@ -89,7 +89,7 @@ public:
     /** @brief MPI_Testsome */
     std::size_t testSome(std::span<GMPIRequest>) override;
     /** @brief MPI_Cancel and MPI_Request_free; the bytes are kept */
-    void giveUp(GMPIRequest, std::unique_ptr<std::string>) override;
+    void giveUp(GMPIRequest, std::shared_ptr<const std::string>) override;
     /** @brief Tells the environment (GMPIEnvironment::noteLostRank()) */
     void noteLostRank(int) override;
 

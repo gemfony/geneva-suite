@@ -45,6 +45,7 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 #ADD_SUBDIRECTORY (config)
 
 ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
+SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "dietrich")
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 # Every test here -- this generator run plus each *Validity driver -- runs the SAME generator and
@@ -69,6 +70,7 @@ FUNCTION(GPD_VALIDITY_TEST _name _size _driver)
 			${ARGN}
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/${_driver}
 	)
+	SET_TESTS_PROPERTIES(${_name} PROPERTIES LABELS "dietrich")
 	GEM_TEST_SIZE(${_name} ${_size})
 ENDFUNCTION()
 

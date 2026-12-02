@@ -778,7 +778,7 @@ protected:
      */
     template <typename step_fn_type>
     void funnelProcessingStep_(std::string_view context, step_fn_type &&step) {
-        std::ostringstream error_description_stream;
+        std::string exception_description; // built only when the step throws
 
         try {
             std::forward<step_fn_type>(step)();
@@ -786,10 +786,12 @@ protected:
         catch(...) {
             // Let the audience know we had an error
             processing_status_ = processingStatus::EXCEPTION_CAUGHT;
+            std::ostringstream error_description_stream;
             error_description_stream << "In " << context << ":" << '\n'
                                      << "Processing has thrown an exception: "
                                      << Gem::Common::describeException(std::current_exception())
                                      << '\n';
+            exception_description = error_description_stream.str();
         }
 
         if(this->has_errors()) { // Either an exception was caught or the user flagged an error
@@ -805,7 +807,7 @@ protected:
             // Store the exceptions for later reference
             if(processingStatus::EXCEPTION_CAUGHT == processing_status_) {
                 // Error information added by the user might already be stored in this variable; hence +=
-                stored_error_descriptions_ += error_description_stream.str();
+                stored_error_descriptions_ += exception_description;
             }
 
             throw g_processing_exception( // A specific exception type flagging errors during processing

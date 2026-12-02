@@ -34,26 +34,14 @@
 
 ################################################################################
 
-CMAKE_MINIMUM_REQUIRED(VERSION 4.0 FATAL_ERROR)
-
 # Include guard
 IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	SET(COMMON_GEM_BUILD_INCLUDED TRUE)
 
 	################################################################################
-	# Set some default values for user-settings. Generally, these should be provided
-	# through a custom genevaConfig.gcfg, in conjunction with the build.sh script.
-
-	# The build type (GEM_BUILD_TYPE, else CMAKE_BUILD_TYPE, else Release) is decided by
-	# VALIDATE_BUILD_TYPE (IdentifySystemParameters.cmake)
-
-	IF( NOT DEFINED GEM_BUILD_TESTS )
-		SET( GEM_BUILD_TESTS TRUE )
-	ENDIF()
-
-	IF( NOT DEFINED CMAKE_VERBOSE_MAKEFILE )
-		SET( CMAKE_VERBOSE_MAKEFILE FALSE )
-	ENDIF()
+	# The switches of the build are declared, with their defaults, in the top-level CMakeLists.txt;
+	# the build type (CMAKE_BUILD_TYPE, else Debug) is decided by VALIDATE_BUILD_TYPE
+	# (IdentifySystemParameters.cmake)
 
 	###############################################################################
 	# Include host and compiler identification functions
@@ -66,22 +54,10 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 
 	VALIDATE_BUILD_TYPE()
 
-	################################################################################
-	# Identify the operating system
-
-	FIND_HOST_OS (
-			"GEM_OS_NAME"
-			"GEM_OS_VERSION"
-	)
-
 	###############################################################################
 	# Identify unsupported setups as early as possible
 
-	FLAG_UNSUPPORTED_SETUPS(
-			${GEM_OS_NAME}
-			${GEM_OS_VERSION}
-			${GEM_BUILD_TYPE}
-	)
+	FLAG_UNSUPPORTED_SETUPS()
 
 	################################################################################
 	# Set the C++ standard to be used
@@ -109,29 +85,9 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	SET(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
 	################################################################################
-	# Set the compiler and linker flags
+	# Set the compiler flags
 
-	SET_COMPILER_FLAGS (
-			${GEM_OS_NAME}
-			${GEM_OS_VERSION}
-			${GEM_BUILD_TYPE}
-	)
-
-	SET_LINKER_FLAGS (
-			${GEM_OS_NAME}
-			${GEM_OS_VERSION}
-			${GEM_BUILD_TYPE}
-	)
-
-	################################################################################
-	# Set other necessary build flags
-
-	GET_BUILD_FLAGS (
-			${GEM_OS_NAME}
-			${GEM_OS_VERSION}
-			${GEM_BUILD_TYPE}
-			"PLATFORM_NEEDS_LIBRARY_LINKING"
-	)
+	SET_COMPILER_FLAGS()
 
 	################################################################################
 	# Geneva only supports shared libraries
@@ -147,18 +103,7 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 
 	SET (Boost_USE_STATIC_LIBS OFF)
 
-	# The minimum Boost version required for building Geneva and Geneva applications. It is
-	# written only as GEM_MIN_BOOST_VERSION_NUMBER in GGlobalDefines.hpp (BOOST_VERSION
-	# encoding, e.g. 109100) and is read from there as "major.minor" (e.g. 1.91).
-	SET (_GEM_BOOST_HEADER "${PROJECT_SOURCE_DIR}/libs/common/include/common/GGlobalDefines.hpp")
-	FILE (STRINGS "${_GEM_BOOST_HEADER}" _GEM_BOOST_LINE
-		REGEX "^#define[ \t]+GEM_MIN_BOOST_VERSION_NUMBER[ \t]+[0-9]+00[ \t]*$")
-	IF (NOT _GEM_BOOST_LINE MATCHES "GEM_MIN_BOOST_VERSION_NUMBER[ \t]+([0-9]+)")
-		MESSAGE (FATAL_ERROR "Cannot read GEM_MIN_BOOST_VERSION_NUMBER (a BOOST_VERSION-encoded number with patch level 00, such as 109100) from ${_GEM_BOOST_HEADER}")
-	ENDIF ()
-	MATH (EXPR _GEM_BOOST_MAJOR "${CMAKE_MATCH_1} / 100000")
-	MATH (EXPR _GEM_BOOST_MINOR "${CMAKE_MATCH_1} / 100 % 1000")
-	SET (GEM_MIN_BOOST_VERSION ${_GEM_BOOST_MAJOR}.${_GEM_BOOST_MINOR})
+	# The minimum Boost version is GEM_MIN_BOOST_VERSION (GemRequirements.cmake)
 
 	# These are the libraries required for any Geneva build
 	SET (
@@ -191,40 +136,30 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 
 	INCLUDE_DIRECTORIES(${Boost_INCLUDE_DIRS})
 
-	# The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: auto|on|off, declared in the top-level
-	# CMakeLists.txt) needs Boost.MQTT5, which not every Boost has. Resolved here into
+	# The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: on|off, declared in the top-level
+	# CMakeLists.txt) needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts. Resolved here into
 	# GEM_MQTT_CONSUMER_ENABLED and the compile definition GEM_BUILD_WITH_MQTT_CONSUMER.
-	SET(GEM_MQTT_CONSUMER_ENABLED FALSE)
-	IF(NOT DEFINED GEM_BUILD_WITH_MQTT_CONSUMER)
-		SET(GEM_BUILD_WITH_MQTT_CONSUMER "auto")
+	IF(NOT GEM_BUILD_WITH_MQTT_CONSUMER MATCHES "^([Oo][Nn]|[Oo][Ff][Ff]|1|0|[Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$")
+		MESSAGE(FATAL_ERROR "GEM_BUILD_WITH_MQTT_CONSUMER (genevaConfig.gcfg: BUILDMQTTCONSUMER) is on or "
+			"off, not '${GEM_BUILD_WITH_MQTT_CONSUMER}'")
 	ENDIF()
-	STRING(TOLOWER "${GEM_BUILD_WITH_MQTT_CONSUMER}" _gem_mqtt)
-	IF(NOT _gem_mqtt MATCHES "^(off|0|false|no)$")
-		SET(_gem_mqtt_found FALSE)
-		FOREACH(_gem_dir IN LISTS Boost_INCLUDE_DIRS)
-			IF(EXISTS "${_gem_dir}/boost/mqtt5/mqtt_client.hpp")
-				SET(_gem_mqtt_found TRUE)
-			ENDIF()
-		ENDFOREACH()
-		IF(_gem_mqtt_found)
-			SET(GEM_MQTT_CONSUMER_ENABLED TRUE)
-			ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_MQTT_CONSUMER)
-			MESSAGE(STATUS "MQTT consumer (GEM_BUILD_WITH_MQTT_CONSUMER=${GEM_BUILD_WITH_MQTT_CONSUMER}): built (Boost.MQTT5 found)")
-		ELSEIF(_gem_mqtt MATCHES "^(on|1|true|yes)$")
-			MESSAGE(FATAL_ERROR "GEM_BUILD_WITH_MQTT_CONSUMER=on, but the Boost in use has no Boost.MQTT5 (boost/mqtt5/mqtt_client.hpp)")
-		ELSE()
-			MESSAGE(STATUS "MQTT consumer (GEM_BUILD_WITH_MQTT_CONSUMER=auto): not built, the Boost in use has no Boost.MQTT5")
+	SET(GEM_MQTT_CONSUMER_ENABLED ${GEM_BUILD_WITH_MQTT_CONSUMER})
+	IF(GEM_MQTT_CONSUMER_ENABLED)
+		FIND_PATH(GEM_BOOST_MQTT5_DIR boost/mqtt5/mqtt_client.hpp PATHS ${Boost_INCLUDE_DIRS} NO_DEFAULT_PATH)
+		IF(NOT GEM_BOOST_MQTT5_DIR)
+			MESSAGE(FATAL_ERROR "The MQTT consumer needs Boost.MQTT5 (boost/mqtt5/mqtt_client.hpp), part of "
+				"Boost since 1.88; the Boost in use (${Boost_INCLUDE_DIRS}) has none. Use a complete "
+				"Boost (INSTALL) or build without the MQTT consumer (BUILDMQTTCONSUMER=0)")
 		ENDIF()
+		ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_MQTT_CONSUMER)
+		MESSAGE(STATUS "MQTT consumer: built")
 	ELSE()
-		MESSAGE(STATUS "MQTT consumer (GEM_BUILD_WITH_MQTT_CONSUMER=off): not built")
+		MESSAGE(STATUS "MQTT consumer: not built (GEM_BUILD_WITH_MQTT_CONSUMER=off)")
 	ENDIF()
 
-	# Optionally Search for MPI
-	IF(GEM_BUILD_WITH_MPI_CONSUMER)
-		MESSAGE("Searching for MPI...\n")
-		FIND_PACKAGE(MPI REQUIRED)
-		MESSAGE("")
-	ENDIF()
+	# MPI for C++ (and, with tests, its launcher MPIEXEC_EXECUTABLE, on which every MPI test
+	# registration relies) was found where the top-level CMakeLists.txt resolves the MPI consumer
+	# into GEM_MPI_CONSUMER_ENABLED.
 
 	################################################################################
 	# The names of the Geneva libraries
@@ -270,18 +205,6 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	SET ( GENEVA_LIBRARIES ${GEM_LIBNAMES} )
 
 	################################################################################
-	# Add a custom target to run a "make clean" and remove temporaries,
-	# so the configuration process may start fresh.
-
-	IF (NOT TARGET "clean-cmake")
-		ADD_CUSTOM_TARGET(
-				"clean-cmake"
-				COMMAND ${CMAKE_BUILD_TOOL} clean 2>&1 > /dev/null
-				COMMAND ${CMAKE_COMMAND} -DOLD_CMAKE=${OLD_CMAKE} -P ${PROJECT_SOURCE_DIR}/CMakeModules/CleanCmakeTemporaries.cmake
-		)
-	ENDIF ()
-
-	################################################################################
 	# Set the installation locations. Programs for users (libs/geneva/apps) go to
 	# CMAKE_INSTALL_BINDIR, <prefix>/bin by default, in either layout below.
 
@@ -305,12 +228,6 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 		# or staged with DESTDIR -- is as usable as one at the configured prefix. (With absolute
 		# destinations the exported targets name the configured prefix, and only an installation
 		# at exactly that place can be built against.)
-		IF (INSTALL_PREFIX_ROOT)
-			# A root given explicitly (or the default of the top-level CMakeLists.txt when
-			# CMAKE_INSTALL_PREFIX is empty) is the prefix the relative destinations refer to.
-			SET( CMAKE_INSTALL_PREFIX "${INSTALL_PREFIX_ROOT}" )
-		ENDIF ()
-
 		SET( INSTALL_PREFIX_INCLUDES "include" )
 		SET( INSTALL_PREFIX_LIBS     "lib" )
 		SET( INSTALL_PREFIX_DOCS     "." )
@@ -362,26 +279,17 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	ELSE ()
 		MESSAGE ("\twithout testing code")
 	ENDIF ()
-	# Don't print the useless build type on multi-config generators
-	IF(NOT CMAKE_CONFIGURATION_TYPES)
-		MESSAGE ("\tin ${CMAKE_BUILD_TYPE} mode")
-		IF ("${GEM_BUILD_TYPE}" STREQUAL "Sanitize")
-			MESSAGE ("\twith -fsanitize=thread (if available)")
-		ENDIF ()
-	ENDIF ()
+	MESSAGE ("\tin ${CMAKE_BUILD_TYPE} mode")
 
 	MESSAGE ("\twith Boost include location:\t ${Boost_INCLUDE_DIRS}")
 	MESSAGE ("\twith Boost library location:\t ${Boost_LIBRARY_DIRS}")
 
 	MESSAGE ("\tusing compiler:\t\t\t ${CMAKE_CXX_COMPILER_ID} v${CMAKE_CXX_COMPILER_VERSION}")
-	# Don't try to access the build type on multi-config generators
-	IF(NOT CMAKE_CONFIGURATION_TYPES)
-		STRING (TOUPPER ${CMAKE_BUILD_TYPE} B_MODE)
-		SET (CMAKE_CXX_FLAGS_ALL "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${B_MODE}}")
-		STRING (STRIP "${CMAKE_CXX_FLAGS_ALL}" CMAKE_CXX_FLAGS_STRIPPED)
-		STRING (REGEX REPLACE "[ \t]+" "\n\t\t\t\t\t " CMAKE_CXX_FLAGS_SEP ${CMAKE_CXX_FLAGS_STRIPPED})
-		MESSAGE ("\twith C++ compiler flags:\t ${CMAKE_CXX_FLAGS_SEP}")
-	ENDIF ()
+	STRING (TOUPPER ${CMAKE_BUILD_TYPE} B_MODE)
+	SET (CMAKE_CXX_FLAGS_ALL "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${B_MODE}}")
+	STRING (STRIP "${CMAKE_CXX_FLAGS_ALL}" CMAKE_CXX_FLAGS_STRIPPED)
+	STRING (REGEX REPLACE "[ \t]+" "\n\t\t\t\t\t " CMAKE_CXX_FLAGS_SEP ${CMAKE_CXX_FLAGS_STRIPPED})
+	MESSAGE ("\twith C++ compiler flags:\t ${CMAKE_CXX_FLAGS_SEP}")
 
 	MESSAGE("\tUsing C++ standard ${CMAKE_CXX_STANDARD}")
 
@@ -396,7 +304,7 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	ELSE()
 		MESSAGE ("\tproducing sparse CMake output")
 	ENDIF()
-	MESSAGE ("\tfor operating system:\t\t ${GEM_OS_NAME}")
+	MESSAGE ("\tfor operating system:\t\t ${CMAKE_SYSTEM_NAME}")
 	MESSAGE ("\tto install into prefix:\t\t ${INFO_INSTALL_PREFIX}")
 	MESSAGE ("")
 	MESSAGE ("========================================\n")
@@ -478,16 +386,10 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	# Runtime-loadable / compiled-in individual packaging helpers
 	# (GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_INDIVIDUAL). The function bodies live in the shared,
 	# installable GenevaIndividualModule.cmake so the SAME helpers are available to an out-of-tree project
-	# that consumes an installed Geneva via find_package(Geneva). Here (the in-tree build) we point them at
-	# the in-tree source include layout; the installed GenevaConfig.cmake points them at the install prefix.
-	SET(GENEVA_INDIVIDUAL_INCLUDE_DIRS
-		${PROJECT_SOURCE_DIR}/libs/weft/include
-		${PROJECT_SOURCE_DIR}/libs/common/include
-		${PROJECT_SOURCE_DIR}/libs/hap/include
-		${PROJECT_SOURCE_DIR}/libs/courtier/include
-		${PROJECT_SOURCE_DIR}/libs/dietrich/include
-		${PROJECT_SOURCE_DIR}/libs/geneva/include)
-	SET(GENEVA_INDIVIDUAL_CXX_STANDARD ${CMAKE_CXX_STANDARD})
+	# that consumes an installed Geneva via find_package(Geneva). The targets they make compile with the
+	# compile requirements of the geneva library target: here the in-tree one, in the installed
+	# GenevaConfig.cmake Geneva::geneva.
+	SET(GENEVA_INDIVIDUAL_TARGET ${GENEVA_LIBNAME})
 
 	# ABI-affecting compile options a loadable individual module MUST match: it links none of the Geneva
 	# libraries, so it inherits none of their build flags and would otherwise pick up the consumer's toolchain
@@ -497,11 +399,7 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	# module, which makes its _GLIBCXX_ASSERTIONS state -- and hence abi_flags -- match this Geneva regardless
 	# of the consumer's own build type. (A sanitizer / _GLIBCXX_DEBUG build would be carried the same way, since
 	# those flags are in the build-type flags too.)
-	SET(_gi_bt "${CMAKE_BUILD_TYPE}")
-	IF(NOT _gi_bt AND DEFINED GEM_BUILD_TYPE)
-		SET(_gi_bt "${GEM_BUILD_TYPE}")
-	ENDIF()
-	STRING(TOUPPER "${_gi_bt}" _gi_bt_u)
+	STRING(TOUPPER "${CMAKE_BUILD_TYPE}" _gi_bt_u)
 	SEPARATE_ARGUMENTS(GENEVA_INDIVIDUAL_ABI_OPTIONS UNIX_COMMAND
 		"${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gi_bt_u}}")
 

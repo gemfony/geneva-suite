@@ -31,12 +31,16 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <limits>
 #include <memory>
+#include <new>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "common/GArchiveNamed.hpp" // archive_named (archive-generic member emitter)
@@ -226,4 +230,78 @@ TEST_CASE(
     CHECK_THROWS_AS(archiveToString("payload", value, unknown), gem_exception);
     std::string const text = archiveToString("payload", value, serializationMode::GEM_BINARY);
     CHECK_THROWS_AS(archiveFromString("payload", value, text, unknown), gem_exception);
+}
+
+// --- the text of a binary archive is moved out, not copied ---------------------------------
+// archiveToString() encodes every message a client and a server exchange; a copy of the archive's
+// buffer costs an allocation and a memcpy of the whole payload per message. The allocations at
+// least as large as the result are counted by replacing the global allocation functions in this
+// executable: the buffer the archive grows into is one, a copy of it would be a second.
+
+namespace {
+/// The allocations of this thread of at least largeAllocationSize() bytes (while counting)
+std::size_t &largeAllocationsCounted() {
+    thread_local std::size_t n = 0;
+    return n;
+}
+/// The size from which this thread counts an allocation; 0 counts none
+std::size_t &largeAllocationSize() {
+    thread_local std::size_t size = 0;
+    return size;
+}
+} // namespace
+
+// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
+// operator new with operator delete and warns of a mismatched pair.
+[[gnu::noinline]] void *operator new(std::size_t size) {
+    if(largeAllocationSize() != 0 && size >= largeAllocationSize()) {
+        ++largeAllocationsCounted();
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+    if(void *p = std::malloc(size == 0 ? 1 : size)) {
+        return p;
+    }
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void *p) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+
+TEST_CASE(
+    "GSerializationHelperFunctionsT: a binary archive's text is not copied out of the archive",
+    "[common][serialization-helpers]"
+) {
+    const std::vector<double> large(100000, 0.25);
+    const std::size_t size =
+        archiveToString("payload", large, serializationMode::GEM_BINARY).size();
+    REQUIRE(size > 100000 * sizeof(double));
+
+    const std::size_t before = largeAllocationsCounted();
+    largeAllocationSize() = size;
+    const std::string text = archiveToString("payload", large, serializationMode::GEM_BINARY);
+    largeAllocationSize() = 0;
+
+    CHECK(text.size() == size);
+    CHECK(largeAllocationsCounted() - before == 1);
+}
+
+TEST_CASE(
+    "GSerializationHelperFunctionsT: a prefix is followed by the archive's unchanged text",
+    "[common][serialization-helpers]"
+) {
+    const TestPayload value(3, 4.5, "a value");
+    const std::string prefix{"a frame head\0with a zero", 24};
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+        INFO("mode " << static_cast<int>(mode));
+        const std::string plain = archiveToString("payload", value, mode);
+        const std::string framed = archiveToString("payload", value, mode, prefix);
+        CHECK(framed == prefix + plain);
+
+        TestPayload out;
+        archiveFromString("payload", out, std::string_view{framed}.substr(prefix.size()), mode);
+        CHECK(out == value);
+    }
 }

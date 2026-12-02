@@ -36,36 +36,26 @@
 # generated GenevaConfig.cmake), so an out-of-tree project that consumes an
 # installed Geneva via find_package(Geneva) gets the same packaging helpers.
 #
-# The Geneva header search paths are NOT hard-coded here (they differ between the
-# in-tree source layout and an installed prefix). The includer MUST set
+# The targets compile with the compile requirements of the geneva library target (its include
+# directories, its C++ standard, hap's public definition of the default random source, Boost's include
+# directories) and link none of its libraries: $<COMPILE_ONLY:...>. The name of that target differs
+# between the in-tree build and an installed prefix, so the includer MUST set
 #
-#   GENEVA_INDIVIDUAL_INCLUDE_DIRS
+#   GENEVA_INDIVIDUAL_TARGET
 #
-# to the include directories of the Geneva collection (common/hap/courtier/
-# dietrich/geneva) before including this file. Boost's include dirs
-# (${Boost_INCLUDE_DIRS}) and the caller's own source directory
-# (${CMAKE_CURRENT_SOURCE_DIR}) are added per-invocation (call time), so Boost
-# need only be found by the time an individual is actually declared.
+# to it (gemfony-geneva in the tree, Geneva::geneva from the installed package) before including this
+# file. The target need not exist yet: the name is resolved when the build system is generated. The
+# caller's own source directory (${CMAKE_CURRENT_SOURCE_DIR}) is added per invocation.
 #
 ################################################################################
 
 IF(NOT GENEVA_INDIVIDUAL_MODULE_INCLUDED)
 	SET(GENEVA_INDIVIDUAL_MODULE_INCLUDED TRUE)
 
-	IF(NOT DEFINED GENEVA_INDIVIDUAL_INCLUDE_DIRS)
+	IF(NOT GENEVA_INDIVIDUAL_TARGET)
 		MESSAGE(FATAL_ERROR
-			"GenevaIndividualModule.cmake included without GENEVA_INDIVIDUAL_INCLUDE_DIRS set. "
-			"Set it to the Geneva + Boost include directories before including this module.")
-	ENDIF()
-
-	# The C++ standard Geneva was built with. A loadable module links NONE of the Geneva libraries, so it
-	# does not inherit the cxx_std_NN compile feature from them -- and an out-of-tree consumer project may not
-	# set CMAKE_CXX_STANDARD at all. The helpers therefore pin the standard on the individual targets
-	# explicitly (Geneva's headers require it). The includer sets this to Geneva's standard.
-	IF(NOT DEFINED GENEVA_INDIVIDUAL_CXX_STANDARD)
-		MESSAGE(FATAL_ERROR
-			"GenevaIndividualModule.cmake included without GENEVA_INDIVIDUAL_CXX_STANDARD set. "
-			"Set it to the C++ standard Geneva was built with (e.g. 23).")
+			"GenevaIndividualModule.cmake included without GENEVA_INDIVIDUAL_TARGET set. "
+			"Set it to the geneva library target (gemfony-geneva in the tree, Geneva::geneva installed).")
 	ENDIF()
 
 	###############################################################################
@@ -88,14 +78,9 @@ IF(NOT GENEVA_INDIVIDUAL_MODULE_INCLUDED)
 		ADD_LIBRARY(${_target} MODULE ${ARGN})
 		# MODULE libraries drop the "lib" prefix by default; keep it so the .so is named lib<target>.so.
 		SET_TARGET_PROPERTIES(${_target} PROPERTIES PREFIX "lib")
-		TARGET_COMPILE_FEATURES(${_target} PRIVATE cxx_std_${GENEVA_INDIVIDUAL_CXX_STANDARD})
 		TARGET_COMPILE_OPTIONS(${_target} PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
-		# Boost_INCLUDE_DIRS is read here (call time), not when this module was included, so it is set even
-		# if Boost is found after this module (in-tree) / by the config package's find_dependency (out-of-tree).
-		TARGET_INCLUDE_DIRECTORIES(${_target} PRIVATE
-			${CMAKE_CURRENT_SOURCE_DIR}
-			${GENEVA_INDIVIDUAL_INCLUDE_DIRS}
-			${Boost_INCLUDE_DIRS})
+		TARGET_LINK_LIBRARIES(${_target} PRIVATE $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
+		TARGET_INCLUDE_DIRECTORIES(${_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 	ENDFUNCTION()
 
 	###############################################################################
@@ -162,21 +147,14 @@ IF(NOT GENEVA_INDIVIDUAL_MODULE_INCLUDED)
 				"GENEVA_DECLARE_INDIVIDUAL(${_name}): MODULE is only valid for MODE load or both")
 		ENDIF()
 
-		# Boost_INCLUDE_DIRS is read here (call time), not when this module was included, so it is set even
-		# if Boost is found after this module (in-tree) / by the config package's find_dependency (out-of-tree).
-		SET(_gdi_incdirs
-			${CMAKE_CURRENT_SOURCE_DIR}
-			${GENEVA_INDIVIDUAL_INCLUDE_DIRS}
-			${Boost_INCLUDE_DIRS})
-
 		# (A) compile/both: the OBJECT library of the individual's own sources (class + archive registration).
 		# PIC so its objects are equally usable in the shared module (both) and in any consumer.
 		IF(_want_compile)
 			ADD_LIBRARY(${_name}-obj OBJECT ${GDI_SOURCES})
 			SET_TARGET_PROPERTIES(${_name}-obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
-			TARGET_COMPILE_FEATURES(${_name}-obj PUBLIC cxx_std_${GENEVA_INDIVIDUAL_CXX_STANDARD})
 			TARGET_COMPILE_OPTIONS(${_name}-obj PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
-			TARGET_INCLUDE_DIRECTORIES(${_name}-obj PUBLIC ${_gdi_incdirs})
+			TARGET_LINK_LIBRARIES(${_name}-obj PUBLIC $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
+			TARGET_INCLUDE_DIRECTORIES(${_name}-obj PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 			# NOTE on link order: every in-tree consumer lists <name>-obj BEFORE the Geneva and Boost libraries.
 			# The reason this NOTE originally gave no longer holds -- it was about --as-needed dropping the
 			# shared libboost_serialization, and Geneva links no Boost.Serialization at all since the move to
@@ -196,9 +174,9 @@ IF(NOT GENEVA_INDIVIDUAL_MODULE_INCLUDED)
 			ENDIF()
 			# MODULE libraries drop the "lib" prefix by default; keep it so the .so is named lib<name>.so.
 			SET_TARGET_PROPERTIES(${_name} PROPERTIES PREFIX "lib")
-			TARGET_COMPILE_FEATURES(${_name} PRIVATE cxx_std_${GENEVA_INDIVIDUAL_CXX_STANDARD})
 			TARGET_COMPILE_OPTIONS(${_name} PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
-			TARGET_INCLUDE_DIRECTORIES(${_name} PRIVATE ${_gdi_incdirs})
+			TARGET_LINK_LIBRARIES(${_name} PRIVATE $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
+			TARGET_INCLUDE_DIRECTORIES(${_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 			IF(GDI_CONFIG)
 				SET_TARGET_PROPERTIES(${_name} PROPERTIES GENEVA_INDIVIDUAL_CONFIG "${GDI_CONFIG}")
 			ENDIF()

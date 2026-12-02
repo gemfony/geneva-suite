@@ -77,10 +77,8 @@ BOOSTROOT="/opt/boost"
 # If empty, CMake searches for a default MPI installation that might not be the desired one if multiple installations exist
 MPIROOT=""
 
-# Build mode must be either 'Release', 'Debug', 'RelWithDebInfo',
-# 'MinSizeRel' or 'Sanitize'. NOTE: the 'Sanitize' setting is experimental!
-# It will default to 'Debug' on unsupported platforms; see
-# http://googletesting.blogspot.ru/2014/06/threadsanitizer-slaughtering-data-races.html
+# Build mode must be either 'Release', 'Debug', 'RelWithDebInfo' or
+# 'MinSizeRel'. A sanitizer build is chosen with SANITIZER below.
 BUILDMODE="Debug"
 
 # Whether to build Geneva with testing code
@@ -106,7 +104,9 @@ LINKEREXTRAFLAGS=""
 # module and an MPI library are present, and no other Geneva library or program links MPI, so
 # Geneva programs also start on machines without MPI. The module links courtier's MPI library,
 # libgemfony-courtier-mpi, which holds the process's MPI environment.
-BUILDMPICONSUMER="1"
+# Tri-state: "auto" (build it when MPI for C++ and, with tests, its launcher mpiexec are found;
+# otherwise the configure says why not) | "on" (require them; the configure stops without) | "off".
+BUILDMPICONSUMER="auto"
 
 # Whether to build the GPU consumer (GGPUConsumerT) into the courtier library and
 # expose the "gpu" consumer mnemonic. It is an opt-in add-on: when enabled, courtier
@@ -120,10 +120,9 @@ BUILDMPICONSUMER="1"
 BUILDGPUCONSUMER="auto"
 
 # Whether to build the MQTT transport into the courtier library and expose the "mqtt" consumer
-# mnemonic: server and clients talk through an MQTT broker. It needs Boost.MQTT5, a header-only
-# part of Boost that not every Boost installation has.
-# Tri-state: "auto" (build it when the Boost in use has Boost.MQTT5) | "on" (require it) | "off".
-BUILDMQTTCONSUMER="auto"
+# mnemonic: server and clients talk through an MQTT broker. It needs Boost.MQTT5, part of Boost since 1.88
+# and so of every Boost Geneva accepts; a Boost without it stops the configure.
+BUILDMQTTCONSUMER="1"
 
 # Whether to instrument all libraries, tests and programs with clang's
 # source-based coverage (needs COMPILER="clang" and the LLVM tools llvm-profdata

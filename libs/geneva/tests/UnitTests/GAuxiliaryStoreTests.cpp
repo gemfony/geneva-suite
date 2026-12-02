@@ -30,7 +30,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
+#include <new>
+#include <span>
+#include <utility>
+#include <vector>
 
 #include "GTestIndividual3.hpp"
 #include "common/GExceptions.hpp"
@@ -38,6 +43,8 @@
 #include "courtier/GWireSerializationContext.hpp" // the wire scope + layout registry (scratch omission)
 #include "geneva/genome/GAuxiliaryStore.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 
 using namespace Gem::Geneva::Genome;
 
@@ -199,4 +206,199 @@ TEST_CASE(
             restored.scratch().hasAux(KEY)
         ); // scratch omitted; restored keeps its empty default (no crash)
     }
+}
+
+/******************************************************************************/
+// Loading an individual into a slot that already holds one (the children of an evolutionary algorithm are
+// refilled from their parents every iteration) copies the OA scratch into the slot's existing store: the
+// store, its POD blocks of equal keys and a personality of the same type keep their storage. Whatever the
+// shapes, the loaded scratch equals the source's. The allocations are counted by replacing the global
+// allocation functions in this executable.
+
+namespace {
+/// The allocations of this thread so far (counted while countingAllocations() is true)
+std::size_t &allocationsCounted() {
+    thread_local std::size_t n = 0;
+    return n;
+}
+/// Whether this thread counts its allocations
+bool &countingAllocations() {
+    thread_local bool on = false;
+    return on;
+}
+
+/** @brief A second POD record type, of another stride than AuxGaussRecord. */
+struct AuxWideRecord {
+    double a = 0.;
+    double b = 0.;
+    double c = 0.;
+};
+
+/**
+ * @brief Installs @p n_blocks per-group blocks of AuxGaussRecord (keys KEY, KEY+1, ...) with values
+ * derived from @p seed, and optionally a parent-child personality with @p seed as its parent id.
+ */
+void shapeStore(GAuxiliaryStore &s, std::size_t n_blocks, float seed, bool with_personality) {
+    s.clearScratch();
+    for(std::size_t k = 0; k < n_blocks; ++k) {
+        const auto key = static_cast<AuxKey>(KEY + k);
+        s.installAuxBlock<AuxGaussRecord>(key, 3);
+        auto recs = s.metaRecords<AuxGaussRecord>(key);
+        for(std::size_t r = 0; r < recs.size(); ++r) {
+            recs[r].sigma = seed + static_cast<float>(k) + (0.1F * static_cast<float>(r));
+            recs[r].counter = static_cast<std::uint32_t>(k + r);
+        }
+    }
+    if(with_personality) {
+        auto p =
+            std::make_shared<Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits>();
+        p->setParentId(static_cast<std::size_t>(seed));
+        s.personalityRef() = std::move(p);
+    }
+}
+
+/** @brief Checks that two stores hold the same POD blocks (under @p keys) and equal personalities. */
+void checkSameScratch(
+    const GAuxiliaryStore &a,
+    const GAuxiliaryStore &b,
+    std::span<const AuxKey> keys
+) {
+    for(const AuxKey key : keys) {
+        REQUIRE(a.hasAux(key) == b.hasAux(key));
+        if(not a.hasAux(key)) {
+            continue;
+        }
+        if(key == KEY + 100) {
+            auto const ra = a.metaRecords<AuxWideRecord>(key);
+            auto const rb = b.metaRecords<AuxWideRecord>(key);
+            REQUIRE(ra.size() == rb.size());
+            for(std::size_t r = 0; r < ra.size(); ++r) {
+                CHECK(ra[r].a == rb[r].a);
+                CHECK(ra[r].c == rb[r].c);
+            }
+            continue;
+        }
+        auto const ra = a.metaRecords<AuxGaussRecord>(key);
+        auto const rb = b.metaRecords<AuxGaussRecord>(key);
+        REQUIRE(ra.size() == rb.size());
+        for(std::size_t r = 0; r < ra.size(); ++r) {
+            CHECK(ra[r].sigma == rb[r].sigma);
+            CHECK(ra[r].counter == rb[r].counter);
+        }
+    }
+    CHECK(a.getNAdaptions() == b.getNAdaptions());
+    REQUIRE((a.personalityRef() == nullptr) == (b.personalityRef() == nullptr));
+    if(a.personalityRef()) {
+        CHECK(a.personalityRef() != b.personalityRef()); // a copy, not shared
+        CHECK_NOTHROW(a.personalityRef()->compare(
+            *b.personalityRef(),
+            Gem::Common::expectation::EQUALITY,
+            Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
+        ));
+    }
+}
+} // namespace
+
+// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
+// operator new with operator delete and warns of a mismatched pair.
+[[gnu::noinline]] void *operator new(std::size_t size) {
+    if(countingAllocations()) {
+        ++allocationsCounted();
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+    if(void *p = std::malloc(size == 0 ? 1 : size)) {
+        return p;
+    }
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void *p) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+
+TEST_CASE(
+    "Individual scratch: a load into an existing store equals the source for any shapes",
+    "[aux]"
+) {
+    using Gem::Geneva::Individuals::GTestIndividual3;
+    using ParChild = Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits;
+    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits;
+    const std::vector<AuxKey> keys{KEY, KEY + 1, KEY + 2, KEY + 3, KEY + 100};
+
+    // Each case: the source's shape, then the target's (number of blocks, personality)
+    struct Shape {
+        std::size_t n_blocks;
+        bool personality;
+    };
+    const std::vector<std::pair<Shape, Shape>> cases{
+        {{2, true}, {2, true}},   // equal keys, same personality type
+        {{3, true}, {2, true}},   // more keys in the source
+        {{1, false}, {3, true}},  // fewer keys, no personality in the source
+        {{0, true}, {2, false}},  // empty source blocks, no personality in the target
+        {{2, false}, {0, false}}, // empty target
+    };
+    for(auto const &[src_shape, dst_shape] : cases) {
+        GTestIndividual3 src;
+        GTestIndividual3 dst;
+        shapeStore(src.scratch(), src_shape.n_blocks, 3.F, src_shape.personality);
+        shapeStore(dst.scratch(), dst_shape.n_blocks, 7.F, dst_shape.personality);
+        src.scratch().setNAdaptions(5);
+        dst.load(src);
+        checkSameScratch(src.scratch(), dst.scratch(), keys);
+        // The target is a copy: changing it leaves the source alone
+        if(src_shape.n_blocks > 0) {
+            dst.scratch().metaRecords<AuxGaussRecord>(KEY)[0].sigma = -1.F;
+            CHECK(src.scratch().metaRecords<AuxGaussRecord>(KEY)[0].sigma == 3.F);
+        }
+    }
+
+    // Equal keys holding blocks of another stride, and a personality of another type
+    {
+        GTestIndividual3 src;
+        GTestIndividual3 dst;
+        src.scratch().installAuxBlock<AuxWideRecord>(KEY + 100, 2);
+        src.scratch().metaRecords<AuxWideRecord>(KEY + 100)[1].c = 2.5;
+        src.scratch().personalityRef() = std::make_shared<Swarm>();
+        dst.scratch().installAuxBlock<AuxGaussRecord>(KEY + 100, 5);
+        dst.scratch().personalityRef() = std::make_shared<ParChild>();
+        dst.load(src);
+        checkSameScratch(src.scratch(), dst.scratch(), keys);
+        CHECK(dynamic_cast<Swarm *>(dst.scratch().personalityRef().get()) != nullptr);
+    }
+}
+
+TEST_CASE("Individual scratch: a load into a same-shaped store keeps its storage", "[aux]") {
+    using Gem::Geneva::Individuals::GTestIndividual3;
+
+    // The number of allocations of a reload, for scratch of n_blocks POD blocks and a personality
+    const auto reloadAllocations = [](std::size_t n_blocks) {
+        GTestIndividual3 src;
+        GTestIndividual3 dst;
+        shapeStore(src.scratch(), n_blocks, 3.F, true);
+        shapeStore(dst.scratch(), n_blocks, 7.F, true);
+        dst.load(src); // shapes the target as a refilled child slot would be
+        shapeStore(src.scratch(), n_blocks, 4.F, true);
+        const auto *const store_before = &dst.scratch();
+        const auto *const personality_before = dst.scratch().personalityRef().get();
+
+        allocationsCounted() = 0;
+        countingAllocations() = true;
+        dst.load(src);
+        countingAllocations() = false;
+
+        CHECK(&dst.scratch() == store_before);                             // the store stays
+        CHECK(dst.scratch().personalityRef().get() == personality_before); // the personality stays
+        checkSameScratch(
+            src.scratch(),
+            dst.scratch(),
+            std::vector<AuxKey>{KEY, KEY + 1, KEY + 2, KEY + 3}
+        );
+        return allocationsCounted();
+    };
+
+    // Before, the store, every POD block (map node and bytes) and the personality were allocated anew;
+    // now the reload allocates nothing for the scratch, so its count does not depend on its size
+    CHECK(reloadAllocations(4) == reloadAllocations(1));
 }

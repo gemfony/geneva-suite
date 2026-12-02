@@ -106,7 +106,7 @@ GEM_TEST_SIZE(GQuickStartTitles S)
 # not merely that the mnemonic is unknown. An empty libmpi.so.40 first on the library path stands in
 # for the missing library. (The launcher's refusal names the module and the loader's reason; the
 # expression follows its wording since Geneva's consumers became modules loaded by the launcher.)
-IF(GEM_BUILD_WITH_MPI_CONSUMER)
+IF(GEM_MPI_CONSUMER_ENABLED)
 	SET(_no_mpi_dir ${CMAKE_CURRENT_BINARY_DIR}/no-mpi)
 	FILE(MAKE_DIRECTORY ${_no_mpi_dir})
 	FILE(WRITE ${_no_mpi_dir}/libmpi.so.40 "")
