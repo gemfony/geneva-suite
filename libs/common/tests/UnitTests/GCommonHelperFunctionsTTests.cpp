@@ -48,10 +48,12 @@
 #include <string_view>
 #include <thread>
 #include <tuple>
+#include <typeinfo>
 #include <vector>
 
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GMemberReflectionT.hpp" // the load policies
 
 using Catch::Approx;
 
@@ -1053,4 +1055,87 @@ TEST_CASE("narrow: floating overflow to a narrower type throws", "[common][helpe
     REQUIRE(Gem::Common::narrow<float>(-FLT_LARGEST) == -std::numeric_limits<float>::max());
     REQUIRE_THROWS_AS(Gem::Common::narrow<float>(FLT_LARGEST * 1.5L), Gem::Common::GNarrowingError);
     REQUIRE_THROWS_AS(Gem::Common::narrow<double>(1.0e4000L), Gem::Common::GNarrowingError);
+}
+
+/******************************************************************************/
+// The load policies of the member lists copy into the storage the target already has where they can; the
+// result is always that of a plain copy.
+
+TEST_CASE(
+    "load_assign: a map of equal keys keeps its nodes; any map ends equal to the source",
+    "[common][load]"
+) {
+    using map_t = std::map<int, std::vector<int>>;
+    const map_t src{{1, {1, 2, 3}}, {4, {4}}, {7, {}}};
+
+    // Equal keys: the values are assigned one by one, the nodes and their vectors stay
+    map_t same_keys{{1, {9, 9, 9}}, {4, {9}}, {7, {9, 9}}};
+    const auto *const node_value = &same_keys.at(1);
+    const auto *const value_storage = same_keys.at(1).data();
+    Gem::Common::load_assign::load(same_keys, src);
+    CHECK(same_keys == src);
+    CHECK(&same_keys.at(1) == node_value);
+    CHECK(same_keys.at(1).data() == value_storage);
+
+    // Other keys, more and fewer of them: a plain copy
+    for(map_t dst :
+        {map_t{{1, {1, 2, 3}}, {5, {4}}, {7, {}}},
+         map_t{{1, {}}},
+         map_t{},
+         map_t{{0, {}}, {1, {}}, {4, {}}, {7, {}}}}) {
+        Gem::Common::load_assign::load(dst, src);
+        CHECK(dst == src);
+    }
+}
+
+namespace {
+/** @brief A plain value type for load_copy_ptr, and one derived from it */
+struct CopyPtrValue {
+    CopyPtrValue() = default;
+    explicit CopyPtrValue(int v)
+      : value(v) {
+    }
+    CopyPtrValue(const CopyPtrValue &) = default;
+    CopyPtrValue &operator=(const CopyPtrValue &) = default;
+    virtual ~CopyPtrValue() = default;
+    int value = 0;
+};
+struct DerivedCopyPtrValue : CopyPtrValue {};
+} // namespace
+
+TEST_CASE(
+    "load_copy_ptr: a unique_ptr of the element type is assigned in place and otherwise copied "
+    "anew",
+    "[common][load]"
+) {
+    const auto src = std::make_unique<CopyPtrValue>(5);
+
+    // An object of the element type: assigned in place
+    auto dst = std::make_unique<CopyPtrValue>(1);
+    const auto *const before = dst.get();
+    Gem::Common::load_copy_ptr::load(dst, src);
+    CHECK(dst.get() == before);
+    CHECK(dst->value == 5);
+
+    // An object of a derived type: replaced by a copy of the element type, as before
+    std::unique_ptr<CopyPtrValue> derived = std::make_unique<DerivedCopyPtrValue>();
+    Gem::Common::load_copy_ptr::load(derived, src);
+    CHECK(typeid(*derived) == typeid(CopyPtrValue));
+    CHECK(derived->value == 5);
+
+    // No object: a fresh copy; an empty source empties the target
+    std::unique_ptr<CopyPtrValue> empty;
+    Gem::Common::load_copy_ptr::load(empty, src);
+    REQUIRE(empty);
+    CHECK(empty->value == 5);
+    Gem::Common::load_copy_ptr::load(empty, std::unique_ptr<CopyPtrValue>{});
+    CHECK_FALSE(empty);
+
+    // A shared_ptr: its pointee may be shared, so it gets a fresh one and the old one stays unchanged
+    auto shared = std::make_shared<CopyPtrValue>(1);
+    const auto other_owner = shared;
+    Gem::Common::load_copy_ptr::load(shared, src);
+    CHECK(shared != other_owner);
+    CHECK(shared->value == 5);
+    CHECK(other_owner->value == 1);
 }

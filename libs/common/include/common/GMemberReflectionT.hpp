@@ -33,9 +33,14 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <algorithm>
 #include <atomic>
+#include <concepts>
+#include <memory>
+#include <ranges>
 #include <tuple>
 #include <type_traits>
+#include <typeinfo>
 #include <utility>
 
 // Boost headers go here
@@ -155,6 +160,10 @@ struct ser_base_object {
 struct load_assign {
     /**
      * @brief Assigns @p src to @p dst.
+     *
+     * An ordered map whose keys equal the source's, in the same order, keeps its nodes and the storage its
+     * values own: its values are assigned one by one. The result is that of the plain assignment.
+     *
      * @tparam dst_type The destination member type
      * @tparam src_type The source member type
      * @param dst The destination member (written to)
@@ -162,6 +171,23 @@ struct load_assign {
      */
     template <typename dst_type, typename src_type>
     static void load(dst_type &dst, const src_type &src) {
+        if constexpr(requires {
+                         typename dst_type::key_compare;
+                         typename dst_type::mapped_type;
+                     } && std::same_as<dst_type, src_type>) {
+            if constexpr(
+                std::equality_comparable<typename dst_type::key_type> &&
+                std::is_copy_assignable_v<typename dst_type::mapped_type>
+            ) {
+                const auto key = [](const auto &entry) -> const auto & { return entry.first; };
+                if(dst.size() == src.size() && std::ranges::equal(dst, src, {}, key, key)) {
+                    for(auto &&[d, s] : std::views::zip(dst, src)) {
+                        d.second = s.second;
+                    }
+                    return;
+                }
+            }
+        }
         dst = src;
     }
 };
@@ -218,10 +244,13 @@ struct load_atomic {
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 struct load_copy_ptr {
     /**
-     * @brief Copy-constructs a fresh pointee from @p src into @p dst (empty source -> empty destination).
+     * @brief Copies the pointee of @p src into @p dst (empty source -> empty destination).
      *
      * For a pointer to a plain value type that is copy-constructible but does NOT carry the Gemfony
      * clone()/load() interface (so load_clone_ptr does not apply). Works for unique_ptr and shared_ptr.
+     * A unique_ptr that already holds an object of exactly the element type is copy-assigned in place, so
+     * the object keeps its storage; otherwise, and always for a shared_ptr (whose pointee others may
+     * share), a fresh pointee of the element type is copy-constructed.
      *
      * @tparam dst_type The destination smart-pointer type
      * @tparam src_type The source smart-pointer type
@@ -231,12 +260,19 @@ struct load_copy_ptr {
     template <typename dst_type, typename src_type>
     static void load(dst_type &dst, const src_type &src) {
         using element_t = dst_type::element_type;
-        if(src) {
-            dst = std::make_unique<element_t>(*src);
-        }
-        else {
+        if(not src) {
             dst.reset();
+            return;
         }
+        if constexpr(requires {
+                         typename dst_type::deleter_type;
+                     } && std::is_copy_assignable_v<element_t>) {
+            if(dst && typeid(*dst) == typeid(element_t)) {
+                *dst = *src;
+                return;
+            }
+        }
+        dst = std::make_unique<element_t>(*src);
     }
 };
 
