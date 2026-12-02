@@ -1372,6 +1372,65 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
+// Value storage of a type without a default constructor
+
+namespace {
+
+/** @brief A value type that has no default constructor */
+struct NoDefault {
+    explicit NoDefault(double v)
+      : value(v) {
+    }
+    /** @brief Equality, which the queue's compare() needs @return Whether both values are equal */
+    bool operator==(NoDefault const &) const = default;
+    double value; ///< The value, which is also the evaluation
+};
+
+/** @brief A queue holding NoDefault by value */
+class NoDefaultPQ
+  : public Gem::Common::
+        GReflectiveInterfaceT<NoDefaultPQ, Gem::Common::GValueFixedSizePriorityQueueT<NoDefault>> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "NoDefaultPQ";
+    explicit NoDefaultPQ(std::size_t max_size)
+      : Gem::Common::GReflectiveInterfaceT<
+            NoDefaultPQ,
+            Gem::Common::GValueFixedSizePriorityQueueT<NoDefault>>(max_size) {
+    }
+
+protected:
+    [[nodiscard]] double evaluation(NoDefault const &item) const override {
+        return item.value;
+    }
+};
+
+} // namespace
+
+TEST_CASE(
+    "GFixedSizePriorityQueueT by value: a type without a default constructor can be held",
+    "[common][priority-queue][value]"
+) {
+    // Guards against trimming the queue in a way that needs a default constructor (resize()),
+    // which made the queue uncompilable for such a type
+    NoDefaultPQ pq(2);
+    pq.add(NoDefault{3.0});
+    pq.add(NoDefault{1.0});
+    pq.add(NoDefault{2.0});
+    REQUIRE(pq.size() == 2);
+    CHECK(pq.best().value == 1.0);
+    CHECK(pq.worst().value == 2.0);
+    pq.setMaxSize(1);
+    REQUIRE(pq.size() == 1);
+    CHECK(pq.best().value == 1.0);
+}
+
+// ---------------------------------------------------------------------------
 // The public functions that had no test of their own
 
 TEMPLATE_TEST_CASE(

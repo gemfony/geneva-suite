@@ -560,8 +560,12 @@ public:
      */
     void setMaxSize(std::size_t max_size) {
         // Make sure the current size of data_cnt_ complies with max_size
+        // erase() rather than resize(): it needs no default constructor of a value type
         if(max_size && data_cnt_.size() > max_size) {
-            data_cnt_.resize(max_size);
+            data_cnt_.erase(
+                data_cnt_.begin() + static_cast<std::ptrdiff_t>(max_size),
+                data_cnt_.end()
+            );
         }
 
         max_size_ = max_size;
