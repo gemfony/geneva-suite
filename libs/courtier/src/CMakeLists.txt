@@ -133,7 +133,7 @@ INSTALL(TARGETS ${COURTIER_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_P
 # not link (tests/CheckNoDriverLink.cmake). Nothing links it unless it uses MPI: a module or a
 # program that names the functions of courtier/mpi/. Its headers include mpi.h,
 # so MPI is part of its interface.
-IF (GEM_BUILD_WITH_MPI_CONSUMER)
+IF (GEM_MPI_CONSUMER_ENABLED)
     ADD_LIBRARY(${COURTIER_MPI_LIBNAME} SHARED
             mpi/GMPICalls.cpp
             mpi/GMPICascade.cpp

@@ -50,8 +50,8 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # The MPI consumer fixes its rank layout at launch, so this example is exercised as a multi-process
 # program under the launcher CMake detected (1 master + 3 workers) rather than as a plain binary --
 # the same shape as the courtier MPI tests. The whole directory is already conditional on
-# GEM_BUILD_WITH_MPI_CONSUMER (geneva/examples/CMakeLists.txt); with tests, the configure then
-# requires the MPI launcher MPIEXEC_EXECUTABLE (CMakeModules/CommonGemBuild.cmake).
+# the MPI consumer (geneva/examples/CMakeLists.txt), which with tests needs the MPI launcher
+# MPIEXEC_EXECUTABLE (GEM_MPI_CONSUMER_ENABLED, top-level CMakeLists.txt).
 #
 # --max_iterations caps the run at 5 iterations; the example's own default is 200, which takes half a
 # minute and verifies nothing the first few iterations do not (Inv 22).

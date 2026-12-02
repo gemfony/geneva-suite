@@ -104,7 +104,9 @@ LINKEREXTRAFLAGS=""
 # module and an MPI library are present, and no other Geneva library or program links MPI, so
 # Geneva programs also start on machines without MPI. The module links courtier's MPI library,
 # libgemfony-courtier-mpi, which holds the process's MPI environment.
-BUILDMPICONSUMER="1"
+# Tri-state: "auto" (build it when MPI for C++ and, with tests, its launcher mpiexec are found;
+# otherwise the configure says why not) | "on" (require them; the configure stops without) | "off".
+BUILDMPICONSUMER="auto"
 
 # Whether to build the GPU consumer (GGPUConsumerT) into the courtier library and
 # expose the "gpu" consumer mnemonic. It is an opt-in add-on: when enabled, courtier

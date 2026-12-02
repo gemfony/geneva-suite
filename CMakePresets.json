@@ -15,7 +15,7 @@
         "GEM_BUILD_TESTS":                 { "type": "BOOL",     "value": "1" },
         "GEM_BUILD_EXAMPLES":              { "type": "BOOL",     "value": "1" },
         "GEM_BUILD_BENCHMARKS":            { "type": "BOOL",     "value": "1" },
-        "GEM_BUILD_WITH_MPI_CONSUMER":     { "type": "BOOL",     "value": "1" },
+        "GEM_BUILD_WITH_MPI_CONSUMER":     { "type": "STRING",   "value": "auto" },
         "GEM_BUILD_WITH_GPU_CONSUMER":     { "type": "STRING",   "value": "auto" },
         "GEM_BUILD_WITH_MQTT_CONSUMER":    { "type": "BOOL",     "value": "1" },
         "GEM_USE_CUDA_RNG":                { "type": "STRING",   "value": "auto" },

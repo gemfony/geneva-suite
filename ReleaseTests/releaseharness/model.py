@@ -102,7 +102,7 @@ class BuildSpec:
             'VERBOSEMAKEFILE="0"\n'
             f'INSTALLDIR="{self.install_dir}"\n'
             'LINKEREXTRAFLAGS=""\n'
-            f'BUILDMPICONSUMER="{int(self.with_mpi)}"\n'
+            f'BUILDMPICONSUMER="{"on" if self.with_mpi else "off"}"\n'
             'WITHCOVERAGE="0"\n'
             f'SANITIZER="{self.sanitizer}"\n'
             f'SKIPALLCUDA="{int(self.skip_all_cuda)}"\n'

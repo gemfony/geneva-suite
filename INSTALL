@@ -109,8 +109,9 @@ The Boost package of Ubuntu 26.10 (libboost-dev) is version 1.90, older than the
 required 1.91, which is one more reason to compile Boost yourself.
 
 The optional components, as far as the distribution provides them -- an MPI
-implementation for the MPI consumer, and plot viewers for the scripts the
-examples emit:
+implementation for the MPI consumer (built when it and its launcher are found;
+BUILDMPICONSUMER="on" requires them, "off" leaves the consumer out), and plot
+viewers for the scripts the examples emit:
 
 sudo apt-get install --no-install-recommends libopenmpi-dev openmpi-bin
 sudo apt-get install --no-install-recommends gnuplot octave python3-matplotlib

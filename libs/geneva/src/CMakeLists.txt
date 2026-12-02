@@ -188,7 +188,7 @@ IF ( GEM_MQTT_CONSUMER_ENABLED )
 	LIST ( APPEND _GENEVA_CONSUMERS mqtt )
 	SET ( _GENEVA_CONSUMER_SOURCE_mqtt GMqttConsumerModule.cpp )
 ENDIF ()
-IF ( GEM_BUILD_WITH_MPI_CONSUMER )
+IF ( GEM_MPI_CONSUMER_ENABLED )
 	LIST ( APPEND _GENEVA_CONSUMERS mpi )
 	SET ( _GENEVA_CONSUMER_SOURCE_mpi GMPIConsumerModule.cpp )
 ENDIF ()
@@ -219,7 +219,7 @@ ENDFOREACH ()
 # The one library a module links: courtier's MPI library, where the process's MPI environment is
 # defined, once; the MPI module needs it at load time (also when a program that does not link that
 # library loads the module).
-IF ( GEM_BUILD_WITH_MPI_CONSUMER )
+IF ( GEM_MPI_CONSUMER_ENABLED )
 	TARGET_LINK_LIBRARIES ( ${GENEVA_MPI_LIBNAME} PRIVATE ${COURTIER_MPI_LIBNAME} )
 ENDIF ()
 # The modules' file names before the mnemonic

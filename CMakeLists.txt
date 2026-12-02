@@ -54,17 +54,10 @@ include(${PROJECT_SOURCE_DIR}/CMakeModules/GemRequirements.cmake)
 option(GEM_BUILD_TESTS "Build the tests" ON)
 option(GEM_BUILD_EXAMPLES "Build the examples" ON)
 option(GEM_BUILD_BENCHMARKS "Build the benchmarks" ON)
-# The MPI consumer: built by default when MPI for C++ and its launcher are found (with tests, the
-# launcher runs them: CMakeModules/CommonGemBuild.cmake)
-IF(NOT DEFINED GEM_BUILD_WITH_MPI_CONSUMER)
-	find_package(MPI QUIET COMPONENTS CXX)
-	SET(_gem_mpi_default OFF)
-	IF(MPI_CXX_FOUND AND MPIEXEC_EXECUTABLE)
-		SET(_gem_mpi_default ON)
-	ENDIF()
-ENDIF()
-option(GEM_BUILD_WITH_MPI_CONSUMER
-	"Build the MPI consumer (default: on when MPI for C++ and its launcher are found)" ${_gem_mpi_default})
+# The MPI consumer: auto (the default; built when it can be, see GEM_MPI_CONSUMER_ENABLED below),
+# on (required) or off
+set(GEM_BUILD_WITH_MPI_CONSUMER "auto" CACHE STRING "Build the MPI consumer (the 'mpi' mnemonic): auto|on|off")
+set_property(CACHE GEM_BUILD_WITH_MPI_CONSUMER PROPERTY STRINGS auto on off)
 # The installation: below CMAKE_INSTALL_PREFIX, /opt/geneva unless one is given, with paths relative
 # to it, so that it can be moved; or, when all four INSTALL_PREFIX_* are given, in these absolute
 # directories (CMakeModules/CommonGemBuild.cmake).
@@ -399,37 +392,28 @@ if((NOT GEM_SKIP_CUDA) AND CMAKE_CUDA_COMPILER)
     set(_gem_cuda_available TRUE)
 endif()
 
-# Resolve one tri-state cache STRING (<in_var>) into a normal boolean (<out_var>), naming the
-# feature (<label>) and its fallback (<fallback>) in the messages.
-function(_gem_resolve_cuda_tristate in_var out_var label fallback)
+# gem_resolve_tristate(<in_var> <out_var> <label> <available> <why_not>): resolves the auto|on|off
+# cache STRING <in_var> (legacy 1/TRUE/YES/ON and 0/FALSE/NO/OFF/empty are taken as on and off)
+# into the normal boolean <out_var>. <available> says whether the feature can be built; <why_not>
+# says why not, for the messages: on without it stops the configure, auto without it says so in a
+# STATUS line, any other value stops the configure.
+function(gem_resolve_tristate in_var out_var label available why_not)
     string(TOUPPER "${${in_var}}" _v)
     if(_v MATCHES "^(1|TRUE|YES|ON)$")
         set(_v "ON")
     elseif(_v STREQUAL "" OR _v MATCHES "^(0|FALSE|NO|OFF)$")
         set(_v "OFF")
     endif()
-
-    if(GEM_SKIP_CUDA)
-        if(_v STREQUAL "ON")
-            message(WARNING "${label}=on but GEM_SKIP_CUDA=ON overrides it — ${label} disabled")
+    if(_v STREQUAL "ON")
+        if(NOT ${available})
+            message(FATAL_ERROR "${label}=on, but ${why_not}; set ${label}=auto|off otherwise")
         endif()
-        set(${out_var} FALSE PARENT_SCOPE)
-    elseif(_v STREQUAL "ON")
-        if(_gem_cuda_available)
-            set(${out_var} TRUE PARENT_SCOPE)
-        elseif(GEM_CUDA_AUTODISABLED)
-            message(FATAL_ERROR
-                "${label}=on, but CUDA was auto-disabled: ${GEM_CUDA_DISABLE_REASON}. "
-                "Fix the toolkit/driver to CUDA >= ${GEM_MIN_CUDA_VERSION}, set GEM_FORCE_CUDA=ON, "
-                "or set ${label}=auto|off.")
-        else()
-            message(FATAL_ERROR "${label}=on but no CUDA toolkit found (or SKIPALLCUDA on)")
-        endif()
+        set(${out_var} TRUE PARENT_SCOPE)
     elseif(_v STREQUAL "AUTO")
-        if(_gem_cuda_available)
+        if(${available})
             set(${out_var} TRUE PARENT_SCOPE)
         else()
-            message(STATUS "${label}=auto: no CUDA toolkit — using ${fallback}")
+            message(STATUS "${label}=auto: not built, ${why_not}")
             set(${out_var} FALSE PARENT_SCOPE)
         endif()
     elseif(_v STREQUAL "OFF")
@@ -439,8 +423,52 @@ function(_gem_resolve_cuda_tristate in_var out_var label fallback)
     endif()
 endfunction()
 
-_gem_resolve_cuda_tristate(GEM_USE_CUDA_RNG          GEM_USE_CUDA_RNG_ENABLED "GEM_USE_CUDA_RNG"          "the SIMD/CPU RNG engine")
-_gem_resolve_cuda_tristate(GEM_BUILD_WITH_GPU_CONSUMER GEM_GPU_CONSUMER_ENABLED "GEM_BUILD_WITH_GPU_CONSUMER" "no GPU consumer")
+# The CUDA features: GEM_SKIP_CUDA switches them off before anything else (with a warning for on)
+function(_gem_resolve_cuda_tristate in_var out_var label)
+    if(GEM_SKIP_CUDA)
+        string(TOUPPER "${${in_var}}" _v)
+        if(_v MATCHES "^(1|TRUE|YES|ON)$")
+            message(WARNING "${label}=on but GEM_SKIP_CUDA=ON overrides it — ${label} disabled")
+        endif()
+        set(${out_var} FALSE PARENT_SCOPE)
+        return()
+    endif()
+    if(GEM_CUDA_AUTODISABLED)
+        string(CONCAT _why "CUDA was auto-disabled: ${GEM_CUDA_DISABLE_REASON} (fix the toolkit/driver "
+            "to CUDA >= ${GEM_MIN_CUDA_VERSION}, or set GEM_FORCE_CUDA=ON)")
+    else()
+        set(_why "no CUDA toolkit was found")
+    endif()
+    gem_resolve_tristate(${in_var} _resolved ${label} _gem_cuda_available "${_why}")
+    set(${out_var} ${_resolved} PARENT_SCOPE)
+endfunction()
+
+_gem_resolve_cuda_tristate(GEM_USE_CUDA_RNG          GEM_USE_CUDA_RNG_ENABLED "GEM_USE_CUDA_RNG")
+_gem_resolve_cuda_tristate(GEM_BUILD_WITH_GPU_CONSUMER GEM_GPU_CONSUMER_ENABLED "GEM_BUILD_WITH_GPU_CONSUMER")
+
+# The MPI consumer (GEM_BUILD_WITH_MPI_CONSUMER) resolved into GEM_MPI_CONSUMER_ENABLED, which every
+# part of the build reads. It can be built when MPI for C++ is found and, with tests, its launcher
+# (MPIEXEC_EXECUTABLE, which FindMPI does not require but which runs the MPI tests and examples: a
+# test registered without it would run MPIEXEC_EXECUTABLE-NOTFOUND), and not in a sanitizer build
+# (MPI internals flood ThreadSanitizer). So "auto" without a launcher builds no MPI consumer at all
+# rather than one whose tests cannot run, and says why.
+set(_gem_mpi_available FALSE)
+set(_gem_mpi_why "")
+string(TOUPPER "${GEM_MPI_CONSUMER_ENABLED}" _gem_mpi_choice)
+if(DEFINED GEM_SANITIZER AND NOT GEM_SANITIZER STREQUAL "none")
+    set(_gem_mpi_why "a sanitizer build (GEM_SANITIZER=${GEM_SANITIZER}) excludes MPI")
+elseif(NOT _gem_mpi_choice MATCHES "^(0|FALSE|NO|OFF)$")
+    find_package(MPI QUIET COMPONENTS CXX)
+    if(NOT MPI_CXX_FOUND)
+        set(_gem_mpi_why "no MPI for C++ was found (Debian/Ubuntu: libopenmpi-dev openmpi-bin; MPI_HOME names another)")
+    elseif(GEM_BUILD_TESTS AND NOT MPIEXEC_EXECUTABLE)
+        set(_gem_mpi_why "its tests need an MPI launcher (mpiexec), which was not found (Debian/Ubuntu: openmpi-bin; -DMPIEXEC_EXECUTABLE=<path> names one)")
+    else()
+        set(_gem_mpi_available TRUE)
+    endif()
+endif()
+gem_resolve_tristate(GEM_BUILD_WITH_MPI_CONSUMER GEM_MPI_CONSUMER_ENABLED "GEM_BUILD_WITH_MPI_CONSUMER"
+    _gem_mpi_available "${_gem_mpi_why}")
 
 # Unified, no-surprise configure summary for the CUDA/GPU features.
 if(_gem_cuda_available)
@@ -562,7 +590,7 @@ SET(CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/CMakeModules")
 
 ################################################################################
 # Set preprocessor define to use in source code if building with MPI consumer
-IF (GEM_BUILD_WITH_MPI_CONSUMER)
+IF (GEM_MPI_CONSUMER_ENABLED)
 	ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_MPI_CONSUMER)
 ENDIF ()
 
@@ -586,8 +614,9 @@ INCLUDE(CommonGemBuild)
 # C++ build (compile + every link kind, including the shared libraries). CUDA
 # and MPI are deliberately EXCLUDED: nvcc cannot compile device code with
 # -fsanitize, and MPI internals flood ThreadSanitizer. The caller (build.sh)
-# forces GEM_SKIP_CUDA=ON and GEM_BUILD_WITH_MPI_CONSUMER=OFF when a
-# sanitizer is selected; we hard-fail here if that contract is violated.
+# forces GEM_SKIP_CUDA=ON and GEM_BUILD_WITH_MPI_CONSUMER=off when a
+# sanitizer is selected; we hard-fail here if CUDA is not skipped (the MPI
+# consumer refuses a sanitizer build where it is resolved, above).
 SET(GEM_SANITIZER "none" CACHE STRING
     "Build with a sanitizer: none | thread | address | undefined (default: none)")
 SET_PROPERTY(CACHE GEM_SANITIZER PROPERTY STRINGS none thread address undefined)
@@ -600,11 +629,6 @@ IF(NOT GEM_SANITIZER STREQUAL "none")
         MESSAGE(FATAL_ERROR
             "GEM_SANITIZER=${GEM_SANITIZER} requires GEM_SKIP_CUDA=ON "
             "(CUDA device code cannot be built with -fsanitize).")
-    ENDIF()
-    IF(GEM_BUILD_WITH_MPI_CONSUMER)
-        MESSAGE(FATAL_ERROR
-            "GEM_SANITIZER=${GEM_SANITIZER} requires GEM_BUILD_WITH_MPI_CONSUMER=OFF "
-            "(MPI is excluded from sanitizing).")
     ENDIF()
     SET(_gem_san "-fsanitize=${GEM_SANITIZER} -g -fno-omit-frame-pointer")
     STRING(APPEND CMAKE_CXX_FLAGS           " ${_gem_san}")
@@ -734,7 +758,7 @@ INSTALL(
 
 # Record whether this install was built with the MPI consumer: Geneva::courtier-mpi (and the MPI
 # module) then carry MPI::MPI_CXX in their interface, and the config package must find MPI for it.
-IF (GEM_BUILD_WITH_MPI_CONSUMER)
+IF (GEM_MPI_CONSUMER_ENABLED)
 	SET(GEM_INSTALLED_WITH_MPI TRUE)
 ELSE ()
 	SET(GEM_INSTALLED_WITH_MPI FALSE)
@@ -807,7 +831,7 @@ IF (GEM_BUILD_TESTS)
 			-DBUILD_TYPE=${CMAKE_BUILD_TYPE}
 			-DBOOST_DIR=${Boost_DIR}
 			-DCATCH2_DIR=${Catch2_DIR}
-			-DWITH_MPI=${GEM_BUILD_WITH_MPI_CONSUMER}
+			-DWITH_MPI=${GEM_MPI_CONSUMER_ENABLED}
 			-DWITH_GPU=${GEM_INSTALLED_WITH_GPU}
 			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
 			-DGIT=${GIT_EXECUTABLE}
@@ -916,16 +940,21 @@ IF (GEM_BUILD_TESTS)
 
 	# Settings the build cannot honour stop the configure with a message that says what to do
 	# (CMakeModules/CheckConfigureRefuses.cmake configures the sources once more per case):
-	#   MpiWithoutLauncher  the MPI consumer with tests, but no MPI launcher
+	#   MpiWithoutLauncher  the MPI consumer required (on) with tests, but no MPI launcher
 	#   OtherSystem         a system other than Linux (or, with a warning, macOS)
 	#   MqttNotOnOrOff      GEM_BUILD_WITH_MQTT_CONSUMER other than on or off
 	#   GemBuildType        the former second name of the build type
+	#   MpiOnWithoutMpi     the MPI consumer required (on), but no MPI found
+	#   MpiNotAutoOnOff     GEM_BUILD_WITH_MPI_CONSUMER other than auto, on or off
 	SET(_refuse_MpiWithoutLauncher
 		"-DGEM_BUILD_WITH_MPI_CONSUMER=ON|-DGEM_BUILD_TESTS=ON|-DMPIEXEC_EXECUTABLE=" "openmpi-bin")
 	SET(_refuse_OtherSystem "-DCMAKE_SYSTEM_NAME=FreeBSD" "not on FreeBSD")
 	SET(_refuse_MqttNotOnOrOff "-DGEM_BUILD_WITH_MQTT_CONSUMER=auto" "is on or off, not 'auto'")
 	SET(_refuse_GemBuildType "-DGEM_BUILD_TYPE=Debug" "GEM_BUILD_TYPE is gone: give the build type as CMAKE_BUILD_TYPE")
-	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff GemBuildType)
+	SET(_refuse_MpiOnWithoutMpi "-DGEM_BUILD_WITH_MPI_CONSUMER=on|-DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON"
+		"GEM_BUILD_WITH_MPI_CONSUMER=on, but no MPI for C.. was found .Debian/Ubuntu: libopenmpi-dev")
+	SET(_refuse_MpiNotAutoOnOff "-DGEM_BUILD_WITH_MPI_CONSUMER=maybe" "GEM_BUILD_WITH_MPI_CONSUMER must be auto.on.off, got 'maybe'")
+	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff GemBuildType MpiOnWithoutMpi MpiNotAutoOnOff)
 		LIST(GET _refuse_${_case} 0 _args)
 		LIST(GET _refuse_${_case} 1 _expect)
 		ADD_TEST(

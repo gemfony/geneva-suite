@@ -34,7 +34,7 @@ ADD_SUBDIRECTORY ( GParallelisationOverhead )
 ADD_SUBDIRECTORY ( GSerializationOverhead )
 
 # Clients with MPI sub-clients need MPI, so this benchmark is built only with the MPI consumer.
-IF ( GEM_BUILD_WITH_MPI_CONSUMER )
+IF ( GEM_MPI_CONSUMER_ENABLED )
 	ADD_SUBDIRECTORY ( GSubClientOverhead )
 ENDIF ()
 

@@ -279,10 +279,10 @@ _check_bool() {
 	fi
 }
 
-# The two CUDA opt-ins (USECUDARNG, BUILDGPUCONSUMER) are tri-state:
+# The two CUDA opt-ins (USECUDARNG, BUILDGPUCONSUMER) and the MPI consumer (BUILDMPICONSUMER) are tri-state:
 # auto|on|off.
 # Legacy 0|1 values are still accepted (and forwarded as-is; CMake maps them).
-_check_cuda_tristate() {
+_check_tristate() {
 	case "${2}" in
 		auto|on|off|0|1) ;;
 		*) echo -e "\nError: Variable ${1} must be auto|on|off (or legacy 0|1). Got '${2}'\nLeaving...\n"; exit 1 ;;
@@ -330,9 +330,9 @@ _check_bool BUILDTESTCODE    "${BUILDTESTCODE}"
 _check_bool BUILDEXAMPLES    "${BUILDEXAMPLES}"
 _check_bool BUILDBENCHMARKS  "${BUILDBENCHMARKS}"
 _check_bool VERBOSEMAKEFILE  "${VERBOSEMAKEFILE}"
-_check_bool BUILDMPICONSUMER "${BUILDMPICONSUMER}"
-_check_cuda_tristate USECUDARNG       "${USECUDARNG}"
-_check_cuda_tristate BUILDGPUCONSUMER "${BUILDGPUCONSUMER}"
+_check_tristate BUILDMPICONSUMER "${BUILDMPICONSUMER}"
+_check_tristate USECUDARNG       "${USECUDARNG}"
+_check_tristate BUILDGPUCONSUMER "${BUILDGPUCONSUMER}"
 _check_bool BUILDMQTTCONSUMER "${BUILDMQTTCONSUMER}"
 _check_bool SKIPALLCUDA      "${SKIPALLCUDA}"
 _check_bool FORCECUDA        "${FORCECUDA}"
@@ -356,7 +356,7 @@ if [ "${SANITIZER}" != "none" ]; then
 	echo -e "\nSanitizer '${SANITIZER}' enabled — forcing CUDA, the MPI consumer and the GPU consumer OFF for this build."
 	SKIPALLCUDA="1"
 	USECUDARNG="off"
-	BUILDMPICONSUMER="0"
+	BUILDMPICONSUMER="off"
 	BUILDGPUCONSUMER="off"
 	CUDA_NVCC=""
 	CUDA_ROOT=""
@@ -433,7 +433,7 @@ _print_preset() {
 	_preset_add "GEM_BUILD_TESTS"              "BOOL"   "${BUILDTESTCODE}"
 	_preset_add "GEM_BUILD_EXAMPLES"           "BOOL"   "${BUILDEXAMPLES}"
 	_preset_add "GEM_BUILD_BENCHMARKS"         "BOOL"   "${BUILDBENCHMARKS}"
-	_preset_add "GEM_BUILD_WITH_MPI_CONSUMER"  "BOOL"   "${BUILDMPICONSUMER}"
+	_preset_add "GEM_BUILD_WITH_MPI_CONSUMER"  "STRING" "${BUILDMPICONSUMER}"
 	_preset_add "GEM_BUILD_WITH_GPU_CONSUMER"  "STRING" "${BUILDGPUCONSUMER}"
 	_preset_add "GEM_BUILD_WITH_MQTT_CONSUMER" "BOOL"   "${BUILDMQTTCONSUMER}"
 	_preset_add "GEM_USE_CUDA_RNG"             "STRING" "${USECUDARNG}"
