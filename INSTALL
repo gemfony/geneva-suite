@@ -521,10 +521,13 @@ sudo ./b2 -j$(nproc) \
    boost.process.fs=std \
    install
 
-boost.process.fs=std is needed as well: Geneva starts external programs through
-Boost.Process, and with this setting Boost.Process uses std::filesystem instead
-of Boost.Filesystem, which Geneva does not use otherwise. A Boost built without
-it does not link with Geneva (the libraries disagree about the path type).
+boost.process.fs=std lets Boost.Process, through which Geneva starts external
+programs, use std::filesystem instead of Boost.Filesystem, which Geneva does not
+use otherwise; Boost.Filesystem then need not be built. A Boost.Process built
+with Boost.Filesystem, as the distributions' packages are, serves as well:
+Geneva compiles the Boost.Process headers with std::filesystem in either case,
+and none of the Boost.Process functions it calls in the library has a path in
+its signature (the test CommonProcessImportsCarryNoPath checks this).
 
 To build only the components Geneva uses, add:
    --with-json --with-program_options --with-process
