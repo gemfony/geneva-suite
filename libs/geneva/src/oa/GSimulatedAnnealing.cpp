@@ -299,7 +299,7 @@ void GSimulatedAnnealing::sortSAMode() {
   * @param f_min_only_parent The "min only" (minimization-transformed) fitness of the parent
   * @param f_min_only_child The "min only" (minimization-transformed) fitness of the child
   * @return The Boltzmann acceptance weight for the child: a probability in [0,1] for a worse
-  *   child; >= 1, i.e. always accept, for a child that is at least as good
+  *   child; 1, i.e. always accept, for a child that is at least as good
   */
 // clang-format off
 //! [sa-cooling#1]
@@ -307,11 +307,14 @@ double GSimulatedAnnealing::saProb(
     const double &f_min_only_parent,
     const double &f_min_only_child
 ) const {
-    // Minimisation: a worse child has f_child > f_parent, so the exponent is negative
-    // and the result lies in (0, 1); a child that is at least as good gives a
-    // non-negative exponent, hence a result >= 1, which the caller treats as
-    // "always accept". t_ is floored > 0 by updateTemperature(), so there is no
-    // division by zero.
+    // Minimisation: a child that is at least as good is always accepted. It is
+    // tested before the difference is formed, which for two equal infinities would
+    // be NaN. A worse child has f_child > f_parent, so the exponent is negative and
+    // the result lies in [0, 1]. t_ is floored > 0 by updateTemperature(), so there
+    // is no division by zero.
+    if(f_min_only_child <= f_min_only_parent) {
+        return 1.;
+    }
     return exp(-(f_min_only_child - f_min_only_parent) / t_);
 }
 //! [sa-cooling#1]

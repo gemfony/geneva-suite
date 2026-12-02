@@ -3117,6 +3117,56 @@ TEST_CASE("Nelder-Mead applies trials only to the vertex they were built for", "
 
 /******************************************************************************/
 
+namespace {
+
+/** @brief One double; the result is +infinity on [0.5, 5) and -infinity on (-5, -0.5], so that every
+ *  two individuals of one sign tie. */
+class InfiniteEnergy : public Genome::GGenomeT<InfiniteEnergy> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "InfiniteEnergy";
+
+    explicit InfiniteEnergy(double sign = 1.) {
+        Genome::GGenomeBuilder b;
+        if(sign > 0.) {
+            b.addDoubles(1, Genome::Bounds{0.5, 5.}).init(3.);
+        }
+        else {
+            b.addDoubles(1, Genome::Bounds{-5., -0.5}).init(-3.);
+        }
+        this->setGenome(b.build());
+    }
+    InfiniteEnergy(const InfiniteEnergy &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        return {std::copysign(
+            std::numeric_limits<double>::infinity(),
+            this->parameterValues<double>()[0]
+        )};
+    }
+};
+
+} // namespace
+
+TEST_CASE("Simulated annealing accepts a child that ties its parent at infinity", "[oa]") {
+    // A child as good as its parent is accepted (Metropolis: Delta E <= 0). Guards against the
+    // difference of two equal infinities, NaN, rejecting every child, so that the parent never moved.
+    for(double const sign : {1., -1.}) {
+        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        sa->settings().population_size = 4;
+        sa->settings().n_parents = 1;
+        sa->settings().max_iterations = 3;
+        sa->settings().report_interval = 0;
+        sa->push_back(InfiniteEnergy(sign).clone());
+        auto const start = sa->at(0)->parameterValues<double>();
+        sa->optimize();
+        CHECK(sa->at(0)->parameterValues<double>() != start);
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
     auto pop = std::make_shared<OA::GParameterScan>();
     // A 5-step grid per dimension over [-5, 5] includes 0, so the sphere optimum is on the grid.
