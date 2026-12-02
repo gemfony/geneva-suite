@@ -24,7 +24,7 @@
 ################################################################################
 
 # Boost, as major.minor
-SET(GEM_MIN_BOOST_VERSION 1.91)
+SET(GEM_MIN_BOOST_VERSION 1.90)
 # The compilers: the GCC and Clang that Ubuntu 26.10, the recommended platform, ships. Both cover
 # the C++23 library surface Geneva relies on.
 SET(GEM_MIN_GCC_VERSION 15)
@@ -33,7 +33,7 @@ SET(GEM_MIN_CLANG_VERSION 22)
 # INSTALL). A cache entry, so that a build farm may name another one.
 SET(GEM_MIN_CUDA_VERSION 13.3 CACHE STRING "The minimum CUDA version of toolkit and driver")
 
-# The Boost floor in the encoding of BOOST_VERSION (1.91 -> 109100), for GGlobalDefines.hpp
+# The Boost floor in the encoding of BOOST_VERSION (1.90 -> 109000), for GGlobalDefines.hpp
 STRING(REPLACE "." ";" _gem_boost_parts "${GEM_MIN_BOOST_VERSION}")
 LIST(GET _gem_boost_parts 0 _gem_boost_major)
 LIST(GET _gem_boost_parts 1 _gem_boost_minor)

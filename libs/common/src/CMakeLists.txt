@@ -107,8 +107,11 @@ TARGET_LINK_LIBRARIES(
 
 # runExternalCommand starts programs through Boost.Process v2. PRIVATE: no public header names it,
 # so programs that link common do not get Boost.Process's own dependencies (container, context,
-# date_time, exception) on their link line. Boost is built with boost.process.fs=std (INSTALL), and
-# the headers must be told so: Boost's CMake package does not pass BOOST_PROCESS_USE_STD_FS on.
+# date_time, exception) on their link line. common compiles the Boost.Process headers with
+# std::filesystem paths, which Boost's CMake package does not pass on as BOOST_PROCESS_USE_STD_FS.
+# The library may be built either way (boost.process.fs=std or Boost.Filesystem): none of the
+# Boost.Process functions common imports has a path in its signature (test
+# CommonProcessImportsCarryNoPath; INSTALL, "Compiling Boost on Linux").
 TARGET_LINK_LIBRARIES(${COMMON_LIBNAME} PRIVATE Boost::process)
 TARGET_COMPILE_DEFINITIONS(${COMMON_LIBNAME} PRIVATE BOOST_PROCESS_USE_STD_FS)
 # Boost::process's CMake package names container, context, date_time and exception as link

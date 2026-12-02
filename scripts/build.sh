@@ -230,8 +230,7 @@ fi
 
 ####################################################################
 # The settings: genevaConfig.gcfg beside this script first -- the one documented place of the
-# defaults -- then the user's .gcfg, which overrides what it sets. The three Boost location
-# variables count as one setting: a .gcfg that sets any of them (even empty) replaces all three.
+# defaults -- then the user's .gcfg, which overrides what it sets.
 DEFAULTFILE="$(dirname "$0")/genevaConfig.gcfg"
 if [ ! -e "${DEFAULTFILE}" ]; then
 	echo -e "\nError: the default settings '${DEFAULTFILE}' are missing. Leaving...\n"
@@ -239,8 +238,6 @@ if [ ! -e "${DEFAULTFILE}" ]; then
 fi
 # shellcheck source=/dev/null
 . "${DEFAULTFILE}"
-_DEFAULT_BOOST=("${BOOSTROOT:-}" "${BOOSTLIBS:-}" "${BOOSTINCL:-}")
-unset BOOSTROOT BOOSTLIBS BOOSTINCL
 
 if [ -n "${CONFIGFILE}" ]; then
 	case "${CONFIGFILE}" in
@@ -264,9 +261,6 @@ if [ -n "${CONFIGFILE}" ]; then
 	. "${CONFIGFILE}"
 else
 	echo -e "\nNo Geneva config file provided -- using the settings of '${DEFAULTFILE}'.\n"
-fi
-if [ -z "${BOOSTROOT+set}${BOOSTLIBS+set}${BOOSTINCL+set}" ]; then
-	BOOSTROOT="${_DEFAULT_BOOST[0]}"; BOOSTLIBS="${_DEFAULT_BOOST[1]}"; BOOSTINCL="${_DEFAULT_BOOST[2]}"
 fi
 
 ####################################################################
@@ -296,29 +290,9 @@ if [ "${PRINT_PRESET}${DRYRUN}" = "00" ] && [ ! -x "${CMAKE}" ]; then
 	exit 1
 fi
 
-# Validate Boost location variables.  Three valid states:
-#   (a) all empty  — let CMake find Boost automatically
-#   (b) BOOSTROOT only — standard prefix installation
-#   (c) BOOSTLIBS + BOOSTINCL together — split installation
-# Everything else is an error.
-if [ -z "${BOOSTROOT}" ] && [ -z "${BOOSTLIBS}" ] && [ -z "${BOOSTINCL}" ]; then
+# An empty BOOSTROOT leaves the search for Boost to CMake.
+if [ -z "${BOOSTROOT}" ]; then
 	echo "Variable BOOSTROOT wasn't set. Letting CMake search for a system Boost installation."
-elif [ -n "${BOOSTROOT}" ] && [ -z "${BOOSTLIBS}" ] && [ -z "${BOOSTINCL}" ]; then
-	: # BOOSTROOT only — valid
-elif [ -z "${BOOSTROOT}" ] && [ -n "${BOOSTLIBS}" ] && [ -n "${BOOSTINCL}" ]; then
-	if [ ! -e "${BOOSTINCL}/boost/version.hpp" ]; then
-		echo -e "\nError: incomplete Boost installation."
-		echo -e "Expected to find 'boost/version.hpp' in BOOSTINCL='${BOOSTINCL}'.\nLeaving...\n"
-		exit 1
-	fi
-else
-	echo -e "\nError: inconsistent Boost location variables."
-	echo -e "Set either BOOSTROOT, or both BOOSTLIBS and BOOSTINCL, or none at all. Got:"
-	echo -e "\tBOOSTROOT = ${BOOSTROOT}"
-	echo -e "\tBOOSTLIBS = ${BOOSTLIBS}"
-	echo -e "\tBOOSTINCL = ${BOOSTINCL}"
-	echo -e "Leaving...\n"
-	exit 1
 fi
 
 case "${BUILDMODE}" in
@@ -437,12 +411,7 @@ _print_preset() {
 	_preset_add "GEM_BUILD_WITH_GPU_CONSUMER"  "STRING" "${BUILDGPUCONSUMER}"
 	_preset_add "GEM_BUILD_WITH_MQTT_CONSUMER" "BOOL"   "${BUILDMQTTCONSUMER}"
 	_preset_add "GEM_USE_CUDA_RNG"             "STRING" "${USECUDARNG}"
-	if [ -n "${BOOSTROOT}" ]; then
-		_preset_add "BOOST_ROOT"       "PATH" "${BOOSTROOT}"
-	elif [ -n "${BOOSTLIBS}" ]; then
-		_preset_add "BOOST_LIBRARYDIR" "PATH" "${BOOSTLIBS}"
-		_preset_add "BOOST_INCLUDEDIR" "PATH" "${BOOSTINCL}"
-	fi
+	[ -n "${BOOSTROOT}" ] && _preset_add "BOOST_ROOT" "PATH" "${BOOSTROOT}"
 	[ -n "${MPIROOT}" ] && _preset_add "MPI_HOME" "PATH" "${MPIROOT}"
 	_preset_add "GEM_SKIP_CUDA"                "BOOL"   "${SKIPALLCUDA}"
 	_preset_add "GEM_FORCE_CUDA"               "BOOL"   "${FORCECUDA}"
@@ -514,7 +483,6 @@ fi
 # problems with paths or flags that contain spaces.
 cmake_args=()
 [ -n "${BOOSTROOT}" ] && cmake_args+=("-DBOOST_ROOT=${BOOSTROOT}")
-[ -n "${BOOSTLIBS}" ] && cmake_args+=("-DBOOST_LIBRARYDIR=${BOOSTLIBS}" "-DBOOST_INCLUDEDIR=${BOOSTINCL}")
 cmake_args+=(
 	"-DCMAKE_BUILD_TYPE=${BUILDMODE}"
 	"-DGEM_BUILD_TESTS=${BUILDTESTCODE}"

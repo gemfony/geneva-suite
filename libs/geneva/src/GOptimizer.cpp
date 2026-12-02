@@ -905,7 +905,9 @@ void GOptimizer::checkAdaptionConfigMnemonics_() const {
  * With copy_best_individuals_only the bests of each algorithm went on into the next one and, before
  * its first iteration, into its archive (GOptimizationAlgorithmBase::addCleanStoredBests()): the last
  * algorithm's archive holds the bests of the whole chain. Otherwise each archive holds what its own
- * algorithm found, and they are merged. Either way as many are returned as the last archive holds.
+ * algorithm found, and they are merged. Either way as many are returned as the last archive holds;
+ * getBestGlobalIndividuals() refuses an empty archive, so the result is never empty and the merge
+ * is bounded (a bound of 0 would mean unlimited).
  *
  * @return Copies of the best individuals of the run, best first
  */

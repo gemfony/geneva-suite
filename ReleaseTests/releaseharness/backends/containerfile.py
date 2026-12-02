@@ -12,9 +12,9 @@ building Geneva with both compilers against the single GCC-built Boost (see the
 release matrix). Only if a future Clang genuinely fails to link against the
 GCC-built Boost would a per-compiler Boost be warranted.
 
-The distro ``libboost-*-dev`` packages are intentionally NOT used: the Ubuntu
-archives ship Boost releases older than the required 1.91, and not compiled in
-C++23 mode.
+The distro ``libboost-*-dev`` packages are intentionally NOT used, so that every
+guest OS has the same Boost: older Ubuntu archives ship Boost releases older
+than the required 1.90.
 """
 
 from __future__ import annotations
@@ -109,7 +109,7 @@ RUN CLANG_MAJOR="$(clang --version | sed -nE 's/.*version ([0-9]+).*/\\1/p' | he
 # --- Boost {BOOST_VERSION} from source, C++23 ABI --------------------------------
 # Built ONCE with the system GCC; GCC and Clang share libstdc++ on Linux so the
 # same Boost serves both compilers. The distro libboost packages are
-# deliberately NOT installed: Geneva requires Boost >= 1.91 built in C++23.
+# deliberately NOT installed, so that every guest OS has this same Boost.
 RUN cd /tmp \\
  && curl -fsSL -o {BOOST_TARBALL} "{BOOST_URL}" \\
  && tar xf {BOOST_TARBALL} \\

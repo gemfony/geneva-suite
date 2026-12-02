@@ -688,10 +688,16 @@ TEST_CASE(
     go.push_back(src.clone());
     go.addAlgorithm(algorithm);
 
-    // A regular end without a result: optimize() returns, and GOptimizer holds no individual
+    // A regular end without a result: optimize() returns, GOptimizer holds no individual, and
+    // asking for the bests says that there are none
     REQUIRE_NOTHROW(go.optimize());
     CHECK(Gem::Common::stopRequested());
     CHECK(go.empty());
+    auto const none = ContainsSubstring("No best individual has been recorded");
+    CHECK_THROWS_WITH(go.getBestGlobalIndividual<Genome::GGenome>(), none);
+    CHECK_THROWS_WITH(go.getBestGlobalIndividuals<Genome::GGenome>(), none);
+    CHECK_THROWS_WITH(go.getBestIterationIndividual<Genome::GGenome>(), none);
+    CHECK_THROWS_WITH(go.getBestIterationIndividuals<Genome::GGenome>(), none);
 }
 
 /******************************************************************************/

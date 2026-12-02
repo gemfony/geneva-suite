@@ -54,8 +54,8 @@ class GuestOS:
     slug: str
     image: str
     # NOTE: Boost is built from source (1.91, C++23) inside the image, not from
-    # distro packages — see backends/containerfile.py. The distro libboost
-    # packages are older than the required 1.91 and are not used.
+    # distro packages — see backends/containerfile.py, so that every guest OS has
+    # the same Boost; older distributions ship one below the required 1.90.
 
 
 @dataclass(frozen=True)

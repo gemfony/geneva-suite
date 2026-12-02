@@ -21,9 +21,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   rejects anything lower, and the exported CMake package advertises `cxx_std_23`, so **downstream
   consumers of the `Geneva::` targets are compiled as C++23 too**. A C++20-only toolchain can no
   longer build or link against Geneva.
-- **Boost ≥ 1.91**, built in C++23 mode and with `boost.process.fs=std` (Boost.Process, which
-  common now links, then uses `std::filesystem`; INSTALL, "Compiling Boost"); **CMake ≥ 4.0**;
-  **Catch2 v3** for the tests.
+- **Boost ≥ 1.90** with the compiled components JSON, ProgramOptions and Process; the
+  distribution's packages suffice where they are that new (Ubuntu 26.10), a Boost of one's own is
+  optional (INSTALL, "Compiling Boost"); **CMake ≥ 4.0**; **Catch2 v3** for the tests.
 - **Boost.Regex and Boost.Atomic are no longer required.** Nothing in the collection used them;
   the compiled Boost components a build needs are JSON, ProgramOptions and Process, and the
   installed package and `common`'s link line no longer name the two.
@@ -789,6 +789,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   and no `FindGeneva.cmake`: `find_package(Geneva MODULE)` and the quickstart's fallback to it are
   gone, as every 2.0 installation carries the config package (`find_package(Geneva CONFIG)`;
   `GENEVA_ROOT` names the prefix as for any package).
+- **Binary packages:** `cpack -G DEB` and `cpack -G RPM` in a build directory make a package of the
+  installation that depends on the distribution's Boost (and, with the MPI consumer, Open MPI)
+  development packages; the package name is `geneva-opt`, a pre-release tag follows a tilde in its
+  version (`1.99.0~beta1`). The generator is no longer chosen from `lsb_release` (INSTALL,
+  "c) Binary packages").
 - **The Geneva library ships no concrete optimization individual.** The reusable sample
   problems live in `Gem::Geneva::Individuals` and are packaged next to the library (object
   libraries and loadable modules), not compiled into `gemfony-geneva`; there is no separate
@@ -1049,6 +1054,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   insertion of which nothing is admissible throws with the queue left as it was (it was emptied).
   `setSortOrder()` orders the items held at once. A NaN evaluation is worse than every number,
   through `Gem::Common::isBetter(x, y, sortOrder)`, which geneva's `isBetter()` / `isWorse()` use too.
+  An insertion is all or nothing: an item that fails to be taken (a clone that throws) leaves the
+  queue as it was, and the queue's own items may be offered to it.
+- **`GFixedSizePriorityQueueT::best()` / `worst()` / `at()` hand out the item read-only**
+  (source-breaking): they return `T const &` for every storage policy (they returned the stored
+  handle, through which a pointer policy's item could be changed behind the queue's order).
+  *Migration*: `q.best()->f()` is `q.best().f()`, `q.best().get()` is `&q.best()`; a caller that
+  needs a handle iterates (`begin()` / `end()` still yield the stored handles).
 - **Several public headers moved to sit with the layer they belong to** (source-breaking
   `#include`-path changes; update the paths). The flat-genome / entity headers moved from
   `geneva/ind/` to `geneva/genome/`; the entity multi-constraint headers (`GMultiConstraintT`,

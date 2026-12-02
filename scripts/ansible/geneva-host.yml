@@ -59,7 +59,7 @@
   hosts: all
   become: true
   vars:
-    boost_version: "1.92.0"   # the release built from source; Geneva needs 1.91 or newer
+    boost_version: "1.92.0"   # the release built from source; Geneva needs 1.90 or newer
     boost_prefix: /opt/boost
     boost_toolset: gcc        # gcc or clang: the compiler Geneva will be built with
     geneva_mpi: true          # Open MPI, for the MPI consumer

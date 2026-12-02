@@ -88,7 +88,9 @@ namespace Gem::Weft {
  * insertion, so container reallocation cannot dangle. Each stack frame captures
  * the member key in force when it was opened, so a nested node is attached under
  * the right key even though inner @c member() calls overwrite the pending key.
- * A floating-point value is formatted on the stack and handed over as a view.
+ * A frame is reused by the next node of its depth, so keeping the key allocates
+ * nothing per node; a floating-point value is formatted on the stack and handed
+ * over as a view.
  *
  * @par Navigation (load)
  * The loader walks the parsed tree in the same fixed member order: object
@@ -220,26 +222,32 @@ private:
     };
 
     void place(boost::json::value v) {
-        if(stack_.empty()) {
+        if(depth_ == 0) {
             root_ = std::move(v);
         }
         else {
-            attach(stack_.back().node, std::move(v), pending_key_);
+            attach(stack_[depth_ - 1].node, std::move(v), pending_key_);
         }
     }
 
+    // The frame of a closed node stays in stack_ and is reused by the next node of its depth, so
+    // the key is copied into a string that already has room for it: no allocation per node
     void open(boost::json::value container) {
-        stack_.push_back(Frame{.node = std::move(container), .key = pending_key_});
+        if(depth_ == stack_.size()) {
+            stack_.emplace_back();
+        }
+        Frame &f = stack_[depth_++];
+        f.node = std::move(container);
+        f.key = pending_key_;
     }
 
     void close() {
-        Frame f = std::move(stack_.back());
-        stack_.pop_back();
-        if(stack_.empty()) {
+        Frame &f = stack_[--depth_];
+        if(depth_ == 0) {
             root_ = std::move(f.node);
         }
         else {
-            attach(stack_.back().node, std::move(f.node), f.key);
+            attach(stack_[depth_ - 1].node, std::move(f.node), f.key);
         }
     }
 
@@ -273,7 +281,9 @@ private:
 
     boost::json::value root_;
     std::string pending_key_;
+    // The open nodes are the first depth_ frames; the rest wait for reuse
     std::vector<Frame> stack_;
+    std::size_t depth_ = 0; // the number of open nodes
 };
 
 /******************************************************************************/

@@ -50,28 +50,13 @@ CMAKE="/usr/bin/cmake"
 COMPILER="clang"
 
 #
-# The Boost location parameters.
-#
-# NOTE: you need to either leave all three parameters empty, or set
-# the parameter BOOSTROOT, or set both of BOOSTLIBS and BOOSTINCL.
-# The three count as one setting: a .gcfg of your own that sets any of
-# them (even to "") replaces all three; one that sets none of them keeps
-# the BOOSTROOT given here.
-#
-# If you installed a binary Boost distribution you should first try
-# leaving all three parameters empty (BOOSTROOT="").
-# If you installed Boost from source using a default installation tree,
-# then it should be enough to set BOOSTROOT to the Boost installation prefix.
-# If CMake is not able to find the Boost headers/libraries correctly,
-# or these are installed at non-standard locations, then you should try
-# to set BOOSTLIBS and BOOSTINCL. The folder BOOSTLIBS should be the
-# location of the libboost_* libraries, and the folder BOOSTINCL should
-# be the location of Boost's 'boost/' headers folder where the file
-# 'version.hpp' is found.
+# The Boost location: the installation prefix of the Boost to build with (the
+# directory with include/boost and lib). Empty lets CMake search the system,
+# where it finds the distribution's Boost packages. A Boost compiled yourself
+# is selected by its prefix, also when the distribution's Boost is installed
+# beside it.
 #
 BOOSTROOT="/opt/boost"
-#BOOSTLIBS="/usr/lib"
-#BOOSTINCL="/usr/include"
 
 # Specify the root path of your MPI installation i.e. that among others contains the directories lib/ and bin/
 # If empty, CMake searches for a default MPI installation that might not be the desired one if multiple installations exist

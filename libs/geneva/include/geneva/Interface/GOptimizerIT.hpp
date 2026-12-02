@@ -36,16 +36,15 @@
 // Standard header files go here
 #include <concepts>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <utility>
 #include <vector>
 
 // Boost header files go here
 
 // Geneva headers go here
+#include "common/GChecks.hpp"
 #include "geneva/genome/GGenome.hpp"
 
 namespace Gem::Geneva::Interface {
@@ -58,6 +57,11 @@ namespace Gem::Geneva::Interface {
  * found so far -- both globally and within the current iteration -- as well as basic
  * algorithm metadata and the optimization trigger. The concrete behaviour is supplied by
  * derived classes through the private virtual hooks (the underscore-suffixed members).
+ *
+ * The accessors of the bests read the algorithm's archives without a lock: they are not called
+ * concurrently with optimize() or with any other change of the algorithm. Pluggable monitors run
+ * in the thread of optimize(), between two updates of the archives, and may call them. What they
+ * hand back is a copy, owned by the caller, which may then be used in any thread.
  *
  * @tparam optimizer_type The concrete optimization algorithm type returned by optimize().
  */
@@ -93,7 +97,8 @@ public:
 	  * @brief Retrieves the best individual found so far and converts it to a given target type.
 	  *
 	  * The individual handed back is a fresh copy, solely owned by the caller: it cannot be used to modify
-	  * the optimizer's own best. Throws if the cast to individual_type fails.
+	  * the optimizer's own best. Throws if none was recorded or if the cast to
+	  * individual_type fails.
 	  *
 	  * @tparam individual_type The concrete individual type to cast the best individual to (must derive from Genome::GGenome)
 	  * @return A copy of the best individual found in the optimization run
@@ -102,7 +107,6 @@ public:
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
     std::unique_ptr<individual_type> getBestGlobalIndividual() const {
-        std::scoped_lock<std::mutex> const iteration_best_lock(get_best_mutex_);
         return castBest_<individual_type>(
             this->getBestGlobalIndividual_(),
             "getBestGlobalIndividual"
@@ -115,7 +119,7 @@ public:
 	  * @brief Retrieves a list of the best individuals found so far and converts them to a given target type.
 	  *
 	  * The individuals handed back are fresh copies, solely owned by the caller: they cannot be used to
-	  * modify the optimizer's own bests. Throws if the collection is empty or if any cast fails.
+	  * modify the optimizer's own bests. Throws if none was recorded or if any cast fails.
 	  *
 	  * @tparam individual_type The concrete individual type to cast each best individual to (must derive from Genome::GGenome)
 	  * @return A list of copies of the best individuals found in the optimization run
@@ -124,19 +128,11 @@ public:
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
     std::vector<std::unique_ptr<individual_type>> getBestGlobalIndividuals() const {
-        std::scoped_lock<std::mutex> const iteration_best_lock(get_best_mutex_);
-
         std::vector<std::unique_ptr<individual_type>> best_individuals;
         std::vector<std::unique_ptr<Genome::GGenome>> best_base_individuals =
             this->getBestGlobalIndividuals_();
 
-        // Cross check that we indeed got a valid set of individuals
-        if(best_base_individuals.empty()) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "Received empty collection of best individuals." << '\n'
-            );
-        }
+        Gem::Common::checkThat(not best_base_individuals.empty(), NO_BEST_RECORDED);
 
         best_individuals.reserve(best_base_individuals.size());
         for(auto &ind_ptr : best_base_individuals) {
@@ -154,10 +150,8 @@ public:
 	  * @brief Retrieves the best individual found in the iteration and converts it to a given target type.
 	  *
 	  * The individual handed back is a fresh copy, solely owned by the caller: it cannot be used to modify
-	  * the optimizer's own best. Retrieval of this copy is protected by a lock, so that potentially
-	  * costly operations on results may be performed in parallel (i.e. a copy of the best individual
-	  * is retrieved under protection, any action on this individual may then be carried out in parallel).
-	  * Throws if the cast to individual_type fails.
+	  * the optimizer's own best, and may be used in another thread.
+	  * Throws if none was recorded or if the cast to individual_type fails.
 	  *
 	  * @tparam individual_type The concrete individual type to cast the best individual to (must derive from Genome::GGenome)
 	  * @return A copy of the best individual found in the iteration
@@ -166,7 +160,6 @@ public:
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
     std::unique_ptr<individual_type> getBestIterationIndividual() const {
-        std::scoped_lock<std::mutex> const iteration_best_lock(get_best_mutex_);
         return castBest_<individual_type>(
             this->getBestIterationIndividual_(),
             "getBestIterationIndividual"
@@ -179,7 +172,7 @@ public:
 	  * @brief Retrieves a list of the best individuals found in the iteration and converts them to a given target type.
 	  *
 	  * The individuals handed back are fresh copies, solely owned by the caller: they cannot be used to
-	  * modify the optimizer's own bests. Throws if the collection is empty or if any cast fails.
+	  * modify the optimizer's own bests. Throws if none was recorded or if any cast fails.
 	  *
 	  * @tparam individual_type The concrete individual type to cast each best individual to (must derive from Genome::GGenome)
 	  * @return A list of copies of the best individuals found in the iteration
@@ -188,19 +181,11 @@ public:
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
     std::vector<std::unique_ptr<individual_type>> getBestIterationIndividuals() const {
-        std::scoped_lock<std::mutex> const iteration_best_lock(get_best_mutex_);
-
         std::vector<std::unique_ptr<individual_type>> best_individuals;
         std::vector<std::unique_ptr<Genome::GGenome>> best_base_individuals =
             this->getBestIterationIndividuals_();
 
-        // Cross check that we indeed got a valid set of individuals
-        if(best_base_individuals.empty()) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "Received empty collection of best individuals." << '\n'
-            );
-        }
+        Gem::Common::checkThat(not best_base_individuals.empty(), NO_BEST_RECORDED);
 
         best_individuals.reserve(best_base_individuals.size());
         for(auto &ind_ptr : best_base_individuals) {
@@ -267,11 +252,12 @@ private:
     /** @brief Calculates the fitness of all required individuals; to be re-implemented in derived classes */
     virtual void evaluatePopulation_() = 0;
 
-    /** @brief Retrieves the best individual found globally */
+    /** @brief Retrieves the best individual found globally, or an empty pointer if none was recorded */
     virtual std::unique_ptr<Genome::GGenome> getBestGlobalIndividual_() const = 0;
     /** @brief Retrieves a list of the best individuals found globally*/
     virtual std::vector<std::unique_ptr<Genome::GGenome>> getBestGlobalIndividuals_() const = 0;
-    /** @brief Retrieves the best individual found in the current iteration*/
+    /** @brief Retrieves the best individual found in the current iteration, or an empty pointer if
+     *  none was recorded */
     virtual std::unique_ptr<Genome::GGenome> getBestIterationIndividual_() const = 0;
     /** @brief Retrieves a list of the best individuals found in the current iteration */
     virtual std::vector<std::unique_ptr<Genome::GGenome>> getBestIterationIndividuals_() const = 0;
@@ -290,13 +276,14 @@ private:
      * writing it once keeps the four accessors' failure diagnostics identical.
      *
      * @tparam individual_type The type the individual is converted to
-     * @param ind_ptr The individual to convert (ownership is taken)
+     * @param ind_ptr The individual to convert (ownership is taken); empty if none was recorded
      * @param accessor The calling accessor's name, for the diagnostic
      * @return The same individual, owned as an individual_type
      */
     template <typename individual_type>
     static std::unique_ptr<individual_type>
     castBest_(std::unique_ptr<Genome::GGenome> ind_ptr, std::string_view accessor) {
+        Gem::Common::checkThat(ind_ptr != nullptr, NO_BEST_RECORDED);
         if(auto *converted = dynamic_cast<individual_type *>(ind_ptr.get()); converted != nullptr) {
             std::ignore = ind_ptr.release(); // ownership passes to the converted pointer
             return std::unique_ptr<individual_type>(converted);
@@ -309,10 +296,10 @@ private:
     }
 
     /***************************************************************************/
-    // Data
-
-    mutable std::mutex
-        get_best_mutex_; ///< Protects access to the best individuals (global and per-iteration)
+    /** @brief Why an accessor of the bests throws when the algorithm has recorded none */
+    static constexpr std::string_view NO_BEST_RECORDED =
+        "No best individual has been recorded: nothing was evaluated (the optimization has "
+        "not run, or a stop request ended it before it evaluated an individual)";
 };
 
 /******************************************************************************/

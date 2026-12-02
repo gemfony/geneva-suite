@@ -150,6 +150,17 @@ TARGET_COMPILE_DEFINITIONS(GModuleLoaderTests PRIVATE
 ################################################################################
 # Aggregate `tests-common-unit` target builds every Common test exe at once.
 
+# common runs against a Boost.Process library built with either filesystem choice (INSTALL,
+# "Compiling Boost on Linux") only while it imports no Boost.Process function with a path in its
+# signature.
+IF (UNIX AND NOT APPLE AND CMAKE_NM)
+	ADD_TEST(NAME CommonProcessImportsCarryNoPath
+		COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIBRARY=$<TARGET_FILE:${COMMON_LIBNAME}>
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckProcessImports.cmake)
+	SET_TESTS_PROPERTIES(CommonProcessImportsCarryNoPath PROPERTIES LABELS "common")
+	GEM_TEST_SIZE(CommonProcessImportsCarryNoPath S)
+ENDIF ()
+
 ADD_CUSTOM_TARGET( "tests-common-unit"
 	DEPENDS ${_GEM_COMMON_TEST_TARGETS}
 	COMMENT "Building the unit tests for the \"common\" library."

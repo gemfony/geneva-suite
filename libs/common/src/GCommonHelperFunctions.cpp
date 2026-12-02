@@ -65,8 +65,8 @@
 #include <sys/wait.h> // WIFSIGNALED, WTERMSIG, WEXITSTATUS
 #endif
 
-// Boost.Process v2, built with boost.process.fs=std (INSTALL): BOOST_PROCESS_USE_STD_FS is set for
-// this library in its CMakeLists.txt, so the process paths are std::filesystem paths
+// Boost.Process v2: BOOST_PROCESS_USE_STD_FS is set for this library in its CMakeLists.txt, so the
+// process paths are std::filesystem paths, whichever filesystem the Boost.Process library uses
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <boost/process/v2/environment.hpp>

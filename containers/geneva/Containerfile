@@ -67,10 +67,11 @@ ARG CUDA_PACKAGE=cuda-toolkit-13-3
 ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Etc/UTC
 
-# The packages INSTALL names for building Geneva, OpenMPI for the MPI consumer, and the CUDA
-# toolkit from the Ubuntu archive when asked for. Boost comes from source below: the
-# distribution's Boost is older than the 1.91 Geneva needs. Geneva needs CMake 4.0 or later
-# (Ubuntu 26.10 has 4.3); another BASE_IMAGE with an older one stops here.
+# The packages INSTALL names for building Geneva except Boost, OpenMPI for the MPI consumer, and
+# the CUDA toolkit from the Ubuntu archive when asked for. Boost comes from source below, in the
+# release BOOST_VERSION names, which may be newer than the distribution's (Geneva needs 1.90 or
+# later). Geneva needs CMake 4.0 or later (Ubuntu 26.10 has 4.3); another BASE_IMAGE with an older
+# one stops here.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
         ca-certificates curl bzip2 git make cmake g++ clang catch2 \

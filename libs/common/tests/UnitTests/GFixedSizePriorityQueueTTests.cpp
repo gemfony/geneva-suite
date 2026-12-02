@@ -39,6 +39,7 @@
 #include <memory>
 #include <ranges>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -97,9 +98,17 @@ public:
     /** @brief The number of clones made of any TestItem, so a test can count what an insertion cloned */
     inline static std::size_t n_clones =
         0; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+    /** @brief The number of clones that succeed before every further one throws */
+    inline static std::size_t
+        clones_until_failure = // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+        std::numeric_limits<std::size_t>::max();
 
 private:
     [[nodiscard]] TestItem *clone_() const override {
+        if(clones_until_failure == 0) {
+            throw std::runtime_error("TestItem: the clone fails");
+        }
+        --clones_until_failure;
         ++n_clones;
         return new TestItem(*this);
     }
@@ -205,6 +214,11 @@ inline std::shared_ptr<TestItem> makeStored(double v, std::shared_ptr<TestItem> 
 /** @brief Builds a solely-owned item. */
 inline std::unique_ptr<TestItem> makeStored(double v, std::unique_ptr<TestItem> const & /*tag*/) {
     return std::make_unique<TestItem>(v);
+}
+
+/** @brief The value of an item, as best(), worst() and at() hand it out for the pointer holders. */
+inline double valueOf(TestItem const &item) {
+    return item.value();
 }
 
 /** @brief The numeric value behind a stored handle, whatever the holder. */
@@ -475,7 +489,7 @@ TEMPLATE_TEST_CASE(
 
     // Copies, not the archive's own entries: for the pointer holders the addresses differ.
     if constexpr(not TestType::holds_values) {
-        CHECK(v[0].get() != pq.best().get());
+        CHECK(v[0].get() != &pq.best());
     }
 }
 
@@ -583,7 +597,7 @@ TEMPLATE_TEST_CASE(
     CHECK(valueOf(cp.best()) == 2.0);
     CHECK(valueOf(cp.worst()) == 8.0);
     if constexpr(not TestType::holds_values) {
-        CHECK(cp.best().get() != src.best().get()); // deep-copied, not co-owned
+        CHECK(&cp.best() != &src.best()); // deep-copied, not co-owned
     }
 
     cp.clear();
@@ -640,7 +654,7 @@ TEMPLATE_TEST_CASE(
     // The reconstructed queue is a peer of the original, not an alias of it.
     CHECK_NOTHROW(src.compare(dst, expectation::EQUALITY, 0.));
     if constexpr(not TestType::holds_values) {
-        CHECK(dst.best().get() != src.best().get());
+        CHECK(&dst.best() != &src.best());
     }
 }
 
@@ -836,12 +850,12 @@ TEST_CASE(
         pq.addClone(src);
 
         REQUIRE(pq.size() == 1);
-        CHECK(pq.best().get() != src.get()); // a distinct object
-        CHECK(pq.best()->value() == src->value());
+        CHECK(&pq.best() != src.get()); // a distinct object
+        CHECK(pq.best().value() == src->value());
         CHECK(src.use_count() == 1); // the queue did not become an owner
 
         src->setValue(42.0);
-        CHECK(pq.best()->value() == 2.5); // the stored copy is independent
+        CHECK(pq.best().value() == 2.5); // the stored copy is independent
     }
 
     SECTION("add(handle) makes the queue a second owner of the same object") {
@@ -849,7 +863,7 @@ TEST_CASE(
         pq.add(std::shared_ptr<TestItem>{src}); // an explicit second owner
 
         REQUIRE(pq.size() == 1);
-        CHECK(pq.best().get() == src.get());
+        CHECK(&pq.best() == src.get());
         CHECK(src.use_count() == 2);
     }
 }
@@ -949,8 +963,8 @@ TEST_CASE(
         pq.add(std::move(src));
 
         REQUIRE(pq.size() == 1);
-        CHECK(src == nullptr);         // NOLINT(bugprone-use-after-move)
-        CHECK(pq.best().get() == raw); // the very object, not a copy
+        CHECK(src == nullptr);    // NOLINT(bugprone-use-after-move)
+        CHECK(&pq.best() == raw); // the very object, not a copy
     }
 
     SECTION("addClone leaves the caller owning its object") {
@@ -959,11 +973,11 @@ TEST_CASE(
 
         REQUIRE(pq.size() == 1);
         REQUIRE(src != nullptr);
-        CHECK(pq.best().get() != src.get());
-        CHECK(pq.best()->value() == 2.5);
+        CHECK(&pq.best() != src.get());
+        CHECK(pq.best().value() == 2.5);
 
         src->setValue(42.0);
-        CHECK(pq.best()->value() == 2.5);
+        CHECK(pq.best().value() == 2.5);
     }
 }
 
@@ -1088,8 +1102,8 @@ TEST_CASE(
     pq.addClone(items, /*replace=*/false);
 
     REQUIRE(pq.size() == 2);
-    CHECK(pq.best()->value() == 2.0);
-    CHECK(pq.worst()->value() == 5.0);
+    CHECK(pq.best().value() == 2.0);
+    CHECK(pq.worst().value() == 5.0);
 }
 
 TEST_CASE(
@@ -1127,8 +1141,8 @@ TEST_CASE(
     CHECK(pq.size() == 2);
     CHECK_THROWS_AS(pq.add(std::move(rejected), /*replace=*/true), gem_exception);
     REQUIRE(pq.size() == 2);
-    CHECK(pq.best()->value() == 1.0);
-    CHECK(pq.worst()->value() == 2.0);
+    CHECK(pq.best().value() == 1.0);
+    CHECK(pq.worst().value() == 2.0);
 }
 
 // ---------------------------------------------------------------------------
@@ -1151,8 +1165,8 @@ TEMPLATE_TEST_CASE(
     pq.addClone(items, /*replace=*/false);
     CHECK(TestItem::n_clones == 10);
     REQUIRE(pq.size() == 10);
-    CHECK(pq.best()->value() == 1.0);
-    CHECK(pq.worst()->value() == 10.0);
+    CHECK(pq.best().value() == 1.0);
+    CHECK(pq.worst().value() == 10.0);
 
     // Merging into a full queue clones only what displaces an incumbent
     typename TestType::ContainerType worse;
@@ -1169,14 +1183,14 @@ TEMPLATE_TEST_CASE(
     TestItem::n_clones = 0;
     pq.addClone(better, /*replace=*/false);
     CHECK(TestItem::n_clones == 2);
-    CHECK(pq.best()->value() == 0.25);
-    CHECK(pq.worst()->value() == 8.0);
+    CHECK(pq.best().value() == 0.25);
+    CHECK(pq.worst().value() == 8.0);
 
     // A replacing insertion clones at most the capacity
     TestItem::n_clones = 0;
     pq.addClone(items, /*replace=*/true);
     CHECK(TestItem::n_clones == 10);
-    CHECK(pq.best()->value() == 1.0);
+    CHECK(pq.best().value() == 1.0);
 
     // A single item that does not beat the worst of a full queue is not cloned
     TestItem::n_clones = 0;
@@ -1184,7 +1198,7 @@ TEMPLATE_TEST_CASE(
     CHECK(TestItem::n_clones == 0);
     pq.addClone(item<TestType>(0.0));
     CHECK(TestItem::n_clones == 1);
-    CHECK(pq.best()->value() == 0.0);
+    CHECK(pq.best().value() == 0.0);
 }
 
 TEST_CASE(
@@ -1203,9 +1217,9 @@ TEST_CASE(
     pq.addClone(batch, /*replace=*/false);
     CHECK(TestItem::n_clones == 2); // one 0.0 and the 2.0; the same entries are not cloned
     REQUIRE(pq.size() == 3);
-    CHECK(pq.at(0)->value() == 0.0);
-    CHECK(pq.at(1)->value() == 1.0);
-    CHECK(pq.at(2)->value() == 2.0);
+    CHECK(pq.at(0).value() == 0.0);
+    CHECK(pq.at(1).value() == 1.0);
+    CHECK(pq.at(2).value() == 2.0);
 }
 
 TEST_CASE(
@@ -1242,9 +1256,178 @@ TEST_CASE(
     CHECK(batch[0] != nullptr);
     CHECK(batch[1] == nullptr);
     CHECK(batch[2] != nullptr);
-    CHECK(pq.at(0)->value() == 1.0);
-    CHECK(pq.at(1)->value() == 2.0);
-    CHECK(pq.at(2)->value() == 3.0);
+    CHECK(pq.at(0).value() == 1.0);
+    CHECK(pq.at(1).value() == 2.0);
+    CHECK(pq.at(2).value() == 3.0);
+}
+
+// ---------------------------------------------------------------------------
+// The queue's own items offered to it, and an insertion that fails half-way
+
+namespace {
+
+/** @brief The values of a queue's items, best first */
+template <typename queue_type>
+std::vector<double> valuesOf(queue_type const &pq) {
+    std::vector<double> values;
+    for(auto const &stored : pq) {
+        values.push_back(valueOf(stored));
+    }
+    return values;
+}
+
+/** @brief Makes every clone of a TestItem after the first n throw, for the life of the object */
+struct CloneFailure {
+    explicit CloneFailure(std::size_t n) {
+        TestItem::clones_until_failure = n;
+    }
+    CloneFailure(CloneFailure const &) = delete;
+    CloneFailure &operator=(CloneFailure const &) = delete;
+    ~CloneFailure() {
+        TestItem::clones_until_failure = std::numeric_limits<std::size_t>::max();
+    }
+};
+
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "GFixedSizePriorityQueueT: the queue's own items can be offered to it",
+    "[common][priority-queue]",
+    GFSPQ_ALL_HOLDERS
+) {
+    // Guards against reading the offered items after the queue dropped or moved them: the range
+    // aliases the storage that the insertion replaces or grows.
+    TestType pq(0);
+    for(double const v : {1.0, 2.0, 3.0, 4.0}) {
+        pq.add(item<TestType>(v));
+    }
+
+    SECTION("with replace the queue holds copies of the same items") {
+        pq.addClone(pq.begin(), pq.end(), /*replace=*/true);
+        CHECK(valuesOf(pq) == std::vector<double>{1.0, 2.0, 3.0, 4.0});
+    }
+
+    SECTION("without replace an item is the same entry as itself") {
+        pq.addClone(pq.begin(), pq.end(), /*replace=*/false);
+        if constexpr(TestType::holds_values) {
+            // A value has no identity: every value is held twice
+            CHECK(valuesOf(pq) == std::vector<double>{1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0});
+        }
+        else {
+            CHECK(valuesOf(pq) == std::vector<double>{1.0, 2.0, 3.0, 4.0});
+        }
+    }
+
+    SECTION("a single item of the queue") {
+        pq.addClone(*pq.begin());
+        CHECK(pq.size() == (TestType::holds_values ? 5U : 4U));
+        CHECK(valueOf(pq.at(0)) == 1.0);
+    }
+}
+
+TEMPLATE_TEST_CASE(
+    "GFixedSizePriorityQueueT: a clone that throws leaves the queue as it was",
+    "[common][priority-queue]",
+    SharedPQ,
+    UniquePQ
+) {
+    // Guards against a queue left unsorted, over its capacity or emptied by an insertion that
+    // threw after it had taken some of the items.
+    TestType pq(3);
+    for(double const v : {5.0, 6.0, 7.0}) {
+        pq.add(item<TestType>(v));
+    }
+    auto const replace = GENERATE(false, true);
+    typename TestType::ContainerType batch;
+    batch.push_back(item<TestType>(2.0));
+    batch.push_back(item<TestType>(1.0));
+    batch.push_back(item<TestType>(9.0));
+    {
+        CloneFailure const failure(1); // the second clone throws
+        CHECK_THROWS_AS(pq.addClone(batch, replace), std::runtime_error);
+    }
+    CHECK(pq.getMaxSize() == 3);
+    CHECK(valuesOf(pq) == std::vector<double>{5.0, 6.0, 7.0});
+
+    // The queue goes on working
+    pq.addClone(batch, replace);
+    CHECK(
+        valuesOf(pq) ==
+        (replace ? std::vector<double>{1.0, 2.0, 9.0} : std::vector<double>{1.0, 2.0, 5.0})
+    );
+}
+
+TEST_CASE(
+    "GFixedSizePriorityQueueT<shared_ptr>: the same object offered twice in one batch is one entry",
+    "[common][priority-queue][shared]"
+) {
+    // Also when the queue clones: the second handle is the same entry as the first, not as its copy
+    auto const src = std::make_shared<TestItem>(4.0);
+    std::vector<std::shared_ptr<TestItem>> const batch{src, src};
+    SharedPQ pq(5);
+    pq.addClone(batch, /*replace=*/false);
+    CHECK(pq.size() == 1);
+    pq.add(std::vector<std::shared_ptr<TestItem>>{src, src}, /*replace=*/false);
+    CHECK(pq.size() == 2); // the copy and the object itself
+}
+
+// ---------------------------------------------------------------------------
+// Value storage of a type without a default constructor
+
+namespace {
+
+/** @brief A value type that has no default constructor */
+struct NoDefault {
+    explicit NoDefault(double v)
+      : value(v) {
+    }
+    /** @brief Equality, which the queue's compare() needs @return Whether both values are equal */
+    bool operator==(NoDefault const &) const = default;
+    double value; ///< The value, which is also the evaluation
+};
+
+/** @brief A queue holding NoDefault by value */
+class NoDefaultPQ
+  : public Gem::Common::
+        GReflectiveInterfaceT<NoDefaultPQ, Gem::Common::GValueFixedSizePriorityQueueT<NoDefault>> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "NoDefaultPQ";
+    explicit NoDefaultPQ(std::size_t max_size)
+      : Gem::Common::GReflectiveInterfaceT<
+            NoDefaultPQ,
+            Gem::Common::GValueFixedSizePriorityQueueT<NoDefault>>(max_size) {
+    }
+
+protected:
+    [[nodiscard]] double evaluation(NoDefault const &item) const override {
+        return item.value;
+    }
+};
+
+} // namespace
+
+TEST_CASE(
+    "GFixedSizePriorityQueueT by value: a type without a default constructor can be held",
+    "[common][priority-queue][value]"
+) {
+    // Guards against trimming the queue in a way that needs a default constructor (resize()),
+    // which made the queue uncompilable for such a type
+    NoDefaultPQ pq(2);
+    pq.add(NoDefault{3.0});
+    pq.add(NoDefault{1.0});
+    pq.add(NoDefault{2.0});
+    REQUIRE(pq.size() == 2);
+    CHECK(pq.best().value == 1.0);
+    CHECK(pq.worst().value == 2.0);
+    pq.setMaxSize(1);
+    REQUIRE(pq.size() == 1);
+    CHECK(pq.best().value == 1.0);
 }
 
 // ---------------------------------------------------------------------------
@@ -1265,7 +1448,7 @@ TEMPLATE_TEST_CASE(
     CHECK(valueOf(copied.best()) == 3.0);
     CHECK_NOTHROW(copied.compare(src, expectation::EQUALITY, 0.));
     if constexpr(not TestType::holds_values) {
-        CHECK(copied.best().get() != src.best().get()); // deep-copied, not co-owned
+        CHECK(&copied.best() != &src.best()); // deep-copied, not co-owned
     }
 
     TestType moved_from(src);

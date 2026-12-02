@@ -29,8 +29,9 @@ existing source or build file in the repository.
   OCI-compatible) and Multipass (full VMs, for true multi-distro VM testing)
   can be swapped in.
 * Boost policy: each image **builds Boost 1.91.0 from source in C++23 mode**
-  (`b2 cxxflags="-std=c++23"`). Distro `libboost` packages are NOT used —
-  Geneva requires Boost >= 1.91. A single per-OS image (Boost built once with
+  (`b2 cxxflags="-std=c++23"`). Distro `libboost` packages are NOT used, so that
+  every guest OS gets the same Boost (Geneva requires Boost >= 1.90, which older
+  distributions do not ship). A single per-OS image (Boost built once with
   GCC) serves BOTH the GCC and Clang Geneva builds, since GCC and Clang share
   libstdc++ on Linux.
 * Work area: `$HOME/Testplan` (logs, generated Dockerfiles, reports,

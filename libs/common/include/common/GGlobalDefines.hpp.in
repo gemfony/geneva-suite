@@ -96,7 +96,7 @@
 /**
  * The minimum required Boost version, encoded as an integer.
  * Encoding: major(1 digit) + "0" + minor(2 digits) + "00"
- * Example:  1.91  →  "1" + "0" + "91" + "00"  =  109100
+ * Example:  1.90  →  "1" + "0" + "90" + "00"  =  109000
  *
  * The minimum is written only in CMakeModules/GemRequirements.cmake (GEM_MIN_BOOST_VERSION), from
  * which the build fills in this number when it generates this header.

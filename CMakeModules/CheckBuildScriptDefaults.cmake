@@ -32,7 +32,7 @@
 # scripts/build.sh reads scripts/genevaConfig.gcfg first and then the user's .gcfg, which overrides
 # what it sets. This driver compares the cmake calls build.sh --dryrun prints: without a .gcfg the
 # call is the one for genevaConfig.gcfg itself; a .gcfg that sets only the build mode changes only
-# the build type; one that sets a Boost location variable replaces all three of them.
+# the build type; one that empties BOOSTROOT drops the Boost prefix and leaves the search to CMake.
 #
 # Input (passed via -D):
 #   SCRIPT     the path of scripts/build.sh
@@ -44,8 +44,7 @@ IF(NOT SCRIPT OR NOT WORK_DIR)
 	MESSAGE(FATAL_ERROR "CheckBuildScriptDefaults.cmake needs -DSCRIPT=<build.sh> and -DWORK_DIR=<directory>")
 ENDIF()
 FILE(REMOVE_RECURSE "${WORK_DIR}")
-FILE(MAKE_DIRECTORY "${WORK_DIR}/boost/include/boost")
-FILE(WRITE "${WORK_DIR}/boost/include/boost/version.hpp" "")
+FILE(MAKE_DIRECTORY "${WORK_DIR}")
 
 # _call <variable> [<.gcfg>]: the cmake call build.sh --dryrun prints in WORK_DIR
 FUNCTION(_call _var)
@@ -76,9 +75,10 @@ _call(_release release.gcfg)
 STRING(REPLACE "-DCMAKE_BUILD_TYPE=Debug" "-DCMAKE_BUILD_TYPE=Release" _expected "${_none}")
 _expect("a .gcfg with only BUILDMODE changes only the build type" "${_release}" "${_expected}")
 
-FILE(WRITE "${WORK_DIR}/split.gcfg"
-	"BOOSTLIBS=\"${WORK_DIR}/boost/lib\"\nBOOSTINCL=\"${WORK_DIR}/boost/include\"\n")
-_call(_split split.gcfg)
-STRING(REGEX REPLACE "-DBOOST_ROOT=[^ ]* " "-DBOOST_LIBRARYDIR=${WORK_DIR}/boost/lib -DBOOST_INCLUDEDIR=${WORK_DIR}/boost/include "
-	_expected "${_none}")
-_expect("a .gcfg with BOOSTLIBS and BOOSTINCL replaces BOOSTROOT" "${_split}" "${_expected}")
+FILE(WRITE "${WORK_DIR}/system-boost.gcfg" "BOOSTROOT=\"\"\n")
+_call(_system system-boost.gcfg)
+STRING(REGEX REPLACE "-DBOOST_ROOT=[^ ]* " "" _expected "${_none}")
+IF(_expected STREQUAL _none)
+	MESSAGE(FATAL_ERROR "the call without a .gcfg names no Boost prefix to drop:\n  ${_none}")
+ENDIF()
+_expect("a .gcfg with an empty BOOSTROOT leaves the Boost search to CMake" "${_system}" "${_expected}")
