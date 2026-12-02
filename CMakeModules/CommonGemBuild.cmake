@@ -95,12 +95,6 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	################################################################################
 	# Define the required Boost environment
 
-	SET (Boost_USE_MULTITHREAD ON)
-	SET (Boost_ADDITIONAL_VERSIONS
-			"1.90.0"
-			"1.90"
-	)
-
 	SET (Boost_USE_STATIC_LIBS OFF)
 
 	# The minimum Boost version is GEM_MIN_BOOST_VERSION (GemRequirements.cmake)
@@ -282,7 +276,6 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	MESSAGE ("\tin ${CMAKE_BUILD_TYPE} mode")
 
 	MESSAGE ("\twith Boost include location:\t ${Boost_INCLUDE_DIRS}")
-	MESSAGE ("\twith Boost library location:\t ${Boost_LIBRARY_DIRS}")
 
 	MESSAGE ("\tusing compiler:\t\t\t ${CMAKE_CXX_COMPILER_ID} v${CMAKE_CXX_COMPILER_VERSION}")
 	STRING (TOUPPER ${CMAKE_BUILD_TYPE} B_MODE)
