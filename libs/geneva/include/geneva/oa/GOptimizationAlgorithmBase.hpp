@@ -131,6 +131,7 @@ struct GOptimizationAlgorithmSettings {
     /// The number of iterations after which a report is issued (0: none)
     std::uint32_t report_interval = DEFAULTREPORTITER;
     /// The number of best individuals recorded: the capacity of the global and of the iteration archive
+    /// (0: no limit; the global archive then keeps every distinct individual offered to it)
     std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS;
     /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
     std::int32_t cp_interval = DEFAULTCHECKPOINTIT;
@@ -230,7 +231,10 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "n_record_best_individuals",
                 &S::n_record_best_individuals,
-                "Indicates how many \"best\" individuals should be recorded in each iteration"
+                "Indicates how many \"best\" individuals should be recorded in each iteration.\n"
+                "0 means: no limit. The global archive then keeps every distinct individual\n"
+                "offered to it, in the Pareto modes of the evolutionary algorithm the\n"
+                "non-dominated individuals of the whole run."
             ),
             setting(
                 "cp_interval",

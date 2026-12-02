@@ -83,8 +83,8 @@ using Gem::Common::checkThat;
 /**
  * Refuses settings that do not fit; it never corrects them. The checks are those the setters of the
  * settings made before they became a struct: the minimum and maximum of the iterations and of the
- * duration are in order, the late-return buffer factor is not negative, at least one best
- * individual is recorded, and the checkpoint location names a directory.
+ * duration are in order, the late-return buffer factor is not negative, and the checkpoint location
+ * names a directory.
  */
 void GOptimizationAlgorithmSettings::check() const {
     using Gem::Common::checkThat;
@@ -109,7 +109,6 @@ void GOptimizationAlgorithmSettings::check() const {
         late_return_cap_factor,
         " is negative"
     );
-    checkThat(n_record_best_individuals > 0, "The number of best individuals to be recorded is 0");
     checkThat(
         not terminate_on_file_modification || termination_file.has_value(),
         "terminate_on_file_modification is true, but termination_file is null: name the file whose "

@@ -90,6 +90,64 @@ paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome
 
 /******************************************************************************/
 /**
+ * @brief The NSGA-II crowding distance of each member of a set of individuals: per criterion, the
+ * distance between the member's two neighbours in that criterion, divided by the set's span in it,
+ * summed over the criteria. The members at either end of a criterion get an infinite distance. A small
+ * distance marks a member whose neighbours lie close, so that it adds little to the spread of the set.
+ * (Deb, Pratap, Agarwal, Meyarivan, "NSGA-II", IEEE Trans. Evol. Comput. 6(2), 2002.)
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @return The distance of each member, in the order of @p members
+ */
+inline std::vector<double>
+crowdingDistances(const std::vector<const Gem::Geneva::Genome::GGenome *> &members) {
+    const std::size_t n = members.size();
+    std::vector<double> crowd(n, 0.);
+    if(n == 0) {
+        return crowd;
+    }
+    const std::size_t n_crit = members.front()->numberOfResults();
+    for(std::size_t c = 0; c < n_crit; ++c) {
+        // The members sorted by criterion c
+        std::vector<std::size_t> by_c(n);
+        std::ranges::iota(by_c, 0);
+        const auto val = [&](std::size_t i) { return members[i]->transformed_fitness(c); };
+        std::ranges::sort(by_c, std::ranges::less{}, val);
+        crowd[by_c.front()] = std::numeric_limits<double>::infinity();
+        crowd[by_c.back()] = std::numeric_limits<double>::infinity();
+        const double span = val(by_c.back()) - val(by_c.front());
+        if(span <= 0.) {
+            continue;
+        }
+        for(std::size_t j = 1; j + 1 < n; ++j) {
+            crowd[by_c[j]] += (val(by_c[j + 1]) - val(by_c[j - 1])) / span;
+        }
+    }
+    return crowd;
+}
+
+/******************************************************************************/
+/**
+ * @brief Reduces a set of mutually non-dominated individuals to at most @p n_keep members by removing
+ * the most crowded member (smallest crowdingDistances()), one at a time, and computing the distances
+ * anew after each removal. The members at the ends of each criterion stay as long as @p n_keep leaves
+ * room for them, and the others spread along the front. Of equally crowded members the first goes.
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @param n_keep The number of members that stay
+ * @return The members that stay, in their order in @p members
+ */
+inline std::vector<const Gem::Geneva::Genome::GGenome *>
+trimByCrowding(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
+    while(members.size() > n_keep) {
+        const std::vector<double> crowd = crowdingDistances(members);
+        members.erase(members.begin() + (std::ranges::min_element(crowd) - crowd.begin()));
+    }
+    return members;
+}
+
+/******************************************************************************/
+/**
  * @brief NSGA-II ranking (best-first): a fast non-dominated sort partitions the population into
  * non-domination fronts, and within each front the individuals are ordered by @e decreasing crowding
  * distance (boundary points get infinite crowding so they are always retained). Concatenating the fronts
@@ -147,36 +205,19 @@ paretoFronts(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
 }
 
 /** @brief nonDominatedRank() step 2: append one front's indices to @p order, by decreasing crowding
- *  distance (boundary points get infinite crowding so they are always retained). */
+ *  distance (crowdingDistances(); its boundary points come first). */
 inline void appendFrontByCrowding(
     const std::vector<const Gem::Geneva::Genome::GGenome *> &pop,
     const std::vector<std::size_t> &front,
-    std::size_t n_crit,
     std::vector<std::size_t> &order
 ) {
-    const std::size_t fs = front.size();
-    std::vector<double> crowd(fs, 0.);
-    for(std::size_t c = 0; c < n_crit; ++c) {
-        // Sort this front by criterion c.
-        std::vector<std::size_t> by_c(fs);
-        std::ranges::iota(by_c, 0);
-        const auto val = [&](std::size_t local) {
-            return pop[front[local]]->transformed_fitness(c);
-        };
-        std::ranges::sort(by_c, std::ranges::less{}, val);
-        // Boundary points get infinite crowding (always retained).
-        crowd[by_c.front()] = std::numeric_limits<double>::infinity();
-        crowd[by_c.back()] = std::numeric_limits<double>::infinity();
-        const double span = val(by_c.back()) - val(by_c.front());
-        if(span <= 0.) {
-            continue;
-        }
-        for(std::size_t j = 1; j + 1 < fs; ++j) {
-            crowd[by_c[j]] += (val(by_c[j + 1]) - val(by_c[j - 1])) / span;
-        }
+    std::vector<const Gem::Geneva::Genome::GGenome *> members;
+    members.reserve(front.size());
+    for(std::size_t const i : front) {
+        members.push_back(pop[i]);
     }
-    // Order this front by decreasing crowding distance.
-    std::vector<std::size_t> local_order(fs);
+    const std::vector<double> crowd = crowdingDistances(members);
+    std::vector<std::size_t> local_order(front.size());
     std::ranges::iota(local_order, 0);
     std::ranges::sort(local_order, std::ranges::greater{}, [&](std::size_t i) { return crowd[i]; });
     for(std::size_t const local : local_order) {
@@ -189,14 +230,12 @@ inline void appendFrontByCrowding(
 inline std::vector<std::size_t>
 nonDominatedRank(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
     const std::size_t sz = pop.size();
-    const std::size_t n_crit = sz > 0 ? pop[0]->numberOfResults() : 1;
-
     const std::vector<std::vector<std::size_t>> fronts = Detail::paretoFronts(pop);
 
     std::vector<std::size_t> order;
     order.reserve(sz);
     for(const auto &front : fronts) {
-        Detail::appendFrontByCrowding(pop, front, n_crit, order);
+        Detail::appendFrontByCrowding(pop, front, order);
     }
     return order;
 }

@@ -196,7 +196,6 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
             "minimum duration"
         );
         refused([](auto &s) { s.late_return_cap_factor = -1.; }, "negative");
-        refused([](auto &s) { s.n_record_best_individuals = 0; }, "recorded");
         refused([](auto &s) { s.cp_base_name = ""; }, "cp_base_name");
         refused([](auto &s) { s.cp_directory = ""; }, "cp_directory");
         refused(
@@ -210,6 +209,9 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         auto s = nm.settings();
         s.max_iterations = 0;
         s.min_iterations = 5;
+        CHECK_NOTHROW(nm.setSettings(s));
+        // No limit on the archives is a choice, not a mistake
+        s.n_record_best_individuals = 0;
         CHECK_NOTHROW(nm.setSettings(s));
     }
 

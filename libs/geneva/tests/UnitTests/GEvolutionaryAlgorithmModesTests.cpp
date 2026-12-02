@@ -898,6 +898,50 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE("ea's global Pareto archive is trimmed as its setting says", "[ea][oa][pareto]") {
+    // Five trade-offs for an archive of three: by the primary criterion the three lowest first
+    // criteria stay (one end of the front); by crowding both ends and the middle stay
+    auto const mode = GENERATE(
+        Gem::Geneva::sortingMode::MUCOMMANU_PARETO,
+        Gem::Geneva::sortingMode::MUPLUSNU_PARETO
+    );
+    ParetoArchiveProbe ea(mode);
+    std::vector<Point> const front{{0., 7.}, {1., 6.3}, {1.1, 6.2}, {3.5, 3.5}, {7., 0.}};
+
+    SECTION("by the primary criterion") {
+        Genome::GGenomeFixedSizePriorityQueue archive(3);
+        ea.setPopulation(front);
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {1., 6.3}, {1.1, 6.2}});
+    }
+
+    SECTION("by crowding: the ends stay and the rest spreads") {
+        ea.settings().pareto_archive_trim = Gem::Geneva::paretoArchiveTrim::CROWDING;
+        Genome::GGenomeFixedSizePriorityQueue archive(3);
+        ea.setPopulation(front);
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {3.5, 3.5}, {7., 0.}});
+        CHECK(archive.getMaxSize() == 3);
+
+        // A newcomer that lies closer to its neighbours than the members do goes again, and the
+        // members offered once more are held once
+        ea.setPopulation({{5., 2.}, {0., 7.}, {3.5, 3.5}});
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {3.5, 3.5}, {7., 0.}});
+        CHECK(archive.size() == 3);
+    }
+
+    SECTION("without a limit every non-dominated individual stays") {
+        ea.settings().pareto_archive_trim = Gem::Geneva::paretoArchiveTrim::CROWDING;
+        Genome::GGenomeFixedSizePriorityQueue archive(0);
+        ea.setPopulation(front);
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(archive.size() == front.size());
+    }
+}
+
+/******************************************************************************/
+
 namespace {
 /** An evaluated ParetoPoint at (x, y) under the given direction */
 std::unique_ptr<ParetoPoint> evaluatedPoint(double x, double y, Gem::Geneva::maxMode m) {

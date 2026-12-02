@@ -98,7 +98,10 @@
     },
     "n_record_best_individuals": {
         "comment": [
-            "Indicates how many \"best\" individuals should be recorded in each iteration"
+            "Indicates how many \"best\" individuals should be recorded in each iteration.",
+            "0 means: no limit. The global archive then keeps every distinct individual",
+            "offered to it, in the Pareto modes of the evolutionary algorithm the",
+            "non-dominated individuals of the whole run."
         ],
         "default": 10,
         "value": 10
@@ -296,5 +299,21 @@
         ],
         "default": true,
         "value": true
+    },
+    "pareto_archive_trim": {
+        "comment": [
+            "How the global archive of a Pareto sorting mode is trimmed when it holds",
+            "more non-dominated individuals than n_record_best_individuals (0: never).",
+            "PRIMARY: keep the best by the first criterion [default]",
+            "CROWDING: remove the most crowded one at a time (NSGA-II crowding distance),",
+            "so the ends of the front stay and the rest spreads along it",
+            "Provisional: one of the two will stay after their comparison"
+        ],
+        "names": [
+            "PRIMARY",
+            "CROWDING"
+        ],
+        "default": "PRIMARY",
+        "value": "PRIMARY"
     }
 }

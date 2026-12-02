@@ -73,6 +73,7 @@ GEvolutionaryAlgorithm.json: min_duration string
 GEvolutionaryAlgorithm.json: min_iterations integer
 GEvolutionaryAlgorithm.json: n_adaption_threads integer
 GEvolutionaryAlgorithm.json: n_record_best_individuals integer
+GEvolutionaryAlgorithm.json: pareto_archive_trim enum PRIMARY|CROWDING
 GEvolutionaryAlgorithm.json: population.n_parents integer
 GEvolutionaryAlgorithm.json: population.size integer
 GEvolutionaryAlgorithm.json: population_growth.growth_rate integer
