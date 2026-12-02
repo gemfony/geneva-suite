@@ -1036,6 +1036,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   single-criterion sorting modes `getBestIterationIndividual(s)()` returned the best of all
   iterations so far, as the global accessors do; the iteration archive is now replaced in every
   iteration, as in the other algorithms and the Pareto modes.
+- **The EA's global archive in the Pareto modes keeps the run's non-dominated individuals**
+  (behaviour change): it was replaced by the current front in every iteration, which dropped the
+  bests a chain handed over and, under comma selection, earlier trade-offs. Each front is now merged
+  in and only what is dominated drops out (`GFixedSizePriorityQueueT::eraseIf()` is new).
 - **`n_record_best_individuals` sets the capacity of both archives** (behaviour change): the
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
   well. In code it is `settings().n_record_best_individuals`.

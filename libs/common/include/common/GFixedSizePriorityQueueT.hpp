@@ -551,6 +551,39 @@ public:
 
     /***************************************************************************/
     /**
+     * @brief Removes every item for which a predicate holds
+     *
+     * The order of the items that stay is kept, so the queue stays sorted. A caller that judges
+     * the items by more than their evaluation (a user such as an archive of non-dominated items)
+     * decides which ones go; the queue decides only where new ones stand.
+     *
+     * The predicate is asked about every item before the queue changes, so an exception from it
+     * (or from the allocation) leaves the queue as it was.
+     *
+     * @param pred Called with each item, read-only; true removes the item
+     * @return The number of items removed
+     */
+    template <std::predicate<ValueType const &> pred_type>
+    std::size_t eraseIf(pred_type pred) {
+        std::vector<bool> remove;
+        remove.reserve(data_cnt_.size());
+        for(auto const &item : data_cnt_) {
+            remove.push_back(pred(itemOf_(item)));
+        }
+        ContainerType kept;
+        kept.reserve(data_cnt_.size());
+        for(auto &&[item, removed] : std::views::zip(data_cnt_, remove)) {
+            if(not removed) {
+                kept.push_back(std::move_if_noexcept(item));
+            }
+        }
+        std::size_t const n_removed = data_cnt_.size() - kept.size();
+        data_cnt_.swap(kept);
+        return n_removed;
+    }
+
+    /***************************************************************************/
+    /**
      * @brief Sets the maximum size of the priority queue
      *
      * If the queue currently holds more items than max_size, surplus

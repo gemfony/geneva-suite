@@ -285,9 +285,18 @@ std::vector<TunableParam> GType::tunableManifest() {
 
 /******************************************************************************/
 
+/**
+ * @brief Adds the iteration's bests to the global archive. In the single-criterion modes these are
+ * the parents. In the Pareto modes the archive keeps the non-dominated individuals of the whole run:
+ * it becomes the non-dominated subset of its own members and the current Pareto front, so a member
+ * leaves only when a later individual dominates it. The archive's own rules then apply as in every
+ * mode: one entry per set of parameter values, and beyond its size the worst by the primary
+ * criterion are dropped (and forgotten: a later individual they would have dominated may enter).
+ *
+ * @param best_individuals The global archive
+ */
 void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) {
     constexpr bool DO_NOT_REPLACE = false;
-    constexpr bool REPLACE = true;
 
     checkThat(not this->empty(), "Tried to retrieve the best individuals of an empty population");
 
@@ -308,7 +317,32 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
         // those over rather than cloning them a second time.
         std::vector<std::unique_ptr<Genome::GGenome>> pareto_inds;
         this->extractCurrentParetoIndividuals(pareto_inds);
-        best_individuals.add(std::move(pareto_inds), REPLACE);
+
+        // Who is dominated is decided over archive and front together, before either changes
+        std::vector<Genome::GGenome const *> pool;
+        for(auto const &held : best_individuals) {
+            pool.push_back(held.get());
+        }
+        for(auto const &ind : pareto_inds) {
+            pool.push_back(ind.get());
+        }
+        std::vector<Genome::GGenome const *> dominated;
+        std::ranges::copy_if(pool, std::back_inserter(dominated), [&pool](auto const *candidate) {
+            return std::ranges::any_of(pool, [candidate](auto const *other) {
+                return paretoDominates(*other, *candidate);
+            });
+        });
+        auto const is_dominated = [&dominated](Genome::GGenome const *ind) {
+            return std::ranges::contains(dominated, ind);
+        };
+
+        best_individuals.eraseIf([&is_dominated](Genome::GGenome const &held) {
+            return is_dominated(&held);
+        });
+        std::erase_if(pareto_inds, [&is_dominated](auto const &ind) {
+            return is_dominated(ind.get());
+        });
+        best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
     } break;
     }
 }

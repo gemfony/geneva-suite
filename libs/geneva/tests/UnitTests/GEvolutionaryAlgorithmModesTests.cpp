@@ -37,6 +37,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
@@ -53,6 +54,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <boost/json/parse.hpp>
@@ -68,6 +70,7 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/genome/GGenomeMultiConstraint.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
@@ -77,6 +80,7 @@
 #include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
+#include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (the recording monitor)
 
@@ -772,6 +776,158 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
         for(auto const &ind : p->getBestGlobalIndividuals<Genome::GGenome>()) {
             auto const values = ind->parameterValues<double>();
             CHECK(seen.insert(values).second);
+        }
+    }
+}
+
+/******************************************************************************/
+
+namespace {
+/**
+ * A two-criterion genome whose criteria are its two parameters (x, y) in [0, 8), both minimized: the
+ * evaluation of a hand-made individual is known, so who dominates whom is fixed by construction.
+ */
+class ParetoPoint : public Genome::GGenomeT<ParetoPoint> {
+public:
+    using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ParetoPoint";
+
+    explicit ParetoPoint(double x = 4., double y = 4.) {
+        Genome::GGenomeBuilder b;
+        b.addDoubles(1, Genome::Bounds{0., 8.}).init(x);
+        b.addDoubles(1, Genome::Bounds{0., 8.}).init(y);
+        this->setGenome(b.build());
+        this->setNumberOfResults(2);
+    }
+    ParetoPoint(const ParetoPoint &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        auto const v = this->parameterValues<double>();
+        return {v.at(0), v.at(1)};
+    }
+};
+
+/** An EA whose archive updates a test calls directly, on a population it has set by hand. */
+class ParetoArchiveProbe : public OA::GEvolutionaryAlgorithm {
+public:
+    using OA::GEvolutionaryAlgorithm::updateGlobalBestsPQ_;
+    using OA::GEvolutionaryAlgorithm::updateIterationBestsPQ_;
+
+    explicit ParetoArchiveProbe(Gem::Geneva::sortingMode mode) {
+        this->settings().sorting_mode = mode;
+    }
+
+    /** Replaces the population by evaluated individuals at the given points */
+    void setPopulation(std::vector<std::pair<double, double>> const &points) {
+        this->clear();
+        for(auto const &[x, y] : points) {
+            auto ind = std::make_unique<ParetoPoint>(x, y);
+            ind->process();
+            this->push_back(std::move(ind));
+        }
+    }
+};
+
+/** The points (both criteria) an archive holds */
+std::set<std::pair<double, double>> pointsOf(Genome::GGenomeFixedSizePriorityQueue const &archive) {
+    std::set<std::pair<double, double>> points;
+    for(auto const &ind : archive) {
+        points.emplace(ind->raw_fitness(0), ind->raw_fitness(1));
+    }
+    return points;
+}
+
+using Point = std::pair<double, double>;
+} // namespace
+
+TEST_CASE(
+    "ea's global archive keeps the non-dominated individuals of a Pareto run",
+    "[ea][oa][pareto]"
+) {
+    // In both Pareto modes the global archive holds the non-dominated subset of what it held and of
+    // each new front. Guards against the archive being replaced by the current front, which lost the
+    // bests a chain handed over and, under comma selection, every earlier trade-off.
+    auto const mode = GENERATE(
+        Gem::Geneva::sortingMode::MUCOMMANU_PARETO,
+        Gem::Geneva::sortingMode::MUPLUSNU_PARETO
+    );
+    ParetoArchiveProbe ea(mode);
+    Genome::GGenomeFixedSizePriorityQueue archive(10);
+
+    SECTION("a best handed over by a previous algorithm stays while no front dominates it") {
+        ea.setPopulation({{0., 7.}});
+        ea.addCleanStoredBests(archive);
+        ea.setPopulation({{1., 1.}, {3., 0.}, {2., 2.}});
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {1., 1.}, {3., 0.}});
+    }
+
+    SECTION(
+        "an earlier trade-off stays, a dominated member drops out, a dominated newcomer stays out"
+    ) {
+        ea.setPopulation({{1., 6.}, {6., 1.}, {5., 5.}});
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{1., 6.}, {6., 1.}, {5., 5.}});
+
+        // All three are on the new front: (4, 4) dominates (5, 5), the archive's (1, 6) dominates
+        // (2, 7), and (6, 1) is offered again
+        ea.setPopulation({{4., 4.}, {2., 7.}, {6., 1.}});
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{1., 6.}, {6., 1.}, {4., 4.}});
+        CHECK(archive.size() == 3); // (6, 1) is held once
+    }
+
+    SECTION("beyond its size the archive is trimmed by the primary criterion") {
+        Genome::GGenomeFixedSizePriorityQueue small(2);
+        ea.setPopulation({{1., 6.}, {6., 1.}, {3., 3.}});
+        ea.updateGlobalBestsPQ_(small);
+        CHECK(pointsOf(small) == std::set<Point>{{1., 6.}, {3., 3.}});
+    }
+
+    SECTION("the iteration archive holds the current front only") {
+        Genome::GGenomeFixedSizePriorityQueue iteration(10);
+        ea.setPopulation({{1., 6.}, {6., 1.}, {7., 7.}});
+        ea.updateIterationBestsPQ_(iteration);
+        CHECK(pointsOf(iteration) == std::set<Point>{{1., 6.}, {6., 1.}});
+        ea.setPopulation({{5., 5.}, {6., 6.}});
+        ea.updateIterationBestsPQ_(iteration);
+        CHECK(pointsOf(iteration) == std::set<Point>{{5., 5.}});
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a Pareto EA keeps the best a chain hands it over to the end of its run",
+    "[ea][oa][pareto]"
+) {
+    // The best handed over, (0, 0), dominates every other point, so no individual of the run can
+    // replace it; comma selection loses it from the population after the first iteration. Guards
+    // against an archive that holds the last front only. The archive holds no dominated member.
+    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    p->settings().population_size = 6;
+    p->settings().n_parents = 2;
+    p->settings().max_iterations = 3;
+    p->settings().max_stall_iterations = 0;
+    p->settings().report_interval = 0;
+    p->settings().sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_PARETO;
+    auto handed_over = std::make_unique<ParetoPoint>(0., 0.);
+    handed_over->process();
+    p->push_back(std::move(handed_over));
+    auto cfg = OA::makeAdaptionConfig(ParetoPoint{});
+    cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // every child moves away from its parent
+    cfg->groupDouble(1).gauss(0.3, 0., 1e-3, 1., 1.);
+    p->setAdaptionConfig(cfg);
+    p->optimize();
+
+    auto const bests = p->getBestGlobalIndividuals<ParetoPoint>();
+    CHECK(std::ranges::any_of(bests, [](auto const &ind) {
+        return ind->raw_fitness(0) == 0. && ind->raw_fitness(1) == 0.;
+    }));
+    for(auto const &a : bests) {
+        for(auto const &b : bests) {
+            CHECK_FALSE(OA::paretoDominates(*a, *b));
         }
     }
 }

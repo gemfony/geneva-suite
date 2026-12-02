@@ -1431,6 +1431,43 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
+// Removal by a predicate
+
+TEMPLATE_TEST_CASE(
+    "GFixedSizePriorityQueueT: eraseIf removes the items a predicate names and keeps the order",
+    "[common][priority-queue]",
+    GFSPQ_ALL_HOLDERS
+) {
+    TestType pq(4);
+    for(double const v : {4.0, 1.0, 3.0, 2.0}) {
+        pq.add(item<TestType>(v));
+    }
+
+    CHECK(pq.eraseIf([](auto const &x) { return valueOf(x) == 2.0 || valueOf(x) == 4.0; }) == 2);
+    CHECK(valuesOf(pq) == std::vector<double>{1.0, 3.0});
+    CHECK(pq.eraseIf([](auto const &) { return false; }) == 0);
+    CHECK(valuesOf(pq) == std::vector<double>{1.0, 3.0});
+
+    // A predicate that throws leaves the queue as it was
+    CHECK_THROWS_AS(
+        pq.eraseIf([](auto const &x) {
+            if(valueOf(x) == 3.0) {
+                throw std::runtime_error("the predicate fails");
+            }
+            return true;
+        }),
+        std::runtime_error
+    );
+    CHECK(valuesOf(pq) == std::vector<double>{1.0, 3.0});
+
+    // The places that were freed are offered again, in order
+    pq.add(item<TestType>(2.0));
+    pq.add(item<TestType>(0.5));
+    pq.add(item<TestType>(5.0));
+    CHECK(valuesOf(pq) == std::vector<double>{0.5, 1.0, 2.0, 3.0});
+}
+
+// ---------------------------------------------------------------------------
 // The public functions that had no test of their own
 
 TEMPLATE_TEST_CASE(
