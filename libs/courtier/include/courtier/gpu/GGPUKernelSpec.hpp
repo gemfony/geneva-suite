@@ -75,16 +75,10 @@ namespace Gem::Courtier::GPU {
  * The launch geometry for one bulk kernel launch. The framework computes a 1D grid over the batch
  * (one thread per batch item) from block_x; a marshaller with more than one thread per item
  * (GGPUEvaluableI::parallelWorkPerItem()) gets one block of that many threads per item instead,
- * and block_x does not apply. The other dimensions are available for kernels that want a 2D/3D
- * decomposition. A grid extent of 0 means "compute it from the item count and the block size".
+ * and block_x does not apply. The grid always follows from the item count and the block size.
  */
 struct LaunchConfig {
     unsigned int block_x = Gem::Courtier::GGPUCONSUMERBLOCKX;
-    unsigned int block_y = 1;
-    unsigned int block_z = 1;
-    unsigned int grid_x = 0; // 0 == auto (ceil(n_items / block_x))
-    unsigned int grid_y = 0;
-    unsigned int grid_z = 0;
 };
 
 /******************************************************************************/
