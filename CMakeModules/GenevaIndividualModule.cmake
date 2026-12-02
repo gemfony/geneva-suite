@@ -49,138 +49,136 @@
 #
 ################################################################################
 
-IF(NOT GENEVA_INDIVIDUAL_MODULE_INCLUDED)
-	SET(GENEVA_INDIVIDUAL_MODULE_INCLUDED TRUE)
+# Included by the in-tree build and by every find_package(Geneva); the helpers are defined once.
+include_guard(GLOBAL)
 
-	IF(NOT GENEVA_INDIVIDUAL_TARGET)
+IF(NOT GENEVA_INDIVIDUAL_TARGET)
+	MESSAGE(FATAL_ERROR
+		"GenevaIndividualModule.cmake included without GENEVA_INDIVIDUAL_TARGET set. "
+		"Set it to the geneva library target (gemfony-geneva in the tree, Geneva::geneva installed).")
+ENDIF()
+
+###############################################################################
+# GENEVA_ADD_INDIVIDUAL_MODULE(<target> <source> [<source> ...])
+#
+# Builds a runtime-loadable individual (optimization-problem) module as a shared MODULE, following the
+# reference pattern of the example loadable-individual. The .so carries the problem code + its
+# archive registration + the gem_module_manifest() entry point, and links NONE of the Geneva
+# libraries -- it needs only their HEADERS at compile time and resolves their symbols from the host
+# process at load (the loader uses RTLD_GLOBAL).
+#
+# The module keeps the "lib" prefix (CMake MODULE libraries drop it by default) so the artifact is named
+# lib<target>.so, matching the individual-module convention. The caller's own source directory is on the
+# include path so the glue translation unit finds its problem header.
+FUNCTION(GENEVA_ADD_INDIVIDUAL_MODULE _target)
+	IF(${ARGC} LESS 2)
 		MESSAGE(FATAL_ERROR
-			"GenevaIndividualModule.cmake included without GENEVA_INDIVIDUAL_TARGET set. "
-			"Set it to the geneva library target (gemfony-geneva in the tree, Geneva::geneva installed).")
+			"GENEVA_ADD_INDIVIDUAL_MODULE(${_target}): at least one source file is required")
+	ENDIF()
+	ADD_LIBRARY(${_target} MODULE ${ARGN})
+	# MODULE libraries drop the "lib" prefix by default; keep it so the .so is named lib<target>.so.
+	SET_TARGET_PROPERTIES(${_target} PROPERTIES PREFIX "lib")
+	TARGET_COMPILE_OPTIONS(${_target} PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
+	TARGET_LINK_LIBRARIES(${_target} PRIVATE $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
+	TARGET_INCLUDE_DIRECTORIES(${_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+ENDFUNCTION()
+
+###############################################################################
+# GENEVA_DECLARE_INDIVIDUAL(<name>
+#     MODE    <load|compile|both>
+#     SOURCES <individual.cpp> [<more.cpp> ...]
+#     [MODULE <glue.cpp>]
+#     [CONFIG <path>])
+#
+# The packaging declaration for a Geneva optimization individual. It encodes the maintainer's DA1b model:
+# the SAME individual source can be packaged two ways at once, and the author states the intent at the
+# definition site. It ONLY packages -- it never modifies or generates any C++ (an individual derived from
+# GGenomeT registers itself for archives under its class_name).
+#
+#   MODE compile  -> an OBJECT library <name>-obj built from SOURCES. A binary that COMPILES the individual
+#                    in links this target, so the individual's static initializers (its archive-tag
+#                    registration) are pulled in and never stripped.
+#   MODE load     -> a shared MODULE lib<name>.so built from SOURCES + the MODULE glue TU. It links NONE of
+#                    the Geneva libraries (their symbols resolve from the host process at load via
+#                    RTLD_GLOBAL; only their headers are needed) and is loaded at runtime via --individual.
+#   MODE both     -> both of the above; the module reuses the object library's compiled objects
+#                    ($<TARGET_OBJECTS:...>) rather than recompiling SOURCES.
+#
+# The MODULE glue TU (the fixed extern "C" gem_module_manifest() entry point) is compiled into the
+# module .so ONLY, never the object library: the manifest symbol name is fixed, so a compile-in binary that
+# links two individuals must not contain two definitions of it. Hence SOURCES = the individual (class +
+# export, in both targets) and MODULE = the glue (module only). The ONE hard rule the author must honour
+# (not enforceable in CMake): a single PROCESS must never both compile-in and load the same individual --
+# Geneva allows exactly one optimization problem per process and refuses the second claim, naming both.
+#
+# CONFIG, when given, is recorded on the module target (property GENEVA_INDIVIDUAL_CONFIG) for downstream
+# config materialization; it is the same path the author passes to individualManifest<> in the glue TU.
+FUNCTION(GENEVA_DECLARE_INDIVIDUAL _name)
+	CMAKE_PARSE_ARGUMENTS(GDI "" "MODE;MODULE;CONFIG" "SOURCES" ${ARGN})
+
+	IF(NOT GDI_MODE)
+		MESSAGE(FATAL_ERROR "GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE <load|compile|both> is required")
+	ENDIF()
+	IF(NOT GDI_MODE MATCHES "^(load|compile|both)$")
+		MESSAGE(FATAL_ERROR
+			"GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE must be load, compile or both (got '${GDI_MODE}')")
+	ENDIF()
+	IF(NOT GDI_SOURCES)
+		MESSAGE(FATAL_ERROR "GENEVA_DECLARE_INDIVIDUAL(${_name}): SOURCES <individual.cpp> is required")
 	ENDIF()
 
-	###############################################################################
-	# GENEVA_ADD_INDIVIDUAL_MODULE(<target> <source> [<source> ...])
-	#
-	# Builds a runtime-loadable individual (optimization-problem) module as a shared MODULE, following the
-	# reference pattern of the example loadable-individual. The .so carries the problem code + its
-	# archive registration + the gem_module_manifest() entry point, and links NONE of the Geneva
-	# libraries -- it needs only their HEADERS at compile time and resolves their symbols from the host
-	# process at load (the loader uses RTLD_GLOBAL).
-	#
-	# The module keeps the "lib" prefix (CMake MODULE libraries drop it by default) so the artifact is named
-	# lib<target>.so, matching the individual-module convention. The caller's own source directory is on the
-	# include path so the glue translation unit finds its problem header.
-	FUNCTION(GENEVA_ADD_INDIVIDUAL_MODULE _target)
-		IF(${ARGC} LESS 2)
-			MESSAGE(FATAL_ERROR
-				"GENEVA_ADD_INDIVIDUAL_MODULE(${_target}): at least one source file is required")
-		ENDIF()
-		ADD_LIBRARY(${_target} MODULE ${ARGN})
-		# MODULE libraries drop the "lib" prefix by default; keep it so the .so is named lib<target>.so.
-		SET_TARGET_PROPERTIES(${_target} PROPERTIES PREFIX "lib")
-		TARGET_COMPILE_OPTIONS(${_target} PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
-		TARGET_LINK_LIBRARIES(${_target} PRIVATE $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
-		TARGET_INCLUDE_DIRECTORIES(${_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-	ENDFUNCTION()
+	SET(_want_compile FALSE)
+	SET(_want_load FALSE)
+	IF(GDI_MODE STREQUAL "compile" OR GDI_MODE STREQUAL "both")
+		SET(_want_compile TRUE)
+	ENDIF()
+	IF(GDI_MODE STREQUAL "load" OR GDI_MODE STREQUAL "both")
+		SET(_want_load TRUE)
+	ENDIF()
 
-	###############################################################################
-	# GENEVA_DECLARE_INDIVIDUAL(<name>
-	#     MODE    <load|compile|both>
-	#     SOURCES <individual.cpp> [<more.cpp> ...]
-	#     [MODULE <glue.cpp>]
-	#     [CONFIG <path>])
-	#
-	# The packaging declaration for a Geneva optimization individual. It encodes the maintainer's DA1b model:
-	# the SAME individual source can be packaged two ways at once, and the author states the intent at the
-	# definition site. It ONLY packages -- it never modifies or generates any C++ (an individual derived from
-	# GGenomeT registers itself for archives under its class_name).
-	#
-	#   MODE compile  -> an OBJECT library <name>-obj built from SOURCES. A binary that COMPILES the individual
-	#                    in links this target, so the individual's static initializers (its archive-tag
-	#                    registration) are pulled in and never stripped.
-	#   MODE load     -> a shared MODULE lib<name>.so built from SOURCES + the MODULE glue TU. It links NONE of
-	#                    the Geneva libraries (their symbols resolve from the host process at load via
-	#                    RTLD_GLOBAL; only their headers are needed) and is loaded at runtime via --individual.
-	#   MODE both     -> both of the above; the module reuses the object library's compiled objects
-	#                    ($<TARGET_OBJECTS:...>) rather than recompiling SOURCES.
-	#
-	# The MODULE glue TU (the fixed extern "C" gem_module_manifest() entry point) is compiled into the
-	# module .so ONLY, never the object library: the manifest symbol name is fixed, so a compile-in binary that
-	# links two individuals must not contain two definitions of it. Hence SOURCES = the individual (class +
-	# export, in both targets) and MODULE = the glue (module only). The ONE hard rule the author must honour
-	# (not enforceable in CMake): a single PROCESS must never both compile-in and load the same individual --
-	# Geneva allows exactly one optimization problem per process and refuses the second claim, naming both.
-	#
-	# CONFIG, when given, is recorded on the module target (property GENEVA_INDIVIDUAL_CONFIG) for downstream
-	# config materialization; it is the same path the author passes to individualManifest<> in the glue TU.
-	FUNCTION(GENEVA_DECLARE_INDIVIDUAL _name)
-		CMAKE_PARSE_ARGUMENTS(GDI "" "MODE;MODULE;CONFIG" "SOURCES" ${ARGN})
+	# The MODULE glue TU is the module's manifest entry point: required for a loadable module, and
+	# meaningless (and unsafe -- fixed symbol name) outside one.
+	IF(_want_load AND NOT GDI_MODULE)
+		MESSAGE(FATAL_ERROR
+			"GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE ${GDI_MODE} needs MODULE <glue.cpp> (the module entry point)")
+	ENDIF()
+	IF(GDI_MODULE AND NOT _want_load)
+		MESSAGE(FATAL_ERROR
+			"GENEVA_DECLARE_INDIVIDUAL(${_name}): MODULE is only valid for MODE load or both")
+	ENDIF()
 
-		IF(NOT GDI_MODE)
-			MESSAGE(FATAL_ERROR "GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE <load|compile|both> is required")
-		ENDIF()
-		IF(NOT GDI_MODE MATCHES "^(load|compile|both)$")
-			MESSAGE(FATAL_ERROR
-				"GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE must be load, compile or both (got '${GDI_MODE}')")
-		ENDIF()
-		IF(NOT GDI_SOURCES)
-			MESSAGE(FATAL_ERROR "GENEVA_DECLARE_INDIVIDUAL(${_name}): SOURCES <individual.cpp> is required")
-		ENDIF()
+	# (A) compile/both: the OBJECT library of the individual's own sources (class + archive registration).
+	# PIC so its objects are equally usable in the shared module (both) and in any consumer.
+	IF(_want_compile)
+		ADD_LIBRARY(${_name}-obj OBJECT ${GDI_SOURCES})
+		SET_TARGET_PROPERTIES(${_name}-obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+		TARGET_COMPILE_OPTIONS(${_name}-obj PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
+		TARGET_LINK_LIBRARIES(${_name}-obj PUBLIC $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
+		TARGET_INCLUDE_DIRECTORIES(${_name}-obj PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+		# NOTE on link order: every in-tree consumer lists <name>-obj BEFORE the Geneva and Boost libraries.
+		# The reason this NOTE originally gave no longer holds -- it was about --as-needed dropping the
+		# shared libboost_serialization, and Geneva links no Boost.Serialization at all since the move to
+		# Gem::Weft. The convention is kept because it costs nothing and because CMake deduplicates a
+		# shared library to its FIRST position, so a usage requirement declared here could not reorder one
+		# anyway.
+	ENDIF()
 
-		SET(_want_compile FALSE)
-		SET(_want_load FALSE)
-		IF(GDI_MODE STREQUAL "compile" OR GDI_MODE STREQUAL "both")
-			SET(_want_compile TRUE)
-		ENDIF()
-		IF(GDI_MODE STREQUAL "load" OR GDI_MODE STREQUAL "both")
-			SET(_want_load TRUE)
-		ENDIF()
-
-		# The MODULE glue TU is the module's manifest entry point: required for a loadable module, and
-		# meaningless (and unsafe -- fixed symbol name) outside one.
-		IF(_want_load AND NOT GDI_MODULE)
-			MESSAGE(FATAL_ERROR
-				"GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE ${GDI_MODE} needs MODULE <glue.cpp> (the module entry point)")
-		ENDIF()
-		IF(GDI_MODULE AND NOT _want_load)
-			MESSAGE(FATAL_ERROR
-				"GENEVA_DECLARE_INDIVIDUAL(${_name}): MODULE is only valid for MODE load or both")
-		ENDIF()
-
-		# (A) compile/both: the OBJECT library of the individual's own sources (class + archive registration).
-		# PIC so its objects are equally usable in the shared module (both) and in any consumer.
+	# (B) load/both: the shared MODULE lib<name>.so. It reuses the object library's objects where they
+	# exist (both) or compiles SOURCES itself (load-only), plus the MODULE glue (module ONLY). It links no
+	# Geneva libraries -- exactly the GENEVA_ADD_INDIVIDUAL_MODULE recipe.
+	IF(_want_load)
 		IF(_want_compile)
-			ADD_LIBRARY(${_name}-obj OBJECT ${GDI_SOURCES})
-			SET_TARGET_PROPERTIES(${_name}-obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
-			TARGET_COMPILE_OPTIONS(${_name}-obj PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
-			TARGET_LINK_LIBRARIES(${_name}-obj PUBLIC $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
-			TARGET_INCLUDE_DIRECTORIES(${_name}-obj PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-			# NOTE on link order: every in-tree consumer lists <name>-obj BEFORE the Geneva and Boost libraries.
-			# The reason this NOTE originally gave no longer holds -- it was about --as-needed dropping the
-			# shared libboost_serialization, and Geneva links no Boost.Serialization at all since the move to
-			# Gem::Weft. The convention is kept because it costs nothing and because CMake deduplicates a
-			# shared library to its FIRST position, so a usage requirement declared here could not reorder one
-			# anyway.
+			ADD_LIBRARY(${_name} MODULE $<TARGET_OBJECTS:${_name}-obj> ${GDI_MODULE})
+		ELSE()
+			ADD_LIBRARY(${_name} MODULE ${GDI_SOURCES} ${GDI_MODULE})
 		ENDIF()
-
-		# (B) load/both: the shared MODULE lib<name>.so. It reuses the object library's objects where they
-		# exist (both) or compiles SOURCES itself (load-only), plus the MODULE glue (module ONLY). It links no
-		# Geneva libraries -- exactly the GENEVA_ADD_INDIVIDUAL_MODULE recipe.
-		IF(_want_load)
-			IF(_want_compile)
-				ADD_LIBRARY(${_name} MODULE $<TARGET_OBJECTS:${_name}-obj> ${GDI_MODULE})
-			ELSE()
-				ADD_LIBRARY(${_name} MODULE ${GDI_SOURCES} ${GDI_MODULE})
-			ENDIF()
-			# MODULE libraries drop the "lib" prefix by default; keep it so the .so is named lib<name>.so.
-			SET_TARGET_PROPERTIES(${_name} PROPERTIES PREFIX "lib")
-			TARGET_COMPILE_OPTIONS(${_name} PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
-			TARGET_LINK_LIBRARIES(${_name} PRIVATE $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
-			TARGET_INCLUDE_DIRECTORIES(${_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-			IF(GDI_CONFIG)
-				SET_TARGET_PROPERTIES(${_name} PROPERTIES GENEVA_INDIVIDUAL_CONFIG "${GDI_CONFIG}")
-			ENDIF()
+		# MODULE libraries drop the "lib" prefix by default; keep it so the .so is named lib<name>.so.
+		SET_TARGET_PROPERTIES(${_name} PROPERTIES PREFIX "lib")
+		TARGET_COMPILE_OPTIONS(${_name} PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
+		TARGET_LINK_LIBRARIES(${_name} PRIVATE $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
+		TARGET_INCLUDE_DIRECTORIES(${_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+		IF(GDI_CONFIG)
+			SET_TARGET_PROPERTIES(${_name} PROPERTIES GENEVA_INDIVIDUAL_CONFIG "${GDI_CONFIG}")
 		ENDIF()
-	ENDFUNCTION()
-
-ENDIF(NOT GENEVA_INDIVIDUAL_MODULE_INCLUDED)
+	ENDIF()
+ENDFUNCTION()

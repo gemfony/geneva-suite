@@ -27,7 +27,7 @@
 #
 ################################################################################
 
-CMAKE_MINIMUM_REQUIRED(VERSION 4.0 FATAL_ERROR)
+CMAKE_MINIMUM_REQUIRED(VERSION 4.0)
 
 MESSAGE ("")
 

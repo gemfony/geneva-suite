@@ -27,10 +27,6 @@
 #
 ################################################################################
 
-# Include guard
-IF(NOT IDENTIFY_SYSTEM_PARAMETERS_INCLUDED)
-SET(IDENTIFY_SYSTEM_PARAMETERS_INCLUDED TRUE)
-
 ###############################################################################
 # Includes
 
@@ -136,11 +132,6 @@ FUNCTION (
         MESSAGE(FATAL_ERROR "Compiler version ${CMAKE_CXX_COMPILER_VERSION} is too old. Need >= ${COMPILER_MIN_VER}.")
     ENDIF()
 ENDFUNCTION()
-
-###############################################################################
-# End of the include-guard
-
-ENDIF(NOT IDENTIFY_SYSTEM_PARAMETERS_INCLUDED)
 
 ###############################################################################
 # Done
