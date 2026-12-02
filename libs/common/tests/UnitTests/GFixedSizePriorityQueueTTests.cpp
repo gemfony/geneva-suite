@@ -1201,10 +1201,50 @@ TEST_CASE(
     }
     TestItem::n_clones = 0;
     pq.addClone(batch, /*replace=*/false);
+    CHECK(TestItem::n_clones == 2); // one 0.0 and the 2.0; the same entries are not cloned
     REQUIRE(pq.size() == 3);
     CHECK(pq.at(0)->value() == 0.0);
     CHECK(pq.at(1)->value() == 1.0);
     CHECK(pq.at(2)->value() == 2.0);
+}
+
+TEST_CASE(
+    "GFixedSizePriorityQueueT: a same entry is neither cloned nor taken from the caller",
+    "[common][priority-queue][unique]"
+) {
+    // Regression: a candidate was taken -- cloned by addClone, moved out of the caller's handle by
+    // add -- before the queue found that it already held the same entry, and then dropped.
+    ValueUniquePQ pq(10);
+    pq.add(std::make_unique<TestItem>(1.0));
+    pq.add(std::make_unique<TestItem>(2.0));
+
+    auto const duplicate = std::make_unique<TestItem>(2.0);
+    TestItem::n_clones = 0;
+    pq.addClone(duplicate);
+    CHECK(TestItem::n_clones == 0);
+    CHECK(pq.size() == 2);
+
+    auto handle = std::make_unique<TestItem>(1.0);
+    TestItem const *const raw = handle.get();
+    pq.add(std::move(handle));
+    CHECK(pq.size() == 2);
+    // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move): a same entry stays with the caller
+    REQUIRE(handle != nullptr);
+    CHECK(handle.get() == raw);
+
+    // The same in bulk: the same entries stay with the caller, the new one is taken
+    std::vector<std::unique_ptr<TestItem>> batch;
+    batch.push_back(std::make_unique<TestItem>(1.0));
+    batch.push_back(std::make_unique<TestItem>(3.0));
+    batch.push_back(std::make_unique<TestItem>(2.0));
+    pq.add(batch.begin(), batch.end(), /*replace=*/false);
+    REQUIRE(pq.size() == 3);
+    CHECK(batch[0] != nullptr);
+    CHECK(batch[1] == nullptr);
+    CHECK(batch[2] != nullptr);
+    CHECK(pq.at(0)->value() == 1.0);
+    CHECK(pq.at(1)->value() == 2.0);
+    CHECK(pq.at(2)->value() == 3.0);
 }
 
 // ---------------------------------------------------------------------------
