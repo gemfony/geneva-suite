@@ -119,6 +119,13 @@ GENEVA_DECLARE_INDIVIDUAL(GFunctionIndividual
 INSTALL ( TARGETS GLineFitIndividual GNeuralNetworkIndividual GExternalEvaluatorIndividual
 	GFunctionIndividual DESTINATION ${INSTALL_PREFIX_LIBS} )
 
+# GParetoBenchmarkIndividual evaluates the multi-criterion benchmark problems with a known Pareto
+# front (ZDT1, ZDT2, DTLZ2); it is built in code by the programs that measure multi-criterion
+# algorithms, so MODE compile: an object library, no module.
+GENEVA_DECLARE_INDIVIDUAL(GParetoBenchmarkIndividual
+	MODE    compile
+	SOURCES individuals/GParetoBenchmarkIndividual.cpp)
+
 # GMetaOptimizerIndividualT is the meta-optimization umbrella individual (example meta-optimizer).
 # It is a class template whose default and only exported instantiation is
 # GMetaOptimizerIndividualT<GFunctionIndividual>, so it needs GFunctionIndividual at compile and
