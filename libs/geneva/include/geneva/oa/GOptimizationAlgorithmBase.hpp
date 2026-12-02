@@ -792,8 +792,9 @@ protected:
 
     /**
      * @brief Submits the contiguous sub-range [start, end) of @p work_items for evaluation through
-     *  courtier. The algorithm passes the range it wants evaluated explicitly (no per-item DO_PROCESS
-     *  flagging needed); the consumer marks and reconciles exactly that span in place.
+     *  courtier. The consumer evaluates the individuals of the range that are due for processing --
+     *  every change of an individual marks it due -- and reconciles the span in place; an unchanged
+     *  individual keeps its result and is not counted as an evaluation.
      */
     Gem::Courtier::submission_status_t workOn(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,

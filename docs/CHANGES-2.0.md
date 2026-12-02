@@ -308,9 +308,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   configuration file, `settings().max_evaluations`; 0, the default, means no limit). A run uses at most this many
   evaluations, often fewer, because an iteration is never cut: before it
   starts, the algorithm states the evaluations it will request (exactly, or an upper bound for
-  gradient descent's line searches), and the run ends instead if they would exceed the limit --
+  gradient descent's line searches and Nelder-Mead), and the run ends instead if they would exceed the limit --
   with 2 parents, 20 children and a limit of 123 after 6 iterations and 122 evaluations. The
-  count (`getNEvaluations()`) holds every individual an algorithm hands over for evaluation,
+  count (`getNEvaluations()`) holds every individual that is evaluated (an unchanged one is not),
   whatever the consumer; a consumer's resubmission of one is not counted again. It is kept in
   the checkpoint, and the limit is that of the resuming job. A limit that leaves no room for the
   first iteration, a limit together with gradient descent's error estimation, and a limit on an
@@ -459,6 +459,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   population, transport-agnostic. The former per-algorithm broker/executor injection —
   `setBroker` / `setLocalConsumer` and the `GBrokerT` / `GExecutorT` wrappers — has been
   **removed**. Serial execution is just the local thread consumer (`stc`) with one worker.
+- **Only changed work items are evaluated:** a consumer processes the due items of a submission (a
+  new one, or one marked due -- every change of an individual marks it) and leaves processed ones
+  untouched; GSA, Nelder-Mead and gradient descent no longer evaluate their unchanged points again.
 - **Meta-optimization** (tuning an algorithm's own parameters) is now the single facility
   `GMetaEvolutionaryAlgorithm` (example meta-optimizer), which evaluates its umbrella individuals on
   its own orchestration pool while their sub-optimizations submit to the one process

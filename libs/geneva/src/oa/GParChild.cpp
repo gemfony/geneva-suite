@@ -458,13 +458,12 @@ void GParChild::adaptChildren_() {
             // vanish or have been altered once the thread has started and adaption is requested.
             // Drive the data-oriented adaption from the OA-owned config instead of the
             // individual's own adapt(). The config is read-only here, so the schedule stays lock-free.
-            // A child is evaluated also when no adaption changed it (its adaption probability may
-            // have reached 0): it is a new candidate, and the algorithms evaluate every child.
+            // An adaption marks the child due for evaluation; a child no adaption changed (its
+            // adaption probability may have reached 0) is a copy of its parent and keeps the
+            // parent's result.
             [it, cfg = adaption_config_.get()] {
                 auto &flat = dynamic_cast<Genome::GGenome &>((*(*it)));
-                std::size_t const n_adaptions = adaptIndividual(flat, (*it)->scratch(), *cfg);
-                flat.mark_as_due_for_processing();
-                return n_adaptions;
+                return adaptIndividual(flat, (*it)->scratch(), *cfg);
             } // Returns the number of adaptions
         ));
     }
@@ -909,7 +908,8 @@ bool GParChild::populationGrowthDue_() const {
  * @brief The evaluations the next iteration requests (the look-ahead of the limit on evaluations):
  * the size of its evaluation range -- the whole population in the first iteration of a run, the
  * children and any parent not yet evaluated afterwards -- with the individuals a scheduled
- * population growth adds at the start of the iteration (cycleLogic_()). The count is exact.
+ * population growth adds at the start of the iteration (cycleLogic_()). The count is exact, unless a
+ * child no adaption changed is not evaluated again (then it is an upper bound).
  *
  * @return The number of evaluations of the next iteration
  */

@@ -279,6 +279,61 @@ TEST_CASE(
 
 /******************************************************************************/
 
+// The items are checked one by one; the complexity counted is that of Catch2's macros.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+TEST_CASE(
+    "courtier(websocket): only the items that are due are sent to a client",
+    "[courtier][websocket][net][due]"
+) {
+    // Guards against a processed item of a submitted range being sent over the wire again.
+    constexpr std::size_t ITEMS = 8;
+    c2::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .serializationMode = BIN,
+        .nThreads = 2,
+    };
+    auto consumer = std::make_shared<c2::GWebsocketConsumerT<GFaultyContainer>>(config);
+    consumer->startServer();
+    config.port = consumer->getPort();
+
+    // The client counts every item it is sent, by the item's number
+    auto received = std::make_shared<std::vector<std::size_t>>(ITEMS, 0);
+    auto received_mutex = std::make_shared<std::mutex>();
+    auto client = std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(config);
+    client->setItemProcessor([received, received_mutex](GFaultyContainer &item) {
+        {
+            const std::scoped_lock lock(*received_mutex);
+            ++received->at(item.get_stored_number());
+        }
+        item.markAsProcessedWith({true});
+    });
+    std::jthread runner([client] { client->run(); });
+
+    auto items = make_batch(ITEMS);
+    const auto submit = [&consumer, &items] {
+        consumer->processBatch(
+            std::span<item_ptr>(items.data(), items.size()),
+            c2::GSubmissionPolicy::full_success_or_fatal()
+        );
+    };
+    submit();
+    items[2]->mark_as_due_for_processing();
+    items[5]->mark_as_due_for_processing();
+    submit();
+
+    client->flagCloseRequested();
+    runner.join();
+    consumer->stopServer();
+
+    CHECK(count_processed(items) == ITEMS);
+    const std::scoped_lock lock(*received_mutex);
+    for(std::size_t i = 0; i < ITEMS; ++i) {
+        CHECK(received->at(i) == ((i == 2 || i == 5) ? 2U : 1U));
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "courtier(websocket): a client whose server vanishes ends at its reconnect limit",
     "[courtier][websocket][net]"

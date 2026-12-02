@@ -139,7 +139,8 @@ void GConjugateGradientDescent::resetToOptimizationStart_() {
  * The conjugate-gradient step uses
  * the difference quotients evaluated in the *previous* iteration (they are
  * still stored on the individuals), then the children are rebuilt around the
- * stepped parents and the whole population is re-evaluated.
+ * stepped parents and every individual that changed is evaluated (a starting point the line search
+ * could not move keeps its result).
  *
  * @return A tuple holding the best achieved fitness (raw and transformed)
  */
@@ -341,16 +342,12 @@ void GConjugateGradientDescent::updateParentIndividuals() {
             opts
         );
 
-        // 5) Apply the accepted step. A starting point for which no step satisfied Armijo is left in
-        //    place: it has effectively converged (zero gradient) or sits where the current direction
-        //    cannot improve it. It still re-joins the next population evaluation (its position is
-        //    unchanged, so the recomputed fitness is identical), so mark it due either way -- the
-        //    per-iteration evaluation contract requires every individual to be due for processing.
+        // 5) Apply the accepted step (the assignment marks the starting point due for evaluation).
+        //    A starting point for which no step satisfied Armijo is left in place: it has
+        //    effectively converged (zero gradient) or sits where the current direction cannot
+        //    improve it. It keeps its result and is not evaluated again.
         if(lr.success) {
             this->at(i)->assignFPValueVectorInternal(lr.x_new, activityMode::ACTIVEONLY);
-        }
-        else {
-            this->at(i)->mark_as_due_for_processing();
         }
 
         // 6) Remember gradient/direction for the next conjugate step (on the slot's scratch).
@@ -728,12 +725,6 @@ void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBui
  */
 void GConjugateGradientDescent::evaluatePopulation_() {
     using namespace Gem::Courtier;
-
-    GEM_DEBUG_CHECK(
-        not this->afterFirstIteration() ||
-            std::ranges::all_of(*this, [](auto const &p) { return p->is_due_for_processing(); }),
-        "an individual is not due for processing"
-    );
 
     // A conjugate-gradient method needs a complete set of evaluated solutions: the strict submission
     // policy (getSubmissionPolicy_()) ends the run otherwise.

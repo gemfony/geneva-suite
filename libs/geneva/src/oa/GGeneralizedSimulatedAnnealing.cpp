@@ -365,7 +365,6 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
         }
 
         this->at(proposalPos(c))->assignFPValueVectorInternal(x_new, activityMode::ACTIVEONLY);
-        this->at(proposalPos(c))->mark_as_due_for_processing();
     }
 }
 
@@ -436,11 +435,13 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
 
 /******************************************************************************/
 /**
- * Submits the whole population to the one process consumer and waits for processed items. Mirrors the
+ * Submits the whole population to the one process consumer, which evaluates the individuals that changed,
+ * and waits for processed items. Mirrors the
  * stock EA's submission path (workOnPopulation reconciles the contiguous range in place).
  */
 void GGeneralizedSimulatedAnnealing::evaluatePopulation_() {
-    // The consumer returns every slot evaluated (a failed one refilled with a marked substitute).
+    // Only the proposals changed, so only they are evaluated; a current point keeps its result. A
+    // failed evaluation comes back refilled with a marked substitute.
     this->workOnPopulation(0, this->size());
 }
 
@@ -452,11 +453,11 @@ void GGeneralizedSimulatedAnnealing::evaluatePopulation_() {
  *   1. After the first iteration, apply the generalized acceptance rule to the proposals evaluated in
  *      the previous iteration (cooling + reannealing).
  *   2. Propose a new point for every chain (into its proposal slot).
- *   3. (Re-)evaluate the whole population.
+ *   3. Evaluate the proposals (a current point is unchanged and keeps its result).
  *
  * The global best is retained across iterations by the base class's global priority queue, which is fed
  * the whole population every iteration; cycleLogic_ therefore reports the best (raw, transformed)
- * fitness among all the individuals evaluated this iteration.
+ * fitness among all the individuals of this iteration.
  *
  * @return The best (current or proposal) energy found in this iteration
  */

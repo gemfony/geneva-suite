@@ -411,7 +411,6 @@ void GStandardPSO2011::updatePositions() {
         // A coordinate that left its range is folded back by the genome on assignment (continuous
         // reflection); no explicit boundary confinement here.
         this->at(i)->assignFPValueVectorInternal(x, activityMode::ACTIVEONLY);
-        this->at(i)->mark_as_due_for_processing();
     }
 }
 

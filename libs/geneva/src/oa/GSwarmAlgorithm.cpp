@@ -809,7 +809,8 @@ void GSwarmAlgorithm::evaluatePopulation_() {
     using namespace Gem::Courtier;
 
     //--------------------------------------------------------------------------------
-    // Submit work items and wait for results (courtier marks + reconciles the whole population). A
+    // Submit work items and wait for results (courtier evaluates the changed individuals and reconciles
+    // the whole population). A
     // failed evaluation comes back as a marked substitute: a copy of a member that may belong to
     // another neighborhood, so the neighborhoods are counted again below.
     this->workOnPopulation(0, this->data_cnt_.size());

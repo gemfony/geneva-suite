@@ -173,13 +173,14 @@ void GType::extractCurrentParetoIndividuals(
 Gem::Courtier::submission_status_t
 GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     if(inline_evaluation_) {
-        // process() throws when an evaluation fails, so every item it returns from is evaluated
+        // As a consumer does, only the individuals that are due are evaluated. process() throws
+        // when an evaluation fails, so every item it returns from is evaluated.
         end = std::min(end, this->size());
-        if(start < end) {
-            this->countEvaluations_(end - start);
-        }
         for(std::size_t i = start; i < end; ++i) {
-            this->at(i)->process();
+            if(this->at(i)->is_due_for_processing()) {
+                this->countEvaluations_(1);
+                this->at(i)->process();
+            }
         }
         return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = false};
     }
@@ -439,18 +440,6 @@ void GType::populationSanityChecks_() const {
 
 void GType::evaluatePopulation_() {
     const std::tuple<std::size_t, std::size_t> range = getEvaluationRange_();
-
-    GEM_DEBUG_CHECK(
-        std::ranges::all_of(
-            *this | std::views::drop(this->getNParents()),
-            [](auto const &ind_ptr) { return ind_ptr->is_due_for_processing(); }
-        ),
-        "a child in range ",
-        std::get<0>(range),
-        " - ",
-        std::get<1>(range),
-        " is not due for processing"
-    );
 
     // The population may be larger than its size: the first iteration of a later algorithm of a
     // GOptimizer chain holds every individual the one before handed over, and selectBest_() reduces

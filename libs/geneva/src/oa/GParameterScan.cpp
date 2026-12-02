@@ -434,11 +434,6 @@ void GParameterScan::updateSelectedParameters() {
             ind.assignValueVector<double>(d_data);
         }
 
-        //------------------------------------------------------------------------
-        // Mark the individual as "dirty", so it gets re-evaluated the
-        // next time the fitness() function is called
-        this->at(ind_pos)->mark_as_due_for_processing();
-
         // We were successful
         cycle_logic_halt_ = false;
 
@@ -480,9 +475,8 @@ void GParameterScan::randomInitPopulation() {
     std::size_t ind_pos = 0;
 
     while(true) {
-        // Randomly (re-)initialize the current individual and mark it for re-evaluation.
+        // Randomly (re-)initialize the current individual, which marks it due for evaluation.
         this->at(ind_pos)->randomInit(activityMode::ACTIVEONLY);
-        this->at(ind_pos)->mark_as_due_for_processing();
 
         // Count this initialized work item.
         ++scans_performed_;

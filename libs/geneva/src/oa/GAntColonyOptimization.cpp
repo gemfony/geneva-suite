@@ -366,10 +366,9 @@ void GAntColonyOptimization::constructAnts() {
         }
 
         // Write the sampled vector through the genome; the constrained parameter
-        // objects fold/clamp it into the feasible box automatically. Mark the slot for
-        // (re)evaluation.
+        // objects fold/clamp it into the feasible box automatically. The assignment marks the
+        // slot due for evaluation.
         this->at(a)->assignFPValueVectorInternal(x_new, activityMode::ACTIVEONLY);
-        this->at(a)->mark_as_due_for_processing();
     }
 }
 //! [acor-construct-ants]

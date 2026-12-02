@@ -119,17 +119,17 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     }
 
     //! [meta.orchestrationpool]
-    // Run each umbrella-individual's process() on the orchestration pool. process()
-    // records a failure in the item's status (EXCEPTION_CAUGHT) and throws; the task keeps the
-    // message in a slot of its own, so that the failures are reported once, below.
-    if(start < end) {
-        this->countEvaluations_(
-            end - start
-        ); // the umbrella evaluations; a nested run counts its own
-    }
+    // Run the process() of each umbrella-individual that is due (as a consumer does) on the
+    // orchestration pool. process() records a failure in the item's status (EXCEPTION_CAUGHT) and
+    // throws; the task keeps the message in a slot of its own, so that the failures are reported
+    // once, below. The umbrella evaluations are counted; a nested run counts its own.
     std::vector<std::string> failures(end > start ? end - start : 0);
     for(std::size_t i = start; i < end; ++i) {
         auto *ind = &(*this->at(i));
+        if(not ind->is_due_for_processing()) {
+            continue;
+        }
+        this->countEvaluations_(1);
         auto *failure = &failures[i - start];
         orchestration_pool_->post([ind, failure] {
             try {
