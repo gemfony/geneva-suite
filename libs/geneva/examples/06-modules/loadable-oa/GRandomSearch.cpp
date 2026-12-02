@@ -76,10 +76,9 @@ Gem::Courtier::GSubmissionPolicy GRandomSearch::getSubmissionPolicy_() const {
  * @return A tuple holding the raw and transformed fitness of the best individual found this iteration
  */
 std::tuple<double, double> GRandomSearch::cycleLogic_() {
-    // Draw a fresh random point for every individual and mark it for (re-)evaluation.
+    // Draw a fresh random point for every individual; the change marks it due for evaluation.
     for(auto it = this->begin(); it != this->end(); ++it) {
         (*it)->randomInit(activityMode::ALLPARAMETERS);
-        (*it)->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
     }
 
     // Evaluate the whole population through the process consumer.

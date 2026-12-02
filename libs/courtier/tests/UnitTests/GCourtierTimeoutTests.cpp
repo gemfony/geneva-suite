@@ -862,8 +862,8 @@ TEST_CASE(
 namespace {
 
 /** @brief A SimNetConsumer that also exposes dispatch_(), so a test can register a batch that
- *  carries slots which do not take part in it (processBatch() itself marks every non-null slot for
- *  processing). */
+ *  carries slots which do not take part in it (processBatch() refuses a slot that is neither due nor
+ *  processed). */
 class RawDispatchConsumer : public SimNetConsumer {
 public:
     using c2::GNetworkedConsumerT<GFaultyContainer>::dispatch_;
@@ -961,9 +961,9 @@ TEST_CASE(
     "[courtier][routing]"
 ) {
     auto batch = make_batch(2);
-    batch[0]->set_processing_status(c2::processingStatus::DO_PROCESS);
     // Slot 1 does not take part (it is not DO_PROCESS) but carries the state an earlier, timed-out
     // round left on it.
+    batch[1]->mark_as_ignorable();
     batch[1]->setDispatchState(c2::dispatchState::IN_FLIGHT);
 
     RawDispatchConsumer consumer;

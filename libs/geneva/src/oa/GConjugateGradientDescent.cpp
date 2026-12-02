@@ -139,7 +139,8 @@ void GConjugateGradientDescent::resetToOptimizationStart_() {
  * The conjugate-gradient step uses
  * the difference quotients evaluated in the *previous* iteration (they are
  * still stored on the individuals), then the children are rebuilt around the
- * stepped parents and the whole population is re-evaluated.
+ * stepped parents and every individual that changed is evaluated (a starting point the line search
+ * could not move keeps its result, and its children keep theirs).
  *
  * @return A tuple holding the best achieved fitness (raw and transformed)
  */
@@ -188,6 +189,11 @@ std::tuple<double, double> GConjugateGradientDescent::cycleLogic_() {
  *
  * are copies of parent i with the j-th active parameter stepped by +h (probe 0, forward) and, for the
  * central-difference gradient, also -h (probe 1, backward). n_probes is 1 (forward) or 2 (central).
+ *
+ * After the first iteration of a run, a starting point that is not due for evaluation did not move
+ * since its children were built and evaluated around it: they are still its difference quotients, so
+ * they are kept with their results and not evaluated again. In the first iteration the children are
+ * copies of their parent (also when the parent arrives evaluated) and are always built.
  */
 void GConjugateGradientDescent::updateChildParameters() {
     // One probe per direction (forward) by default, two (forward + backward) for central differences.
@@ -196,6 +202,9 @@ void GConjugateGradientDescent::updateChildParameters() {
     const std::size_t n_probes = settings_.central_differences ? 2 : 1;
     const std::size_t children_per_sp = n_fp_parms_first_ * n_probes;
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
+        if(this->afterFirstIteration() && not this->at(i)->is_due_for_processing()) {
+            continue; // unmoved: its children are its evaluated difference quotients
+        }
         auto parm_vec = this->at(i)->internalFPValues(activityMode::ACTIVEONLY);
 
         for(std::size_t j = 0; j < n_fp_parms_first_; j++) {
@@ -341,16 +350,12 @@ void GConjugateGradientDescent::updateParentIndividuals() {
             opts
         );
 
-        // 5) Apply the accepted step. A starting point for which no step satisfied Armijo is left in
-        //    place: it has effectively converged (zero gradient) or sits where the current direction
-        //    cannot improve it. It still re-joins the next population evaluation (its position is
-        //    unchanged, so the recomputed fitness is identical), so mark it due either way -- the
-        //    per-iteration evaluation contract requires every individual to be due for processing.
+        // 5) Apply the accepted step (the assignment marks the starting point due for evaluation).
+        //    A starting point for which no step satisfied Armijo is left in place: it has
+        //    effectively converged (zero gradient) or sits where the current direction cannot
+        //    improve it. It keeps its result and is not evaluated again, nor are its children.
         if(lr.success) {
             this->at(i)->assignFPValueVectorInternal(lr.x_new, activityMode::ACTIVEONLY);
-        }
-        else {
-            this->at(i)->mark_as_due_for_processing();
         }
 
         // 6) Remember gradient/direction for the next conjugate step (on the slot's scratch).
@@ -728,12 +733,6 @@ void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBui
  */
 void GConjugateGradientDescent::evaluatePopulation_() {
     using namespace Gem::Courtier;
-
-    GEM_DEBUG_CHECK(
-        not this->afterFirstIteration() ||
-            std::ranges::all_of(*this, [](auto const &p) { return p->is_due_for_processing(); }),
-        "an individual is not due for processing"
-    );
 
     // A conjugate-gradient method needs a complete set of evaluated solutions: the strict submission
     // policy (getSubmissionPolicy_()) ends the run otherwise.

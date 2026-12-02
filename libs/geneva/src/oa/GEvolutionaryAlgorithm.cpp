@@ -173,13 +173,14 @@ void GType::extractCurrentParetoIndividuals(
 Gem::Courtier::submission_status_t
 GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     if(inline_evaluation_) {
-        // process() throws when an evaluation fails, so every item it returns from is evaluated
+        // As a consumer does, only the individuals that are due are evaluated. process() throws
+        // when an evaluation fails, so every item it returns from is evaluated.
         end = std::min(end, this->size());
-        if(start < end) {
-            this->countEvaluations_(end - start);
-        }
         for(std::size_t i = start; i < end; ++i) {
-            this->at(i)->process();
+            if(this->at(i)->is_due_for_processing()) {
+                this->countEvaluations_(1);
+                this->at(i)->process();
+            }
         }
         return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = false};
     }
@@ -346,24 +347,31 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
         });
 
         std::size_t const max_size = best_individuals.getMaxSize();
-        if(paretoArchiveTrim::PRIMARY == settings_.pareto_archive_trim || 0 == max_size) {
-            best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE); // the queue trims
+        if(0 == max_size) {
+            best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
             break;
         }
 
-        // CROWDING: the front joins without a limit (the queue's same-entry rule still applies),
-        // then the most crowded members go until the archive fits again
+        // The front joins without a limit (the queue's same-entry rule still applies), then the trim
+        // by hypervolume contribution chooses who stays. The members held before come first, the
+        // newcomers after them, so that of equal shares a member held before goes first.
+        std::vector<Genome::GGenome const *> members;
+        for(auto const &held : best_individuals) {
+            members.push_back(&held);
+        }
         best_individuals.setMaxSize(0);
         Gem::Common::GScopeExit const restore_size{[&best_individuals, max_size] {
             best_individuals.setMaxSize(max_size);
         }};
         best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
-        if(best_individuals.size() > max_size) {
-            std::vector<Genome::GGenome const *> members;
-            for(auto const &held : best_individuals) {
+        for(auto const &held : best_individuals) {
+            if(not std::ranges::contains(members, &held)) {
                 members.push_back(&held);
             }
-            auto const kept = trimByCrowding(std::move(members), max_size);
+        }
+        if(members.size() > max_size) {
+            std::vector<Genome::GGenome const *> const kept =
+                trimByHypervolume(std::move(members), max_size);
             best_individuals.eraseIf([&kept](Genome::GGenome const &held) {
                 return not std::ranges::contains(kept, &held);
             });
@@ -419,18 +427,6 @@ void GType::populationSanityChecks_() const {
 
 void GType::evaluatePopulation_() {
     const std::tuple<std::size_t, std::size_t> range = getEvaluationRange_();
-
-    GEM_DEBUG_CHECK(
-        std::ranges::all_of(
-            *this | std::views::drop(this->getNParents()),
-            [](auto const &ind_ptr) { return ind_ptr->is_due_for_processing(); }
-        ),
-        "a child in range ",
-        std::get<0>(range),
-        " - ",
-        std::get<1>(range),
-        " is not due for processing"
-    );
 
     // The population may be larger than its size: the first iteration of a later algorithm of a
     // GOptimizer chain holds every individual the one before handed over, and selectBest_() reduces

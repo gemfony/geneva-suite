@@ -45,6 +45,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <concepts>
 #include <cstddef>
@@ -5225,7 +5226,8 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(
                  sphere(std::make_shared<OA::GNelderMead>())
              );
-         }},
+         },
+         false}, // states every vertex and trial; only the changed ones are evaluated
         {"acor",
          [=] {
              auto a = sphere(std::make_shared<OA::GAntColonyOptimization>());
@@ -5410,4 +5412,223 @@ TEST_CASE(
     CHECK(ea.settings().step_control == OA::stepControl::CSA);
     load(ea, R"({ "step_control": { "value": 0 } })"); // a number, as earlier files hold it
     CHECK(ea.settings().step_control == OA::stepControl::SELF_ADAPT);
+}
+
+/******************************************************************************/
+// An algorithm evaluates only the individuals it changed. An individual whose content did not change
+// since its last evaluation keeps its result and is not evaluated again.
+
+namespace {
+
+std::atomic<std::uint64_t> repeat_probe_evaluations{0}; ///< every evaluation of a RepeatProbe
+std::atomic<std::uint64_t> repeat_probe_repeats{0}; ///< evaluations at the values of the last one
+
+/**
+ * SphereWideOA that counts its evaluations and those at exactly the parameter values it was last
+ * evaluated at (the values travel with the individual: a copy made by load() or clone() carries the
+ * values its source was evaluated at). A flat probe returns 1 everywhere, so a gradient method finds
+ * no descent and leaves its starting point where it is.
+ */
+class RepeatProbe final : public Gem::Common::GReflectiveInterfaceT<RepeatProbe, SphereWideOA> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::make_member("flat_", self.flat_),
+            Gem::Common::make_member("last_evaluated_", self.last_evaluated_)
+        );
+    }
+
+public:
+    static constexpr std::string_view class_name = "RepeatProbe";
+
+    /** @brief A probe of the sphere, or (@p flat) of a function that is 1 everywhere */
+    explicit RepeatProbe(bool flat = false)
+      : flat_(flat) {
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        auto values = this->parameterValues<double>();
+        ++repeat_probe_evaluations;
+        if(values == last_evaluated_) {
+            ++repeat_probe_repeats;
+        }
+        last_evaluated_ = std::move(values);
+        return flat_ ? std::vector<double>{1.} : SphereWideOA::evaluate();
+    }
+
+private:
+    bool flat_ = false;                  ///< Whether the function is 1 everywhere
+    std::vector<double> last_evaluated_; ///< The parameter values of the last evaluation
+};
+
+/**
+ * Runs @p alg for @p iterations iterations on a RepeatProbe and checks what every algorithm must
+ * keep: no individual is evaluated again at the values of its last evaluation, every evaluation
+ * is counted by the algorithm, no individual is left unevaluated, and the result an individual
+ * keeps is the one an evaluation of it gives (on this noise-free function).
+ * @return The number of evaluations of the run
+ */
+std::uint64_t runRepeatProbe(
+    std::shared_ptr<OA::GOptimizationAlgorithmBase> const &alg,
+    std::uint32_t iterations,
+    bool flat = false
+) {
+    alg->push_back(RepeatProbe(flat).clone());
+    alg->settings().max_iterations = iterations;
+    alg->settings().max_stall_iterations = 0;
+    alg->settings().report_interval = 0;
+    repeat_probe_evaluations = 0;
+    repeat_probe_repeats = 0;
+    alg->optimize();
+    REQUIRE(alg->getIteration() == iterations);
+
+    std::uint64_t const evaluations = repeat_probe_evaluations;
+    CHECK(repeat_probe_repeats == 0);
+    CHECK(alg->getNEvaluations() == evaluations);
+    for(auto const &ind : *alg) {
+        REQUIRE(ind->is_processed());
+        auto fresh = ind->clone();
+        fresh->mark_as_due_for_processing();
+        fresh->process();
+        CHECK(fresh->raw_fitness(0) == ind->raw_fitness(0));
+    }
+    return evaluations;
+}
+
+/// Registers RepeatProbe for checkpoints under its own class_name; the tag it inherits names SphereWideOA
+bool const repeat_probe_registration =
+    Gem::Weft::register_archivable<RepeatProbe>(RepeatProbe::class_name);
+
+} // namespace
+
+TEST_CASE("GSA evaluates the proposals and not the unchanged current points", "[oa][gsa][due]") {
+    // Guards against a chain's current point being evaluated again in every iteration
+    constexpr std::size_t CHAINS = 4;
+    constexpr std::uint32_t ITERATIONS = 5;
+    auto gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    gsa->settings().n_chains = CHAINS;
+    std::uint64_t const evaluations = runRepeatProbe(gsa, ITERATIONS);
+    // Both slots of every chain in the first iteration, the proposals afterwards
+    CHECK(evaluations == (2 * CHAINS) + ((ITERATIONS - 1) * CHAINS));
+}
+
+TEST_CASE("Nelder-Mead evaluates the trials and moved vertices only", "[oa][nm][due]") {
+    // Guards against the n+1 unchanged vertices of a simplex being evaluated in every iteration
+    constexpr std::uint32_t ITERATIONS = 6;
+    auto nm = std::make_shared<OA::GNelderMead>();
+    nm->settings().n_simplices = 1;
+    std::uint64_t const evaluations = runRepeatProbe(nm, ITERATIONS);
+    // All n+5 slots in the first iteration; afterwards the four trials, or the n vertices a shrink
+    // moved, whichever is more, never the whole simplex again
+    CHECK(evaluations <= (N_DIM + 5) + ((ITERATIONS - 1) * std::max<std::size_t>(N_DIM, 4)));
+}
+
+TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd][due]") {
+    // On a function without descent the line search fails in every iteration and the starting
+    // point stays where it is: it keeps its result. Guards against evaluating it again each time.
+    constexpr std::size_t STARTING_POINTS = 2;
+    auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
+    cgd->settings().n_starting_points = STARTING_POINTS;
+    // Only the first iteration evaluates: its starting points and their children. Guards against
+    // rebuilding the children of an unmoved starting point at the same values and evaluating them
+    // again in every later iteration.
+    CHECK(runRepeatProbe(cgd, 4, /*flat=*/true) == STARTING_POINTS * (N_DIM + 1));
+    // The children kept are the difference quotients of their starting point as it stands
+    double const h = cgd->settings().finite_step / 1000.;
+    for(std::size_t i = 0; i < STARTING_POINTS; ++i) {
+        auto const parent = cgd->at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        for(std::size_t j = 0; j < N_DIM; ++j) {
+            auto expected = parent;
+            expected[j] += h;
+            auto const child = cgd->at(STARTING_POINTS + (i * N_DIM) + j)
+                                   ->internalFPValues(activityMode::ACTIVEONLY);
+            REQUIRE(child.size() == expected.size());
+            for(std::size_t k = 0; k < N_DIM; ++k) {
+                CHECK(std::abs(child[k] - expected[k]) < 1e-12);
+            }
+        }
+    }
+    // A run resumed from a checkpoint goes on with the evaluated children: nothing is due
+    std::filesystem::path const cp =
+        std::filesystem::temp_directory_path() / "checkpoint-cgd-unmovedtest.cp";
+    cgd->saveCheckpoint(cp);
+    auto resumed = std::make_shared<OA::GConjugateGradientDescent>();
+    resumed->loadCheckpoint(cp);
+    std::filesystem::remove(cp);
+    resumed->settings().n_starting_points = STARTING_POINTS;
+    std::uint32_t const start = resumed->getIteration() + 1;
+    resumed->settings().max_iterations = start + 2; // two iterations
+    resumed->settings().max_stall_iterations = 0;
+    resumed->settings().report_interval = 0;
+    repeat_probe_evaluations = 0;
+    resumed->optimize(start);
+    CHECK(resumed->getIteration() == start + 2);
+    CHECK(repeat_probe_evaluations == 0);
+    for(auto const &ind : *resumed) {
+        CHECK(ind->is_processed());
+        CHECK(ind->raw_fitness(0) == 1.);
+    }
+    // On the sphere it moves, and is evaluated where it moved to
+    auto moving = std::make_shared<OA::GConjugateGradientDescent>();
+    moving->settings().n_starting_points = 2;
+    runRepeatProbe(moving, 4);
+}
+
+TEST_CASE("the population-based algorithms evaluate every changed individual once", "[oa][due]") {
+    SECTION("EA") {
+        auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        ea->settings().population_size = 8;
+        ea->settings().n_parents = 2;
+        runRepeatProbe(ea, 4);
+    }
+    SECTION("SA") {
+        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        sa->settings().population_size = 8;
+        sa->settings().n_parents = 2;
+        runRepeatProbe(sa, 4);
+    }
+    SECTION("swarm") {
+        auto swarm = std::make_shared<OA::GSwarmAlgorithm>();
+        swarm->settings().n_neighborhoods = 2;
+        swarm->settings().n_neighborhood_members = 3;
+        runRepeatProbe(swarm, 4);
+    }
+    SECTION("SPSO-2011") {
+        auto pso = std::make_shared<OA::GStandardPSO2011>();
+        pso->settings().swarm_size = 6;
+        // Every particle moves in every iteration
+        CHECK(runRepeatProbe(pso, 4) == 4 * 6);
+    }
+    SECTION("sep-CMA-ES") {
+        auto cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        cma->settings().lambda = 6;
+        cma->settings().mu = 3;
+        // Every offspring is sampled anew in every iteration
+        CHECK(runRepeatProbe(cma, 4) == 4 * 6);
+    }
+}
+
+TEST_CASE("an EA that evaluates inline starts on an evaluated individual", "[oa][due]") {
+    // Inline evaluation calls process() itself; it must skip an individual that is already
+    // evaluated (a seed handed over by an earlier run) instead of failing on it
+    RepeatProbe seed;
+    seed.process();
+    REQUIRE(seed.is_processed());
+
+    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 6;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 2;
+    ea->settings().max_stall_iterations = 0;
+    ea->settings().report_interval = 0;
+    ea->setInlineEvaluation(true);
+    ea->push_back(seed.clone());
+    repeat_probe_evaluations = 0;
+    repeat_probe_repeats = 0;
+    REQUIRE_NOTHROW(ea->optimize());
+    CHECK(repeat_probe_repeats == 0);
+    CHECK(ea->getNEvaluations() == repeat_probe_evaluations);
 }

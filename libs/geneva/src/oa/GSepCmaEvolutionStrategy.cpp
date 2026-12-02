@@ -366,9 +366,8 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
 
         // Write the sampled values into the individual. A bounded coordinate that overshot its range is
         // folded back into range by the genome on assignment (no clamping needed here); an unbounded one
-        // roams freely. Mark it for (re)evaluation.
+        // roams freely. The assignment marks it due for evaluation.
         this->at(k)->assignFPValueVectorInternal(x, activityMode::ACTIVEONLY);
-        this->at(k)->mark_as_due_for_processing();
     }
 }
 

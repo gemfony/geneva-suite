@@ -878,13 +878,6 @@ TEST_CASE(
         CHECK(archive.size() == 3); // (6, 1) is held once
     }
 
-    SECTION("beyond its size the archive is trimmed by the primary criterion") {
-        Genome::GGenomeFixedSizePriorityQueue small(2);
-        ea.setPopulation({{1., 6.}, {6., 1.}, {3., 3.}});
-        ea.updateGlobalBestsPQ_(small);
-        CHECK(pointsOf(small) == std::set<Point>{{1., 6.}, {3., 3.}});
-    }
-
     SECTION("the iteration archive holds the current front only") {
         Genome::GGenomeFixedSizePriorityQueue iteration(10);
         ea.setPopulation({{1., 6.}, {6., 1.}, {7., 7.}});
@@ -898,9 +891,9 @@ TEST_CASE(
 
 /******************************************************************************/
 
-TEST_CASE("ea's global Pareto archive is trimmed as its setting says", "[ea][oa][pareto]") {
-    // Five trade-offs for an archive of three: by the primary criterion the three lowest first
-    // criteria stay (one end of the front); by crowding both ends and the middle stay
+TEST_CASE("ea's global Pareto archive is trimmed by hypervolume contribution", "[ea][oa][pareto]") {
+    // Five trade-offs for an archive of three: both ends and the middle stay. Guards against a trim
+    // that keeps one end of the front, as one by the first criterion alone does.
     auto const mode = GENERATE(
         Gem::Geneva::sortingMode::MUCOMMANU_PARETO,
         Gem::Geneva::sortingMode::MUPLUSNU_PARETO
@@ -908,15 +901,7 @@ TEST_CASE("ea's global Pareto archive is trimmed as its setting says", "[ea][oa]
     ParetoArchiveProbe ea(mode);
     std::vector<Point> const front{{0., 7.}, {1., 6.3}, {1.1, 6.2}, {3.5, 3.5}, {7., 0.}};
 
-    SECTION("by the primary criterion") {
-        Genome::GGenomeFixedSizePriorityQueue archive(3);
-        ea.setPopulation(front);
-        ea.updateGlobalBestsPQ_(archive);
-        CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {1., 6.3}, {1.1, 6.2}});
-    }
-
-    SECTION("by crowding: the ends stay and the rest spreads") {
-        ea.settings().pareto_archive_trim = Gem::Geneva::paretoArchiveTrim::CROWDING;
+    SECTION("the ends stay, the rest spreads") {
         Genome::GGenomeFixedSizePriorityQueue archive(3);
         ea.setPopulation(front);
         ea.updateGlobalBestsPQ_(archive);
@@ -932,7 +917,6 @@ TEST_CASE("ea's global Pareto archive is trimmed as its setting says", "[ea][oa]
     }
 
     SECTION("without a limit every non-dominated individual stays") {
-        ea.settings().pareto_archive_trim = Gem::Geneva::paretoArchiveTrim::CROWDING;
         Genome::GGenomeFixedSizePriorityQueue archive(0);
         ea.setPopulation(front);
         ea.updateGlobalBestsPQ_(archive);

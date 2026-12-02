@@ -1,17 +1,21 @@
-GParetoArchiveTrim compares the ways the evolutionary algorithm's global archive of a Pareto
-sorting mode is trimmed (the EA setting pareto_archive_trim): by the primary criterion
-(PRIMARY), by crowding distance (CROWDING), and not at all (n_record_best_individuals = 0).
+GParetoArchiveTrim measures the trim of the evolutionary algorithm's global archive of a Pareto
+sorting mode by hypervolume contribution (the archive bounded by n_record_best_individuals)
+against the unbounded archive (n_record_best_individuals = 0), which keeps every non-dominated
+individual of the run.
 
-It runs the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2 (10 parameters) and
-DTLZ2 (three criteria, 7 parameters) of GParetoBenchmarkIndividual, several times per trim,
-and prints a Markdown table: the hypervolume of the final archive (mean, standard deviation,
-minimum, maximum; reference point 1.1 on every criterion), its share of the hypervolume of the
-problem's true front, the mean size of the archive, and the mean time an iteration spends in
-the update of the archive.
+It runs the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2 (10 parameters), DTLZ2
+with three criteria (7 parameters) and DTLZ2 with five criteria (9 parameters) of
+GParetoBenchmarkIndividual, several times per archive, and prints two Markdown tables: per problem and archive the hypervolume of the final archive
+(mean, standard deviation, minimum, maximum; reference point 1.1 on every criterion), its
+share of the hypervolume of the problem's true front, the mean size of the archive, and the
+mean time an iteration spends in the update of the archive; then per problem the two-sided
+p-value of a Mann-Whitney U test of the hypervolumes of the two archives (normal
+approximation with tie correction), marked below 0.05.
 
-Usage: GParetoArchiveTrim [runs [iterations [archive size]]]
-       (default: 10 runs of 500 iterations, an archive of 20;
+Usage: GParetoArchiveTrim [runs [ZDT iterations [DTLZ2 iterations [archive size]]]]
+       (default: 20 runs, 2000 iterations on ZDT1 and ZDT2, 500 on each DTLZ2, an archive of 20;
        population 150 with 50 parents)
 
-Build it in Release for meaningful times. Results are random (no fixed seed); compare means
+Build it in Release for meaningful times. With the defaults a run takes about an hour, most of
+it on DTLZ2 with five criteria. Results are random (no fixed seed); compare means
 and spreads, not single runs.

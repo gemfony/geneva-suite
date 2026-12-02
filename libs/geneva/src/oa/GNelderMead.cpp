@@ -129,7 +129,8 @@ void GNelderMead::resetToOptimizationStart_() {
  *   1. apply the Nelder-Mead acceptance rules using the trials proposed and
  *      evaluated in the previous iteration (skipped until real trials exist),
  *   2. propose new reflection / expansion / contraction trial points,
- *   3. (re-)evaluate the whole population.
+ *   3. evaluate what changed: the new trial points, and vertices moved by a shrink or a restart
+ *      (an unchanged vertex keeps its result).
  *
  * @return A tuple holding the best achieved fitness (raw, transformed) of this iteration
  */
@@ -138,8 +139,8 @@ std::tuple<double, double> GNelderMead::cycleLogic_() {
     // stalled iterations: rebuild each simplex around its best vertex so a degenerate
     // collapse can be escaped. The restarted vertices invalidate any pending trials, so
     // the decision is skipped; fresh trials follow once the vertices are evaluated. Done here (not in
-    // actOnStalls_, which must not dirty individuals) because the whole population is
-    // re-evaluated this iteration anyway.
+    // actOnStalls_, which must not dirty individuals) because the moved vertices are evaluated
+    // in this iteration's submission.
     if(settings_.restart_threshold != 0 && afterFirstIteration() &&
        getStallCounter() >= settings_.restart_threshold &&
        (getStallCounter() % settings_.restart_threshold == 0) && this->restartSimplices()) {

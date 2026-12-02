@@ -165,24 +165,9 @@ void GSimulatedAnnealing::evaluatePopulation_() {
     // to be worked on
     std::tuple<std::size_t, std::size_t> range = getEvaluationRange_();
 
-    // There should be no situation in which a "clean" child is submitted
-    // through this function. There MAY be situations, where in the first iteration
-    // parents are clean, e.g. when they were extracted from another optimization.
-    GEM_DEBUG_CHECK(
-        std::ranges::all_of(
-            *this | std::views::drop(this->getNParents()),
-            [](auto const &ind_ptr) { return ind_ptr->is_due_for_processing(); }
-        ),
-        "a child in range ",
-        std::get<0>(range),
-        " - ",
-        std::get<1>(range),
-        " is not due for processing"
-    );
-
     //--------------------------------------------------------------------------------
-    // Submit the [start, end) evaluation range and wait for results. courtier marks the span
-    // DO_PROCESS and reconciles it in place -- no per-item flagging needed; a failed evaluation
+    // Submit the [start, end) evaluation range and wait for results. courtier evaluates the
+    // individuals that are due (changed) and reconciles the span in place; a failed evaluation
     // comes back as a marked substitute.
     this->workOnPopulation(std::get<0>(range), std::get<1>(range));
 

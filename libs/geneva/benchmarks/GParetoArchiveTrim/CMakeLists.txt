@@ -39,9 +39,10 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${Boost_LIBRARIES})
 
 # A comparison of search behaviour with many runs (Invariant 22's exception): it runs before a
-# release, not in the per-commit gate
+# release, not in the per-commit gate. In Release it takes about an hour, most of it on DTLZ2 with
+# five criteria; the timeout leaves room for a slower host.
 ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 3600)
+SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 10800)
 GEM_TEST_SIZE(${EXECUTABLENAME} XL)
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )

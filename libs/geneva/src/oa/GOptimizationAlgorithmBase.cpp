@@ -1080,8 +1080,9 @@ GOptimizationAlgorithmBase::workOnPopulation(std::size_t start, std::size_t end)
  * Submit through courtier's span+policy executor. The algorithm passes the contiguous sub-range
  * [start, end) it wants evaluated; we submit a std::span over exactly that range. The span aliases the
  * live population sub-range, so results -- and any cloned refills, written in place over the slot --
- * land directly in the population: no subset copy, no write-back, and no per-item DO_PROCESS/UNPROCESSED
- * flagging (the consumer marks the span DO_PROCESS internally). The policy is chosen per algorithm via
+ * land directly in the population: no subset copy and no write-back. Only the individuals of the range
+ * that are due for processing (changed since their last evaluation) are evaluated; the others keep
+ * their results. The policy is chosen per algorithm via
  * getSubmissionPolicy_(): clone-on-partial-return for the tolerant population-based OAs, full-success-
  * or-fatal for the need-all OAs.
  *
@@ -1107,10 +1108,10 @@ Gem::Courtier::submission_status_t GOptimizationAlgorithmBase::workOnViaConsumer
     // reconciled span. The submission policy is the algorithm's choice (clone-on-partial-return vs
     // full-success-or-fatal).
     std::span<std::unique_ptr<Genome::GGenome>> const sp(work_items.data() + start, end - start);
-    // Every non-null slot of the span is evaluated (processBatch() marks each one for processing)
+    // Only the individuals that are due are evaluated; an unchanged one keeps its result
     this->countEvaluations_(
         static_cast<std::uint64_t>(std::ranges::count_if(sp, [](const auto &it) {
-            return it != nullptr;
+            return it && it->is_due_for_processing();
         }))
     );
     const auto consumer = this->consumerForSubmission_();

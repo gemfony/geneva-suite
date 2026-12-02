@@ -164,7 +164,10 @@ public:
 
     /***************************************************************************/
     /**
-     * Evaluates and reconciles a batch in place. On return, every slot of the span holds a
+     * Evaluates and reconciles a batch in place. Only the items that are due for processing
+     * (GProcessable::is_due_for_processing()) are evaluated; an item that is already processed is
+     * left as it is -- not evaluated again, not sent anywhere -- so a submitter may hand over a whole
+     * range of which only some items changed. On return, every non-null slot of the span holds a
      * successfully evaluated item (possibly a clone, for tolerant policies, marked as a substitute:
      * GProcessable::isSubstitute()). Terminates the program if the policy cannot be honoured, or if
      * an item its submitter forbids to substitute (GProcessable::setSubstitutable()) stays
@@ -174,6 +177,8 @@ public:
      * @param policy The submission policy governing resubmit/retry/clone/terminate decisions
      * @param clone_template An optional representative item used as the clone source when refilling
      *        unresolved slots (if null, the first successfully evaluated sibling is used instead)
+     * @throws Gem::Common::gem_exception if an item is neither due nor processed (taken out of
+     *         processing, or left failed by an earlier submission); no slot is changed then
      */
     // NOLINTNEXTLINE(readability-function-size) -- one coherent reconciliation state machine (dispatch round, per-slot pending/resolved/unresolved classification against the submission policy, then clone/fatal reconciliation) sharing the same per-slot state vectors throughout; splitting would scatter the tightly-coupled loop state
     void processBatch(
@@ -199,16 +204,37 @@ public:
         bool any_success = false;
         std::string first_failure; // the error message of the first failed item, for a fatal end
 
-        // Mark every (non-null) slot due for processing; a substitute of an earlier submission is
-        // one no longer. Null slots are treated as resolved.
+        // Only a slot that is due is processed. A processed one keeps its result untouched, and any
+        // other status is the submitter's mistake, refused before a slot is changed.
+        for(auto &&[pos, item] : std::views::enumerate(items)) {
+            if(item && not item->is_due_for_processing() && not item->is_processed()) {
+                throw Gem::Common::gem_exception(
+                    Gem::Common::g_error_streamer()
+                    << "processBatch(): the work item in slot " << pos << " is neither due for "
+                    << "processing nor processed (" << item->getProcessingStatusAsStr() << ")."
+                    << '\n'
+                    << "Mark an item due (mark_as_due_for_processing()) before submitting it."
+                    << '\n'
+                );
+            }
+        }
+        // A substitute of an earlier submission is one no longer. Setting DO_PROCESS again forgets a
+        // processing begun in an earlier submission that did not end.
         for(auto &&[item, item_state] : std::views::zip(items, state)) {
-            if(item) {
+            if(not item) {
+                item_state = Slot::RESOLVED;
+                continue;
+            }
+            item->setSubstitute_(false);
+            if(item->is_due_for_processing()) {
                 item->set_processing_status(processingStatus::DO_PROCESS);
-                item->setSubstitute_(false);
             }
             else {
                 item_state = Slot::RESOLVED;
             }
+        }
+        if(std::ranges::none_of(state, [](Slot s) { return s == Slot::PENDING; })) {
+            return; // nothing is due: no round, and no floor for a batch that needed nothing
         }
 
         // Reconciliation loop. Terminates because every MISSING/FAILED slot eventually exhausts

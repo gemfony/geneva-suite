@@ -189,6 +189,11 @@ class g_processing_exception : public Gem::Common::gem_exception {
  * templated on a result type, so the courtier transport and consumer machinery can reason about a work
  * item's lifecycle without knowing what it evaluates to.
  *
+ * The status is the item's "dirty" mark. A new item is due for processing (DO_PROCESS); its
+ * producer marks it due again whenever it changes the item (mark_as_due_for_processing()). A
+ * consumer processes only the items of a submission that are due and leaves processed ones as they
+ * are (GBaseConsumerT::processBatch()), so an unchanged item is not processed twice.
+ *
  * The result store and the (typed) pre-/post-processors live one layer down, on
  * GTypedProcessableT<processable_type, processing_result_type>; the actual process() orchestration
  * on whichever class derives that one and so turns a GProcessable into a submittable work item:
@@ -922,7 +927,7 @@ protected:
     std::string
         stored_error_descriptions_; ///< Stores exceptions that may have occurred during processing
     processingStatus processing_status_ =
-        processingStatus::UNPROCESSED; ///< By default no processing is initiated
+        processingStatus::DO_PROCESS; ///< A new item is due: it has no result for its content yet
 
 private:
     /** @brief Marks or unmarks this item as a substitute (see isSubstitute()); the consumer's

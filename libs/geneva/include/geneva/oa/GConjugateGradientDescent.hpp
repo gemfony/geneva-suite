@@ -424,7 +424,7 @@ protected:
     /** @brief Does any necessary finalization work */
     void finalize() override;
 
-    /** @brief Updates the difference-quotient children of every starting point */
+    /** @brief Rebuilds the difference-quotient children of the starting points that moved */
     void updateChildParameters();
 
     /** @brief Performs a gradient step for every starting point (driver; see the phase helpers below) */

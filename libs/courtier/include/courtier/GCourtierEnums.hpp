@@ -273,11 +273,12 @@ constexpr std::uint16_t DEFAULTNSTDTHREADS = 2;
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class processingStatus : Gem::Common::ENUMBASETYPE {
     UNPROCESSED =
-        0 // The default/initial (and post-reset) state: the item has not been selected for processing
-          // and carries no valid result yet. No defined object value.
+        0 // The item was taken out of processing (or reset) and carries no valid result. It is
+          // neither processed nor submitted. No defined object value.
         ,
     DO_PROCESS =
-        1 // Marks a GProcessingContainerT as "needs to be processed". No defined object value.
+        1 // The item is due for processing: a new item, or one whose content changed since its
+          // last processing. Only due items are processed. No defined object value.
         ,
     PROCESSED = 2 // Set when processing has taken place. Object value is well defined.
         ,

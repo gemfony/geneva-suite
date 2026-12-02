@@ -71,10 +71,11 @@ enum class paretoBenchmark : Gem::Common::ENUMBASETYPE {
      */
     ZDT2 = 1,
     /**
-     * DTLZ2 (Deb, Thiele, Laumanns, Zitzler 2002) with three criteria, n >= 3 parameters:
-     * g = Σᵢ₌₃ⁿ (xᵢ - 0.5)², f1 = (1+g)·cos(x1·π/2)·cos(x2·π/2), f2 = (1+g)·cos(x1·π/2)·sin(x2·π/2),
-     * f3 = (1+g)·sin(x1·π/2).
-     * The front (g = 0, i.e. x3 = ... = xn = 0.5) is the part of the unit sphere with all fi >= 0.
+     * DTLZ2 (Deb, Thiele, Laumanns, Zitzler 2002) with m >= 2 criteria (three unless set otherwise),
+     * n >= m parameters: g = Σᵢ₌ₘⁿ (xᵢ - 0.5)², θⱼ = xⱼ·π/2,
+     * f1 = (1+g)·cos θ1 ··· cos θm-1, fk = (1+g)·cos θ1 ··· cos θm-k · sin θm-k+1 (k = 2 ... m);
+     * for m = 3: f1 = (1+g)·cos θ1·cos θ2, f2 = (1+g)·cos θ1·sin θ2, f3 = (1+g)·sin θ1.
+     * The front (g = 0, i.e. xm = ... = xn = 0.5) is the part of the unit sphere with all fi >= 0.
      */
     DTLZ2 = 2
 };
@@ -105,8 +106,8 @@ using Gem::Common::operator>>;
 /******************************************************************************/
 /**
  * @brief An individual that evaluates one of the multi-criterion benchmark problems ZDT1, ZDT2 or DTLZ2
- * (see paretoBenchmark): n double parameters in [0, 1), each its own adaption group, and two or three
- * criteria, all minimized. It serves the measurement of multi-criterion algorithms and of their
+ * (see paretoBenchmark): n double parameters in [0, 1), each its own adaption group, and two criteria
+ * (ZDT1, ZDT2) or any number from two on (DTLZ2), all minimized. It serves the measurement of multi-criterion algorithms and of their
  * archives against a known Pareto front.
  *
  * @par References
@@ -134,8 +135,15 @@ public:
 
     /** @brief A genome-less shell, for loading from an archive */
     GParetoBenchmarkIndividual() = default;
-    /** @brief Builds the genome of the problem: n_parameters doubles in [0, 1) */
+    /** @brief Builds the genome of the problem: n_parameters doubles in [0, 1), the problem's
+     *  default number of criteria */
     GParetoBenchmarkIndividual(paretoBenchmark problem, std::size_t n_parameters);
+    /** @brief Builds the genome of the problem: n_parameters doubles in [0, 1), n_criteria criteria */
+    GParetoBenchmarkIndividual(
+        paretoBenchmark problem,
+        std::size_t n_parameters,
+        std::size_t n_criteria
+    );
     /** @brief The copy constructor */
     GParetoBenchmarkIndividual(const GParetoBenchmarkIndividual &cp) = default;
     /** @brief The destructor */
@@ -144,10 +152,11 @@ public:
     /** @brief The problem this individual evaluates */
     [[nodiscard]] paretoBenchmark getProblem() const noexcept;
 
-    /** @brief The number of criteria of a problem */
+    /** @brief The default number of criteria of a problem */
     [[nodiscard]] static std::size_t numberOfCriteria(paretoBenchmark problem);
-    /** @brief The smallest number of parameters a problem takes */
-    [[nodiscard]] static std::size_t minNumberOfParameters(paretoBenchmark problem);
+    /** @brief The smallest number of parameters a problem takes with a number of criteria */
+    [[nodiscard]] static std::size_t
+    minNumberOfParameters(paretoBenchmark problem, std::size_t n_criteria);
 
     /** @brief A Gauss adaption config for this genome, as an algorithm that adapts it needs */
     [[nodiscard]] std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>

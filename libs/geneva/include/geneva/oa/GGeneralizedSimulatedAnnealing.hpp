@@ -262,14 +262,15 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * Each chain occupies two consecutive population slots,
  * \f$[\,x_{\mathrm{cur}} \mid x_{\mathrm{prop}}\,]\f$, so the population holds
  * \f$2P\f$ individuals. In every iteration a proposal is written into each
- * chain's proposal slot, the whole population is evaluated through the one
- * process consumer, and the generalized acceptance rule then (conditionally)
+ * chain's proposal slot, the population is submitted to the one process consumer
+ * (which evaluates the proposals; a current point is unchanged and keeps its result), and the
+ * generalized acceptance rule then (conditionally)
  * copies the proposal into the current slot.
  *
  * \par Reuse of Geneva facilities
  * Candidate parameters are read and written through the standard flat genome FP
  * channels (internalFPValues, assignFPValueVectorInternal) with
- * activityMode::ACTIVEONLY, and the whole population is evaluated through the one
+ * activityMode::ACTIVEONLY, and the population is submitted to the one
  * process consumer via workOnPopulation(), mirroring the other from-scratch
  * flat-genome optimizers (e.g. GSepCmaEvolutionStrategy, GStandardPSO2011,
  * GAntColonyOptimization). Ranking uses the min-only transformed fitness helper
@@ -393,10 +394,14 @@ private:
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
-    /** @brief The evaluations of the next iteration: every chain, each iteration (exact)
-     *  @return The population size */
+    /** @brief The evaluations of the next iteration: in the first one both slots of every chain
+     *  (an upper bound: a current point handed over evaluated is not evaluated again), afterwards
+     *  the proposal of every chain (exact; a current point is unchanged)
+     *  @return The population size in the first iteration, the number of chains afterwards */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(this->size());
+        return static_cast<std::uint64_t>(
+            this->afterFirstIteration() ? settings_.n_chains : this->size()
+        );
     }
 
     /** @brief Resizes the population to the desired level and does some error checks */

@@ -265,9 +265,10 @@ protected:
      *  the derived algorithms' evaluatePopulation_() can call it.
      *  @return A tuple holding the [start, end) index range of individuals to be evaluated */
     virtual std::tuple<std::size_t, std::size_t> getEvaluationRange_() const {
-        // Default shared by the parent/child algorithms (EA / SA): evaluate everything in the
-        // first iteration of a run (so pluggable optimization monitors need not distinguish between
-        // algorithms), and only the children afterwards -- from the first parent not yet evaluated,
+        // Default shared by the parent/child algorithms (EA / SA): submit everything in the first
+        // iteration of a run (so pluggable optimization monitors need not distinguish between
+        // algorithms; of it, the consumer evaluates what is due), and only the children afterwards --
+        // from the first parent not yet evaluated,
         // should a run resumed from a checkpoint have been given more parents than it held.
         if(this->inFirstIteration()) {
             return {0, this->size()};

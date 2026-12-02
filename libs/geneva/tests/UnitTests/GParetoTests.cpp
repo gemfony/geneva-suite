@@ -28,20 +28,29 @@
  ********************************************************************************/
 
 /**
- * The tools of multi-criterion optimization: the benchmark problems with a known Pareto front and the
- * hypervolume.
+ * The tools of multi-criterion optimization: the benchmark problems with a known Pareto front, the
+ * hypervolume and the trim of a set of trade-offs by hypervolume contribution.
  */
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <limits>
+#include <memory>
 #include <numbers>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 
@@ -52,9 +61,18 @@ using Individuals::GParetoBenchmarkIndividual;
 using Individuals::paretoBenchmark;
 
 namespace {
-/** The criteria of a benchmark individual at the given parameters */
-std::vector<double> criteriaAt(paretoBenchmark problem, std::vector<double> const &x) {
-    GParetoBenchmarkIndividual ind(problem, x.size());
+/** The parameter value of a CriteriaPoint that stands for a non-finite criterion */
+constexpr double NON_FINITE = 9.5;
+
+/** The criteria of a benchmark individual at the given parameters, with the given number of criteria
+ *  (0: the problem's default) */
+std::vector<double>
+criteriaAt(paretoBenchmark problem, std::vector<double> const &x, std::size_t n_criteria = 0) {
+    GParetoBenchmarkIndividual ind(
+        problem,
+        x.size(),
+        n_criteria > 0 ? n_criteria : GParetoBenchmarkIndividual::numberOfCriteria(problem)
+    );
     ind.assignValueVector<double>(x);
     ind.process();
     std::vector<double> f;
@@ -62,6 +80,163 @@ std::vector<double> criteriaAt(paretoBenchmark problem, std::vector<double> cons
         f.push_back(ind.raw_fitness(c));
     }
     return f;
+}
+
+/**
+ * A genome whose criteria are its parameters, all minimized: a hand-made set of trade-offs is a set
+ * of such genomes. A parameter of at least NON_FINITE stands for a criterion of +infinity, one of at
+ * most -NON_FINITE for -infinity.
+ */
+class CriteriaPoint : public Gem::Geneva::Genome::GGenomeT<CriteriaPoint> {
+public:
+    using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "CriteriaPoint";
+
+    explicit CriteriaPoint(std::vector<double> const &criteria = {0., 0.}) {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        for(double const f : criteria) {
+            b.addDoubles(1, Gem::Geneva::Genome::Bounds{-10., 10.}).init(f);
+        }
+        this->setGenome(b.build());
+        this->setNumberOfResults(criteria.size());
+        this->process();
+    }
+    CriteriaPoint(const CriteriaPoint &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        std::vector<double> f = this->parameterValues<double>();
+        for(double &v : f) {
+            if(v >= NON_FINITE) {
+                v = std::numeric_limits<double>::infinity();
+            }
+            else if(v <= -NON_FINITE) {
+                v = -std::numeric_limits<double>::infinity();
+            }
+        }
+        return f;
+    }
+};
+
+/** Evaluated genomes at the given points, and pointers to them as the trims take them */
+struct TradeOffs {
+    explicit TradeOffs(std::vector<std::vector<double>> const &points) {
+        for(auto const &p : points) {
+            owned.push_back(std::make_unique<CriteriaPoint>(p));
+            members.push_back(owned.back().get());
+        }
+    }
+    std::vector<std::unique_ptr<CriteriaPoint>> owned;
+    std::vector<Gem::Geneva::Genome::GGenome const *> members;
+};
+
+/** The criteria of the given members */
+std::vector<std::vector<double>>
+criteriaOf(std::vector<Gem::Geneva::Genome::GGenome const *> const &members) {
+    std::vector<std::vector<double>> points;
+    for(auto const *m : members) {
+        points.push_back(m->parameterValues<double>());
+    }
+    return points;
+}
+
+/**
+ * The hypervolume by inclusion and exclusion over every subset of the points: the volume of the box
+ * that all points of a subset dominate, added for odd and subtracted for even subsets. It costs 2^n
+ * boxes, so it serves only a few points, and it shares no code with the library's sweeps and WFG.
+ */
+double inclusionExclusion(
+    std::vector<std::vector<double>> const &points,
+    std::vector<double> const &reference
+) {
+    double volume = 0.;
+    for(std::size_t subset = 1; subset < (1UZ << points.size()); ++subset) {
+        std::vector<double> corner(reference.size(), -std::numeric_limits<double>::infinity());
+        for(std::size_t i = 0; i < points.size(); ++i) {
+            if(((subset >> i) & 1UZ) != 0) {
+                for(std::size_t c = 0; c < corner.size(); ++c) {
+                    corner[c] = std::max(corner[c], points[i][c]);
+                }
+            }
+        }
+        double box = 1.;
+        for(std::size_t c = 0; c < corner.size(); ++c) {
+            box *= std::max(0., reference[c] - corner[c]);
+        }
+        volume += std::popcount(subset) % 2 == 1 ? box : -box;
+    }
+    return volume;
+}
+
+/** The hypervolume by the WFG algorithm alone, down to one criterion, without the sweeps for two and three */
+double wfgOnly(std::vector<std::vector<double>> points, std::vector<double> const &reference) {
+    if(reference.size() == 1) {
+        return OA::hypervolume(std::move(points), reference);
+    }
+    return OA::Detail::wfgHypervolume(std::move(points), reference, wfgOnly);
+}
+
+/** Points of the positive orthant of the unit sphere in the given number of criteria, which dominate
+ *  one another nowhere: the angles of the hyperspherical coordinates step through the given values */
+std::vector<std::vector<double>> spherePoints(std::size_t n_crit, std::size_t n_points) {
+    std::vector<std::vector<double>> points;
+    for(std::size_t i = 0; i < n_points; ++i) {
+        std::vector<double> p(n_crit);
+        double radius = 1.;
+        for(std::size_t c = 0; c + 1 < n_crit; ++c) {
+            // Angles in (0, pi/2), different for each point and criterion
+            double const a =
+                std::numbers::pi / 2. *
+                std::fmod(0.1 + (0.618034 * static_cast<double>((i + 1) * (c + 2))), 1.);
+            p[c] = radius * std::cos(a);
+            radius *= std::sin(a);
+        }
+        p[n_crit - 1] = radius;
+        points.push_back(std::move(p));
+    }
+    return points;
+}
+
+/**
+ * A deterministic, scattered set of points in the unit cube, some of which dominate others
+ */
+std::vector<std::vector<double>> scatteredPoints(std::size_t n_crit, std::size_t n_points) {
+    std::vector<std::vector<double>> points;
+    for(std::size_t i = 0; i < n_points; ++i) {
+        std::vector<double> p(n_crit);
+        for(std::size_t c = 0; c < n_crit; ++c) {
+            p[c] = std::fmod(0.381966 * static_cast<double>((i + 1) * (2 * c + 3)), 1.);
+        }
+        points.push_back(std::move(p));
+    }
+    return points;
+}
+
+/**
+ * Removes, one at a time, the member without which the others dominate the largest hypervolume, each
+ * time computing every hypervolume from scratch: the definition the trim by hypervolume contribution
+ * implements faster
+ */
+std::vector<Gem::Geneva::Genome::GGenome const *> greedyByHypervolume(
+    std::vector<Gem::Geneva::Genome::GGenome const *> members,
+    std::size_t n_keep,
+    std::vector<double> const &reference
+) {
+    while(members.size() > n_keep) {
+        std::size_t best = 0;
+        double best_hv = -1.;
+        for(std::size_t i = 0; i < members.size(); ++i) {
+            auto rest = members;
+            rest.erase(rest.begin() + static_cast<std::ptrdiff_t>(i));
+            double const hv = OA::hypervolume(criteriaOf(rest), reference);
+            if(hv > best_hv) {
+                best_hv = hv;
+                best = i;
+            }
+        }
+        members.erase(members.begin() + static_cast<std::ptrdiff_t>(best));
+    }
+    return members;
 }
 } // namespace
 
@@ -111,6 +286,66 @@ TEST_CASE("DTLZ2 evaluates as its formula says", "[pareto]") {
 
 /******************************************************************************/
 
+TEST_CASE("DTLZ2 evaluates its formula for any number of criteria", "[pareto]") {
+    using std::numbers::pi;
+    // Five criteria on the front (x5 ... xn = 0.5): a corner, and a point with angles pi/6, pi/4, 0
+    // and pi/4
+    auto const corner = criteriaAt(paretoBenchmark::DTLZ2, {0., 0., 0., 0., 0.5, 0.5}, 5);
+    REQUIRE(corner.size() == 5);
+    CHECK(corner[0] == Approx(1.));
+    for(std::size_t k = 1; k < 5; ++k) {
+        CHECK(corner[k] == Approx(0.).margin(1e-12));
+    }
+    std::vector<double> const inside{
+        std::cos(pi / 6.) * 0.5,
+        std::cos(pi / 6.) * 0.5,
+        0.,
+        std::cos(pi / 6.) * std::sin(pi / 4.),
+        0.5
+    };
+    auto const on = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0.5, 0., 0.5, 0.5, 0.5}, 5);
+    REQUIRE(on.size() == 5);
+    double sum_of_squares = 0.;
+    for(std::size_t k = 0; k < 5; ++k) {
+        CHECK(on[k] == Approx(inside[k]).margin(1e-12));
+        sum_of_squares += on[k] * on[k];
+    }
+    CHECK(sum_of_squares == Approx(1.));
+
+    // Off the front: x5 = x6 = 0 -> g = 0.5, so the point lies on the sphere of radius 1.5
+    auto const off = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0.5, 0., 0.5, 0., 0.}, 5);
+    for(std::size_t k = 0; k < 5; ++k) {
+        CHECK(off[k] == Approx(1.5 * inside[k]).margin(1e-12));
+    }
+
+    // Two criteria: the quarter circle
+    auto const two = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0.5}, 2);
+    REQUIRE(two.size() == 2);
+    CHECK(two[0] == Approx(std::cos(pi / 6.)));
+    CHECK(two[1] == Approx(0.5));
+}
+
+/******************************************************************************/
+
+TEST_CASE("a benchmark problem refuses a number of criteria it does not have", "[pareto]") {
+    CHECK_THROWS_AS(
+        GParetoBenchmarkIndividual(paretoBenchmark::ZDT1, 10, 3),
+        Gem::Common::gem_exception
+    );
+    CHECK_THROWS_AS(
+        GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 10, 1),
+        Gem::Common::gem_exception
+    );
+    // DTLZ2 takes at least as many parameters as criteria
+    CHECK_THROWS_AS(
+        GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 4, 5),
+        Gem::Common::gem_exception
+    );
+    CHECK(GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 5, 5).numberOfResults() == 5);
+}
+
+/******************************************************************************/
+
 TEST_CASE("a benchmark problem refuses too few parameters", "[pareto]") {
     CHECK_THROWS_AS(
         GParetoBenchmarkIndividual(paretoBenchmark::ZDT1, 1),
@@ -128,11 +363,12 @@ TEST_CASE("a benchmark problem refuses too few parameters", "[pareto]") {
 TEST_CASE("a benchmark individual keeps its problem through an archive", "[pareto]") {
     using mode = Gem::Common::serializationMode;
     for(auto const m : {mode::GEM_BINARY, mode::GEM_JSON}) {
-        GParetoBenchmarkIndividual const original(paretoBenchmark::DTLZ2, 5);
+        GParetoBenchmarkIndividual const original(paretoBenchmark::DTLZ2, 7, 5);
         GParetoBenchmarkIndividual restored;
         restored.fromString(original.toString(m), m);
         CHECK(restored.getProblem() == paretoBenchmark::DTLZ2);
-        CHECK(restored.parameterValues<double>().size() == 5);
+        CHECK(restored.parameterValues<double>().size() == 7);
+        CHECK(restored.numberOfResults() == 5);
     }
 }
 
@@ -172,13 +408,180 @@ TEST_CASE("the hypervolume of three criteria is the volume of the union of the b
 
 /******************************************************************************/
 
-TEST_CASE("the hypervolume refuses what it cannot compute exactly", "[pareto]") {
-    CHECK_THROWS_AS(OA::hypervolume({{0.}}, {1.}), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(
-        OA::hypervolume({{0., 0., 0., 0.}}, {1., 1., 1., 1.}),
-        Gem::Common::gem_exception
+TEST_CASE(
+    "the hypervolume of four and more criteria is the volume of the union of the boxes",
+    "[pareto]"
+) {
+    CHECK(OA::hypervolume({{0., 0., 0., 0.}}, {1., 2., 3., 4.}) == Approx(24.));
+
+    // Box [0,2]^3 x [1,2] (volume 8) and box [1,2]^3 x [0,2] (volume 2) overlap in a unit hypercube
+    std::vector<std::vector<double>> points{{0., 0., 0., 1.}, {1., 1., 1., 0.}};
+    CHECK(OA::hypervolume(points, {2., 2., 2., 2.}) == Approx(9.));
+    points.push_back({1., 1., 1., 1.}); // dominated
+    points.push_back({0., 0., 0., 1.}); // repeated
+    points.push_back({0., 0., 0., 2.}); // not below the reference
+    CHECK(OA::hypervolume(points, {2., 2., 2., 2.}) == Approx(9.));
+
+    // Five criteria: 16 + 2 - 1
+    CHECK(
+        OA::hypervolume({{0., 0., 0., 0., 1.}, {1., 1., 1., 1., 0.}}, {2., 2., 2., 2., 2.}) ==
+        Approx(17.)
     );
+
+    // Scattered points, some dominated, against inclusion and exclusion over all their subsets
+    for(std::size_t const n_crit : {4UZ, 5UZ, 6UZ}) {
+        auto const scattered = scatteredPoints(n_crit, 10);
+        std::vector<double> const reference(n_crit, 1.1);
+        CHECK(
+            OA::hypervolume(scattered, reference) ==
+            Approx(inclusionExclusion(scattered, reference))
+        );
+        auto const sphere = spherePoints(n_crit, 10);
+        CHECK(OA::hypervolume(sphere, reference) == Approx(inclusionExclusion(sphere, reference)));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("the WFG algorithm agrees with the sweeps of two and three criteria", "[pareto]") {
+    // Guards against a WFG that is right only where the sweeps take over from it
+    for(std::size_t const n_crit : {2UZ, 3UZ}) {
+        std::vector<double> const reference(n_crit, 1.1);
+        for(auto const &points : {scatteredPoints(n_crit, 30), spherePoints(n_crit, 30)}) {
+            double const swept = OA::hypervolume(points, reference);
+            CHECK(swept > 0.);
+            CHECK(wfgOnly(points, reference) == Approx(swept));
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("the hypervolume refuses points that do not match the reference", "[pareto]") {
+    CHECK_THROWS_AS(OA::hypervolume({}, {}), Gem::Common::gem_exception);
     CHECK_THROWS_AS(OA::hypervolume({{0., 0.}}, {1., 1., 1.}), Gem::Common::gem_exception);
+    CHECK(OA::hypervolume({{0.25}, {0.5}}, {1.}) == Approx(0.75));
+}
+
+/******************************************************************************/
+
+TEST_CASE("the reference point of a trim lets a uniform set keep its ends", "[pareto]") {
+    // Two criteria, three kept: H = 2 divisions, so the margin is half the extent
+    CHECK(OA::Detail::trimReference({{0., 7.}, {7., 0.}}, 3) == std::vector<double>{10.5, 10.5});
+    // Three criteria: six kept fill the lattice of H = 2 (6 points), five only that of H = 1 (3)
+    std::vector<std::vector<double>> const corners{{0., 0., 2.}, {0., 2., 0.}, {2., 0., 0.}};
+    CHECK(OA::Detail::trimReference(corners, 6) == std::vector<double>{3., 3., 3.});
+    CHECK(OA::Detail::trimReference(corners, 5) == std::vector<double>{4., 4., 4.});
+    // A criterion without extent counts as one of extent 1
+    CHECK(OA::Detail::trimReference({{1., 2.}, {1., 2.}}, 3) == std::vector<double>{1.5, 2.5});
+}
+
+/******************************************************************************/
+
+TEST_CASE("the trim by hypervolume contribution keeps the ends and spreads the rest", "[pareto]") {
+    // Five trade-offs, three kept: the two close ones at the upper left share least and go, the ends
+    // stay. Guards against a margin of the reference point too small to keep the ends.
+    TradeOffs const t({{0., 7.}, {1., 6.3}, {1.1, 6.2}, {3.5, 3.5}, {7., 0.}});
+    auto const kept = OA::trimByHypervolume(t.members, 3);
+    CHECK(criteriaOf(kept) == std::vector<std::vector<double>>{{0., 7.}, {3.5, 3.5}, {7., 0.}});
+
+    // A set that fits stays as it is
+    CHECK(OA::trimByHypervolume(t.members, 5) == t.members);
+    CHECK(OA::trimByHypervolume(t.members, 7) == t.members);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the trim by hypervolume contribution removes as the hypervolume computed anew would",
+    "[pareto]"
+) {
+    // Removing one member at a time, the trim keeps what removing the member without which the rest
+    // dominates most keeps, with every hypervolume computed from scratch. Guards against shares that
+    // are not updated, or updated at the wrong member, after a removal.
+    SECTION("two criteria") {
+        std::vector<std::vector<double>> points;
+        for(double const f1 : {0., 0.03, 0.1, 0.12, 0.3, 0.33, 0.5, 0.7, 0.72, 1.}) {
+            points.push_back({f1, 1. - std::sqrt(f1)});
+        }
+        TradeOffs const t(points);
+        for(std::size_t const n_keep : {9UZ, 6UZ, 4UZ, 2UZ}) {
+            auto const reference = OA::Detail::trimReference(criteriaOf(t.members), n_keep);
+            CHECK(
+                OA::trimByHypervolume(t.members, n_keep) ==
+                greedyByHypervolume(t.members, n_keep, reference)
+            );
+        }
+    }
+
+    SECTION("three criteria") {
+        // Points of the unit sphere's positive octant, which dominate one another nowhere
+        std::vector<std::vector<double>> points;
+        for(double const a : {0., 0.2, 0.5, 0.9, 1.3, std::numbers::pi / 2.}) {
+            for(double const b : {0.1, 0.7, 1.2}) {
+                points.push_back(
+                    {std::cos(a) * std::cos(b), std::cos(a) * std::sin(b), std::sin(a)}
+                );
+            }
+        }
+        points.resize(16); // the pole once
+        TradeOffs const t(points);
+        for(std::size_t const n_keep : {15UZ, 10UZ, 5UZ}) {
+            auto const reference = OA::Detail::trimReference(criteriaOf(t.members), n_keep);
+            CHECK(
+                OA::trimByHypervolume(t.members, n_keep) ==
+                greedyByHypervolume(t.members, n_keep, reference)
+            );
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("the trim by hypervolume contribution orders non-finite trade-offs defined", "[pareto]") {
+    // Two infinitely bad and one infinitely good criterion among five finite trade-offs: the bad go
+    // first, the good stays first, and the finite ones are trimmed as without them. Guards against an
+    // infinite reference point or NaN shares, which would remove the finite members at random.
+    constexpr double BAD = NON_FINITE;
+    constexpr double GOOD = -NON_FINITE;
+    TradeOffs const t(
+        {{0., 7.}, {BAD, 0.5}, {1., 6.3}, {GOOD, 9.}, {1.1, 6.2}, {0.2, BAD}, {3.5, 3.5}, {7., 0.}}
+    );
+    using Points = std::vector<std::vector<double>>;
+    CHECK(
+        criteriaOf(OA::trimByHypervolume(t.members, 4)) ==
+        Points{{0., 7.}, {GOOD, 9.}, {3.5, 3.5}, {7., 0.}}
+    );
+    CHECK(
+        criteriaOf(OA::trimByHypervolume(t.members, 6)) ==
+        Points{{0., 7.}, {1., 6.3}, {GOOD, 9.}, {1.1, 6.2}, {3.5, 3.5}, {7., 0.}}
+    );
+    // Of the infinitely bad ones the first goes first
+    CHECK(
+        criteriaOf(OA::trimByHypervolume(t.members, 7)) ==
+        Points{{0., 7.}, {1., 6.3}, {GOOD, 9.}, {1.1, 6.2}, {0.2, BAD}, {3.5, 3.5}, {7., 0.}}
+    );
+    CHECK(criteriaOf(OA::trimByHypervolume(t.members, 1)) == Points{{GOOD, 9.}});
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the trim by hypervolume contribution of four and five criteria removes as computed anew",
+    "[pareto]"
+) {
+    // Removing one member at a time, the trim keeps what the brute-force greedy removal keeps, also
+    // where the shares and the hypervolumes come from the WFG algorithm
+    for(auto const [n_crit, n_points] : {std::pair{4UZ, 12UZ}, std::pair{5UZ, 10UZ}}) {
+        TradeOffs const t(spherePoints(n_crit, n_points));
+        for(std::size_t const n_keep : {n_points - 1, n_points / 2, 3UZ}) {
+            auto const reference = OA::Detail::trimReference(criteriaOf(t.members), n_keep);
+            CHECK(
+                OA::trimByHypervolume(t.members, n_keep) ==
+                greedyByHypervolume(t.members, n_keep, reference)
+            );
+        }
+    }
 }
 
 /******************************************************************************/

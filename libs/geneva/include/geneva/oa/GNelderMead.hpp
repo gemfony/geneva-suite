@@ -194,7 +194,8 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
  *      \mathbf{x}_r\;|\;\mathbf{x}_e\;|\;\mathbf{x}_{ic}\;|\;\mathbf{x}_{oc}\,],
  * \f]
  * i.e. \f$ n+1 \f$ vertices plus \f$ 4 \f$ speculative trial slots (block size \f$ n+5 \f$). In every
- * iteration all four candidates are proposed and submitted @e together with the vertices, and the
+ * iteration all four candidates are proposed and submitted @e together with the vertices -- of which
+ * only those a shrink or a restart moved are evaluated again --, and the
  * acceptance rules above are applied in the @e next iteration once their fitnesses are known. This costs
  * a one-iteration evaluation lag (the same approximation style as GConjugateGradientDescent's difference
  * quotients) but lets the method exploit the batch evaluation model and converge to a local
@@ -331,8 +332,8 @@ private:
      */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
-    /** @brief The evaluations of the next iteration: every vertex and trial point, each
-     *  iteration (exact)
+    /** @brief The evaluations of the next iteration, an upper bound: every vertex and trial point
+     *  (only the changed ones are evaluated -- the trials and the vertices a shrink or a restart moved)
      *  @return The population size */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
         return static_cast<std::uint64_t>(this->size());

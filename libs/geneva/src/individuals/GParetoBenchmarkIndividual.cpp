@@ -44,30 +44,54 @@ namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
 /**
- * @brief Builds the genome of the problem: n_parameters doubles in [0, 1), each its own adaption group,
- * starting at 0.5, and as many criteria as the problem has.
+ * @brief Builds the genome of the problem with its default number of criteria (numberOfCriteria()).
  *
  * @param problem The problem the individual evaluates
- * @param n_parameters The number of parameters, at least minNumberOfParameters(problem)
+ * @param n_parameters The number of parameters, at least minNumberOfParameters()
  */
 GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
     const paretoBenchmark problem,
     const std::size_t n_parameters
 )
+  : GParetoBenchmarkIndividual(problem, n_parameters, numberOfCriteria(problem)) { /* nothing */
+}
+
+/******************************************************************************/
+/**
+ * @brief Builds the genome of the problem: n_parameters doubles in [0, 1), each its own adaption group,
+ * starting at 0.5, and n_criteria criteria.
+ *
+ * @param problem The problem the individual evaluates
+ * @param n_parameters The number of parameters, at least minNumberOfParameters()
+ * @param n_criteria The number of criteria: 2 for ZDT1 and ZDT2, at least 2 for DTLZ2
+ */
+GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
+    const paretoBenchmark problem,
+    const std::size_t n_parameters,
+    const std::size_t n_criteria
+)
   : problem_(problem) {
     Gem::Common::checkThat(
-        n_parameters >= minNumberOfParameters(problem),
+        paretoBenchmark::DTLZ2 == problem ? n_criteria >= 2 : n_criteria == 2,
+        "the problem ",
+        problem,
+        " does not take ",
+        n_criteria,
+        " criteria"
+    );
+    Gem::Common::checkThat(
+        n_parameters >= minNumberOfParameters(problem, n_criteria),
         "the problem ",
         problem,
         " takes at least ",
-        minNumberOfParameters(problem),
+        minNumberOfParameters(problem, n_criteria),
         " parameters, not ",
         n_parameters
     );
     Genome::GGenomeBuilder b;
     b.addDoubles(n_parameters, Genome::Bounds{0., 1.}).init(0.5).separateGroups();
     this->setGenome(b.build());
-    this->setNumberOfResults(numberOfCriteria(problem));
+    this->setNumberOfResults(n_criteria);
 }
 
 /******************************************************************************/
@@ -82,7 +106,7 @@ paretoBenchmark GParetoBenchmarkIndividual::getProblem() const noexcept {
 
 /******************************************************************************/
 /**
- * @brief The number of criteria of a problem.
+ * @brief The default number of criteria of a problem.
  *
  * @param problem The problem
  * @return 2 for ZDT1 and ZDT2, 3 for DTLZ2
@@ -97,10 +121,14 @@ std::size_t GParetoBenchmarkIndividual::numberOfCriteria(const paretoBenchmark p
  * point along the front, so that the distance from the front has a parameter of its own.
  *
  * @param problem The problem
- * @return 2 for ZDT1 and ZDT2, 3 for DTLZ2
+ * @param n_criteria The number of criteria
+ * @return The number of criteria, for each of the problems
  */
-std::size_t GParetoBenchmarkIndividual::minNumberOfParameters(const paretoBenchmark problem) {
-    return numberOfCriteria(problem);
+std::size_t GParetoBenchmarkIndividual::minNumberOfParameters(
+    [[maybe_unused]] const paretoBenchmark problem,
+    const std::size_t n_criteria
+) {
+    return n_criteria;
 }
 
 /******************************************************************************/
@@ -124,7 +152,7 @@ GParetoBenchmarkIndividual::buildAdaptionConfig() const {
  * @brief The criteria of the problem at the current parameters, as the documentation of
  * paretoBenchmark states them.
  *
- * @return Two (ZDT1, ZDT2) or three (DTLZ2) values, all to be minimized
+ * @return As many values as the individual has criteria, all to be minimized
  */
 std::vector<double> GParetoBenchmarkIndividual::evaluate() {
     auto const x = this->parameterValues<double>();
@@ -145,17 +173,23 @@ std::vector<double> GParetoBenchmarkIndividual::evaluate() {
     }
 
     case paretoBenchmark::DTLZ2: {
+        std::size_t const m = this->numberOfResults();
         double g = 0.;
-        for(std::size_t i = 2; i < x.size(); ++i) {
+        for(std::size_t i = m - 1; i < x.size(); ++i) {
             g += (x[i] - 0.5) * (x[i] - 0.5);
         }
-        double const a = x[0] * std::numbers::pi / 2.;
-        double const b = x[1] * std::numbers::pi / 2.;
-        return {
-            (1. + g) * std::cos(a) * std::cos(b),
-            (1. + g) * std::cos(a) * std::sin(b),
-            (1. + g) * std::sin(a)
-        };
+        // Criterion k (from 0) takes the cosines of the first m - 1 - k angles and, from k = 1 on, the
+        // sine of the angle after them
+        std::vector<double> f(m, 1. + g);
+        for(std::size_t k = 0; k < m; ++k) {
+            for(std::size_t j = 0; j + 1 + k < m; ++j) {
+                f[k] *= std::cos(x[j] * std::numbers::pi / 2.);
+            }
+            if(k > 0) {
+                f[k] *= std::sin(x[m - 1 - k] * std::numbers::pi / 2.);
+            }
+        }
+        return f;
     }
     }
 

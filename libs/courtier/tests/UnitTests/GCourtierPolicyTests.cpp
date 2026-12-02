@@ -47,6 +47,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/GExceptions.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
@@ -454,4 +455,120 @@ TEST_CASE(
     CHECK(batch[2]->is_processed());
     CHECK(batch[2]->isSubstitute());
     CHECK(batch[2]->id() != 2);
+}
+
+namespace {
+
+/** @brief An item that counts its evaluations. A local consumer evaluates it in place, so the
+ *  count is the number of times a consumer processed this very object. */
+class CountingItem : public GProcessingContainerT<CountingItem, bool> {
+    ///////////////////////////////////////////////////////////////////////
+    friend struct Gem::Weft::access;
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
+        Gem::Common::archive_named_base<GProcessingContainerT<CountingItem, bool>>(
+            ar,
+            "GProcessingContainerT_CountingItem",
+            *this
+        );
+        Gem::Common::archive_named(ar, "evaluations_", evaluations_);
+    }
+    ///////////////////////////////////////////////////////////////////////
+
+public:
+    /** @brief A new item, due for processing by construction */
+    CountingItem() = default;
+
+    /** @brief @return How often a consumer processed this item */
+    [[nodiscard]] std::size_t evaluations() const {
+        return evaluations_;
+    }
+
+private:
+    /** @brief Counts the evaluation and registers a result */
+    void process_([[maybe_unused]] const std::vector<bool> &res_vec) final {
+        ++evaluations_;
+        this->registerResult(0, true);
+    }
+
+    std::size_t evaluations_ = 0; ///< How often the item was processed
+};
+
+using counting_ptr = std::unique_ptr<CountingItem>;
+
+std::vector<counting_ptr> make_counting_batch(std::size_t n) {
+    std::vector<counting_ptr> v;
+    v.reserve(n);
+    for(std::size_t i = 0; i < n; ++i) {
+        v.push_back(std::make_unique<CountingItem>());
+    }
+    return v;
+}
+
+void submit_counting(GBaseConsumerT<CountingItem> &consumer, std::vector<counting_ptr> &batch) {
+    consumer.processBatch(
+        std::span<counting_ptr>(batch.data(), batch.size()),
+        GSubmissionPolicy::full_success_or_fatal()
+    );
+}
+
+} // anonymous namespace
+
+// Items checked slot by slot; the complexity counted is that of Catch2's macros.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+TEST_CASE(
+    "courtier: a batch evaluates only the items that are due and leaves processed ones as they are",
+    "[courtier][policy][due]"
+) {
+    // Guards against every slot of a submitted range being evaluated, changed or not.
+    GStdThreadConsumerT<CountingItem> consumer;
+    auto batch = make_counting_batch(6);
+    CHECK(std::ranges::all_of(batch, [](const counting_ptr &p) {
+        return p->is_due_for_processing(); // a new item is due
+    }));
+
+    submit_counting(consumer, batch);
+    for(const auto &item : batch) {
+        CHECK(item->is_processed());
+        CHECK(item->evaluations() == 1);
+    }
+
+    // Only the items marked due again are evaluated again; the others keep their result.
+    batch[1]->mark_as_due_for_processing();
+    batch[4]->mark_as_due_for_processing();
+    const std::vector<const CountingItem *> addresses = {batch[0].get(), batch[2].get()};
+    submit_counting(consumer, batch);
+    for(std::size_t i = 0; i < batch.size(); ++i) {
+        CHECK(batch[i]->is_processed());
+        CHECK(batch[i]->evaluations() == ((i == 1 || i == 4) ? 2U : 1U));
+        CHECK_FALSE(batch[i]->isSubstitute());
+    }
+    CHECK(batch[0].get() == addresses[0]);
+    CHECK(batch[2].get() == addresses[1]);
+
+    // A batch with nothing due evaluates nothing, and is no failure of the policy's floor.
+    submit_counting(consumer, batch);
+    CHECK(batch[0]->evaluations() == 1);
+    CHECK(batch[1]->evaluations() == 2);
+}
+
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+TEST_CASE(
+    "courtier: a batch with an item that is neither due nor processed is refused untouched",
+    "[courtier][policy][due]"
+) {
+    GStdThreadConsumerT<CountingItem> consumer;
+    auto batch = make_counting_batch(3);
+    batch[1]->mark_as_ignorable(); // taken out of processing: no result, not due
+
+    CHECK_THROWS_AS(submit_counting(consumer, batch), Gem::Common::gem_exception);
+    CHECK(batch[0]->is_due_for_processing());
+    CHECK(batch[1]->is_unprocessed());
+    CHECK(batch[2]->is_due_for_processing());
+    CHECK(std::ranges::all_of(batch, [](const counting_ptr &p) { return p->evaluations() == 0; }));
+
+    // Marked due, the item is accepted again
+    batch[1]->mark_as_due_for_processing();
+    submit_counting(consumer, batch);
+    CHECK(std::ranges::all_of(batch, [](const counting_ptr &p) { return p->evaluations() == 1; }));
 }
