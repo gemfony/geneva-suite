@@ -967,4 +967,18 @@ TEST_CASE("narrow: floating overflow to a narrower type throws", "[common][helpe
     // inf passes through unchanged (no value is lost).
     REQUIRE_NOTHROW(Gem::Common::narrow<float>(std::numeric_limits<double>::infinity()));
     REQUIRE(std::isinf(Gem::Common::narrow<float>(std::numeric_limits<double>::infinity())));
+
+    // NaN, -inf and the largest finite values pass as well, also from long double (the type the
+    // genome's coordinate maps compose in); just beyond the largest finite float is refused
+    REQUIRE(std::isnan(Gem::Common::narrow<float>(std::numeric_limits<double>::quiet_NaN())));
+    REQUIRE(std::isnan(Gem::Common::narrow<float>(std::numeric_limits<long double>::quiet_NaN())));
+    REQUIRE(
+        Gem::Common::narrow<float>(-std::numeric_limits<long double>::infinity()) ==
+        -std::numeric_limits<float>::infinity()
+    );
+    constexpr auto FLT_LARGEST = static_cast<long double>(std::numeric_limits<float>::max());
+    REQUIRE(Gem::Common::narrow<float>(FLT_LARGEST) == std::numeric_limits<float>::max());
+    REQUIRE(Gem::Common::narrow<float>(-FLT_LARGEST) == -std::numeric_limits<float>::max());
+    REQUIRE_THROWS_AS(Gem::Common::narrow<float>(FLT_LARGEST * 1.5L), Gem::Common::GNarrowingError);
+    REQUIRE_THROWS_AS(Gem::Common::narrow<double>(1.0e4000L), Gem::Common::GNarrowingError);
 }

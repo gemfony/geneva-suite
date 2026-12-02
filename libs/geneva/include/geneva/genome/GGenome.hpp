@@ -572,43 +572,51 @@ private:
     /***************************************************************************/
     // Per-type channel helpers -- the templated bodies the public surface forwards to.
 
-    /** @brief Collects a channel's active, range-folded external values.
-     *  @tparam T The channel's value type. @param ch The channel layout
-     *  @param store The internal value storage. @param am The activity mode
-     *  @return The external values of the matching parameters */
-    template <typename T>
-    [[nodiscard]] std::vector<T> parameterValuesImpl(
-        ChannelLayout<T> const &ch,
-        std::vector<T> const &store,
-        activityMode const &am
-    ) const {
-        std::vector<T> out;
-        for(std::size_t k = 0; k < store.size(); ++k) {
-            if(amMatch(ch.active[k], am)) {
-                out.push_back(externalValue<T>(ch, store[k], k));
+    /** @brief Visits the values of a channel that an activity mode selects -- the one loop of the bulk
+     *  reads and writes of a channel. The activity mode is decided once per channel, not per value: for
+     *  all parameters (the common case) the loop has no test at all.
+     *  @tparam visitor_type A callable visit(k, pos) for value k, the pos-th selected value
+     *  @param n The number of values of the channel. @param active The per-value active flags
+     *  @param am The activity mode. @param visit The visitor
+     *  @return The number of values visited */
+    template <typename visitor_type>
+    static std::size_t forSelected(
+        std::size_t n,
+        std::vector<std::uint8_t> const &active,
+        activityMode const &am,
+        visitor_type const &visit
+    ) {
+        if(amIndex(am) == 0) {
+            for(std::size_t k = 0; k < n; ++k) {
+                visit(k, k);
+            }
+            return n;
+        }
+        std::size_t pos = 0;
+        for(std::size_t k = 0; k < n; ++k) {
+            if(amMatch(active[k], am)) {
+                visit(k, pos++);
             }
         }
-        return out;
+        return pos;
     }
 
-    /** @brief Writes the active channel's external values directly into a caller buffer (count returned).
+    /** @brief Writes the selected values of a channel, mapped to their external values, into a caller
+     *  buffer: the one bulk read of a channel. Each value goes through externalValue(), so the result is
+     *  that of the per-value map, bit for bit.
      *  @tparam T The channel's value type. @param dst The destination buffer
      *  @param ch The channel layout. @param store The internal value storage. @param am The activity mode
      *  @return The number of values written into dst */
     template <typename T>
-    std::size_t copyParameterValuesToImpl(
+    static std::size_t copyParameterValuesToImpl(
         T *dst,
         ChannelLayout<T> const &ch,
         std::vector<T> const &store,
         activityMode const &am
-    ) const {
-        std::size_t n = 0;
-        for(std::size_t k = 0; k < store.size(); ++k) {
-            if(amMatch(ch.active[k], am)) {
-                dst[n++] = externalValue<T>(ch, store[k], k);
-            }
-        }
-        return n;
+    ) {
+        return forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+            dst[pos] = externalValue<T>(ch, store[k], k);
+        });
     }
 
     /** @brief Adaption-time write-fold (§2.2): contains every bounded value in the store.
@@ -629,7 +637,7 @@ private:
     }
 
     /** @brief Writes a vector of EXTERNAL values back into the active slots of a channel (§2.2).
-     *  @tparam T The channel's value type. @param in The incoming external values
+     *  @tparam T The channel's value type. @param in The incoming external values, one per selected slot
      *  @param ch The channel layout. @param store The storage to update. @param am The activity mode */
     template <typename T>
     void assignImpl(
@@ -638,18 +646,15 @@ private:
         std::vector<T> &store,
         activityMode const &am
     ) {
-        std::size_t pos = 0;
-        for(std::size_t k = 0; k < store.size(); ++k) {
-            if(amMatch(ch.active[k], am)) {
-                const T x = in.at(pos++);
-                if constexpr(std::is_floating_point_v<T>) {
-                    store[k] = externalToInternalChecked<T>(ch, x, k);
-                }
-                else {
-                    store[k] = x;
-                }
+        // The length of in was checked once for the whole channel by the caller (assignValueVector())
+        forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+            if constexpr(std::is_floating_point_v<T>) {
+                store[k] = externalToInternalChecked<T>(ch, in[pos], k);
             }
-        }
+            else {
+                store[k] = in[pos];
+            }
+        });
     }
 
     /** @brief Appends a channel's active values in their raw INTERNAL representation (§2.3).
@@ -798,7 +803,18 @@ private:
             return boolParameterValues(am);
         }
         else {
-            return parameterValuesImpl<T>(channelLayout<T>(), channelStore<T>(), am);
+            // Sized once from the cached count, then filled by the bulk read
+            std::vector<T> out(countParameters<T>(am));
+            [[maybe_unused]] const std::size_t written =
+                copyParameterValuesToImpl<T>(out.data(), channelLayout<T>(), channelStore<T>(), am);
+            GEM_DEBUG_CHECK(
+                written == out.size(),
+                "channelValues(): ",
+                written,
+                " values for ",
+                out.size()
+            );
+            return out;
         }
     }
 

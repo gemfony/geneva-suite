@@ -138,10 +138,12 @@ to_type narrow(from_type value) {
     using FromCheck = Detail::enum_or_self_t<from_type>;
 
     const auto check_value = static_cast<FromCheck>(value);
-    [[maybe_unused]] auto const refuse = [&check_value] {
+    // The refused value is passed to the lambda, not captured: a capture had to be kept in memory on
+    // every call, also when nothing is refused (for a long double an x87 store per conversion)
+    [[maybe_unused]] auto const refuse = [](FromCheck refused) {
         auto const what = std::format(
             "narrow: the value {} of type {} does not fit into {}",
-            +check_value,
+            +refused,
             boost::core::demangle(typeid(from_type).name()),
             boost::core::demangle(typeid(to_type).name())
         );
@@ -167,7 +169,7 @@ to_type narrow(from_type value) {
             sign_changed = converted < ToCheck{0};
         }
         if(sign_changed || static_cast<FromCheck>(converted) != check_value) {
-            throw refuse();
+            throw refuse(check_value);
         }
         return static_cast<to_type>(value);
     }
@@ -192,19 +194,19 @@ to_type narrow(from_type value) {
         constexpr bool MAX_IS_EXACT = (MAX_AS_FROM - MAX_MINUS_ONE_AS_FROM) == FromCheck{1};
 
         if(std::isnan(check_value) || check_value < MIN_AS_FROM) { // NaN fails every comparison
-            throw refuse();
+            throw refuse(check_value);
         }
         if constexpr(MAX_IS_EXACT) {
             // ToCheck::max() round-trips exactly, so equality is legitimate.
             if(check_value > MAX_AS_FROM) {
-                throw refuse();
+                throw refuse(check_value);
             }
         }
         else {
             // Rounding pushed MAX_AS_FROM above ToCheck::max(): equality
             // would convert to UB territory, so reject it as well.
             if(check_value >= MAX_AS_FROM) {
-                throw refuse();
+                throw refuse(check_value);
             }
         }
         return static_cast<to_type>(value); // provably in range now
@@ -217,12 +219,15 @@ to_type narrow(from_type value) {
         // behaviour. inf/NaN pass through unchanged; precision loss is inherent
         // and is NOT treated as an error.
         if constexpr(std::numeric_limits<ToCheck>::max() < std::numeric_limits<FromCheck>::max()) {
-            if(std::isfinite(check_value)) {
-                // Widening the (smaller) destination max into FromCheck is
-                // exact, so this comparison is well-defined.
-                constexpr auto TO_MAX = static_cast<FromCheck>(std::numeric_limits<ToCheck>::max());
-                if(check_value > TO_MAX || check_value < -TO_MAX) {
-                    throw refuse();
+            // Widening the (smaller) destination max into FromCheck is
+            // exact, so the comparisons are well-defined. A value inside the
+            // range is decided by them alone; only one outside of them (or
+            // NaN) is asked whether it is finite -- the conversion runs per
+            // parameter value of every evaluation.
+            constexpr auto TO_MAX = static_cast<FromCheck>(std::numeric_limits<ToCheck>::max());
+            if(not(check_value <= TO_MAX && check_value >= -TO_MAX)) [[unlikely]] {
+                if(std::isfinite(check_value)) {
+                    throw refuse(check_value);
                 }
             }
         }
