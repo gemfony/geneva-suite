@@ -31,8 +31,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
+#include <new>
+#include <string>
 #include <tuple>
 #include <vector>
 
@@ -457,6 +461,110 @@ TEST_CASE("Range checks: infinities are ordinary values", "[common][math][rangeN
     double v = inf;
     CHECK(Gem::Common::enforceRangeConstraint(v, 0., 1.) == 1.);
     CHECK(v == 1.);
+}
+
+// --- the caller name of the range checks ---------------------------------------
+// A range check runs per value on hot paths (the adaption of every individual) and passes almost
+// always. The name of its caller is needed only for a message, so a check that passes builds no
+// string from it. Before, a caller name longer than the small-string buffer cost a heap allocation
+// per call (the std::string parameter), and another for the "[caller] " prefix. The allocations are
+// counted by replacing the global allocation functions in this executable.
+
+namespace {
+/// The allocations of this thread so far (counted while countingAllocations() is true)
+std::size_t &allocationsCounted() {
+    thread_local std::size_t n = 0;
+    return n;
+}
+/// Whether this thread counts its allocations
+bool &countingAllocations() {
+    thread_local bool on = false;
+    return on;
+}
+} // namespace
+
+// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
+// operator new with operator delete and warns of a mismatched pair.
+[[gnu::noinline]] void *operator new(std::size_t size) {
+    if(countingAllocations()) {
+        ++allocationsCounted();
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+    if(void *p = std::malloc(size == 0 ? 1 : size)) {
+        return p;
+    }
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void *p) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+
+TEST_CASE(
+    "Range checks: a check that passes allocates nothing even with a long caller name",
+    "[common][math][rangeCaller]"
+) {
+    constexpr const char *caller = "a caller name longer than the small-string buffer";
+    double d = 0.5;
+    float f = 0.5F;
+    bool complies = false;
+
+    const std::size_t before = allocationsCounted();
+    countingAllocations() = true;
+    Gem::Common::enforceRangeConstraint(d, 0., 1., caller);
+    Gem::Common::enforceRangeConstraint(f, 0.F, 1.F, caller, true);
+    complies = Gem::Common::checkRangeCompliance(0.5, 0., 1., caller);
+    Gem::Common::checkValueRange(5, 0, 10, false, false, false, caller);
+    countingAllocations() = false;
+
+    CHECK(allocationsCounted() - before == 0);
+    CHECK(complies);
+    CHECK(d == 0.5);
+    CHECK(f == 0.5F);
+}
+
+TEST_CASE(
+    "Range checks: a failed check names its caller in brackets and has no brackets without one",
+    "[common][math][rangeCaller]"
+) {
+    const auto message = [](auto &&check) -> std::string {
+        try {
+            check();
+        }
+        catch(Gem::Common::gem_exception const &e) {
+            return e.what();
+        }
+        return {};
+    };
+
+    double v = 0.5;
+    const std::string named =
+        message([&] { Gem::Common::enforceRangeConstraint(v, 1., 0., "the caller"); });
+    CHECK(named.find("[the caller] Lower boundary > upper boundary") != std::string::npos);
+
+    const std::string unnamed = message([&] { Gem::Common::enforceRangeConstraint(v, 1., 0.); });
+    CHECK(unnamed.find("Lower boundary > upper boundary") != std::string::npos);
+    CHECK(unnamed.find("] Lower boundary") == std::string::npos);
+
+    double nan = std::numeric_limits<double>::quiet_NaN();
+    const std::string nan_named =
+        message([&] { Gem::Common::enforceRangeConstraint(nan, 0., 1., "the caller"); });
+    CHECK(nan_named.find("[the caller] value NaN lies in no range") != std::string::npos);
+
+    const std::string variable = message([&] {
+        Gem::Common::checkValueRange(
+            11,
+            0,
+            10,
+            false,
+            false,
+            false,
+            "a long variable name, beyond SSO"
+        );
+    });
+    CHECK(variable.find("of variable a long variable name, beyond SSO") != std::string::npos);
 }
 
 // --- getMinMax -----------------------------------------------------------

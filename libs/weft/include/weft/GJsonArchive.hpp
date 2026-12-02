@@ -36,6 +36,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -462,13 +463,15 @@ private:
     }
 
     // "<what> was expected, found <kind of the value>"
-    static std::string expected(const std::string &what, const boost::json::value &found) {
-        return what + " was expected, found " + std::string(boost::json::to_string(found.kind()));
+    static std::string expected(std::string_view what, const boost::json::value &found) {
+        return std::string(what) + " was expected, found " +
+               std::string(boost::json::to_string(found.kind()));
     }
 
-    // The string a value must be
+    // The string a value must be. What it must be is named as a view: the name is only turned
+    // into a string when the value is not a string, since this runs once per value read
     [[nodiscard]] const boost::json::string &
-    text(const boost::json::value &v, const std::string &what) const {
+    text(const boost::json::value &v, std::string_view what) const {
         if(not v.is_string()) {
             fail(expected(what, v));
         }
@@ -500,7 +503,9 @@ private:
         }
         Cursor &c = stack_.back();
         if(c.node->is_object()) {
-            where_ = c.where + "/" + pending_key_;
+            // where_ is rebuilt in place (its capacity reused), not from temporaries: this runs
+            // once per value read, and the path is needed only for a failure message
+            where_.assign(c.where).append(1, '/').append(pending_key_);
             const boost::json::value *v = c.node->get_object().if_contains(pending_key_);
             if(v == nullptr) {
                 fail("the key \"" + pending_key_ + "\" is missing");
@@ -508,7 +513,10 @@ private:
             return *v;
         }
         const boost::json::array &a = c.node->get_array();
-        where_ = c.where + "/" + std::to_string(c.idx);
+        std::array<char, std::numeric_limits<std::size_t>::digits10 + 1> digits{};
+        char *const digits_end =
+            std::to_chars(digits.data(), digits.data() + digits.size(), c.idx).ptr;
+        where_.assign(c.where).append(1, '/').append(digits.data(), digits_end);
         if(c.idx >= a.size()) {
             where_ = c.where;
             fail("the array holds " + std::to_string(a.size()) + " elements, more were expected");

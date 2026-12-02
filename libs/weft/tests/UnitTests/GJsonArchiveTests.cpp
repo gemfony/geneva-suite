@@ -32,10 +32,13 @@
 #include <array>
 #include <clocale>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <limits>
 #include <map>
+#include <new>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -499,10 +502,87 @@ TEST_CASE(
         CHECK(holds(m, "/three"));
         CHECK(holds(m, "holds 4 elements"));
     }
+    SECTION("an element of an array of the wrong type") {
+        const std::string m = malformedMessage(
+            R"({"point":{"x":1,"y":"2.5","name":"p"},"three":[1,2,3],"values":["1",2]})"
+        );
+        CHECK(holds(m, "/values/1"));
+        CHECK(holds(m, "a floating-point number as a string was expected"));
+    }
     SECTION("a number out of the range of its type") {
         const std::string m = malformedMessage(
             R"({"point":{"x":99999999999,"y":"2.5","name":"p"},"three":[1,2,3],"values":[]})"
         );
         CHECK(holds(m, "/point/x"));
     }
+}
+
+// ---------------------------------------------------------------------------
+// Reading a value builds no string: the name of what a value must be and the path of the value in
+// the tree are needed only for the message of a malformed archive, and reading runs once per value
+// (a checkpoint of a population holds every parameter of every individual). Before, each
+// floating-point value cost a heap allocation for the name "a floating-point number as a string".
+// The allocations are counted by replacing the global allocation functions in this executable.
+
+namespace {
+/// The allocations of this thread so far (counted while countingAllocations() is true)
+std::size_t &allocationsCounted() {
+    thread_local std::size_t n = 0;
+    return n;
+}
+/// Whether this thread counts its allocations
+bool &countingAllocations() {
+    thread_local bool on = false;
+    return on;
+}
+} // namespace
+
+// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
+// operator new with operator delete and warns of a mismatched pair.
+[[gnu::noinline]] void *operator new(std::size_t size) {
+    if(countingAllocations()) {
+        ++allocationsCounted();
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+    if(void *p = std::malloc(size == 0 ? 1 : size)) {
+        return p;
+    }
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void *p) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+
+namespace {
+/** @brief The allocations made while reading @p n floating-point values from a JSON archive
+ *  @param n The number of values @return The number of allocations */
+template <typename fp_type>
+std::size_t allocationsToRead(std::size_t n) {
+    const std::vector<fp_type> written(n, fp_type(0.25));
+    GJsonOArchive oa;
+    oa & written;
+    GJsonIArchive ia(oa.str());
+    std::vector<fp_type> values;
+
+    const std::size_t before = allocationsCounted();
+    countingAllocations() = true;
+    ia & values;
+    countingAllocations() = false;
+    const std::size_t made = allocationsCounted() - before;
+
+    REQUIRE(values == written);
+    return made;
+}
+} // namespace
+
+TEST_CASE(
+    "GJsonArchive: reading a value builds no string so the allocations do not grow with the values",
+    "[common][archive][json]"
+) {
+    // Twice the values: the vector that receives them grows once more (it doubles), nothing else
+    CHECK(allocationsToRead<double>(2000) <= allocationsToRead<double>(1000) + 1);
+    CHECK(allocationsToRead<float>(2000) <= allocationsToRead<float>(1000) + 1);
 }

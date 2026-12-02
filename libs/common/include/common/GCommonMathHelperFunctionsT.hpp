@@ -44,6 +44,7 @@
 #include <ranges>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <typeinfo>
 #include <utility>
@@ -72,11 +73,30 @@ namespace Detail {
 /**
  * @brief The prefix of a range message naming the caller: "[caller] ", or nothing for "".
  *
- * @param caller The name of the calling context
- * @return The prefix
+ * The prefix is written only when it is streamed into a message, so a range check that passes
+ * builds no string: the range checks run per value on hot paths (the adaption of every
+ * individual), where a string built per call would cost a heap allocation each time.
  */
-inline std::string rangeCaller(const std::string &caller) {
-    return caller.empty() ? std::string() : "[" + caller + "] ";
+struct GRangeCaller {
+    std::string_view caller; ///< The name of the calling context ("": none)
+
+    /** @brief Writes the prefix @param os The stream @param prefix The prefix @return os */
+    friend std::ostream &operator<<(std::ostream &os, GRangeCaller const &prefix) {
+        if(not prefix.caller.empty()) {
+            os << '[' << prefix.caller << "] ";
+        }
+        return os;
+    }
+};
+
+/**
+ * @brief The prefix of a range message naming the caller (see GRangeCaller).
+ *
+ * @param caller The name of the calling context
+ * @return The prefix, to be streamed into a message
+ */
+inline GRangeCaller rangeCaller(std::string_view caller) {
+    return GRangeCaller{caller};
 }
 
 /**
@@ -104,7 +124,7 @@ bool inRange(
     num_type upper,
     bool lower_open,
     bool upper_open,
-    const std::string &caller
+    std::string_view caller
 ) {
     checkThat(
         lower <= upper,
@@ -142,7 +162,7 @@ fp_type enforceRangeConstraint(
     fp_type &val,
     const fp_type &lower,
     const fp_type &upper,
-    const std::string &caller = std::string(),
+    std::string_view caller = {},
     bool verbose = false
 ) {
     if(Detail::inRange(val, lower, upper, false, false, caller)) {
@@ -181,7 +201,7 @@ bool checkRangeCompliance(
     const num_type &val,
     const num_type &lower,
     const num_type &upper,
-    const std::string &caller = std::string()
+    std::string_view caller = {}
 ) {
     return Detail::inRange(val, lower, upper, false, false, caller);
 }
@@ -309,7 +329,7 @@ num_type checkValueRange(
     bool lower_open = false,
     bool upper_open = false,
     bool warn_only = false,
-    const std::string &var_name = std::string()
+    std::string_view var_name = {}
 ) {
     if(Detail::inRange(val, min, max, lower_open, upper_open, var_name)) {
         return val;
@@ -318,7 +338,8 @@ num_type checkValueRange(
     std::ostringstream range;
     range << min << (lower_open ? " (open) - " : " (closed) - ") << max
           << (upper_open ? " (open)" : " (closed)");
-    const std::string name = var_name.empty() ? std::string() : " of variable " + var_name;
+    const std::string name =
+        var_name.empty() ? std::string() : std::string(" of variable ").append(var_name);
 
     checkThat(
         warn_only && not std::isnan(val),
