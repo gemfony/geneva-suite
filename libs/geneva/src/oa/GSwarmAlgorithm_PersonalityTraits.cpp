@@ -40,6 +40,8 @@
 #include <cstddef>
 #include <memory>
 #include <tuple>
+#include <typeinfo>
+#include <utility>
 
 GEM_REGISTER_ARCHIVABLE(
     Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits
@@ -134,24 +136,31 @@ bool GSwarmAlgorithm_PersonalityTraits::checkNoPositionUpdateAndReset() {
 
 /******************************************************************************/
 /**
- * @brief Allows to add a new personal best to the individual. Note that this function
- * will internally clone the argument and store it together with p's fitness, as this is
- * all we need. The stored copy carries no OA scratch (personality), so bests never nest.
+ * @brief Registers a new personal best of the individual: the stored best becomes a copy of @p p
+ * and p's quality is recorded. The copy is loaded into the stored best in place when there is one
+ * of the same type, and is a clone otherwise. It carries no OA scratch (personality), so bests
+ * never nest. The caller keeps @p p; it is typically the particle that holds these traits.
  *
- * @param p A shared pointer to the personally best individual to be registered
+ * @param p The individual to be registered as the personal best
  */
-void GSwarmAlgorithm_PersonalityTraits::registerPersonalBest(
-    const std::shared_ptr<Genome::GGenome> &p
-) {
-    checkThat(nullptr != p, "Got empty smart pointer.");
-    checkThat(p->is_processed(), "Got individual which isn't processed.");
+void GSwarmAlgorithm_PersonalityTraits::registerPersonalBest(const Genome::GGenome &p) {
+    checkThat(p.is_processed(), "Got individual which isn't processed.");
 
-    // The copy brings p's OA scratch along (Inv 6), i.e. a personality holding the previous personal best.
-    // Clear it, so the stored best is a bare individual and the bests do not nest one inside the other.
-    Gem::Common::copyCloneableSmartPointer(p, personal_best_);
-    personal_best_->resetPersonality();
+    // The copy brings p's OA scratch along (Inv 6): when p is the particle, a copy of these very traits,
+    // which would deep-clone the stored best while it is being loaded. Taken out meanwhile, the best is
+    // not part of that copy. The scratch is then cleared, so that the stored best is a bare individual
+    // and the bests do not nest one inside the other.
+    std::shared_ptr<Genome::GGenome> best = std::exchange(personal_best_, nullptr);
+    if(best && typeid(*best) == typeid(p)) {
+        best->load(p);
+    }
+    else {
+        best = p.clone<Genome::GGenome>();
+    }
+    best->resetPersonality();
+    personal_best_ = std::move(best);
 
-    personal_best_quality_ = p->getFitnessTuple();
+    personal_best_quality_ = p.getFitnessTuple();
 }
 
 /* ----------------------------------------------------------------------------------
