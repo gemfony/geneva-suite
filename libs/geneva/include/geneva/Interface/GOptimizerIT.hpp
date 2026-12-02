@@ -36,10 +36,8 @@
 // Standard header files go here
 #include <concepts>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -59,6 +57,11 @@ namespace Gem::Geneva::Interface {
  * found so far -- both globally and within the current iteration -- as well as basic
  * algorithm metadata and the optimization trigger. The concrete behaviour is supplied by
  * derived classes through the private virtual hooks (the underscore-suffixed members).
+ *
+ * The accessors of the bests read the algorithm's archives without a lock: they are not called
+ * concurrently with optimize() or with any other change of the algorithm. Pluggable monitors run
+ * in the thread of optimize(), between two updates of the archives, and may call them. What they
+ * hand back is a copy, owned by the caller, which may then be used in any thread.
  *
  * @tparam optimizer_type The concrete optimization algorithm type returned by optimize().
  */
@@ -104,7 +107,6 @@ public:
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
     std::unique_ptr<individual_type> getBestGlobalIndividual() const {
-        std::scoped_lock<std::mutex> const iteration_best_lock(get_best_mutex_);
         return castBest_<individual_type>(
             this->getBestGlobalIndividual_(),
             "getBestGlobalIndividual"
@@ -126,8 +128,6 @@ public:
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
     std::vector<std::unique_ptr<individual_type>> getBestGlobalIndividuals() const {
-        std::scoped_lock<std::mutex> const iteration_best_lock(get_best_mutex_);
-
         std::vector<std::unique_ptr<individual_type>> best_individuals;
         std::vector<std::unique_ptr<Genome::GGenome>> best_base_individuals =
             this->getBestGlobalIndividuals_();
@@ -150,9 +150,7 @@ public:
 	  * @brief Retrieves the best individual found in the iteration and converts it to a given target type.
 	  *
 	  * The individual handed back is a fresh copy, solely owned by the caller: it cannot be used to modify
-	  * the optimizer's own best. Retrieval of this copy is protected by a lock, so that potentially
-	  * costly operations on results may be performed in parallel (i.e. a copy of the best individual
-	  * is retrieved under protection, any action on this individual may then be carried out in parallel).
+	  * the optimizer's own best, and may be used in another thread.
 	  * Throws if none was recorded or if the cast to individual_type fails.
 	  *
 	  * @tparam individual_type The concrete individual type to cast the best individual to (must derive from Genome::GGenome)
@@ -162,7 +160,6 @@ public:
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
     std::unique_ptr<individual_type> getBestIterationIndividual() const {
-        std::scoped_lock<std::mutex> const iteration_best_lock(get_best_mutex_);
         return castBest_<individual_type>(
             this->getBestIterationIndividual_(),
             "getBestIterationIndividual"
@@ -184,8 +181,6 @@ public:
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
     std::vector<std::unique_ptr<individual_type>> getBestIterationIndividuals() const {
-        std::scoped_lock<std::mutex> const iteration_best_lock(get_best_mutex_);
-
         std::vector<std::unique_ptr<individual_type>> best_individuals;
         std::vector<std::unique_ptr<Genome::GGenome>> best_base_individuals =
             this->getBestIterationIndividuals_();
@@ -305,12 +300,6 @@ private:
     static constexpr std::string_view NO_BEST_RECORDED =
         "No best individual has been recorded: nothing was evaluated (the optimization has "
         "not run, or a stop request ended it before it evaluated an individual)";
-
-    /***************************************************************************/
-    // Data
-
-    mutable std::mutex
-        get_best_mutex_; ///< Protects access to the best individuals (global and per-iteration)
 };
 
 /******************************************************************************/
