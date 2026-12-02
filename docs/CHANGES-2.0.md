@@ -1046,10 +1046,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **`isWorse()` means strictly worse** (behaviour change): both overloads were "not better", so equal
   values counted as worse; `isWorse(x, y)` is now `isBetter(y, x)` and a tie is neither.
 - **How the EA's Pareto archive is trimmed is a setting** (new, provisional): `pareto_archive_trim`
-  keeps the best by the first criterion (`PRIMARY`, as before) or removes the most crowded member
-  one at a time (`CROWDING`); `n_record_best_individuals = 0` is no longer refused and means no
-  limit. New tools: `GParetoBenchmarkIndividual` (ZDT1, ZDT2, DTLZ2), `hypervolume()`,
-  `crowdingDistances()` and `trimByCrowding()` in `GParetoTools.hpp`.
+  keeps the best by the first criterion (`PRIMARY`, as before) or removes, one at a time, the most
+  crowded member (`CROWDING`) or the one with the smallest exclusive share of the hypervolume
+  (`HYPERVOLUME`); `n_record_best_individuals = 0` is no longer refused and means no limit. New
+  tools: `GParetoBenchmarkIndividual` (ZDT1, ZDT2, DTLZ2), `hypervolume()`, `crowdingDistances()`,
+  `trimByCrowding()` and `trimByHypervolume()` in `GParetoTools.hpp`.
 - **`n_record_best_individuals` sets the capacity of both archives** (behaviour change): the
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
   well. In code it is `settings().n_record_best_individuals`.

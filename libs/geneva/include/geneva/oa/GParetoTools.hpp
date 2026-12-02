@@ -35,8 +35,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <numeric>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -328,6 +330,169 @@ hypervolume(std::vector<std::vector<double>> points, std::vector<double> const &
         }
     }
     return volume;
+}
+
+/******************************************************************************/
+namespace Detail {
+/**
+ * @brief The criteria of each member, all minimized (minOnly_transformed_fitness()).
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @return One vector of criteria per member, in the order of @p members
+ */
+inline std::vector<std::vector<double>>
+minimizedCriteria(std::vector<const Gem::Geneva::Genome::GGenome *> const &members) {
+    std::vector<std::vector<double>> points;
+    points.reserve(members.size());
+    for(auto const *member : members) {
+        std::vector<double> p(member->numberOfResults());
+        for(std::size_t c = 0; c < p.size(); ++c) {
+            p[c] = minOnly_transformed_fitness(*member, c);
+        }
+        points.push_back(std::move(p));
+    }
+    return points;
+}
+
+/**
+ * @brief The reference point of a trim by hypervolume contribution: per criterion the worst value of
+ * the points plus their extent divided by H, where H is the largest number of divisions whose simplex
+ * lattice, C(H + m - 1, m - 1) points in m criteria, does not exceed the number of points kept. A
+ * uniform set of that many points then keeps its ends, as the reference point of Ishibuchi, Imada,
+ * Setoguchi and Nojima intends ("How to specify a reference point in hypervolume calculation for fair
+ * performance comparison", Evolutionary Computation 26(3), 2018). A criterion without extent counts as
+ * one of extent 1.
+ *
+ * @param points The points, all minimized and with the same number of criteria (at least one point)
+ * @param n_keep The number of points that are to stay
+ * @return The reference point
+ */
+inline std::vector<double>
+trimReference(std::vector<std::vector<double>> const &points, std::size_t n_keep) {
+    std::size_t const m = points.front().size();
+    auto const lattice = [m](std::size_t h) {
+        double n = 1.;
+        for(std::size_t k = 1; k < m; ++k) {
+            n = n * static_cast<double>(h + k) / static_cast<double>(k);
+        }
+        return n;
+    };
+    std::size_t h = 1;
+    while(lattice(h + 1) <= static_cast<double>(n_keep)) {
+        ++h;
+    }
+    std::vector<double> reference(m);
+    for(std::size_t c = 0; c < m; ++c) {
+        auto const [lo, hi] = std::ranges::minmax(
+            points | std::views::transform([c](auto const &p) { return p[c]; })
+        );
+        reference[c] = hi + (hi > lo ? hi - lo : 1.) / static_cast<double>(h);
+    }
+    return reference;
+}
+
+/**
+ * @brief The hypervolume that @p points[i] alone dominates, and the points whose own share may change
+ * when it goes. The share is the volume of the box between the point and the reference minus the
+ * hypervolume of the other points moved into that box (each criterion raised to at least the
+ * point's). A moved point that another moved point weakly dominates adds nothing to that hypervolume
+ * and is left out; the region its original shares with @p points[i] alone is empty then, so its own
+ * share does not change when @p points[i] goes. The points left in are therefore the only ones whose
+ * share can change.
+ *
+ * @param points The points, all minimized and below the reference
+ * @param i The point whose share is computed
+ * @param reference The reference point
+ * @return The share of @p points[i] and the indices of the points whose share can change without it
+ */
+inline std::pair<double, std::vector<std::size_t>> exclusiveHypervolume(
+    std::vector<std::vector<double>> const &points,
+    std::size_t i,
+    std::vector<double> const &reference
+) {
+    auto const &p = points[i];
+    std::vector<std::pair<std::vector<double>, std::size_t>> moved;
+    for(std::size_t j = 0; j < points.size(); ++j) {
+        if(j != i) {
+            std::vector<double> q(p.size());
+            for(std::size_t c = 0; c < p.size(); ++c) {
+                q[c] = std::max(points[j][c], p[c]);
+            }
+            moved.emplace_back(std::move(q), j);
+        }
+    }
+    // A point is weakly dominated only by points whose criteria add up to no more than its own
+    std::ranges::sort(moved, std::ranges::less{}, [](auto const &m) {
+        return std::ranges::fold_left(m.first, 0., std::plus{});
+    });
+    std::vector<std::vector<double>> kept;
+    std::vector<std::size_t> neighbours;
+    for(auto &[q, j] : moved) {
+        bool const covered = std::ranges::any_of(kept, [&q](auto const &k) {
+            return std::ranges::equal(k, q, std::ranges::less_equal{});
+        });
+        if(not covered) {
+            kept.push_back(std::move(q));
+            neighbours.push_back(j);
+        }
+    }
+    double box = 1.;
+    for(std::size_t c = 0; c < p.size(); ++c) {
+        box *= reference[c] - p[c];
+    }
+    return {box - hypervolume(std::move(kept), reference), std::move(neighbours)};
+}
+} /* namespace Detail */
+
+/******************************************************************************/
+/**
+ * @brief Reduces a set of mutually non-dominated individuals to at most @p n_keep members by removing
+ * the member whose exclusive share of the hypervolume is smallest, one at a time, and computing the
+ * shares anew after each removal, as the selection of SMS-EMOA does (Beume, Naujoks, Emmerich,
+ * "SMS-EMOA: Multiobjective selection based on dominated hypervolume", European Journal of Operational
+ * Research 181(3), 2007). The reference point is fixed before the first removal (Detail::trimReference():
+ * the worst value per criterion plus a margin that lets the ends of the front stay). Of members with
+ * equal shares the first goes. Exact for two and three criteria; other numbers are refused.
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @param n_keep The number of members that stay
+ * @return The members that stay, in their order in @p members
+ */
+inline std::vector<const Gem::Geneva::Genome::GGenome *>
+trimByHypervolume(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
+    if(members.empty()) {
+        return members;
+    }
+    std::size_t const n_crit = members.front()->numberOfResults();
+    Gem::Common::checkThat(
+        n_crit == 2 || n_crit == 3,
+        "the trim by hypervolume contribution is implemented for two or three criteria, not for ",
+        n_crit
+    );
+    if(members.size() <= n_keep) {
+        return members;
+    }
+
+    std::vector<std::vector<double>> points = Detail::minimizedCriteria(members);
+    std::vector<double> const reference = Detail::trimReference(points, n_keep);
+    std::vector<double> share(points.size());
+    for(std::size_t i = 0; i < points.size(); ++i) {
+        share[i] = Detail::exclusiveHypervolume(points, i, reference).first;
+    }
+    while(members.size() > n_keep) {
+        auto const gone = static_cast<std::size_t>(std::ranges::min_element(share) - share.begin());
+        std::vector<std::size_t> const neighbours =
+            Detail::exclusiveHypervolume(points, gone, reference).second;
+        auto const at = static_cast<std::ptrdiff_t>(gone);
+        members.erase(members.begin() + at);
+        points.erase(points.begin() + at);
+        share.erase(share.begin() + at);
+        for(std::size_t const j : neighbours) {
+            std::size_t const now = j > gone ? j - 1 : j;
+            share[now] = Detail::exclusiveHypervolume(points, now, reference).first;
+        }
+    }
+    return members;
 }
 
 /******************************************************************************/

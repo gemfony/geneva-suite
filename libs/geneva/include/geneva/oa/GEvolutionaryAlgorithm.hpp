@@ -124,7 +124,9 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
                     "PRIMARY: keep the best by the first criterion [default]\n"
                     "CROWDING: remove the most crowded one at a time (NSGA-II crowding distance),\n"
                     "   so the ends of the front stay and the rest spreads along it\n"
-                    "Provisional: one of the two will stay after their comparison"
+                    "HYPERVOLUME: remove the one with the smallest exclusive share of the\n"
+                    "   hypervolume at a time (as SMS-EMOA selects, for two or three criteria)\n"
+                    "Provisional: one of them will stay after their comparison"
                 )
             )
         );
@@ -196,9 +198,11 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * drops out. Under comma selection the archive thus keeps a trade-off that later populations lost.
  * Both archives hold at most \c n_record_best_individuals entries (0: no limit). A larger set is
  * trimmed as the setting \c pareto_archive_trim says: by the primary criterion (\c PRIMARY, the
- * default; the iteration archive is always trimmed so), or, for the global archive, by removing the
- * most crowded individual one at a time (\c CROWDING; OptimizationAlgorithms::trimByCrowding()). The
- * individuals trimmed away are forgotten. The setting is provisional until the trims are compared.
+ * default; the iteration archive is always trimmed so), or, for the global archive, by removing one
+ * individual at a time: the most crowded (\c CROWDING; OptimizationAlgorithms::trimByCrowding()) or
+ * the one with the smallest exclusive share of the hypervolume (\c HYPERVOLUME;
+ * OptimizationAlgorithms::trimByHypervolume()). The individuals trimmed away are forgotten. The
+ * setting is provisional until the trims are compared.
  *
  * @par Mutation and classic step-size self-adaption (σSA)
  * Each coordinate \f$x_j\f$ of a child is perturbed, with per-group probability \f$p_{\mathrm{ad}}\f$, by

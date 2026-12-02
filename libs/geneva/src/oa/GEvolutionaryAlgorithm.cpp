@@ -351,19 +351,27 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
             break;
         }
 
-        // CROWDING: the front joins without a limit (the queue's same-entry rule still applies),
-        // then the most crowded members go until the archive fits again
+        // The other trims: the front joins without a limit (the queue's same-entry rule still
+        // applies), then the trim chooses who stays. The members held before come first, the
+        // newcomers after them.
+        std::vector<Genome::GGenome const *> members;
+        for(auto const &held : best_individuals) {
+            members.push_back(&held);
+        }
         best_individuals.setMaxSize(0);
         Gem::Common::GScopeExit const restore_size{[&best_individuals, max_size] {
             best_individuals.setMaxSize(max_size);
         }};
         best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
-        if(best_individuals.size() > max_size) {
-            std::vector<Genome::GGenome const *> members;
-            for(auto const &held : best_individuals) {
+        for(auto const &held : best_individuals) {
+            if(not std::ranges::contains(members, &held)) {
                 members.push_back(&held);
             }
-            auto const kept = trimByCrowding(std::move(members), max_size);
+        }
+        if(members.size() > max_size) {
+            auto const kept = paretoArchiveTrim::HYPERVOLUME == settings_.pareto_archive_trim
+                                ? trimByHypervolume(std::move(members), max_size)
+                                : trimByCrowding(std::move(members), max_size);
             best_individuals.eraseIf([&kept](Genome::GGenome const &held) {
                 return not std::ranges::contains(kept, &held);
             });

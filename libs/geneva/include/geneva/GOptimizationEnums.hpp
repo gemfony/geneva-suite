@@ -345,12 +345,14 @@ enum class sortingMode : Gem::Common::ENUMBASETYPE {
  * non-dominated individuals than n_record_best_individuals. PRIMARY keeps the best by the first
  * criterion, so it keeps one end of the front. CROWDING removes the most crowded individual (the
  * smallest NSGA-II crowding distance), one at a time, so the ends of the front stay and the rest
- * spreads along it. The choice is provisional: it serves the comparison of the trims, after which
- * one of them stays.
+ * spreads along it. HYPERVOLUME removes the individual with the smallest exclusive share of the
+ * hypervolume, one at a time (as SMS-EMOA selects; two or three criteria). The choice is provisional:
+ * it serves the comparison of the trims, after which one of them stays.
  */
 enum class paretoArchiveTrim : Gem::Common::ENUMBASETYPE {
     PRIMARY = 0,
-    CROWDING = 1
+    CROWDING = 1,
+    HYPERVOLUME = 2
 };
 
 /******************************************************************************/
@@ -459,7 +461,7 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::sortingMode> = numeric_
 template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::paretoArchiveTrim> = numeric_enum_range<
     Gem::Geneva::paretoArchiveTrim::PRIMARY,
-    Gem::Geneva::paretoArchiveTrim::CROWDING>();
+    Gem::Geneva::paretoArchiveTrim::HYPERVOLUME>();
 template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::updateRule> = numeric_enum_range<
     Gem::Geneva::updateRule::SWARM_UPDATERULE_LINEAR,
@@ -519,6 +521,7 @@ template <>
 inline constexpr auto enum_names_v<Gem::Geneva::paretoArchiveTrim> =
     std::to_array<std::pair<Gem::Geneva::paretoArchiveTrim, std::string_view>>(
         {{Gem::Geneva::paretoArchiveTrim::PRIMARY, "PRIMARY"},
-         {Gem::Geneva::paretoArchiveTrim::CROWDING, "CROWDING"}}
+         {Gem::Geneva::paretoArchiveTrim::CROWDING, "CROWDING"},
+         {Gem::Geneva::paretoArchiveTrim::HYPERVOLUME, "HYPERVOLUME"}}
     );
 } /* namespace Gem::Common */

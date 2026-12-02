@@ -28,20 +28,26 @@
  ********************************************************************************/
 
 /**
- * The tools of multi-criterion optimization: the benchmark problems with a known Pareto front and the
- * hypervolume.
+ * The tools of multi-criterion optimization: the benchmark problems with a known Pareto front, the
+ * hypervolume and the trims of a set of trade-offs.
  */
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <numbers>
+#include <string_view>
 #include <vector>
 
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 
@@ -62,6 +68,81 @@ std::vector<double> criteriaAt(paretoBenchmark problem, std::vector<double> cons
         f.push_back(ind.raw_fitness(c));
     }
     return f;
+}
+
+/**
+ * A genome whose criteria are its parameters, all minimized: a hand-made set of trade-offs is a set
+ * of such genomes.
+ */
+class CriteriaPoint : public Gem::Geneva::Genome::GGenomeT<CriteriaPoint> {
+public:
+    using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "CriteriaPoint";
+
+    explicit CriteriaPoint(std::vector<double> const &criteria = {0., 0.}) {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        for(double const f : criteria) {
+            b.addDoubles(1, Gem::Geneva::Genome::Bounds{-10., 10.}).init(f);
+        }
+        this->setGenome(b.build());
+        this->setNumberOfResults(criteria.size());
+        this->process();
+    }
+    CriteriaPoint(const CriteriaPoint &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        return this->parameterValues<double>();
+    }
+};
+
+/** Evaluated genomes at the given points, and pointers to them as the trims take them */
+struct TradeOffs {
+    explicit TradeOffs(std::vector<std::vector<double>> const &points) {
+        for(auto const &p : points) {
+            owned.push_back(std::make_unique<CriteriaPoint>(p));
+            members.push_back(owned.back().get());
+        }
+    }
+    std::vector<std::unique_ptr<CriteriaPoint>> owned;
+    std::vector<Gem::Geneva::Genome::GGenome const *> members;
+};
+
+/** The criteria of the given members */
+std::vector<std::vector<double>>
+criteriaOf(std::vector<Gem::Geneva::Genome::GGenome const *> const &members) {
+    std::vector<std::vector<double>> points;
+    for(auto const *m : members) {
+        points.push_back(m->parameterValues<double>());
+    }
+    return points;
+}
+
+/**
+ * Removes, one at a time, the member without which the others dominate the largest hypervolume, each
+ * time computing every hypervolume from scratch: the definition the trim by hypervolume contribution
+ * implements faster
+ */
+std::vector<Gem::Geneva::Genome::GGenome const *> greedyByHypervolume(
+    std::vector<Gem::Geneva::Genome::GGenome const *> members,
+    std::size_t n_keep,
+    std::vector<double> const &reference
+) {
+    while(members.size() > n_keep) {
+        std::size_t best = 0;
+        double best_hv = -1.;
+        for(std::size_t i = 0; i < members.size(); ++i) {
+            auto rest = members;
+            rest.erase(rest.begin() + static_cast<std::ptrdiff_t>(i));
+            double const hv = OA::hypervolume(criteriaOf(rest), reference);
+            if(hv > best_hv) {
+                best_hv = hv;
+                best = i;
+            }
+        }
+        members.erase(members.begin() + static_cast<std::ptrdiff_t>(best));
+    }
+    return members;
 }
 } // namespace
 
@@ -179,6 +260,90 @@ TEST_CASE("the hypervolume refuses what it cannot compute exactly", "[pareto]") 
         Gem::Common::gem_exception
     );
     CHECK_THROWS_AS(OA::hypervolume({{0., 0.}}, {1., 1., 1.}), Gem::Common::gem_exception);
+}
+
+/******************************************************************************/
+
+TEST_CASE("the reference point of a trim lets a uniform set keep its ends", "[pareto]") {
+    // Two criteria, three kept: H = 2 divisions, so the margin is half the extent
+    CHECK(OA::Detail::trimReference({{0., 7.}, {7., 0.}}, 3) == std::vector<double>{10.5, 10.5});
+    // Three criteria: six kept fill the lattice of H = 2 (6 points), five only that of H = 1 (3)
+    std::vector<std::vector<double>> const corners{{0., 0., 2.}, {0., 2., 0.}, {2., 0., 0.}};
+    CHECK(OA::Detail::trimReference(corners, 6) == std::vector<double>{3., 3., 3.});
+    CHECK(OA::Detail::trimReference(corners, 5) == std::vector<double>{4., 4., 4.});
+    // A criterion without extent counts as one of extent 1
+    CHECK(OA::Detail::trimReference({{1., 2.}, {1., 2.}}, 3) == std::vector<double>{1.5, 2.5});
+}
+
+/******************************************************************************/
+
+TEST_CASE("the trim by hypervolume contribution keeps the ends and spreads the rest", "[pareto]") {
+    // Five trade-offs, three kept: the two close ones at the upper left share least and go, the ends
+    // stay. Guards against a margin of the reference point too small to keep the ends.
+    TradeOffs const t({{0., 7.}, {1., 6.3}, {1.1, 6.2}, {3.5, 3.5}, {7., 0.}});
+    auto const kept = OA::trimByHypervolume(t.members, 3);
+    CHECK(criteriaOf(kept) == std::vector<std::vector<double>>{{0., 7.}, {3.5, 3.5}, {7., 0.}});
+
+    // A set that fits stays as it is
+    CHECK(OA::trimByHypervolume(t.members, 5) == t.members);
+    CHECK(OA::trimByHypervolume(t.members, 7) == t.members);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the trim by hypervolume contribution removes as the hypervolume computed anew would",
+    "[pareto]"
+) {
+    // Removing one member at a time, the trim keeps what removing the member without which the rest
+    // dominates most keeps, with every hypervolume computed from scratch. Guards against shares that
+    // are not updated, or updated at the wrong member, after a removal.
+    SECTION("two criteria") {
+        std::vector<std::vector<double>> points;
+        for(double const f1 : {0., 0.03, 0.1, 0.12, 0.3, 0.33, 0.5, 0.7, 0.72, 1.}) {
+            points.push_back({f1, 1. - std::sqrt(f1)});
+        }
+        TradeOffs const t(points);
+        for(std::size_t const n_keep : {9UZ, 6UZ, 4UZ, 2UZ}) {
+            auto const reference = OA::Detail::trimReference(criteriaOf(t.members), n_keep);
+            CHECK(
+                OA::trimByHypervolume(t.members, n_keep) ==
+                greedyByHypervolume(t.members, n_keep, reference)
+            );
+        }
+    }
+
+    SECTION("three criteria") {
+        // Points of the unit sphere's positive octant, which dominate one another nowhere
+        std::vector<std::vector<double>> points;
+        for(double const a : {0., 0.2, 0.5, 0.9, 1.3, std::numbers::pi / 2.}) {
+            for(double const b : {0.1, 0.7, 1.2}) {
+                points.push_back(
+                    {std::cos(a) * std::cos(b), std::cos(a) * std::sin(b), std::sin(a)}
+                );
+            }
+        }
+        points.resize(16); // the pole once
+        TradeOffs const t(points);
+        for(std::size_t const n_keep : {15UZ, 10UZ, 5UZ}) {
+            auto const reference = OA::Detail::trimReference(criteriaOf(t.members), n_keep);
+            CHECK(
+                OA::trimByHypervolume(t.members, n_keep) ==
+                greedyByHypervolume(t.members, n_keep, reference)
+            );
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the trim by hypervolume contribution refuses what it cannot compute exactly",
+    "[pareto]"
+) {
+    TradeOffs const t({{0., 1., 2., 3.}, {3., 2., 1., 0.}});
+    CHECK_THROWS_AS(OA::trimByHypervolume(t.members, 1), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(OA::trimByHypervolume(t.members, 2), Gem::Common::gem_exception);
 }
 
 /******************************************************************************/
