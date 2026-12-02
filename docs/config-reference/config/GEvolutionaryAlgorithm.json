@@ -299,27 +299,5 @@
         ],
         "default": true,
         "value": true
-    },
-    "pareto_archive_trim": {
-        "comment": [
-            "How the global archive of a Pareto sorting mode is trimmed when it holds",
-            "more non-dominated individuals than n_record_best_individuals (0: never).",
-            "PRIMARY: keep the best by the first criterion [default]",
-            "CROWDING: remove the most crowded one at a time (NSGA-II crowding distance),",
-            "so the ends of the front stay and the rest spreads along it",
-            "HYPERVOLUME: remove the one with the smallest exclusive share of the",
-            "hypervolume at a time (as SMS-EMOA selects)",
-            "EPSILON: keep one per box of an epsilon-dominance archive, with the finest",
-            "boxes at which it fits",
-            "Provisional: one of them will stay after their comparison"
-        ],
-        "names": [
-            "PRIMARY",
-            "CROWDING",
-            "HYPERVOLUME",
-            "EPSILON"
-        ],
-        "default": "PRIMARY",
-        "value": "PRIMARY"
     }
 }

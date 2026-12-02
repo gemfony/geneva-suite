@@ -347,14 +347,14 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
         });
 
         std::size_t const max_size = best_individuals.getMaxSize();
-        if(paretoArchiveTrim::PRIMARY == settings_.pareto_archive_trim || 0 == max_size) {
-            best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE); // the queue trims
+        if(0 == max_size) {
+            best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
             break;
         }
 
-        // The other trims: the front joins without a limit (the queue's same-entry rule still
-        // applies), then the trim chooses who stays. The members held before come first, the
-        // newcomers after them.
+        // The front joins without a limit (the queue's same-entry rule still applies), then the trim
+        // by hypervolume contribution chooses who stays. The members held before come first, the
+        // newcomers after them, so that of equal shares a member held before goes first.
         std::vector<Genome::GGenome const *> members;
         for(auto const &held : best_individuals) {
             members.push_back(&held);
@@ -370,21 +370,8 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
             }
         }
         if(members.size() > max_size) {
-            std::vector<Genome::GGenome const *> kept;
-            switch(settings_.pareto_archive_trim) {
-            case paretoArchiveTrim::PRIMARY: // not reached: the queue trims above
-                kept = std::move(members);
-                break;
-            case paretoArchiveTrim::CROWDING:
-                kept = trimByCrowding(std::move(members), max_size);
-                break;
-            case paretoArchiveTrim::HYPERVOLUME:
-                kept = trimByHypervolume(std::move(members), max_size);
-                break;
-            case paretoArchiveTrim::EPSILON:
-                kept = trimByEpsilonBoxes(std::move(members), max_size);
-                break;
-            }
+            std::vector<Genome::GGenome const *> const kept =
+                trimByHypervolume(std::move(members), max_size);
             best_individuals.eraseIf([&kept](Genome::GGenome const &held) {
                 return not std::ranges::contains(kept, &held);
             });

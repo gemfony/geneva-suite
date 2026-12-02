@@ -134,26 +134,6 @@ crowdingDistances(const std::vector<const Gem::Geneva::Genome::GGenome *> &membe
 
 /******************************************************************************/
 /**
- * @brief Reduces a set of mutually non-dominated individuals to at most @p n_keep members by removing
- * the most crowded member (smallest crowdingDistances()), one at a time, and computing the distances
- * anew after each removal. The members at the ends of each criterion stay as long as @p n_keep leaves
- * room for them, and the others spread along the front. Of equally crowded members the first goes.
- *
- * @param members The set (non-owning pointers; all with the same number of results)
- * @param n_keep The number of members that stay
- * @return The members that stay, in their order in @p members
- */
-inline std::vector<const Gem::Geneva::Genome::GGenome *>
-trimByCrowding(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
-    while(members.size() > n_keep) {
-        const std::vector<double> crowd = crowdingDistances(members);
-        members.erase(members.begin() + (std::ranges::min_element(crowd) - crowd.begin()));
-    }
-    return members;
-}
-
-/******************************************************************************/
-/**
  * @brief NSGA-II ranking (best-first): a fast non-dominated sort partitions the population into
  * non-domination fronts, and within each front the individuals are ordered by @e decreasing crowding
  * distance (boundary points get infinite crowding so they are always retained). Concatenating the fronts
@@ -574,19 +554,15 @@ inline std::vector<const Gem::Geneva::Genome::GGenome *> trimFiniteByHypervolume
  * @brief Trims a set whose criteria may not all be finite numbers: the members with a criterion of
  * +infinity (or NaN) go before every finite member, the members with -infinity (and neither of those)
  * stay before every finite member, and within each of these two groups the first goes first. The
- * finite members are trimmed by @p trim_finite, which sees only them, to the room the others leave.
+ * finite members are trimmed by trimFiniteByHypervolume(), which sees only them, to the room the
+ * others leave.
  *
  * @param members The set (non-owning pointers; all with the same number of results)
- * @param n_keep The number of members that stay at most
- * @param trim_finite Trims finite members: (members, their minimizedCriteria(), number kept) -> kept
+ * @param n_keep The number of members that stay
  * @return The members that stay, in their order in @p members
  */
-template <typename trim_type>
-std::vector<const Gem::Geneva::Genome::GGenome *> trimNonFiniteApart(
-    std::vector<const Gem::Geneva::Genome::GGenome *> members,
-    std::size_t n_keep,
-    trim_type const &trim_finite
-) {
+inline std::vector<const Gem::Geneva::Genome::GGenome *>
+trimNonFiniteApart(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
     using member_list = std::vector<const Gem::Geneva::Genome::GGenome *>;
     // Sorted into the members that go first, the finite ones, and those that stay first
     member_list worst;
@@ -617,7 +593,7 @@ std::vector<const Gem::Geneva::Genome::GGenome *> trimNonFiniteApart(
     member_list kept = last(best, n_keep);
     std::size_t room = n_keep - kept.size();
     std::ranges::copy(
-        trim_finite(std::move(finite), std::move(finite_points), room),
+        trimFiniteByHypervolume(std::move(finite), std::move(finite_points), room),
         std::back_inserter(kept)
     );
     room = n_keep - kept.size();
@@ -650,152 +626,7 @@ trimByHypervolume(std::vector<const Gem::Geneva::Genome::GGenome *> members, std
     if(members.size() <= n_keep) {
         return members;
     }
-    return Detail::trimNonFiniteApart(std::move(members), n_keep, Detail::trimFiniteByHypervolume);
-}
-
-/******************************************************************************/
-namespace Detail {
-/**
- * @brief Pareto dominance of two vectors, all values minimized: @p a is nowhere larger than @p b and
- * somewhere smaller.
- *
- * @param a The candidate dominator
- * @param b The candidate dominated vector
- * @return true iff @p a dominates @p b
- */
-template <typename T>
-bool dominatesMinimized(std::vector<T> const &a, std::vector<T> const &b) {
-    return std::ranges::equal(a, b, std::ranges::less_equal{}) && a != b;
-}
-
-/**
- * @brief The additive epsilon-dominance archive of Laumanns, Thiele, Deb and Zitzler ("Combining
- * convergence and diversity in evolutionary multiobjective optimization", Evolutionary Computation
- * 10(3), 2002) of the points, offered in their order. Each criterion is divided into @p n_boxes boxes
- * of width epsilon = extent / @p n_boxes between the points' lowest and highest value (the highest
- * value lies in the last box). A point enters if its box dominates the box of members, which go; or
- * if it dominates the member of its own box, which goes; or if no member's box is its own or
- * dominates its own. Each box thus holds at most one member, and no member's box dominates
- * another's.
- *
- * @param points The points, all minimized and finite
- * @param n_boxes The number of boxes per criterion (at least 1)
- * @return The indices of the members, ascending
- */
-inline std::vector<std::size_t>
-epsilonBoxArchive(std::vector<std::vector<double>> const &points, std::size_t n_boxes) {
-    std::size_t const m = points.front().size();
-    std::vector<double> lo(m);
-    std::vector<double> hi(m);
-    for(std::size_t c = 0; c < m; ++c) {
-        auto const [l, h] = std::ranges::minmax(points | std::views::transform([c](auto const &p) {
-                                                    return p[c];
-                                                }));
-        lo[c] = l;
-        hi[c] = h;
-    }
-    auto const box = [&](std::vector<double> const &p) {
-        std::vector<std::size_t> b(m, 0);
-        for(std::size_t c = 0; c < m; ++c) {
-            if(hi[c] > lo[c]) {
-                auto const k = static_cast<double>(n_boxes);
-                b[c] = std::min(
-                    n_boxes - 1,
-                    static_cast<std::size_t>((p[c] - lo[c]) / (hi[c] - lo[c]) * k)
-                );
-            }
-        }
-        return b;
-    };
-
-    std::vector<std::size_t> archive;
-    std::vector<std::vector<std::size_t>> boxes;
-    for(std::size_t i = 0; i < points.size(); ++i) {
-        auto const b = box(points[i]);
-        auto const same = std::ranges::find(boxes, b);
-        if(std::ranges::any_of(boxes, [&b](auto const &held) {
-               return dominatesMinimized(b, held);
-           })) {
-            for(std::size_t a = boxes.size(); a-- > 0;) {
-                if(dominatesMinimized(b, boxes[a])) {
-                    archive.erase(archive.begin() + static_cast<std::ptrdiff_t>(a));
-                    boxes.erase(boxes.begin() + static_cast<std::ptrdiff_t>(a));
-                }
-            }
-        }
-        else if(same != boxes.end()) {
-            auto const a = static_cast<std::size_t>(same - boxes.begin());
-            if(dominatesMinimized(points[i], points[archive[a]])) {
-                archive[a] = i;
-            }
-            continue;
-        }
-        else if(std::ranges::any_of(boxes, [&b](auto const &held) {
-                    return dominatesMinimized(held, b);
-                })) {
-            continue;
-        }
-        archive.push_back(i);
-        boxes.push_back(b);
-    }
-    std::ranges::sort(archive);
-    return archive;
-}
-
-/**
- * @brief trimByEpsilonBoxes() of members whose criteria are all finite numbers.
- *
- * @param members The members
- * @param points Their minimized criteria (minimizedCriteria())
- * @param n_keep The number of members that stay at most
- * @return The members that stay, in their order in @p members
- */
-inline std::vector<const Gem::Geneva::Genome::GGenome *> trimFiniteByEpsilonBoxes(
-    std::vector<const Gem::Geneva::Genome::GGenome *> members,
-    std::vector<std::vector<double>> const &points,
-    std::size_t n_keep
-) {
-    if(members.size() <= n_keep) {
-        return members;
-    }
-    for(std::size_t n_boxes = n_keep; n_boxes > 0; --n_boxes) {
-        std::vector<std::size_t> const archive = epsilonBoxArchive(points, n_boxes);
-        if(archive.size() <= n_keep) {
-            std::vector<const Gem::Geneva::Genome::GGenome *> kept;
-            for(std::size_t const i : archive) {
-                kept.push_back(members[i]);
-            }
-            return kept;
-        }
-    }
-    return {};
-}
-} /* namespace Detail */
-
-/******************************************************************************/
-/**
- * @brief Reduces a set of mutually non-dominated individuals to at most @p n_keep members by the
- * additive epsilon-dominance archive (Detail::epsilonBoxArchive()), with the finest boxes at which it
- * fits: the number of boxes per criterion is the largest number up to @p n_keep at which the archive
- * holds at most @p n_keep members, and epsilon is the set's extent per criterion divided by it. So
- * epsilon follows the set and @p n_keep and is not a setting of its own; with one box per criterion
- * the archive holds one member, so a fitting number always exists. The members are offered in their
- * order, so a member keeps its box against a later one that does not dominate it. The ends of the
- * front are not kept as such: a member whose box another member's box dominates goes.
- *
- * A criterion that is not a finite number has no box; the boxes are computed from the finite members
- * only, and the others are placed as Detail::trimNonFiniteApart() says.
- *
- * @param members The set (non-owning pointers; all with the same number of results)
- * @param n_keep The number of members that stay at most
- * @return The members that stay, in their order in @p members
- */
-inline std::vector<const Gem::Geneva::Genome::GGenome *>
-trimByEpsilonBoxes(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
-    if(members.size() <= n_keep) {
-        return members;
-    }
-    return Detail::trimNonFiniteApart(std::move(members), n_keep, Detail::trimFiniteByEpsilonBoxes);
+    return Detail::trimNonFiniteApart(std::move(members), n_keep);
 }
 
 /******************************************************************************/

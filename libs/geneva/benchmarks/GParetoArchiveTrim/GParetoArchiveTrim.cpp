@@ -28,14 +28,14 @@
  ********************************************************************************/
 
 /**
- * Compares the ways the evolutionary algorithm's global archive of a Pareto mode is trimmed: by the
- * primary criterion, by crowding distance, by hypervolume contribution, by epsilon boxes, and not at
- * all. Each runs the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2 and DTLZ2 several
- * times and reports the hypervolume of the final archive against the hypervolume of the problem's
- * true front, the size of the archive, and the time an iteration spends in the update of the archive;
- * then, per problem, the p-value of a Mann-Whitney U test of the hypervolumes for each pair of trims.
- * The result is evidence for choosing a trim, not a test with a bar: the program fails only when a run
- * ends without an archive.
+ * Measures the trim of the evolutionary algorithm's global archive of a Pareto mode by hypervolume
+ * contribution against the unbounded archive, which keeps every non-dominated individual. Both run
+ * the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2 and DTLZ2 several times; the
+ * program reports the hypervolume of the final archive against the hypervolume of the problem's true
+ * front, the size of the archive, and the time an iteration spends in the update of the archive;
+ * then, per problem, the p-value of a Mann-Whitney U test of the hypervolumes of the two archives.
+ * The result is evidence of what the bound costs, not a test with a bar: the program fails only when
+ * a run ends without an archive.
  *
  * Usage: GParetoArchiveTrim [runs [ZDT iterations [DTLZ2 iterations [archive size]]]], by default 20
  * runs, 2000 iterations on ZDT1 and ZDT2, 500 on DTLZ2, an archive of 20.
@@ -110,10 +110,9 @@ struct Problem {
     std::uint32_t iterations;
 };
 
-/** A way of trimming the archive */
+/** An archive: trimmed by hypervolume contribution, or unbounded */
 struct Trim {
     std::string_view name;
-    paretoArchiveTrim trim;
     bool bounded;
 };
 
@@ -149,7 +148,6 @@ RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     ea->settings().max_stall_iterations = 0;
     ea->settings().report_interval = 0;
     ea->settings().sorting_mode = sortingMode::MUPLUSNU_PARETO;
-    ea->settings().pareto_archive_trim = t.trim;
     ea->settings().n_record_best_individuals = t.bounded ? archive_size : 0;
     ea->push_back(src.clone());
     ea->setAdaptionConfig(src.buildAdaptionConfig());
@@ -267,13 +265,7 @@ int main(int argc, char **argv) {
         {paretoBenchmark::ZDT2, 10, zdt_iterations},
         {paretoBenchmark::DTLZ2, 7, dtlz_iterations}
     };
-    std::vector<Trim> const trims{
-        {"primary", paretoArchiveTrim::PRIMARY, true},
-        {"crowding", paretoArchiveTrim::CROWDING, true},
-        {"hypervolume", paretoArchiveTrim::HYPERVOLUME, true},
-        {"epsilon", paretoArchiveTrim::EPSILON, true},
-        {"unbounded", paretoArchiveTrim::PRIMARY, false}
-    };
+    std::vector<Trim> const trims{{"hypervolume", true}, {"unbounded", false}};
 
     std::cout << std::format(
         "{} runs each, {} iterations on ZDT1 and ZDT2, {} on DTLZ2, population 150 with 50 "
@@ -328,9 +320,14 @@ int main(int argc, char **argv) {
         trueFrontHypervolume(paretoBenchmark::DTLZ2)
     );
 
-    // Whether two trims differ: a p-value below 0.005 (0.05 over the ten pairs, Bonferroni) is marked
-    std::cout << "\nMann-Whitney U, two-sided p-value of the hypervolumes per pair of trims "
-                 "(* below 0.005)\n\n| problem | pair | p |\n|---|---|---|\n";
+    // Whether two archives differ: a p-value below 0.05 over the pairs (Bonferroni) is marked
+    double const n_pairs = static_cast<double>(trims.size() * (trims.size() - 1) / 2);
+    double const level = 0.05 / n_pairs;
+    std::cout << std::format(
+        "\nMann-Whitney U, two-sided p-value of the hypervolumes per pair of archives "
+        "(* below {:.2g})\n\n| problem | pair | p |\n|---|---|---|\n",
+        level
+    );
     for(auto const &[p, hv_of_trim] : std::views::zip(problems, hv_of)) {
         for(std::size_t a = 0; a < trims.size(); ++a) {
             for(std::size_t b = a + 1; b < trims.size(); ++b) {
@@ -341,7 +338,7 @@ int main(int argc, char **argv) {
                     trims[a].name,
                     trims[b].name,
                     pv,
-                    pv < 0.005 ? " *" : ""
+                    pv < level ? " *" : ""
                 );
             }
         }
