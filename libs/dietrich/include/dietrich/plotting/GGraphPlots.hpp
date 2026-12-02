@@ -222,7 +222,9 @@ class GGraph3D
             make_member("draw_lines_", self.draw_lines_),
             make_member("projection_", self.projection_),
             make_member("draw_surface_", self.draw_surface_),
-            make_member("floor_shadow_", self.floor_shadow_)
+            make_member("floor_shadow_", self.floor_shadow_),
+            make_member("surface_n_x_", self.surface_n_x_),
+            make_member("surface_n_y_", self.surface_n_y_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -299,6 +301,20 @@ public:
     [[nodiscard]] bool getFloorShadow() const;
 
     /**
+	 * @brief Sets the number of nodes per axis of the regular grid onto which a backend interpolates
+	 * the points before it draws them as a surface, a colour map or contours (0: the backend's
+	 * default -- 40 in ROOT, which is too coarse for a finely structured surface).
+	 *
+	 * ROOT and gnuplot interpolate; the matplotlib and Octave scripts triangulate the points
+	 * themselves, so their resolution is that of the data.
+	 */
+    void setSurfaceResolution(std::size_t n_x, std::size_t n_y);
+    /**
+	 * @brief Retrieves the nodes per axis of the interpolated surface (0: the backend's default)
+	 */
+    [[nodiscard]] std::tuple<std::size_t, std::size_t> getSurfaceResolution() const;
+
+    /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
     [[nodiscard]] std::string getPlotterName() const override;
@@ -318,6 +334,8 @@ private:
     bool draw_surface_ = true;   ///< whether a projected surface is drawn, or only its colour map
     bool floor_shadow_ =
         false; ///< whether every point is drawn again, small and grey, on the floor
+    std::size_t surface_n_x_ = 0; ///< nodes along x of the interpolated surface (0: the default)
+    std::size_t surface_n_y_ = 0; ///< nodes along y of the interpolated surface (0: the default)
 };
 
 /******************************************************************************/
@@ -604,7 +622,8 @@ private:
 /**
  * Constructs an empty plotter of the kind described by a GPlotSpec, the inverse of
  * GBasePlotter::plotSpec(). The returned plotter carries the spec's labels, drawing
- * arguments and (for histograms) bin counts, but holds NO data -- the caller fills it
+ * arguments, (for histograms) bin counts and (for 3-d graphs) the resolution of the
+ * interpolated surface, but holds NO data -- the caller fills it
  * via the usual add() / operator& path. This makes plot-choice a value a caller can
  * round-trip (plotter -> plotSpec() -> makePlotter() reproduces the same plotSpec()),
  * the groundwork for monitors that declare a GPlotSpec instead of hard-coding a

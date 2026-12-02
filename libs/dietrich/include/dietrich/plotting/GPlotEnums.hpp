@@ -139,7 +139,8 @@ enum class gMarker : ENUMBASETYPE {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * An enum for basic line styles (to be extended over time)
+ * The style of the line a plotter draws (GBasePlotter::setLineStyle()). The values are ROOT's
+ * line styles (TAttLine::SetLineStyle()); the other backends draw the nearest pattern they have.
  */
 // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class gLineStyle : ENUMBASETYPE {
@@ -150,7 +151,7 @@ enum class gLineStyle : ENUMBASETYPE {
     // Each style has a value of its own: two names on one value would collapse onto one line
     // style in a `>>`/`<<` round trip.
     longdashdot = 5,
-    longdashdotdot = 6, ///< maps to ROOT TAttLine style 6
+    longdashdotdot = 6,
     longdashed = 7
 };
 // NOLINTEND(readability-identifier-naming)
@@ -318,6 +319,17 @@ inline constexpr auto enum_names_v<Gem::Dietrich::graphPlotMode> =
     std::to_array<std::pair<Gem::Dietrich::graphPlotMode, std::string_view>>(
         {{Gem::Dietrich::graphPlotMode::SCATTER, "scatter"},
          {Gem::Dietrich::graphPlotMode::CURVE, "curve"}}
+    );
+template <>
+inline constexpr auto enum_names_v<Gem::Dietrich::gLineStyle> =
+    std::to_array<std::pair<Gem::Dietrich::gLineStyle, std::string_view>>(
+        {{Gem::Dietrich::gLineStyle::straight, "straight"},
+         {Gem::Dietrich::gLineStyle::shortdashed, "shortdashed"},
+         {Gem::Dietrich::gLineStyle::dotted, "dotted"},
+         {Gem::Dietrich::gLineStyle::shortdashdot, "shortdashdot"},
+         {Gem::Dietrich::gLineStyle::longdashdot, "longdashdot"},
+         {Gem::Dietrich::gLineStyle::longdashdotdot, "longdashdotdot"},
+         {Gem::Dietrich::gLineStyle::longdashed, "longdashed"}}
     );
 template <>
 inline constexpr auto enum_names_v<Gem::Dietrich::surfaceProjection> =

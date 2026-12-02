@@ -393,6 +393,23 @@ std::uint32_t GBasePlotter::lineWidth() const {
     return line_width_;
 }
 
+/**
+ * Sets the style of the line this plotter draws, where it draws one through the points of a 2-d
+ * graph or along a 1-d function; its legend sample follows it.
+ *
+ * @param line_style The style (gLineStyle::straight: a solid line, the default)
+ */
+void GBasePlotter::setLineStyle(gLineStyle line_style) {
+    line_style_ = line_style;
+}
+
+/**
+ * @return The style of the line this plotter draws
+ */
+gLineStyle GBasePlotter::lineStyle() const {
+    return line_style_;
+}
+
 /******************************************************************************/
 /**
  * Reports this plotter's choice as a GPlotSpec value. The base fills the common
@@ -417,6 +434,9 @@ GPlotSpec GBasePlotter::plotSpec() const {
     }
     if(line_width_ > 0) {
         spec.line_width = line_width_;
+    }
+    if(line_style_ != gLineStyle::straight) {
+        spec.line_style = line_style_;
     }
     if(legend_room_) {
         spec.legend_room = true;
@@ -571,6 +591,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
     p->setPadTitle(spec.pad_title);
     p->setLegendPosition(spec.legend.value_or(legendPosition::AUTO));
     p->setLineWidth(spec.line_width.value_or(0));
+    p->setLineStyle(spec.line_style.value_or(gLineStyle::straight));
     p->setLegendRoom(spec.legend_room.value_or(false));
 
     // The plot mode (scatter vs. curve) is a GGraph2D / GGraph2ED render choice; apply it
@@ -628,6 +649,11 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         }
         g3d->setDrawSurface(spec.surface.value_or(true));
         g3d->setFloorShadow(spec.floor_shadow.value_or(false));
+    }
+
+    // For a 3-d graph the bin counts are the resolution of its interpolated surface.
+    if(auto *g3d = dynamic_cast<GGraph3D *>(p.get())) {
+        g3d->setSurfaceResolution(spec.n_bins_x.value_or(0), spec.n_bins_y.value_or(0));
     }
     return p;
 }
@@ -735,7 +761,8 @@ std::vector<GLegendEntry> GBasePlotter::legendEntries() const {
                 {.series = series,
                  .label = p.plot_label_,
                  .sample = legendSampleOf(style),
-                 .line_width = style.line_width}
+                 .line_width = style.line_width,
+                 .line_style = style.line_style}
             );
         }
     };
