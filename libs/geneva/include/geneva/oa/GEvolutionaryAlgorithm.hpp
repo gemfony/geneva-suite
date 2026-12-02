@@ -125,7 +125,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
                     "CROWDING: remove the most crowded one at a time (NSGA-II crowding distance),\n"
                     "   so the ends of the front stay and the rest spreads along it\n"
                     "HYPERVOLUME: remove the one with the smallest exclusive share of the\n"
-                    "   hypervolume at a time (as SMS-EMOA selects, for two or three criteria)\n"
+                    "   hypervolume at a time (as SMS-EMOA selects)\n"
                     "EPSILON: keep one per box of an epsilon-dominance archive, with the finest\n"
                     "   boxes at which it fits\n"
                     "Provisional: one of them will stay after their comparison"

@@ -308,7 +308,7 @@
             "CROWDING: remove the most crowded one at a time (NSGA-II crowding distance),",
             "so the ends of the front stay and the rest spreads along it",
             "HYPERVOLUME: remove the one with the smallest exclusive share of the",
-            "hypervolume at a time (as SMS-EMOA selects, for two or three criteria)",
+            "hypervolume at a time (as SMS-EMOA selects)",
             "EPSILON: keep one per box of an epsilon-dominance archive, with the finest",
             "boxes at which it fits",
             "Provisional: one of them will stay after their comparison"

@@ -276,27 +276,137 @@ inline double dominatedArea(std::vector<std::vector<double>> points, double ref_
 } /* namespace Detail */
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * @brief The points that no other point weakly dominates, all criteria minimized: of repeated points
+ * the first stays.
+ *
+ * @param points The points
+ * @return The indices of the points that stay, in the order of ascending sums of their criteria
+ */
+inline std::vector<std::size_t> weaklyNonDominated(std::vector<std::vector<double>> const &points) {
+    // A point is weakly dominated only by points whose criteria add up to no more than its own
+    std::vector<std::size_t> by_sum(points.size());
+    std::ranges::iota(by_sum, 0);
+    std::ranges::stable_sort(by_sum, std::ranges::less{}, [&points](std::size_t i) {
+        return std::ranges::fold_left(points[i], 0., std::plus{});
+    });
+    std::vector<std::size_t> kept;
+    for(std::size_t const i : by_sum) {
+        if(std::ranges::none_of(kept, [&](std::size_t k) {
+               return std::ranges::equal(points[k], points[i], std::ranges::less_equal{});
+           })) {
+            kept.push_back(i);
+        }
+    }
+    return kept;
+}
+
+/**
+ * @brief The hypervolume of points by the WFG algorithm of While, Bradstreet and Barone ("A fast way of
+ * calculating exact hypervolumes", IEEE Transactions on Evolutionary Computation 16(1), 2012), for any
+ * number m >= 2 of criteria. The points are sorted by descending last criterion; the hypervolume is the
+ * sum of each point's share over the points after it, which is its box minus the hypervolume of its
+ * limit set (the points after it, each criterion raised to at least the point's). In the limit set the
+ * last criterion is the point's own, so that hypervolume is a slab whose base, the hypervolume of the
+ * limit set's non-dominated points in the first m - 1 criteria, @p lower computes.
+ *
+ * @param points The points, all minimized and below the reference on every criterion
+ * @param reference The reference point
+ * @param lower Computes the hypervolume of points below a reference in m - 1 criteria
+ * @return The hypervolume
+ */
+template <typename lower_type>
+double wfgHypervolume(
+    std::vector<std::vector<double>> points,
+    std::vector<double> const &reference,
+    lower_type const &lower
+) {
+    std::size_t const last = reference.size() - 1;
+    std::ranges::sort(points, std::ranges::greater{}, [last](auto const &p) { return p[last]; });
+    std::vector<double> const lower_reference(reference.begin(), reference.end() - 1);
+    double volume = 0.;
+    for(std::size_t k = 0; k < points.size(); ++k) {
+        auto const &p = points[k];
+        std::vector<std::vector<double>> limit;
+        for(std::size_t i = k + 1; i < points.size(); ++i) {
+            std::vector<double> q(last);
+            for(std::size_t c = 0; c < last; ++c) {
+                q[c] = std::max(points[i][c], p[c]);
+            }
+            limit.push_back(std::move(q));
+        }
+        std::vector<std::vector<double>> base;
+        for(std::size_t const i : weaklyNonDominated(limit)) {
+            base.push_back(std::move(limit[i]));
+        }
+        double box = 1.;
+        for(std::size_t c = 0; c < last; ++c) {
+            box *= reference[c] - p[c];
+        }
+        volume += (reference[last] - p[last]) * (box - lower(std::move(base), lower_reference));
+    }
+    return volume;
+}
+
+/**
+ * @brief hypervolume() of points that all lie below the reference: one criterion is the distance of the
+ * lowest point to the reference, two the area of the dominated staircase, three the sum of the slabs
+ * between successive values of the third criterion (each the area the points below it dominate in the
+ * first two), and more criteria wfgHypervolume() down to three.
+ *
+ * @param points The points, all minimized and below the reference on every criterion
+ * @param reference The reference point
+ * @return The hypervolume
+ */
+inline double
+hypervolumeBelow(std::vector<std::vector<double>> points, std::vector<double> const &reference) {
+    if(points.empty()) {
+        return 0.;
+    }
+    switch(reference.size()) {
+    case 1:
+        return reference[0] -
+               std::ranges::min(points | std::views::transform([](auto const &p) { return p[0]; }));
+    case 2:
+        return dominatedArea(std::move(points), reference[0], reference[1]);
+    case 3: {
+        std::ranges::sort(points, std::ranges::less{}, [](auto const &p) { return p[2]; });
+        double volume = 0.;
+        std::vector<std::vector<double>> below;
+        for(std::size_t i = 0; i < points.size(); ++i) {
+            below.push_back(points[i]);
+            double const next_2 = i + 1 < points.size() ? points[i + 1][2] : reference[2];
+            if(next_2 > points[i][2]) {
+                volume +=
+                    dominatedArea(below, reference[0], reference[1]) * (next_2 - points[i][2]);
+            }
+        }
+        return volume;
+    }
+    default:
+        return wfgHypervolume(std::move(points), reference, hypervolumeBelow);
+    }
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * @brief The hypervolume of a set of points in criterion space: the volume of the region that at least
  * one point dominates and that the reference point bounds, all criteria minimized (an algorithm reads a
  * maximized criterion through minOnly_transformed_fitness(), which turns it into a minimized one).
- * Exact for two and three criteria; other numbers are refused. A point that does not lie below the
- * reference on every criterion adds nothing, and neither does a dominated or a repeated point.
- * (Three criteria: the sum of the slabs between successive values of the third criterion, each the
- * area the points below it dominate in the first two.)
+ * Exact for every number of criteria: one, two and three by sweeps, more by the WFG algorithm
+ * (Detail::hypervolumeBelow()). A point that does not lie below the reference on every criterion adds
+ * nothing, and neither does a dominated or a repeated point.
  *
  * @param points The points, each with as many values as the reference point
- * @param reference The reference point
+ * @param reference The reference point (at least one criterion)
  * @return The hypervolume
  */
 inline double
 hypervolume(std::vector<std::vector<double>> points, std::vector<double> const &reference) {
     std::size_t const n_crit = reference.size();
-    Gem::Common::checkThat(
-        n_crit == 2 || n_crit == 3,
-        "the hypervolume is computed for two or three criteria, not for ",
-        n_crit
-    );
+    Gem::Common::checkThat(n_crit > 0, "the hypervolume needs a reference point with criteria");
     for(auto const &p : points) {
         Gem::Common::checkThat(
             p.size() == n_crit,
@@ -314,23 +424,7 @@ hypervolume(std::vector<std::vector<double>> points, std::vector<double> const &
         }
         return false;
     });
-
-    if(n_crit == 2) {
-        return Detail::dominatedArea(std::move(points), reference[0], reference[1]);
-    }
-
-    std::ranges::sort(points, std::ranges::less{}, [](auto const &p) { return p[2]; });
-    double volume = 0.;
-    std::vector<std::vector<double>> below;
-    for(std::size_t i = 0; i < points.size(); ++i) {
-        below.push_back(points[i]);
-        double const next_2 = i + 1 < points.size() ? points[i + 1][2] : reference[2];
-        if(next_2 > points[i][2]) {
-            volume +=
-                Detail::dominatedArea(below, reference[0], reference[1]) * (next_2 - points[i][2]);
-        }
-    }
-    return volume;
+    return Detail::hypervolumeBelow(std::move(points), reference);
 }
 
 /******************************************************************************/
@@ -412,30 +506,23 @@ inline std::pair<double, std::vector<std::size_t>> exclusiveHypervolume(
     std::vector<double> const &reference
 ) {
     auto const &p = points[i];
-    std::vector<std::pair<std::vector<double>, std::size_t>> moved;
+    std::vector<std::vector<double>> moved;
+    std::vector<std::size_t> others;
     for(std::size_t j = 0; j < points.size(); ++j) {
         if(j != i) {
             std::vector<double> q(p.size());
             for(std::size_t c = 0; c < p.size(); ++c) {
                 q[c] = std::max(points[j][c], p[c]);
             }
-            moved.emplace_back(std::move(q), j);
+            moved.push_back(std::move(q));
+            others.push_back(j);
         }
     }
-    // A point is weakly dominated only by points whose criteria add up to no more than its own
-    std::ranges::sort(moved, std::ranges::less{}, [](auto const &m) {
-        return std::ranges::fold_left(m.first, 0., std::plus{});
-    });
     std::vector<std::vector<double>> kept;
     std::vector<std::size_t> neighbours;
-    for(auto &[q, j] : moved) {
-        bool const covered = std::ranges::any_of(kept, [&q](auto const &k) {
-            return std::ranges::equal(k, q, std::ranges::less_equal{});
-        });
-        if(not covered) {
-            kept.push_back(std::move(q));
-            neighbours.push_back(j);
-        }
+    for(std::size_t const k : weaklyNonDominated(moved)) {
+        kept.push_back(std::move(moved[k]));
+        neighbours.push_back(others[k]);
     }
     double box = 1.;
     for(std::size_t c = 0; c < p.size(); ++c) {
@@ -548,7 +635,7 @@ std::vector<const Gem::Geneva::Genome::GGenome *> trimNonFiniteApart(
  * "SMS-EMOA: Multiobjective selection based on dominated hypervolume", European Journal of Operational
  * Research 181(3), 2007). The reference point is fixed before the first removal (Detail::trimReference():
  * the worst value per criterion plus a margin that lets the ends of the front stay). Of members with
- * equal shares the first goes. Exact for two and three criteria; other numbers are refused.
+ * equal shares the first goes. Exact for every number of criteria (hypervolume()).
  *
  * A criterion that is not a finite number gives no defined share; the shares and the reference point
  * are computed from the finite members only, and the others are placed as Detail::trimNonFiniteApart()
@@ -560,19 +647,9 @@ std::vector<const Gem::Geneva::Genome::GGenome *> trimNonFiniteApart(
  */
 inline std::vector<const Gem::Geneva::Genome::GGenome *>
 trimByHypervolume(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
-    if(members.empty()) {
-        return members;
-    }
-    std::size_t const n_crit = members.front()->numberOfResults();
-    Gem::Common::checkThat(
-        n_crit == 2 || n_crit == 3,
-        "the trim by hypervolume contribution is implemented for two or three criteria, not for ",
-        n_crit
-    );
     if(members.size() <= n_keep) {
         return members;
     }
-
     return Detail::trimNonFiniteApart(std::move(members), n_keep, Detail::trimFiniteByHypervolume);
 }
 

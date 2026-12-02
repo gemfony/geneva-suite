@@ -346,7 +346,7 @@ enum class sortingMode : Gem::Common::ENUMBASETYPE {
  * criterion, so it keeps one end of the front. CROWDING removes the most crowded individual (the
  * smallest NSGA-II crowding distance), one at a time, so the ends of the front stay and the rest
  * spreads along it. HYPERVOLUME removes the individual with the smallest exclusive share of the
- * hypervolume, one at a time (as SMS-EMOA selects; two or three criteria). EPSILON keeps one
+ * hypervolume, one at a time (as SMS-EMOA selects). EPSILON keeps one
  * individual per box of an epsilon-dominance archive, with the finest boxes at which it fits. The
  * choice is provisional: it serves the comparison of the trims, after which one of them stays.
  */
