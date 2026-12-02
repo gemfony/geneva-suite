@@ -922,7 +922,7 @@ IF (GEM_BUILD_TESTS)
 		ADD_TEST(
 			NAME FormatClean
 			COMMAND ${CMAKE_COMMAND} -DCLANG_FORMAT=${GEM_CLANG_FORMAT}
-				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DSTYLE=${PROJECT_SOURCE_DIR}/.clang-format
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFormatClean.cmake
 		)
 		SET_TESTS_PROPERTIES(FormatClean PROPERTIES LABELS "conventions")
@@ -973,6 +973,16 @@ IF (GEM_BUILD_TESTS)
 	)
 	SET_TESTS_PROPERTIES(PresetsFromDefaultConfig PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(PresetsFromDefaultConfig S)
+
+	# The container build (containers/geneva/Containerfile) copies what .dockerignore lets in: every
+	# top-level entry that the build and its tests read must be among it.
+	ADD_TEST(
+		NAME ContainerContextComplete
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckContainerContext.cmake
+	)
+	SET_TESTS_PROPERTIES(ContainerContextComplete PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(ContainerContextComplete S)
 
 	# The host-list helpers end with a status other than 0 when they stop at an error.
 	ADD_TEST(

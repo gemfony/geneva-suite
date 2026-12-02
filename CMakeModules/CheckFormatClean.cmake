@@ -35,11 +35,13 @@
 # Input (passed via -D):
 #   CLANG_FORMAT   the formatter (its major version is checked at configure time)
 #   SOURCE_DIR     the libs/ directory
+#   STYLE          the repository's .clang-format, named explicitly so that the formatter does not
+#                  fall back to its built-in style where the file is not above the sources
 #
 ################################################################################
 
-IF(NOT CLANG_FORMAT OR NOT SOURCE_DIR)
-	MESSAGE(FATAL_ERROR "CheckFormatClean.cmake needs -DCLANG_FORMAT=<formatter> -DSOURCE_DIR=<the libs directory>")
+IF(NOT CLANG_FORMAT OR NOT SOURCE_DIR OR NOT STYLE)
+	MESSAGE(FATAL_ERROR "CheckFormatClean.cmake needs -DCLANG_FORMAT=<formatter> -DSOURCE_DIR=<the libs directory> -DSTYLE=<.clang-format>")
 ENDIF()
 IF(NOT IS_DIRECTORY "${SOURCE_DIR}")
 	MESSAGE(FATAL_ERROR "No directory ${SOURCE_DIR}: the search is broken.")
@@ -55,7 +57,7 @@ IF(_n_files EQUAL 0)
 ENDIF()
 
 EXECUTE_PROCESS(
-	COMMAND "${CLANG_FORMAT}" --dry-run -Werror --style=file ${_files}
+	COMMAND "${CLANG_FORMAT}" --dry-run -Werror "--style=file:${STYLE}" ${_files}
 	RESULT_VARIABLE _status
 	OUTPUT_VARIABLE _out
 	ERROR_VARIABLE _err
