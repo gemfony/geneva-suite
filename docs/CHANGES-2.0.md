@@ -1043,6 +1043,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Pareto dominance counts a tie on a criterion as neutral** (behaviour change, a defect):
   `paretoDominates()` took equal values for "worse", so (1, 2) did not dominate (1, 3). The current
   front, the NSGA-II ranking of the EA and sep-CMA-ES and the EA's archive kept such individuals.
+- **`isWorse()` means strictly worse** (behaviour change): both overloads were "not better", so equal
+  values counted as worse; `isWorse(x, y)` is now `isBetter(y, x)` and a tie is neither.
 - **`n_record_best_individuals` sets the capacity of both archives** (behaviour change): the
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
   well. In code it is `settings().n_record_best_individuals`.

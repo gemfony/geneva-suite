@@ -4073,6 +4073,45 @@ TEST_CASE("isBetter under a maxMode follows the direction and orders NaN last", 
     }
 }
 
+TEST_CASE("isWorse means strictly worse: a tie is neither better nor worse", "[helpers]") {
+    // isWorse(x, y) is isBetter(y, x). Guards against equal values counting as worse, which made
+    // every caller that asks for "strictly worse" treat a tie as a loss.
+    using Gem::Geneva::isWorse;
+    using Gem::Geneva::maxMode;
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+
+    SECTION("two values") {
+        CHECK(isWorse(2., 1., maxMode::MINIMIZE));
+        CHECK_FALSE(isWorse(1., 2., maxMode::MINIMIZE));
+        CHECK(isWorse(1., 2., maxMode::MAXIMIZE));
+        CHECK_FALSE(isWorse(2., 1., maxMode::MAXIMIZE));
+        for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+            CHECK_FALSE(isWorse(1., 1., m));
+            CHECK(isWorse(nan, 1., m));
+            CHECK_FALSE(isWorse(1., nan, m));
+            CHECK_FALSE(isWorse(nan, nan, m));
+        }
+    }
+
+    SECTION("two individuals, by their main fitness") {
+        for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+            auto const x = std::make_shared<SphereOA>();
+            auto const y = std::make_shared<SphereOA>();
+            x->settings().max_mode = m;
+            y->settings().max_mode = m;
+            x->process();
+            y->process();
+            CHECK_FALSE(isWorse(x, y)); // equal fitness
+            CHECK_FALSE(isWorse(y, x));
+
+            // y is better under MAXIMIZE, worse under MINIMIZE
+            y->setResult(0, x->raw_fitness(0) + 1.);
+            CHECK(isWorse(x, y) == (maxMode::MAXIMIZE == m));
+            CHECK(isWorse(y, x) == (maxMode::MINIMIZE == m));
+        }
+    }
+}
+
 /******************************************************************************/
 
 namespace {
