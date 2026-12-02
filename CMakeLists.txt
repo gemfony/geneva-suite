@@ -895,7 +895,7 @@ IF (GEM_BUILD_TESTS)
 	# The cache holds the build type the tree is built with (CMakeModules/CheckBuildTypeCached.cmake)
 	ADD_TEST(
 		NAME BuildTypeCached
-		COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
+		COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
 			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckBuildTypeCached.cmake
 	)
 	SET_TESTS_PROPERTIES(BuildTypeCached PROPERTIES LABELS "conventions" TIMEOUT 60)
