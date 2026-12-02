@@ -113,6 +113,7 @@ GCUDADriver loadDriver() {
     resolve("cuModuleLoadData", driver.moduleLoadData);
     resolve("cuModuleGetFunction", driver.moduleGetFunction);
     resolve("cuModuleUnload", driver.moduleUnload);
+    resolve("cuFuncGetAttribute", driver.funcGetAttribute);
     resolve("cuMemAlloc", driver.memAlloc);
     resolve("cuMemFree", driver.memFree);
     resolve("cuMemcpyHtoD", driver.memcpyHtoD);

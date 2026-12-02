@@ -58,9 +58,10 @@
 // 8 doubles for the warp sums, the tile's bit mask (one 32-bit word per 32 triangles, padded to an
 // even number of words), then 6 doubles per triangle (x1, y1, x2, y2, x3, y3).
 //
-// The host checks the launch before it starts (GMonaLisaGPUMarshaller::checkLaunch()): a block of
-// 256 threads per item and the shared memory above. A launch without them anyway scores nothing:
-// every item gets NaN, which Geneva treats as an evaluation error.
+// The GPU consumer launches one block per item of the 256 threads the marshaller asks for
+// (parallelWorkPerItem()) and refuses, before the launch, more shared memory than a block gets. A
+// launch without them anyway scores nothing: every item gets NaN, which Geneva treats as an
+// evaluation error.
 
 #define TILE        16
 #define TILE_PARTS  (TILE * TILE)

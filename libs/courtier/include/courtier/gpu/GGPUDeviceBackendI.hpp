@@ -69,9 +69,9 @@ public:
 
     /** @brief Evaluates a whole batch in one launch. @p params is n_items * dim row-major scalar_type;
      *  @p pconst is an opaque problem-constant blob; writes n_items scalar_type into @p results_out.
-     *  @p threads_per_item requests intra-item (e.g. pixel-level) parallelism: a backend that supports
-     *  it launches n_items * threads_per_item threads and the kernel accumulates each item's result
-     *  (the backend zeroes results_out first); 1 is one thread per item (overwrite).
+     *  @p threads_per_item is the launch geometry: 1 is one thread per item, in blocks of the
+     *  configured size; more launches one block of exactly @p threads_per_item threads per item
+     *  (GGPUEvaluableI::parallelWorkPerItem()).
      *
      *  @param params Pointer to the flattened parameter buffer (n_items * dim, row-major)
      *  @param n_items Number of work items in the batch
@@ -107,6 +107,15 @@ public:
         [[maybe_unused]] int threads_per_item,
         [[maybe_unused]] std::size_t shared_memory_per_block
     ) const {
+        return 0;
+    }
+
+    /** @brief The most threads a block of a launch of the kernel acquired by initialize() may have
+     *  on this device, so the consumer can refuse more threads per item before the launch. The
+     *  default, 0, stands for a backend that cannot tell.
+     *
+     *  @return The threads a block may hold; 0 if unknown */
+    [[nodiscard]] virtual int maxThreadsPerBlock() const {
         return 0;
     }
 

@@ -95,7 +95,21 @@ struct GCUDABackend<scalar_type>::Impl {
     CUcontext context = nullptr;
     CUmodule module = nullptr;
     CUfunction kernel = nullptr;
-    int n_multiprocessors = 0; ///< The device's multiprocessors, for the size of a wave
+    int n_multiprocessors = 0;     ///< The device's multiprocessors, for the size of a wave
+    int max_threads_per_block = 0; ///< The most threads a block of the kernel may have
+
+    /**
+     * @brief The threads of a block of a launch: @p threads_per_item when an item has more than
+     * one (one block per item), otherwise the configured block size (256 when it is 0).
+     * @param threads_per_item The threads of an item (at least 1)
+     * @return The threads of a block
+     */
+    [[nodiscard]] unsigned int blockThreads(int threads_per_item) const {
+        if(threads_per_item > 1) {
+            return static_cast<unsigned int>(threads_per_item);
+        }
+        return spec.launch.block_x > 0 ? spec.launch.block_x : 256;
+    }
 
     // Device buffers, grown lazily to fit the largest batch seen.
     //
@@ -297,16 +311,35 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
         drv.moduleGetFunction(&p_->kernel, p_->module, spec.entry.c_str()),
         "cuModuleGetFunction (is the entry 'extern \"C\"' and named correctly?)"
     );
+    cuCheck(
+        drv.funcGetAttribute(
+            &p_->max_threads_per_block,
+            CU_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK,
+            p_->kernel
+        ),
+        "cuFuncGetAttribute(max threads per block)"
+    );
 
     CUcontext popped = nullptr;
     cuCheck(drv.ctxPopCurrent(&popped), "cuCtxPopCurrent");
 }
 
 /**
+ * @brief The most threads a block of a launch of the kernel may have on the device.
+ * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
+ * @return CU_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK of the kernel; 0 before initialize()
+ */
+template <typename scalar_type>
+int GCUDABackend<scalar_type>::maxThreadsPerBlock() const {
+    return p_->max_threads_per_block;
+}
+
+/**
  * @brief The items the device evaluates at once with the kernel: the blocks of the launch geometry
  * that are resident on one multiprocessor at a time (the kernel's occupancy, which its registers,
  * its static and the given dynamic shared memory and the block size limit), times the
- * multiprocessors, times the threads of a block, divided by the threads of an item.
+ * multiprocessors, times the threads of a block (the block evaluate() launches), divided by the
+ * threads of an item.
  *
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
  * @param threads_per_item GPU threads cooperating on one item (at least 1, as in evaluate())
@@ -322,7 +355,7 @@ std::size_t GCUDABackend<scalar_type>::itemsPerWave(
         return 0;
     }
     const GCUDADriver &drv = cudaDriver();
-    const unsigned int bx = p_->spec.launch.block_x > 0 ? p_->spec.launch.block_x : 256;
+    const unsigned int bx = p_->blockThreads(threads_per_item);
     int blocks_per_multiprocessor = 0;
     cuCheck(drv.ctxPushCurrent(p_->context), "cuCtxPushCurrent(itemsPerWave)");
     const CUresult r = drv.occupancyMaxActiveBlocksPerMultiprocessor(
@@ -347,8 +380,11 @@ std::size_t GCUDABackend<scalar_type>::itemsPerWave(
  * @brief Evaluates a batch of work items on the GPU and writes one result value per item.
  *
  * Uploads the flattened parameters (and, when changed, the cached problem-constant blob), zeroes the
- * result buffer, launches the kernel with n_items * threads_per_item total threads, and copies the
- * results back to the host. Device buffers grow lazily to fit the largest batch seen.
+ * result buffer, launches the kernel, and copies the results back to the host. With one thread per
+ * item the launch has blocks of the configured size (block_x) and one thread per item; with more,
+ * it has one block of exactly threads_per_item threads per item (grid = n_items), so the kernel
+ * finds its item in blockIdx.x and joins the item's parts inside the block. Device buffers grow
+ * lazily to fit the largest batch seen.
  *
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
  * @param params Host pointer to the row-major parameter buffer of n_items * dim scalar_type
@@ -359,8 +395,8 @@ std::size_t GCUDABackend<scalar_type>::itemsPerWave(
  *   image); may be unchanged across calls, and may be null when pconst_size is 0
  * @param pconst_size Size in bytes of @p pconst (0 means no problem constants)
  * @param results_out Host output buffer receiving one result value per item (size n_items)
- * @param threads_per_item GPU threads cooperating on one item (intra-item parallelism, clamped to
- *   a minimum of 1); >1 launches n_items*threads_per_item threads with atomic accumulation
+ * @param threads_per_item GPU threads cooperating on one item (clamped to a minimum of 1); >1
+ *   launches one block of this many threads per item
  * @param shared_memory_per_block The dynamic shared memory of each block of the launch, in bytes
  *   (0 for a kernel without `extern __shared__` memory)
  */
@@ -400,9 +436,8 @@ void GCUDABackend<scalar_type>::evaluate(
         p_->last_pconst = pconst;
         p_->last_pconst_sz = pconst_size;
     }
-    // Always zero the result buffer: a kernel that accumulates (atomicAdd, for intra-item
-    // parallelism) needs it, and a kernel that overwrites is unaffected. This keeps an accumulating
-    // kernel correct at ANY threads_per_item (including 1).
+    // Zero the result buffer, so that an item the kernel leaves unwritten reads 0, not the value
+    // of an earlier batch.
     cuCheck(drv.memsetD8(p_->d_results, 0, result_bytes), "cuMemsetD8(results)");
 
     // Kernel ABI: evaluate(const scalar_type* params, int n_items, int dim,
@@ -419,8 +454,9 @@ void GCUDABackend<scalar_type>::evaluate(
         &threads_per_item
     };
 
-    // Total threads = n_items * threads_per_item (one per (item, work-unit)).
-    const unsigned int bx = p_->spec.launch.block_x > 0 ? p_->spec.launch.block_x : 256;
+    // One block per item with more than one thread per item, otherwise one thread per item.
+    // (with one block per item, total_threads / bx is n_items)
+    const unsigned int bx = p_->blockThreads(threads_per_item);
     const unsigned long long total_threads = static_cast<unsigned long long>(n_items) *
                                              static_cast<unsigned long long>(threads_per_item);
     const auto gx = static_cast<unsigned int>((total_threads + bx - 1) / bx);

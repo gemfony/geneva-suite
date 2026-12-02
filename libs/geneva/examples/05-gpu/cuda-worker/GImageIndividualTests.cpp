@@ -28,7 +28,6 @@
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <array>
@@ -646,7 +645,7 @@ namespace {
 template <typename T>
 class Kernel {
 public:
-    /** @param block_x The threads of a block of the launch */
+    /** @param block_x The block size the configuration sets (for one thread per item only) */
     explicit Kernel(unsigned int block_x = MonaLisa::TILE_PARTS)
       : backend_(Gem::Courtier::GPU::makeBackend<T>(Gem::Courtier::GPU::BackendKind::CUDA)) {
         Gem::Courtier::GPU::KernelSpec spec;
@@ -656,11 +655,12 @@ public:
     }
 
     /** @brief The scores of the genomes @p genomes (all of one size) against @p canvas, with
-     *  @p shared bytes of shared memory per block. */
+     *  @p shared bytes of shared memory per block and @p threads threads per item. */
     std::vector<T> evaluate(
         std::vector<std::vector<T>> const &genomes,
         Canvas<T> const &canvas,
-        std::size_t shared
+        std::size_t shared,
+        int threads = MonaLisa::TILE_PARTS
     ) {
         std::vector<T> blob{static_cast<T>(canvas.width), static_cast<T>(canvas.height)};
         blob.insert(blob.end(), canvas.rgb.begin(), canvas.rgb.end());
@@ -677,7 +677,7 @@ public:
             bytes.data(),
             bytes.size(),
             scores.data(),
-            MonaLisa::TILE_PARTS,
+            threads,
             shared
         );
         return scores;
@@ -787,7 +787,8 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     checkParity<double>(1e-12);
 }
 
-/** @brief A launch the host would have refused scores every individual NaN (an evaluation error). */
+/** @brief A launch without the kernel's geometry or shared memory scores every individual NaN (an
+ *  evaluation error); the block size the configuration sets does not matter. */
 template <typename T>
 void checkWrongLaunchGivesNaN() {
     auto const canvas = canvasOf<T>(37, 23);
@@ -799,9 +800,17 @@ void checkWrongLaunchGivesNaN() {
             CHECK(std::isnan(score));
         }
     }
-    INFO("blocks of 128 threads");
-    for(T const score : Kernel<T>(128).evaluate(genomes, canvas, needed)) {
-        CHECK(std::isnan(score));
+    {
+        INFO("128 threads per item");
+        for(T const score : Kernel<T>().evaluate(genomes, canvas, needed, 128)) {
+            CHECK(std::isnan(score));
+        }
+    }
+    INFO("a configured block size of 128");
+    auto const scores = Kernel<T>(128).evaluate(genomes, canvas, needed);
+    CHECK(scores == Kernel<T>().evaluate(genomes, canvas, needed));
+    for(T const score : scores) {
+        CHECK(not std::isnan(score));
     }
 }
 
@@ -811,50 +820,4 @@ TEST_CASE(
 ) {
     checkWrongLaunchGivesNaN<float>();
     checkWrongLaunchGivesNaN<double>();
-}
-
-TEST_CASE("A launch the kernel cannot serve is refused before it starts", "[examples][monalisa]") {
-    using Gem::Common::gem_exception;
-    using Marshaller = MonaLisa::GMonaLisaGPUMarshaller;
-    using Catch::Matchers::ContainsSubstring;
-    CHECK_NOTHROW(Marshaller::checkLaunch<float>(256, 1000, "test"));
-    CHECK_NOTHROW(Marshaller::checkLaunch<double>(256, 1000, "test"));
-
-    // Another block size
-    CHECK_THROWS_WITH(
-        Marshaller::checkLaunch<float>(128, 300, "the file x.json"),
-        ContainsSubstring("needs blocks of 256 threads") &&
-            ContainsSubstring("x.json sets block_x = 128") &&
-            ContainsSubstring("Set block_x to 256")
-    );
-    // More shared memory than a block gets: the float kernel at 1400 triangles, the double one at
-    // 1100
-    const std::size_t bytes = sharedFor<float>(14003);
-    CHECK(bytes > Marshaller::MAX_SHARED_BYTES);
-    CHECK_THROWS_WITH(
-        Marshaller::checkLaunch<float>(256, 1400, "test"),
-        ContainsSubstring("needs " + std::to_string(bytes) + " bytes of shared memory") &&
-            ContainsSubstring("Use fewer triangles")
-    );
-    CHECK_THROWS_AS(Marshaller::checkLaunch<double>(256, 1100, "test"), gem_exception);
-    // ... also from the marshaller before each launch
-    CHECK_THROWS_AS(Marshaller().sharedMemoryPerBlock(14003), gem_exception);
-
-    // The block size the GPU consumer's configuration file sets
-    namespace fs = std::filesystem;
-    const fs::path dir = fs::current_path() / "image_individual_test_configs";
-    fs::create_directories(dir);
-    const fs::path cfg = dir / "gpu-consumer.json";
-    Gem::Courtier::GPU::GGPUConsumerConfig config;
-    config.block_x = 512;
-    Gem::Common::writeSettings(cfg, config);
-    CHECK_THROWS_WITH(
-        Marshaller::checkLaunchConfig(cfg, 300),
-        ContainsSubstring("sets block_x = 512")
-    );
-    fs::remove(cfg);
-    config.block_x = 256;
-    Gem::Common::writeSettings(cfg, config);
-    CHECK_NOTHROW(Marshaller::checkLaunchConfig(cfg, 300));
-    fs::remove(cfg);
 }

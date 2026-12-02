@@ -85,7 +85,7 @@ struct GGPUConsumerConfig {
                 "Kernel entry-point name (must be un-mangled, e.g. extern \"C\")"
             ),
             setting("device_id", &GGPUConsumerConfig::device_id, "Which GPU/device to use"),
-            setting("block_x", &GGPUConsumerConfig::block_x, "Launch block size (x)"),
+            setting("block_x", &GGPUConsumerConfig::block_x, "Block size, one thread per item"),
             setting("block_y", &GGPUConsumerConfig::block_y, "Launch block size (y)"),
             setting("block_z", &GGPUConsumerConfig::block_z, "Launch block size (z)"),
             setting("grid_x", &GGPUConsumerConfig::grid_x, "Launch grid size (x; 0 == auto)"),

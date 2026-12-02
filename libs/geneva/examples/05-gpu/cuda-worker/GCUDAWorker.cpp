@@ -359,20 +359,9 @@ int main(int argc, char **argv) {
              // Config key "parity_check_n" (0 == off). When positive, do NOT optimize: draw that many random
              // individuals and compare each individual's CPU evaluate() against the device kernel on identical
              // genomes, print the relative errors + a PASS/FAIL verdict, and return the verdict as the exit code.
-             // The launch the kernel needs, checked before the first one: the block size the GPU
-             // consumer's configuration sets and the shared memory of the individual's triangles
-             // (the parity check builds its consumer from gpu_config, "--consumer gpu" from the
-             // marshaller's registered configuration)
-             const std::size_t n_triangles =
-                 (factory->get()->parameterValues<gimage_fp_t>().size() - 3) / 10;
              if(parityCheckN > 0) {
-                 MonaLisa::GMonaLisaGPUMarshaller::checkLaunchConfig(consumerConfig, n_triangles);
                  return runParityCheck(factory, parityCheckN, consumerConfig);
              }
-             MonaLisa::GMonaLisaGPUMarshaller::checkLaunchConfig(
-                 GIMAGE_DEFAULT_GPUCONFIG,
-                 n_triangles
-             );
 
              // ---- register the image-emitting pluggable optimization monitor --------------------------
              if(logImages) {

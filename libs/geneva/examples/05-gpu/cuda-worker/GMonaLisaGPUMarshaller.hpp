@@ -31,19 +31,14 @@
 
 // Standard headers
 #include <cstddef>
-#include <filesystem>
 #include <ranges>
 #include <span>
-#include <string>
 #include <type_traits>
 #include <vector>
 
 // Geneva headers
 #include "GImageScalar.hpp"
 #include "GMonaLisaProblem.hpp"
-#include "common/GExceptions.hpp"
-#include "common/GSettings.hpp"
-#include "courtier/gpu/GGPUConsumerConfig.hpp"
 #include "geneva/genome/GBaseGPUMarshallerT.hpp" // generic flatten/scatter/itemDimension scaffolding
 
 namespace Genome = Gem::Geneva::Genome;
@@ -90,16 +85,15 @@ public:
     }
 
     /** @brief One block of TILE_PARTS (256) threads per individual, one pixel of a tile each, so a
-     *  small population still fills the GPU. The kernel needs exactly this number (checkLaunch()). */
+     *  small population still fills the GPU. */
     [[nodiscard]] int parallelWorkPerItem() const override {
         return TILE_PARTS;
     }
 
     /** @brief The kernel's shared memory (kernels/monalisa_eval_*.cu), for an individual of
-     *  @p dim scalars; see kernelSharedBytes(). Called before every launch, it refuses a size a
-     *  block cannot get (checkSharedMemory()). */
+     *  @p dim scalars; see kernelSharedBytes(). The GPU consumer refuses more than a block gets. */
     [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {
-        return checkSharedMemory<gimage_fp_t>((dim - 3) / 10);
+        return kernelSharedBytes<gimage_fp_t>((dim - 3) / 10);
     }
 
     /**
@@ -115,72 +109,6 @@ public:
         const std::size_t words = (n_triangles + 31) / 32;
         return (TILE_PARTS / PART_GROUP) * sizeof(double) + (words + words % 2) * 4 +
                n_triangles * scalars_per_triangle * sizeof(T);
-    }
-
-    /** @brief The shared memory a block of a launch gets at most, in bytes. */
-    static constexpr std::size_t MAX_SHARED_BYTES = 48 * 1024;
-
-    /**
-     * @brief Refuses a launch of the kernel of the scalar @p T the kernel cannot serve, before it
-     * starts: blocks of other than TILE_PARTS threads (one per pixel of a tile), or more shared
-     * memory for @p n_triangles triangles than a block gets. A launch without them would score
-     * every individual NaN (an evaluation error).
-     * @param block_x The threads of a block, as the GPU consumer's configuration sets them
-     * @param n_triangles The triangles of an individual
-     * @param origin Where @p block_x comes from, for the message
-     */
-    template <typename T>
-    static void
-    checkLaunch(unsigned int block_x, std::size_t n_triangles, std::string const &origin) {
-        if(block_x != static_cast<unsigned int>(TILE_PARTS)) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "The Mona Lisa kernel needs blocks of " << TILE_PARTS
-                << " threads, one per pixel of a " << TILE << " x " << TILE << " tile, but "
-                << origin << " sets block_x = " << block_x << "." << '\n'
-                << "Set block_x to " << TILE_PARTS << "." << '\n'
-            );
-        }
-        checkSharedMemory<T>(n_triangles);
-    }
-
-    /**
-     * @brief checkLaunch() for the GPU consumer's configuration file @p gpu_config_file (the
-     * block size it sets). A file that does not exist yet is left to the consumer, which writes
-     * it with the default block size.
-     * @param gpu_config_file The GPU consumer's configuration file
-     * @param n_triangles The triangles of an individual
-     */
-    static void
-    checkLaunchConfig(std::filesystem::path const &gpu_config_file, std::size_t n_triangles) {
-        unsigned int block_x = Gem::Courtier::GGPUCONSUMERBLOCKX;
-        if(std::filesystem::exists(gpu_config_file)) {
-            block_x =
-                Gem::Common::readSettings<Gem::Courtier::GPU::GGPUConsumerConfig>(gpu_config_file)
-                    .block_x;
-        }
-        checkLaunch<gimage_fp_t>(block_x, n_triangles, gpu_config_file.string());
-    }
-
-    /**
-     * @brief Refuses @p n_triangles triangles whose shared memory (kernelSharedBytes()) a block
-     * cannot get.
-     * @return The shared memory the kernel of @p T needs for them
-     */
-    template <typename T>
-    static std::size_t checkSharedMemory(std::size_t n_triangles) {
-        const std::size_t bytes = kernelSharedBytes<T>(n_triangles);
-        if(bytes > MAX_SHARED_BYTES) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "The Mona Lisa kernel needs " << bytes
-                << " bytes of shared memory per block for " << n_triangles
-                << " triangles, more than the " << MAX_SHARED_BYTES << " bytes a block gets."
-                << '\n'
-                << "Use fewer triangles." << '\n'
-            );
-        }
-        return bytes;
     }
 };
 
