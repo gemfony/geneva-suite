@@ -369,9 +369,21 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
             }
         }
         if(members.size() > max_size) {
-            auto const kept = paretoArchiveTrim::HYPERVOLUME == settings_.pareto_archive_trim
-                                ? trimByHypervolume(std::move(members), max_size)
-                                : trimByCrowding(std::move(members), max_size);
+            std::vector<Genome::GGenome const *> kept;
+            switch(settings_.pareto_archive_trim) {
+            case paretoArchiveTrim::PRIMARY: // not reached: the queue trims above
+                kept = std::move(members);
+                break;
+            case paretoArchiveTrim::CROWDING:
+                kept = trimByCrowding(std::move(members), max_size);
+                break;
+            case paretoArchiveTrim::HYPERVOLUME:
+                kept = trimByHypervolume(std::move(members), max_size);
+                break;
+            case paretoArchiveTrim::EPSILON:
+                kept = trimByEpsilonBoxes(std::move(members), max_size);
+                break;
+            }
             best_individuals.eraseIf([&kept](Genome::GGenome const &held) {
                 return not std::ranges::contains(kept, &held);
             });

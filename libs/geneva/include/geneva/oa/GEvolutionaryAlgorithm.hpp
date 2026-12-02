@@ -126,6 +126,8 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
                     "   so the ends of the front stay and the rest spreads along it\n"
                     "HYPERVOLUME: remove the one with the smallest exclusive share of the\n"
                     "   hypervolume at a time (as SMS-EMOA selects, for two or three criteria)\n"
+                    "EPSILON: keep one per box of an epsilon-dominance archive, with the finest\n"
+                    "   boxes at which it fits\n"
                     "Provisional: one of them will stay after their comparison"
                 )
             )
@@ -201,8 +203,9 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * default; the iteration archive is always trimmed so), or, for the global archive, by removing one
  * individual at a time: the most crowded (\c CROWDING; OptimizationAlgorithms::trimByCrowding()) or
  * the one with the smallest exclusive share of the hypervolume (\c HYPERVOLUME;
- * OptimizationAlgorithms::trimByHypervolume()). The individuals trimmed away are forgotten. The
- * setting is provisional until the trims are compared.
+ * OptimizationAlgorithms::trimByHypervolume()); or by keeping one individual per box of an
+ * epsilon-dominance archive (\c EPSILON; OptimizationAlgorithms::trimByEpsilonBoxes()). The
+ * individuals trimmed away are forgotten. The setting is provisional until the trims are compared.
  *
  * @par Mutation and classic step-size self-adaption (σSA)
  * Each coordinate \f$x_j\f$ of a child is perturbed, with per-group probability \f$p_{\mathrm{ad}}\f$, by

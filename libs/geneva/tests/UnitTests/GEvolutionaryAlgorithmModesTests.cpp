@@ -900,8 +900,8 @@ TEST_CASE(
 
 TEST_CASE("ea's global Pareto archive is trimmed as its setting says", "[ea][oa][pareto]") {
     // Five trade-offs for an archive of three: by the primary criterion the three lowest first
-    // criteria stay (one end of the front); by crowding or hypervolume contribution both ends and the
-    // middle stay
+    // criteria stay (one end of the front); by crowding, hypervolume contribution or epsilon boxes
+    // both ends and the middle stay
     auto const mode = GENERATE(
         Gem::Geneva::sortingMode::MUCOMMANU_PARETO,
         Gem::Geneva::sortingMode::MUPLUSNU_PARETO
@@ -916,10 +916,13 @@ TEST_CASE("ea's global Pareto archive is trimmed as its setting says", "[ea][oa]
         CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {1., 6.3}, {1.1, 6.2}});
     }
 
-    SECTION("by crowding or hypervolume contribution: the ends stay and the rest spreads") {
+    SECTION(
+        "by crowding, hypervolume contribution or epsilon boxes: the ends stay, the rest spreads"
+    ) {
         ea.settings().pareto_archive_trim = GENERATE(
             Gem::Geneva::paretoArchiveTrim::CROWDING,
-            Gem::Geneva::paretoArchiveTrim::HYPERVOLUME
+            Gem::Geneva::paretoArchiveTrim::HYPERVOLUME,
+            Gem::Geneva::paretoArchiveTrim::EPSILON
         );
         Genome::GGenomeFixedSizePriorityQueue archive(3);
         ea.setPopulation(front);

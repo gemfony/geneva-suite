@@ -389,3 +389,80 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+
+TEST_CASE("the epsilon-box archive keeps one member per non-dominated box", "[pareto]") {
+    // Five boxes of width 2 per criterion between (0, 0) and (10, 10). (5.5, 4.1) shares the box of
+    // (4.5, 5.9) without dominating it and is refused; the box of (3.8, 5.95) dominates the boxes of
+    // (4.5, 5.9) and (3.7, 6.5), which go although (3.8, 5.95) does not dominate (3.7, 6.5);
+    // (3.5, 5.5) dominates (3.8, 5.95) in its box and takes its place; the box of (4.2, 5.0) is dominated
+    // by that box and is refused, although no point dominates (4.2, 5.0). Guards against a box rule that
+    // compares only the points or only the boxes.
+    std::vector<std::vector<double>> const points{
+        {0., 10.},
+        {10., 0.},
+        {4.5, 5.9},
+        {5.5, 4.1},
+        {3.7, 6.5},
+        {3.8, 5.95},
+        {3.5, 5.5},
+        {4.2, 5.}
+    };
+    CHECK(OA::Detail::epsilonBoxArchive(points, 5) == std::vector<std::size_t>{0, 1, 6});
+    // One box per criterion holds one member, the first
+    CHECK(OA::Detail::epsilonBoxArchive(points, 1) == std::vector<std::size_t>{0});
+}
+
+/******************************************************************************/
+
+TEST_CASE("the trim by epsilon boxes uses the finest boxes at which it fits", "[pareto]") {
+    SECTION("five trade-offs, three kept: three boxes per criterion") {
+        TradeOffs const t({{0., 7.}, {1., 6.3}, {1.1, 6.2}, {3.5, 3.5}, {7., 0.}});
+        CHECK(
+            criteriaOf(OA::trimByEpsilonBoxes(t.members, 3)) ==
+            std::vector<std::vector<double>>{{0., 7.}, {3.5, 3.5}, {7., 0.}}
+        );
+        CHECK(OA::trimByEpsilonBoxes(t.members, 5) == t.members);
+    }
+
+    SECTION("a dense front") {
+        std::vector<std::vector<double>> points;
+        for(std::size_t i = 0; i < 50; ++i) {
+            double const f1 = static_cast<double>(i) / 49.;
+            points.push_back({f1, 1. - std::sqrt(f1)});
+        }
+        TradeOffs const t(points);
+        for(std::size_t const n_keep : {3UZ, 10UZ, 20UZ}) {
+            // The largest number of boxes up to n_keep at which the archive fits
+            std::size_t n_boxes = n_keep;
+            while(OA::Detail::epsilonBoxArchive(points, n_boxes).size() > n_keep) {
+                --n_boxes;
+            }
+            std::vector<Gem::Geneva::Genome::GGenome const *> expected;
+            for(std::size_t const i : OA::Detail::epsilonBoxArchive(points, n_boxes)) {
+                expected.push_back(t.members[i]);
+            }
+            auto const kept = OA::trimByEpsilonBoxes(t.members, n_keep);
+            CHECK(kept == expected);
+            CHECK(kept.size() <= n_keep);
+            CHECK(kept.size() * 3 >= n_keep * 2); // the boxes are not needlessly coarse
+        }
+    }
+
+    SECTION("non-finite criteria are placed apart") {
+        TradeOffs const t(
+            {{0., 7.},
+             {NON_FINITE, 0.5},
+             {1., 6.3},
+             {-NON_FINITE, 9.},
+             {1.1, 6.2},
+             {3.5, 3.5},
+             {7., 0.}}
+        );
+        CHECK(
+            criteriaOf(OA::trimByEpsilonBoxes(t.members, 4)) ==
+            std::vector<std::vector<double>>{{0., 7.}, {-NON_FINITE, 9.}, {3.5, 3.5}, {7., 0.}}
+        );
+    }
+}
+
+/******************************************************************************/
