@@ -37,7 +37,9 @@
 #include "common/GContainerT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
+#include "common/GGemCommit.hpp" // gemCommit()
 #include "common/GLogger.hpp"
+#include "common/GModuleManifest.hpp" // GEM_VERSION_STRING
 #include "common/GParserBuilder.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GStopRequest.hpp" // stopRequested()
@@ -163,24 +165,31 @@ GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgori
 /******************************************************************************/
 namespace {
 /**
- * A checkpoint file: the mnemonic of the algorithm that wrote it as its first field, then that
- * algorithm with its population. The mnemonic is read from the file, not from its name; the name
- * ("checkpoint-<mnemonic>-<iteration>-<fitness>-<base name>", checkpoint()) is a convention.
+ * A checkpoint file: the mnemonic of the algorithm that wrote it as its first field, then the
+ * version and the commit of the Geneva that wrote it, then that algorithm with its population. The
+ * mnemonic is read from the file, not from its name; the name
+ * ("checkpoint-<mnemonic>-<iteration>-<fitness>-<base name>", checkpoint()) is a convention. The
+ * version and the commit are not compared: a checkpoint of another commit loads when its format
+ * fits, and a message about one that does not load names both Genevas (readCheckpointFile()).
  *
  * @tparam algorithm_ptr_type A non-owning shared_ptr when saving, a unique_ptr when loading
  */
 template <typename algorithm_ptr_type>
 struct GCheckpointFile {
     std::string mnemonic;          ///< The mnemonic of the algorithm that wrote the file
+    std::string geneva_version;    ///< The version of the Geneva that wrote it (GEM_VERSION_STRING)
+    std::string geneva_commit;     ///< The commit of the Geneva that wrote it (gemCommit())
     algorithm_ptr_type algorithm;  ///< The algorithm; empty when it is not read (serialize())
     std::string read_algorithm_of; ///< Loading only: the algorithm is read only for this mnemonic
 
-    /** @brief (De-)serializes the head and -- when saving, or when the head names
-     *  read_algorithm_of -- the algorithm
+    /** @brief (De-)serializes the head (the mnemonic, the version and the commit) and -- when
+     *  saving, or when the head names read_algorithm_of -- the algorithm
      *  @param ar The archive @param version The archive version (unused) */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
         ar &Gem::Weft::make_nvp("mnemonic", mnemonic);
+        ar &Gem::Weft::make_nvp("geneva_version", geneva_version);
+        ar &Gem::Weft::make_nvp("geneva_commit", geneva_commit);
         if constexpr(not archive_type::is_saving) {
             if(mnemonic != read_algorithm_of) {
                 return; // the head alone was asked for, or the caller reports the other algorithm
@@ -194,7 +203,24 @@ struct GCheckpointFile {
 using GCheckpointRead = GCheckpointFile<std::unique_ptr<GOptimizationAlgorithmBase>>;
 
 /**
+ * @brief The Geneva a checkpoint was written by, and the one that reads it, for the message of a
+ * checkpoint that does not load: "written by Geneva <version> (<commit>), this is <version>
+ * (<commit>)". What the file did not yield is "unknown".
+ *
+ * @param cp What was read of the checkpoint
+ * @return The text
+ */
+std::string bothGenevas(GCheckpointRead const &cp) {
+    auto const known = [](std::string const &s) -> std::string {
+        return s.empty() ? std::string{"unknown"} : s;
+    };
+    return "written by Geneva " + known(cp.geneva_version) + " (" + known(cp.geneva_commit) +
+           "), this is " + GEM_VERSION_STRING + " (" + std::string(Gem::Common::gemCommit()) + ")";
+}
+
+/**
  * @brief Reads a checkpoint file: its head and, if the head names cp.read_algorithm_of, the algorithm.
+ * If it cannot be read, the message names the Geneva that wrote it and this one first.
  *
  * @param cp_file The checkpoint file
  * @param ser_mode The serialization mode the file was written in
@@ -225,6 +251,7 @@ void readCheckpointFile(
     catch(const std::exception &e) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
+            << bothGenevas(cp) << '\n'
             << "Failed to read the checkpoint file " << cp_file << '\n'
             << "Underlying error: " << e.what() << '\n'
             << (cp.mnemonic.empty()
@@ -1201,9 +1228,9 @@ void GOptimizationAlgorithmBase::retainIntegrableLateReturns(
 
 /******************************************************************************/
 /**
- * @brief Writes a checkpoint: the mnemonic of this algorithm as the first field, then the
- * algorithm with its population (see GCheckpointFile). An existing file is replaced as a whole
- * (Gem::Common::archiveToFile()).
+ * @brief Writes a checkpoint: the mnemonic of this algorithm as the first field, the version and
+ * the commit of this Geneva, then the algorithm with its population (see GCheckpointFile). An
+ * existing file is replaced as a whole (Gem::Common::archiveToFile()).
  *
  * @param output_file The path of the file the checkpoint is written to
  */
@@ -1212,6 +1239,8 @@ void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &out
     // never mutates, so the const_cast is safe
     GCheckpointFile<std::shared_ptr<GOptimizationAlgorithmBase>> const cp{
         .mnemonic = this->getAlgorithmMnemonic(),
+        .geneva_version = GEM_VERSION_STRING,
+        .geneva_commit = std::string(Gem::Common::gemCommit()),
         .algorithm = std::shared_ptr<GOptimizationAlgorithmBase>(
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates, see above
             const_cast<GOptimizationAlgorithmBase *>(this),

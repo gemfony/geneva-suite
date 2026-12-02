@@ -1687,6 +1687,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   field, and `loadCheckpoint()` / `cp_mnemonic_fits()` read it from there. The file name
   stays a convention, so a renamed checkpoint loads; `saveCheckpoint()` is public, and a
   checkpoint is no longer the plain `toFile()` archive of the algorithm.
+- **A checkpoint names the Geneva that wrote it**: its version and commit follow the mnemonic.
+  They are not compared -- a checkpoint of another commit loads when its format fits --, but a
+  checkpoint that does not load is reported with both ("written by Geneva <version> (<commit>),
+  this is <version> (<commit>)") before the underlying error. Checkpoints written before do not
+  load.
 - **A final checkpoint is written when a run halts** (file name tagged `final`) whenever
   checkpointing is enabled (`cp_interval != 0`); with checkpointing disabled a run
   performs no checkpoint I/O at all.

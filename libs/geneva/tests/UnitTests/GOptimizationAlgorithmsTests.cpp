@@ -73,7 +73,9 @@
 
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFactoryT.hpp"
+#include "common/GGemCommit.hpp" // gemCommit()
 #include "common/GLogger.hpp"
+#include "common/GModuleManifest.hpp" // GEM_VERSION_STRING
 #include "common/GParserBuilder.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GTemplateClassName.hpp"
@@ -2093,6 +2095,98 @@ TEST_CASE("a checkpoint names its algorithm inside the file", "[oa]") {
             Catch::Matchers::ContainsSubstring("not by this one (ea)")
     );
     std::filesystem::remove(misnamed);
+}
+
+namespace {
+/** @brief The text of a file */
+std::string fileText(std::filesystem::path const &p) {
+    std::ifstream in(p, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+/** @brief Writes a file anew @param p The file @param text Its text */
+void writeFileText(std::filesystem::path const &p, std::string const &text) {
+    std::ofstream out(p, std::ios::binary | std::ios::trunc);
+    out << text;
+}
+/** @brief Replaces the one occurrence of @p what in @p text by @p with (same length) */
+void replaceOnce(std::string &text, std::string const &what, std::string const &with) {
+    const auto at = text.find(what);
+    REQUIRE(at != std::string::npos);
+    REQUIRE(text.find(what, at + 1) == std::string::npos);
+    REQUIRE(what.size() == with.size());
+    text.replace(at, what.size(), with);
+}
+} // namespace
+
+TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another commit", "[oa]") {
+    // A checkpoint stores the version and the commit of the Geneva that wrote it. They are not
+    // compared: a checkpoint of another commit loads when its format fits (the maintainer's
+    // decision of 2026-12-02).
+    namespace Individuals = Gem::Geneva::Individuals;
+    const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
+    const std::string commit{Gem::Common::gemCommit()};
+    const std::string foreign_commit(commit.size(), 'f');
+
+    for(auto const mode :
+        {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
+        INFO("serialization mode " << Gem::Common::enumName(mode));
+        auto const cp = std::filesystem::temp_directory_path() / "checkpoint-ea-foreign-commit.cp";
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().cp_serialization_mode = mode;
+        ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
+        ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
+        ea.saveCheckpoint(cp);
+
+        std::string text = fileText(cp);
+        CHECK(text.find(GEM_VERSION_STRING) != std::string::npos);
+        replaceOnce(text, commit, foreign_commit);
+        writeFileText(cp, text);
+
+        OA::GEvolutionaryAlgorithm resumed;
+        resumed.settings().cp_serialization_mode = mode;
+        CHECK(resumed.cp_mnemonic_fits(cp));
+        REQUIRE_NOTHROW(resumed.loadCheckpoint(cp));
+        CHECK(resumed.size() == ea.size());
+        std::filesystem::remove(cp);
+    }
+}
+
+TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and this one", "[oa]") {
+    namespace Individuals = Gem::Geneva::Individuals;
+    const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
+    const std::string commit{Gem::Common::gemCommit()};
+    const std::string foreign_commit(commit.size(), 'f');
+    auto const cp = std::filesystem::temp_directory_path() / "checkpoint-ea-damaged.cp";
+
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().cp_serialization_mode = Gem::Common::serializationMode::GEM_BINARY;
+    ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
+    ea.saveCheckpoint(cp);
+
+    // Written by another commit, and cut off behind its head: the algorithm cannot be read
+    std::string text = fileText(cp);
+    replaceOnce(text, commit, foreign_commit);
+    const auto end_of_head = text.find(foreign_commit) + foreign_commit.size();
+    writeFileText(cp, text.substr(0, end_of_head + (text.size() - end_of_head) / 2));
+
+    OA::GEvolutionaryAlgorithm resumed;
+    resumed.settings().cp_serialization_mode = Gem::Common::serializationMode::GEM_BINARY;
+    const std::string both = std::string("written by Geneva ") + GEM_VERSION_STRING + " (" +
+                             foreign_commit + "), this is " + GEM_VERSION_STRING + " (" + commit +
+                             ")";
+    std::string message;
+    try {
+        resumed.loadCheckpoint(cp);
+    }
+    catch(Gem::Common::gem_exception const &e) {
+        message = e.what();
+    }
+    // The two Genevas come first, then what failed and the underlying error
+    const auto at_both = message.find(both);
+    REQUIRE(at_both != std::string::npos);
+    CHECK(at_both < message.find("Failed to read the checkpoint file"));
+    CHECK(message.find("Underlying error: ") != std::string::npos);
+    std::filesystem::remove(cp);
 }
 
 /******************************************************************************/
