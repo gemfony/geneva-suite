@@ -4090,6 +4090,111 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// A run resumed from a checkpoint keeps the problem's adaption config. Regression: the problem's
+// configuration was taken from the seeds only, which a resumed run does not have, so the resumed
+// algorithm ran with the default derived from the genome (found resuming a meta-optimization).
+namespace {
+/** A content creator of line fits whose own adaption configuration has the given start sigma */
+class LineFitFactoryOA final : public Genome::GGenomeFactory {
+public:
+    LineFitFactoryOA(std::filesystem::path const &config_file, double sigma)
+      : Genome::GGenomeFactory(config_file)
+      , sigma_(sigma) { /* nothing */
+    }
+
+    std::shared_ptr<OA::GAdaptionConfig>
+    getAdaptionConfig(const Genome::GGenome &sample) const override {
+        auto cfg = OA::defaultAdaptionConfig(sample);
+        cfg->groupDouble(0).gauss(sigma_, 0.8, 1e-3, 2., 1.);
+        return cfg;
+    }
+
+protected:
+    /** @brief A settings file needs one parameter at least */
+    void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
+        gpb.registerFileParameter<double>(
+            "unused",
+            unused_,
+            0.,
+            Gem::Common::VAR_IS_ESSENTIAL,
+            "Not used"
+        );
+    }
+    std::unique_ptr<Genome::GGenome> getObject_(Gem::Common::GParserBuilder &) override {
+        const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
+        return std::make_unique<Gem::Geneva::Individuals::GLineFitIndividual>(data_points);
+    }
+    void postProcess_(std::unique_ptr<Genome::GGenome> &) override { /* nothing */
+    }
+
+private:
+    double sigma_;
+    double unused_ = 0.;
+};
+} /* anonymous namespace */
+
+TEST_CASE("A resumed run keeps the problem's adaption config", "[oa][goptimizer][resume]") {
+    namespace fs = std::filesystem;
+    const fs::path base = fs::temp_directory_path() / "geneva-resume-problem-config-test";
+    fs::remove_all(base);
+    fs::create_directories(base);
+    constexpr double PROBLEM_SIGMA = 0.44;
+
+    // One job of GOptimizer: the problem from the content creator, one EA, and (if given) a
+    // checkpoint to resume. Returns the EA's start sigma after the run.
+    const auto run_job = [&](std::string const &cp_file) {
+        std::vector<std::string> args{"unit-test", "--consumer", "stc"};
+        if(not cp_file.empty()) {
+            args.insert(args.end(), {"--cp_file", cp_file});
+        }
+        std::vector<char *> argv;
+        for(auto &arg : args) {
+            argv.push_back(arg.data());
+        }
+        argv.push_back(nullptr);
+        auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        ea->settings().population_size = 4;
+        ea->settings().n_parents = 1;
+        ea->settings().max_iterations = 3;
+        ea->settings().report_interval = 0;
+        ea->settings().cp_interval = 1;
+        ea->settings().cp_directory = base.string();
+        ea->settings().cp_base_name = "problem-config.cp";
+        ea->settings().cp_overwrite = false;
+        Gem::Geneva::GOptimizationDescription geneva;
+        Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
+            static_cast<int>(argv.size() - 1),
+            argv.data(),
+            base / "GOptimizer.json"
+        );
+        REQUIRE(launcher.run(geneva, {.produce = [&] {
+                                 Gem::Geneva::GOptimizer go(geneva);
+                                 go.registerContentCreator(
+                                     std::make_shared<LineFitFactoryOA>(
+                                         base / "GLineFitFactory.json",
+                                         PROBLEM_SIGMA
+                                     )
+                                 );
+                                 go.addAlgorithm(ea);
+                                 REQUIRE_NOTHROW(go.optimize());
+                                 return 0;
+                             }}) == 0);
+        return startSigmaOf(*ea);
+    };
+
+    CHECK(run_job("") == PROBLEM_SIGMA);
+    fs::path checkpoint; // the one of iteration 1
+    for(const auto &entry : fs::directory_iterator(base)) {
+        if(entry.path().filename().string().starts_with("checkpoint-ea-1-")) {
+            checkpoint = entry.path();
+        }
+    }
+    REQUIRE(not checkpoint.empty());
+    CHECK(run_job(checkpoint.string()) == PROBLEM_SIGMA);
+    fs::remove_all(base);
+}
+
+/******************************************************************************/
 // Individuals given with push_back() are seeds; the content creator fills the rest of the start
 // population
 namespace {

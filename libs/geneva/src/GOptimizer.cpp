@@ -837,16 +837,24 @@ std::shared_ptr<OA::GAdaptionConfig> GOptimizer::adaptionConfigFor_(
  * @brief The problem's own adaption configuration: what the content creator's
  * getAdaptionConfig() builds for the population's genome. A program that loads its problem as a
  * module (or registers a GIndividualFactory) thus runs with the problem's configuration without
- * a line of its own.
+ * a line of its own. The sample is the first seed of a new run, or the first individual of the
+ * population a resumed run's first algorithm loaded from its checkpoint (a resumed run has no
+ * seeds).
  *
  * @return The problem's configuration, or null (no content creator, no such hook, no individuals)
  */
 std::shared_ptr<OA::GAdaptionConfig> GOptimizer::problemAdaptionConfig_() const {
     auto const factory = std::dynamic_pointer_cast<Genome::GGenomeFactory>(content_creator_ptr_);
-    if(not factory or seeds_.empty()) {
+    if(not factory) {
         return {};
     }
-    return factory->getAdaptionConfig(*seeds_.front());
+    if(not seeds_.empty()) {
+        return factory->getAdaptionConfig(*seeds_.front());
+    }
+    if(not algorithms_cnt_.empty() and not algorithms_cnt_.front()->empty()) {
+        return factory->getAdaptionConfig(**algorithms_cnt_.front()->begin());
+    }
+    return {};
 }
 
 /******************************************************************************/
