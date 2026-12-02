@@ -77,10 +77,8 @@ BOOSTROOT="/opt/boost"
 # If empty, CMake searches for a default MPI installation that might not be the desired one if multiple installations exist
 MPIROOT=""
 
-# Build mode must be either 'Release', 'Debug', 'RelWithDebInfo',
-# 'MinSizeRel' or 'Sanitize'. NOTE: the 'Sanitize' setting is experimental!
-# It will default to 'Debug' on unsupported platforms; see
-# http://googletesting.blogspot.ru/2014/06/threadsanitizer-slaughtering-data-races.html
+# Build mode must be either 'Release', 'Debug', 'RelWithDebInfo' or
+# 'MinSizeRel'. A sanitizer build is chosen with SANITIZER below.
 BUILDMODE="Debug"
 
 # Whether to build Geneva with testing code

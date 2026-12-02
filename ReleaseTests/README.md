@@ -131,7 +131,8 @@ the hard-wired `minimal` (Debug) / `full` (Release) `--full` cells whose build
 type is filtered out, and the excluded long-tier types — are never generated
 (unlike `--filter buildtype=…`, which is a post-expansion narrow on the base
 cells). The value is a comma-separated list of CMake build-type names
-(`Debug`, `Release`, `RelWithDebInfo`, `MinSizeRel`, `Sanitize`); matching is
+(`Debug`, `Release`, `RelWithDebInfo`, `MinSizeRel`) or `Sanitize`, the cell
+that builds Debug with ThreadSanitizer (`SANITIZER=thread`); matching is
 case-insensitive.
 
 Geneva's requirements are GCC >= 15, Clang >= 22, CMake >= 4.0 and

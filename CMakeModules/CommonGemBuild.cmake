@@ -339,9 +339,6 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	# Don't print the useless build type on multi-config generators
 	IF(NOT CMAKE_CONFIGURATION_TYPES)
 		MESSAGE ("\tin ${CMAKE_BUILD_TYPE} mode")
-		IF ("${GEM_BUILD_TYPE}" STREQUAL "Sanitize")
-			MESSAGE ("\twith -fsanitize=thread (if available)")
-		ENDIF ()
 	ENDIF ()
 
 	MESSAGE ("\twith Boost include location:\t ${Boost_INCLUDE_DIRS}")

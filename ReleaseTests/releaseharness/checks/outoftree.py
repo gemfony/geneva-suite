@@ -52,7 +52,7 @@ def build_against_install(ctx: JobContext) -> CheckResult:
         "cmake "
         f"-DCMAKE_PREFIX_PATH='{prefix}' "
         f"-DBOOST_ROOT='{spec.boost_root}' "
-        f"-DCMAKE_BUILD_TYPE='{spec.build_type.value}' "
+        f"-DCMAKE_BUILD_TYPE='{spec.cmake_build_type}' "
         f"-DCMAKE_C_COMPILER='{cc}' -DCMAKE_CXX_COMPILER='{cxx}' "
         f"'{_OOT_SRC}'\n"
         # Build only the GStarter executable (skip the optional Catch2 test).

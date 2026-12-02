@@ -322,7 +322,7 @@ else
 fi
 
 case "${BUILDMODE}" in
-	Release|Debug|RelWithDebInfo|MinSizeRel|Sanitize) ;;
+	Release|Debug|RelWithDebInfo|MinSizeRel) ;;
 	*) echo -e "\nError: Invalid build mode '${BUILDMODE}'. Leaving...\n"; exit 1 ;;
 esac
 

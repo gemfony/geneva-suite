@@ -66,6 +66,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **`scripts/build.sh` reads `scripts/genevaConfig.gcfg` first, then your `.gcfg`**, which overrides
   what it sets: a run without a `.gcfg` builds what `genevaConfig.gcfg` says (its built-in settings,
   which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs.
+- **The build type `Sanitize` is gone** (`BUILDMODE`, `GEM_BUILD_TYPE`): it was a second way to a
+  ThreadSanitizer build, which `SANITIZER="thread"` (`GEM_SANITIZER=thread`) with `BUILDMODE="Debug"`
+  makes, the way the gate and verification scripts know.
 
 ## 2. Defining a problem (the individual model)
 

@@ -68,7 +68,7 @@ MACRO (
 )
 
 	#--------------------------------------------------------------------------
-	SET(GEM_CONFIGURATION_TYPES "Debug;Release;RelWithDebInfo;MinSizeRel;Sanitize")
+	SET(GEM_CONFIGURATION_TYPES "Debug;Release;RelWithDebInfo;MinSizeRel")
 
 	# Set the available build types on multi-config generators
 	IF(CMAKE_CONFIGURATION_TYPES)
@@ -90,24 +90,9 @@ MACRO (
 		ENDIF()
 	ENDIF()
 
-	# The Sanitize option falls back to Debug on unsupported platforms
-	SET(CMAKE_CXX_FLAGS_SANITIZE ${CMAKE_CXX_FLAGS_DEBUG} CACHE
-	    STRING "Flags used by the C++ compiler during sanitize builds" FORCE)
-	SET(CMAKE_C_FLAGS_SANITIZE ${CMAKE_C_FLAGS_DEBUG} CACHE
-	    STRING "Flags used by the C compiler during sanitize builds" FORCE)
-	SET(CMAKE_EXE_LINKER_FLAGS_SANITIZE ${CMAKE_EXE_LINKER_FLAGS_DEBUG} CACHE
-	    STRING "Flags used for linking binaries during sanitize builds" FORCE)
-	SET(CMAKE_SHARED_LINKER_FLAGS_SANITIZE ${CMAKE_SHARED_LINKER_FLAGS_DEBUG} CACHE
-	    STRING "Flags used by the shared libraries linker during sanitize builds" FORCE)
-	MARK_AS_ADVANCED(
-		CMAKE_CXX_FLAGS_SANITIZE
-		CMAKE_C_FLAGS_SANITIZE
-		CMAKE_EXE_LINKER_FLAGS_SANITIZE
-		CMAKE_SHARED_LINKER_FLAGS_SANITIZE
-	)
 	# Update the documentation string of CMAKE_BUILD_TYPE for GUIs
 	SET(CMAKE_BUILD_TYPE "${CMAKE_BUILD_TYPE}" CACHE
-	    STRING "Choose the build type, options are: Debug Release RelWithDebInfo MinSizeRel Sanitize" FORCE)
+	    STRING "Choose the build type, options are: Debug Release RelWithDebInfo MinSizeRel" FORCE)
 
 	# The build type is not needed on multi-config generators
 	IF(NOT CMAKE_CONFIGURATION_TYPES)
@@ -117,9 +102,6 @@ MACRO (
 			ENDIF()
 			SET(MSG "Setting the build type to ${GEM_BUILD_TYPE}")
 			SET(CMAKE_BUILD_TYPE ${GEM_BUILD_TYPE})
-			IF(${GEM_BUILD_TYPE} STREQUAL "Sanitize")
-				SET(MSG "${MSG}\nThis will default to Debug on systems that do not support this setting")
-			ENDIF()
 		ELSEIF(CMAKE_BUILD_TYPE) # GEM_BUILD_TYPE is unset, but CMAKE_BUILD_TYPE is set and not empty
 			IF(NOT ";${GEM_CONFIGURATION_TYPES};" MATCHES ";${CMAKE_BUILD_TYPE};")
 				MESSAGE (FATAL_ERROR "Unknown build type CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}!")
@@ -134,7 +116,7 @@ MACRO (
 		# The cache holds the build type in effect, so that whatever reads the cache (an IDE, cmake -L,
 		# a script) sees the type the tree is built with, not the empty value of a first configure
 		SET(CMAKE_BUILD_TYPE "${CMAKE_BUILD_TYPE}" CACHE
-		    STRING "Choose the build type, options are: Debug Release RelWithDebInfo MinSizeRel Sanitize" FORCE)
+		    STRING "Choose the build type, options are: Debug Release RelWithDebInfo MinSizeRel" FORCE)
 		MESSAGE ("\n${MSG}\n")
 	ENDIF ()
 	#--------------------------------------------------------------------------
@@ -152,14 +134,12 @@ FUNCTION (
     IF(CMAKE_CXX_COMPILER_ID MATCHES ${CLANG_DEF_IDENTIFIER})
         SET(FLAGS_LOCAL "${FLAGS_LOCAL} -Wall -Wno-unused -Wno-attributes -Wno-parentheses-equality -Wno-deprecated-register")
         SET(FLAGS_LOCAL "${FLAGS_LOCAL} -ftemplate-depth=512 -pthread")
-        SET(CMAKE_CXX_FLAGS_SANITIZE "${CMAKE_CXX_FLAGS_SANITIZE} -fsanitize=thread" PARENT_SCOPE)
     ELSEIF(CMAKE_CXX_COMPILER_ID MATCHES ${GNU_DEF_IDENTIFIER})
         # As for clang: every warning of -Wall except those about unused code, which a library has by
         # nature (a function no example calls is not a defect)
         SET(FLAGS_LOCAL "${FLAGS_LOCAL} -Wall -Wno-unused")
         SET(FLAGS_LOCAL "${FLAGS_LOCAL} -fno-unsafe-math-optimizations -fno-finite-math-only")
         SET(FLAGS_LOCAL "${FLAGS_LOCAL} -fmessage-length=0 -ftemplate-depth=1024 -pthread")
-        SET(CMAKE_CXX_FLAGS_SANITIZE "${CMAKE_CXX_FLAGS_SANITIZE} -fsanitize=thread" PARENT_SCOPE)
     ELSE()
         MESSAGE(FATAL_ERROR "Unsupported compiler: ${CMAKE_CXX_COMPILER_ID}. Geneva requires GCC or Clang on Linux.")
     ENDIF()
