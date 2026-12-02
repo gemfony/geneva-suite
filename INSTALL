@@ -529,9 +529,10 @@ tar xzf boost_1_92_0.tar.gz
 cd boost_1_92_0
 ./bootstrap.sh --prefix=/opt/boost
 
-Then compile and install with b2. The decisive flag is cxxflags="-std=c++23":
-Boost must be built in the same C++23 mode as Geneva. Installing into /opt
-requires root:
+Then compile and install with b2. cxxflags="-std=c++23" builds Boost in the
+same language mode as Geneva. It is not required: the distribution's Boost,
+built in the compiler's default mode, passes Geneva's test suite. Installing
+into /opt requires root:
 
 sudo ./b2 -j$(nproc) \
    cxxflags="-std=c++23" \
