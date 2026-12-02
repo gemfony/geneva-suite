@@ -1634,6 +1634,24 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
+    "The accessors of the bests say that none was recorded before anything was evaluated",
+    "[oa][goptimizer]"
+) {
+    // Guards against an empty archive reported as an internal detail ("Priority queue is empty.")
+    // or read past its end
+    using Catch::Matchers::ContainsSubstring;
+    auto const none = ContainsSubstring("No best individual has been recorded");
+
+    OA::GEvolutionaryAlgorithm const ea;
+    CHECK_THROWS_WITH(ea.getBestGlobalIndividual<SphereOA>(), none);
+    CHECK_THROWS_WITH(ea.getBestGlobalIndividuals<SphereOA>(), none);
+    CHECK_THROWS_WITH(ea.getBestIterationIndividual<SphereOA>(), none);
+    CHECK_THROWS_WITH(ea.getBestIterationIndividuals<SphereOA>(), none);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
     "GOptimizer refuses an adaption configuration registered for a mnemonic no algorithm has",
     "[oa][goptimizer]"
 ) {

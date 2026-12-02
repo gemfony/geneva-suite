@@ -1257,11 +1257,14 @@ void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &out
  * @brief Retrieves the best individual found up to now (which is usually the best individual
  * in the priority queue).
  *
- * @return A sole-ownership pointer to a clone of the globally best individual found so far
+ * @return A sole-ownership pointer to a clone of the globally best individual found so far, or an empty
+ * pointer if none was recorded
  */
 std::unique_ptr<Genome::GGenome> GOptimizationAlgorithmBase::getBestGlobalIndividual_() const {
-    // best() throws on an empty archive and the archive never admits an empty handle, so the entry
-    // is known to be there. Always clone: the archive solely owns its entries and callers get a copy.
+    // Always clone: the archive solely owns its entries and callers get a copy
+    if(best_global_individuals_pq_.empty()) {
+        return nullptr; // nothing recorded: GOptimizerIT says so
+    }
     return best_global_individuals_pq_.best().clone<Genome::GGenome>();
 }
 
@@ -1289,10 +1292,14 @@ GOptimizationAlgorithmBase::getBestGlobalIndividuals_() const {
  * @brief Retrieves the best individual found in the iteration (which is the best individual
  * in the priority queue).
  *
- * @return A sole-ownership pointer to a clone of the best individual of the current iteration
+ * @return A sole-ownership pointer to a clone of the best individual of the current iteration, or an empty
+ * pointer if none was recorded
  */
 std::unique_ptr<Genome::GGenome> GOptimizationAlgorithmBase::getBestIterationIndividual_() const {
-    // See getBestGlobalIndividual_(): best() throws on an empty archive, and the caller gets a copy.
+    // See getBestGlobalIndividual_()
+    if(best_iteration_individuals_pq_.empty()) {
+        return nullptr;
+    }
     return best_iteration_individuals_pq_.best().clone<Genome::GGenome>();
 }
 
