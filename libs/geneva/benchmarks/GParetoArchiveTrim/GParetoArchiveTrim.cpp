@@ -29,14 +29,16 @@
 
 /**
  * Compares the ways the evolutionary algorithm's global archive of a Pareto mode is trimmed: by the
- * primary criterion, by crowding distance, and not at all. Each runs the EA in MUPLUSNU_PARETO on the
- * benchmark problems ZDT1, ZDT2 and DTLZ2 several times and reports the hypervolume of the final
- * archive against the hypervolume of the problem's true front, the size of the archive, and the time
- * an iteration spends in the update of the archive. The result is evidence for choosing a trim, not
- * a test with a bar: the program fails only when a run ends without an archive.
+ * primary criterion, by crowding distance, by hypervolume contribution, by epsilon boxes, and not at
+ * all. Each runs the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2 and DTLZ2 several
+ * times and reports the hypervolume of the final archive against the hypervolume of the problem's
+ * true front, the size of the archive, and the time an iteration spends in the update of the archive;
+ * then, per problem, the p-value of a Mann-Whitney U test of the hypervolumes for each pair of trims.
+ * The result is evidence for choosing a trim, not a test with a bar: the program fails only when a run
+ * ends without an archive.
  *
- * Usage: GParetoArchiveTrim [runs [iterations [archive size]]], by default 10 runs of 500 iterations
- * with an archive of 20.
+ * Usage: GParetoArchiveTrim [runs [ZDT iterations [DTLZ2 iterations [archive size]]]], by default 20
+ * runs, 2000 iterations on ZDT1 and ZDT2, 500 on DTLZ2, an archive of 20.
  */
 
 #include <algorithm>
@@ -49,8 +51,10 @@
 #include <iostream>
 #include <memory>
 #include <numbers>
+#include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "courtier/GLauncherT.hpp"
@@ -99,10 +103,11 @@ private:
     std::size_t n_updates_ = 0;                     ///< The number of updates
 };
 
-/** A benchmark problem and the number of parameters it runs with */
+/** A benchmark problem, the number of parameters and of iterations it runs with */
 struct Problem {
     paretoBenchmark problem;
     std::size_t n_parameters;
+    std::uint32_t iterations;
 };
 
 /** A way of trimming the archive */
@@ -135,13 +140,12 @@ struct RunResult {
 };
 
 /** One run of the EA on a problem, with the archive trimmed as given */
-RunResult
-runOnce(Problem const &p, Trim const &t, std::uint32_t iterations, std::size_t archive_size) {
+RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     GParetoBenchmarkIndividual const src(p.problem, p.n_parameters);
     auto ea = std::make_shared<GTimedArchiveEA>();
     ea->settings().population_size = 150;
     ea->settings().n_parents = 50;
-    ea->settings().max_iterations = iterations;
+    ea->settings().max_iterations = p.iterations;
     ea->settings().max_stall_iterations = 0;
     ea->settings().report_interval = 0;
     ea->settings().sorting_mode = sortingMode::MUPLUSNU_PARETO;
@@ -193,6 +197,47 @@ Stats statsOf(std::vector<double> const &v) {
     return {mean, sd, lo, hi};
 }
 
+/**
+ * The two-sided p-value of the Mann-Whitney U test that two series come from the same distribution:
+ * the normal approximation of U with the correction for ties, adequate from about ten values a series
+ */
+double mannWhitneyP(std::vector<double> const &a, std::vector<double> const &b) {
+    // The ranks of all values together, ties sharing the mean of their ranks
+    std::vector<std::pair<double, bool>> all;
+    for(double const x : a) {
+        all.emplace_back(x, true);
+    }
+    for(double const x : b) {
+        all.emplace_back(x, false);
+    }
+    std::ranges::sort(all);
+    double const n = static_cast<double>(all.size());
+    double rank_sum_a = 0.;
+    double ties = 0.; // the sum of t^3 - t over the groups of t equal values
+    for(std::size_t i = 0; i < all.size();) {
+        std::size_t j = i;
+        while(j < all.size() && all[j].first == all[i].first) {
+            ++j;
+        }
+        double const mean_rank = (static_cast<double>(i + j) + 1.) / 2.;
+        for(std::size_t k = i; k < j; ++k) {
+            rank_sum_a += all[k].second ? mean_rank : 0.;
+        }
+        double const t = static_cast<double>(j - i);
+        ties += (t * t * t) - t;
+        i = j;
+    }
+    double const na = static_cast<double>(a.size());
+    double const nb = static_cast<double>(b.size());
+    double const u = rank_sum_a - (na * (na + 1.) / 2.);
+    double const var = na * nb / 12. * ((n + 1.) - ties / (n * (n - 1.)));
+    if(var <= 0.) {
+        return 1.;
+    }
+    double const z = std::abs(u - (na * nb / 2.)) / std::sqrt(var);
+    return std::erfc(z / std::numbers::sqrt2);
+}
+
 /** A positive number from the command line, or the default */
 std::size_t argOr(int argc, char **argv, int i, std::size_t def) {
     if(argc <= i) {
@@ -205,9 +250,10 @@ std::size_t argOr(int argc, char **argv, int i, std::size_t def) {
 } // namespace
 
 int main(int argc, char **argv) {
-    std::size_t const runs = argOr(argc, argv, 1, 10);
-    auto const iterations = static_cast<std::uint32_t>(argOr(argc, argv, 2, 500));
-    std::size_t const archive_size = argOr(argc, argv, 3, 20);
+    std::size_t const runs = argOr(argc, argv, 1, 20);
+    auto const zdt_iterations = static_cast<std::uint32_t>(argOr(argc, argv, 2, 2000));
+    auto const dtlz_iterations = static_cast<std::uint32_t>(argOr(argc, argv, 3, 500));
+    std::size_t const archive_size = argOr(argc, argv, 4, 20);
 
     GenevaInitializer const gi;
     // One consumer per process; the evaluations are cheap, so one thread serves them
@@ -217,21 +263,25 @@ int main(int argc, char **argv) {
     );
 
     std::vector<Problem> const problems{
-        {paretoBenchmark::ZDT1, 10},
-        {paretoBenchmark::ZDT2, 10},
-        {paretoBenchmark::DTLZ2, 7}
+        {paretoBenchmark::ZDT1, 10, zdt_iterations},
+        {paretoBenchmark::ZDT2, 10, zdt_iterations},
+        {paretoBenchmark::DTLZ2, 7, dtlz_iterations}
     };
     std::vector<Trim> const trims{
         {"primary", paretoArchiveTrim::PRIMARY, true},
         {"crowding", paretoArchiveTrim::CROWDING, true},
+        {"hypervolume", paretoArchiveTrim::HYPERVOLUME, true},
+        {"epsilon", paretoArchiveTrim::EPSILON, true},
         {"unbounded", paretoArchiveTrim::PRIMARY, false}
     };
 
     std::cout << std::format(
-        "{} runs of {} iterations each, population 150 with 50 parents, MUPLUSNU_PARETO, archive "
-        "size {}, reference point {} on every criterion\n\n",
+        "{} runs each, {} iterations on ZDT1 and ZDT2, {} on DTLZ2, population 150 with 50 "
+        "parents, "
+        "MUPLUSNU_PARETO, archive size {}, reference point {} on every criterion\n\n",
         runs,
-        iterations,
+        zdt_iterations,
+        dtlz_iterations,
         archive_size,
         REFERENCE
     );
@@ -242,14 +292,15 @@ int main(int argc, char **argv) {
     );
 
     bool all_held = true;
-    for(auto const &p : problems) {
+    std::vector<std::vector<std::vector<double>>> hv_of(problems.size()); // per problem and trim
+    for(auto const &[p, hv_of_trim] : std::views::zip(problems, hv_of)) {
         double const true_hv = trueFrontHypervolume(p.problem);
         for(auto const &t : trims) {
-            std::vector<double> hv;
+            std::vector<double> &hv = hv_of_trim.emplace_back();
             std::vector<double> sizes;
             std::vector<double> update_ms;
             for(std::size_t r = 0; r < runs; ++r) {
-                RunResult const res = runOnce(p, t, iterations, archive_size);
+                RunResult const res = runOnce(p, t, archive_size);
                 all_held = all_held && res.archive_size > 0;
                 hv.push_back(res.hypervolume);
                 sizes.push_back(static_cast<double>(res.archive_size));
@@ -276,5 +327,24 @@ int main(int argc, char **argv) {
         trueFrontHypervolume(paretoBenchmark::ZDT2),
         trueFrontHypervolume(paretoBenchmark::DTLZ2)
     );
+
+    // Whether two trims differ: a p-value below 0.005 (0.05 over the ten pairs, Bonferroni) is marked
+    std::cout << "\nMann-Whitney U, two-sided p-value of the hypervolumes per pair of trims "
+                 "(* below 0.005)\n\n| problem | pair | p |\n|---|---|---|\n";
+    for(auto const &[p, hv_of_trim] : std::views::zip(problems, hv_of)) {
+        for(std::size_t a = 0; a < trims.size(); ++a) {
+            for(std::size_t b = a + 1; b < trims.size(); ++b) {
+                double const pv = mannWhitneyP(hv_of_trim[a], hv_of_trim[b]);
+                std::cout << std::format(
+                    "| {} | {} - {} | {:.2g}{} |\n",
+                    Gem::Common::enumName(p.problem),
+                    trims[a].name,
+                    trims[b].name,
+                    pv,
+                    pv < 0.005 ? " *" : ""
+                );
+            }
+        }
+    }
     return all_held ? 0 : 1;
 }
