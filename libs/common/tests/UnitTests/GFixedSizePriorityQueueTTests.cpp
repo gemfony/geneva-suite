@@ -39,6 +39,7 @@
 #include <memory>
 #include <ranges>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -97,9 +98,17 @@ public:
     /** @brief The number of clones made of any TestItem, so a test can count what an insertion cloned */
     inline static std::size_t n_clones =
         0; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+    /** @brief The number of clones that succeed before every further one throws */
+    inline static std::size_t
+        clones_until_failure = // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+        std::numeric_limits<std::size_t>::max();
 
 private:
     [[nodiscard]] TestItem *clone_() const override {
+        if(clones_until_failure == 0) {
+            throw std::runtime_error("TestItem: the clone fails");
+        }
+        --clones_until_failure;
         ++n_clones;
         return new TestItem(*this);
     }
@@ -1245,6 +1254,116 @@ TEST_CASE(
     CHECK(pq.at(0)->value() == 1.0);
     CHECK(pq.at(1)->value() == 2.0);
     CHECK(pq.at(2)->value() == 3.0);
+}
+
+// ---------------------------------------------------------------------------
+// The queue's own items offered to it, and an insertion that fails half-way
+
+namespace {
+
+/** @brief The values of a queue's items, best first */
+template <typename queue_type>
+std::vector<double> valuesOf(queue_type const &pq) {
+    std::vector<double> values;
+    for(auto const &stored : pq) {
+        values.push_back(valueOf(stored));
+    }
+    return values;
+}
+
+/** @brief Makes every clone of a TestItem after the first n throw, for the life of the object */
+struct CloneFailure {
+    explicit CloneFailure(std::size_t n) {
+        TestItem::clones_until_failure = n;
+    }
+    CloneFailure(CloneFailure const &) = delete;
+    CloneFailure &operator=(CloneFailure const &) = delete;
+    ~CloneFailure() {
+        TestItem::clones_until_failure = std::numeric_limits<std::size_t>::max();
+    }
+};
+
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "GFixedSizePriorityQueueT: the queue's own items can be offered to it",
+    "[common][priority-queue]",
+    GFSPQ_ALL_HOLDERS
+) {
+    // Guards against reading the offered items after the queue dropped or moved them: the range
+    // aliases the storage that the insertion replaces or grows.
+    TestType pq(0);
+    for(double const v : {1.0, 2.0, 3.0, 4.0}) {
+        pq.add(item<TestType>(v));
+    }
+
+    SECTION("with replace the queue holds copies of the same items") {
+        pq.addClone(pq.begin(), pq.end(), /*replace=*/true);
+        CHECK(valuesOf(pq) == std::vector<double>{1.0, 2.0, 3.0, 4.0});
+    }
+
+    SECTION("without replace an item is the same entry as itself") {
+        pq.addClone(pq.begin(), pq.end(), /*replace=*/false);
+        if constexpr(TestType::holds_values) {
+            // A value has no identity: every value is held twice
+            CHECK(valuesOf(pq) == std::vector<double>{1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0});
+        }
+        else {
+            CHECK(valuesOf(pq) == std::vector<double>{1.0, 2.0, 3.0, 4.0});
+        }
+    }
+
+    SECTION("a single item of the queue") {
+        pq.addClone(*pq.begin());
+        CHECK(pq.size() == (TestType::holds_values ? 5U : 4U));
+        CHECK(valueOf(pq.at(0)) == 1.0);
+    }
+}
+
+TEMPLATE_TEST_CASE(
+    "GFixedSizePriorityQueueT: a clone that throws leaves the queue as it was",
+    "[common][priority-queue]",
+    SharedPQ,
+    UniquePQ
+) {
+    // Guards against a queue left unsorted, over its capacity or emptied by an insertion that
+    // threw after it had taken some of the items.
+    TestType pq(3);
+    for(double const v : {5.0, 6.0, 7.0}) {
+        pq.add(item<TestType>(v));
+    }
+    auto const replace = GENERATE(false, true);
+    typename TestType::ContainerType batch;
+    batch.push_back(item<TestType>(2.0));
+    batch.push_back(item<TestType>(1.0));
+    batch.push_back(item<TestType>(9.0));
+    {
+        CloneFailure const failure(1); // the second clone throws
+        CHECK_THROWS_AS(pq.addClone(batch, replace), std::runtime_error);
+    }
+    CHECK(pq.getMaxSize() == 3);
+    CHECK(valuesOf(pq) == std::vector<double>{5.0, 6.0, 7.0});
+
+    // The queue goes on working
+    pq.addClone(batch, replace);
+    CHECK(
+        valuesOf(pq) ==
+        (replace ? std::vector<double>{1.0, 2.0, 9.0} : std::vector<double>{1.0, 2.0, 5.0})
+    );
+}
+
+TEST_CASE(
+    "GFixedSizePriorityQueueT<shared_ptr>: the same object offered twice in one batch is one entry",
+    "[common][priority-queue][shared]"
+) {
+    // Also when the queue clones: the second handle is the same entry as the first, not as its copy
+    auto const src = std::make_shared<TestItem>(4.0);
+    std::vector<std::shared_ptr<TestItem>> const batch{src, src};
+    SharedPQ pq(5);
+    pq.addClone(batch, /*replace=*/false);
+    CHECK(pq.size() == 1);
+    pq.add(std::vector<std::shared_ptr<TestItem>>{src, src}, /*replace=*/false);
+    CHECK(pq.size() == 2); // the copy and the object itself
 }
 
 // ---------------------------------------------------------------------------

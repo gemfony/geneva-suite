@@ -41,6 +41,7 @@
 #include <memory>
 #include <ranges>
 #include <span>
+#include <utility>
 #include <vector>
 
 // Boost headers go here
@@ -280,7 +281,10 @@ public:
     // Insertion. Two semantics -- take the handle over, or store an independent
     // copy -- available in a single-item and a bulk form, identical for all three
     // storage policies. Every form decides first which items get a place, and takes
-    // over or copies only those.
+    // over or copies only those. The queue is changed only when all of them were taken:
+    // an exception from taking an item (a clone that throws, an allocation) leaves the
+    // queue as it was, and the items offered may be the queue's own
+    // (q.addClone(q.begin(), q.end(), false)).
 
     /**
      * @brief Adds an item to the queue, taking the handle over.
@@ -317,9 +321,10 @@ public:
      *
      * @param begin An iterator to the first item of the range to be moved in
      * @param end An iterator one past the last item of the range to be moved in
-     * @param replace If true, the queue is emptied before the new items are added
+     * @param replace If true, the queue holds only the new items afterwards
      * @throw gem_exception if not one item of a non-empty range is admissible (typically a
-     * population handed over before it was evaluated); the queue is then left as it was
+     * population handed over before it was evaluated); the queue is then left as it was, as it
+     * is after any other exception
      */
     template <std::forward_iterator it_type>
         requires std::same_as<std::iter_value_t<it_type>, StoredType>
@@ -328,10 +333,10 @@ public:
     }
 
     /**
-     * @brief Adds the items of a container to the queue, taking every handle over.
+     * @brief Adds the items of a container to the queue, taking over the handles of those it keeps.
      *
      * @param items_cnt The container whose items are moved into the queue
-     * @param replace If true, the queue is emptied before the new items are added
+     * @param replace If true, the queue holds only the new items afterwards
      */
     // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved): the items kept are moved from one by one
     void add(ContainerType &&items_cnt, bool replace) {
@@ -346,9 +351,10 @@ public:
      *
      * @param begin An iterator to the first item of the range to be copied in
      * @param end An iterator one past the last item of the range to be copied in
-     * @param replace If true, the queue is emptied before the new items are added
+     * @param replace If true, the queue holds only the new items afterwards
      * @throw gem_exception if not one item of a non-empty range is admissible (typically a
-     * population handed over before it was evaluated); the queue is then left as it was
+     * population handed over before it was evaluated); the queue is then left as it was, as it
+     * is after any other exception (a clone that throws)
      */
     template <std::forward_iterator it_type>
         requires std::same_as<std::iter_value_t<it_type>, StoredType>
@@ -360,7 +366,7 @@ public:
      * @brief Adds independent copies of the items of a container to the queue.
      *
      * @param items_cnt The container whose items are copied into the queue
-     * @param replace If true, the queue is emptied before the new items are added
+     * @param replace If true, the queue holds only the new items afterwards
      */
     void addClone(ContainerType const &items_cnt, bool replace) {
         this->addClone(items_cnt.begin(), items_cnt.end(), replace);
@@ -668,7 +674,8 @@ protected:
      * of equal evaluation (two NaN count as equal) are compared: the rule must not hold for
      * items that differ in it.
      *
-     * @param kept The stored handle of the item the queue keeps
+     * @param kept The handle of an item the queue keeps: a stored one, or the caller's handle of an
+     * item kept from the same insertion, before it is taken
      * @param item The handle offered for a later item of the same evaluation, before it is taken
      * (the caller's handle, also for addClone())
      * @return A boolean indicating whether item is the same entry as kept and is dropped
@@ -803,84 +810,89 @@ private:
      * what it keeps. The place is decided from the evaluations of the items held, read at this
      * moment, so it is right after any copy, assignment or load of the queue.
      *
+     * The queue is changed only after every kept candidate was taken, and then by moves that do
+     * not throw: a take that throws (a failing clone, an allocation) leaves the queue as it was,
+     * and the candidates may be the queue's own items.
+     *
      * @param candidates The admissible items, in the order offered
-     * @param replace If true, the queue is emptied first
+     * @param replace If true, the items held are dropped and the queue holds only new ones
      * @param take Produces the handle to be stored from the caller's handle
      */
     template <typename it_type, typename take_type>
     void merge_(std::vector<Candidate<it_type>> candidates, bool replace, take_type take) {
-        if(replace) {
-            data_cnt_.clear();
-        }
-
         // The candidates best first; the sort is stable, so equal ones stay in the order offered
         std::ranges::stable_sort(candidates, [this](auto const &x, auto const &y) {
             return this->isBetter(x.evaluation, y.evaluation);
         });
 
-        // The evaluations of the items held (best first), followed by those of the items taken
-        std::size_t const n_held = data_cnt_.size();
-        std::vector<double> evaluations;
-        evaluations.reserve(n_held + candidates.size());
-        for(auto const &held_item : data_cnt_) {
-            evaluations.push_back(this->evaluation(held_item));
+        // The evaluations of the items held that stay candidates for a place (best first)
+        std::size_t const n_held = replace ? 0 : data_cnt_.size();
+        std::vector<double> held;
+        held.reserve(n_held);
+        for(auto const &held_item : std::span(data_cnt_).first(n_held)) {
+            held.push_back(this->evaluation(held_item));
         }
 
-        for(auto const &[value, it] : candidates) {
-            auto const held = std::span(evaluations).first(n_held);
-            auto const taken = std::span(evaluations).subspan(n_held);
-            auto const better = [this, value](double x) { return this->isBetter(x, value); };
-            auto const not_worse = [this, value](double x) { return not this->isBetter(value, x); };
+        // The candidates that get a place, best first; nothing is taken yet
+        std::vector<Candidate<it_type>> kept;
+        for(auto const &candidate : candidates) {
+            auto const better = [this, &candidate](double x) {
+                return this->isBetter(x, candidate.evaluation);
+            };
+            auto const not_worse = [this, &candidate](double x) {
+                return not this->isBetter(candidate.evaluation, x);
+            };
 
-            // The items held that are not worse stand before the candidate, as do all taken ones
+            // The items held that are not worse stand before the candidate, as do all kept ones
             auto const held_before = static_cast<std::size_t>(
                 std::ranges::partition_point(held, not_worse) - held.begin()
             );
-            if(0 != max_size_ && held_before + taken.size() >= max_size_) {
+            if(0 != max_size_ && held_before + kept.size() >= max_size_) {
                 break; // no place for it, nor for any later (not better) candidate
             }
 
             // A same entry is dropped before it is taken: it is neither copied nor moved out
             auto const held_equal =
                 static_cast<std::size_t>(std::ranges::partition_point(held, better) - held.begin());
-            auto const taken_equal = static_cast<std::size_t>(
-                std::ranges::partition_point(taken, better) - taken.begin()
-            );
-            if(holdsSameEntry_(*it, held_equal, held_before) ||
-               holdsSameEntry_(*it, n_held + taken_equal, data_cnt_.size())) {
+            auto const kept_equal =
+                std::ranges::partition_point(kept, better, &Candidate<it_type>::evaluation);
+            auto const same = [this, &candidate](StoredType const &other) {
+                return this->isSameEntry(other, *candidate.it);
+            };
+            if(std::ranges::any_of(
+                   std::span(data_cnt_).subspan(held_equal, held_before - held_equal),
+                   same
+               ) ||
+               std::ranges::any_of(kept_equal, kept.end(), same, [](auto const &k) -> auto const & {
+                   return *k.it;
+               })) {
                 continue;
             }
-            data_cnt_.push_back(take(*it));
-            evaluations.push_back(value);
+            kept.push_back(candidate);
+        }
+
+        // Take the kept candidates; the queue is not changed yet
+        ContainerType taken;
+        taken.reserve(kept.size());
+        for(auto const &candidate : kept) {
+            taken.push_back(take(*candidate.it));
         }
 
         // Both runs are sorted: the taken items go behind the held ones of equal evaluation
-        std::ranges::inplace_merge(
-            data_cnt_,
-            data_cnt_.begin() + static_cast<std::ptrdiff_t>(n_held),
-            [this](StoredType const &x, StoredType const &y) { return this->precedes_(x, y); }
-        );
-        if(0 != max_size_ && data_cnt_.size() > max_size_) {
-            data_cnt_.resize(max_size_);
+        std::size_t const n_total = n_held + taken.size();
+        std::size_t const n_new = 0 == max_size_ ? n_total : std::min(max_size_, n_total);
+        ContainerType merged;
+        merged.reserve(n_new);
+        for(std::size_t h = 0, t = 0; merged.size() < n_new;) {
+            if(t == taken.size() ||
+               (h < n_held && not this->isBetter(kept[t].evaluation, held[h]))) {
+                merged.push_back(std::move_if_noexcept(data_cnt_[h++]));
+            }
+            else {
+                merged.push_back(std::move_if_noexcept(taken[t++]));
+            }
         }
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief Checks whether an item is the same entry (isSameEntry()) as one of a span of
-     * the items held
-     *
-     * @param item The handle offered for the item to be checked, before it is taken
-     * @param begin The position of the first item held to compare with
-     * @param end One past the position of the last item held to compare with
-     * @return A boolean indicating whether item is the same entry as one of them
-     */
-    [[nodiscard]] bool
-    holdsSameEntry_(StoredType const &item, std::size_t begin, std::size_t end) const {
-        return std::ranges::any_of(
-            std::span(data_cnt_).subspan(begin, end - begin),
-            [this, &item](StoredType const &kept) { return this->isSameEntry(kept, item); }
-        );
+        data_cnt_.swap(merged);
     }
 };
 
