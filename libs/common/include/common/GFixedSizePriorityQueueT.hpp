@@ -105,6 +105,13 @@ constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::sortOrder::LOWERISBETTER;
  * writes `q.add(StoredType{ptr})`, which says "here is a second owner" in
  * the code rather than in a flag.
  *
+ * @par Reading
+ * best(), worst() and at() hand out the items themselves, read-only, for every holder (a
+ * `T const &`): the order rests on the items' evaluations, so the queue's items are not changed
+ * behind its back. Iteration hands out the stored handles, read-only as well. A co-owner that
+ * keeps a handle of its own (shared storage) or a caller that changes an item anyway breaks
+ * the order until the queue is reordered, e.g. by setSortOrder().
+ *
  * @par Validity and duplicates
  * Every candidate passes isValid() first; an item that fails is skipped. The
  * default rejects an empty handle (and accepts every value for value storage), and a
@@ -374,35 +381,34 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Gives non-owning access to the best item (the front of the queue)
+     * @brief Gives read-only access to the best item (the front of the queue)
      *
-     * The reference stays valid until the queue is next modified. Ownership is not
-     * transferred -- a caller that wants to keep the item takes a copy of the handle
-     * (shared storage) or clones the pointee.
+     * The reference stays valid until the queue is next modified. A caller that wants to keep
+     * or change the item copies it (clone() for the pointer policies).
      *
-     * @return A constant reference to the stored handle of the best item
+     * @return A constant reference to the best item
      * @throw gem_exception if the queue is empty
      */
-    [[nodiscard]] StoredType const &best() const {
+    [[nodiscard]] ValueType const &best() const {
         checkThat(not data_cnt_.empty(), "Priority queue is empty.");
-        return data_cnt_.front();
+        return itemOf_(data_cnt_.front());
     }
 
     /***************************************************************************/
     /**
-     * @brief Gives non-owning access to the worst item (the back of the queue)
+     * @brief Gives read-only access to the worst item (the back of the queue)
      *
-     * @return A constant reference to the stored handle of the worst item
+     * @return A constant reference to the worst item
      * @throw gem_exception if the queue is empty
      */
-    [[nodiscard]] StoredType const &worst() const {
+    [[nodiscard]] ValueType const &worst() const {
         checkThat(not data_cnt_.empty(), "Priority queue is empty.");
-        return data_cnt_.back();
+        return itemOf_(data_cnt_.back());
     }
 
     /***************************************************************************/
     /**
-     * @brief Gives non-owning access to the item at a given RANK in the ordered sequence
+     * @brief Gives read-only access to the item at a given RANK in the ordered sequence
      *
      * Rank 0 is the best item and rank size()-1 the worst, so this is the general form of which
      * best() and worst() are the two ends. It exists because a ranked archive is read by rank --
@@ -410,14 +416,14 @@ public:
      * item behind it -- and iterating to it by hand at every such site would state the queue's
      * "best first" ordering once per caller.
      *
-     * Read-only by construction: handing out a mutable item would let a caller change the
-     * evaluation the ordering rests on and silently break the queue's invariant.
+     * Read-only, as best() and worst(), also for the pointer policies: a mutable item would let a
+     * caller change the evaluation the ordering rests on and silently break the queue's order.
      *
      * @param rank The zero-based position in the ordered sequence (0 == best)
-     * @return A constant reference to the stored handle at that rank
+     * @return A constant reference to the item at that rank
      * @throw gem_exception if rank is out of range
      */
-    [[nodiscard]] StoredType const &at(std::size_t rank) const {
+    [[nodiscard]] ValueType const &at(std::size_t rank) const {
         checkThat(
             rank < data_cnt_.size(),
             "Requested rank ",
@@ -426,7 +432,7 @@ public:
             data_cnt_.size(),
             " items."
         );
-        return data_cnt_[rank];
+        return itemOf_(data_cnt_[rank]);
     }
 
     /***************************************************************************/
@@ -495,6 +501,9 @@ public:
     }
 
     /***************************************************************************/
+    // Iteration hands out the stored handles, so that a caller can tell items apart by their
+    // handles; for the pointer policies the items behind them must not be changed either.
+
     /** @brief Read-only iteration over the stored handles, best first. @return An iterator to the best item */
     [[nodiscard]] const_iterator begin() const noexcept {
         return data_cnt_.begin();
@@ -707,6 +716,22 @@ protected:
     ContainerType data_cnt_{}; ///< Holds the actual data. Empty at the beginning.
 
 private:
+    /***************************************************************************/
+    /**
+     * @brief The item behind a stored handle, read-only
+     *
+     * @param item The stored handle
+     * @return The value itself (value storage) or the pointee (the pointer policies)
+     */
+    static ValueType const &itemOf_(StoredType const &item) {
+        if constexpr(holds_values) {
+            return item;
+        }
+        else {
+            return *item;
+        }
+    }
+
     /***************************************************************************/
     /**
      * @brief Produces an independent copy of a stored handle

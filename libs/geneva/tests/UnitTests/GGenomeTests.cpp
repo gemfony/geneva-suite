@@ -3565,7 +3565,7 @@ TEST_CASE(
         REQUIRE(q.size() == 1);
         REQUIRE(ind != nullptr);
         // A copy was taken -- the archive must not alias the population's individual.
-        CHECK(q.best().get() != ind.get());
+        CHECK(&q.best() != ind.get());
     }
 
     SECTION("add takes the individual over") {
@@ -3575,7 +3575,7 @@ TEST_CASE(
         q.add(std::move(ind));
         REQUIRE(q.size() == 1);
         CHECK(ind == nullptr); // NOLINT(bugprone-use-after-move)
-        CHECK(q.best().get() == raw);
+        CHECK(&q.best() == raw);
     }
 
     SECTION("whole population and sub-range") {
@@ -3599,14 +3599,20 @@ TEST_CASE(
     }
 
     SECTION("the first dirty position names an item that was changed after it was admitted") {
+        // The archive hands its items out read-only; a caller that kept a pointer to an item it
+        // handed over can still change it
         GGenomeFixedSizePriorityQueue q(5);
-        q.add(make_processed());
+        auto changed = make_processed();
+        GGenome *const raw = changed.get();
+        q.add(std::move(changed));
         q.add(make_processed());
         REQUIRE(q.size() == 2);
         CHECK_FALSE(q.firstDirtyPosition().has_value());
-        q.at(1)->randomInit(activityMode::ALLPARAMETERS);
-        REQUIRE_FALSE(q.at(1)->is_processed());
-        CHECK(q.firstDirtyPosition() == std::optional<std::size_t>(1));
+        raw->randomInit(activityMode::ALLPARAMETERS);
+        REQUIRE_FALSE(raw->is_processed());
+        std::size_t const position = &q.at(0) == raw ? 0 : 1;
+        REQUIRE(&q.at(position) == raw);
+        CHECK(q.firstDirtyPosition() == std::optional<std::size_t>(position));
     }
 
     SECTION("an unprocessed individual is never admitted") {

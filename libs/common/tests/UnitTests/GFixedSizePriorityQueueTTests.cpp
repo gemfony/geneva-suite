@@ -216,6 +216,11 @@ inline std::unique_ptr<TestItem> makeStored(double v, std::unique_ptr<TestItem> 
     return std::make_unique<TestItem>(v);
 }
 
+/** @brief The value of an item, as best(), worst() and at() hand it out for the pointer holders. */
+inline double valueOf(TestItem const &item) {
+    return item.value();
+}
+
 /** @brief The numeric value behind a stored handle, whatever the holder. */
 template <typename stored_type>
 double valueOf(stored_type const &s) {
@@ -484,7 +489,7 @@ TEMPLATE_TEST_CASE(
 
     // Copies, not the archive's own entries: for the pointer holders the addresses differ.
     if constexpr(not TestType::holds_values) {
-        CHECK(v[0].get() != pq.best().get());
+        CHECK(v[0].get() != &pq.best());
     }
 }
 
@@ -592,7 +597,7 @@ TEMPLATE_TEST_CASE(
     CHECK(valueOf(cp.best()) == 2.0);
     CHECK(valueOf(cp.worst()) == 8.0);
     if constexpr(not TestType::holds_values) {
-        CHECK(cp.best().get() != src.best().get()); // deep-copied, not co-owned
+        CHECK(&cp.best() != &src.best()); // deep-copied, not co-owned
     }
 
     cp.clear();
@@ -649,7 +654,7 @@ TEMPLATE_TEST_CASE(
     // The reconstructed queue is a peer of the original, not an alias of it.
     CHECK_NOTHROW(src.compare(dst, expectation::EQUALITY, 0.));
     if constexpr(not TestType::holds_values) {
-        CHECK(dst.best().get() != src.best().get());
+        CHECK(&dst.best() != &src.best());
     }
 }
 
@@ -845,12 +850,12 @@ TEST_CASE(
         pq.addClone(src);
 
         REQUIRE(pq.size() == 1);
-        CHECK(pq.best().get() != src.get()); // a distinct object
-        CHECK(pq.best()->value() == src->value());
+        CHECK(&pq.best() != src.get()); // a distinct object
+        CHECK(pq.best().value() == src->value());
         CHECK(src.use_count() == 1); // the queue did not become an owner
 
         src->setValue(42.0);
-        CHECK(pq.best()->value() == 2.5); // the stored copy is independent
+        CHECK(pq.best().value() == 2.5); // the stored copy is independent
     }
 
     SECTION("add(handle) makes the queue a second owner of the same object") {
@@ -858,7 +863,7 @@ TEST_CASE(
         pq.add(std::shared_ptr<TestItem>{src}); // an explicit second owner
 
         REQUIRE(pq.size() == 1);
-        CHECK(pq.best().get() == src.get());
+        CHECK(&pq.best() == src.get());
         CHECK(src.use_count() == 2);
     }
 }
@@ -958,8 +963,8 @@ TEST_CASE(
         pq.add(std::move(src));
 
         REQUIRE(pq.size() == 1);
-        CHECK(src == nullptr);         // NOLINT(bugprone-use-after-move)
-        CHECK(pq.best().get() == raw); // the very object, not a copy
+        CHECK(src == nullptr);    // NOLINT(bugprone-use-after-move)
+        CHECK(&pq.best() == raw); // the very object, not a copy
     }
 
     SECTION("addClone leaves the caller owning its object") {
@@ -968,11 +973,11 @@ TEST_CASE(
 
         REQUIRE(pq.size() == 1);
         REQUIRE(src != nullptr);
-        CHECK(pq.best().get() != src.get());
-        CHECK(pq.best()->value() == 2.5);
+        CHECK(&pq.best() != src.get());
+        CHECK(pq.best().value() == 2.5);
 
         src->setValue(42.0);
-        CHECK(pq.best()->value() == 2.5);
+        CHECK(pq.best().value() == 2.5);
     }
 }
 
@@ -1097,8 +1102,8 @@ TEST_CASE(
     pq.addClone(items, /*replace=*/false);
 
     REQUIRE(pq.size() == 2);
-    CHECK(pq.best()->value() == 2.0);
-    CHECK(pq.worst()->value() == 5.0);
+    CHECK(pq.best().value() == 2.0);
+    CHECK(pq.worst().value() == 5.0);
 }
 
 TEST_CASE(
@@ -1136,8 +1141,8 @@ TEST_CASE(
     CHECK(pq.size() == 2);
     CHECK_THROWS_AS(pq.add(std::move(rejected), /*replace=*/true), gem_exception);
     REQUIRE(pq.size() == 2);
-    CHECK(pq.best()->value() == 1.0);
-    CHECK(pq.worst()->value() == 2.0);
+    CHECK(pq.best().value() == 1.0);
+    CHECK(pq.worst().value() == 2.0);
 }
 
 // ---------------------------------------------------------------------------
@@ -1160,8 +1165,8 @@ TEMPLATE_TEST_CASE(
     pq.addClone(items, /*replace=*/false);
     CHECK(TestItem::n_clones == 10);
     REQUIRE(pq.size() == 10);
-    CHECK(pq.best()->value() == 1.0);
-    CHECK(pq.worst()->value() == 10.0);
+    CHECK(pq.best().value() == 1.0);
+    CHECK(pq.worst().value() == 10.0);
 
     // Merging into a full queue clones only what displaces an incumbent
     typename TestType::ContainerType worse;
@@ -1178,14 +1183,14 @@ TEMPLATE_TEST_CASE(
     TestItem::n_clones = 0;
     pq.addClone(better, /*replace=*/false);
     CHECK(TestItem::n_clones == 2);
-    CHECK(pq.best()->value() == 0.25);
-    CHECK(pq.worst()->value() == 8.0);
+    CHECK(pq.best().value() == 0.25);
+    CHECK(pq.worst().value() == 8.0);
 
     // A replacing insertion clones at most the capacity
     TestItem::n_clones = 0;
     pq.addClone(items, /*replace=*/true);
     CHECK(TestItem::n_clones == 10);
-    CHECK(pq.best()->value() == 1.0);
+    CHECK(pq.best().value() == 1.0);
 
     // A single item that does not beat the worst of a full queue is not cloned
     TestItem::n_clones = 0;
@@ -1193,7 +1198,7 @@ TEMPLATE_TEST_CASE(
     CHECK(TestItem::n_clones == 0);
     pq.addClone(item<TestType>(0.0));
     CHECK(TestItem::n_clones == 1);
-    CHECK(pq.best()->value() == 0.0);
+    CHECK(pq.best().value() == 0.0);
 }
 
 TEST_CASE(
@@ -1212,9 +1217,9 @@ TEST_CASE(
     pq.addClone(batch, /*replace=*/false);
     CHECK(TestItem::n_clones == 2); // one 0.0 and the 2.0; the same entries are not cloned
     REQUIRE(pq.size() == 3);
-    CHECK(pq.at(0)->value() == 0.0);
-    CHECK(pq.at(1)->value() == 1.0);
-    CHECK(pq.at(2)->value() == 2.0);
+    CHECK(pq.at(0).value() == 0.0);
+    CHECK(pq.at(1).value() == 1.0);
+    CHECK(pq.at(2).value() == 2.0);
 }
 
 TEST_CASE(
@@ -1251,9 +1256,9 @@ TEST_CASE(
     CHECK(batch[0] != nullptr);
     CHECK(batch[1] == nullptr);
     CHECK(batch[2] != nullptr);
-    CHECK(pq.at(0)->value() == 1.0);
-    CHECK(pq.at(1)->value() == 2.0);
-    CHECK(pq.at(2)->value() == 3.0);
+    CHECK(pq.at(0).value() == 1.0);
+    CHECK(pq.at(1).value() == 2.0);
+    CHECK(pq.at(2).value() == 3.0);
 }
 
 // ---------------------------------------------------------------------------
@@ -1384,7 +1389,7 @@ TEMPLATE_TEST_CASE(
     CHECK(valueOf(copied.best()) == 3.0);
     CHECK_NOTHROW(copied.compare(src, expectation::EQUALITY, 0.));
     if constexpr(not TestType::holds_values) {
-        CHECK(copied.best().get() != src.best().get()); // deep-copied, not co-owned
+        CHECK(&copied.best() != &src.best()); // deep-copied, not co-owned
     }
 
     TestType moved_from(src);
