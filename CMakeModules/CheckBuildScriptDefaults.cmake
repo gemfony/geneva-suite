@@ -73,7 +73,7 @@ _expect("without a .gcfg, the settings of genevaConfig.gcfg" "${_none}" "${_full
 
 FILE(WRITE "${WORK_DIR}/release.gcfg" "BUILDMODE=\"Release\"\n")
 _call(_release release.gcfg)
-STRING(REPLACE "-DGEM_BUILD_TYPE=Debug" "-DGEM_BUILD_TYPE=Release" _expected "${_none}")
+STRING(REPLACE "-DCMAKE_BUILD_TYPE=Debug" "-DCMAKE_BUILD_TYPE=Release" _expected "${_none}")
 _expect("a .gcfg with only BUILDMODE changes only the build type" "${_release}" "${_expected}")
 
 FILE(WRITE "${WORK_DIR}/split.gcfg"

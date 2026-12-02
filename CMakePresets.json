@@ -11,7 +11,7 @@
       "cacheVariables": {
         "CMAKE_INSTALL_PREFIX":            { "type": "PATH",     "value": "/opt/geneva" },
         "CMAKE_VERBOSE_MAKEFILE":          { "type": "BOOL",     "value": "0" },
-        "GEM_BUILD_TYPE":                  { "type": "STRING",   "value": "Debug" },
+        "CMAKE_BUILD_TYPE":                { "type": "STRING",   "value": "Debug" },
         "GEM_BUILD_TESTS":                 { "type": "BOOL",     "value": "1" },
         "GEM_BUILD_EXAMPLES":              { "type": "BOOL",     "value": "1" },
         "GEM_BUILD_BENCHMARKS":            { "type": "BOOL",     "value": "1" },

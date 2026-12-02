@@ -44,8 +44,8 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	# Set some default values for user-settings. Generally, these should be provided
 	# through a custom genevaConfig.gcfg, in conjunction with the build.sh script.
 
-	# The build type (GEM_BUILD_TYPE, else CMAKE_BUILD_TYPE, else Release) is decided by
-	# VALIDATE_BUILD_TYPE (IdentifySystemParameters.cmake)
+	# The build type (CMAKE_BUILD_TYPE, else Release) is decided by VALIDATE_BUILD_TYPE
+	# (IdentifySystemParameters.cmake)
 
 	IF( NOT DEFINED GEM_BUILD_TESTS )
 		SET( GEM_BUILD_TESTS TRUE )
@@ -317,23 +317,17 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	ELSE ()
 		MESSAGE ("\twithout testing code")
 	ENDIF ()
-	# Don't print the useless build type on multi-config generators
-	IF(NOT CMAKE_CONFIGURATION_TYPES)
-		MESSAGE ("\tin ${CMAKE_BUILD_TYPE} mode")
-	ENDIF ()
+	MESSAGE ("\tin ${CMAKE_BUILD_TYPE} mode")
 
 	MESSAGE ("\twith Boost include location:\t ${Boost_INCLUDE_DIRS}")
 	MESSAGE ("\twith Boost library location:\t ${Boost_LIBRARY_DIRS}")
 
 	MESSAGE ("\tusing compiler:\t\t\t ${CMAKE_CXX_COMPILER_ID} v${CMAKE_CXX_COMPILER_VERSION}")
-	# Don't try to access the build type on multi-config generators
-	IF(NOT CMAKE_CONFIGURATION_TYPES)
-		STRING (TOUPPER ${CMAKE_BUILD_TYPE} B_MODE)
-		SET (CMAKE_CXX_FLAGS_ALL "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${B_MODE}}")
-		STRING (STRIP "${CMAKE_CXX_FLAGS_ALL}" CMAKE_CXX_FLAGS_STRIPPED)
-		STRING (REGEX REPLACE "[ \t]+" "\n\t\t\t\t\t " CMAKE_CXX_FLAGS_SEP ${CMAKE_CXX_FLAGS_STRIPPED})
-		MESSAGE ("\twith C++ compiler flags:\t ${CMAKE_CXX_FLAGS_SEP}")
-	ENDIF ()
+	STRING (TOUPPER ${CMAKE_BUILD_TYPE} B_MODE)
+	SET (CMAKE_CXX_FLAGS_ALL "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${B_MODE}}")
+	STRING (STRIP "${CMAKE_CXX_FLAGS_ALL}" CMAKE_CXX_FLAGS_STRIPPED)
+	STRING (REGEX REPLACE "[ \t]+" "\n\t\t\t\t\t " CMAKE_CXX_FLAGS_SEP ${CMAKE_CXX_FLAGS_STRIPPED})
+	MESSAGE ("\twith C++ compiler flags:\t ${CMAKE_CXX_FLAGS_SEP}")
 
 	MESSAGE("\tUsing C++ standard ${CMAKE_CXX_STANDARD}")
 
@@ -443,11 +437,7 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	# module, which makes its _GLIBCXX_ASSERTIONS state -- and hence abi_flags -- match this Geneva regardless
 	# of the consumer's own build type. (A sanitizer / _GLIBCXX_DEBUG build would be carried the same way, since
 	# those flags are in the build-type flags too.)
-	SET(_gi_bt "${CMAKE_BUILD_TYPE}")
-	IF(NOT _gi_bt AND DEFINED GEM_BUILD_TYPE)
-		SET(_gi_bt "${GEM_BUILD_TYPE}")
-	ENDIF()
-	STRING(TOUPPER "${_gi_bt}" _gi_bt_u)
+	STRING(TOUPPER "${CMAKE_BUILD_TYPE}" _gi_bt_u)
 	SEPARATE_ARGUMENTS(GENEVA_INDIVIDUAL_ABI_OPTIONS UNIX_COMMAND
 		"${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gi_bt_u}}")
 

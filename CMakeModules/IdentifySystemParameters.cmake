@@ -57,70 +57,29 @@ SET(GNU_DEF_CXX1Z_STANDARD_FLAG "-std=c++1z")
 SET(NONE_DEF_STANDARD_FLAG "")
 
 ###############################################################################
-# Set the available build types for multi-config generators, and validate
-# and set the chosen build type in single-config generators. In this last
-# case the build type is set from the value of GEM_BUILD_TYPE if defined,
-# otherwise the value of CMAKE_BUILD_TYPE is used if defined, or the
-# value 'Release' is used as default otherwise.
+# The build type is CMAKE_BUILD_TYPE alone (build.sh passes BUILDMODE as it): one of
+# GEM_BUILD_TYPES, Release when none is given. The cache holds the type in effect, so that whatever
+# reads the cache (an IDE, cmake -L, a script) sees the type the tree is built with. The former
+# second name GEM_BUILD_TYPE is refused with its replacement.
 #
 MACRO (
 	VALIDATE_BUILD_TYPE
 )
-
-	#--------------------------------------------------------------------------
-	SET(GEM_CONFIGURATION_TYPES "Debug;Release;RelWithDebInfo;MinSizeRel")
-
-	# Set the available build types on multi-config generators
-	IF(CMAKE_CONFIGURATION_TYPES)
-		# Due to issue http://www.cmake.org/Bug/view.php?id=5811,
-		# the new variable is not used in the first run, only if it is
-		# already in the cache... so we force a rerun
-		IF (NOT "${CMAKE_CONFIGURATION_TYPES}" STREQUAL "${GEM_CONFIGURATION_TYPES}")
-			SET(CMAKE_CONFIGURATION_TYPES ${GEM_CONFIGURATION_TYPES})
-			SET(CMAKE_CONFIGURATION_TYPES ${CMAKE_CONFIGURATION_TYPES} CACHE
-			    STRING "The available build types" FORCE)
-
-			MESSAGE("\n\n")
-			MESSAGE("#############################################################\n")
-			MESSAGE("   The configuration type values changed, to generate")
-			MESSAGE("   the right IDE project files CMake must be run again!\n")
-			MESSAGE("   Please re-run the same command once more...\n")
-			MESSAGE("#############################################################\n\n")
-			MESSAGE(FATAL_ERROR "\nThis is NOT an error, but a request to re-run this command!\n")
-		ENDIF()
+	SET(GEM_BUILD_TYPES Debug Release RelWithDebInfo MinSizeRel)
+	IF(DEFINED GEM_BUILD_TYPE)
+		MESSAGE(FATAL_ERROR "GEM_BUILD_TYPE is gone: give the build type as CMAKE_BUILD_TYPE "
+			"(genevaConfig.gcfg: BUILDMODE). A build directory configured with it is configured "
+			"again (build.sh <gcfg> --clean), or the entry is removed with cmake -U GEM_BUILD_TYPE")
 	ENDIF()
-
-	# Update the documentation string of CMAKE_BUILD_TYPE for GUIs
-	SET(CMAKE_BUILD_TYPE "${CMAKE_BUILD_TYPE}" CACHE
-	    STRING "Choose the build type, options are: Debug Release RelWithDebInfo MinSizeRel" FORCE)
-
-	# The build type is not needed on multi-config generators
-	IF(NOT CMAKE_CONFIGURATION_TYPES)
-		IF(GEM_BUILD_TYPE)
-			IF(NOT ";${GEM_CONFIGURATION_TYPES};" MATCHES ";${GEM_BUILD_TYPE};")
-				MESSAGE (FATAL_ERROR "Unknown build type GEM_BUILD_TYPE=${GEM_BUILD_TYPE}!")
-			ENDIF()
-			SET(MSG "Setting the build type to ${GEM_BUILD_TYPE}")
-			SET(CMAKE_BUILD_TYPE ${GEM_BUILD_TYPE})
-		ELSEIF(CMAKE_BUILD_TYPE) # GEM_BUILD_TYPE is unset, but CMAKE_BUILD_TYPE is set and not empty
-			IF(NOT ";${GEM_CONFIGURATION_TYPES};" MATCHES ";${CMAKE_BUILD_TYPE};")
-				MESSAGE (FATAL_ERROR "Unknown build type CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}!")
-			ENDIF()
-			SET(MSG "Using build type CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}")
-			SET(GEM_BUILD_TYPE "${CMAKE_BUILD_TYPE}")
-		ELSE() # Both variables are unset
-			SET(MSG "Setting the build type to default value Release")
-			SET(CMAKE_BUILD_TYPE "Release")
-			SET(GEM_BUILD_TYPE "Release")
-		ENDIF()
-		# The cache holds the build type in effect, so that whatever reads the cache (an IDE, cmake -L,
-		# a script) sees the type the tree is built with, not the empty value of a first configure
-		SET(CMAKE_BUILD_TYPE "${CMAKE_BUILD_TYPE}" CACHE
-		    STRING "Choose the build type, options are: Debug Release RelWithDebInfo MinSizeRel" FORCE)
-		MESSAGE ("\n${MSG}\n")
-	ENDIF ()
-	#--------------------------------------------------------------------------
-
+	IF(NOT CMAKE_BUILD_TYPE)
+		SET(CMAKE_BUILD_TYPE Release)
+	ENDIF()
+	IF(NOT CMAKE_BUILD_TYPE IN_LIST GEM_BUILD_TYPES)
+		MESSAGE(FATAL_ERROR "Unknown build type CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} (one of ${GEM_BUILD_TYPES})")
+	ENDIF()
+	SET(CMAKE_BUILD_TYPE "${CMAKE_BUILD_TYPE}" CACHE STRING "The build type" FORCE)
+	SET_PROPERTY(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS ${GEM_BUILD_TYPES})
+	MESSAGE(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 ENDMACRO()
 
 ################################################################################

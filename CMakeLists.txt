@@ -907,11 +907,13 @@ IF (GEM_BUILD_TESTS)
 	#   MpiWithoutLauncher  the MPI consumer with tests, but no MPI launcher
 	#   OtherSystem         a system other than Linux (or, with a warning, macOS)
 	#   MqttNotOnOrOff      GEM_BUILD_WITH_MQTT_CONSUMER other than on or off
+	#   GemBuildType        the former second name of the build type
 	SET(_refuse_MpiWithoutLauncher
 		"-DGEM_BUILD_WITH_MPI_CONSUMER=ON|-DGEM_BUILD_TESTS=ON|-DMPIEXEC_EXECUTABLE=" "openmpi-bin")
 	SET(_refuse_OtherSystem "-DCMAKE_SYSTEM_NAME=FreeBSD" "not on FreeBSD")
 	SET(_refuse_MqttNotOnOrOff "-DGEM_BUILD_WITH_MQTT_CONSUMER=auto" "is on or off, not 'auto'")
-	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff)
+	SET(_refuse_GemBuildType "-DGEM_BUILD_TYPE=Debug" "GEM_BUILD_TYPE is gone: give the build type as CMAKE_BUILD_TYPE")
+	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff GemBuildType)
 		LIST(GET _refuse_${_case} 0 _args)
 		LIST(GET _refuse_${_case} 1 _expect)
 		ADD_TEST(

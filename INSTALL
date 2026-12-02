@@ -241,7 +241,7 @@ Everything the script does reduces to a cmake invocation, which can be issued by
 hand. From the build directory, point cmake at the source tree:
 
 cd $HOME/build
-cmake $GENEVAHOME -DGEM_BUILD_TYPE="Release"
+cmake $GENEVAHOME -DCMAKE_BUILD_TYPE="Release"
 make -j$(nproc)
 sudo make install
 
@@ -250,7 +250,7 @@ To choose a custom installation directory (the default is /opt/geneva):
 cmake $GENEVAHOME -DCMAKE_INSTALL_PREFIX="/where/the/library/goes"
 
 The configuration variables map onto the .gcfg settings: INSTALLDIR becomes
-CMAKE_INSTALL_PREFIX, BUILDMODE becomes GEM_BUILD_TYPE (Release, Debug,
+CMAKE_INSTALL_PREFIX, BUILDMODE becomes CMAKE_BUILD_TYPE (Release, Debug,
 RelWithDebInfo or MinSizeRel), SANITIZER becomes GEM_SANITIZER, BUILDTESTCODE
 becomes GEM_BUILD_TESTS, and so on; the compiler is selected with CMAKE_C_COMPILER /
 CMAKE_CXX_COMPILER. The simplest way to see the full command for a given

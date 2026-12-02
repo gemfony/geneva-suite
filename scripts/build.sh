@@ -422,7 +422,7 @@ _print_preset() {
 	_PRESET_VARS=""
 	_preset_add "CMAKE_INSTALL_PREFIX"         "PATH"   "${INSTALLDIR}"
 	_preset_add "CMAKE_VERBOSE_MAKEFILE"       "BOOL"   "${VERBOSEMAKEFILE}"
-	_preset_add "GEM_BUILD_TYPE"               "STRING" "${BUILDMODE}"
+	_preset_add "CMAKE_BUILD_TYPE"             "STRING" "${BUILDMODE}"
 	_preset_add "GEM_BUILD_TESTS"              "BOOL"   "${BUILDTESTCODE}"
 	_preset_add "GEM_BUILD_EXAMPLES"           "BOOL"   "${BUILDEXAMPLES}"
 	_preset_add "GEM_BUILD_BENCHMARKS"         "BOOL"   "${BUILDBENCHMARKS}"
@@ -509,7 +509,7 @@ cmake_args=()
 [ -n "${BOOSTROOT}" ] && cmake_args+=("-DBOOST_ROOT=${BOOSTROOT}")
 [ -n "${BOOSTLIBS}" ] && cmake_args+=("-DBOOST_LIBRARYDIR=${BOOSTLIBS}" "-DBOOST_INCLUDEDIR=${BOOSTINCL}")
 cmake_args+=(
-	"-DGEM_BUILD_TYPE=${BUILDMODE}"
+	"-DCMAKE_BUILD_TYPE=${BUILDMODE}"
 	"-DGEM_BUILD_TESTS=${BUILDTESTCODE}"
 	"-DGEM_BUILD_EXAMPLES=${BUILDEXAMPLES}"
 	"-DGEM_BUILD_BENCHMARKS=${BUILDBENCHMARKS}"

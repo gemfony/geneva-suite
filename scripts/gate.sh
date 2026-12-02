@@ -68,10 +68,10 @@ HOME_DIR=$(cache CMAKE_HOME_DIRECTORY)
 step source $? "configured from $HOME_DIR, the tree of this script is $SRC"
 CUDA=$(cache CMAKE_CUDA_COMPILER)
 case "$CUDA" in ""|*NOTFOUND) CUDA="not found, no CUDA code is built" ;; *) CUDA="found ($CUDA)" ;; esac
-TYPE=$(cache GEM_BUILD_TYPE)
+TYPE=$(cache CMAKE_BUILD_TYPE)
 SAN=$(cache GEM_SANITIZER)
 CXX=$(cache CMAKE_CXX_COMPILER)
-echo "config: ${CXX:-no C++ compiler}, build type ${TYPE:-$(cache CMAKE_BUILD_TYPE)}, sanitizer ${SAN:-none}, CUDA $CUDA"
+echo "config: ${CXX:-no C++ compiler}, build type ${TYPE}, sanitizer ${SAN:-none}, CUDA $CUDA"
 
 if [ "${GEM_GATE_TESTS_ONLY:-0}" = 1 ]; then
 	echo "build: skipped -- GEM_GATE_TESTS_ONLY=1, a gate of this tree has just built it"

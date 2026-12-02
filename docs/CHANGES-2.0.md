@@ -66,7 +66,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **`scripts/build.sh` reads `scripts/genevaConfig.gcfg` first, then your `.gcfg`**, which overrides
   what it sets: a run without a `.gcfg` builds what `genevaConfig.gcfg` says (its built-in settings,
   which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs.
-- **The build type `Sanitize` is gone** (`BUILDMODE`, `GEM_BUILD_TYPE`): it was a second way to a
+- **The build type is `CMAKE_BUILD_TYPE` alone** (`build.sh` passes `BUILDMODE` as it). The second
+  name `GEM_BUILD_TYPE` (1.11: `GENEVA_BUILD_TYPE`) is refused with a message naming the
+  replacement; a build directory configured with it is configured again
+  (`build.sh <gcfg> --clean`). The build type `Sanitize` is gone: it was a second way to a
   ThreadSanitizer build, which `SANITIZER="thread"` (`GEM_SANITIZER=thread`) with `BUILDMODE="Debug"`
   makes, the way the gate and verification scripts know.
 - **Four build targets and one option are gone**, each a second way to what remains: `clean-cmake`
@@ -929,8 +932,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The libraries below geneva and the collection's build say `gem`, not `geneva`.** Their names
   are collection-neutral: inside a name `geneva` became `gem`, `Geneva` became `Gem`, `GENEVA`
   became `GEM`; nothing else changed. What a user changes:
-  - the CMake options and compile switches passed with `-D`: `GEM_BUILD_TYPE`,
-    `GEM_BUILD_TESTS`, `GEM_BUILD_EXAMPLES`, `GEM_BUILD_BENCHMARKS`,
+  - the CMake options and compile switches passed with `-D`: `GEM_BUILD_TESTS`, `GEM_BUILD_EXAMPLES`, `GEM_BUILD_BENCHMARKS`,
     `GEM_BUILD_WITH_MPI_CONSUMER`, `GEM_BUILD_WITH_GPU_CONSUMER`, `GEM_USE_CUDA_RNG`,
     `GEM_SKIP_CUDA`, `GEM_FORCE_CUDA`, `GEM_MIN_CUDA_VERSION`, `GEM_SANITIZER`,
     `GEM_BUILD_WITH_COVERAGE` (each was `GENEVA_...`). The keys of `genevaConfig.gcfg` are
