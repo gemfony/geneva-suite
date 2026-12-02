@@ -789,6 +789,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   and no `FindGeneva.cmake`: `find_package(Geneva MODULE)` and the quickstart's fallback to it are
   gone, as every 2.0 installation carries the config package (`find_package(Geneva CONFIG)`;
   `GENEVA_ROOT` names the prefix as for any package).
+- **Binary packages:** `cpack -G DEB` and `cpack -G RPM` in a build directory make a package of the
+  installation that depends on the distribution's Boost (and, with the MPI consumer, Open MPI)
+  development packages; the package name is `geneva-opt`, a pre-release tag follows a tilde in its
+  version (`1.99.0~beta1`). The generator is no longer chosen from `lsb_release` (INSTALL,
+  "c) Binary packages").
 - **The Geneva library ships no concrete optimization individual.** The reusable sample
   problems live in `Gem::Geneva::Individuals` and are packaged next to the library (object
   libraries and loadable modules), not compiled into `gemfony-geneva`; there is no separate

@@ -276,6 +276,26 @@ distribution's Boost is installed as well.
 Adding -DCMAKE_VERBOSE_MAKEFILE="1" shows the compiler command lines.
 
 
+c) Binary packages
+------------------
+
+After a build, cpack makes a .deb or .rpm package of what "make install"
+installs, below the installation prefix (/opt/geneva by default). From the
+build directory:
+
+cpack -G DEB      # needs dpkg-dev
+cpack -G RPM      # needs rpm-build
+
+Build such a package against the distribution's Boost (BOOSTROOT="") and
+without the test code (BUILDTESTCODE="0", which would install the tests too).
+The package depends on the distribution's Boost development packages, version
+1.90 or newer, and, with the MPI consumer, on its Open MPI development
+package; dpkg-shlibdeps and rpmbuild add the run-time libraries. Installed with
+"apt install ./<package>.deb" or "dnf install ./<package>.rpm", Geneva is found
+by find_package(Geneva) without further settings (tried on Ubuntu 26.10 and
+Fedora 45).
+
+
 Running the test suite
 ======================
 

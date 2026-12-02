@@ -984,6 +984,19 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(ContainerContextComplete PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(ContainerContextComplete S)
 
+	# The binary packages (cpack -G DEB / RPM) depend on the distribution's Boost and, with the MPI
+	# consumer, Open MPI development packages, and carry a version dpkg and rpm accept.
+	STRING(REPLACE ";" "," _gem_boost_components "${GEM_BOOST_LIBS}")
+	ADD_TEST(
+		NAME PackageSettings
+		COMMAND ${CMAKE_COMMAND} -DCONFIG=${PROJECT_BINARY_DIR}/CPackConfig.cmake
+			-DMIN_BOOST=${GEM_MIN_BOOST_VERSION} -DCOMPONENTS=${_gem_boost_components}
+			-DMPI=${GEM_INSTALLED_WITH_MPI}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckPackageSettings.cmake
+	)
+	SET_TESTS_PROPERTIES(PackageSettings PROPERTIES LABELS "install")
+	GEM_TEST_SIZE(PackageSettings S)
+
 	# The host-list helpers end with a status other than 0 when they stop at an error.
 	ADD_TEST(
 		NAME HostListScriptsReportErrors
@@ -1296,24 +1309,26 @@ IF (DOXYGEN_FOUND)
 ENDIF ()
 
 ################################################################################
-# Code for package generation with CPack. This is experimental and the packages
-# don't satisfy the Linux FHS yet. Use with care.
-#
-# RPM or DEB packages can be created using umask 022 && fakeroot make package.
+# Binary packages: after a build, "cpack -G DEB" (needs dpkg-dev) or "cpack -G RPM" (needs rpm-build)
+# in the build directory packs what "make install" installs, below CMAKE_INSTALL_PREFIX. The package
+# depends on the distribution's Boost development packages, which find_package(Geneva) needs, and,
+# with the MPI consumer, on its Open MPI development package; dpkg-shlibdeps and rpmbuild add the
+# run-time libraries that the packed libraries and programs link. The test PackageSettings checks
+# the generated CPackConfig.cmake.
 
 SET(CPACK_PACKAGE_NAME "geneva-opt")
 SET(CPACK_PACKAGE_DESCRIPTION_SUMMARY "The Geneva optimization library")
 
-# The package description. Indentation is important!
-SET(CPACK_AUX_PACKAGE_DESCRIPTION
- "This is the Geneva optimization library. As the name suggests --it stands for
- 'Grid-enabled evolutionary algorithms'--, Geneva aims to provide the necessary
- tools to perform parametric optimization in parallel on devices ranging from
- multi-processor machines over clusters all the way to Grids and Cloud installations.
- Geneva does not want to be the fastest library of evolutionary algorithms on
- single-processor machines, but is instead targeted at large scale problems,
- where the evaluation of a single candidate solution will typically take longer
- than a few seconds."
+# The long description; each generator puts the summary above it and formats it itself.
+SET(CPACK_PACKAGE_DESCRIPTION
+"This is the Geneva optimization library. As the name suggests --it stands for
+'Grid-enabled evolutionary algorithms'--, Geneva aims to provide the necessary
+tools to perform parametric optimization in parallel on devices ranging from
+multi-processor machines over clusters all the way to Grids and Cloud installations.
+Geneva does not want to be the fastest library of evolutionary algorithms on
+single-processor machines, but is instead targeted at large scale problems,
+where the evaluation of a single candidate solution will typically take longer
+than a few seconds."
 )
 
 SET(CPACK_PACKAGE_VENDOR "Gemfony scientific")
@@ -1321,40 +1336,43 @@ SET(CPACK_PACKAGE_CONTACT "Gemfony scientific <contact (AT) gemfony (DOT) eu>")
 SET(CPACK_PACKAGE_VERSION_MAJOR ${VERSION_MAJOR})
 SET(CPACK_PACKAGE_VERSION_MINOR ${VERSION_MINOR})
 SET(CPACK_PACKAGE_VERSION_PATCH ${VERSION_PATCH})
-SET(CPACK_PACKAGE_VERSION ${GEM_VERSION_FULL}) # carries the pre-release tag, if any
-SET(CPACK_PACKAGING_INSTALL_PREFIX "/opt/geneva")
-
-# DEB specific variables. Indentation is important in the description!
-SET(
-	CPACK_DEBIAN_PACKAGE_DESCRIPTION
-	"${CPACK_PACKAGE_DESCRIPTION_SUMMARY}\n ${CPACK_AUX_PACKAGE_DESCRIPTION}"
-)
-SET(CPACK_DEBIAN_PACKAGE_SECTION "Science")
-SET(CPACK_DEBIAN_PACKAGE_PRIORITY "Extra")
-SET(
-	CPACK_DEBIAN_PACKAGE_DEPENDS
-	"libboost-dev (>= ${GEM_MIN_BOOST_VERSION}.0),
-	libboost-json-dev (>= ${GEM_MIN_BOOST_VERSION}.0),
-	libboost-program-options-dev (>= ${GEM_MIN_BOOST_VERSION}.0),
-	libcatch2-dev (>= 3.0)"
-)
-
-# RPM specific variables
-SET(CPACK_RPM_PACKAGE_DESCRIPTION ${CPACK_AUX_PACKAGE_DESCRIPTION})
-SET(CPACK_RPM_PACKAGE_LICENSE "Apache License 2.0")
-SET(CPACK_RPM_PACKAGE_GROUP "Sciences/Libraries")
-SET(CPACK_RPM_PACKAGE_REQUIRES "boost-devel >= ${GEM_MIN_BOOST_VERSION}")
-
-# Detect the distribution to autos-elect the package generator...
-EXECUTE_PROCESS(COMMAND lsb_release -is
-	OUTPUT_VARIABLE CPACK_AUX_DISTRO
-)
-IF(CPACK_AUX_DISTRO MATCHES "^Debian" OR CPACK_AUX_DISTRO MATCHES "^Ubuntu")
-	SET(CPACK_GENERATOR "DEB")
-ELSE(CPACK_AUX_DISTRO MATCHES "^RedHat" OR CPACK_AUX_DISTRO MATCHES "^CentOS" OR
-     CPACK_AUX_DISTRO MATCHES "^Scientific" OR CPACK_AUX_DISTRO MATCHES "^SUSE" )
-	SET(CPACK_GENERATOR "RPM")
+# A pre-release tag follows a tilde, which dpkg and rpm both sort before the release itself; rpm
+# accepts no dash in a version.
+IF(VERSION_SUFFIX STREQUAL "")
+	SET(CPACK_PACKAGE_VERSION ${GEM_VERSION})
+ELSE()
+	SET(CPACK_PACKAGE_VERSION "${GEM_VERSION}~${VERSION_SUFFIX}")
 ENDIF()
+SET(CPACK_PACKAGING_INSTALL_PREFIX "${CMAKE_INSTALL_PREFIX}")
+
+# DEB specific variables. The Boost packages follow GEM_BOOST_LIBS (libboost-<component>-dev, "_"
+# written as "-"), beside libboost-dev for the headers.
+SET(CPACK_DEBIAN_PACKAGE_SECTION "science")
+SET(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+SET(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+SET(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+SET(_gem_deb_depends "libboost-dev (>= ${GEM_MIN_BOOST_VERSION})")
+SET(_gem_rpm_requires "boost-devel >= ${GEM_MIN_BOOST_VERSION}")
+FOREACH(_gem_component IN LISTS GEM_BOOST_LIBS)
+	STRING(REPLACE "_" "-" _gem_component "${_gem_component}")
+	STRING(APPEND _gem_deb_depends ", libboost-${_gem_component}-dev (>= ${GEM_MIN_BOOST_VERSION})")
+ENDFOREACH()
+IF(GEM_INSTALLED_WITH_MPI)
+	STRING(APPEND _gem_deb_depends ", libopenmpi-dev")
+	STRING(APPEND _gem_rpm_requires ", openmpi-devel")
+ENDIF()
+SET(CPACK_DEBIAN_PACKAGE_DEPENDS "${_gem_deb_depends}")
+
+# RPM specific variables. boost-devel carries every Boost component's development files.
+SET(CPACK_RPM_PACKAGE_DESCRIPTION "${CPACK_PACKAGE_DESCRIPTION}")
+SET(CPACK_RPM_PACKAGE_LICENSE "Apache-2.0")
+SET(CPACK_RPM_PACKAGE_GROUP "Sciences/Libraries")
+SET(CPACK_RPM_PACKAGE_REQUIRES "${_gem_rpm_requires}")
+SET(CPACK_RPM_FILE_NAME RPM-DEFAULT)
+# The installed run paths end with the absolute library directory (CommonGemBuild.cmake), which
+# rpmbuild's check-rpaths rejects outside the system's library directories unless QA_RPATHS
+# allows it (0x0002).
+SET(CPACK_RPM_SPEC_MORE_DEFINE "%global __brp_check_rpaths QA_RPATHS=0x0002 %{?__brp_check_rpaths}")
 
 INCLUDE(CPack)
 
