@@ -180,9 +180,10 @@ void GMPIPollCore::setKeepAlive(std::chrono::milliseconds interval) {
 
 /******************************************************************************/
 /**
- * Starts the send of one message and hands it to the poll, which frees it once it has completed.
- * The message is moved to the heap, where its bytes stay until then (a short string keeps its
- * bytes inside the object, which must not move while the send is under way). If no kick is on its
+ * Starts the send of one message and hands it to the poll, which keeps a share of it until the
+ * send has completed (or has been given up): the bytes of a shared, immutable message stay where
+ * they are while MPI reads them, without a copy, however soon the caller lets go of its own share.
+ * If no kick is on its
  * way to the strand, one is posted: it resets the pause and ends a pause that is under way, so
  * that the answer to this send is looked for at once. One kick serves every send started before it
  * runs.
@@ -193,10 +194,11 @@ void GMPIPollCore::setKeepAlive(std::chrono::milliseconds interval) {
  *
  * @param rank The receiving rank
  * @param tag The kind of message
- * @param message The bytes; at most INT_MAX of them (the caller has checked)
- * @throws gem_exception for a rank outside the communicator
+ * @param message The bytes, shared and immutable; at most INT_MAX of them (the caller has checked)
+ * @throws gem_exception for a rank outside the communicator or no message
  */
-void GMPIPollCore::startSend(int rank, int tag, std::string message) {
+void GMPIPollCore::startSend(int rank, int tag, std::shared_ptr<const std::string> message) {
+    Gem::Common::checkThat(message != nullptr, "A send to rank ", rank, " has no message");
     if(not this->validRank_(rank)) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer() << "Rank " << rank << " is not one of the " << size_
@@ -220,10 +222,9 @@ void GMPIPollCore::startSend(int rank, int tag, std::string message) {
         return;
     }
 
-    auto bytes = std::make_unique<std::string>(std::move(message));
-    const GMPIRequest request = calls_->startSend(rank, tag, *bytes);
+    const GMPIRequest request = calls_->startSend(rank, tag, *message);
     // An unbounded queue: the push does not fail.
-    std::ignore = started_.push(GStartedSend{.request = request, .bytes = std::move(bytes)});
+    std::ignore = started_.push(GStartedSend{.request = request, .bytes = std::move(message)});
 
     if(not kick_pending_.exchange(true)) {
         boost::asio::post(strand_, [self = this->shared_from_this()] { self->kick_(); });
@@ -538,7 +539,7 @@ void GMPIPollCore::reap_() {
     if(requests_.empty() || calls_->testSome(requests_) == 0) {
         return;
     }
-    // A completed send is NONE now. Moving a unique_ptr does not move the bytes it points to.
+    // A completed send is NONE now. Moving a shared_ptr does not move the bytes it points to.
     std::size_t kept = 0;
     for(std::size_t i = 0; i < requests_.size(); ++i) {
         if(requests_[i] == GMPIRequest::NONE) {
@@ -655,7 +656,7 @@ void GMPIPollCore::tick_() {
                 });
                 continue;
             }
-            this->startSend(rank, TAG_PEER_PING, std::string{});
+            this->startSend(rank, TAG_PEER_PING, std::make_shared<const std::string>());
             ++n_pings_;
         }
         this->armTick_();

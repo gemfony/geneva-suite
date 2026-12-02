@@ -56,12 +56,14 @@
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/transport/GIoContext.hpp"
 #include "courtier/transport/GMPIPollCore.hpp"
+#include "courtier/transport/GPeerI.hpp" // makeMessage()
 
 using Gem::Common::Concurrency::GThreadGroup;
 using Gem::Courtier::Consumers::GIoContext;
 using Gem::Courtier::Consumers::GMPIPollCore;
 using Gem::Courtier::Consumers::GMPIPollReceiverI;
 using Gem::Courtier::Consumers::GMPIPollTiming;
+using Gem::Courtier::Consumers::makeMessage;
 using Gem::Courtier::Tests::eventually;
 using Gem::Courtier::Tests::ExecutorHold;
 using Gem::Courtier::Tests::GMPIFakeWorld;
@@ -282,7 +284,7 @@ TEST_CASE("Receivers are added before the start and one per rank of the communic
     CHECK_THROWS(core->addReceiver(1, std::make_shared<Receiver>(threads.executor())));
     core->start();
     CHECK_THROWS(core->addReceiver(2, std::make_shared<Receiver>(threads.executor())));
-    CHECK_THROWS(core->startSend(3, Gem::Courtier::TAG_PEER_MESSAGE, "x"));
+    CHECK_THROWS(core->startSend(3, Gem::Courtier::TAG_PEER_MESSAGE, makeMessage("x")));
 
     std::ignore = finish(core, {&threads});
     CHECK(world->violations().empty());
@@ -344,7 +346,7 @@ TEST_CASE("A send during the longest pause is followed by a look within a bound"
     REQUIRE(probes_before == 1);
 
     const auto sent_at = clock_type::now();
-    core->startSend(0, 50, "a request");
+    core->startSend(0, 50, makeMessage("a request"));
     const bool looked = eventually([&] { return world->counts(1).probes > probes_before; }, 5s);
     const auto took = clock_type::now() - sent_at;
     INFO(
@@ -394,7 +396,7 @@ TEST_CASE(
     );
     core->addReceiver(0, std::make_shared<Receiver>(io.get_executor()));
     core->start();
-    core->startSend(0, 50, std::string(1000, 'x'));
+    core->startSend(0, 50, makeMessage(std::string(1000, 'x')));
     core->receiverEnded(0);
 
     // As on a client: run() returns when the chain has ended.
@@ -442,7 +444,7 @@ TEST_CASE("Two ends that answer each other drain and their runs return without t
             master_io.get_executor(),
             [master_weak](int, const std::string &) {
                 if(auto core = master_weak.lock()) {
-                    core->startSend(1, 50, "an answer");
+                    core->startSend(1, 50, makeMessage("an answer"));
                     core->receiverEnded(1);
                 }
             }
@@ -461,7 +463,7 @@ TEST_CASE("Two ends that answer each other drain and their runs return without t
     );
     master->start();
     client->start();
-    client->startSend(0, 50, "a request");
+    client->startSend(0, 50, makeMessage("a request"));
 
     std::atomic<int> returned{0};
     GThreadGroup threads;
@@ -561,7 +563,7 @@ TEST_CASE("Only one chain receives also on an executor with several threads and 
                 receiver_threads.executor(),
                 [weak, rank](int, const std::string &) {
                     if(auto c = weak.lock()) {
-                        c->startSend(rank, 50, "an answer");
+                        c->startSend(rank, 50, makeMessage("an answer"));
                     }
                 }
             )
@@ -599,8 +601,8 @@ TEST_CASE("shutdown() gives up what has not completed and lets go of every recei
     core->addReceiver(1, one);
     core->addReceiver(2, two);
     core->start();
-    core->startSend(1, 50, "never read"); // rank 1 has nobody that receives
-    core->startSend(2, 50, "swallowed");
+    core->startSend(1, 50, makeMessage("never read")); // rank 1 has nobody that receives
+    core->startSend(2, 50, makeMessage("swallowed"));
     REQUIRE(eventually([&] { return world->counts(0).probes >= 2; }, 5s));
 
     threads.join();
@@ -613,11 +615,70 @@ TEST_CASE("shutdown() gives up what has not completed and lets go of every recei
 
     CHECK(core->shutdown() == 0);
     CHECK(one->discards() == 1);
-    core->startSend(1, 50, "too late");
+    core->startSend(1, 50, makeMessage("too late"));
     CHECK(world->counts(0).sends == 2);
 
     threads.shutdown();
     core.reset();
+    CHECK(world->violations().empty());
+}
+
+/******************************************************************************/
+TEST_CASE("Messages sent back to back are kept and not copied until their sends are over") {
+    // The poll sends the bytes of the shared message it is given, without a copy, and keeps a share
+    // of it until the send is over: a sender may let go of its own share right after startSend().
+    // The stand-in for MPI reads the bytes only when the other rank receives them, so a message that
+    // went too early would arrive changed (or be read after it was freed: ASan, TSan).
+    auto world = std::make_shared<GMPIFakeWorld>(2);
+    Threads threads(2);
+    auto sender = std::make_shared<GMPIPollCore>(world->calls(1), threads.executor());
+    auto receiver_core = std::make_shared<GMPIPollCore>(world->calls(0), threads.executor());
+    auto receiver = std::make_shared<Receiver>(threads.executor());
+    sender->addReceiver(0, std::make_shared<Receiver>(threads.executor()));
+    receiver_core->addReceiver(1, receiver);
+    sender->start();
+
+    // Empty ones, short ones (whose bytes a std::string keeps inside itself) and long ones
+    std::vector<std::string> texts;
+    for(std::size_t i = 0; i < 12; ++i) {
+        texts.push_back(
+            i % 3 == 0 ? std::string{}
+                       : std::string(
+                             i % 3 == 1 ? 5 : 100000 + i,
+                             static_cast<char>('a' + static_cast<int>(i))
+                         )
+        );
+    }
+    std::vector<std::weak_ptr<const std::string>> sent;
+    for(const auto &text : texts) {
+        auto message = makeMessage(text);
+        sent.push_back(message);
+        sender->startSend(0, 50, message);
+        message.reset(); // the sender lets go at once
+    }
+    // Nothing has been received yet: the poll holds every message itself (it made no copy)
+    CHECK(std::ranges::none_of(sent, [](const auto &weak) { return weak.expired(); }));
+
+    receiver_core->start();
+    REQUIRE(eventually([&] { return receiver->count() == texts.size(); }, 10s));
+    const auto arrived = receiver->messages();
+    for(std::size_t i = 0; i < texts.size(); ++i) {
+        CHECK(arrived[i].first == 50);
+        CHECK(arrived[i].second == texts[i]);
+    }
+    // Once the sends are over, the poll lets go of the messages
+    CHECK(eventually(
+        [&] { return std::ranges::all_of(sent, [](const auto &weak) { return weak.expired(); }); },
+        10s
+    ));
+
+    threads.join();
+    CHECK(sender->shutdown() == 0);
+    CHECK(receiver_core->shutdown() == 0);
+    threads.shutdown();
+    sender.reset();
+    receiver_core.reset();
+    CHECK(world->sendsUnderWay() == 0);
     CHECK(world->violations().empty());
 }
 
@@ -661,7 +722,7 @@ TEST_CASE("A call of the poll that throws ends the chain and tells every receive
 
     world->inject(1, 0, 50, "before");
     REQUIRE(eventually([&] { return one->count() == 1; }, 5s));
-    core->startSend(2, 50, "swallowed"); // never completes: shutdown() gives it up
+    core->startSend(2, 50, makeMessage("swallowed")); // never completes: shutdown() gives it up
     REQUIRE(eventually([&] { return world->counts(0).probes >= 3; }, 5s));
     CHECK(one->failures().empty());
     CHECK(two->failures().empty());
@@ -712,7 +773,7 @@ TEST_CASE("A send from another thread during shutdown() is taken over or dropped
         std::atomic<bool> stop{false};
         std::thread sender([&] {
             while(not stop.load()) {
-                core->startSend(1, 50, "to nobody");
+                core->startSend(1, 50, makeMessage("to nobody"));
             }
         });
         std::this_thread::sleep_for(std::chrono::milliseconds(1 + round % 3));
@@ -738,7 +799,7 @@ TEST_CASE("A poll whose owner did not call shutdown() gives up its sends when it
     auto one = std::make_shared<Receiver>(threads.executor());
     core->addReceiver(1, one);
     core->start();
-    core->startSend(1, 50, "swallowed");
+    core->startSend(1, 50, makeMessage("swallowed"));
     REQUIRE(eventually([&] { return world->counts(0).probes >= 2; }, 5s));
 
     threads.join();
@@ -760,7 +821,7 @@ TEST_CASE("The sends under way are looked at once per link and not once per mess
     auto receiver = std::make_shared<Receiver>(threads.executor());
     core->addReceiver(0, receiver);
     core->addReceiver(2, std::make_shared<Receiver>(threads.executor()));
-    core->startSend(2, 50, "never received");
+    core->startSend(2, 50, makeMessage("never received"));
     for(int i = 0; i < N_MESSAGES; ++i) {
         world->inject(0, 1, 50, std::to_string(i));
     }

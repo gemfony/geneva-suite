@@ -101,7 +101,7 @@ public:
     std::size_t testSome(std::span<Gem::Courtier::Consumers::GMPIRequest> requests) override;
     void giveUp(
         Gem::Courtier::Consumers::GMPIRequest request,
-        std::unique_ptr<std::string> bytes
+        std::shared_ptr<const std::string> bytes
     ) override;
     void noteLostRank(int rank) override;
 
@@ -446,7 +446,7 @@ GMPIFakeCalls::testSome(std::span<Gem::Courtier::Consumers::GMPIRequest> request
 
 inline void GMPIFakeCalls::giveUp(
     Gem::Courtier::Consumers::GMPIRequest handle,
-    std::unique_ptr<std::string> bytes
+    std::shared_ptr<const std::string> bytes
 ) {
     const GMPIFakeWorld::GCallGuard guard(*world_, rank_);
     const std::scoped_lock lock(world_->mutex_);
