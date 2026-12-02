@@ -51,7 +51,9 @@ benchmark_function_plots
                       the others over two parameters, as a colour map and a
                       surface side by side:
                         benchmark-{rosenbrock,ackley,rastrigin,schwefel,
-                        negative-parabola,ackley-canonical,griewank}.C
+                        negative-parabola,ackley-canonical,griewank,levy,
+                        styblinski-tang,ellipsoid,michalewicz,zakharov}.C
+                      (Styblinski-Tang with its global minimum marked)
                       and the parabola once more that way, for the chapter
                       that defines a problem:
                         benchmark-parabola-2d.C
