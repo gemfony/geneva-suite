@@ -27,11 +27,6 @@
 #
 ################################################################################
 
-IF(GEM_USE_CUDA_RNG_ENABLED)
-	ENABLE_LANGUAGE(CUDA)
-	# The CUDA device dialect is set centrally in CommonGemBuild.cmake (CMAKE_CUDA_STANDARD).
-ENDIF()
-
 # The IDE's header target (a workaround for a CLion problem, CPP270 in the JetBrains issue tracker):
 # every header below this directory, found again whenever one is added or removed.
 FILE(GLOB_RECURSE HAPINCLUDES CONFIGURE_DEPENDS "*.hpp" "*.cuh")

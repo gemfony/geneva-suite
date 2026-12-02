@@ -1322,7 +1322,6 @@ ENDIF ()
 #
 # RPM or DEB packages can be created using umask 022 && fakeroot make package.
 
-INCLUDE(InstallRequiredSystemLibraries)
 SET(CPACK_PACKAGE_NAME "geneva-opt")
 SET(CPACK_PACKAGE_DESCRIPTION_SUMMARY "The Geneva optimization library")
 
