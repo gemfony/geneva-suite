@@ -111,8 +111,8 @@ if(NOT HAP_RANDOM_SOURCE MATCHES "^(queue|local|staged|quarantine)$")
 endif()
 # The compile definition that makes <hap/GRandomT.hpp> pick the source; none for queue, the header's
 # default. Every consumer of hap must see the same one (else GRandom differs between the library
-# and the program): hap's PUBLIC compile definition (libs/hap/src/CMakeLists.txt), and the one of
-# Geneva::hap in the installed FindGeneva.cmake (CMakeModules/CMakeLists.txt).
+# and the program): hap's PUBLIC compile definition (libs/hap/src/CMakeLists.txt), which the
+# exported Geneva::hap carries too.
 set(GEM_HAP_PUBLIC_DEFINE "")
 if(NOT HAP_RANDOM_SOURCE STREQUAL "queue")
 	string(TOUPPER "HAP_DEFAULT_SOURCE_${HAP_RANDOM_SOURCE}=1" GEM_HAP_PUBLIC_DEFINE)
@@ -658,7 +658,6 @@ ADD_CUSTOM_TARGET( "core"               DEPENDS ${GEM_LIBNAMES}           COMMEN
 # Add sub-directories
 
 # Accessory files just get copied
-ADD_SUBDIRECTORY (CMakeModules)
 ADD_SUBDIRECTORY (licenses)
 ADD_SUBDIRECTORY (scripts)
 
@@ -792,8 +791,8 @@ INSTALL(
 
 ################################################################################
 # The installation serves programs outside the tree: the build is installed into a fresh
-# directory, the installation is moved, and the quickstart, the MPI module probe and a project
-# that uses FindGeneva.cmake are built against the moved installation, at the same time, and
+# directory, the installation is moved, and the quickstart, the MPI module probe and small
+# projects that use find_package(Geneva) are built against the moved installation, at the same time, and
 # run, without LD_LIBRARY_PATH (CMakeModules/CheckInstalledPackage.cmake says how). Not registered in a
 # sanitizer build: a program built without -fsanitize cannot run against instrumented libraries.
 IF (GEM_BUILD_TESTS)

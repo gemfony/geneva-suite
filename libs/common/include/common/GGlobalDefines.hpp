@@ -77,8 +77,8 @@
  * ever silently read as octal: a packed literal such as "019900" would be an octal
  * literal, and an invalid one as soon as a minor/patch digit is 8 or 9.
  *
- * This is the only place where the version is written: the top-level CMakeLists.txt and the
- * installed FindGeneva.cmake read it from the macros below.
+ * This is the only place where the version is written: the top-level CMakeLists.txt reads it
+ * from the macros below.
  */
 // Macros, not enumerators: CMake reads them from this file, and GEM_VERSION_STRING stringizes them.
 // NOLINTBEGIN(modernize-macro-to-enum)

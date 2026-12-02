@@ -39,11 +39,10 @@
 #   cmake -DCMAKE_PREFIX_PATH=<geneva-install-prefix> ..
 #   make
 #
-# Geneva is located via find_package(Geneva). The preferred mechanism is the
-# installed CMake config package (find_package(Geneva CONFIG)). If that is not
-# available (an older install without the config package) the build falls back
-# to the FindGeneva.cmake module of the installation. In both cases the install prefix is
-# supplied through CMAKE_PREFIX_PATH or the GENEVA_ROOT variable, e.g.
+# Geneva is located through the CMake config package of the installation
+# (find_package(Geneva CONFIG)). The install prefix is supplied through
+# CMAKE_PREFIX_PATH or, as for any package, the variable Geneva_ROOT (or
+# GENEVA_ROOT), e.g.
 #
 #   cmake -DGENEVA_ROOT=<geneva-install-prefix> ..
 #
@@ -53,25 +52,8 @@ CMAKE_MINIMUM_REQUIRED(VERSION 4.0)
 
 PROJECT(GStarter CXX)
 
-# Allow GENEVA_ROOT to be used interchangeably with CMAKE_PREFIX_PATH so users
-# can point at the installation either way.
-IF (DEFINED GENEVA_ROOT)
-	LIST(APPEND CMAKE_PREFIX_PATH "${GENEVA_ROOT}")
-ENDIF ()
-
-# The installation carries FindGeneva.cmake in its CMakeModules directory, for
-# the MODULE-mode fallback below.
-FOREACH (_geneva_prefix IN LISTS CMAKE_PREFIX_PATH)
-	LIST(APPEND CMAKE_MODULE_PATH "${_geneva_prefix}/CMakeModules")
-ENDFOREACH ()
-
-# Prefer the installed CMake config package (Geneva::* imported targets). Fall
-# back to the FindGeneva.cmake module if no config package is present.
-FIND_PACKAGE(Geneva CONFIG QUIET)
-IF (NOT Geneva_FOUND)
-	MESSAGE(STATUS "Geneva config package not found, falling back to FindGeneva.cmake (MODULE mode)")
-	FIND_PACKAGE(Geneva MODULE REQUIRED)
-ENDIF ()
+# The installed CMake config package (Geneva::* imported targets)
+FIND_PACKAGE(Geneva CONFIG REQUIRED)
 
 ################################################################################
 # The GStarter executable.

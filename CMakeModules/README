@@ -10,13 +10,11 @@ is for.
 
 What an installation carries from here:
 
-- FindGeneva.cmake, generated from FindGeneva.cmake.in when Geneva is built:
-  the only module installed into the installation's CMakeModules/ directory,
-  the MODULE-mode fallback for finding an installed Geneva;
 - the config package (GenevaConfig.cmake, generated from GenevaConfig.cmake.in,
   with its version file), which carries its own helpers next to it:
-  GenevaIndividualModule.cmake, GemConfigMaterialization.cmake and
-  GemRunQuiet.cmake (the install rule is in the top-level CMakeLists.txt).
+  GenevaIndividualModule.cmake, GemConfigMaterialization.cmake,
+  GemRunQuiet.cmake, GemProgramStamp.cmake and GemCommit.cmake (the install
+  rule is in the top-level CMakeLists.txt).
 
 Everything else builds and checks the collection itself; a project outside the
 tree uses find_package(Geneva) instead.

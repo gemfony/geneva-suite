@@ -737,7 +737,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   human-readable JSON codec (`GEM_JSON`, the checkpoint default) — that depends on nothing from
   Geneva and only on Boost.JSON. It is the deepest layer of the collection: `gemfony-common`
   links it, and it is now Geneva's **only** wire and checkpoint codec. Geneva no longer links
-  `libboost_serialization` (dropped from the build, the installed `FindGeneva` config, and the
+  `libboost_serialization` (dropped from the build, the installed package, and the
   Debian dependency list). The change is transparent to problem code (`evaluate()` and the genome
   API are unaffected); a hand-written `serialize()` uses `Gem::Common::archive_named` /
   `archive_named_base` and a polymorphic wire/checkpoint type is registered with
@@ -749,7 +749,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   code uses `std::filesystem` throughout, and the plugin loader (Boost.DLL) is compiled with
   `BOOST_DLL_USE_STD_FS`, so it too uses `std::filesystem` / `std::system_error`.
   `Boost::filesystem` was removed from the library link lines, the `GEM_BOOST_LIBS` component
-  list, the installed `FindGeneva` config, and the `libboost-filesystem-dev` Debian dependency. An
+  list, the installed package, and the `libboost-filesystem-dev` Debian dependency. An
   installed Geneva library now links only `libboost_json`, `libboost_program_options` and, for
   starting external programs, `libboost_process` (Boost headers are still needed at build time,
   e.g. Boost.Asio/Beast for the networked consumers and Boost.DLL for module loading).
@@ -761,9 +761,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   test code of courtier's own tests and are neither installed nor exported.
 - **A project outside the tree finds Geneva with `find_package(Geneva)` only.** The installation
   no longer carries the modules that build the collection itself (`CommonGemBuild.cmake`,
-  the modules it includes, and `IndependentBuild.cmake` with its `SETUP_BUILD_SYSTEM` macro);
-  its `CMakeModules/` directory holds `FindGeneva.cmake`, the fallback of
-  `find_package(Geneva MODULE)`, and nothing else.
+  the modules it includes, and `IndependentBuild.cmake` with its `SETUP_BUILD_SYSTEM` macro),
+  and no `FindGeneva.cmake`: `find_package(Geneva MODULE)` and the quickstart's fallback to it are
+  gone, as every 2.0 installation carries the config package (`find_package(Geneva CONFIG)`;
+  `GENEVA_ROOT` names the prefix as for any package).
 - **The Geneva library ships no concrete optimization individual.** The reusable sample
   problems live in `Gem::Geneva::Individuals` and are packaged next to the library (object
   libraries and loadable modules), not compiled into `gemfony-geneva`; there is no separate

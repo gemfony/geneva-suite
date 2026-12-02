@@ -4,7 +4,7 @@ build").
 ``build_against_install`` is the real out-of-tree consumer test: it configures
 and builds the shipped quickstart as a standalone CMake project that
 locates the *installed* Geneva via ``find_package(Geneva)`` (the installed
-CONFIG package, with the bundled FindGeneva.cmake as fallback) and links the
+CONFIG package) and links the
 ``Geneva::geneva`` imported target, then runs the resulting binary. It depends
 on install/make-install having populated the prefix, so it runs in the SHORT
 tier (i.e. also under ``--medium``).
@@ -27,14 +27,14 @@ def build_against_install(ctx: JobContext) -> CheckResult:
     """Configure+build+run the quickstart standalone via find_package(Geneva)."""
     tier = Tier.SHORT
     if not ctx.should_run(tier):
-        return ctx.skipped("outoftree/findgeneva", tier, "skipped")
+        return ctx.skipped("outoftree/quickstart", tier, "skipped")
     if ctx.job.spec.build_type is BuildType.SANITIZE:
         # A standalone downstream app built WITHOUT -fsanitize links against the
         # TSan/ASan-instrumented installed Geneva libraries and aborts at startup
         # (the sanitizer runtime must be in the main executable). Out-of-tree
         # install/link correctness is covered by the non-Sanitize cells, so skip
         # this combination rather than report a spurious failure.
-        return ctx.skipped("outoftree/findgeneva", tier,
+        return ctx.skipped("outoftree/quickstart", tier,
                            "n/a for Sanitize builds (sanitized libs vs. "
                            "non-sanitized downstream app)")
     spec = ctx.job.spec
@@ -72,7 +72,7 @@ def build_against_install(ctx: JobContext) -> CheckResult:
     )
     res = ctx.exec_in_guest(["bash", "-lc", script],
                             workdir=GUEST_BUILD, timeout=1800)
-    return ctx.record("outoftree/findgeneva", tier, res, started=started)
+    return ctx.record("outoftree/quickstart", tier, res, started=started)
 
 
 _MPI_PROBE_SRC = f"{GUEST_SRC}/libs/geneva/tests/OutOfTree/MpiModuleProbe"
