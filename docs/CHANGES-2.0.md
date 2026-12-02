@@ -1797,6 +1797,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `afterFirstIteration()` answer for the run as a whole): the EA does not evaluate its parents
   again, the swarm moves on from its bests, and the gradient descent, Nelder-Mead and the
   generalized simulated annealing take the step that was due when the checkpoint was written.
+  A resumed run asks its halt criteria before its first iteration: resumed from the final
+  checkpoint under the limits it ended by, it does no iteration, so a chain that stopped after
+  one algorithm's final checkpoint goes on with the next one. It keeps the best-individuals
+  archive of its checkpoint as it is (the population is not offered to it again).
 - **The run state of a new run is built in one hook, `initRunState_()`**, a protected virtual
   function of `GOptimizationAlgorithmBase` (empty by default). The setup calls it after
   `adjustPopulation_()` when a run starts fresh, never when it was resumed from a checkpoint;

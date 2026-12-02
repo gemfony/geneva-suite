@@ -514,6 +514,8 @@ public:
      * A checkpoint of another algorithm is refused (its type is the file's first field). One
      * written by another version or commit of Geneva is read all the same; if it cannot be read,
      * the message begins with both ("written by Geneva <version> (<commit>), this is ...").
+     * The run resumed from it asks its halt criteria before its first iteration: under the limits
+     * a run ended by, its final checkpoint leads to no further iteration.
      */
     void loadCheckpoint(std::filesystem::path const &cp_file);
 

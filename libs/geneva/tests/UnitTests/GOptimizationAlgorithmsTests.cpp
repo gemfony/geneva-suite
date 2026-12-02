@@ -5490,7 +5490,8 @@ TEST_CASE("a parameter scan over a grid keeps a limit on evaluations", "[oa]") {
 TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]") {
     // The count is run state and travels in the checkpoint; the limit is the resuming job's. Job 1
     // runs 2 iterations (22 + 20 evaluations); job 2 resumes it with the limit 123 and goes on to
-    // 122, as one run with that limit would. A third job with the same limit finds no room left.
+    // 122, as one run with that limit would. A third job with the same limit finds no room left:
+    // its halt criteria end it before its first iteration, as they ended job 2.
     namespace fs = std::filesystem;
     auto const job1 = evaluationLimitedEA(0, 2);
     const fs::path cp_dir = fs::temp_directory_path() / "geneva-evaluations-resume-test";
@@ -5534,10 +5535,9 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     fs::remove_all(cp_dir);
     CHECK(job3->getNEvaluations() == 122);
     job3->settings().cp_interval = 0;
-    CHECK_THROWS_WITH(
-        job3->optimize(job3->getIteration() + 1),
-        Catch::Matchers::ContainsSubstring("leaves no room")
-    );
+    REQUIRE_NOTHROW(job3->optimize(job3->getIteration() + 1));
+    CHECK(job3->getNEvaluations() == 122);
+    CHECK(job3->getIteration() == 6);
 }
 
 /******************************************************************************/
@@ -5875,4 +5875,162 @@ TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][d
         CHECK(repeat_probe_evaluations == 5);
         CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) <= 0.5);
     }
+}
+
+/******************************************************************************/
+// A run that ends between two algorithms of a chain -- after the first one wrote its final
+// checkpoint, before the second one starts -- is resumed from that checkpoint
+
+namespace {
+
+/** @brief An individual as the chain compares it: its parameters and its raw fitness */
+using chain_member = std::tuple<std::vector<double>, double>;
+
+/** @brief What the end of the EA of a chain shows, recorded by GChainEndMonitor */
+struct GChainEnd {
+    std::vector<chain_member> population; ///< The EA's population, sorted
+    std::vector<chain_member> bests;      ///< The EA's best individuals (what the next one gets)
+    std::uint64_t evaluations = 0;        ///< The evaluations of the job up to the EA's end
+    std::uint32_t iteration = 0;          ///< The iteration the EA ended at
+};
+
+GChainEnd chain_end; ///< Written by GChainEndMonitor
+
+/** @brief @param individuals Individuals @return Their parameters and raw fitness, sorted */
+template <typename range_type>
+std::vector<chain_member> chainMembers(range_type const &individuals) {
+    std::vector<chain_member> members;
+    for(auto const &ind : individuals) {
+        members.emplace_back(ind->template parameterValues<double>(), ind->raw_fitness(0));
+    }
+    std::ranges::sort(members);
+    return members;
+}
+
+/** A pluggable monitor that records the end of the EA of a chain in chain_end */
+class GChainEndMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GChainEndMonitor, OA::GBasePluggableOM> {
+    friend struct Gem::Weft::access;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GChainEndMonitor";
+
+private:
+    void informationFunction_(
+        Gem::Geneva::infoMode im,
+        OA::GOptimizationAlgorithmBase const *const goa
+    ) override {
+        if(im != Gem::Geneva::infoMode::INFOEND or goa->getAlgorithmMnemonic() != "ea") {
+            return;
+        }
+        chain_end.population = chainMembers(*goa);
+        chain_end.bests = chainMembers(goa->getBestGlobalIndividuals<Genome::GGenome>());
+        chain_end.evaluations = repeat_probe_evaluations;
+        chain_end.iteration = goa->getIteration();
+    }
+};
+
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GChainEndMonitor) // NOLINT
+
+TEST_CASE(
+    "a chain resumed from the final checkpoint of its first algorithm goes on with the second",
+    "[oa][goptimizer][resume]"
+) {
+    namespace fs = std::filesystem;
+    const fs::path base = fs::temp_directory_path() / "geneva-chain-final-checkpoint-test";
+    fs::remove_all(base);
+
+    // One job of GOptimizer: the chain (EA, then Nelder-Mead, or Nelder-Mead alone), a seed or the
+    // checkpoint to resume
+    const auto run_job = [&](bool with_ea, std::string const &cp_file, auto &&check) {
+        std::vector<std::string> args{"unit-test", "--consumer", "stc"};
+        if(not cp_file.empty()) {
+            args.insert(args.end(), {"--cp_file", cp_file});
+        }
+        std::vector<char *> argv;
+        for(auto &arg : args) {
+            argv.push_back(arg.data());
+        }
+        argv.push_back(nullptr);
+        Gem::Geneva::GOptimizationDescription geneva;
+        Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
+            static_cast<int>(argv.size() - 1),
+            argv.data(),
+            base / "GOptimizer.json"
+        );
+        return launcher.run(geneva, {.produce = [&] {
+                                Gem::Geneva::GOptimizer go(geneva);
+                                if(cp_file.empty()) {
+                                    go.push_back(RepeatProbe().clone());
+                                }
+                                go.registerMonitor(std::make_shared<GChainEndMonitor>());
+                                if(with_ea) {
+                                    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+                                    ea->settings().population_size = 6;
+                                    ea->settings().n_parents = 2;
+                                    ea->settings().max_iterations = 3;
+                                    ea->settings().max_stall_iterations = 0;
+                                    // The monitor is called at the end of a run that reports
+                                    ea->settings().report_interval = 1000;
+                                    ea->settings().cp_interval = 1;
+                                    ea->settings().cp_directory = base.string();
+                                    ea->settings().cp_base_name = "chain.cp";
+                                    go.addAlgorithm(ea);
+                                }
+                                auto nm = std::make_shared<OA::GNelderMead>();
+                                nm->settings().n_simplices = 1;
+                                nm->settings().max_iterations = 2;
+                                nm->settings().max_stall_iterations = 0;
+                                nm->settings().report_interval = 0;
+                                go.addAlgorithm(nm);
+                                repeat_probe_evaluations = 0;
+                                check(go);
+                                return 0;
+                            }});
+    };
+    const auto runs = [](Gem::Geneva::GOptimizer &go) { REQUIRE_NOTHROW(go.optimize()); };
+
+    // The run without a crash: the EA runs iterations 0 to 2 and writes its final checkpoint
+    chain_end = {};
+    REQUIRE(run_job(true, "", runs) == 0);
+    GChainEnd const uninterrupted = chain_end;
+    REQUIRE(uninterrupted.iteration == 3);
+    REQUIRE(uninterrupted.evaluations > 0);
+    fs::path final_checkpoint;
+    for(const auto &entry : fs::directory_iterator(base)) {
+        if(entry.path().filename().string().starts_with("checkpoint-ea-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    REQUIRE(not final_checkpoint.empty());
+
+    // The crash after the final checkpoint: the same chain resumed from it. The EA had met its
+    // halt criterion, so it runs no further iteration and evaluates nothing, and Nelder-Mead gets
+    // what it would have got. Guards against the resumed EA running one more iteration first.
+    chain_end = {};
+    REQUIRE(run_job(true, final_checkpoint.string(), runs) == 0);
+    CHECK(chain_end.evaluations == 0);
+    CHECK(chain_end.iteration == uninterrupted.iteration);
+    CHECK(chain_end.population == uninterrupted.population);
+    CHECK(chain_end.bests == uninterrupted.bests);
+
+    // Nelder-Mead alone cannot resume from the EA's checkpoint: a checkpoint is resumed by the
+    // algorithm that wrote it, which stands first in the chain
+    REQUIRE(run_job(false, final_checkpoint.string(), [](Gem::Geneva::GOptimizer &go) {
+                CHECK_THROWS_WITH(
+                    go.optimize(),
+                    Catch::Matchers::ContainsSubstring("does not") &&
+                        Catch::Matchers::ContainsSubstring("fit requirements of first algorithm nm")
+                );
+            }) == 0);
+
+    fs::remove_all(base);
 }
