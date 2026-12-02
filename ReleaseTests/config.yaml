@@ -17,7 +17,8 @@ backend: podman
 
 # Where the from-source Boost 1.91 (built in C++23 mode) lives inside the guest
 # images. The Containerfile downloads Boost 1.91.0 and installs it here; the
-# distro libboost packages are NOT used (Ubuntu's are older than 1.91).
+# distro libboost packages are NOT used, so that every guest OS has the same Boost
+# (Geneva needs 1.90 or newer, which older distributions do not ship).
 boost_root: /opt/boost
 
 # Parallel jobs (matrix cells run concurrently). 1 = sequential.

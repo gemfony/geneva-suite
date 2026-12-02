@@ -61,9 +61,9 @@ missing and how to fix it.
   `json, process, program_options` (process with
   `boost.process.fs=std`, see INSTALL). It is
   installed to `/opt/boost` in the image.
-* The **distro `libboost` packages are deliberately not used**: Ubuntu ships
-  Boost 1.83 / 1.88 / 1.89, all older than the required **1.91**, and not
-  guaranteed to be built in C++20 mode.
+* The **distro `libboost` packages are deliberately not used**, so that every
+  guest OS has the same Boost: older Ubuntu releases ship Boost 1.83 / 1.88 /
+  1.89, all older than the required **1.90**.
 * **A single GCC-built Boost serves both the GCC and Clang Geneva builds.** On
   Linux, GCC and Clang share the same `libstdc++` C++ standard library, so a
   Boost compiled with GCC links cleanly against Geneva object code produced by
@@ -136,7 +136,7 @@ that builds Debug with ThreadSanitizer (`SANITIZER=thread`); matching is
 case-insensitive.
 
 Geneva's requirements are GCC >= 15, Clang >= 22, CMake >= 4.0 and
-Boost >= 1.91; the floors of Boost, the compilers and CUDA are written in
+Boost >= 1.90; the floors of Boost, the compilers and CUDA are written in
 `CMakeModules/GemRequirements.cmake`, from which the configure checks them.
 Every in-image toolchain meets them.
 

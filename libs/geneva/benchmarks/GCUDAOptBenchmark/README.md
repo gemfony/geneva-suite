@@ -37,7 +37,7 @@ would arise if each run used its own `GOptimizer` instance.
 | Geneva library (built) | ≥ 1.99 |
 | CMake | ≥ 4.0 |
 | GCC or Clang | GCC ≥ 15 or Clang ≥ 22 (C++23) |
-| Boost | ≥ 1.91 (program_options, json) |
+| Boost | ≥ 1.90 (program_options, json) |
 
 The benchmark itself builds with an ordinary C++ toolchain — it does **not** require the CUDA
 language at build time. The GPU backend lives in the optional GPU consumer folded into

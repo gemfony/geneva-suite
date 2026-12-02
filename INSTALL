@@ -65,11 +65,11 @@ Prerequisites
  - A C++23 compiler: the GNU Compiler Collection (g++) version 15 or later, or
    Clang version 22 or later -- the versions Ubuntu 26.10 ships.
 
- - The Boost libraries (see http://www.boost.org), version 1.91 or newer. Boost
-   should be compiled from source and installed for the system, in
-   C++23 mode (see "Compiling Boost on Linux" below). The
-   distribution's Boost packages are frequently older than required and/or not
-   built in C++23 mode, and are therefore not recommended.
+ - The Boost libraries (see http://www.boost.org), version 1.90 or newer, with
+   the compiled components JSON, ProgramOptions and Process. The distribution's
+   packages suffice where they are new enough (Ubuntu 26.10 ships 1.90); else,
+   or for a newer release, compile Boost yourself (see "Compiling Boost on
+   Linux" below).
 
  - Catch2, version 3, but only when building the test code.
 
@@ -100,13 +100,14 @@ Optional:
 Installation prerequisites on Debian/Ubuntu
 -------------------------------------------
 
-The compiler and tools come from the distribution; Boost is compiled separately
-(see "Compiling Boost on Linux" below):
+The compiler, the tools and Boost come from the distribution:
 
-sudo apt-get install --no-install-recommends cmake git g++ clang catch2
+sudo apt-get install --no-install-recommends cmake git g++ clang catch2 \
+    libboost-dev libboost-json-dev libboost-program-options-dev \
+    libboost-process-dev
 
-The Boost package of Ubuntu 26.10 (libboost-dev) is version 1.90, older than the
-required 1.91, which is one more reason to compile Boost yourself.
+A Boost of your own, compiled as described in "Compiling Boost on Linux" below,
+can take the place of the distribution's.
 
 The optional components, as far as the distribution provides them -- an MPI
 implementation for the MPI consumer (built when it and its launcher are found;

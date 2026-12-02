@@ -21,9 +21,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   rejects anything lower, and the exported CMake package advertises `cxx_std_23`, so **downstream
   consumers of the `Geneva::` targets are compiled as C++23 too**. A C++20-only toolchain can no
   longer build or link against Geneva.
-- **Boost ≥ 1.91**, built in C++23 mode and with `boost.process.fs=std` (Boost.Process, which
-  common now links, then uses `std::filesystem`; INSTALL, "Compiling Boost"); **CMake ≥ 4.0**;
-  **Catch2 v3** for the tests.
+- **Boost ≥ 1.90** with the compiled components JSON, ProgramOptions and Process; the
+  distribution's packages suffice where they are that new (Ubuntu 26.10), a Boost of one's own is
+  optional (INSTALL, "Compiling Boost"); **CMake ≥ 4.0**; **Catch2 v3** for the tests.
 - **Boost.Regex and Boost.Atomic are no longer required.** Nothing in the collection used them;
   the compiled Boost components a build needs are JSON, ProgramOptions and Process, and the
   installed package and `common`'s link line no longer name the two.
