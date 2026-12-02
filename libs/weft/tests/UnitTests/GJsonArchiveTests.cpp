@@ -722,3 +722,45 @@ TEST_CASE(
     });
     CHECK(doubles <= integers + 1000 + 16); // the JSON string only
 }
+
+namespace {
+
+/** @brief An object whose member name is short enough for a std::string without the heap */
+struct ShortKeyInner {
+    std::int64_t v = 0;
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned) {
+        ar &Gem::Weft::make_nvp("v", v);
+    }
+};
+
+/** @brief An object whose member name needs the heap in a std::string */
+struct LongKeyInner {
+    std::int64_t v = 0;
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned) {
+        ar &Gem::Weft::make_nvp("aMemberNameLongerThanTheSmallStringBuffer", v);
+    }
+};
+
+} // namespace
+
+TEST_CASE(
+    "GJsonArchive: keeping the key of a nested node allocates nothing per node",
+    "[common][archive][json]"
+) {
+    // Each element of the array is a nested object, opened while the long member name of the
+    // element before is the pending key. What the JSON tree allocates per object is the same for
+    // both sides, so a long key may not cost more than a short one; guards against the writer
+    // copying the pending key into a new string for every nested node
+    const auto growth = [](const auto &make) {
+        return allocationsToWrite(make(2000)) - allocationsToWrite(make(1000));
+    };
+    const std::size_t long_keys =
+        growth([](std::size_t n) { return std::vector<LongKeyInner>(n, LongKeyInner{.v = 1}); });
+    const std::size_t short_keys =
+        growth([](std::size_t n) { return std::vector<ShortKeyInner>(n, ShortKeyInner{.v = 1}); });
+    CHECK(long_keys <= short_keys + 16);
+}
