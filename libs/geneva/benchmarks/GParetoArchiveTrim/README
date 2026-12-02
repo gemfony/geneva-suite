@@ -1,0 +1,17 @@
+GParetoArchiveTrim compares the ways the evolutionary algorithm's global archive of a Pareto
+sorting mode is trimmed (the EA setting pareto_archive_trim): by the primary criterion
+(PRIMARY), by crowding distance (CROWDING), and not at all (n_record_best_individuals = 0).
+
+It runs the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2 (10 parameters) and
+DTLZ2 (three criteria, 7 parameters) of GParetoBenchmarkIndividual, several times per trim,
+and prints a Markdown table: the hypervolume of the final archive (mean, standard deviation,
+minimum, maximum; reference point 1.1 on every criterion), its share of the hypervolume of the
+problem's true front, the mean size of the archive, and the mean time an iteration spends in
+the update of the archive.
+
+Usage: GParetoArchiveTrim [runs [iterations [archive size]]]
+       (default: 10 runs of 500 iterations, an archive of 20;
+       population 150 with 50 parents)
+
+Build it in Release for meaningful times. Results are random (no fixed seed); compare means
+and spreads, not single runs.
