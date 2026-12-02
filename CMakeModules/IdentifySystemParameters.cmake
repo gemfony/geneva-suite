@@ -58,7 +58,7 @@ SET(NONE_DEF_STANDARD_FLAG "")
 
 ###############################################################################
 # The build type is CMAKE_BUILD_TYPE alone (build.sh passes BUILDMODE as it): one of
-# GEM_BUILD_TYPES, Release when none is given. The cache holds the type in effect, so that whatever
+# GEM_BUILD_TYPES, Debug when none is given (the default of scripts/genevaConfig.gcfg). The cache holds the type in effect, so that whatever
 # reads the cache (an IDE, cmake -L, a script) sees the type the tree is built with. The former
 # second name GEM_BUILD_TYPE is refused with its replacement.
 #
@@ -72,7 +72,7 @@ MACRO (
 			"again (build.sh <gcfg> --clean), or the entry is removed with cmake -U GEM_BUILD_TYPE")
 	ENDIF()
 	IF(NOT CMAKE_BUILD_TYPE)
-		SET(CMAKE_BUILD_TYPE Release)
+		SET(CMAKE_BUILD_TYPE Debug)
 	ENDIF()
 	IF(NOT CMAKE_BUILD_TYPE IN_LIST GEM_BUILD_TYPES)
 		MESSAGE(FATAL_ERROR "Unknown build type CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} (one of ${GEM_BUILD_TYPES})")

@@ -39,19 +39,9 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	SET(COMMON_GEM_BUILD_INCLUDED TRUE)
 
 	################################################################################
-	# Set some default values for user-settings. Generally, these should be provided
-	# through a custom genevaConfig.gcfg, in conjunction with the build.sh script.
-
-	# The build type (CMAKE_BUILD_TYPE, else Release) is decided by VALIDATE_BUILD_TYPE
+	# The switches of the build are declared, with their defaults, in the top-level CMakeLists.txt;
+	# the build type (CMAKE_BUILD_TYPE, else Debug) is decided by VALIDATE_BUILD_TYPE
 	# (IdentifySystemParameters.cmake)
-
-	IF( NOT DEFINED GEM_BUILD_TESTS )
-		SET( GEM_BUILD_TESTS TRUE )
-	ENDIF()
-
-	IF( NOT DEFINED CMAKE_VERBOSE_MAKEFILE )
-		SET( CMAKE_VERBOSE_MAKEFILE FALSE )
-	ENDIF()
 
 	###############################################################################
 	# Include host and compiler identification functions
@@ -247,12 +237,6 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 		# or staged with DESTDIR -- is as usable as one at the configured prefix. (With absolute
 		# destinations the exported targets name the configured prefix, and only an installation
 		# at exactly that place can be built against.)
-		IF (INSTALL_PREFIX_ROOT)
-			# A root given explicitly (or the default of the top-level CMakeLists.txt when
-			# CMAKE_INSTALL_PREFIX is empty) is the prefix the relative destinations refer to.
-			SET( CMAKE_INSTALL_PREFIX "${INSTALL_PREFIX_ROOT}" )
-		ENDIF ()
-
 		SET( INSTALL_PREFIX_INCLUDES "include" )
 		SET( INSTALL_PREFIX_LIBS     "lib" )
 		SET( INSTALL_PREFIX_DOCS     "." )

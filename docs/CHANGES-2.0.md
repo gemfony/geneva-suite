@@ -72,6 +72,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`build.sh <gcfg> --clean`). The build type `Sanitize` is gone: it was a second way to a
   ThreadSanitizer build, which `SANITIZER="thread"` (`GEM_SANITIZER=thread`) with `BUILDMODE="Debug"`
   makes, the way the gate and verification scripts know.
+- **A direct `cmake` call has the defaults of `genevaConfig.gcfg`**: a Debug build with tests,
+  examples and benchmarks, the MPI consumer when MPI and its launcher are found, installed below
+  `/opt/geneva` (it was Release, without examples, benchmarks and MPI, below `/usr/local`). Every
+  switch is declared once, with its help text, and shows in `cmake -L` and IDEs.
 - **The minimum versions of Boost, the compilers and CUDA are written once**, in
   `CMakeModules/GemRequirements.cmake`; `common/GGlobalDefines.hpp` (with the Boost check of a program
   that includes it) is generated from `GGlobalDefines.hpp.in` into the build tree and installed as

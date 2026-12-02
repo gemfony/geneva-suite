@@ -245,6 +245,13 @@ cmake $GENEVAHOME -DCMAKE_BUILD_TYPE="Release"
 make -j$(nproc)
 sudo make install
 
+Without settings, a direct call builds what build.sh builds without a .gcfg:
+the defaults of scripts/genevaConfig.gcfg -- a Debug build with tests,
+examples and benchmarks, the MPI consumer when MPI and its launcher are found,
+installed below /opt/geneva (the test DirectConfigureAsDefaultConfig keeps the
+two equal). Every switch is declared with its help text, so "cmake -L" or an
+IDE lists them.
+
 To choose a custom installation directory (the default is /opt/geneva):
 
 cmake $GENEVAHOME -DCMAKE_INSTALL_PREFIX="/where/the/library/goes"

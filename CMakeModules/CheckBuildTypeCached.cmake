@@ -18,7 +18,7 @@
 # Driver of the test BuildTypeCached: the cache of the build tree holds the build type the tree is
 # built with, CMAKE_BUILD_TYPE (genevaConfig.gcfg: BUILDMODE), not empty, and no GEM_BUILD_TYPE (a
 # second name of it, refused at configure time). With SOURCE_DIR it also checks the choice itself
-# (VALIDATE_BUILD_TYPE, IdentifySystemParameters.cmake): a given CMAKE_BUILD_TYPE, else Release.
+# (VALIDATE_BUILD_TYPE, IdentifySystemParameters.cmake): a given CMAKE_BUILD_TYPE, else Debug.
 # Inputs (via -D): BUILD_DIR, SOURCE_DIR.
 ################################################################################
 
@@ -50,8 +50,8 @@ IF(DEFINED SOURCE_DIR)
 			MESSAGE(FATAL_ERROR "CMAKE_BUILD_TYPE '${_cmake}' gave '${CMAKE_BUILD_TYPE}'; expected ${_expected}")
 		ENDIF()
 	ENDFUNCTION()
-	_check_choice(Debug Debug)
+	_check_choice(Release Release)
 	_check_choice(RelWithDebInfo RelWithDebInfo)
-	_check_choice(- Release)
+	_check_choice(- Debug)
 	MESSAGE(STATUS "The build type is chosen as documented")
 ENDIF()

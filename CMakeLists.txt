@@ -44,6 +44,38 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # The minimum versions of Boost, the compilers and CUDA, each written once
 include(${PROJECT_SOURCE_DIR}/CMakeModules/GemRequirements.cmake)
 
+################################################################################
+# The switches of the build, each declared once, with its help and its default. The defaults are
+# those of scripts/genevaConfig.gcfg, so that a direct cmake call builds what build.sh builds
+# without a .gcfg (test DirectConfigureAsDefaultConfig compares them). The build type is
+# CMAKE_BUILD_TYPE, Debug by default (VALIDATE_BUILD_TYPE, IdentifySystemParameters.cmake); the
+# switches of CUDA, the consumers, the random source, the sanitizer and coverage are declared
+# below, next to what they configure.
+option(GEM_BUILD_TESTS "Build the tests" ON)
+option(GEM_BUILD_EXAMPLES "Build the examples" ON)
+option(GEM_BUILD_BENCHMARKS "Build the benchmarks" ON)
+# The MPI consumer: built by default when MPI for C++ and its launcher are found (with tests, the
+# launcher runs them: CMakeModules/CommonGemBuild.cmake)
+IF(NOT DEFINED GEM_BUILD_WITH_MPI_CONSUMER)
+	find_package(MPI QUIET COMPONENTS CXX)
+	SET(_gem_mpi_default OFF)
+	IF(MPI_CXX_FOUND AND MPIEXEC_EXECUTABLE)
+		SET(_gem_mpi_default ON)
+	ENDIF()
+ENDIF()
+option(GEM_BUILD_WITH_MPI_CONSUMER
+	"Build the MPI consumer (default: on when MPI for C++ and its launcher are found)" ${_gem_mpi_default})
+# The installation: below CMAKE_INSTALL_PREFIX, /opt/geneva unless one is given, with paths relative
+# to it, so that it can be moved; or, when all four INSTALL_PREFIX_* are given, in these absolute
+# directories (CMakeModules/CommonGemBuild.cmake).
+IF(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+	SET(CMAKE_INSTALL_PREFIX /opt/geneva CACHE PATH "Where Geneva is installed" FORCE)
+ENDIF()
+SET(INSTALL_PREFIX_INCLUDES "" CACHE PATH "With the other INSTALL_PREFIX_*: the directory of the headers")
+SET(INSTALL_PREFIX_LIBS "" CACHE PATH "With the other INSTALL_PREFIX_*: the directory of the libraries")
+SET(INSTALL_PREFIX_DOCS "" CACHE PATH "With the other INSTALL_PREFIX_*: the directory of the documentation")
+SET(INSTALL_PREFIX_DATA "" CACHE PATH "With the other INSTALL_PREFIX_*: the directory of the other files")
+
 # Set ON to skip all CUDA compilation regardless of whether nvcc is present.
 # Overrides GEM_USE_CUDA_RNG, CUDA_NVCC, and CUDA_ROOT.  Useful when a
 # system CUDA installation is broken or incompatible (e.g. CUDA 13.1 + glibc 2.39).
@@ -524,25 +556,6 @@ ELSE()
 ENDIF()
 
 ################################################################################
-# Different subcomponents of the Geneva binary tree can be installed in
-# customized locations, by setting the "INSTALL_PREFIX_*" variables:
-#   INSTALL_PREFIX_INCLUDES -> installation folder for the header files
-#   INSTALL_PREFIX_LIBS     -> installation folder for the libraries
-#   INSTALL_PREFIX_DOCS     -> installation folder for the documentation files
-#   INSTALL_PREFIX_DATA     -> installation folder for other files like
-#                              examples, tests and other scripts
-# If none of these variables is set, the whole Geneva binary tree is installed
-# (as expected) in "CMAKE_INSTALL_PREFIX", with destinations relative to it, so
-# that the installation can be moved (see the 'CommonGemBuild' module). The
-# default value for this last variable is set here.
-# Generally, this can be provided through a custom genevaConfig.gcfg, in
-# conjunction with the build.sh script.
-
-IF( NOT CMAKE_INSTALL_PREFIX )
-	SET( INSTALL_PREFIX_ROOT "/opt/geneva-${GEM_VERSION_FULL}" )
-ENDIF()
-
-################################################################################
 # Make sure we first check our local modules directory
 
 SET(CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/CMakeModules")
@@ -972,6 +985,18 @@ IF (GEM_BUILD_TESTS)
 	)
 	SET_TESTS_PROPERTIES(BuildScriptReadsDefaultConfig PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(BuildScriptReadsDefaultConfig S)
+
+	# A direct cmake call has the defaults of scripts/genevaConfig.gcfg (configures the sources once
+	# more, without settings).
+	ADD_TEST(
+		NAME DirectConfigureAsDefaultConfig
+		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh
+			-DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${PROJECT_BINARY_DIR}/DirectConfigureAsDefaultConfig
+			-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckDirectConfigureDefaults.cmake
+	)
+	SET_TESTS_PROPERTIES(DirectConfigureAsDefaultConfig PROPERTIES LABELS "conventions" TIMEOUT 180)
+	GEM_TEST_SIZE(DirectConfigureAsDefaultConfig M)
 
 	# The tracked CMakePresets.json is what build.sh generates from scripts/genevaConfig.gcfg, the one
 	# home of the default settings.
