@@ -629,6 +629,11 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         g3d->setDrawSurface(spec.surface.value_or(true));
         g3d->setFloorShadow(spec.floor_shadow.value_or(false));
     }
+
+    // For a 3-d graph the bin counts are the resolution of its interpolated surface.
+    if(auto *g3d = dynamic_cast<GGraph3D *>(p.get())) {
+        g3d->setSurfaceResolution(spec.n_bins_x.value_or(0), spec.n_bins_y.value_or(0));
+    }
     return p;
 }
 

@@ -41,6 +41,7 @@
 #include "dietrich/plotting/detail/GPlotDetail.hpp"
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -58,6 +59,7 @@
 #include <ranges>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -80,6 +82,10 @@ constexpr double SCATTERMARKERSIZE = 0.5;
 constexpr double GRAPH3DXTITLEOFFSET = 2.0;
 /** @brief The offset of the y-axis title of a 3-d graph; its tick labels stand further out */
 constexpr double GRAPH3DYTITLEOFFSET = 2.5;
+/** @brief The offset of an axis title of a 3-d graph seen from above (a colour map or contours) */
+constexpr double GRAPH3DFLATTITLEOFFSET = 1.25;
+/** @brief The right margin of a pad with a 3-d graph seen from above and its colour scale */
+constexpr std::string_view FLATPALETTEMARGIN = "0.17"; // as text: the stream writes 17 digits
 
 /******************************************************************************/
 /**
@@ -614,11 +620,22 @@ std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
     const std::size_t n = pointsOf(s);
     const bool shadow = s.spec.floor_shadow.value_or(false);
     markerLine(out, s);
+    // Every TGraph2D is born with the name "Graph2D" and filed under it in the current directory: a
+    // second one in the macro would replace the first there (ROOT warns of a leak). A name of its
+    // own avoids that.
     out << indent << "TGraph2D *" << graph << " = new TGraph2D(" << n << ", " << arrays[0] << ", "
         << arrays[1] << ", " << arrays[2] << ");" << '\n'
+        << indent << graph << "->SetName(\"" << graph << "\");" << '\n'
         << indent << graph << "->SetMarkerStyle(20);" << '\n'
         << indent << graph << "->SetMarkerSize(1);" << '\n'
         << indent << graph << "->SetMarkerColor(2);" << '\n';
+    // The grid a surface, colour map or contour is interpolated onto (ROOT's default: 40 x 40).
+    if(s.spec.n_bins_x.has_value()) {
+        out << indent << graph << "->SetNpx(" << *s.spec.n_bins_x << ");" << '\n';
+    }
+    if(s.spec.n_bins_y.has_value()) {
+        out << indent << graph << "->SetNpy(" << *s.spec.n_bins_y << ");" << '\n';
+    }
     emitRootTitle(out, indent, graph, s.spec.name);
 
     // The draw, then a pad update, then the axis titles -- and that order is load-bearing. A
@@ -631,6 +648,14 @@ std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
     // A shadow is drawn under the points: an overlay's shadow before its points (the primary has
     // made the 3-d view already); a primary's after it has painted itself and the view exists, with
     // the points painted again on top.
+    // Seen from above (COL*, CONT*) the box is a flat frame; its colour scale ("Z") stands in the
+    // pad's right margin, which by default is too narrow for labels of four digits.
+    std::string view = drawOptionOf(s);
+    std::ranges::transform(view, view.begin(), [](unsigned char c) { return std::toupper(c); });
+    const bool flat = view.starts_with("COL") or view.starts_with("CONT");
+    if(flat and view.contains('Z') and not s.secondary) {
+        out << indent << "gPad->SetRightMargin(" << FLATPALETTEMARGIN << ");" << '\n';
+    }
     if(s.spec.projection.value_or(surfaceProjection::NONE) == surfaceProjection::NONE) {
         if(shadow and s.secondary) {
             out << floorShadow(s, graph, indent);
@@ -647,16 +672,19 @@ std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
     }
     // The titles of the two floor axes are centred on their axis and set clear of the tick labels:
     // ROOT puts them at the far end of the axis by default, where the x title ran into the colour
-    // palette of a projected surface and the y title into the tick labels of its axis.
+    // palette of a projected surface and the y title into the tick labels of its axis. Seen from
+    // above, the offsets of a 3-d box would push both titles out of the pad.
     out << indent << "gPad->Update();" << '\n'
         << indent << graph << "->GetXaxis()->SetTitle(\"" << rootEscape(s.spec.x_label) << "\");"
         << '\n'
         << indent << graph << "->GetXaxis()->CenterTitle();" << '\n'
-        << indent << graph << "->GetXaxis()->SetTitleOffset(" << GRAPH3DXTITLEOFFSET << ");" << '\n'
+        << indent << graph << "->GetXaxis()->SetTitleOffset("
+        << (flat ? GRAPH3DFLATTITLEOFFSET : GRAPH3DXTITLEOFFSET) << ");" << '\n'
         << indent << graph << "->GetYaxis()->SetTitle(\"" << rootEscape(s.spec.y_label) << "\");"
         << '\n'
         << indent << graph << "->GetYaxis()->CenterTitle();" << '\n'
-        << indent << graph << "->GetYaxis()->SetTitleOffset(" << GRAPH3DYTITLEOFFSET << ");" << '\n'
+        << indent << graph << "->GetYaxis()->SetTitleOffset("
+        << (flat ? GRAPH3DFLATTITLEOFFSET : GRAPH3DYTITLEOFFSET) << ");" << '\n'
         << indent << graph << "->GetZaxis()->SetTitle(\"" << rootEscape(s.spec.z_label) << "\");"
         << '\n'
         << indent << graph << "->GetZaxis()->SetTitleOffset(1.5);" << '\n'

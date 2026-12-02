@@ -1510,6 +1510,65 @@ TEST_CASE(
     CHECK(floor.contains("Draw(\"SURF1 same\")"));
 }
 
+TEST_CASE(
+    "A 3-d graph's surface resolution reaches the spec and the interpolating backends",
+    "[plotting]"
+) {
+    // The default: no resolution of its own, so the backends keep theirs.
+    auto plain = smallSurface(surfaceProjection::FLOOR);
+    CHECK(plain->getSurfaceResolution() == std::make_tuple(std::size_t(0), std::size_t(0)));
+    CHECK(not plain->plotSpec().n_bins_x.has_value());
+    CHECK_FALSE(render(plain, plotBackend::ROOT).contains("SetNpx("));
+
+    auto fine = smallSurface(surfaceProjection::FLOOR);
+    fine->setSurfaceResolution(150, 120);
+    const GPlotSpec spec = fine->plotSpec();
+    CHECK(spec.n_bins_x == std::size_t(150));
+    CHECK(spec.n_bins_y == std::size_t(120));
+
+    // ROOT interpolates its TGraph2D onto that grid, gnuplot grids the data with dgrid3d.
+    const std::string root = render(fine, plotBackend::ROOT);
+    CHECK(root.contains("->SetNpx(150);"));
+    CHECK(root.contains("->SetNpy(120);"));
+    CHECK(render(fine, plotBackend::GNUPLOT).contains("set dgrid3d 150,120"));
+
+    // makePlotter() rebuilds it from the spec, and a copy carries it along.
+    auto rebuilt = makePlotter(spec);
+    auto *g3d = dynamic_cast<GGraph3D *>(rebuilt.get());
+    REQUIRE(g3d != nullptr);
+    CHECK(g3d->getSurfaceResolution() == std::make_tuple(std::size_t(150), std::size_t(120)));
+    const GGraph3D copy(*fine);
+    CHECK(copy.getSurfaceResolution() == fine->getSurfaceResolution());
+}
+
+TEST_CASE(
+    "ROOT names each 3-d graph and keeps the axis titles of one seen from above",
+    "[plotting]"
+) {
+    // Two 3-d graphs in one macro: each gets a name of its own, or the second would replace the
+    // first in ROOT's current directory.
+    auto map = smallSurface(surfaceProjection::NONE);
+    map->setDrawingArguments("CONT4Z");
+    auto surface = smallSurface(surfaceProjection::NONE);
+    surface->setDrawingArguments("SURF1");
+    GPlotDesigner gpd("two views", 2, 1);
+    gpd.setPlotBackend(plotBackend::ROOT);
+    gpd.registerPlotter(map);
+    gpd.registerPlotter(surface);
+    const std::string m = gpd.plot();
+    CHECK(m.contains("graph__0->SetName(\"graph__0\");"));
+    CHECK(m.contains("graph__1->SetName(\"graph__1\");"));
+
+    // Seen from above the frame is flat: the titles stand at the usual distance, not at the far
+    // offsets of a 3-d box, which would push them out of the pad.
+    CHECK(m.contains("graph__0->GetXaxis()->SetTitleOffset(1.25);"));
+    CHECK(m.contains("graph__0->GetYaxis()->SetTitleOffset(1.25);"));
+    CHECK(m.contains("graph__1->GetXaxis()->SetTitleOffset(2);"));
+    CHECK(m.contains("graph__1->GetYaxis()->SetTitleOffset(2.5);"));
+    // ... and its colour scale gets a margin wide enough for its labels.
+    CHECK(occurrences(m, "gPad->SetRightMargin(0.17);") == 1);
+}
+
 TEST_CASE("A projection refuses custom drawing arguments and being an overlay", "[plotting]") {
     auto g = smallSurface(surfaceProjection::FLOOR);
     g->setDrawingArguments("SURF2Z");

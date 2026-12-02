@@ -153,9 +153,11 @@ struct GPlotSpec {
     std::vector<std::string> columns; ///< axis/column names, e.g. {"x","y"} or {"x","ex","y","ey"}
 
     std::optional<std::size_t>
-        n_bins_x; ///< histograms: the number of x-bins; functions: the number of points sampled along x
+        n_bins_x; ///< histograms: the number of x-bins; functions: the number of points sampled along
+                  ///< x; 3-d graphs: the x-nodes of the interpolated surface
     std::optional<std::size_t>
-        n_bins_y; ///< 2-d histograms: the number of y-bins; 2-d functions: the points sampled along y
+        n_bins_y; ///< 2-d histograms: the number of y-bins; 2-d functions: the points sampled along
+                  ///< y; 3-d graphs: the y-nodes of the interpolated surface
 
     std::optional<std::tuple<double, double>> range_x; ///< histograms: a fixed (min,max) x range
                                                        ///< (absent: from the data); functions: the

@@ -80,7 +80,8 @@ std::string GnuplotEmitter::fileExtension() const {
 
 namespace {
 
-/** Grid nodes per axis onto which a projected surface's scattered points are interpolated. */
+/** Grid nodes per axis onto which a projected surface's scattered points are interpolated, unless
+ *  the graph sets a resolution of its own (GGraph3D::setSurfaceResolution()). */
 constexpr int GNUPLOT_SURFACE_GRID = 50;
 
 /******************************************************************************/
@@ -265,8 +266,10 @@ void emitDatablocks(
             // are interpolated onto a regular grid ONCE, into $Gn, and the gridding is switched off
             // again so that the pad's overlays keep their own points.
             if(projectionOf(*dp) != surfaceProjection::NONE) {
-                result << "set dgrid3d " << GNUPLOT_SURFACE_GRID << "," << GNUPLOT_SURFACE_GRID
-                       << '\n'
+                const GPlotSpec spec = dp->plotSpec();
+                // gnuplot's "rows" run along x, its "columns" along y.
+                result << "set dgrid3d " << spec.n_bins_x.value_or(GNUPLOT_SURFACE_GRID) << ","
+                       << spec.n_bins_y.value_or(GNUPLOT_SURFACE_GRID) << '\n'
                        << "set table $G" << db_idx << '\n'
                        << "splot $D" << db_idx << " using 1:2:3" << '\n'
                        << "unset table" << '\n'
