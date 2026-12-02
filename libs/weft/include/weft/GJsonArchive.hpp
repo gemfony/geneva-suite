@@ -88,6 +88,7 @@ namespace Gem::Weft {
  * insertion, so container reallocation cannot dangle. Each stack frame captures
  * the member key in force when it was opened, so a nested node is attached under
  * the right key even though inner @c member() calls overwrite the pending key.
+ * A floating-point value is formatted on the stack and handed over as a view.
  *
  * @par Navigation (load)
  * The loader walks the parsed tree in the same fixed member order: object
@@ -155,7 +156,8 @@ public:
     template <typename float_type>
     void put_fp(float_type v) {
         static_assert(std::is_floating_point_v<float_type>);
-        place(boost::json::value(fp_to_string(v)));
+        fp_buffer_t buf{};
+        place(boost::json::value(fp_to_chars(v, buf)));
     }
 
     /** @brief Stores a string. @param s The string. */
@@ -250,12 +252,15 @@ private:
         }
     }
 
+    // 64 characters hold the text of every value of the three floating-point types
+    using fp_buffer_t = std::array<char, 64>;
+
     // Formats a floating-point value as an exact, re-parseable decimal (float/double:
     // the shortest form that reads back to the same value) or hex-float (long double)
-    // string, independent of the locale. 64 characters hold every value of the three types.
+    // text, independent of the locale, into the caller's buffer @p buf, and returns it as
+    // a view into @p buf: no string is built per value, the JSON tree copies the text
     template <typename float_type>
-    static std::string fp_to_string(float_type v) {
-        std::array<char, 64> buf{};
+    static std::string_view fp_to_chars(float_type v, fp_buffer_t &buf) {
         std::to_chars_result r{};
         if constexpr(std::is_same_v<float_type, long double>) {
             r = std::to_chars(buf.data(), buf.data() + buf.size(), v, std::chars_format::hex);
@@ -263,7 +268,7 @@ private:
         else {
             r = std::to_chars(buf.data(), buf.data() + buf.size(), v);
         }
-        return {buf.data(), r.ptr};
+        return {buf.data(), static_cast<std::size_t>(r.ptr - buf.data())};
     }
 
     boost::json::value root_;

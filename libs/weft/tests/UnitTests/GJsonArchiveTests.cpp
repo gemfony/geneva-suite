@@ -30,6 +30,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <charconv>
 #include <clocale>
 #include <cmath>
 #include <cstddef>
@@ -585,4 +586,139 @@ TEST_CASE(
     // Twice the values: the vector that receives them grows once more (it doubles), nothing else
     CHECK(allocationsToRead<double>(2000) <= allocationsToRead<double>(1000) + 1);
     CHECK(allocationsToRead<float>(2000) <= allocationsToRead<float>(1000) + 1);
+}
+
+// ---------------------------------------------------------------------------
+// Writing a value builds no string of its own: a floating-point value is formatted into a buffer
+// on the stack and handed to the JSON tree as a view. Before, each floating-point value cost a
+// temporary std::string (the shortest text of a double mostly needs the heap) on top of the JSON
+// string. The text written is the same as before.
+
+namespace {
+
+/** @brief An object nested under a key that needs the heap in a std::string */
+struct FpInner {
+    double v = 0.0;
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned) {
+        ar &Gem::Weft::make_nvp("v", v);
+    }
+};
+
+/** @brief Floating-point values of every kind, and an object and an array under long keys */
+struct FpSet {
+    std::vector<double> doubles;
+    std::vector<float> floats;
+    FpInner aNestedObjectWithALongKey;
+    std::vector<FpInner> aNestedArrayWithALongKey;
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned) {
+        ar &Gem::Weft::make_nvp("doubles", doubles);
+        ar &Gem::Weft::make_nvp("floats", floats);
+        ar &Gem::Weft::make_nvp("aNestedObjectWithALongKey", aNestedObjectWithALongKey);
+        ar &Gem::Weft::make_nvp("aNestedArrayWithALongKey", aNestedArrayWithALongKey);
+    }
+};
+
+/** @brief An object that holds an integer, which the JSON tree stores without the heap */
+struct IntInner {
+    std::int64_t v = 0;
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned) {
+        ar &Gem::Weft::make_nvp("v", v);
+    }
+};
+
+/** @brief The allocations made while writing @p values (a container of objects) @param values
+ *  The values @return The number of allocations */
+template <typename values_type>
+std::size_t allocationsToWrite(const values_type &values) {
+    GJsonOArchive oa;
+
+    const std::size_t before = allocationsCounted();
+    countingAllocations() = true;
+    oa & values;
+    countingAllocations() = false;
+    return allocationsCounted() - before;
+}
+
+} // namespace
+
+TEST_CASE(
+    "GJsonArchive: floating-point values and nested keys are written as before",
+    "[common][archive][json]"
+) {
+    using dl = std::numeric_limits<double>;
+    using fl = std::numeric_limits<float>;
+    FpSet set;
+    set.doubles = {
+        0.1,
+        -0.0,
+        1.0 / 3.0,
+        1e300,
+        dl::denorm_min(),
+        dl::max(),
+        -dl::min(),
+        123456.789,
+        0.1234567890123456,
+        dl::lowest(),
+        dl::quiet_NaN(),
+        dl::infinity(),
+        -dl::infinity()
+    };
+    set.floats =
+        {0.1F, -0.0F, 1.0F / 3.0F, fl::denorm_min(), fl::max(), fl::quiet_NaN(), -fl::infinity()};
+    set.aNestedObjectWithALongKey.v = 2.5;
+    set.aNestedArrayWithALongKey = {FpInner{.v = 1e-5}, FpInner{.v = -7.25}};
+
+    GJsonOArchive oa;
+    oa & set;
+    CHECK(
+        oa.str() ==
+        R"({"doubles":["0.1","-0","0.3333333333333333","1e+300","5e-324","1.7976931348623157e+308",)"
+        R"("-2.2250738585072014e-308","123456.789","0.1234567890123456","-1.7976931348623157e+308",)"
+        R"("nan","inf","-inf"],"floats":["0.1","-0","0.33333334","1e-45","3.4028235e+38","nan",)"
+        R"("-inf"],"aNestedObjectWithALongKey":{"v":"2.5"},"aNestedArrayWithALongKey":)"
+        R"([{"v":"1e-05"},{"v":"-7.25"}]})"
+    );
+
+    // long double is written as a hexadecimal float, whose digits depend on the platform's
+    // long double: it is compared with std::to_chars rather than with a fixed text
+    for(const long double x :
+        {0.1L,
+         -0.0L,
+         1.0L / 3.0L,
+         std::numeric_limits<long double>::max(),
+         std::numeric_limits<long double>::denorm_min(),
+         std::numeric_limits<long double>::infinity()}) {
+        std::array<char, 64> buf{};
+        const auto r =
+            std::to_chars(buf.data(), buf.data() + buf.size(), x, std::chars_format::hex);
+        GJsonOArchive ld;
+        ld & x;
+        CHECK(ld.str() == "\"" + std::string(buf.data(), r.ptr) + "\"");
+    }
+}
+
+TEST_CASE(
+    "GJsonArchive: writing a floating-point value builds no string of its own",
+    "[common][archive][json]"
+) {
+    // What the JSON tree itself allocates per object is the same for both sides of the comparison,
+    // so the difference of a thousand more objects is what the writer adds. Before, a double whose
+    // text needs the heap cost 2 allocations more than an integer (the JSON string and a temporary
+    // std::string)
+    const auto growth = [](const auto &make) {
+        return allocationsToWrite(make(2000)) - allocationsToWrite(make(1000));
+    };
+    const std::size_t doubles = growth([](std::size_t n) {
+        return std::vector<FpInner>(n, FpInner{.v = 0.1234567890123456});
+    });
+    const std::size_t integers = growth([](std::size_t n) {
+        return std::vector<IntInner>(n, IntInner{.v = 1234567890123456});
+    });
+    CHECK(doubles <= integers + 1000 + 16); // the JSON string only
 }
