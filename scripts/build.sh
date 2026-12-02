@@ -279,7 +279,7 @@ _check_bool() {
 	fi
 }
 
-# The two CUDA opt-ins (USECUDARNG, BUILDGPUCONSUMER) and BUILDMQTTCONSUMER are tri-state:
+# The two CUDA opt-ins (USECUDARNG, BUILDGPUCONSUMER) are tri-state:
 # auto|on|off.
 # Legacy 0|1 values are still accepted (and forwarded as-is; CMake maps them).
 _check_cuda_tristate() {
@@ -333,7 +333,7 @@ _check_bool VERBOSEMAKEFILE  "${VERBOSEMAKEFILE}"
 _check_bool BUILDMPICONSUMER "${BUILDMPICONSUMER}"
 _check_cuda_tristate USECUDARNG       "${USECUDARNG}"
 _check_cuda_tristate BUILDGPUCONSUMER "${BUILDGPUCONSUMER}"
-_check_cuda_tristate BUILDMQTTCONSUMER "${BUILDMQTTCONSUMER}"
+_check_bool BUILDMQTTCONSUMER "${BUILDMQTTCONSUMER}"
 _check_bool SKIPALLCUDA      "${SKIPALLCUDA}"
 _check_bool FORCECUDA        "${FORCECUDA}"
 _check_bool GIMAGE_USE_FLOAT "${GIMAGE_USE_FLOAT}"
@@ -428,7 +428,7 @@ _print_preset() {
 	_preset_add "GEM_BUILD_BENCHMARKS"         "BOOL"   "${BUILDBENCHMARKS}"
 	_preset_add "GEM_BUILD_WITH_MPI_CONSUMER"  "BOOL"   "${BUILDMPICONSUMER}"
 	_preset_add "GEM_BUILD_WITH_GPU_CONSUMER"  "STRING" "${BUILDGPUCONSUMER}"
-	_preset_add "GEM_BUILD_WITH_MQTT_CONSUMER" "STRING" "${BUILDMQTTCONSUMER}"
+	_preset_add "GEM_BUILD_WITH_MQTT_CONSUMER" "BOOL"   "${BUILDMQTTCONSUMER}"
 	_preset_add "GEM_USE_CUDA_RNG"             "STRING" "${USECUDARNG}"
 	if [ -n "${BOOSTROOT}" ]; then
 		_preset_add "BOOST_ROOT"       "PATH" "${BOOSTROOT}"

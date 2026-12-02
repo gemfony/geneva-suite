@@ -707,7 +707,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   bytes; a larger one fails (`beast` and `mpi` carry larger ones). No encryption and no login, as
   with `beast`: the broker belongs on a trusted network and needs `set_tcp_nodelay` (`INSTALL`).
   With 402 clients it reached 71 % of `beast`'s speed-up at evaluations of 10 ms and the same
-  from about 1 s on. Built when the Boost in use has Boost.MQTT5 (`BUILDMQTTCONSUMER`).
+  from about 1 s on. Built by default (`BUILDMQTTCONSUMER`, on or off); it needs Boost.MQTT5,
+  part of every Boost Geneva accepts.
 - **0 threads means the hardware threads assigned to the process.** `getNHardwareThreads()`
   counts the hardware threads the process may run on -- on Linux its affinity mask, so a job that
   a batch system or `taskset` gives 4 cores of a 64-core node gets 4 -- and every request for 0

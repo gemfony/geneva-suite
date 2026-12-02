@@ -159,32 +159,25 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 
 	INCLUDE_DIRECTORIES(${Boost_INCLUDE_DIRS})
 
-	# The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: auto|on|off, declared in the top-level
-	# CMakeLists.txt) needs Boost.MQTT5, which not every Boost has. Resolved here into
+	# The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: on|off, declared in the top-level
+	# CMakeLists.txt) needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts. Resolved here into
 	# GEM_MQTT_CONSUMER_ENABLED and the compile definition GEM_BUILD_WITH_MQTT_CONSUMER.
-	SET(GEM_MQTT_CONSUMER_ENABLED FALSE)
-	IF(NOT DEFINED GEM_BUILD_WITH_MQTT_CONSUMER)
-		SET(GEM_BUILD_WITH_MQTT_CONSUMER "auto")
+	IF(NOT GEM_BUILD_WITH_MQTT_CONSUMER MATCHES "^([Oo][Nn]|[Oo][Ff][Ff]|1|0|[Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$")
+		MESSAGE(FATAL_ERROR "GEM_BUILD_WITH_MQTT_CONSUMER (genevaConfig.gcfg: BUILDMQTTCONSUMER) is on or "
+			"off, not '${GEM_BUILD_WITH_MQTT_CONSUMER}'")
 	ENDIF()
-	STRING(TOLOWER "${GEM_BUILD_WITH_MQTT_CONSUMER}" _gem_mqtt)
-	IF(NOT _gem_mqtt MATCHES "^(off|0|false|no)$")
-		SET(_gem_mqtt_found FALSE)
-		FOREACH(_gem_dir IN LISTS Boost_INCLUDE_DIRS)
-			IF(EXISTS "${_gem_dir}/boost/mqtt5/mqtt_client.hpp")
-				SET(_gem_mqtt_found TRUE)
-			ENDIF()
-		ENDFOREACH()
-		IF(_gem_mqtt_found)
-			SET(GEM_MQTT_CONSUMER_ENABLED TRUE)
-			ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_MQTT_CONSUMER)
-			MESSAGE(STATUS "MQTT consumer (GEM_BUILD_WITH_MQTT_CONSUMER=${GEM_BUILD_WITH_MQTT_CONSUMER}): built (Boost.MQTT5 found)")
-		ELSEIF(_gem_mqtt MATCHES "^(on|1|true|yes)$")
-			MESSAGE(FATAL_ERROR "GEM_BUILD_WITH_MQTT_CONSUMER=on, but the Boost in use has no Boost.MQTT5 (boost/mqtt5/mqtt_client.hpp)")
-		ELSE()
-			MESSAGE(STATUS "MQTT consumer (GEM_BUILD_WITH_MQTT_CONSUMER=auto): not built, the Boost in use has no Boost.MQTT5")
+	SET(GEM_MQTT_CONSUMER_ENABLED ${GEM_BUILD_WITH_MQTT_CONSUMER})
+	IF(GEM_MQTT_CONSUMER_ENABLED)
+		FIND_PATH(GEM_BOOST_MQTT5_DIR boost/mqtt5/mqtt_client.hpp PATHS ${Boost_INCLUDE_DIRS} NO_DEFAULT_PATH)
+		IF(NOT GEM_BOOST_MQTT5_DIR)
+			MESSAGE(FATAL_ERROR "The MQTT consumer needs Boost.MQTT5 (boost/mqtt5/mqtt_client.hpp), part of "
+				"Boost since 1.88; the Boost in use (${Boost_INCLUDE_DIRS}) has none. Use a complete "
+				"Boost (INSTALL) or build without the MQTT consumer (BUILDMQTTCONSUMER=0)")
 		ENDIF()
+		ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_MQTT_CONSUMER)
+		MESSAGE(STATUS "MQTT consumer: built")
 	ELSE()
-		MESSAGE(STATUS "MQTT consumer (GEM_BUILD_WITH_MQTT_CONSUMER=off): not built")
+		MESSAGE(STATUS "MQTT consumer: not built (GEM_BUILD_WITH_MQTT_CONSUMER=off)")
 	ENDIF()
 
 	# The MPI consumer needs MPI for C++, and its tests and examples are run by the MPI launcher

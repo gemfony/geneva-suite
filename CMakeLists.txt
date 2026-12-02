@@ -77,15 +77,11 @@ set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 set(GEM_BUILD_WITH_GPU_CONSUMER "auto" CACHE STRING "Build the GPU consumer (GGPUConsumerT) into courtier and expose the 'gpu' mnemonic: auto|on|off")
 set_property(CACHE GEM_BUILD_WITH_GPU_CONSUMER PROPERTY STRINGS auto on off)
 
-# Whether to build the MQTT transport (GMqttConsumerT, the "mqtt" consumer mnemonic) into courtier.
-# It needs Boost.MQTT5, a header-only part of Boost that not every Boost has:
-#   auto -> build it when the Boost found has boost/mqtt5/mqtt_client.hpp
-#   on   -> require it (FATAL_ERROR if the header is missing)
-#   off  -> never build it
-# Resolved in CMakeModules/CommonGemBuild.cmake, once Boost is found, into the boolean
-# GEM_MQTT_CONSUMER_ENABLED used downstream.
-set(GEM_BUILD_WITH_MQTT_CONSUMER "auto" CACHE STRING "Build the MQTT transport into courtier and expose the 'mqtt' mnemonic: auto|on|off")
-set_property(CACHE GEM_BUILD_WITH_MQTT_CONSUMER PROPERTY STRINGS auto on off)
+# Whether to build the MQTT transport (GMqttConsumerT, the "mqtt" consumer mnemonic) into courtier:
+# on (the default) or off. It needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts (Boost 1.88 release notes, "New
+# Libraries"); a Boost without it, or another value than on/off, stops the configure
+# (CMakeModules/CommonGemBuild.cmake, once Boost is found, which also sets GEM_MQTT_CONSUMER_ENABLED).
+option(GEM_BUILD_WITH_MQTT_CONSUMER "Build the MQTT transport into courtier and expose the 'mqtt' mnemonic" ON)
 
 # Build example cuda-worker (the Mona-Lisa problem) with FLOAT parameters + a float GPU kernel. This
 # is the DEFAULT (ON): FP32 is ~14x faster than FP64 at the 1000-triangle workload on consumer GPUs.
@@ -910,10 +906,12 @@ IF (GEM_BUILD_TESTS)
 	# (CMakeModules/CheckConfigureRefuses.cmake configures the sources once more per case):
 	#   MpiWithoutLauncher  the MPI consumer with tests, but no MPI launcher
 	#   OtherSystem         a system other than Linux (or, with a warning, macOS)
+	#   MqttNotOnOrOff      GEM_BUILD_WITH_MQTT_CONSUMER other than on or off
 	SET(_refuse_MpiWithoutLauncher
 		"-DGEM_BUILD_WITH_MPI_CONSUMER=ON|-DGEM_BUILD_TESTS=ON|-DMPIEXEC_EXECUTABLE=" "openmpi-bin")
 	SET(_refuse_OtherSystem "-DCMAKE_SYSTEM_NAME=FreeBSD" "not on FreeBSD")
-	FOREACH(_case MpiWithoutLauncher OtherSystem)
+	SET(_refuse_MqttNotOnOrOff "-DGEM_BUILD_WITH_MQTT_CONSUMER=auto" "is on or off, not 'auto'")
+	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff)
 		LIST(GET _refuse_${_case} 0 _args)
 		LIST(GET _refuse_${_case} 1 _expect)
 		ADD_TEST(

@@ -118,10 +118,9 @@ BUILDMPICONSUMER="1"
 BUILDGPUCONSUMER="auto"
 
 # Whether to build the MQTT transport into the courtier library and expose the "mqtt" consumer
-# mnemonic: server and clients talk through an MQTT broker. It needs Boost.MQTT5, a header-only
-# part of Boost that not every Boost installation has.
-# Tri-state: "auto" (build it when the Boost in use has Boost.MQTT5) | "on" (require it) | "off".
-BUILDMQTTCONSUMER="auto"
+# mnemonic: server and clients talk through an MQTT broker. It needs Boost.MQTT5, part of Boost since 1.88
+# and so of every Boost Geneva accepts; a Boost without it stops the configure.
+BUILDMQTTCONSUMER="1"
 
 # Whether to instrument all libraries, tests and programs with clang's
 # source-based coverage (needs COMPILER="clang" and the LLVM tools llvm-profdata
