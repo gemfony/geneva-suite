@@ -917,9 +917,11 @@ IF (GEM_BUILD_TESTS)
 	# Settings the build cannot honour stop the configure with a message that says what to do
 	# (CMakeModules/CheckConfigureRefuses.cmake configures the sources once more per case):
 	#   MpiWithoutLauncher  the MPI consumer with tests, but no MPI launcher
+	#   OtherSystem         a system other than Linux (or, with a warning, macOS)
 	SET(_refuse_MpiWithoutLauncher
 		"-DGEM_BUILD_WITH_MPI_CONSUMER=ON|-DGEM_BUILD_TESTS=ON|-DMPIEXEC_EXECUTABLE=" "openmpi-bin")
-	FOREACH(_case MpiWithoutLauncher)
+	SET(_refuse_OtherSystem "-DCMAKE_SYSTEM_NAME=FreeBSD" "not on FreeBSD")
+	FOREACH(_case MpiWithoutLauncher OtherSystem)
 		LIST(GET _refuse_${_case} 0 _args)
 		LIST(GET _refuse_${_case} 1 _expect)
 		ADD_TEST(

@@ -141,27 +141,11 @@ MACRO (
 
 ENDMACRO()
 
-###############################################################################
-# Identifies the operating system and version of the host system
-#
-FUNCTION (
-    FIND_HOST_OS
-    GEM_OS_NAME_OUT
-    GEM_OS_VERSION_OUT
-)
-    execute_process(COMMAND uname -r OUTPUT_VARIABLE LINUX_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE)
-    SET(${GEM_OS_NAME_OUT} "Linux" PARENT_SCOPE)
-    SET(${GEM_OS_VERSION_OUT} "${LINUX_VERSION}" PARENT_SCOPE)
-ENDFUNCTION()
-
 ################################################################################
 # Sets the compiler flags for this platform and compiler
 #
 FUNCTION (
     SET_COMPILER_FLAGS
-    GEM_OS_NAME_IN
-    GEM_OS_VERSION_IN
-    GEM_BUILD_MODE_IN
 )
     SET(FLAGS_LOCAL "${CMAKE_CXX_FLAGS}")
 
@@ -183,49 +167,20 @@ FUNCTION (
     SET(CMAKE_CXX_FLAGS "${FLAGS_LOCAL}" PARENT_SCOPE)
 ENDFUNCTION()
 
-################################################################################
-# Sets the linker flags for this platform and compiler
-#
-FUNCTION (
-    SET_LINKER_FLAGS
-    GEM_OS_NAME_IN
-    GEM_OS_VERSION_IN
-    GEM_BUILD_MODE_IN
-)
-    IF(CMAKE_CXX_COMPILER_ID MATCHES ${GNU_DEF_IDENTIFIER})
-        # For GCC version < 9.0 add the filesystem library explicitly
-        IF(${CMAKE_CXX_COMPILER_VERSION} VERSION_LESS 9.0)
-            SET (CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -lstdc++fs" PARENT_SCOPE)
-            SET (CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -lstdc++fs" PARENT_SCOPE)
-        ENDIF()
-    ENDIF()
-ENDFUNCTION()
-
-###############################################################################
-# Determines other build flags for this platform and compiler
-#
-FUNCTION (
-    GET_BUILD_FLAGS
-    GEM_OS_NAME_IN
-    GEM_OS_VERSION_IN
-    GEM_BUILD_MODE_IN
-    PLATFORM_NEEDS_LIBRARY_LINKING_OUT
-)
-    # Linux does not need explicit library linking in ADD_LIBRARY targets
-    SET(${PLATFORM_NEEDS_LIBRARY_LINKING_OUT} FALSE PARENT_SCOPE)
-ENDFUNCTION()
-
 ###############################################################################
 # Identifies unsupported setups as early as possible
 #
 FUNCTION (
     FLAG_UNSUPPORTED_SETUPS
-    GEM_OS_NAME_IN
-    GEM_OS_VERSION_IN
-    GEM_BUILD_MODE_IN
 )
-    IF(NOT ${GEM_OS_NAME_IN} STREQUAL "Linux")
-        MESSAGE(FATAL_ERROR "Geneva only supports Linux.")
+    # The system the build is made for (INSTALL): Linux; macOS has been built experimentally and is
+    # not tested regularly; nothing else.
+    IF(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        MESSAGE(WARNING "Geneva is built and tested on Linux; on macOS it has been built "
+            "experimentally only and is not tested regularly (INSTALL)")
+    ELSEIF(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        MESSAGE(FATAL_ERROR "Geneva builds on Linux (and experimentally on macOS), "
+            "not on ${CMAKE_SYSTEM_NAME} (INSTALL)")
     ENDIF()
 
     # The compiler floor is the GCC and Clang that Ubuntu 26.10, the recommended platform, ships:

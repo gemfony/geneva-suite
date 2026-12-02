@@ -66,22 +66,10 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 
 	VALIDATE_BUILD_TYPE()
 
-	################################################################################
-	# Identify the operating system
-
-	FIND_HOST_OS (
-			"GEM_OS_NAME"
-			"GEM_OS_VERSION"
-	)
-
 	###############################################################################
 	# Identify unsupported setups as early as possible
 
-	FLAG_UNSUPPORTED_SETUPS(
-			${GEM_OS_NAME}
-			${GEM_OS_VERSION}
-			${GEM_BUILD_TYPE}
-	)
+	FLAG_UNSUPPORTED_SETUPS()
 
 	################################################################################
 	# Set the C++ standard to be used
@@ -109,29 +97,9 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	SET(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
 	################################################################################
-	# Set the compiler and linker flags
+	# Set the compiler flags
 
-	SET_COMPILER_FLAGS (
-			${GEM_OS_NAME}
-			${GEM_OS_VERSION}
-			${GEM_BUILD_TYPE}
-	)
-
-	SET_LINKER_FLAGS (
-			${GEM_OS_NAME}
-			${GEM_OS_VERSION}
-			${GEM_BUILD_TYPE}
-	)
-
-	################################################################################
-	# Set other necessary build flags
-
-	GET_BUILD_FLAGS (
-			${GEM_OS_NAME}
-			${GEM_OS_VERSION}
-			${GEM_BUILD_TYPE}
-			"PLATFORM_NEEDS_LIBRARY_LINKING"
-	)
+	SET_COMPILER_FLAGS()
 
 	################################################################################
 	# Geneva only supports shared libraries
@@ -402,7 +370,7 @@ IF(NOT COMMON_GEM_BUILD_INCLUDED)
 	ELSE()
 		MESSAGE ("\tproducing sparse CMake output")
 	ENDIF()
-	MESSAGE ("\tfor operating system:\t\t ${GEM_OS_NAME}")
+	MESSAGE ("\tfor operating system:\t\t ${CMAKE_SYSTEM_NAME}")
 	MESSAGE ("\tto install into prefix:\t\t ${INFO_INSTALL_PREFIX}")
 	MESSAGE ("")
 	MESSAGE ("========================================\n")
