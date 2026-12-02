@@ -111,17 +111,18 @@ bool isBetter(
 /**
  * @brief Checks whether the first individual is worse than the second.
  *
- * Defined as the negation of isBetter(); the comparison uses the first (main) fitness criterion.
+ * Strictly worse, i.e. isBetter() with the arguments swapped; the comparison uses the first (main)
+ * fitness criterion, and both items are checked to share the same maxMode.
  *
  * @param x_ptr The work item tested for being the worse one
  * @param y_ptr The work item it is compared against
- * @return true if x_ptr is worse than (or not better than) y_ptr, false otherwise
+ * @return true if x_ptr is strictly worse than y_ptr, false otherwise (also for equal fitness)
  */
 bool isWorse(
     const std::shared_ptr<Genome::GGenome> &x_ptr,
     const std::shared_ptr<Genome::GGenome> &y_ptr
 ) {
-    return not isBetter(x_ptr, y_ptr);
+    return isBetter(y_ptr, x_ptr);
 }
 
 /******************************************************************************/
@@ -147,15 +148,16 @@ bool isBetter(const double x, const double y, const maxMode m) {
 /**
  * @brief Checks whether the first value is worse than the second for a given optimization direction.
  *
- * Defined as the negation of isBetter().
+ * Strictly worse, i.e. isBetter() with the arguments swapped.
  *
  * @param x The value tested for being the worse one
  * @param y The value it is compared against
  * @param m The optimization direction (MAXIMIZE: larger is better; MINIMIZE: smaller is better)
- * @return true if x is worse than (or not better than) y under the given maxMode, false otherwise
+ * @return true if x is strictly worse than y under the given maxMode, false otherwise (also for equal
+ *         values; NaN is worse than every number and equal to another NaN)
  */
 bool isWorse(const double x, const double y, const maxMode m) {
-    return not isBetter(x, y, m);
+    return isBetter(y, x, m);
 }
 
 /******************************************************************************/

@@ -131,6 +131,7 @@ struct GOptimizationAlgorithmSettings {
     /// The number of iterations after which a report is issued (0: none)
     std::uint32_t report_interval = DEFAULTREPORTITER;
     /// The number of best individuals recorded: the capacity of the global and of the iteration archive
+    /// (0: no limit; the global archive then keeps every distinct individual offered to it)
     std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS;
     /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
     std::int32_t cp_interval = DEFAULTCHECKPOINTIT;
@@ -230,7 +231,10 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "n_record_best_individuals",
                 &S::n_record_best_individuals,
-                "Indicates how many \"best\" individuals should be recorded in each iteration"
+                "Indicates how many \"best\" individuals should be recorded in each iteration.\n"
+                "0 means: no limit. The global archive then keeps every distinct individual\n"
+                "offered to it, in the Pareto modes of the evolutionary algorithm the\n"
+                "non-dominated individuals of the whole run."
             ),
             setting(
                 "cp_interval",
@@ -383,7 +387,6 @@ private:
             ),
             Gem::Common::make_member("stall_counter_", self.stall_counter_),
             Gem::Common::make_member("cp_last_", self.cp_last_),
-            Gem::Common::make_member("worst_known_valids_cnt_", self.worst_known_valids_cnt_),
             Gem::Common::make_atomic_member("halted_", self.halted_),
             Gem::Common::make_cloneable_container_member(
                 "pluggable_monitors_cnt_",
@@ -1180,8 +1183,6 @@ private:
     /// file system, against which the termination file's modification time is compared
     mutable std::filesystem::file_time_type file_start_time_;
     std::atomic<bool> halted_{true}; ///< Set to true when halt() has returned "true"
-    std::vector<std::tuple<double, double>>
-        worst_known_valids_cnt_; ///< Stores the worst known valid evaluations up to the current iteration (first entry: raw, second: tranformed)
     /// A collection of monitors. Shared, not owned: a monitor registered through GOptimizer is
     /// co-owned by GOptimizer and by every algorithm of a chain, so that it observes the whole run
     /// (see GOptimizer::pluggable_monitors_cnt_). Deep-cloned only when one algorithm is loaded

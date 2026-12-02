@@ -105,6 +105,7 @@
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
@@ -3021,6 +3022,151 @@ TEST_CASE("Nelder-Mead optimizes a 1-D individual", "[flat][oa][nm]") {
 
 /******************************************************************************/
 
+namespace {
+
+/** @brief f(x, y) = x^2 + 4 y^2 on the internal coordinate of two unbounded doubles, so that the vertices
+ *  and trial points of a hand-built simplex are the points the test names. */
+class ElongatedBowl2D : public Genome::GGenomeT<ElongatedBowl2D> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "ElongatedBowl2D";
+
+    ElongatedBowl2D() {
+        Genome::GGenomeBuilder b;
+        b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 1.}}).init(0.);
+        this->setGenome(b.build());
+    }
+    ElongatedBowl2D(const ElongatedBowl2D &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        auto const v = this->internalFPValues(activityMode::ACTIVEONLY);
+        return {(v[0] * v[0]) + (4. * v[1] * v[1])};
+    }
+};
+
+/** @brief Opens the two Nelder-Mead steps of an iteration, so that a simplex can be driven by hand. */
+class SteppedNelderMead : public OA::GNelderMead {
+public:
+    using OA::GNelderMead::applyNelderMeadDecision;
+    using OA::GNelderMead::proposeTrials;
+
+    /** @brief One simplex of three vertices in two dimensions, plus its four trial slots, laid out
+     *  by a run of one iteration */
+    SteppedNelderMead() {
+        this->settings().n_simplices = 1;
+        this->settings().max_iterations = 1;
+        this->settings().report_interval = 0;
+        this->push_back(ElongatedBowl2D().clone());
+        this->optimize();
+        // The end of a run takes the personalities away; an accepted trial records its position in one
+        for(std::size_t i = 0; i < this->size(); ++i) {
+            auto personality = std::make_shared<OA::GPositionPersonalityTraits>();
+            personality->setPopulationPosition(i);
+            this->at(i)->setPersonality(personality);
+        }
+    }
+
+    void place(std::size_t pos, double x, double y) {
+        this->at(pos)->assignFPValueVectorInternal({x, y}, activityMode::ACTIVEONLY);
+    }
+
+    /** @brief What the consumer does in an iteration: every individual that is due is evaluated */
+    void evaluateDue() {
+        for(auto &ind : *this) {
+            if(ind->is_due_for_processing()) {
+                ind->process();
+            }
+        }
+    }
+
+    std::vector<double> vertex(std::size_t v) const {
+        return this->at(v)->internalFPValues(activityMode::ACTIVEONLY);
+    }
+};
+
+} // namespace
+
+TEST_CASE("Nelder-Mead applies trials only to the vertex they were built for", "[oa][nm]") {
+    // After a shrink (or a restart) the moved vertices are not evaluated yet. Their trials can only be
+    // built once their fitness is known: the worst vertex is chosen among real values, and the
+    // accepted trial replaces that same vertex. Guards against the trials of one unevaluated vertex
+    // being built and then loaded into another vertex that turned out to be the worst.
+    SteppedNelderMead nm;
+    nm.place(0, 0., 0.); // f = 0
+    nm.evaluateDue();
+    nm.place(1, 1., 0.); // f = 1, moved by a shrink: not yet evaluated
+    nm.place(2, 0., 1.); // f = 4, moved by a shrink: not yet evaluated
+
+    // The iteration of the shrink, and the next one
+    nm.proposeTrials();
+    nm.evaluateDue();
+    nm.applyNelderMeadDecision();
+    CHECK(nm.vertex(1) == std::vector<double>{1., 0.});
+    CHECK(nm.vertex(2) == std::vector<double>{0., 1.});
+
+    // With all vertices known, the worst (0, 1) is reflected to (1, -1) with f = 5 >= 4, and its inside
+    // contraction (0.25, 0.5) with f = 1.0625 < 4 replaces it (Lagarias et al. 1998, step 4).
+    nm.proposeTrials();
+    nm.evaluateDue();
+    nm.applyNelderMeadDecision();
+    CHECK(nm.vertex(0) == std::vector<double>{0., 0.});
+    CHECK(nm.vertex(1) == std::vector<double>{1., 0.});
+    CHECK(nm.vertex(2) == std::vector<double>{0.25, 0.5});
+}
+
+/******************************************************************************/
+
+namespace {
+
+/** @brief One double; the result is +infinity on [0.5, 5) and -infinity on (-5, -0.5], so that every
+ *  two individuals of one sign tie. */
+class InfiniteEnergy : public Genome::GGenomeT<InfiniteEnergy> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "InfiniteEnergy";
+
+    explicit InfiniteEnergy(double sign = 1.) {
+        Genome::GGenomeBuilder b;
+        if(sign > 0.) {
+            b.addDoubles(1, Genome::Bounds{0.5, 5.}).init(3.);
+        }
+        else {
+            b.addDoubles(1, Genome::Bounds{-5., -0.5}).init(-3.);
+        }
+        this->setGenome(b.build());
+    }
+    InfiniteEnergy(const InfiniteEnergy &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        return {std::copysign(
+            std::numeric_limits<double>::infinity(),
+            this->parameterValues<double>()[0]
+        )};
+    }
+};
+
+} // namespace
+
+TEST_CASE("Simulated annealing accepts a child that ties its parent at infinity", "[oa]") {
+    // A child as good as its parent is accepted (Metropolis: Delta E <= 0). Guards against the
+    // difference of two equal infinities, NaN, rejecting every child, so that the parent never moved.
+    for(double const sign : {1., -1.}) {
+        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        sa->settings().population_size = 4;
+        sa->settings().n_parents = 1;
+        sa->settings().max_iterations = 3;
+        sa->settings().report_interval = 0;
+        sa->push_back(InfiniteEnergy(sign).clone());
+        auto const start = sa->at(0)->parameterValues<double>();
+        sa->optimize();
+        CHECK(sa->at(0)->parameterValues<double>() != start);
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
     auto pop = std::make_shared<OA::GParameterScan>();
     // A 5-step grid per dimension over [-5, 5] includes 0, so the sphere optimum is on the grid.
@@ -3627,7 +3773,58 @@ protected:
     }
 };
 
+/**
+ * @brief Two opposed criteria, f1 = sum x_i^2 and f2 = -f1, both minimized: no individual dominates
+ * another, so every population is one front whose two ends are the best and the worst by f1.
+ */
+class OpposedCriteria : public Genome::GGenomeT<OpposedCriteria> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "OpposedCriteria";
+
+    OpposedCriteria() {
+        Genome::GGenomeBuilder b;
+        b.addDoubles(2, Genome::Bounds{-5., 5.}).init(1.0);
+        this->setGenome(b.build());
+        this->setNumberOfResults(2);
+    }
+    OpposedCriteria(const OpposedCriteria &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        auto const v = this->parameterValues<double>();
+        double const f1 = (v[0] * v[0]) + (v[1] * v[1]);
+        return {f1, -f1};
+    }
+};
+
 } /* anonymous namespace */
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Separable CMA-ES in the Pareto mode reports the iteration's best by the first criterion",
+    "[flat][oa][sepcma][pareto]"
+) {
+    // Both ends of the front have an infinite crowding distance, so the Pareto ranking puts either of
+    // them first. Guards against the iteration reporting the first-ranked individual, the worst by the
+    // first criterion half of the time, which the stall counter and the quality halt then read. Each
+    // run's chance to pass by luck is one half; twenty runs must all report the best.
+    for(int run = 0; run < 20; ++run) {
+        auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        pop->settings().pareto_mode = true;
+        pop->settings().max_iterations = 1;
+        pop->settings().report_interval = 0;
+        pop->push_back(OpposedCriteria().clone());
+        pop->optimize();
+
+        double best_f1 = std::numeric_limits<double>::max();
+        for(auto const &ind : *pop) {
+            best_f1 = std::min(best_f1, ind->raw_fitness(0));
+        }
+        CHECK(std::get<0>(pop->getBestCurrentPrimaryFitness()) == best_f1);
+    }
+}
 
 /******************************************************************************/
 
@@ -3782,31 +3979,8 @@ TEST_CASE(
     // hypervolume of the surviving front (which rewards BOTH convergence and coverage).
     constexpr std::size_t MU = 20;
 
-    // 2-D hypervolume w.r.t. a reference point, minimisation: keep the non-dominated points (f1 ascending,
-    // f2 strictly decreasing), then sum the dominated rectangles up to the reference.
-    auto hypervolume = [](std::vector<std::pair<double, double>> p, double rx, double ry) {
-        std::sort(p.begin(), p.end()); // by f1 ascending, then f2
-        std::vector<std::pair<double, double>> nd;
-        double best_f2 = std::numeric_limits<double>::infinity();
-        for(const auto &q : p) {
-            if(q.first >= rx || q.second >= ry) {
-                continue; // outside the reference box -> contributes nothing
-            }
-            if(q.second < best_f2) {
-                nd.push_back(q);
-                best_f2 = q.second;
-            }
-        }
-        double area = 0.;
-        for(std::size_t i = 0; i < nd.size(); ++i) {
-            const double next_f1 = (i + 1 < nd.size()) ? nd[i + 1].first : rx;
-            area += (next_f1 - nd[i].first) * (ry - nd[i].second);
-        }
-        return area;
-    };
-
     // One full optimization run; returns (spread, hypervolume) of the mu surviving parents.
-    auto run = [&hypervolume]() {
+    auto run = []() {
         auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 3 * MU;
         pop->settings().n_parents = MU;
@@ -3847,7 +4021,11 @@ TEST_CASE(
             min_f1 = (std::min)(min_f1, p.first);
             max_f1 = (std::max)(max_f1, p.first);
         }
-        return std::make_pair(max_f1 - min_f1, hypervolume(pts, 20.0, 20.0));
+        std::vector<std::vector<double>> points;
+        for(const auto &[f1, f2] : pts) {
+            points.push_back({f1, f2});
+        }
+        return std::make_pair(max_f1 - min_f1, OA::hypervolume(points, {20.0, 20.0}));
     };
 
     // The SPREAD assertion pins NSGA-II's boundary retention and is DETERMINISTIC by construction:
@@ -4070,6 +4248,45 @@ TEST_CASE("isBetter under a maxMode follows the direction and orders NaN last", 
         CHECK_FALSE(isBetter(nan, nan, m));
         CHECK(isWorse(nan, 1., m));
         CHECK_FALSE(isWorse(1., nan, m));
+    }
+}
+
+TEST_CASE("isWorse means strictly worse: a tie is neither better nor worse", "[helpers]") {
+    // isWorse(x, y) is isBetter(y, x). Guards against equal values counting as worse, which made
+    // every caller that asks for "strictly worse" treat a tie as a loss.
+    using Gem::Geneva::isWorse;
+    using Gem::Geneva::maxMode;
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+
+    SECTION("two values") {
+        CHECK(isWorse(2., 1., maxMode::MINIMIZE));
+        CHECK_FALSE(isWorse(1., 2., maxMode::MINIMIZE));
+        CHECK(isWorse(1., 2., maxMode::MAXIMIZE));
+        CHECK_FALSE(isWorse(2., 1., maxMode::MAXIMIZE));
+        for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+            CHECK_FALSE(isWorse(1., 1., m));
+            CHECK(isWorse(nan, 1., m));
+            CHECK_FALSE(isWorse(1., nan, m));
+            CHECK_FALSE(isWorse(nan, nan, m));
+        }
+    }
+
+    SECTION("two individuals, by their main fitness") {
+        for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+            auto const x = std::make_shared<SphereOA>();
+            auto const y = std::make_shared<SphereOA>();
+            x->settings().max_mode = m;
+            y->settings().max_mode = m;
+            x->process();
+            y->process();
+            CHECK_FALSE(isWorse(x, y)); // equal fitness
+            CHECK_FALSE(isWorse(y, x));
+
+            // y is better under MAXIMIZE, worse under MINIMIZE
+            y->setResult(0, x->raw_fitness(0) + 1.);
+            CHECK(isWorse(x, y) == (maxMode::MAXIMIZE == m));
+            CHECK(isWorse(y, x) == (maxMode::MINIMIZE == m));
+        }
     }
 }
 

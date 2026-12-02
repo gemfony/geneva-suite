@@ -32,7 +32,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
@@ -114,10 +113,10 @@ std::size_t GNelderMead::trialPos(std::size_t s, std::size_t t) const {
 /**
  * @brief Resets transient state so a fresh optimization run can start.
  *
- * Clears the pending-trials flag, then delegates to the base class.
+ * Clears the pending-trials flags, then delegates to the base class.
  */
 void GNelderMead::resetToOptimizationStart_() {
-    trials_pending_ = false;
+    trials_pending_.clear();
 
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
 }
@@ -138,22 +137,18 @@ std::tuple<double, double> GNelderMead::cycleLogic_() {
     // Oriented restart on stagnation (opt-in). Fires once every settings_.restart_threshold
     // stalled iterations: rebuild each simplex around its best vertex so a degenerate
     // collapse can be escaped. The restarted vertices invalidate any pending trials, so
-    // the decision is skipped and fresh trials are proposed below. Done here (not in
+    // the decision is skipped; fresh trials follow once the vertices are evaluated. Done here (not in
     // actOnStalls_, which must not dirty individuals) because the whole population is
     // re-evaluated this iteration anyway.
     if(settings_.restart_threshold != 0 && afterFirstIteration() &&
        getStallCounter() >= settings_.restart_threshold &&
        (getStallCounter() % settings_.restart_threshold == 0) && this->restartSimplices()) {
-        trials_pending_ = false;
-    }
-
-    if(afterFirstIteration() && trials_pending_) {
-        this->applyNelderMeadDecision();
+        trials_pending_.clear();
     }
 
     if(afterFirstIteration()) {
+        this->applyNelderMeadDecision();
         this->proposeTrials();
-        trials_pending_ = true;
     }
 
     evaluatePopulation_();
@@ -191,32 +186,34 @@ std::tuple<double, double> GNelderMead::cycleLogic_() {
  * remaining vertices are determined from the most recent evaluation; the four
  * candidates are written into the trial slots so they are evaluated in this
  * iteration. The acceptance rules (next iteration) then pick at most one of them.
+ *
+ * A simplex with a vertex that is not evaluated yet (moved by a shrink in this iteration or by a
+ * restart) gets no trials: which vertex is the worst is only known once they are evaluated, so the
+ * simplex waits one iteration.
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: one Nelder-Mead trial-generation step per simplex (worst vertex, centroid, then the four reflect/expand/contract/ocontract candidates derived from that same centroid); splitting would scatter one tightly coupled formula set
 void GNelderMead::proposeTrials() {
+    trials_pending_.assign(settings_.n_simplices, false);
     for(std::size_t s = 0; s < settings_.n_simplices; s++) {
         const std::size_t n_vert = n_fp_parms_first_ + 1;
 
-        // Collect vertex parameter vectors and (minimization) fitnesses
+        // Collect vertex parameter vectors and (minimization) fitnesses. (A vertex never holds a
+        // failed evaluation: the strict submission policy ends the run.)
         std::vector<std::vector<double>> vparm(n_vert);
         std::vector<double> vfit(n_vert);
-        for(std::size_t v = 0; v < n_vert; v++) {
+        bool evaluated = true;
+        for(std::size_t v = 0; v < n_vert && evaluated; v++) {
             auto &ind = this->at(vertexPos(s, v));
-            vparm[v] = ind->internalFPValues(activityMode::ACTIVEONLY);
-            // A vertex modified by a shrink in applyNelderMeadDecision() during
-            // this same iteration has not been re-evaluated yet (its stored
-            // result was invalidated). Parameters are always readable, but its
-            // fitness is not; treat such a vertex as the worst so it becomes the
-            // reflected point. It is re-evaluated by evaluatePopulation_()
-            // later in this iteration, so proper ranking resumes next cycle.
-            // (A vertex never holds a failed evaluation: the strict submission policy ends the run.)
-            if(ind->is_due_for_processing()) {
-                vfit[v] = std::numeric_limits<double>::max();
-            }
-            else {
+            evaluated = not ind->is_due_for_processing();
+            if(evaluated) {
+                vparm[v] = ind->internalFPValues(activityMode::ACTIVEONLY);
                 vfit[v] = minOnly_transformed_fitness((*ind));
             }
         }
+        if(not evaluated) {
+            continue;
+        }
+        trials_pending_[s] = true;
 
         // Worst vertex = largest minimization fitness
         std::size_t w = 0;
@@ -273,17 +270,21 @@ void GNelderMead::proposeTrials() {
  *
  * The reflection, expansion
  * and inside-contraction candidates were proposed in the previous iteration
- * (around the then-worst vertex) and have just been evaluated. Because the
- * vertices were not modified between proposal and this call, the worst vertex
- * recomputed here is the same one the trials were built for.
+ * (around the then-worst vertex) and have just been evaluated. Only a simplex
+ * with pending trials is decided: its trials were built from evaluated vertices,
+ * which were not modified since, so the worst vertex recomputed here (the same
+ * values, the same strict comparison) is the one the trials were built for.
  *
  * Accepting a trial is done via load(): the vertex thereby also
- * inherits the trial's already-known fitness, which keeps proposeTrials() in
- * the same iteration consistent (no stale ranking except after a shrink).
+ * inherits the trial's already-known fitness, so proposeTrials() in the same
+ * iteration can rank it; a shrunk simplex waits for its evaluation.
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent decision procedure: the standard Nelder-Mead acceptance tree (best/worst/second-worst ranking feeding the reflect/expand/contract/shrink cascade) per simplex; splitting the cascade would scatter one textbook algorithm's decision logic
 void GNelderMead::applyNelderMeadDecision() {
-    for(std::size_t s = 0; s < settings_.n_simplices; s++) {
+    for(std::size_t s = 0; s < trials_pending_.size(); s++) {
+        if(not trials_pending_[s]) {
+            continue;
+        }
         const std::size_t n_vert = n_fp_parms_first_ + 1;
 
         std::vector<double> vfit(n_vert);
@@ -475,7 +476,7 @@ void GNelderMead::initRunState_() {
         this->push_back(std::move(seeds[s]));
     }
 
-    trials_pending_ = false;
+    trials_pending_.clear();
     buildInitialSimplices();
 }
 

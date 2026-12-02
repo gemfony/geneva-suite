@@ -381,13 +381,15 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
         const double e_cur = minOnly_transformed_fitness((*this->at(currentPos(c))));
         const double e_new = minOnly_transformed_fitness((*this->at(proposalPos(c))));
-        const double delta_e = e_new - e_cur;
 
+        // Downhill or equal is tested before the difference is formed: for two equal
+        // infinities it would be NaN
         bool accepted = false;
-        if(delta_e <= 0.) {
+        if(e_new <= e_cur) {
             accepted = true;
         }
         else {
+            const double delta_e = e_new - e_cur;
             const std::uint32_t t = chain_step_[c];
             const double tqv = this->visitingTemperature(t);
             const double tqa =

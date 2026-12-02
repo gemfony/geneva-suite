@@ -651,7 +651,8 @@ TEST_CASE("A resumed Nelder-Mead goes on with its simplices", "[oa][resume]") {
     // resumed run decides on
     auto const resumed = resumedSetupOf<OA::GNelderMead>(cp);
     CHECK(positions(resumed) == positions(saved));
-    CHECK(member(resumed, "trials_pending_") == "true");
+    CHECK(member(resumed, "trials_pending_") == member(saved, "trials_pending_"));
+    CHECK(member(resumed, "trials_pending_") != "[]");
     checkRoundTrips(resumed);
 
     // Another number of simplices cannot go on with this population
@@ -666,7 +667,7 @@ TEST_CASE("A resumed Nelder-Mead goes on with its simplices", "[oa][resume]") {
 
     // A new run builds its simplices afresh and proposes its first trials in its second iteration
     auto const started = newSetupOf(run);
-    CHECK(member(started, "trials_pending_") == "false");
+    CHECK(member(started, "trials_pending_") == "[]");
     CHECK(positions(started) != positions(saved));
 }
 

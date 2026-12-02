@@ -33,6 +33,9 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <tuple>
 
 // Boost headers go here
@@ -135,8 +138,8 @@ protected:
 private:
     /** @brief Allows populations to record how often an individual has been reelected as parent (0 if it is a child) */
     std::uint32_t parent_counter_ = 0;
-    /** @brief The id of the old parent individual. This is intentionally a signed value. A negative value refers to an unset parent id */
-    std::int16_t parent_id_ = -1;
+    /** @brief The id (population position) of the parent individual; empty while unset */
+    std::optional<std::size_t> parent_id_;
 };
 
 /******************************************************************************/

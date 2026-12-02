@@ -898,6 +898,50 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE("ea's global Pareto archive is trimmed as its setting says", "[ea][oa][pareto]") {
+    // Five trade-offs for an archive of three: by the primary criterion the three lowest first
+    // criteria stay (one end of the front); by crowding both ends and the middle stay
+    auto const mode = GENERATE(
+        Gem::Geneva::sortingMode::MUCOMMANU_PARETO,
+        Gem::Geneva::sortingMode::MUPLUSNU_PARETO
+    );
+    ParetoArchiveProbe ea(mode);
+    std::vector<Point> const front{{0., 7.}, {1., 6.3}, {1.1, 6.2}, {3.5, 3.5}, {7., 0.}};
+
+    SECTION("by the primary criterion") {
+        Genome::GGenomeFixedSizePriorityQueue archive(3);
+        ea.setPopulation(front);
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {1., 6.3}, {1.1, 6.2}});
+    }
+
+    SECTION("by crowding: the ends stay and the rest spreads") {
+        ea.settings().pareto_archive_trim = Gem::Geneva::paretoArchiveTrim::CROWDING;
+        Genome::GGenomeFixedSizePriorityQueue archive(3);
+        ea.setPopulation(front);
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {3.5, 3.5}, {7., 0.}});
+        CHECK(archive.getMaxSize() == 3);
+
+        // A newcomer that lies closer to its neighbours than the members do goes again, and the
+        // members offered once more are held once
+        ea.setPopulation({{5., 2.}, {0., 7.}, {3.5, 3.5}});
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {3.5, 3.5}, {7., 0.}});
+        CHECK(archive.size() == 3);
+    }
+
+    SECTION("without a limit every non-dominated individual stays") {
+        ea.settings().pareto_archive_trim = Gem::Geneva::paretoArchiveTrim::CROWDING;
+        Genome::GGenomeFixedSizePriorityQueue archive(0);
+        ea.setPopulation(front);
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(archive.size() == front.size());
+    }
+}
+
+/******************************************************************************/
+
 namespace {
 /** An evaluated ParetoPoint at (x, y) under the given direction */
 std::unique_ptr<ParetoPoint> evaluatedPoint(double x, double y, Gem::Geneva::maxMode m) {
@@ -951,6 +995,29 @@ TEST_CASE(
         CHECK_FALSE(OA::paretoDominates(*a, *b));
         CHECK_FALSE(OA::paretoDominates(*b, *a));
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("an infinite criterion value leaves the crowding distances defined", "[oa][pareto]") {
+    // On the front (0, inf), (1, 1), (inf, 0) both criteria span an infinite range. The ends of each
+    // criterion are infinitely far from the rest; the member between them gets a number, not NaN
+    // (infinity divided by infinity), which the ranking could not order.
+    double const inf = std::numeric_limits<double>::infinity();
+    std::vector<std::unique_ptr<ParetoPoint>> owned;
+    for(auto const &[c0, c1] : std::vector<Point>{{0., inf}, {1., 1.}, {inf, 0.}}) {
+        auto ind = std::make_unique<ParetoPoint>();
+        ind->process([c0, c1](const Genome::GGenome &) { return std::vector<double>{c0, c1}; });
+        owned.push_back(std::move(ind));
+    }
+    std::vector<Genome::GGenome const *> front;
+    for(auto const &ind : owned) {
+        front.push_back(ind.get());
+    }
+
+    auto const crowd = OA::crowdingDistances(front);
+    CHECK(crowd == std::vector<double>{inf, 0., inf});
+    CHECK(OA::nonDominatedRank(front).back() == 1);
 }
 
 /******************************************************************************/

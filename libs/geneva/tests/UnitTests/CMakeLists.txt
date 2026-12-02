@@ -63,6 +63,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GExternalEvaluatorIndividualTests.cpp
 	GMetaOptimizerTests.cpp
 	GSelfRegistrationTests.cpp
+	GParetoTests.cpp
 )
 
 ADD_EXECUTABLE(${EXECUTABLENAME}
@@ -84,6 +85,7 @@ SET(LIBRARIES_TO_LINK
 		GExternalEvaluatorIndividual-obj
 		GDelayIndividual-obj
 		GFunctionIndividual-obj
+		GParetoBenchmarkIndividual-obj
 		GMetaOptimizerIndividualT-obj
 		GMetaOptimizerProgramIndividual-obj
 		# The test individuals (libs/geneva/tests/individuals)

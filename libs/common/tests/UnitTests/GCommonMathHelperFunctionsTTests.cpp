@@ -30,6 +30,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -94,6 +95,19 @@ TEST_CASE(
     REQUIRE(large_neg < 0.f);
     REQUIRE(large_neg > -barrier);
     REQUIRE(large_neg == Approx(-barrier).epsilon(0.01));
+}
+
+TEST_CASE(
+    "grational_sigmoid: an infinite input maps to its limit",
+    "[common][math][grational_sigmoid]"
+) {
+    // Guards against inf / inf: a NaN as the transformed fitness of an infinite raw result
+    double const inf = std::numeric_limits<double>::infinity();
+    CHECK(Gem::Common::grational_sigmoid(inf, 10., 1.) == 10.);
+    CHECK(Gem::Common::grational_sigmoid(-inf, 10., 1.) == -10.);
+    float const inf_f = std::numeric_limits<float>::infinity();
+    CHECK(Gem::Common::grational_sigmoid(inf_f, 5.f, 2.f) == 5.f);
+    CHECK(Gem::Common::grational_sigmoid(-inf_f, 5.f, 2.f) == -5.f);
 }
 
 TEST_CASE(
@@ -291,6 +305,19 @@ TEST_CASE(
         CHECK_FALSE(Gem::Common::isBetter(nan, inf, order));
         CHECK_FALSE(Gem::Common::isBetter(nan, nan, order)); // two NaN are equal
     }
+}
+
+TEST_CASE("ascendingNaNLast sorts in ascending order with NaN last", "[common][math][isBetter]") {
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    double const inf = std::numeric_limits<double>::infinity();
+    std::vector<double> values{3., nan, -inf, 1., nan, inf, 2.};
+    std::ranges::sort(values, Gem::Common::ascendingNaNLast);
+    CHECK(
+        std::vector<double>(values.begin(), values.begin() + 5) ==
+        std::vector<double>{-inf, 1., 2., 3., inf}
+    );
+    CHECK(std::isnan(values[5]));
+    CHECK(std::isnan(values[6]));
 }
 
 // --- checkValueRange -----------------------------------------------------

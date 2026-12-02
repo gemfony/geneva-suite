@@ -35,10 +35,12 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonInterfaceT.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GScopeExit.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
@@ -342,7 +344,30 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
         std::erase_if(pareto_inds, [&is_dominated](auto const &ind) {
             return is_dominated(ind.get());
         });
+
+        std::size_t const max_size = best_individuals.getMaxSize();
+        if(paretoArchiveTrim::PRIMARY == settings_.pareto_archive_trim || 0 == max_size) {
+            best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE); // the queue trims
+            break;
+        }
+
+        // CROWDING: the front joins without a limit (the queue's same-entry rule still applies),
+        // then the most crowded members go until the archive fits again
+        best_individuals.setMaxSize(0);
+        Gem::Common::GScopeExit const restore_size{[&best_individuals, max_size] {
+            best_individuals.setMaxSize(max_size);
+        }};
         best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
+        if(best_individuals.size() > max_size) {
+            std::vector<Genome::GGenome const *> members;
+            for(auto const &held : best_individuals) {
+                members.push_back(&held);
+            }
+            auto const kept = trimByCrowding(std::move(members), max_size);
+            best_individuals.eraseIf([&kept](Genome::GGenome const &held) {
+                return not std::ranges::contains(kept, &held);
+            });
+        }
     } break;
     }
 }
@@ -794,7 +819,7 @@ void GType::sortMuPlusNuMode() {
         GOptimizationAlgorithmBase::data_cnt_.begin(),
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 }
@@ -807,7 +832,7 @@ void GType::sortMuCommaNuMode() {
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.begin() + 2 * settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 
@@ -826,7 +851,7 @@ void GType::sortMunu1pretainMode() {
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.begin() + 2 * settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 
@@ -891,7 +916,7 @@ void GType::selectParetoParents(bool include_parents) {
     std::ranges::sort(
         this->begin(),
         this->begin() + settings_.n_parents,
-        std::ranges::less{},
+        Gem::Common::ascendingNaNLast,
         [](const auto &p) static { return minOnly_transformed_fitness(*p); }
     );
 }

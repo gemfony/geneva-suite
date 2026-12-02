@@ -33,12 +33,16 @@
 
 // Standard headers go here
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <numeric>
+#include <utility>
 #include <vector>
 
 // Geneva headers go here
+#include "common/GChecks.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp" // ascendingNaNLast
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp" // isBetter(double, double, maxMode)
 #include "geneva/genome/GGenome.hpp"
@@ -84,6 +88,65 @@ paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome
         }
     }
     return strictly_better_somewhere;
+}
+
+/******************************************************************************/
+/**
+ * @brief The NSGA-II crowding distance of each member of a set of individuals: per criterion, the
+ * distance between the member's two neighbours in that criterion, divided by the set's span in it,
+ * summed over the criteria. The members at either end of a criterion get an infinite distance. A small
+ * distance marks a member whose neighbours lie close, so that it adds little to the spread of the set.
+ * (Deb, Pratap, Agarwal, Meyarivan, "NSGA-II", IEEE Trans. Evol. Comput. 6(2), 2002.)
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @return The distance of each member, in the order of @p members
+ */
+inline std::vector<double>
+crowdingDistances(const std::vector<const Gem::Geneva::Genome::GGenome *> &members) {
+    const std::size_t n = members.size();
+    std::vector<double> crowd(n, 0.);
+    if(n == 0) {
+        return crowd;
+    }
+    const std::size_t n_crit = members.front()->numberOfResults();
+    for(std::size_t c = 0; c < n_crit; ++c) {
+        // The members sorted by criterion c
+        std::vector<std::size_t> by_c(n);
+        std::ranges::iota(by_c, 0);
+        const auto val = [&](std::size_t i) { return members[i]->transformed_fitness(c); };
+        std::ranges::sort(by_c, Gem::Common::ascendingNaNLast, val);
+        crowd[by_c.front()] = std::numeric_limits<double>::infinity();
+        crowd[by_c.back()] = std::numeric_limits<double>::infinity();
+        // An infinite (or NaN) value leaves no finite span: its criterion adds nothing in between
+        const double span = val(by_c.back()) - val(by_c.front());
+        if(not std::isfinite(span) || span <= 0.) {
+            continue;
+        }
+        for(std::size_t j = 1; j + 1 < n; ++j) {
+            crowd[by_c[j]] += (val(by_c[j + 1]) - val(by_c[j - 1])) / span;
+        }
+    }
+    return crowd;
+}
+
+/******************************************************************************/
+/**
+ * @brief Reduces a set of mutually non-dominated individuals to at most @p n_keep members by removing
+ * the most crowded member (smallest crowdingDistances()), one at a time, and computing the distances
+ * anew after each removal. The members at the ends of each criterion stay as long as @p n_keep leaves
+ * room for them, and the others spread along the front. Of equally crowded members the first goes.
+ *
+ * @param members The set (non-owning pointers; all with the same number of results)
+ * @param n_keep The number of members that stay
+ * @return The members that stay, in their order in @p members
+ */
+inline std::vector<const Gem::Geneva::Genome::GGenome *>
+trimByCrowding(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
+    while(members.size() > n_keep) {
+        const std::vector<double> crowd = crowdingDistances(members);
+        members.erase(members.begin() + (std::ranges::min_element(crowd) - crowd.begin()));
+    }
+    return members;
 }
 
 /******************************************************************************/
@@ -145,36 +208,19 @@ paretoFronts(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
 }
 
 /** @brief nonDominatedRank() step 2: append one front's indices to @p order, by decreasing crowding
- *  distance (boundary points get infinite crowding so they are always retained). */
+ *  distance (crowdingDistances(); its boundary points come first). */
 inline void appendFrontByCrowding(
     const std::vector<const Gem::Geneva::Genome::GGenome *> &pop,
     const std::vector<std::size_t> &front,
-    std::size_t n_crit,
     std::vector<std::size_t> &order
 ) {
-    const std::size_t fs = front.size();
-    std::vector<double> crowd(fs, 0.);
-    for(std::size_t c = 0; c < n_crit; ++c) {
-        // Sort this front by criterion c.
-        std::vector<std::size_t> by_c(fs);
-        std::ranges::iota(by_c, 0);
-        const auto val = [&](std::size_t local) {
-            return pop[front[local]]->transformed_fitness(c);
-        };
-        std::ranges::sort(by_c, std::ranges::less{}, val);
-        // Boundary points get infinite crowding (always retained).
-        crowd[by_c.front()] = std::numeric_limits<double>::infinity();
-        crowd[by_c.back()] = std::numeric_limits<double>::infinity();
-        const double span = val(by_c.back()) - val(by_c.front());
-        if(span <= 0.) {
-            continue;
-        }
-        for(std::size_t j = 1; j + 1 < fs; ++j) {
-            crowd[by_c[j]] += (val(by_c[j + 1]) - val(by_c[j - 1])) / span;
-        }
+    std::vector<const Gem::Geneva::Genome::GGenome *> members;
+    members.reserve(front.size());
+    for(std::size_t const i : front) {
+        members.push_back(pop[i]);
     }
-    // Order this front by decreasing crowding distance.
-    std::vector<std::size_t> local_order(fs);
+    const std::vector<double> crowd = crowdingDistances(members);
+    std::vector<std::size_t> local_order(front.size());
     std::ranges::iota(local_order, 0);
     std::ranges::sort(local_order, std::ranges::greater{}, [&](std::size_t i) { return crowd[i]; });
     for(std::size_t const local : local_order) {
@@ -187,16 +233,101 @@ inline void appendFrontByCrowding(
 inline std::vector<std::size_t>
 nonDominatedRank(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
     const std::size_t sz = pop.size();
-    const std::size_t n_crit = sz > 0 ? pop[0]->numberOfResults() : 1;
-
     const std::vector<std::vector<std::size_t>> fronts = Detail::paretoFronts(pop);
 
     std::vector<std::size_t> order;
     order.reserve(sz);
     for(const auto &front : fronts) {
-        Detail::appendFrontByCrowding(pop, front, n_crit, order);
+        Detail::appendFrontByCrowding(pop, front, order);
     }
     return order;
+}
+
+/******************************************************************************/
+namespace Detail {
+/**
+ * @brief The area that a set of points dominates in the plane of the first two criteria, bounded by the
+ * reference values, both criteria minimized. Every point must lie below both reference values.
+ *
+ * @param points The points; only their first two values are read
+ * @param ref_0 The reference value of the first criterion
+ * @param ref_1 The reference value of the second criterion
+ * @return The dominated area
+ */
+inline double dominatedArea(std::vector<std::vector<double>> points, double ref_0, double ref_1) {
+    // Swept by ascending first criterion: a point lower in the second criterion than every point before
+    // it adds the rectangle between it, the reference and the lowest second criterion so far
+    std::ranges::sort(points, [](auto const &a, auto const &b) {
+        return a[0] < b[0] || (a[0] == b[0] && a[1] < b[1]);
+    });
+    double area = 0.;
+    double lowest_1 = ref_1;
+    for(auto const &p : points) {
+        if(p[1] < lowest_1) {
+            area += (ref_0 - p[0]) * (lowest_1 - p[1]);
+            lowest_1 = p[1];
+        }
+    }
+    return area;
+}
+} /* namespace Detail */
+
+/******************************************************************************/
+/**
+ * @brief The hypervolume of a set of points in criterion space: the volume of the region that at least
+ * one point dominates and that the reference point bounds, all criteria minimized (an algorithm reads a
+ * maximized criterion through minOnly_transformed_fitness(), which turns it into a minimized one).
+ * Exact for two and three criteria; other numbers are refused. A point that does not lie below the
+ * reference on every criterion adds nothing, and neither does a dominated or a repeated point.
+ * (Three criteria: the sum of the slabs between successive values of the third criterion, each the
+ * area the points below it dominate in the first two.)
+ *
+ * @param points The points, each with as many values as the reference point
+ * @param reference The reference point
+ * @return The hypervolume
+ */
+inline double
+hypervolume(std::vector<std::vector<double>> points, std::vector<double> const &reference) {
+    std::size_t const n_crit = reference.size();
+    Gem::Common::checkThat(
+        n_crit == 2 || n_crit == 3,
+        "the hypervolume is computed for two or three criteria, not for ",
+        n_crit
+    );
+    for(auto const &p : points) {
+        Gem::Common::checkThat(
+            p.size() == n_crit,
+            "a point has ",
+            p.size(),
+            " values, the reference point ",
+            n_crit
+        );
+    }
+    std::erase_if(points, [&reference](auto const &p) {
+        for(std::size_t c = 0; c < p.size(); ++c) {
+            if(not(p[c] < reference[c])) {
+                return true;
+            }
+        }
+        return false;
+    });
+
+    if(n_crit == 2) {
+        return Detail::dominatedArea(std::move(points), reference[0], reference[1]);
+    }
+
+    std::ranges::sort(points, std::ranges::less{}, [](auto const &p) { return p[2]; });
+    double volume = 0.;
+    std::vector<std::vector<double>> below;
+    for(std::size_t i = 0; i < points.size(); ++i) {
+        below.push_back(points[i]);
+        double const next_2 = i + 1 < points.size() ? points[i + 1][2] : reference[2];
+        if(next_2 > points[i][2]) {
+            volume +=
+                Detail::dominatedArea(below, reference[0], reference[1]) * (next_2 - points[i][2]);
+        }
+    }
+    return volume;
 }
 
 /******************************************************************************/

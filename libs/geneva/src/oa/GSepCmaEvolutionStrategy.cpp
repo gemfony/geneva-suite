@@ -41,6 +41,7 @@
 #include <vector>
 
 #include "common/GChecks.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -394,11 +395,9 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
     std::vector<std::size_t> idx(sz);
     std::ranges::iota(idx, 0);
 
-    const bool maximize = (this->at(0)->settings().max_mode == maxMode::MAXIMIZE);
-    std::ranges::stable_sort(idx, [this, maximize](std::size_t a, std::size_t b) -> bool {
-        double const fa = this->at(a)->transformed_fitness();
-        double const fb = this->at(b)->transformed_fitness();
-        return maximize ? (fa > fb) : (fa < fb);
+    const maxMode m = this->at(0)->settings().max_mode;
+    std::ranges::stable_sort(idx, [this, m](std::size_t a, std::size_t b) -> bool {
+        return isBetter(this->at(a)->transformed_fitness(), this->at(b)->transformed_fitness(), m);
     });
 
     return idx;
@@ -539,16 +538,20 @@ std::tuple<double, double> GSepCmaEvolutionStrategy::cycleLogic_() {
     updateDistribution(ranked);
 
     // 4) Record the rank in each individual's personality traits (informational), and
-    //    move the best individual to the front so the base class's best-extraction
-    //    (slot 0) picks it up.
+    //    move the best individual by the first criterion to the front so the base class's
+    //    best-extraction (slot 0) picks it up. (In the Pareto mode ranked[0] is either end
+    //    of the first front: both have an infinite crowding distance.)
     for(std::size_t r = 0; r < ranked.size(); ++r) {
         this->at(ranked[r])
             ->getPersonalityTraits<GSepCmaEvolutionStrategy_PersonalityTraits>()
             ->setRank(r);
     }
-    if(ranked[0] != 0) {
-        std::swap(this->data_cnt_[0], this->data_cnt_[ranked[0]]);
-    }
+    std::iter_swap(
+        this->data_cnt_.begin(),
+        std::ranges::min_element(this->data_cnt_, Gem::Common::ascendingNaNLast, [](const auto &p) {
+            return minOnly_transformed_fitness(*p);
+        })
+    );
 
     // 5) Report the best fitness of this iteration.
     return this->at(0)->getFitnessTuple();

@@ -42,6 +42,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <string_view>
@@ -51,6 +52,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -320,6 +322,56 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
     refused([](auto &s) { s.qv = 3.0; });     // q_v must be in ]1,3[
     refused([](auto &s) { s.qa = 1.0; });     // q_a must not be exactly 1
     refused([](auto &s) { s.t0 = -1.0; });    // t0 must be >= 0
+}
+
+/******************************************************************************/
+
+namespace {
+/** @brief Opens the acceptance step of one chain, laid out by a run of one iteration. */
+class SteppedGSA : public OA::GGeneralizedSimulatedAnnealing {
+public:
+    using OA::GGeneralizedSimulatedAnnealing::applyAcceptance;
+
+    SteppedGSA() {
+        this->settings().n_chains = 1;
+        this->settings().max_iterations = 1;
+        this->settings().report_interval = 0;
+        this->push_back(SphereGSA<1>().clone());
+        this->optimize();
+        // The end of a run takes the personalities away; an accepted proposal records its position in one
+        for(std::size_t i = 0; i < this->size(); ++i) {
+            auto personality = std::make_shared<OA::GPositionPersonalityTraits>();
+            personality->setPopulationPosition(i);
+            this->at(i)->setPersonality(personality);
+        }
+    }
+
+    /** @brief Moves slot pos to the internal value x and gives it the result energy */
+    void place(std::size_t pos, double x, double energy) {
+        this->at(pos)->assignFPValueVectorInternal({x}, Gem::Geneva::activityMode::ACTIVEONLY);
+        this->at(pos)->process([energy](const Genome::GGenome &) {
+            return std::vector<double>{energy};
+        });
+    }
+};
+} // namespace
+
+TEST_CASE("Generalized Simulated Annealing accepts a proposal that ties at infinity", "[oa]") {
+    // A proposal as good as the current point is always accepted (Delta E <= 0). Guards against the
+    // difference of two equal infinities, NaN, failing that test and the uphill draw as well.
+    for(double const energy :
+        {std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()}) {
+        SteppedGSA gsa;
+        gsa.place(OA::GSA_CURRENT, 0.25, energy);
+        gsa.place(OA::GSA_PROPOSAL, 0.5, energy);
+        auto const proposal =
+            gsa.at(OA::GSA_PROPOSAL)->internalFPValues(Gem::Geneva::activityMode::ACTIVEONLY);
+        gsa.applyAcceptance();
+        CHECK(
+            gsa.at(OA::GSA_CURRENT)->internalFPValues(Gem::Geneva::activityMode::ACTIVEONLY) ==
+            proposal
+        );
+    }
 }
 
 /******************************************************************************/

@@ -140,9 +140,11 @@ private:
         finalFitness = std::get<0>(goa->getBestKnownPrimaryFitness());
 
         // stallHalt() and stallHaltSet() are private; replicate with public API:
-        // settings().max_stall_iterations != 0 guards whether the criterion is active
+        // settings().max_stall_iterations != 0 guards whether the criterion is active, and the run
+        // halts as soon as the counter reaches the maximum. (No unit test: this monitor belongs to the
+        // GPU benchmark program, which has no unit-test target and runs only with a GPU.)
         const bool stallExceeded = (goa->settings().max_stall_iterations != 0u) &&
-                                   (goa->getStallCounter() > goa->settings().max_stall_iterations);
+                                   (goa->getStallCounter() >= goa->settings().max_stall_iterations);
 
         if(stallExceeded) {
             terminationReason = TerminationReason::StallThreshold;

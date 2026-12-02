@@ -98,7 +98,10 @@
     },
     "n_record_best_individuals": {
         "comment": [
-            "Indicates how many \"best\" individuals should be recorded in each iteration"
+            "Indicates how many \"best\" individuals should be recorded in each iteration.",
+            "0 means: no limit. The global archive then keeps every distinct individual",
+            "offered to it, in the Pareto modes of the evolutionary algorithm the",
+            "non-dominated individuals of the whole run."
         ],
         "default": 10,
         "value": 10
