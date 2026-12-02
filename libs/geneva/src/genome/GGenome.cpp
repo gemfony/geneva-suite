@@ -164,13 +164,19 @@ bool GGenome::randomInitFP(
         if(not amMatch(ch.active[k], am)) {
             continue;
         }
-        const T x = dist(
+        T x = dist(
             gr,
             typename std::uniform_real_distribution<T>::param_type(
                 ch.init_lower[k],
                 ch.init_upper[k]
             )
         );
+        // The distribution may return its upper end, which the half-open range excludes:
+        // lower + (upper - lower) * u rounds up to upper for u close enough to 1 (LWG 2524). The
+        // nearest value below it takes its place.
+        if(not(x < ch.init_upper[k]) && ch.init_lower[k] < ch.init_upper[k]) [[unlikely]] {
+            x = std::nextafter(ch.init_upper[k], ch.init_lower[k]);
+        }
         store[k] = externalToInternalChecked<T>(ch, x, k);
         modified = true;
     }
