@@ -108,13 +108,6 @@ IF (GEM_GPU_CONSUMER_ENABLED)
     # CUDA::nvrtc, and Boost.DLL needs only the dynamic loading library.
     TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PRIVATE CUDA::nvrtc ${CMAKE_DL_LIBS})
     MESSAGE(STATUS "${COURTIER_LIBNAME}: GPU consumer CUDA backend enabled (NVRTC; CUDA driver loaded at run time)")
-    # The CUDA toolkit's bundled host compiler can inject an older libstdc++ into the link step; link
-    # the CXX compiler's own libstdc++.so by full path to satisfy the required CXXABI (see top-level
-    # CMakeLists notes on the CUDA link fix).
-    IF (DEFINED GEM_CXX_RUNTIME_LIB_DIR
-        AND EXISTS "${GEM_CXX_RUNTIME_LIB_DIR}/libstdc++.so")
-        TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PRIVATE "${GEM_CXX_RUNTIME_LIB_DIR}/libstdc++.so")
-    ENDIF ()
     MESSAGE(STATUS "${COURTIER_LIBNAME}: GPU consumer built in (consumer mnemonic 'gpu' available)")
 ENDIF ()
 

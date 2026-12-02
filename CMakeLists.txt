@@ -319,24 +319,6 @@ if(NOT GEM_SKIP_CUDA)
                 message(STATUS "CUDA ${CUDAToolkit_VERSION} enabled — toolkit and GPU driver (supports CUDA ${_gem_driver_cuda}) are both >= ${GEM_MIN_CUDA_VERSION}")
             endif()
             message(STATUS "  Toolkit root: ${CUDAToolkit_ROOT}")
-
-            # Detect the CXX compiler's libstdc++.so location and cache it.
-            # CUDA targets link it by full path to prevent the CUDA toolkit's bundled
-            # (older) GCC from injecting an incompatible libstdc++ into the link step,
-            # which would cause "undefined reference to __cxa_*@CXXABI_X.Y" failures.
-            if(CMAKE_CXX_COMPILER)
-                execute_process(
-                    COMMAND "${CMAKE_CXX_COMPILER}" -print-file-name=libstdc++.so
-                    OUTPUT_VARIABLE _cxx_libstdcxx_path
-                    OUTPUT_STRIP_TRAILING_WHITESPACE
-                )
-                if(_cxx_libstdcxx_path AND NOT _cxx_libstdcxx_path STREQUAL "libstdc++.so")
-                    get_filename_component(_cxx_lib_dir "${_cxx_libstdcxx_path}" DIRECTORY)
-                    set(GEM_CXX_RUNTIME_LIB_DIR "${_cxx_lib_dir}" CACHE INTERNAL "CXX runtime lib dir for CUDA link fix")
-                endif()
-                unset(_cxx_libstdcxx_path)
-                unset(_cxx_lib_dir)
-            endif()
         else()
             # AUTO-DISABLE: behave exactly as if no CUDA toolkit were present, so every downstream gate
             # (CUDA RNG, GPU consumer, CUDA examples/benchmark) uniformly turns off. We deliberately do
@@ -497,25 +479,6 @@ if(_gem_cuda_available)
     endif()
 endif()
 message(STATUS "  CUDA device on this host: ${GEM_CUDA_DEVICE_FOUND}")
-
-# Detect the CXX compiler's libstdc++.so location and cache it.
-# The GCUDAWorker example uses this to link explicitly against the right
-# libstdc++.so version when the CUDA toolkit's bundled host compiler (an
-# older GCC) would otherwise inject an older libstdc++ into the link path,
-# causing "undefined reference to __cxa_*@CXXABI_X.Y" link failures.
-if(CMAKE_CUDA_COMPILER_LOADED AND CMAKE_CXX_COMPILER)
-    execute_process(
-        COMMAND "${CMAKE_CXX_COMPILER}" -print-file-name=libstdc++.so
-        OUTPUT_VARIABLE _cxx_libstdcxx_path
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
-    if(_cxx_libstdcxx_path AND NOT _cxx_libstdcxx_path STREQUAL "libstdc++.so")
-        get_filename_component(_cxx_lib_dir "${_cxx_libstdcxx_path}" DIRECTORY)
-        set(GEM_CXX_RUNTIME_LIB_DIR "${_cxx_lib_dir}" CACHE INTERNAL "CXX runtime lib dir for CUDA link fix")
-    endif()
-    unset(_cxx_libstdcxx_path)
-    unset(_cxx_lib_dir)
-endif()
 
 ################################################################################
 # Test sizes.
