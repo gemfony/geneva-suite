@@ -86,7 +86,7 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/benchmarks/${
 # a wall-clock comparison of BACKENDS: a slower or busier machine, or one whose GPU is shared, would
 # have tripped the clock and reported a defect that is not there.
 ADD_TEST ( ${EXECUTABLENAME} ${EXECUTABLENAME} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "benchmark" TIMEOUT 4500 )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 4500 )
 GEM_TEST_SIZE(${EXECUTABLENAME} XL)
 
 INSTALL ( TARGETS ${EXECUTABLENAME}

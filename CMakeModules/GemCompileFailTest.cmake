@@ -59,6 +59,11 @@ FUNCTION(GEM_ADD_COMPILE_FAIL_TEST)
 		MESSAGE(FATAL_ERROR "GEM_ADD_COMPILE_FAIL_TEST(NAME <name> SOURCE <file> EXPECT <regex> "
 			"LIBRARIES <target>...): ${ARGV}")
 	ENDIF()
+	# The library the case belongs to, for its label: the directory libs/<library>/ it is declared in
+	IF(NOT CMAKE_CURRENT_SOURCE_DIR MATCHES "/libs/([a-z]+)/")
+		MESSAGE(FATAL_ERROR "GEM_ADD_COMPILE_FAIL_TEST(${arg_NAME}): declared outside libs/<library>/")
+	ENDIF()
+	SET(_library ${CMAKE_MATCH_1})
 	FOREACH(_kind IN ITEMS fails control)
 		IF(_kind STREQUAL "fails")
 			SET(_test ${arg_NAME})
@@ -77,7 +82,7 @@ FUNCTION(GEM_ADD_COMPILE_FAIL_TEST)
 		ADD_TEST(NAME ${_test}
 			COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DBUILD_TARGET=${_test}
 				-DKIND=${_kind} "-DEXPECT=${arg_EXPECT}" -P ${GEM_COMPILE_FAIL_RUNNER})
-		SET_TESTS_PROPERTIES(${_test} PROPERTIES LABELS "compile-fail")
+		SET_TESTS_PROPERTIES(${_test} PROPERTIES LABELS "${_library};compile-fail")
 		GEM_TEST_SIZE(${_test} M)
 	ENDFOREACH()
 ENDFUNCTION()

@@ -53,7 +53,7 @@ ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
 # The TIMEOUT is sized to the test, not inherited from the convergence-scale programs next door: this
 # one runs in half a second, so 120 s is ample and a hang is caught in two minutes rather than in
 # forty-one.
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES
+SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva"
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)

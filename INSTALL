@@ -301,8 +301,10 @@ ctest -j$(nproc) -L XL          once per larger piece of work, and not before
                                 a push -- it is a rot check, not a gate
 
 Tests also carry descriptive labels, which are informational only and never
-decide whether a test runs: the owning library (common, hap, weft, dietrich,
-courtier, geneva), "example" for the end-to-end runs of libs/*/examples/,
+decide whether a test runs: the owner -- the library a test belongs to (common,
+hap, weft, dietrich, courtier, geneva), or "conventions", "install" or
+"harness" for a test of the tree as a whole; every test carries one, and the
+test TestsCarryOwner checks it --, "example" for the end-to-end runs of libs/*/examples/,
 and "benchmark" for the runs of the programs whose whole purpose is a
 convergence- or throughput-scale measurement and for the checks of their tools.
 The longest of them (GOptimizationBenchmark, GParallelisationOverhead with its

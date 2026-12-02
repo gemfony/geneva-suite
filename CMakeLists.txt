@@ -1015,6 +1015,15 @@ IF (GEM_BUILD_TESTS)
 		GEM_TEST_SIZE(${_test_${_part}} S)
 	ENDFOREACH()
 
+	# Every test carries the label of its owner: its library, or conventions, install or harness.
+	ADD_TEST(
+		NAME TestsCarryOwner
+		COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckTestLabels.cmake
+	)
+	SET_TESTS_PROPERTIES(TestsCarryOwner PROPERTIES LABELS "conventions" TIMEOUT 60)
+	GEM_TEST_SIZE(TestsCarryOwner M)
+
 	# Every Catch2 test case can be selected by its full name (no , [ ] " or \ in a name).
 	ADD_TEST(
 		NAME TestCaseNamesSelectable
@@ -1159,6 +1168,7 @@ IF (GEM_BUILD_TESTS)
 		ADD_TEST(NAME CheckFigureTitlesRule_${_case}
 			COMMAND ${CMAKE_COMMAND} -DFIGURES=${_titles_dir}/${_case}.C
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFigureTitles.cmake)
+		SET_TESTS_PROPERTIES(CheckFigureTitlesRule_${_case} PROPERTIES LABELS "conventions")
 		GEM_TEST_SIZE(CheckFigureTitlesRule_${_case} S)
 	ENDFOREACH()
 	SET_TESTS_PROPERTIES(CheckFigureTitlesRule_labelled PROPERTIES

@@ -55,7 +55,7 @@ FUNCTION(gem_common_test name size)
 	SET_TESTS_PROPERTIES(${name} PROPERTIES LABELS "common")
 	GEM_TEST_SIZE(${name} ${size})
 	INSTALL(TARGETS ${name}
-		DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/UnitTests)
+		DESTINATION ${INSTALL_PREFIX_DATA}/tests/common/UnitTests)
 
 	# Append to the parent-scope aggregate list.
 	SET(_GEM_COMMON_TEST_TARGETS "${_GEM_COMMON_TEST_TARGETS};${name}"
