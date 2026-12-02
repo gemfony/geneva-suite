@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <numeric>
 #include <ranges>
@@ -444,6 +445,45 @@ inline std::pair<double, std::vector<std::size_t>> exclusiveHypervolume(
 }
 } /* namespace Detail */
 
+namespace Detail {
+/**
+ * @brief trimByHypervolume() of members whose criteria are all finite numbers.
+ *
+ * @param members The members
+ * @param points Their minimized criteria (minimizedCriteria())
+ * @param n_keep The number of members that stay
+ * @return The members that stay, in their order in @p members
+ */
+inline std::vector<const Gem::Geneva::Genome::GGenome *> trimFiniteByHypervolume(
+    std::vector<const Gem::Geneva::Genome::GGenome *> members,
+    std::vector<std::vector<double>> points,
+    std::size_t n_keep
+) {
+    if(members.size() <= n_keep) {
+        return members;
+    }
+    std::vector<double> const reference = trimReference(points, n_keep);
+    std::vector<double> share(points.size());
+    for(std::size_t i = 0; i < points.size(); ++i) {
+        share[i] = exclusiveHypervolume(points, i, reference).first;
+    }
+    while(members.size() > n_keep) {
+        auto const gone = static_cast<std::size_t>(std::ranges::min_element(share) - share.begin());
+        std::vector<std::size_t> const neighbours =
+            exclusiveHypervolume(points, gone, reference).second;
+        auto const at = static_cast<std::ptrdiff_t>(gone);
+        members.erase(members.begin() + at);
+        points.erase(points.begin() + at);
+        share.erase(share.begin() + at);
+        for(std::size_t const j : neighbours) {
+            std::size_t const now = j > gone ? j - 1 : j;
+            share[now] = exclusiveHypervolume(points, now, reference).first;
+        }
+    }
+    return members;
+}
+} /* namespace Detail */
+
 /******************************************************************************/
 /**
  * @brief Reduces a set of mutually non-dominated individuals to at most @p n_keep members by removing
@@ -454,12 +494,19 @@ inline std::pair<double, std::vector<std::size_t>> exclusiveHypervolume(
  * the worst value per criterion plus a margin that lets the ends of the front stay). Of members with
  * equal shares the first goes. Exact for two and three criteria; other numbers are refused.
  *
+ * A criterion that is not a finite number gives no defined share; the shares and the reference point
+ * are computed from the finite members only. A member with a criterion of +infinity (or NaN) lies
+ * beyond every reference point and goes before every finite member; a member with -infinity (and
+ * neither of those) dominates an unbounded region and stays before every finite member. Within each
+ * of these two groups the first goes first.
+ *
  * @param members The set (non-owning pointers; all with the same number of results)
  * @param n_keep The number of members that stay
  * @return The members that stay, in their order in @p members
  */
 inline std::vector<const Gem::Geneva::Genome::GGenome *>
 trimByHypervolume(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
+    using member_list = std::vector<const Gem::Geneva::Genome::GGenome *>;
     if(members.empty()) {
         return members;
     }
@@ -473,25 +520,41 @@ trimByHypervolume(std::vector<const Gem::Geneva::Genome::GGenome *> members, std
         return members;
     }
 
-    std::vector<std::vector<double>> points = Detail::minimizedCriteria(members);
-    std::vector<double> const reference = Detail::trimReference(points, n_keep);
-    std::vector<double> share(points.size());
-    for(std::size_t i = 0; i < points.size(); ++i) {
-        share[i] = Detail::exclusiveHypervolume(points, i, reference).first;
-    }
-    while(members.size() > n_keep) {
-        auto const gone = static_cast<std::size_t>(std::ranges::min_element(share) - share.begin());
-        std::vector<std::size_t> const neighbours =
-            Detail::exclusiveHypervolume(points, gone, reference).second;
-        auto const at = static_cast<std::ptrdiff_t>(gone);
-        members.erase(members.begin() + at);
-        points.erase(points.begin() + at);
-        share.erase(share.begin() + at);
-        for(std::size_t const j : neighbours) {
-            std::size_t const now = j > gone ? j - 1 : j;
-            share[now] = Detail::exclusiveHypervolume(points, now, reference).first;
+    // Sorted into the members that go first, the finite ones, and those that stay first
+    member_list worst;
+    member_list finite;
+    member_list best;
+    std::vector<std::vector<double>> finite_points;
+    for(auto const &[member, p] : std::views::zip(members, Detail::minimizedCriteria(members))) {
+        if(std::ranges::any_of(p, [](double f) {
+               return not(f <= std::numeric_limits<double>::max());
+           })) {
+            worst.push_back(member);
+        }
+        else if(std::ranges::contains(p, -std::numeric_limits<double>::infinity())) {
+            best.push_back(member);
+        }
+        else {
+            finite.push_back(member);
+            finite_points.push_back(p);
         }
     }
+    // The last ones of a group that does not fit entirely stay
+    auto const last = [](member_list const &group, std::size_t n) {
+        return member_list(
+            group.end() - static_cast<std::ptrdiff_t>(std::min(n, group.size())),
+            group.end()
+        );
+    };
+    member_list kept = last(best, n_keep);
+    std::size_t room = n_keep - kept.size();
+    std::ranges::copy(
+        Detail::trimFiniteByHypervolume(std::move(finite), std::move(finite_points), room),
+        std::back_inserter(kept)
+    );
+    room = n_keep - kept.size();
+    std::ranges::copy(last(worst, room), std::back_inserter(kept));
+    std::erase_if(members, [&kept](auto const *m) { return not std::ranges::contains(kept, m); });
     return members;
 }
 

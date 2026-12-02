@@ -38,6 +38,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <string_view>
@@ -58,6 +59,9 @@ using Individuals::GParetoBenchmarkIndividual;
 using Individuals::paretoBenchmark;
 
 namespace {
+/** The parameter value of a CriteriaPoint that stands for a non-finite criterion */
+constexpr double NON_FINITE = 9.5;
+
 /** The criteria of a benchmark individual at the given parameters */
 std::vector<double> criteriaAt(paretoBenchmark problem, std::vector<double> const &x) {
     GParetoBenchmarkIndividual ind(problem, x.size());
@@ -72,7 +76,8 @@ std::vector<double> criteriaAt(paretoBenchmark problem, std::vector<double> cons
 
 /**
  * A genome whose criteria are its parameters, all minimized: a hand-made set of trade-offs is a set
- * of such genomes.
+ * of such genomes. A parameter of at least NON_FINITE stands for a criterion of +infinity, one of at
+ * most -NON_FINITE for -infinity.
  */
 class CriteriaPoint : public Gem::Geneva::Genome::GGenomeT<CriteriaPoint> {
 public:
@@ -92,7 +97,16 @@ public:
 
 protected:
     std::vector<double> evaluate() override {
-        return this->parameterValues<double>();
+        std::vector<double> f = this->parameterValues<double>();
+        for(double &v : f) {
+            if(v >= NON_FINITE) {
+                v = std::numeric_limits<double>::infinity();
+            }
+            else if(v <= -NON_FINITE) {
+                v = -std::numeric_limits<double>::infinity();
+            }
+        }
+        return f;
     }
 };
 
@@ -333,6 +347,34 @@ TEST_CASE(
             );
         }
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("the trim by hypervolume contribution orders non-finite trade-offs defined", "[pareto]") {
+    // Two infinitely bad and one infinitely good criterion among five finite trade-offs: the bad go
+    // first, the good stays first, and the finite ones are trimmed as without them. Guards against an
+    // infinite reference point or NaN shares, which would remove the finite members at random.
+    constexpr double BAD = NON_FINITE;
+    constexpr double GOOD = -NON_FINITE;
+    TradeOffs const t(
+        {{0., 7.}, {BAD, 0.5}, {1., 6.3}, {GOOD, 9.}, {1.1, 6.2}, {0.2, BAD}, {3.5, 3.5}, {7., 0.}}
+    );
+    using Points = std::vector<std::vector<double>>;
+    CHECK(
+        criteriaOf(OA::trimByHypervolume(t.members, 4)) ==
+        Points{{0., 7.}, {GOOD, 9.}, {3.5, 3.5}, {7., 0.}}
+    );
+    CHECK(
+        criteriaOf(OA::trimByHypervolume(t.members, 6)) ==
+        Points{{0., 7.}, {1., 6.3}, {GOOD, 9.}, {1.1, 6.2}, {3.5, 3.5}, {7., 0.}}
+    );
+    // Of the infinitely bad ones the first goes first
+    CHECK(
+        criteriaOf(OA::trimByHypervolume(t.members, 7)) ==
+        Points{{0., 7.}, {1., 6.3}, {GOOD, 9.}, {1.1, 6.2}, {0.2, BAD}, {3.5, 3.5}, {7., 0.}}
+    );
+    CHECK(criteriaOf(OA::trimByHypervolume(t.members, 1)) == Points{{GOOD, 9.}});
 }
 
 /******************************************************************************/
