@@ -473,9 +473,6 @@ void GOptimizationAlgorithmBase::resetToOptimizationStart_() {
     resumed_from_checkpoint_ =
         false; // The state a checkpoint supplied is gone: the next run starts its records anew
     continues_run_ = false;
-
-    worst_known_valids_cnt_
-        .clear(); // Stores the worst known valid evaluations up to the current iteration (first entry: raw, second: tranformed)
 }
 
 /******************************************************************************/

@@ -387,7 +387,6 @@ private:
             ),
             Gem::Common::make_member("stall_counter_", self.stall_counter_),
             Gem::Common::make_member("cp_last_", self.cp_last_),
-            Gem::Common::make_member("worst_known_valids_cnt_", self.worst_known_valids_cnt_),
             Gem::Common::make_atomic_member("halted_", self.halted_),
             Gem::Common::make_cloneable_container_member(
                 "pluggable_monitors_cnt_",
@@ -1184,8 +1183,6 @@ private:
     /// file system, against which the termination file's modification time is compared
     mutable std::filesystem::file_time_type file_start_time_;
     std::atomic<bool> halted_{true}; ///< Set to true when halt() has returned "true"
-    std::vector<std::tuple<double, double>>
-        worst_known_valids_cnt_; ///< Stores the worst known valid evaluations up to the current iteration (first entry: raw, second: tranformed)
     /// A collection of monitors. Shared, not owned: a monitor registered through GOptimizer is
     /// co-owned by GOptimizer and by every algorithm of a chain, so that it observes the whole run
     /// (see GOptimizer::pluggable_monitors_cnt_). Deep-cloned only when one algorithm is loaded
