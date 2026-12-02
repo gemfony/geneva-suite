@@ -5498,6 +5498,10 @@ std::uint64_t runRepeatProbe(
     return evaluations;
 }
 
+/// Registers RepeatProbe for checkpoints under its own class_name; the tag it inherits names SphereWideOA
+bool const repeat_probe_registration =
+    Gem::Weft::register_archivable<RepeatProbe>(RepeatProbe::class_name);
+
 } // namespace
 
 TEST_CASE("GSA evaluates the proposals and not the unchanged current points", "[oa][gsa][due]") {
@@ -5525,9 +5529,48 @@ TEST_CASE("Nelder-Mead evaluates the trials and moved vertices only", "[oa][nm][
 TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd][due]") {
     // On a function without descent the line search fails in every iteration and the starting
     // point stays where it is: it keeps its result. Guards against evaluating it again each time.
+    constexpr std::size_t STARTING_POINTS = 2;
     auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
-    cgd->settings().n_starting_points = 2;
-    runRepeatProbe(cgd, 4, /*flat=*/true);
+    cgd->settings().n_starting_points = STARTING_POINTS;
+    // Only the first iteration evaluates: its starting points and their children. Guards against
+    // rebuilding the children of an unmoved starting point at the same values and evaluating them
+    // again in every later iteration.
+    CHECK(runRepeatProbe(cgd, 4, /*flat=*/true) == STARTING_POINTS * (N_DIM + 1));
+    // The children kept are the difference quotients of their starting point as it stands
+    double const h = cgd->settings().finite_step / 1000.;
+    for(std::size_t i = 0; i < STARTING_POINTS; ++i) {
+        auto const parent = cgd->at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        for(std::size_t j = 0; j < N_DIM; ++j) {
+            auto expected = parent;
+            expected[j] += h;
+            auto const child = cgd->at(STARTING_POINTS + (i * N_DIM) + j)
+                                   ->internalFPValues(activityMode::ACTIVEONLY);
+            REQUIRE(child.size() == expected.size());
+            for(std::size_t k = 0; k < N_DIM; ++k) {
+                CHECK(std::abs(child[k] - expected[k]) < 1e-12);
+            }
+        }
+    }
+    // A run resumed from a checkpoint goes on with the evaluated children: nothing is due
+    std::filesystem::path const cp =
+        std::filesystem::temp_directory_path() / "checkpoint-cgd-unmovedtest.cp";
+    cgd->saveCheckpoint(cp);
+    auto resumed = std::make_shared<OA::GConjugateGradientDescent>();
+    resumed->loadCheckpoint(cp);
+    std::filesystem::remove(cp);
+    resumed->settings().n_starting_points = STARTING_POINTS;
+    std::uint32_t const start = resumed->getIteration() + 1;
+    resumed->settings().max_iterations = start + 2; // two iterations
+    resumed->settings().max_stall_iterations = 0;
+    resumed->settings().report_interval = 0;
+    repeat_probe_evaluations = 0;
+    resumed->optimize(start);
+    CHECK(resumed->getIteration() == start + 2);
+    CHECK(repeat_probe_evaluations == 0);
+    for(auto const &ind : *resumed) {
+        CHECK(ind->is_processed());
+        CHECK(ind->raw_fitness(0) == 1.);
+    }
     // On the sphere it moves, and is evaluated where it moved to
     auto moving = std::make_shared<OA::GConjugateGradientDescent>();
     moving->settings().n_starting_points = 2;

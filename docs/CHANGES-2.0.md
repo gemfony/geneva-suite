@@ -461,7 +461,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   **removed**. Serial execution is just the local thread consumer (`stc`) with one worker.
 - **Only changed work items are evaluated:** a consumer processes the due items of a submission (a
   new one, or one marked due -- every change of an individual marks it) and leaves processed ones
-  untouched; GSA, Nelder-Mead and gradient descent no longer evaluate their unchanged points again.
+  untouched; GSA, Nelder-Mead and gradient descent no longer evaluate their unchanged points again
+  (gradient descent keeps the evaluated difference quotients of a starting point that did not move).
 - **Meta-optimization** (tuning an algorithm's own parameters) is now the single facility
   `GMetaEvolutionaryAlgorithm` (example meta-optimizer), which evaluates its umbrella individuals on
   its own orchestration pool while their sub-optimizations submit to the one process
