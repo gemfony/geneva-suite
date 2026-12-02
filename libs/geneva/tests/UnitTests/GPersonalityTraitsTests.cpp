@@ -105,6 +105,39 @@ TEST_CASE(
     }
 }
 
+TEST_CASE(
+    "GBaseParChildPersonalityTraits: every population position is a parent id",
+    "[geneva][traits]"
+) {
+    // No setting bounds the number of parents. Guards against a parent id beyond a narrow integer
+    // type being cut off, so that a child was compared with the wrong parent or counted as having none.
+    for(std::size_t const id : {std::size_t{32767}, std::size_t{40000}, std::size_t{70000}}) {
+        OA::GBaseParChildPersonalityTraits p_test;
+        p_test.setParentId(id);
+        REQUIRE(p_test.parentIdSet());
+        CHECK(p_test.getParentId() == id);
+
+        for(auto const mode :
+            {Gem::Common::serializationMode::GEM_BINARY,
+             Gem::Common::serializationMode::GEM_JSON}) {
+            OA::GBaseParChildPersonalityTraits restored;
+            restored.fromString(p_test.toString(mode), mode);
+            REQUIRE(restored.parentIdSet());
+            CHECK(restored.getParentId() == id);
+        }
+    }
+
+    // An unset id survives the serialization as unset
+    OA::GBaseParChildPersonalityTraits unset;
+    OA::GBaseParChildPersonalityTraits restored;
+    restored.setParentId(5);
+    restored.fromString(
+        unset.toString(Gem::Common::serializationMode::GEM_JSON),
+        Gem::Common::serializationMode::GEM_JSON
+    );
+    CHECK_FALSE(restored.parentIdSet());
+}
+
 TEST_CASE("GBaseParChildPersonalityTraits: reading an unset parent id throws", "[geneva][traits]") {
     OA::GBaseParChildPersonalityTraits p_test;
 

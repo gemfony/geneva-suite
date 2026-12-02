@@ -119,10 +119,10 @@ bool GBaseParChildPersonalityTraits::setIsChild() {
 /**
  * @brief Stores the parent's id with this object.
  *
- * @param parent_id The id (population position) of the individual's parent; stored internally as a std::int16_t
+ * @param parent_id The id (population position) of the individual's parent
  */
 void GBaseParChildPersonalityTraits::setParentId(const std::size_t &parent_id) {
-    parent_id_ = static_cast<std::int16_t>(parent_id);
+    parent_id_ = parent_id;
 }
 
 /* ----------------------------------------------------------------------------------
@@ -138,15 +138,12 @@ void GBaseParChildPersonalityTraits::setParentId(const std::size_t &parent_id) {
  * @return The parent's id; throws a gem_exception if the parent id is unset
  */
 std::size_t GBaseParChildPersonalityTraits::getParentId() const {
-    if(parent_id_ >= 0) {
-        return parent_id_;
+    if(parent_id_) {
+        return *parent_id_;
     }
     throw Gem::Common::gem_exception(
         Gem::Common::g_error_streamer() << "parent_id_ is unset" << '\n'
     );
-
-    // Make the compiler happy
-    return static_cast<std::size_t>(0);
 }
 
 /* ----------------------------------------------------------------------------------
@@ -158,10 +155,10 @@ std::size_t GBaseParChildPersonalityTraits::getParentId() const {
 /**
  * @brief Checks whether a parent id has been set
  *
- * @return true if a parent id has been set (parent_id_ >= 0), false otherwise
+ * @return true if a parent id has been set, false otherwise
  */
 bool GBaseParChildPersonalityTraits::parentIdSet() const {
-    return parent_id_ >= 0;
+    return parent_id_.has_value();
 }
 
 /* ----------------------------------------------------------------------------------
@@ -171,10 +168,10 @@ bool GBaseParChildPersonalityTraits::parentIdSet() const {
 
 /******************************************************************************/
 /**
- * @brief Marks the parent id as unset (sets parent_id_ to -1)
+ * @brief Marks the parent id as unset
  */
 void GBaseParChildPersonalityTraits::unsetParentId() {
-    parent_id_ = -1;
+    parent_id_.reset();
 }
 
 /* ----------------------------------------------------------------------------------
