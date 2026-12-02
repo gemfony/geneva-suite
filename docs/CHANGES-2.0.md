@@ -1054,8 +1054,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Now the member with the smallest exclusive share of the hypervolume goes, one at a time (as the
   selection of SMS-EMOA), so the ends of the front stay and the rest spreads along it; exact for any
   number of criteria (the WFG algorithm from four on). `n_record_best_individuals = 0` is no longer
-  refused and means no limit. New tools: `GParetoBenchmarkIndividual` (ZDT1, ZDT2, DTLZ2),
-  `hypervolume()`, `crowdingDistances()` and `trimByHypervolume()` in `GParetoTools.hpp`.
+  refused and means no limit. New tools: `GParetoBenchmarkIndividual` (ZDT1, ZDT2, DTLZ2 with any
+  number of criteria), `hypervolume()`, `crowdingDistances()` and `trimByHypervolume()` in
+  `GParetoTools.hpp`.
 - **`n_record_best_individuals` sets the capacity of both archives** (behaviour change): the
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
   well. In code it is `settings().n_record_best_individuals`.

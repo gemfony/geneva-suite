@@ -30,7 +30,8 @@
 /**
  * Measures the trim of the evolutionary algorithm's global archive of a Pareto mode by hypervolume
  * contribution against the unbounded archive, which keeps every non-dominated individual. Both run
- * the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2 and DTLZ2 several times; the
+ * the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2, DTLZ2 with three and DTLZ2 with
+ * five criteria several times; the
  * program reports the hypervolume of the final archive against the hypervolume of the problem's true
  * front, the size of the archive, and the time an iteration spends in the update of the archive;
  * then, per problem, the p-value of a Mann-Whitney U test of the hypervolumes of the two archives.
@@ -38,7 +39,7 @@
  * a run ends without an archive.
  *
  * Usage: GParetoArchiveTrim [runs [ZDT iterations [DTLZ2 iterations [archive size]]]], by default 20
- * runs, 2000 iterations on ZDT1 and ZDT2, 500 on DTLZ2, an archive of 20.
+ * runs, 2000 iterations on ZDT1 and ZDT2, 500 on each DTLZ2, an archive of 20.
  */
 
 #include <algorithm>
@@ -103,12 +104,19 @@ private:
     std::size_t n_updates_ = 0;                     ///< The number of updates
 };
 
-/** A benchmark problem, the number of parameters and of iterations it runs with */
+/** A benchmark problem, the number of its criteria, and the numbers of parameters and of iterations
+ *  it runs with */
 struct Problem {
     paretoBenchmark problem;
+    std::size_t n_criteria;
     std::size_t n_parameters;
     std::uint32_t iterations;
 };
+
+/** The name of a problem with its number of criteria, as the tables show it */
+std::string nameOf(Problem const &p) {
+    return std::format("{} ({})", Gem::Common::enumName(p.problem), p.n_criteria);
+}
 
 /** An archive: trimmed by hypervolume contribution, or unbounded */
 struct Trim {
@@ -117,16 +125,22 @@ struct Trim {
 };
 
 /** The hypervolume the true front of a problem dominates up to REFERENCE on every criterion */
-double trueFrontHypervolume(paretoBenchmark problem) {
+double trueFrontHypervolume(Problem const &p) {
     double const r = REFERENCE;
-    switch(problem) {
+    switch(p.problem) {
     case paretoBenchmark::
         ZDT1: // f2 = 1 - sqrt(f1): the integral of r - f2 over [0, 1] plus the strip beyond
         return ((r - 1.) * r) + (r - 1.) + (2. / 3.);
     case paretoBenchmark::ZDT2: // f2 = 1 - f1^2
         return ((r - 1.) * r) + (r - 1.) + (1. / 3.);
-    case paretoBenchmark::DTLZ2: // the box minus the eighth of the unit ball
-        return (r * r * r) - (std::numbers::pi / 6.);
+    case paretoBenchmark::DTLZ2: {
+        // The box minus the part of the unit ball in the positive orthant: the volume of the m-ball,
+        // pi^(m/2) / Gamma(m/2 + 1), divided by 2^m
+        auto const m = static_cast<double>(p.n_criteria);
+        double const orthant =
+            std::pow(std::numbers::pi, m / 2.) / std::tgamma((m / 2.) + 1.) / std::pow(2., m);
+        return std::pow(r, m) - orthant;
+    }
     }
     return 0.;
 }
@@ -140,7 +154,7 @@ struct RunResult {
 
 /** One run of the EA on a problem, with the archive trimmed as given */
 RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
-    GParetoBenchmarkIndividual const src(p.problem, p.n_parameters);
+    GParetoBenchmarkIndividual const src(p.problem, p.n_parameters, p.n_criteria);
     auto ea = std::make_shared<GTimedArchiveEA>();
     ea->settings().population_size = 150;
     ea->settings().n_parents = 50;
@@ -161,10 +175,7 @@ RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
         }
         points.push_back(std::move(f));
     }
-    std::vector<double> const reference(
-        GParetoBenchmarkIndividual::numberOfCriteria(p.problem),
-        REFERENCE
-    );
+    std::vector<double> const reference(p.n_criteria, REFERENCE);
     return {
         OA::hypervolume(points, reference),
         points.size(),
@@ -261,9 +272,10 @@ int main(int argc, char **argv) {
     );
 
     std::vector<Problem> const problems{
-        {paretoBenchmark::ZDT1, 10, zdt_iterations},
-        {paretoBenchmark::ZDT2, 10, zdt_iterations},
-        {paretoBenchmark::DTLZ2, 7, dtlz_iterations}
+        {paretoBenchmark::ZDT1, 2, 10, zdt_iterations},
+        {paretoBenchmark::ZDT2, 2, 10, zdt_iterations},
+        {paretoBenchmark::DTLZ2, 3, 7, dtlz_iterations},
+        {paretoBenchmark::DTLZ2, 5, 9, dtlz_iterations}
     };
     std::vector<Trim> const trims{{"hypervolume", true}, {"unbounded", false}};
 
@@ -286,7 +298,7 @@ int main(int argc, char **argv) {
     bool all_held = true;
     std::vector<std::vector<std::vector<double>>> hv_of(problems.size()); // per problem and trim
     for(auto const &[p, hv_of_trim] : std::views::zip(problems, hv_of)) {
-        double const true_hv = trueFrontHypervolume(p.problem);
+        double const true_hv = trueFrontHypervolume(p);
         for(auto const &t : trims) {
             std::vector<double> &hv = hv_of_trim.emplace_back();
             std::vector<double> sizes;
@@ -301,7 +313,7 @@ int main(int argc, char **argv) {
             Stats const h = statsOf(hv);
             std::cout << std::format(
                 "| {} | {} | {:.4f} | {:.4f} | {:.4f} | {:.4f} | {:.1f} % | {:.0f} | {:.3f} |\n",
-                Gem::Common::enumName(p.problem),
+                nameOf(p),
                 t.name,
                 h.mean,
                 h.sd,
@@ -313,12 +325,11 @@ int main(int argc, char **argv) {
             );
         }
     }
-    std::cout << std::format(
-        "\nTrue fronts: ZDT1 {:.4f}, ZDT2 {:.4f}, DTLZ2 {:.4f}\n",
-        trueFrontHypervolume(paretoBenchmark::ZDT1),
-        trueFrontHypervolume(paretoBenchmark::ZDT2),
-        trueFrontHypervolume(paretoBenchmark::DTLZ2)
-    );
+    std::cout << "\nTrue fronts:";
+    for(auto const &p : problems) {
+        std::cout << std::format(" {} {:.4f}", nameOf(p), trueFrontHypervolume(p));
+    }
+    std::cout << '\n';
 
     // Whether two archives differ: a p-value below 0.05 over the pairs (Bonferroni) is marked
     double const n_pairs = static_cast<double>(trims.size() * (trims.size() - 1) / 2);
@@ -334,7 +345,7 @@ int main(int argc, char **argv) {
                 double const pv = mannWhitneyP(hv_of_trim[a], hv_of_trim[b]);
                 std::cout << std::format(
                     "| {} | {} - {} | {:.2g}{} |\n",
-                    Gem::Common::enumName(p.problem),
+                    nameOf(p),
                     trims[a].name,
                     trims[b].name,
                     pv,

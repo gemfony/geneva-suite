@@ -64,9 +64,15 @@ namespace {
 /** The parameter value of a CriteriaPoint that stands for a non-finite criterion */
 constexpr double NON_FINITE = 9.5;
 
-/** The criteria of a benchmark individual at the given parameters */
-std::vector<double> criteriaAt(paretoBenchmark problem, std::vector<double> const &x) {
-    GParetoBenchmarkIndividual ind(problem, x.size());
+/** The criteria of a benchmark individual at the given parameters, with the given number of criteria
+ *  (0: the problem's default) */
+std::vector<double>
+criteriaAt(paretoBenchmark problem, std::vector<double> const &x, std::size_t n_criteria = 0) {
+    GParetoBenchmarkIndividual ind(
+        problem,
+        x.size(),
+        n_criteria > 0 ? n_criteria : GParetoBenchmarkIndividual::numberOfCriteria(problem)
+    );
     ind.assignValueVector<double>(x);
     ind.process();
     std::vector<double> f;
@@ -280,6 +286,66 @@ TEST_CASE("DTLZ2 evaluates as its formula says", "[pareto]") {
 
 /******************************************************************************/
 
+TEST_CASE("DTLZ2 evaluates its formula for any number of criteria", "[pareto]") {
+    using std::numbers::pi;
+    // Five criteria on the front (x5 ... xn = 0.5): a corner, and a point with angles pi/6, pi/4, 0
+    // and pi/4
+    auto const corner = criteriaAt(paretoBenchmark::DTLZ2, {0., 0., 0., 0., 0.5, 0.5}, 5);
+    REQUIRE(corner.size() == 5);
+    CHECK(corner[0] == Approx(1.));
+    for(std::size_t k = 1; k < 5; ++k) {
+        CHECK(corner[k] == Approx(0.).margin(1e-12));
+    }
+    std::vector<double> const inside{
+        std::cos(pi / 6.) * 0.5,
+        std::cos(pi / 6.) * 0.5,
+        0.,
+        std::cos(pi / 6.) * std::sin(pi / 4.),
+        0.5
+    };
+    auto const on = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0.5, 0., 0.5, 0.5, 0.5}, 5);
+    REQUIRE(on.size() == 5);
+    double sum_of_squares = 0.;
+    for(std::size_t k = 0; k < 5; ++k) {
+        CHECK(on[k] == Approx(inside[k]).margin(1e-12));
+        sum_of_squares += on[k] * on[k];
+    }
+    CHECK(sum_of_squares == Approx(1.));
+
+    // Off the front: x5 = x6 = 0 -> g = 0.5, so the point lies on the sphere of radius 1.5
+    auto const off = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0.5, 0., 0.5, 0., 0.}, 5);
+    for(std::size_t k = 0; k < 5; ++k) {
+        CHECK(off[k] == Approx(1.5 * inside[k]).margin(1e-12));
+    }
+
+    // Two criteria: the quarter circle
+    auto const two = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0.5}, 2);
+    REQUIRE(two.size() == 2);
+    CHECK(two[0] == Approx(std::cos(pi / 6.)));
+    CHECK(two[1] == Approx(0.5));
+}
+
+/******************************************************************************/
+
+TEST_CASE("a benchmark problem refuses a number of criteria it does not have", "[pareto]") {
+    CHECK_THROWS_AS(
+        GParetoBenchmarkIndividual(paretoBenchmark::ZDT1, 10, 3),
+        Gem::Common::gem_exception
+    );
+    CHECK_THROWS_AS(
+        GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 10, 1),
+        Gem::Common::gem_exception
+    );
+    // DTLZ2 takes at least as many parameters as criteria
+    CHECK_THROWS_AS(
+        GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 4, 5),
+        Gem::Common::gem_exception
+    );
+    CHECK(GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 5, 5).numberOfResults() == 5);
+}
+
+/******************************************************************************/
+
 TEST_CASE("a benchmark problem refuses too few parameters", "[pareto]") {
     CHECK_THROWS_AS(
         GParetoBenchmarkIndividual(paretoBenchmark::ZDT1, 1),
@@ -297,11 +363,12 @@ TEST_CASE("a benchmark problem refuses too few parameters", "[pareto]") {
 TEST_CASE("a benchmark individual keeps its problem through an archive", "[pareto]") {
     using mode = Gem::Common::serializationMode;
     for(auto const m : {mode::GEM_BINARY, mode::GEM_JSON}) {
-        GParetoBenchmarkIndividual const original(paretoBenchmark::DTLZ2, 5);
+        GParetoBenchmarkIndividual const original(paretoBenchmark::DTLZ2, 7, 5);
         GParetoBenchmarkIndividual restored;
         restored.fromString(original.toString(m), m);
         CHECK(restored.getProblem() == paretoBenchmark::DTLZ2);
-        CHECK(restored.parameterValues<double>().size() == 5);
+        CHECK(restored.parameterValues<double>().size() == 7);
+        CHECK(restored.numberOfResults() == 5);
     }
 }
 
