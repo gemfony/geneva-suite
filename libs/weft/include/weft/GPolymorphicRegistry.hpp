@@ -34,6 +34,7 @@
 // Standard headers go here
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -51,6 +52,27 @@
 #include "weft/GWeftError.hpp"
 
 namespace Gem::Weft {
+
+namespace Detail {
+
+/**
+ * @brief The hash of a wire tag, for a @c std::string and a @c std::string_view alike, so that a
+ * map keyed by @c std::string looks a tag given as a view up without building a string from it.
+ */
+struct GTagHash {
+    // NOLINTNEXTLINE(readability-identifier-naming): the name the standard looks for
+    using is_transparent = void;
+    /** @brief The hash of @p tag @param tag A wire tag @return Its hash */
+    std::size_t operator()(std::string_view tag) const noexcept {
+        return std::hash<std::string_view>{}(tag);
+    }
+};
+
+/** @brief A map from a wire tag to @p value_type that finds a tag given as a @c std::string_view. */
+template <typename value_type>
+using tag_map_t = std::unordered_map<std::string, value_type, GTagHash, std::equal_to<>>;
+
+} // namespace Detail
 
 /******************************************************************************/
 /**
@@ -96,7 +118,8 @@ namespace Gem::Weft {
  * registration (or a late serialization on a worker thread) could then touch
  * freed memory. A leaked singleton sidesteps all static-destruction-order
  * hazards. Its maps are mutex-guarded so a module load on one thread cannot race
- * a lookup on another.
+ * a lookup on another. An entry, once in a map, is never erased or changed: a type
+ * keeps its tag for the life of the process (@ref tagOf relies on this).
  *
  * @par Cross-module singleton (the guarantee loadable modules rely on)
  * A loadable module registers its concrete types (@ref GEM_REGISTER_TYPE /
@@ -181,12 +204,11 @@ public:
      * @return @c true on first registration, @c false if this exact (type, tag) pair was already present.
      */
     static bool reg(std::string_view tag, std::type_index ti, factory_t factory) {
-        std::string key{tag};
         const std::scoped_lock lock{instance().mutex_};
         auto &tag_to_entry = instance().tag_to_entry_;
         auto &type_to_tag = instance().type_to_tag_;
 
-        if(const auto it = tag_to_entry.find(key); it != tag_to_entry.end()) {
+        if(const auto it = tag_to_entry.find(tag); it != tag_to_entry.end()) {
             if(it->second.type == ti) {
                 return false; // identical (type, tag) -- idempotent
             }
@@ -195,18 +217,18 @@ public:
                 << "In GPolymorphicRegistry::reg(): the classes "
                 << boost::core::demangle(it->second.type.name()) << " and "
                 << boost::core::demangle(ti.name()) << " are both registered under the tag \""
-                << key << "\". Two classes of one hierarchy need two tags." << '\n'
+                << tag << "\". Two classes of one hierarchy need two tags." << '\n'
             );
         }
         if(const auto rit = type_to_tag.find(ti); rit != type_to_tag.end()) {
             throw weft_exception(
                 weft_error_streamer()
-                << "In GPolymorphicRegistry::reg(): the type being registered under tag \"" << key
+                << "In GPolymorphicRegistry::reg(): the type being registered under tag \"" << tag
                 << "\" is already registered under a different tag \"" << rit->second
                 << "\". A type must have exactly one stable wire tag." << '\n'
             );
         }
-        tag_to_entry.emplace(std::move(key), Entry{.factory = factory, .type = ti});
+        tag_to_entry.emplace(std::string{tag}, Entry{.factory = factory, .type = ti});
         type_to_tag.emplace(ti, std::string{tag});
         return true;
     }
@@ -219,14 +241,13 @@ public:
      * @throws weft_exception if no type is registered under @p tag.
      */
     static std::unique_ptr<root_type> create(std::string_view tag) {
-        const std::string key{tag};
         const std::scoped_lock lock{instance().mutex_};
         auto &tag_to_entry = instance().tag_to_entry_;
-        const auto it = tag_to_entry.find(key);
+        const auto it = tag_to_entry.find(tag);
         if(it == tag_to_entry.end()) {
             throw weft_exception(
                 weft_error_streamer()
-                << "In GPolymorphicRegistry::create(): no type is registered under tag \"" << key
+                << "In GPolymorphicRegistry::create(): no type is registered under tag \"" << tag
                 << "\". "
                 << "The archive references a type that was never registered (missing "
                    "GEM_REGISTER_ARCHIVABLE(<the class>) in the program that reads it?)."
@@ -239,11 +260,17 @@ public:
     /******************************************************************************/
     /**
      * @brief Returns the wire tag registered for the @e dynamic type of @p obj.
+     *
+     * The tag is handed out as a view into the registry, valid for the life of the process: an
+     * entry is never erased or changed once registered (no member erases, @c reg() only adds), and
+     * an element of a @c std::unordered_map keeps its address when the map rehashes. So the view
+     * stays valid after the lock is released and while other types register.
+     *
      * @param obj A live object whose most-derived type's tag is wanted.
-     * @return The registered tag string (by value).
+     * @return The registered tag, a view that stays valid for the life of the process.
      * @throws weft_exception if the dynamic type of @p obj was never registered.
      */
-    static std::string tagOf(const root_type &obj) {
+    static std::string_view tagOf(const root_type &obj) {
         const std::type_index ti{typeid(obj)};
         const std::scoped_lock lock{instance().mutex_};
         auto &type_to_tag = instance().type_to_tag_;
@@ -264,7 +291,7 @@ public:
     /** @brief Whether a type is registered under @p tag. @param tag The wire tag to probe. */
     static bool contains(std::string_view tag) {
         const std::scoped_lock lock{instance().mutex_};
-        return instance().tag_to_entry_.contains(std::string{tag});
+        return instance().tag_to_entry_.contains(tag);
     }
 
     /** @brief Whether the concrete type @p ti has been registered. @param ti The type to probe. */
@@ -325,7 +352,7 @@ private:
      *  common/concurrency store would bring its own static lifetime and reintroduce exactly
      *  the initialization-order hazard this class is designed to defeat. */
     std::mutex mutex_;
-    std::unordered_map<std::string, Entry> tag_to_entry_;
+    Detail::tag_map_t<Entry> tag_to_entry_;
     std::unordered_map<std::type_index, std::string> type_to_tag_;
 };
 

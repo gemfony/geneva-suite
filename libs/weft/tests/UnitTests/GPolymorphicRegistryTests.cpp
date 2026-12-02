@@ -30,12 +30,18 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <cstddef>
+#include <cstdlib>
 #include <memory>
+#include <new>
 #include <string>
 #include <typeindex>
 #include <typeinfo>
 #include <vector>
 
+#include "weft/GArchivePolymorphic.hpp"
+#include "weft/GBinaryArchive.hpp"
+#include "weft/GJsonArchive.hpp"
 #include "weft/GPolymorphicRegistry.hpp"
 #include "weft/GWeftError.hpp"
 
@@ -339,4 +345,179 @@ TEST_CASE(
     REQUIRE(a);
     CHECK(a->kind() == 1);
     CHECK(GPolymorphicRegistry<MacroRoot>::tagOf(*a) == "MacroA");
+}
+
+// ---------------------------------------------------------------------------
+// A polymorphic pointer is written and read without copying its tag: the registry hands the tag
+// out as a view and both maps look a tag up as a view. Writing a pointer used to allocate twice
+// for its tag (the copy out of the registry, the key of the dispatch look-up), reading three times
+// (the tag read from the archive, the keys of create() and of the dispatch look-up). Tags are class
+// names, mostly longer than a short string holds without the heap, as the tags below are. The
+// allocations are counted by replacing the global allocation functions in this executable.
+
+namespace {
+/// The allocations of this thread so far (counted while countingAllocations() is true)
+std::size_t &allocationsCounted() {
+    thread_local std::size_t n = 0;
+    return n;
+}
+/// Whether this thread counts its allocations
+bool &countingAllocations() {
+    thread_local bool on = false;
+    return on;
+}
+} // namespace
+
+// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
+// operator new with operator delete and warns of a mismatched pair.
+[[gnu::noinline]] void *operator new(std::size_t size) {
+    if(countingAllocations()) {
+        ++allocationsCounted();
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+    if(void *p = std::malloc(size == 0 ? 1 : size)) {
+        return p;
+    }
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void *p) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+
+namespace {
+
+struct ArchivedShapeRoot {
+    using gemfony_common_root_t = ArchivedShapeRoot;
+    virtual ~ArchivedShapeRoot() = default;
+    [[nodiscard]] virtual int kind() const = 0;
+    [[nodiscard]] virtual int size() const = 0;
+};
+
+struct ArchivedCircleWithALongTag : ArchivedShapeRoot {
+    int radius = 0;
+    [[nodiscard]] int kind() const override {
+        return 1;
+    }
+    [[nodiscard]] int size() const override {
+        return radius;
+    }
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned /*version*/) {
+        ar &Gem::Weft::make_nvp("radius", radius);
+    }
+};
+
+struct ArchivedSquareWithALongTag : ArchivedShapeRoot {
+    int side = 0;
+    [[nodiscard]] int kind() const override {
+        return 2;
+    }
+    [[nodiscard]] int size() const override {
+        return side;
+    }
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned /*version*/) {
+        ar &Gem::Weft::make_nvp("side", side);
+    }
+};
+
+using shapes_t = std::vector<std::unique_ptr<ArchivedShapeRoot>>;
+
+/** @brief @p n shapes, circles and squares by turns, of growing size @param n The number of shapes
+ *  @return The shapes */
+shapes_t someShapes(std::size_t n) {
+    shapes_t shapes;
+    for(std::size_t i = 0; i < n; ++i) {
+        if(i % 2 == 0) {
+            auto c = std::make_unique<ArchivedCircleWithALongTag>();
+            c->radius = static_cast<int>(i);
+            shapes.push_back(std::move(c));
+        }
+        else {
+            auto s = std::make_unique<ArchivedSquareWithALongTag>();
+            s->side = static_cast<int>(i);
+            shapes.push_back(std::move(s));
+        }
+    }
+    return shapes;
+}
+
+/** @brief Whether two lists of shapes hold the same shapes @param a, b The lists @return Whether
+ *  they are equal */
+bool sameShapes(const shapes_t &a, const shapes_t &b) {
+    if(a.size() != b.size()) {
+        return false;
+    }
+    for(std::size_t i = 0; i < a.size(); ++i) {
+        if(!a[i] || !b[i] || typeid(*a[i]) != typeid(*b[i]) || a[i]->size() != b[i]->size()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// The allocations made while saving and while loading a list of shapes
+struct ShapeAllocations {
+    std::size_t save = 0; ///< While saving
+    std::size_t load = 0; ///< While loading
+};
+
+/** @brief The allocations made while saving and loading @p n polymorphic pointers through the
+ *  archive pair @p oarchive_type / @p iarchive_type; checks that the round trip gives the same
+ *  shapes @param n The number of pointers @return The allocations */
+template <typename oarchive_type, typename iarchive_type>
+ShapeAllocations allocationsForShapes(std::size_t n) {
+    const shapes_t written = someShapes(n);
+    ShapeAllocations made;
+
+    oarchive_type oa;
+    std::size_t before = allocationsCounted();
+    countingAllocations() = true;
+    oa & written;
+    countingAllocations() = false;
+    made.save = allocationsCounted() - before;
+
+    const std::string text = oa.str();
+    iarchive_type ia(text);
+    shapes_t read;
+    before = allocationsCounted();
+    countingAllocations() = true;
+    ia & read;
+    countingAllocations() = false;
+    made.load = allocationsCounted() - before;
+
+    REQUIRE(sameShapes(read, written));
+    return made;
+}
+
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(ArchivedCircleWithALongTag)
+GEM_REGISTER_ARCHIVABLE(ArchivedSquareWithALongTag)
+
+TEST_CASE(
+    "GArchivePolymorphic: a polymorphic pointer is written and read without copying its tag",
+    "[common][polyregistry][archive]"
+) {
+    using Gem::Weft::GBinaryIArchive;
+    using Gem::Weft::GBinaryOArchive;
+    using Gem::Weft::GJsonIArchive;
+    using Gem::Weft::GJsonOArchive;
+
+    // The tags need the heap in a std::string, so a copy of one would be counted
+    REQUIRE(std::string("ArchivedCircleWithALongTag").size() > std::string().capacity());
+
+    // A thousand more pointers. Binary: saving costs only the growth of the output buffer (it
+    // doubles, so a few allocations); loading costs the object and the tag read from the archive
+    // (2 per pointer), plus the growth of the vector that receives them
+    const auto bin1000 = allocationsForShapes<GBinaryOArchive, GBinaryIArchive>(1000);
+    const auto bin2000 = allocationsForShapes<GBinaryOArchive, GBinaryIArchive>(2000);
+    CHECK(bin2000.save - bin1000.save <= 16);
+    CHECK(bin2000.load - bin1000.load <= 2 * 1000 + 16);
+
+    // JSON builds a tree with allocations of its own per value, so only its round trip is checked
+    static_cast<void>(allocationsForShapes<GJsonOArchive, GJsonIArchive>(10));
 }
