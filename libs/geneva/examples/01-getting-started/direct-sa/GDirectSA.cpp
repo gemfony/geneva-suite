@@ -130,9 +130,9 @@ bool parseCommandLine(
         false // Use client mode, if no server option is specified
         ,
         "Whether to run networked execution in server or client mode. The option only has an "
-        "effect if \"--parallelization_mode=2\". You can either say \"--server=true\" or just "
-        "\"--server\".",
-        GCL_IMPLICIT_ALLOWED // Permit implicit values, so that we can say --server instead of --server=true
+        "effect if \"--parallelization_mode=2\". You can either say \"--server_mode=true\" or just "
+        "\"--server_mode\".",
+        GCL_IMPLICIT_ALLOWED // Permit implicit values, so that we can say --server_mode instead of --server_mode=true
         ,
         true // Use server mode, of only -s or --server was specified
     );

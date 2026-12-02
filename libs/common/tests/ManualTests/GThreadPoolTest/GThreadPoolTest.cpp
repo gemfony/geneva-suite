@@ -184,7 +184,7 @@ int main(int argc, char **argv) {
         << "The number of test iteration";
 
     gpb.registerCLParameter<std::size_t>("n_resize_events,r", nResizeEvents, NRESIZEEVENTS)
-        << "Tests random resizing of the thread pool \"nResizeEvents\" times";
+        << "Tests random resizing of the thread pool \"n_resize_events\" times";
 
     gpb.registerCLParameter<bool>(
         "simulate_thread_crash,s",
