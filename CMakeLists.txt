@@ -892,6 +892,15 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(RunWrittenConfigRemovedChecked PROPERTIES LABELS "conventions" TIMEOUT 60)
 	GEM_TEST_SIZE(RunWrittenConfigRemovedChecked S)
 
+	# The cache holds the build type the tree is built with (CMakeModules/CheckBuildTypeCached.cmake)
+	ADD_TEST(
+		NAME BuildTypeCached
+		COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckBuildTypeCached.cmake
+	)
+	SET_TESTS_PROPERTIES(BuildTypeCached PROPERTIES LABELS "conventions" TIMEOUT 60)
+	GEM_TEST_SIZE(BuildTypeCached S)
+
 	# Every source under libs/ is laid out as .clang-format says. Formatters of different major
 	# versions lay out the same code differently, so the test needs the major version the tree is
 	# formatted with; GEM_CLANG_FORMAT (genevaConfig.gcfg: CLANG_FORMAT) names the binary.

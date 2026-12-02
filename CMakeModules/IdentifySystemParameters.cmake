@@ -131,6 +131,10 @@ MACRO (
 			SET(CMAKE_BUILD_TYPE "Debug")
 			SET(GEM_BUILD_TYPE "Debug")
 		ENDIF()
+		# The cache holds the build type in effect, so that whatever reads the cache (an IDE, cmake -L,
+		# a script) sees the type the tree is built with, not the empty value of a first configure
+		SET(CMAKE_BUILD_TYPE "${CMAKE_BUILD_TYPE}" CACHE
+		    STRING "Choose the build type, options are: Debug Release RelWithDebInfo MinSizeRel Sanitize" FORCE)
 		MESSAGE ("\n${MSG}\n")
 	ENDIF ()
 	#--------------------------------------------------------------------------
