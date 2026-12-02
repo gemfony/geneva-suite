@@ -274,8 +274,46 @@ fp_type getBestCase(Gem::Common::sortOrder sort_order) {
 /**
  * @brief Checks whether a value is strictly better than another under a sort order.
  *
- * NaN is worse than every number, and two NaN are equal (neither is better than the other), so
- * the relation is a strict weak order for all doubles and can drive a sort.
+ * The one definition of the order of fitness values: NaN is worse than every number, and two NaN are
+ * equal (neither is better than the other), so the relation is a strict weak order for all doubles and
+ * can drive a sort. isStrictlyWorse(), isBetterOrEqual() and isWorseOrEqual() are defined from it, so
+ * that isBetterOrEqual(x, y) is exactly not isStrictlyBetter(y, x), NaN included.
+ *
+ * @param x The value tested for being the better one
+ * @param y The value it is compared against
+ * @param sort_order LOWERISBETTER: the smaller number is better; HIGHERISBETTER: the larger one
+ * @return true if x is strictly better than y under sort_order
+ */
+inline bool isStrictlyBetter(double x, double y, Gem::Common::sortOrder sort_order) {
+    if(std::isnan(x)) {
+        return false;
+    }
+    if(std::isnan(y)) {
+        return true;
+    }
+    return sort_order == Gem::Common::sortOrder::HIGHERISBETTER ? x > y : x < y;
+}
+
+/** @brief true if x is strictly worse than y under sort_order: isStrictlyBetter(y, x, sort_order) */
+inline bool isStrictlyWorse(double x, double y, Gem::Common::sortOrder sort_order) {
+    return isStrictlyBetter(y, x, sort_order);
+}
+
+/** @brief true if x is better than or equal to y under sort_order: not isStrictlyBetter(y, x) */
+inline bool isBetterOrEqual(double x, double y, Gem::Common::sortOrder sort_order) {
+    return not isStrictlyBetter(y, x, sort_order);
+}
+
+/** @brief true if x is worse than or equal to y under sort_order: not isStrictlyBetter(x, y) */
+inline bool isWorseOrEqual(double x, double y, Gem::Common::sortOrder sort_order) {
+    return not isStrictlyBetter(x, y, sort_order);
+}
+
+/******************************************************************************/
+/**
+ * @brief Checks whether a value is strictly better than another under a sort order.
+ *
+ * The same relation as isStrictlyBetter(), which replaces it.
  *
  * @param new_val The value tested for being the better one
  * @param old_val The value it is compared against
@@ -283,23 +321,17 @@ fp_type getBestCase(Gem::Common::sortOrder sort_order) {
  * @return true if new_val is strictly better than old_val under sort_order
  */
 inline bool isBetter(double new_val, double old_val, Gem::Common::sortOrder sort_order) {
-    if(std::isnan(new_val)) {
-        return false;
-    }
-    if(std::isnan(old_val)) {
-        return true;
-    }
-    return sort_order == Gem::Common::sortOrder::HIGHERISBETTER ? new_val > old_val
-                                                                : new_val < old_val;
+    return isStrictlyBetter(new_val, old_val, sort_order);
 }
 
 /******************************************************************************/
 /**
- * @brief The comparator of a sort in ascending order with NaN last: isBetter() under LOWERISBETTER, a
- * strict weak order for all doubles (std::ranges::less is none once a NaN is among the values).
+ * @brief The comparator of a sort in ascending order with NaN last: isStrictlyBetter() under
+ * LOWERISBETTER, a strict weak order for all doubles (std::ranges::less is none once a NaN is among
+ * the values). On minimisation values, such as Geneva's min-only fitness, it sorts best first.
  */
 inline constexpr auto ascendingNaNLast = [](double x, double y) static {
-    return isBetter(x, y, Gem::Common::sortOrder::LOWERISBETTER);
+    return isStrictlyBetter(x, y, Gem::Common::sortOrder::LOWERISBETTER);
 };
 
 /******************************************************************************/

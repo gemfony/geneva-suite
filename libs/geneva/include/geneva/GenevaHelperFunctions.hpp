@@ -34,6 +34,7 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard headers go here
+#include <concepts>
 #include <memory>
 #include <sstream>
 #include <tuple>
@@ -63,10 +64,69 @@ double minOnly_transformed_fitness(const Genome::GGenome &item, std::size_t id =
 
 /******************************************************************************/
 /**
- * @brief Checks whether the first individual is better than the second.
+ * @brief The order of two fitness values under an optimization direction (MAXIMIZE: larger is better).
  *
- * The comparison uses the main (first) fitness criterion via minOnly_transformed_fitness(); both
- * individuals must share the same maxMode (checked).
+ * Gem::Common::isStrictlyBetter() and its three companions with the direction as a sortOrder: strict
+ * means a tie is neither better nor worse; NaN is worse than every number and equal to another NaN;
+ * isBetterOrEqual(x, y, m) is exactly not isStrictlyBetter(y, x, m).
+ */
+[[nodiscard]] bool isStrictlyBetter(double x, double y, maxMode m);
+/** @brief Strictly worse: isStrictlyBetter(y, x, m) */
+[[nodiscard]] bool isStrictlyWorse(double x, double y, maxMode m);
+/** @brief Better or equal: not isStrictlyBetter(y, x, m) */
+[[nodiscard]] bool isBetterOrEqual(double x, double y, maxMode m);
+/** @brief Worse or equal: not isStrictlyBetter(x, y, m) */
+[[nodiscard]] bool isWorseOrEqual(double x, double y, maxMode m);
+
+/******************************************************************************/
+/**
+ * @brief The order of two evaluated individuals by their main fitness criterion.
+ *
+ * Compares minOnly_transformed_fitness() of criterion 0 with the order of the values above, so a tie is
+ * neither better nor worse and NaN is worse than every number. Both individuals must be evaluated and
+ * share the same maxMode (checked).
+ */
+[[nodiscard]] bool isStrictlyBetter(const Genome::GGenome &x, const Genome::GGenome &y);
+/** @brief Strictly worse: isStrictlyBetter(y, x) */
+[[nodiscard]] bool isStrictlyWorse(const Genome::GGenome &x, const Genome::GGenome &y);
+/** @brief Better or equal: not isStrictlyBetter(y, x) */
+[[nodiscard]] bool isBetterOrEqual(const Genome::GGenome &x, const Genome::GGenome &y);
+/** @brief Worse or equal: not isStrictlyBetter(x, y) */
+[[nodiscard]] bool isWorseOrEqual(const Genome::GGenome &x, const Genome::GGenome &y);
+
+/******************************************************************************/
+/**
+ * @brief The comparator of a sort of individuals best first: isStrictlyBetter() on two individuals.
+ *
+ * A strict weak order (ties are equivalent, NaN fitness last), so std::ranges::sort, stable_sort,
+ * partial_sort and min_element accept it; a stable sort keeps tied individuals in their order. It takes
+ * the individuals themselves or any handle to one (std::unique_ptr, std::shared_ptr, a raw pointer).
+ */
+struct GBestFirst {
+    /** @brief true if x (an individual or a handle to one) is strictly better than y */
+    template <typename lhs_type, typename rhs_type>
+    [[nodiscard]] static bool operator()(const lhs_type &x, const rhs_type &y) {
+        return isStrictlyBetter(asGenome(x), asGenome(y));
+    }
+
+private:
+    /** @brief The individual an argument is or points to */
+    template <typename item_type>
+    static const Genome::GGenome &asGenome(const item_type &item) {
+        if constexpr(std::derived_from<item_type, Genome::GGenome>) {
+            return item;
+        }
+        else {
+            return *item;
+        }
+    }
+};
+
+/******************************************************************************/
+/**
+ * @brief Checks whether the first individual is strictly better than the second (main fitness).
+ *
+ * The same relation as isStrictlyBetter() on two individuals, which replaces it.
  */
 bool isBetter(
     const std::shared_ptr<Genome::GGenome> &x_ptr,
@@ -75,10 +135,9 @@ bool isBetter(
 
 /******************************************************************************/
 /**
- * @brief Checks whether the first individual is worse than the second.
+ * @brief Checks whether the first individual is strictly worse than the second (main fitness).
  *
- * Strictly worse: isWorse(x, y) is isBetter(y, x) on the main fitness criterion, so an individual of
- * equal fitness is neither better nor worse. Both individuals must share the same maxMode (checked).
+ * The same relation as isStrictlyWorse() on two individuals, which replaces it.
  */
 bool isWorse(
     const std::shared_ptr<Genome::GGenome> &x_ptr,
@@ -87,16 +146,15 @@ bool isWorse(
 
 /******************************************************************************/
 /**
- * @brief Checks whether the first value is better than the second under the given optimization mode.
+ * @brief Checks whether the first value is strictly better than the second under the given optimization
+ * mode: the same relation as isStrictlyBetter(x, y, m), which replaces it.
  */
 bool isBetter(double x, double y, maxMode m);
 
 /******************************************************************************/
 /**
- * @brief Checks whether the first value is worse than the second under the given optimization mode.
- *
- * Strictly worse: isWorse(x, y, m) is isBetter(y, x, m), so equal values are neither better nor worse.
- * NaN is worse than every number and equal to another NaN.
+ * @brief Checks whether the first value is strictly worse than the second under the given optimization
+ * mode: the same relation as isStrictlyWorse(x, y, m), which replaces it.
  */
 bool isWorse(double x, double y, maxMode m);
 

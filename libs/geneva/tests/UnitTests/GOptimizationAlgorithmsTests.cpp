@@ -4293,6 +4293,175 @@ TEST_CASE("isWorse means strictly worse: a tie is neither better nor worse", "[h
 
 /******************************************************************************/
 
+TEST_CASE(
+    "The four comparisons of two values under a maxMode: strict and equal and NaN",
+    "[helpers]"
+) {
+    using Gem::Geneva::maxMode;
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    double const inf = std::numeric_limits<double>::infinity();
+
+    CHECK(Gem::Geneva::isStrictlyBetter(1., 2., maxMode::MINIMIZE));
+    CHECK(Gem::Geneva::isStrictlyWorse(1., 2., maxMode::MAXIMIZE));
+    CHECK(Gem::Geneva::isBetterOrEqual(2., 1., maxMode::MAXIMIZE));
+    CHECK_FALSE(Gem::Geneva::isBetterOrEqual(2., 1., maxMode::MINIMIZE));
+    CHECK(Gem::Geneva::isWorseOrEqual(2., 1., maxMode::MINIMIZE));
+    CHECK_FALSE(Gem::Geneva::isWorseOrEqual(2., 1., maxMode::MAXIMIZE));
+
+    std::vector<double> const values{nan, -inf, -1., 0., 0., 1., inf, nan};
+    for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        // a tie is neither strictly better nor strictly worse, but both "or equal"
+        CHECK_FALSE(Gem::Geneva::isStrictlyBetter(1., 1., m));
+        CHECK_FALSE(Gem::Geneva::isStrictlyWorse(1., 1., m));
+        CHECK(Gem::Geneva::isBetterOrEqual(1., 1., m));
+        CHECK(Gem::Geneva::isWorseOrEqual(1., 1., m));
+        // NaN is worse than every number and equal to NaN
+        CHECK(Gem::Geneva::isStrictlyBetter(-inf, nan, m));
+        CHECK(Gem::Geneva::isStrictlyWorse(nan, inf, m));
+        CHECK_FALSE(Gem::Geneva::isStrictlyBetter(nan, nan, m));
+        CHECK(Gem::Geneva::isBetterOrEqual(nan, nan, m));
+        CHECK(Gem::Geneva::isWorseOrEqual(nan, nan, m));
+
+        for(double const x : values) {
+            for(double const y : values) {
+                INFO("x = " << x << ", y = " << y);
+                bool const better = Gem::Geneva::isStrictlyBetter(x, y, m);
+                bool const worse = Gem::Geneva::isStrictlyBetter(y, x, m);
+                CHECK(Gem::Geneva::isBetterOrEqual(x, y, m) == not worse);
+                CHECK(Gem::Geneva::isWorseOrEqual(x, y, m) == not better);
+                CHECK(Gem::Geneva::isStrictlyWorse(x, y, m) == worse);
+            }
+        }
+    }
+}
+
+namespace {
+/** @brief A processed SphereOA under the given direction whose main raw fitness is f */
+std::unique_ptr<SphereOA> sphereWithFitness(double f, Gem::Geneva::maxMode m) {
+    auto ind = std::make_unique<SphereOA>();
+    ind->settings().max_mode = m;
+    ind->process();
+    ind->setResult(0, f);
+    return ind;
+}
+} // namespace
+
+TEST_CASE(
+    "The four comparisons of two individuals follow their main fitness and maxMode",
+    "[helpers]"
+) {
+    using Gem::Geneva::maxMode;
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+
+    for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        auto const one = sphereWithFitness(1., m);
+        auto const two = sphereWithFitness(2., m);
+        auto const other_one = sphereWithFitness(1., m);
+        auto const nan_a = sphereWithFitness(nan, m);
+        auto const nan_b = sphereWithFitness(nan, m);
+        bool const max = maxMode::MAXIMIZE == m;
+
+        CHECK(Gem::Geneva::isStrictlyBetter(*one, *two) == not max);
+        CHECK(Gem::Geneva::isStrictlyWorse(*one, *two) == max);
+        CHECK(Gem::Geneva::isBetterOrEqual(*two, *one) == max);
+        CHECK(Gem::Geneva::isWorseOrEqual(*two, *one) == not max);
+
+        CHECK_FALSE(Gem::Geneva::isStrictlyBetter(*one, *other_one)); // a tie
+        CHECK_FALSE(Gem::Geneva::isStrictlyWorse(*one, *other_one));
+        CHECK(Gem::Geneva::isBetterOrEqual(*one, *other_one));
+        CHECK(Gem::Geneva::isWorseOrEqual(*one, *other_one));
+
+        CHECK(Gem::Geneva::isStrictlyBetter(*two, *nan_a)); // NaN is worse than every number
+        CHECK(Gem::Geneva::isStrictlyWorse(*nan_a, *one));
+        CHECK_FALSE(Gem::Geneva::isBetterOrEqual(*nan_a, *one));
+        CHECK_FALSE(Gem::Geneva::isStrictlyBetter(*nan_a, *nan_b)); // and equal to NaN
+        CHECK(Gem::Geneva::isBetterOrEqual(*nan_a, *nan_b));
+        CHECK(Gem::Geneva::isWorseOrEqual(*nan_a, *nan_b));
+    }
+
+    // Two individuals of different directions have no common order.
+    auto const minimizing = sphereWithFitness(1., maxMode::MINIMIZE);
+    auto const maximizing = sphereWithFitness(1., maxMode::MAXIMIZE);
+    CHECK_THROWS_AS(
+        Gem::Geneva::isStrictlyBetter(*minimizing, *maximizing),
+        Gem::Common::gem_exception
+    );
+}
+
+TEST_CASE(
+    "GBestFirst sorts individuals best first with NaN last as a strict weak order",
+    "[helpers]"
+) {
+    using Gem::Geneva::GBestFirst;
+    using Gem::Geneva::maxMode;
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    double const inf = std::numeric_limits<double>::infinity();
+    std::vector<double> const fitness{3., nan, 1., -inf, 2., nan, 1., inf, 3., 1.};
+
+    for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        std::vector<std::unique_ptr<SphereOA>> population;
+        std::vector<SphereOA const *> offered; // the order in which the individuals were offered
+        for(double const f : fitness) {
+            population.push_back(sphereWithFitness(f, m));
+            offered.push_back(population.back().get());
+        }
+
+        // The strict weak order on every triple: irreflexive, asymmetric, transitive, and
+        // incomparability (a tie) transitive as well.
+        GBestFirst const before;
+        for(auto const &a : population) {
+            CHECK_FALSE(before(a, a));
+            for(auto const &b : population) {
+                CHECK_FALSE((before(a, b) && before(b, a)));
+                for(auto const &c : population) {
+                    if(before(a, b) && before(b, c)) {
+                        CHECK(before(a, c));
+                    }
+                    if(not before(a, b) && not before(b, a) && not before(b, c) &&
+                       not before(c, b)) {
+                        CHECK((not before(a, c) && not before(c, a)));
+                    }
+                }
+            }
+        }
+
+        // A stable sort puts the best first, NaN last, and keeps tied individuals in their order.
+        std::ranges::stable_sort(population, GBestFirst{});
+        std::vector<double> const best_first =
+            maxMode::MINIMIZE == m ? std::vector<double>{-inf, 1., 1., 1., 2., 3., 3., inf}
+                                   : std::vector<double>{inf, 3., 3., 2., 1., 1., 1., -inf};
+        for(std::size_t i = 0; i < best_first.size(); ++i) {
+            CHECK(population[i]->raw_fitness(0) == best_first[i]);
+        }
+        CHECK(std::isnan(population[8]->raw_fitness(0)));
+        CHECK(std::isnan(population[9]->raw_fitness(0)));
+        auto const offered_at = [&](std::size_t i) {
+            return std::ranges::find(offered, population[i].get()) - offered.begin();
+        };
+        auto const first_one = maxMode::MINIMIZE == m ? std::size_t{1} : std::size_t{4};
+        CHECK(offered_at(first_one) == 2); // the three individuals of fitness 1 in offer order
+        CHECK(offered_at(first_one + 1) == 6);
+        CHECK(offered_at(first_one + 2) == 9);
+        CHECK(offered_at(8) == 1); // the two NaN in offer order
+        CHECK(offered_at(9) == 5);
+
+        // An unstable sort and min_element agree on the order; handles of every kind are accepted.
+        std::vector<std::shared_ptr<SphereOA>> shared;
+        std::vector<SphereOA const *> raw;
+        for(double const f : fitness) {
+            shared.push_back(sphereWithFitness(f, m));
+            raw.push_back(shared.back().get());
+        }
+        std::ranges::sort(shared, GBestFirst{});
+        CHECK(shared.front()->raw_fitness(0) == best_first.front());
+        CHECK(std::isnan(shared.back()->raw_fitness(0)));
+        CHECK((*std::ranges::min_element(raw, GBestFirst{}))->raw_fitness(0) == best_first.front());
+        CHECK(GBestFirst{}(*raw.front(), *shared.back())); // two individuals by reference
+    }
+}
+
+/******************************************************************************/
+
 namespace {
 /** @brief A Gauss configuration for SphereOA whose start sigma tells where it came from */
 std::shared_ptr<OA::GAdaptionConfig> sphereConfigWithSigma(double sigma) {
