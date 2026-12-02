@@ -573,20 +573,6 @@ ENDIF()
 
 SET(CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/CMakeModules")
 
-################################################################################
-# Set preprocessor define to use in source code if building with MPI consumer
-IF (GEM_MPI_CONSUMER_ENABLED)
-	ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_MPI_CONSUMER)
-ENDIF ()
-
-# Set preprocessor define to use in source code if building with the GPU consumer.
-# Whether a consumer exists is decided by its module alone (libs/geneva/src/CMakeLists.txt); the
-# definition gates the tests that need the GPU consumer. The CUDA backend selection inside courtier
-# uses the separate GPUGEN_HAVE_CUDA feature macro (see libs/courtier/src/CMakeLists.txt).
-IF (GEM_GPU_CONSUMER_ENABLED)
-	ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_GPU_CONSUMER)
-ENDIF ()
-
 ###############################################################################
 # Include the shared functionality module for any Geneva build
 

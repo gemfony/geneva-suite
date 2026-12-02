@@ -126,7 +126,7 @@ INCLUDE_DIRECTORIES(${Boost_INCLUDE_DIRS})
 
 # The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: on|off, declared in the top-level
 # CMakeLists.txt) needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts. Resolved here into
-# GEM_MQTT_CONSUMER_ENABLED and the compile definition GEM_BUILD_WITH_MQTT_CONSUMER.
+# GEM_MQTT_CONSUMER_ENABLED.
 IF(NOT GEM_BUILD_WITH_MQTT_CONSUMER MATCHES "^([Oo][Nn]|[Oo][Ff][Ff]|1|0|[Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$")
 	MESSAGE(FATAL_ERROR "GEM_BUILD_WITH_MQTT_CONSUMER (genevaConfig.gcfg: BUILDMQTTCONSUMER) is on or "
 		"off, not '${GEM_BUILD_WITH_MQTT_CONSUMER}'")
@@ -139,7 +139,6 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 			"Boost since 1.88; the Boost in use (${Boost_INCLUDE_DIRS}) has none. Use a complete "
 			"Boost (INSTALL) or build without the MQTT consumer (BUILDMQTTCONSUMER=0)")
 	ENDIF()
-	ADD_COMPILE_DEFINITIONS(GEM_BUILD_WITH_MQTT_CONSUMER)
 	MESSAGE(STATUS "MQTT consumer: built")
 ELSE()
 	MESSAGE(STATUS "MQTT consumer: not built (GEM_BUILD_WITH_MQTT_CONSUMER=off)")
