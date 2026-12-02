@@ -321,7 +321,7 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
         // Who is dominated is decided over archive and front together, before either changes
         std::vector<Genome::GGenome const *> pool;
         for(auto const &held : best_individuals) {
-            pool.push_back(held.get());
+            pool.push_back(&held);
         }
         for(auto const &ind : pareto_inds) {
             pool.push_back(ind.get());

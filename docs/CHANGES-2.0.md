@@ -1060,11 +1060,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   through `Gem::Common::isBetter(x, y, sortOrder)`, which geneva's `isBetter()` / `isWorse()` use too.
   An insertion is all or nothing: an item that fails to be taken (a clone that throws) leaves the
   queue as it was, and the queue's own items may be offered to it.
-- **`GFixedSizePriorityQueueT::best()` / `worst()` / `at()` hand out the item read-only**
-  (source-breaking): they return `T const &` for every storage policy (they returned the stored
-  handle, through which a pointer policy's item could be changed behind the queue's order).
-  *Migration*: `q.best()->f()` is `q.best().f()`, `q.best().get()` is `&q.best()`; a caller that
-  needs a handle iterates (`begin()` / `end()` still yield the stored handles).
+- **`GFixedSizePriorityQueueT::best()` / `worst()` / `at()` and its iteration hand out the item
+  read-only** (source-breaking): they return or yield `T const &` for every storage policy (they
+  handed out the stored handle, through which a pointer policy's item could be changed behind the
+  queue's order). For the pointer policies `const_iterator` is a forward iterator over the items
+  (rank access is `at()`); `addClone(q.begin(), q.end(), replace)` copies a queue's items, also
+  into the queue itself. *Migration*: `q.best()->f()` is `q.best().f()`, `q.best().get()` is
+  `&q.best()`; in a loop over a queue `item->f()` is `item.f()` and `item.get()` is `&item`.
 - **Several public headers moved to sit with the layer they belong to** (source-breaking
   `#include`-path changes; update the paths). The flat-genome / entity headers moved from
   `geneva/ind/` to `geneva/genome/`; the entity multi-constraint headers (`GMultiConstraintT`,

@@ -48,6 +48,9 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FileEnumWithoutNames SOURCE FileEnumW
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-PriorityQueueBestIsReadOnly SOURCE PriorityQueueBestIsReadOnly.cpp
 	LIBRARIES ${COMMON_LIBNAME}
 	EXPECT "setValue.* has type 'const Item'|const Item.* argument discards qualifiers")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-PriorityQueueIteratedItemIsReadOnly SOURCE PriorityQueueIteratedItemIsReadOnly.cpp
+	LIBRARIES ${COMMON_LIBNAME}
+	EXPECT "setValue.* has type 'const Item'|const Item.* argument discards qualifiers")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-RecordColumnOfUnknownType SOURCE RecordColumnOfUnknownType.cpp
 	LIBRARIES ${COMMON_LIBNAME}
 	EXPECT "This type cannot be a column of a stream")

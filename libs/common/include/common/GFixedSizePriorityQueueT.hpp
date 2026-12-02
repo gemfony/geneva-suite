@@ -106,11 +106,10 @@ constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::sortOrder::LOWERISBETTER;
  * the code rather than in a flag.
  *
  * @par Reading
- * best(), worst() and at() hand out the items themselves, read-only, for every holder (a
- * `T const &`): the order rests on the items' evaluations, so the queue's items are not changed
- * behind its back. Iteration hands out the stored handles, read-only as well. A co-owner that
- * keeps a handle of its own (shared storage) or a caller that changes an item anyway breaks
- * the order until the queue is reordered, e.g. by setSortOrder().
+ * best(), worst(), at() and iteration hand out the items themselves, read-only, for every holder
+ * (a `T const &`): the order rests on the items' evaluations, so the queue's items are not changed
+ * behind its back. A co-owner that keeps a handle of its own (shared storage) or a caller that
+ * changes an item anyway breaks the order until the queue is reordered, e.g. by setSortOrder().
  *
  * @par Validity and duplicates
  * Every candidate passes isValid() first; an item that fails is skipped. The
@@ -143,12 +142,68 @@ public:
     using StoredType = storage_policy_type::StoredType;
     /** @brief The underlying sequence container. */
     using ContainerType = storage_policy_type::ContainerType;
-    /** @brief Read-only traversal of the stored handles, best first. */
-    using const_iterator = ContainerType::const_iterator;
 
     /** @brief True when items are held by value (ValueStorage), false for the pointer policies. */
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     static constexpr bool holds_values = std::same_as<StoredType, ValueType>;
+
+    /**
+     * @brief The iterator of the pointer policies: it walks the stored handles and hands out the
+     * items behind them, read-only
+     *
+     * Hand-written because no standard view fits: the standard library has no view that
+     * dereferences its elements, and the iterators of std::views::transform refer to their view
+     * object, so they cannot outlive the temporary view that begin() would have to make. A
+     * forward iterator; an item is reached by its rank through at().
+     */
+    class ItemIterator {
+    public:
+        using value_type = ValueType;
+        using reference = ValueType const &;
+        using difference_type = std::ptrdiff_t;
+        using iterator_category = std::forward_iterator_tag;
+
+        ItemIterator() = default;
+
+        /** @brief The item at the current position, read-only @return A reference to the item */
+        reference operator*() const {
+            return itemOf_(*it_);
+        }
+        /** @brief Member access to the item, read-only @return The address of the item */
+        ValueType const *operator->() const {
+            return std::addressof(itemOf_(*it_));
+        }
+        /** @brief Moves to the next item @return This iterator */
+        ItemIterator &operator++() {
+            ++it_;
+            return *this;
+        }
+        /** @brief Moves to the next item @return The iterator before the move */
+        ItemIterator operator++(int) {
+            ItemIterator const previous = *this;
+            ++it_;
+            return previous;
+        }
+        /** @brief Two iterators are equal at the same position */
+        bool operator==(ItemIterator const &) const = default;
+
+    private:
+        friend class GFixedSizePriorityQueueT;
+
+        explicit ItemIterator(ContainerType::const_iterator it) noexcept
+          : it_(it) {
+            /* nothing */
+        }
+
+        ContainerType::const_iterator it_{}; ///< The position among the stored handles
+    };
+
+    /**
+     * @brief Read-only traversal of the items, best first: the container's own for value
+     * storage, ItemIterator for the pointer policies
+     */
+    using const_iterator =
+        std::conditional_t<holds_values, typename ContainerType::const_iterator, ItemIterator>;
 
 private:
     /***************************************************************************/
@@ -291,7 +346,7 @@ public:
     // over or copies only those. The queue is changed only when all of them were taken:
     // an exception from taking an item (a clone that throws, an allocation) leaves the
     // queue as it was, and the items offered may be the queue's own
-    // (q.addClone(q.begin(), q.end(), false)).
+    // (q.addClone(q.begin(), q.end(), false), which copies them).
 
     /**
      * @brief Adds an item to the queue, taking the handle over.
@@ -367,6 +422,23 @@ public:
         requires std::same_as<std::iter_value_t<it_type>, StoredType>
     void addClone(it_type begin, it_type end, bool replace) {
         merge_(bulkCandidates_(begin, end), replace, cloneStored_);
+    }
+
+    /**
+     * @brief Adds independent copies of a range of items of a queue of this type (also this one).
+     *
+     * The form for the iteration of the pointer policies, which hands out items rather than
+     * handles; it behaves as the form for a range of handles.
+     *
+     * @param begin An iterator to the first item of the range to be copied in
+     * @param end An iterator one past the last item of the range to be copied in
+     * @param replace If true, the queue holds only the new items afterwards
+     * @throw gem_exception if not one item of a non-empty range is admissible
+     */
+    void addClone(const_iterator begin, const_iterator end, bool replace)
+        requires (not holds_values)
+    {
+        merge_(bulkCandidates_(begin.it_, end.it_), replace, cloneStored_);
     }
 
     /**
@@ -501,24 +573,24 @@ public:
     }
 
     /***************************************************************************/
-    // Iteration hands out the stored handles, so that a caller can tell items apart by their
-    // handles; for the pointer policies the items behind them must not be changed either.
+    // Iteration hands out the items read-only, as best() and at() do: a caller tells two items
+    // apart by their addresses.
 
-    /** @brief Read-only iteration over the stored handles, best first. @return An iterator to the best item */
+    /** @brief Read-only iteration over the items, best first. @return An iterator to the best item */
     [[nodiscard]] const_iterator begin() const noexcept {
-        return data_cnt_.begin();
+        return const_iterator(data_cnt_.cbegin());
     }
-    /** @brief Read-only iteration over the stored handles. @return An iterator one past the worst item */
+    /** @brief Read-only iteration over the items. @return An iterator one past the worst item */
     [[nodiscard]] const_iterator end() const noexcept {
-        return data_cnt_.end();
+        return const_iterator(data_cnt_.cend());
     }
-    /** @brief Read-only iteration over the stored handles, best first. @return An iterator to the best item */
+    /** @brief Read-only iteration over the items, best first. @return An iterator to the best item */
     [[nodiscard]] const_iterator cbegin() const noexcept {
-        return data_cnt_.cbegin();
+        return begin();
     }
-    /** @brief Read-only iteration over the stored handles. @return An iterator one past the worst item */
+    /** @brief Read-only iteration over the items. @return An iterator one past the worst item */
     [[nodiscard]] const_iterator cend() const noexcept {
-        return data_cnt_.cend();
+        return end();
     }
 
     /***************************************************************************/

@@ -35,6 +35,7 @@
 #include <cmath>
 #include <concepts>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <ranges>
@@ -290,14 +291,27 @@ TEMPLATE_TEST_CASE(
     CHECK(valueOf(pq.at(1)) == 3.0);
     CHECK(valueOf(pq.at(2)) == 5.0);
 
-    // The two ends agree with best() / worst(), and iteration agrees with at().
+    // The two ends agree with best() / worst(), and iteration hands out the very items at() does,
+    // read-only for every holder.
     CHECK(&pq.at(0) == &pq.best());
     CHECK(&pq.at(pq.size() - 1) == &pq.worst());
+    STATIC_REQUIRE(std::ranges::forward_range<TestType const>);
+    STATIC_REQUIRE(
+        std::same_as<
+            std::ranges::range_reference_t<TestType const>,
+            typename TestType::ValueType const &>
+    );
+    STATIC_REQUIRE(
+        std::same_as<
+            std::iter_reference_t<typename TestType::const_iterator>,
+            typename TestType::ValueType const &>
+    );
     std::size_t rank = 0;
     for(auto const &stored : pq) {
-        CHECK(valueOf(stored) == valueOf(pq.at(rank)));
+        CHECK(&stored == &pq.at(rank));
         ++rank;
     }
+    CHECK(std::ranges::distance(pq.cbegin(), pq.cend()) == std::ranges::ssize(pq));
     CHECK(rank == pq.size());
 
     // The sort order decides what rank 0 means.
@@ -1013,7 +1027,7 @@ TEST_CASE(
 
     // Every stored entry IS one of the handed-over objects -- nothing was cloned.
     for(auto const &stored : pq) {
-        CHECK(std::ranges::find(raws, stored.get()) != raws.end());
+        CHECK(std::ranges::find(raws, &stored) != raws.end());
     }
 }
 
@@ -1033,7 +1047,7 @@ TEST_CASE(
     for(auto const &src : items) {
         REQUIRE(src != nullptr); // the caller still owns its population
         for(auto const &stored : pq) {
-            CHECK(stored.get() != src.get()); // and the archive holds copies of it
+            CHECK(&stored != src.get()); // and the archive holds copies of it
         }
     }
 }
@@ -1319,9 +1333,28 @@ TEMPLATE_TEST_CASE(
     }
 
     SECTION("a single item of the queue") {
-        pq.addClone(*pq.begin());
+        pq.addClone(pq.begin(), std::next(pq.begin()), /*replace=*/false);
         CHECK(pq.size() == (TestType::holds_values ? 5U : 4U));
         CHECK(valueOf(pq.at(0)) == 1.0);
+    }
+
+    SECTION("a single value of the queue, through the single-item form") {
+        if constexpr(TestType::holds_values) {
+            pq.addClone(*pq.begin());
+            CHECK(pq.size() == 5U);
+            CHECK(valueOf(pq.at(0)) == 1.0);
+        }
+    }
+
+    SECTION("the items of another queue are copied") {
+        TestType other(0);
+        other.add(item<TestType>(0.5));
+        other.addClone(pq.begin(), pq.end(), /*replace=*/false);
+        CHECK(valuesOf(other) == std::vector<double>{0.5, 1.0, 2.0, 3.0, 4.0});
+        CHECK(valuesOf(pq) == std::vector<double>{1.0, 2.0, 3.0, 4.0});
+        if constexpr(not TestType::holds_values) {
+            CHECK(&other.at(1) != &pq.at(0));
+        }
     }
 }
 

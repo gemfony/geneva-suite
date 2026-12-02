@@ -833,7 +833,7 @@ public:
 std::set<std::pair<double, double>> pointsOf(Genome::GGenomeFixedSizePriorityQueue const &archive) {
     std::set<std::pair<double, double>> points;
     for(auto const &ind : archive) {
-        points.emplace(ind->raw_fitness(0), ind->raw_fitness(1));
+        points.emplace(ind.raw_fitness(0), ind.raw_fitness(1));
     }
     return points;
 }
