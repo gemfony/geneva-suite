@@ -40,7 +40,7 @@
 
 // Geneva headers go here
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaHelperFunctions.hpp" // isWorse(double, double, maxMode)
+#include "geneva/GenevaHelperFunctions.hpp" // isBetter(double, double, maxMode)
 #include "geneva/genome/GGenome.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -57,7 +57,10 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 /**
  * @brief Strict Pareto dominance: `a` dominates `b` iff `a` is no worse than `b` on @e every fitness
  * criterion and strictly better on @e at least one. Uses each criterion's transformed fitness and the
- * individual's maxMode (so it is correct for both minimisation and maximisation).
+ * individual's maxMode (so it is correct for both minimisation and maximisation). Equal values on a
+ * criterion count as neither worse nor better, so equal fitness vectors dominate neither way. A NaN
+ * criterion is worse than every number and equal to another NaN (isBetter()): an individual with a
+ * NaN where the other has a number cannot dominate it.
  *
  * @param a The candidate dominator
  * @param b The candidate dominated individual
@@ -72,10 +75,11 @@ paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome
     for(std::size_t c = 0; c < n_crit; ++c) {
         const double va = a.transformed_fitness(c);
         const double vb = b.transformed_fitness(c);
-        if(isWorse(va, vb, m)) {
+        // isBetter() is strict, so a tie leaves a criterion neutral: neither worse nor better
+        if(isBetter(vb, va, m)) {
             return false; // a is worse on some criterion -> cannot dominate
         }
-        if(isWorse(vb, va, m)) {
+        if(isBetter(va, vb, m)) {
             strictly_better_somewhere = true; // a is strictly better here
         }
     }

@@ -1040,6 +1040,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (behaviour change): it was replaced by the current front in every iteration, which dropped the
   bests a chain handed over and, under comma selection, earlier trade-offs. Each front is now merged
   in and only what is dominated drops out (`GFixedSizePriorityQueueT::eraseIf()` is new).
+- **Pareto dominance counts a tie on a criterion as neutral** (behaviour change, a defect):
+  `paretoDominates()` took equal values for "worse", so (1, 2) did not dominate (1, 3). The current
+  front, the NSGA-II ranking of the EA and sep-CMA-ES and the EA's archive kept such individuals.
 - **`n_record_best_individuals` sets the capacity of both archives** (behaviour change): the
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
   well. In code it is `settings().n_record_best_individuals`.

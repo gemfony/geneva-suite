@@ -77,7 +77,8 @@ bool isBetter(
 /**
  * @brief Checks whether the first individual is worse than the second.
  *
- * Implemented as the logical negation of isBetter() on the main fitness criterion.
+ * Implemented as the logical negation of isBetter() on the main fitness criterion, so an individual
+ * of equal fitness counts as worse.
  */
 bool isWorse(
     const std::shared_ptr<Genome::GGenome> &x_ptr,
@@ -94,7 +95,7 @@ bool isBetter(double x, double y, maxMode m);
 /**
  * @brief Checks whether the first value is worse than the second under the given optimization mode.
  *
- * Implemented as the logical negation of isBetter().
+ * Implemented as the logical negation of isBetter(), so equal values count as worse.
  */
 bool isWorse(double x, double y, maxMode m);
 

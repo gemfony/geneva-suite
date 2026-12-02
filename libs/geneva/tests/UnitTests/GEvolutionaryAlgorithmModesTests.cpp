@@ -898,6 +898,111 @@ TEST_CASE(
 
 /******************************************************************************/
 
+namespace {
+/** An evaluated ParetoPoint at (x, y) under the given direction */
+std::unique_ptr<ParetoPoint> evaluatedPoint(double x, double y, Gem::Geneva::maxMode m) {
+    auto ind = std::make_unique<ParetoPoint>(x, y);
+    ind->settings().max_mode = m;
+    ind->process();
+    return ind;
+}
+} // namespace
+
+TEST_CASE(
+    "Pareto dominance counts a tie on a criterion as neither worse nor better",
+    "[oa][pareto]"
+) {
+    // a is no worse than b on every criterion and strictly better on one. Guards against a tie being
+    // taken for "worse", which let no individual dominate another it equals on some criterion.
+    using Gem::Geneva::maxMode;
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+
+    SECTION("minimize: (1, 2) dominates (1, 3)") {
+        auto const a = evaluatedPoint(1., 2., maxMode::MINIMIZE);
+        auto const b = evaluatedPoint(1., 3., maxMode::MINIMIZE);
+        CHECK(OA::paretoDominates(*a, *b));
+        CHECK_FALSE(OA::paretoDominates(*b, *a));
+    }
+
+    SECTION("maximize: (1, 3) dominates (1, 2)") {
+        auto const a = evaluatedPoint(1., 3., maxMode::MAXIMIZE);
+        auto const b = evaluatedPoint(1., 2., maxMode::MAXIMIZE);
+        CHECK(OA::paretoDominates(*a, *b));
+        CHECK_FALSE(OA::paretoDominates(*b, *a));
+    }
+
+    SECTION("equal vectors dominate neither way") {
+        auto const m = GENERATE(maxMode::MINIMIZE, maxMode::MAXIMIZE);
+        auto const a = evaluatedPoint(2., 5., m);
+        auto const b = evaluatedPoint(2., 5., m);
+        CHECK_FALSE(OA::paretoDominates(*a, *b));
+        CHECK_FALSE(OA::paretoDominates(*b, *a));
+    }
+
+    SECTION("a NaN criterion is worse than a number and equal to another NaN") {
+        auto const m = GENERATE(maxMode::MINIMIZE, maxMode::MAXIMIZE);
+        auto const a = evaluatedPoint(1., 2., m);
+        auto const b = evaluatedPoint(1., 2., m);
+        b->setResult(1, nan);
+        CHECK(OA::paretoDominates(*a, *b));
+        CHECK_FALSE(OA::paretoDominates(*b, *a));
+
+        a->setResult(1, nan); // both NaN on criterion 1, equal on criterion 0
+        CHECK_FALSE(OA::paretoDominates(*a, *b));
+        CHECK_FALSE(OA::paretoDominates(*b, *a));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("an individual dominated through a tie falls behind its dominator", "[ea][oa][pareto]") {
+    // (1, 3) is dominated by (1, 2) although both share the first criterion; (3, 1) is on the front.
+    // Guards against the ranking, the current front and the run-wide archive keeping (1, 3).
+    SECTION("the ranking puts it into a later front") {
+        using Gem::Geneva::maxMode;
+        std::vector<std::unique_ptr<ParetoPoint>> owned;
+        owned.push_back(evaluatedPoint(1., 3., maxMode::MINIMIZE));
+        owned.push_back(evaluatedPoint(1., 2., maxMode::MINIMIZE));
+        owned.push_back(evaluatedPoint(3., 1., maxMode::MINIMIZE));
+        std::vector<Genome::GGenome const *> pop;
+        for(auto const &ind : owned) {
+            pop.push_back(ind.get());
+        }
+
+        auto const fronts = OA::Detail::paretoFronts(pop);
+        REQUIRE(fronts.size() == 2);
+        CHECK(
+            std::set<std::size_t>(fronts[0].begin(), fronts[0].end()) == std::set<std::size_t>{1, 2}
+        );
+        CHECK(fronts[1] == std::vector<std::size_t>{0});
+        CHECK(OA::nonDominatedRank(pop).back() == 0);
+    }
+
+    ParetoArchiveProbe ea(Gem::Geneva::sortingMode::MUPLUSNU_PARETO);
+
+    SECTION("the current front leaves it out") {
+        ea.setPopulation({{1., 3.}, {1., 2.}, {3., 1.}});
+        Genome::GGenomeFixedSizePriorityQueue iteration(10);
+        ea.updateIterationBestsPQ_(iteration);
+        CHECK(pointsOf(iteration) == std::set<Point>{{1., 2.}, {3., 1.}});
+    }
+
+    SECTION("the run-wide archive drops it as a member and keeps it out as a newcomer") {
+        Genome::GGenomeFixedSizePriorityQueue archive(10);
+        ea.setPopulation({{1., 3.}, {3., 1.}});
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{1., 3.}, {3., 1.}});
+        ea.setPopulation({{1., 2.}, {3., 1.}});
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{1., 2.}, {3., 1.}});
+        ea.setPopulation({{1., 3.}});
+        ea.updateGlobalBestsPQ_(archive);
+        CHECK(pointsOf(archive) == std::set<Point>{{1., 2.}, {3., 1.}});
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "a Pareto EA keeps the best a chain hands it over to the end of its run",
     "[ea][oa][pareto]"
