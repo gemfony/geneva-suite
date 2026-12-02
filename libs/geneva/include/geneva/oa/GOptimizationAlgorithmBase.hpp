@@ -337,6 +337,15 @@ enum class SlotFill : Gem::Common::ENUMBASETYPE {
  * E.g., one might want to stop the optimization after a given number of cycles, or after
  * a given amount of time. The class also defines the interface functions common to these
  * algorithms, such as a general call to "optimize()".
+ *
+ * The hand-over: a run ends with the population in one form, whatever the algorithm did with it --
+ * no individual carries the algorithm's scratch (its personality and its data blocks) or a submission
+ * role, and the individuals stand in the order of orderForHandOver(): by fitness, best first. A new run
+ * takes the individuals it is given in that form, whether another run or the user supplied them
+ * (a run resumed from a checkpoint goes on with the state the checkpoint holds instead). So an
+ * algorithm builds its own structure (parents, simplices, starting points, neighbourhoods) from a
+ * set ordered by fitness and assumes no other algorithm's layout; one that needs fewer individuals
+ * than it is given keeps the first ones.
  */
 class GOptimizationAlgorithmBase // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceBaseT<
@@ -1227,6 +1236,20 @@ private:
     /** @brief Returns the one process-wide consumer (the default one, from Geneva's module, if the
      *  process was never given one) with this algorithm's late-return budget applied. */
     std::shared_ptr<Gem::Courtier::GBaseConsumerT<Genome::GGenome>> consumerForSubmission_();
+
+    /**
+     * @brief Takes over the individuals a new run starts from (the hand-over, see optimize()): checks
+     * that none carries an algorithm's scratch, and brings them into hand-over order
+     * (orderForHandOver()), which a set handed over by another run already has.
+     */
+    void acceptHandOver_();
+
+    /**
+     * @brief Hands the population over at the end of a run (see optimize()): clears every
+     * individual's algorithm scratch and its submission role, and brings the population into
+     * hand-over order (orderForHandOver()).
+     */
+    void handOver_();
 };
 
 /*******************************************************************************/

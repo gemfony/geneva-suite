@@ -48,6 +48,7 @@
 #include "geneva/GOptimizationDescription.hpp" // consumerModules() -- where the default consumer lies
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
+#include "geneva/oa/GPopulationTools.hpp" // orderForHandOver()
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GPostProcessorT.hpp"
 #include "weft/GArchive.hpp" // make_nvp()
@@ -563,6 +564,11 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // A job resumed from a checkpoint goes on with a run that is past its first iteration
     continues_run_ = resumed_from_checkpoint_;
 
+    // A new run takes over the individuals it is given in the form of the hand-over
+    if(not resumed_from_checkpoint_) {
+        acceptHandOver_();
+    }
+
     // Store any *clean* individuals that have been added to this algorithm
     // in the priority queue. This happens so that best individuals from a
     // previous "chained" optimization run aren't lost. A run resumed from a checkpoint goes on
@@ -741,10 +747,41 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     }
     //! [monitors:info-cycle#3]
 
-    // Remove information particular to the optimization algorithms from the individuals
-    resetIndividualPersonalities();
+    // The population leaves the run in the form of the hand-over
+    handOver_();
 
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief Takes over the individuals a new run starts from: checks that none carries an algorithm's
+ * scratch (a giver that hands over must clear it, see handOver_() and the accessors of the bests), and
+ * brings them into hand-over order. A set handed over by another run is in that order already; the
+ * individuals a user adds may stand in any order.
+ */
+void GOptimizationAlgorithmBase::acceptHandOver_() {
+    GEM_DEBUG_CHECK(
+        std::ranges::all_of(*this, [](auto const &ind) { return ind->scratch().empty(); }),
+        "An individual handed to ",
+        this->getAlgorithmName(),
+        " carries the scratch of an optimization algorithm"
+    );
+    orderForHandOver(data_cnt_);
+}
+
+/******************************************************************************/
+/**
+ * @brief Hands the population over at the end of a run: clears every individual's algorithm scratch
+ * (its personality and data blocks) and the submission role the algorithm gave it, and brings the
+ * population into hand-over order.
+ */
+void GOptimizationAlgorithmBase::handOver_() {
+    resetIndividualPersonalities();
+    for(auto const &ind : *this) {
+        ind->setSubstitutable(true);
+    }
+    orderForHandOver(data_cnt_);
 }
 
 /******************************************************************************/
@@ -1335,7 +1372,9 @@ std::unique_ptr<Genome::GGenome> GOptimizationAlgorithmBase::getBestGlobalIndivi
     if(best_global_individuals_pq_.empty()) {
         return nullptr; // nothing recorded: GOptimizerIT says so
     }
-    return best_global_individuals_pq_.best().clone<Genome::GGenome>();
+    auto best = best_global_individuals_pq_.best().clone<Genome::GGenome>();
+    best->resetPersonality(); // a copy handed out carries no algorithm scratch
+    return best;
 }
 
 /******************************************************************************/
@@ -1352,6 +1391,7 @@ GOptimizationAlgorithmBase::getBestGlobalIndividuals_() const {
 
     for(const auto &ind : best_global_individuals_pq_) {
         best_individuals_vec.push_back(ind.clone<Genome::GGenome>());
+        best_individuals_vec.back()->resetPersonality(); // no algorithm scratch leaves with a copy
     }
 
     return best_individuals_vec;
@@ -1370,7 +1410,9 @@ std::unique_ptr<Genome::GGenome> GOptimizationAlgorithmBase::getBestIterationInd
     if(best_iteration_individuals_pq_.empty()) {
         return nullptr;
     }
-    return best_iteration_individuals_pq_.best().clone<Genome::GGenome>();
+    auto best = best_iteration_individuals_pq_.best().clone<Genome::GGenome>();
+    best->resetPersonality(); // a copy handed out carries no algorithm scratch
+    return best;
 }
 
 /******************************************************************************/
@@ -1389,6 +1431,7 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
     // and the archive owns its individuals outright.
     for(const auto &ind : best_iteration_individuals_pq_) {
         best_individuals_vec.push_back(ind.clone<Genome::GGenome>());
+        best_individuals_vec.back()->resetPersonality(); // no algorithm scratch leaves with a copy
     }
 
     return best_individuals_vec;

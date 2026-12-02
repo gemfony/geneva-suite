@@ -472,9 +472,14 @@ TEST_CASE(
     }
     CHECK(Gem::Common::loadTextLinesFromFile(dir.path() / "runs.log") == expected);
     CHECK(fs::is_empty(dir.path() / "runs"));
-    // The parents are the best candidates of the last meta-iteration (comma selection)
-    CHECK(meta->at(0)->raw_fitness(0) == 4.);
-    CHECK(meta->at(1)->raw_fitness(0) == 4.);
+    // The parents are the candidates of the last meta-iteration (comma selection, budget 4); the
+    // parents they replaced (budget 2) stay in the children's slots. The run hands its population
+    // over ordered by fitness, so these stand first.
+    std::vector<double> fitness;
+    for(auto const &ind : *meta) {
+        fitness.push_back(ind->raw_fitness(0));
+    }
+    CHECK(fitness == std::vector<double>{2., 2., 4., 4.});
 }
 
 /******************************************************************************/
