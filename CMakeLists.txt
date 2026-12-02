@@ -880,6 +880,7 @@ IF (GEM_BUILD_TESTS)
 	#   GemBuildType        the former second name of the build type
 	#   MpiOnWithoutMpi     the MPI consumer required (on), but no MPI found
 	#   MpiNotAutoOnOff     GEM_BUILD_WITH_MPI_CONSUMER other than auto, on or off
+	#   CxxStandard98       a C++ standard below 23 whose number is larger (98)
 	SET(_refuse_MpiWithoutLauncher
 		"-DGEM_BUILD_WITH_MPI_CONSUMER=ON|-DGEM_BUILD_TESTS=ON|-DMPIEXEC_EXECUTABLE=" "openmpi-bin")
 	SET(_refuse_OtherSystem "-DCMAKE_SYSTEM_NAME=FreeBSD" "not on FreeBSD")
@@ -888,7 +889,9 @@ IF (GEM_BUILD_TESTS)
 	SET(_refuse_MpiOnWithoutMpi "-DGEM_BUILD_WITH_MPI_CONSUMER=on|-DCMAKE_DISABLE_FIND_PACKAGE_MPI=ON"
 		"GEM_BUILD_WITH_MPI_CONSUMER=on, but no MPI for C.. was found .Debian/Ubuntu: libopenmpi-dev")
 	SET(_refuse_MpiNotAutoOnOff "-DGEM_BUILD_WITH_MPI_CONSUMER=maybe" "GEM_BUILD_WITH_MPI_CONSUMER must be auto.on.off, got 'maybe'")
-	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff GemBuildType MpiOnWithoutMpi MpiNotAutoOnOff)
+	SET(_refuse_CxxStandard98 "-DCMAKE_CXX_STANDARD=98" "Geneva requires C..23 or newer, but CMAKE_CXX_STANDARD=98 was requested")
+	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff GemBuildType MpiOnWithoutMpi MpiNotAutoOnOff
+			CxxStandard98)
 		LIST(GET _refuse_${_case} 0 _args)
 		LIST(GET _refuse_${_case} 1 _expect)
 		ADD_TEST(

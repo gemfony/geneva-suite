@@ -57,10 +57,11 @@ FLAG_UNSUPPORTED_SETUPS()
 # Set the C++ standard to be used
 
 # Geneva requires at least the C++23 Standard. The user may force a NEWER value
-# at his own risk by setting CMAKE_CXX_STANDARD; anything below 23 is rejected.
+# at his own risk by setting CMAKE_CXX_STANDARD; anything below 23 is rejected
+# (98, C++98, is the one value that is below 23 and larger as a number).
 IF( NOT DEFINED CMAKE_CXX_STANDARD )
 	SET( CMAKE_CXX_STANDARD "23" )
-ELSEIF( CMAKE_CXX_STANDARD LESS 23 )
+ELSEIF( CMAKE_CXX_STANDARD EQUAL 98 OR CMAKE_CXX_STANDARD LESS 23 )
 	MESSAGE(FATAL_ERROR
 		"Geneva requires C++23 or newer, but CMAKE_CXX_STANDARD=${CMAKE_CXX_STANDARD} was requested.")
 ENDIF()
