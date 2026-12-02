@@ -101,18 +101,20 @@ void GStreamCore::append(GRow row) {
     );
     for(std::size_t i = 0; i < row.size(); ++i) {
         GColumn const &column = info_.columns[i + offset];
-        checkThat(
-            typeOf(row[i]) == column.type,
-            "The column \"",
-            column.name,
-            "\" of the stream \"",
-            info_.name,
-            "\" holds ",
-            enumName(column.type),
-            " values, but a ",
-            enumName(typeOf(row[i])),
-            " value was appended"
-        );
+        if(typeOf(row[i]) != column.type) [[unlikely]] { // the names are built only for the message
+            checkThat(
+                false,
+                "The column \"",
+                column.name,
+                "\" of the stream \"",
+                info_.name,
+                "\" holds ",
+                enumName(column.type),
+                " values, but a ",
+                enumName(typeOf(row[i])),
+                " value was appended"
+            );
+        }
     }
 
     const std::scoped_lock lk(mutex_);

@@ -276,7 +276,12 @@ TEST_CASE("a stream with columns given at run time checks each row", "[common][r
     );
     s.append(GRow{1.5, std::uint64_t{3}});
     CHECK_THROWS_AS(s.append(GRow{1.5}), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(s.append(GRow{std::uint64_t{3}, 1.5}), Gem::Common::gem_exception);
+    CHECK_THROWS_WITH(
+        s.append(GRow{std::uint64_t{3}, 1.5}),
+        Catch::Matchers::ContainsSubstring("The column \"x\" of the stream \"runtime\" holds ") &&
+            Catch::Matchers::ContainsSubstring(" values, but a ") &&
+            Catch::Matchers::ContainsSubstring(" value was appended")
+    );
     s.close();
     CHECK(linesOf(dir / "runtime.csv") == std::vector<std::string>{"x,n", "1.5,3"});
     CHECK_THROWS_AS(s.append(GRow{1.5, std::uint64_t{3}}), Gem::Common::gem_exception);

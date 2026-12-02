@@ -33,12 +33,14 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
 #include <locale>
 #include <map>
 #include <memory>
+#include <new>
 #include <numbers>
 #include <set>
 #include <stdexcept>
@@ -222,8 +224,78 @@ TEST_CASE(
         (Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr)),
         Gem::Common::gem_exception
     );
+    // The message names both types (built only now that the check fails)
+    CHECK_THROWS_WITH(
+        (Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr)),
+        Catch::Matchers::ContainsSubstring("invalid conversion from ") &&
+            Catch::Matchers::ContainsSubstring("TBase to ") &&
+            Catch::Matchers::ContainsSubstring("TDerived")
+    );
 }
 #endif
+
+// The check of g_ptr_conversion() (without NDEBUG) runs on every conversion, e.g. per
+// getPersonalityTraits<>() of an individual. The two type names of its message are built only when
+// it fails: before, both were demangled into std::strings on every call. The allocations are
+// counted by replacing the global allocation functions in this executable.
+
+namespace {
+/// The allocations of this thread so far (counted while countingAllocations() is true)
+std::size_t &allocationsCounted() {
+    thread_local std::size_t n = 0;
+    return n;
+}
+/// Whether this thread counts its allocations
+bool &countingAllocations() {
+    thread_local bool on = false;
+    return on;
+}
+} // namespace
+
+// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
+// operator new with operator delete and warns of a mismatched pair.
+[[gnu::noinline]] void *operator new(std::size_t size) {
+    if(countingAllocations()) {
+        ++allocationsCounted();
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+    if(void *p = std::malloc(size == 0 ? 1 : size)) {
+        return p;
+    }
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void *p) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+
+TEST_CASE(
+    "g_ptr_conversion: a conversion that holds allocates nothing",
+    "[common][helper][g_ptr_conversion]"
+) {
+    auto shared = std::make_shared<TDerived>();
+    const std::shared_ptr<TBase> shared_base = shared;
+    std::unique_ptr<TBase> unique_base = std::make_unique<TDerived>();
+    TDerived d;
+    TBase *base_ptr = &d;
+    const TBase *const_base_ptr = &d;
+
+    const std::size_t before = allocationsCounted();
+    countingAllocations() = true;
+    TDerived *raw = Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr);
+    const TDerived *const_raw = Gem::Common::g_ptr_conversion<TBase, TDerived>(const_base_ptr);
+    auto shared_derived = Gem::Common::g_ptr_conversion<TBase, TDerived>(shared_base);
+    auto unique_derived = Gem::Common::g_ptr_conversion<TBase, TDerived>(std::move(unique_base));
+    countingAllocations() = false;
+
+    CHECK(allocationsCounted() - before == 0);
+    CHECK(raw == &d);
+    CHECK(const_raw == &d);
+    CHECK(shared_derived.get() == shared.get());
+    CHECK(unique_derived != nullptr);
+}
 
 TEST_CASE(
     "g_ptr_conversion shared_ptr: valid downcast returns non-null",

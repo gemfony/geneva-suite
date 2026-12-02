@@ -47,6 +47,7 @@
 #include <memory>
 #include <optional>
 #include <ratio>
+#include <source_location>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -427,6 +428,37 @@ void ptrDifferenceCheck(const std::shared_ptr<T> &p1, const std::shared_ptr<T> &
 }
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * The check of g_ptr_conversion() without NDEBUG: whether a non-null @p convert_ptr points to a
+ * target_type. The type names of the message are built only when the check fails (a check that
+ * holds runs on every conversion, e.g. per getPersonalityTraits<>() of an individual).
+ *
+ * @tparam base_type The source (base) pointee type
+ * @tparam target_type The target (derived) pointee type
+ * @param convert_ptr The pointer to check (nullptr passes)
+ * @param place The place of the conversion (defaulted to the caller's location)
+ * @throws gem_exception if the dynamic type is not target_type
+ */
+template <typename base_type, typename target_type>
+void checkPtrConversion(
+    const base_type *convert_ptr,
+    std::source_location const &place = std::source_location::current()
+) {
+    if(nullptr != convert_ptr && nullptr == dynamic_cast<const target_type *>(convert_ptr))
+        [[unlikely]] {
+        failCheck(
+            place,
+            "invalid conversion from ",
+            typeName<base_type>(),
+            " to ",
+            typeName<target_type>()
+        );
+    }
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * Converts a raw base pointer to target_type*. The `requires` clause restricts
  * the template to *downcasts* (target_type must derive from base_type). The
@@ -444,13 +476,9 @@ template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 const target_type *g_ptr_conversion(const base_type *convert_ptr) {
-    GEM_DEBUG_CHECK(
-        nullptr == convert_ptr || nullptr != dynamic_cast<const target_type *>(convert_ptr),
-        "invalid conversion from ",
-        typeName<base_type>(),
-        " to ",
-        typeName<target_type>()
-    );
+#ifndef NDEBUG
+    Detail::checkPtrConversion<base_type, target_type>(convert_ptr);
+#endif
     return static_cast<const target_type *>(convert_ptr);
 }
 
@@ -470,13 +498,9 @@ template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 target_type *g_ptr_conversion(base_type *convert_ptr) {
-    GEM_DEBUG_CHECK(
-        nullptr == convert_ptr || nullptr != dynamic_cast<target_type *>(convert_ptr),
-        "invalid conversion from ",
-        typeName<base_type>(),
-        " to ",
-        typeName<target_type>()
-    );
+#ifndef NDEBUG
+    Detail::checkPtrConversion<base_type, target_type>(convert_ptr);
+#endif
     return static_cast<target_type *>(convert_ptr);
 }
 
@@ -497,13 +521,9 @@ template <typename base_type, typename target_type>
 // convert_ptr is taken over by release(), or left with the caller when the check throws.
 // NOLINTNEXTLINE(readability-identifier-naming,cppcoreguidelines-rvalue-reference-param-not-moved): frozen public name (CODING-STYLE 4.4)
 std::unique_ptr<target_type> g_ptr_conversion(std::unique_ptr<base_type> &&convert_ptr) {
-    GEM_DEBUG_CHECK(
-        not convert_ptr || nullptr != dynamic_cast<target_type *>(convert_ptr.get()),
-        "invalid conversion from ",
-        typeName<base_type>(),
-        " to ",
-        typeName<target_type>()
-    );
+#ifndef NDEBUG
+    Detail::checkPtrConversion<base_type, target_type>(convert_ptr.get());
+#endif
     return std::unique_ptr<target_type>(static_cast<target_type *>(convert_ptr.release()));
 }
 
@@ -521,13 +541,9 @@ template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::shared_ptr<target_type> g_ptr_conversion(const std::shared_ptr<base_type> &convert_ptr) {
-    GEM_DEBUG_CHECK(
-        not convert_ptr || nullptr != dynamic_cast<target_type *>(convert_ptr.get()),
-        "invalid conversion from ",
-        typeName<base_type>(),
-        " to ",
-        typeName<target_type>()
-    );
+#ifndef NDEBUG
+    Detail::checkPtrConversion<base_type, target_type>(convert_ptr.get());
+#endif
     return std::static_pointer_cast<target_type>(convert_ptr);
 }
 
