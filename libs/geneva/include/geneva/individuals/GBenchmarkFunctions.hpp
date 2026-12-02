@@ -325,7 +325,8 @@ G_CALLABLE inline double griewank(const double *x, int n) {
  * @brief Lévy: f = sin²(πw₁) + Σ(wᵢ-1)²(1+10sin²(πwᵢ₊₁)) + (wₙ-1)²(1+sin²(2πwₙ))
  *              with wᵢ = 1+(xᵢ-1)/4
  *
- * Separable, multimodal. Global minimum f=0 at (1,...,1).
+ * Non-separable (the term of wᵢ carries a factor of wᵢ₊₁), multimodal. Global minimum f=0 at
+ * (1,...,1).
  * Recommended domain [-10, 10]. Narrow closely-spaced basins test fine-grained precision.
  *
  * @param x Pointer to the array of n parameter values (x[0] and x[n-1] are used as endpoints)

@@ -40,7 +40,7 @@
 SET ( _GENEVA_DOCPROGRAMS
 	noisy_parabola_scan  # the scanned landscape + the search drawn on top of it (2 figures)
 	algorithm_search_paths  # each algorithm on a function that suits it, its search drawn (10 figures)
-	benchmark_function_plots  # the benchmark functions of the manual's appendix (11 figures)
+	benchmark_function_plots  # the benchmark functions of the manual's appendix (16 figures)
 )
 
 SET ( _GENEVA_DOCPROGRAM_LIBS
@@ -72,7 +72,8 @@ FOREACH ( _algorithm ea sepcma sa gsa swarm spso2011 acor cgd nm ps )
 	LIST ( APPEND _GENEVA_DOCPROGRAM_FIGURES search-${_algorithm} )
 ENDFOREACH ()
 FOREACH ( _function parabola noisy-parabola salomon parabola-2d rosenbrock ackley rastrigin schwefel
-		negative-parabola ackley-canonical griewank )
+		negative-parabola ackley-canonical griewank levy styblinski-tang ellipsoid michalewicz
+		zakharov )
 	LIST ( APPEND _GENEVA_DOCPROGRAM_FIGURES benchmark-${_function} )
 ENDFOREACH ()
 LIST ( TRANSFORM _GENEVA_DOCPROGRAM_FIGURES PREPEND ${CMAKE_CURRENT_BINARY_DIR}/ )

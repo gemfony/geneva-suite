@@ -188,8 +188,9 @@ enum class solverFunction : Gem::Common::ENUMBASETYPE {
 	 * f(x) = sin²(πw₁) + Σᵢ₌₁ⁿ⁻¹[(wᵢ-1)²(1+10sin²(πwᵢ₊₁))] + (wₙ-1)²(1+sin²(2πwₙ)),
 	 * with wᵢ = 1+(xᵢ-1)/4.
 	 * Global minimum: f=0 at x=(1,...,1). Recommended domain: [-10, 10].
-	 * Separable, multimodal. The regular sin²-based ripple structure creates narrow,
-	 * closely spaced local minima around each dimension's valley. Tests fine-grained
+	 * Non-separable (the term of wᵢ carries a factor of wᵢ₊₁), multimodal. The regular
+	 * sin²-based ripple structure creates narrow, closely spaced local minima around
+	 * each dimension's valley. Tests fine-grained
 	 * local search precision: the algorithm must resolve the global minimum from its
 	 * immediate neighbours, which become progressively closer in value as dimension
 	 * grows. Widely used in the IEEE CEC benchmark suite.
@@ -200,7 +201,7 @@ enum class solverFunction : Gem::Common::ENUMBASETYPE {
 	 * Styblinski-Tang function: f(x) = 1/2·Σ(xᵢ⁴-16xᵢ²+5xᵢ).
 	 * Global minimum: f≈-39.166·n at xᵢ≈-2.9035. Recommended domain: [-5, 5].
 	 * Separable, multimodal, asymmetric. Each dimension has two local minima at
-	 * different depths (≈-39.17 at x≈-2.90 and ≈-21.25 at x≈+2.75). Because the
+	 * different depths (≈-39.17 at x≈-2.90 and ≈-25.03 at x≈+2.75). Because the
 	 * global minimum is not located at the origin, symmetric Gaussian mutation
 	 * centred on the initial population introduces a systematic bias against the
 	 * global basin. This function exposes initialisation and mutation symmetry
