@@ -39,11 +39,14 @@
 #
 # The tests that use it read <dir>/port; each uses a topic prefix of its own, so that tests that run
 # at the same time do not see each other. The broker runs without a configuration file
-# (mosquitto -p): where mosquitto is confined by an AppArmor profile (Ubuntu 26.10 ships one), it
-# may read a configuration only from /etc/mosquitto, so none of the build directory can be used,
-# and no setting either (set_tcp_nodelay, for one, stays off). Without one it listens on the
+# (mosquitto -p), so no setting is changed (set_tcp_nodelay, for one, stays off): it listens on the
 # loopback interface only and takes packets of up to 2,000,000 bytes (mosquitto 2.1). Its output
 # goes to <dir>/broker.log.
+#
+# It runs from a copy of <mosquitto> in <dir>, which stop removes. An AppArmor profile of mosquitto
+# (Ubuntu 26.10 ships one) attaches to the installed path and takes signals only from unconfined
+# processes and itself; in a container every process carries the runtime's label (runc), so
+# neither this script nor a test could pause or end that broker. No profile attaches to the copy.
 ################################################################################
 
 set -u
@@ -82,13 +85,14 @@ case "$ACTION" in
 start)
     stop_broker # one left behind by a run that was ended from outside
     : > "$DIR/port"
+    cp "$MOSQUITTO" "$DIR/mosquitto.new" && mv -f "$DIR/mosquitto.new" "$DIR/mosquitto" || exit 1
     for _ in $(seq 1 50); do
         PORT=${WANTED:-$((20000 + RANDOM % 20000))}
         if listening "$PORT"; then
             [ -n "$WANTED" ] && sleep 0.1
             continue
         fi
-        setsid "$MOSQUITTO" -p "$PORT" >> "$DIR/broker.log" 2>&1 < /dev/null &
+        setsid "$DIR/mosquitto" -p "$PORT" >> "$DIR/broker.log" 2>&1 < /dev/null &
         PID=$!
         for _ in $(seq 1 50); do
             if listening "$PORT"; then
@@ -108,6 +112,7 @@ start)
 stop)
     stop_broker
     : > "$DIR/port"
+    rm -f "$DIR/mosquitto"
     echo "the test broker has ended"
     ;;
 *)
