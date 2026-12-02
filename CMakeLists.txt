@@ -993,7 +993,10 @@ IF (GEM_BUILD_TESTS)
 				-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGateScript.cmake
 		)
-		SET_TESTS_PROPERTIES(${_test_${_part}} PROPERTIES LABELS "conventions")
+		# Run as verify.sh runs the tests of a sanitizer build: with GEM_GATE_TESTS_ONLY=1, which the
+		# gate.sh and verify.sh of the probes must not inherit
+		SET_TESTS_PROPERTIES(${_test_${_part}} PROPERTIES LABELS "conventions"
+			ENVIRONMENT "GEM_GATE_TESTS_ONLY=1")
 		GEM_TEST_SIZE(${_test_${_part}} S)
 	ENDFOREACH()
 

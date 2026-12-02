@@ -74,7 +74,9 @@ FILE(COPY "${WORK_DIR}/src/CMakeLists.txt" DESTINATION "${WORK_DIR}/other")
 
 # _run <name> <expected status> <expected line> <script> <argument> ...
 FUNCTION(_run _name _status _line _script)
-	EXECUTE_PROCESS(COMMAND ${CMAKE_COMMAND} -E env GEM_JOBS=1 ${WORK_DIR}/src/scripts/${_script} ${ARGN}
+	# The variables of the calling gate or verify run are not handed on: GEM_GATE_TESTS_ONLY=1 (set by
+	# verify.sh for its repeated runs) would skip the builds the cases are about.
+	EXECUTE_PROCESS(COMMAND ${CMAKE_COMMAND} -E env --unset=GEM_GATE_TESTS_ONLY GEM_JOBS=1 ${WORK_DIR}/src/scripts/${_script} ${ARGN}
 		RESULT_VARIABLE _got OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
 	IF(NOT _got EQUAL _status OR NOT _out MATCHES "${_line}")
 		MESSAGE(FATAL_ERROR "${_script}, case ${_name}: expected status ${_status} and a line "
