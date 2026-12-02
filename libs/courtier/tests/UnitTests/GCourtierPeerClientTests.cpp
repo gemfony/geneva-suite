@@ -37,6 +37,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -48,6 +49,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <optional>
 #include <semaphore>
 #include <span>
@@ -419,10 +421,33 @@ public:
         const std::shared_ptr<GInProcessPeerWatch> &watch,
         setup_type setup
     ) {
-        auto client = std::make_shared<client_type>(
+        return this->client(
             std::make_unique<GInProcessConnector>(route_, true, watch),
-            std::move(options)
+            std::move(options),
+            evaluations,
+            duration,
+            std::move(setup)
         );
+    }
+
+    /**
+     * @brief Makes a client over @p connector and runs it in a thread of its own.
+     * @param connector How it connects (to route(), say)
+     * @param options Its settings
+     * @param evaluations Where its item processor counts
+     * @param duration How long an evaluation takes
+     * @param setup Done with the client before it runs
+     * @return The client
+     */
+    template <typename setup_type>
+    std::shared_ptr<client_type> client(
+        std::unique_ptr<Gem::Courtier::Consumers::GConnectorI> connector,
+        GPeerClientOptions options,
+        const std::shared_ptr<Evaluations> &evaluations,
+        std::chrono::milliseconds duration,
+        setup_type setup
+    ) {
+        auto client = std::make_shared<client_type>(std::move(connector), std::move(options));
         client->setItemProcessor(countingProcessor(evaluations, duration));
         setup(*client);
         auto &done = done_.emplace_back(std::make_shared<std::atomic<bool>>(false));
@@ -440,6 +465,10 @@ public:
     /** @brief @return Where the clients connect to */
     [[nodiscard]] GInProcessRoute &route() {
         return *route_;
+    }
+    /** @brief @return Where the clients connect to, to be shared with a connector */
+    [[nodiscard]] std::shared_ptr<GInProcessRoute> sharedRoute() const {
+        return route_;
     }
     /** @brief @return The shell */
     Gem::Courtier::GPeerConsumerT<GFaultyContainer> &shell() {
@@ -2730,4 +2759,260 @@ TEST_CASE(
         CHECK(world.shell().requeuedCount() == 0); // failed, not handed out again
     }
     CHECK(done);
+}
+
+/******************************************************************************/
+// --- a result is sent in the buffer it was encoded in -------------------------------------------
+// A client encodes a RESULT on a compute thread and hands the bytes to its io thread, which sends
+// them as a shared message. The message is the buffer the encoder filled: no copy is made on the
+// io thread. The global allocation functions of this executable are replaced so that a test can
+// see which buffers threads that evaluate items allocated and still hold.
+
+namespace {
+/// Whether this thread evaluates items (set by the item processor of the test below)
+bool &evaluatesItems() {
+    thread_local bool evaluates = false;
+    return evaluates;
+}
+
+/// The buffers of at least MIN_SIZE bytes that threads evaluating items allocated and have not
+/// freed yet, while armed. Plain storage under a mutex: nothing here allocates.
+class EvaluatorBuffers {
+public:
+    static constexpr std::size_t MIN_SIZE = 64; ///< Smaller allocations are not recorded
+    static constexpr std::size_t SLOTS = 4096;  ///< Buffers recorded at most at the same time
+
+    /** @brief Records @p p, if armed and allocated by an evaluating thread @param size Its size */
+    void allocated(const void *p, std::size_t size) {
+        if(not armed_.load() || size < MIN_SIZE || not evaluatesItems()) {
+            return;
+        }
+        const std::scoped_lock lock(mutex_);
+        for(auto &slot : slots_) {
+            if(slot == nullptr) {
+                slot = p;
+                return;
+            }
+        }
+        overflowed_ = true;
+    }
+    /** @brief Forgets @p p, if it was recorded */
+    void freed(const void *p) {
+        if(not armed_.load() || p == nullptr) {
+            return;
+        }
+        const std::scoped_lock lock(mutex_);
+        for(auto &slot : slots_) {
+            if(slot == p) {
+                slot = nullptr;
+            }
+        }
+    }
+    /** @brief @return Whether @p p is a buffer an evaluating thread allocated and still holds */
+    [[nodiscard]] bool holds(const void *p) const {
+        const std::scoped_lock lock(mutex_);
+        return std::ranges::find(slots_, p) != slots_.end();
+    }
+    /** @brief @return Whether more buffers were live than recorded */
+    [[nodiscard]] bool overflowed() const {
+        const std::scoped_lock lock(mutex_);
+        return overflowed_;
+    }
+    /** @brief Starts (true) or stops recording @param on Which */
+    void arm(bool on) {
+        armed_.store(on);
+    }
+
+private:
+    std::atomic<bool> armed_{false};
+    mutable std::mutex mutex_;
+    std::array<const void *, SLOTS> slots_{};
+    bool overflowed_ = false;
+};
+
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the allocation functions record here
+constinit EvaluatorBuffers evaluatorBuffers{};
+} // namespace
+
+// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
+// operator new with operator delete and warns of a mismatched pair.
+[[gnu::noinline]] void *operator new(std::size_t size) {
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+    if(void *p = std::malloc(size == 0 ? 1 : size)) {
+        evaluatorBuffers.allocated(p, size);
+        return p;
+    }
+    throw std::bad_alloc();
+}
+[[gnu::noinline]] void operator delete(void *p) noexcept {
+    evaluatorBuffers.freed(p);
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
+    evaluatorBuffers.freed(p);
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
+
+namespace {
+/** @brief What a client end sent as RESULTs: how many, and how many were the encoder's buffer */
+struct SentResults {
+    std::atomic<std::size_t> n{0};               ///< RESULTs sent
+    std::atomic<std::size_t> inEncoderBuffer{0}; ///< ... of which in a buffer an evaluator made
+};
+
+/**
+ * A client end that checks each RESULT it is handed before it forwards it. A role refers to its end
+ * weakly (GPeerI.hpp, rule 4): like CountingPeer, it is owned by the handlers it installs on the end
+ * it wraps, and refers to that end weakly.
+ */
+class ResultCheckingPeer final
+  : public GPeerI
+  , public std::enable_shared_from_this<ResultCheckingPeer> {
+public:
+    /** @brief @param inner The end it wraps @param sent Where it reports */
+    ResultCheckingPeer(const std::shared_ptr<GPeerI> &inner, std::shared_ptr<SentResults> sent)
+      : inner_(inner)
+      , executor_(inner->executor())
+      , sent_(std::move(sent)) { /* nothing */
+    }
+    /** @brief Installs @p handlers on the wrapped end, which then owns this end too */
+    void start(GPeerHandlers handlers) override {
+        auto inner = inner_.lock();
+        if(not inner) {
+            return;
+        }
+        inner->start(
+            GPeerHandlers{
+                .onOpen = std::move(handlers.onOpen),
+                .onMessage = [self = this->shared_from_this(),
+                              on_message = std::move(handlers.onMessage)](
+                                 std::string &&message
+                             ) mutable { on_message(std::move(message)); },
+                .onClosed = std::move(handlers.onClosed),
+            }
+        );
+    }
+    /** @brief Checks a RESULT and forwards @param message The message */
+    void send(Gem::Courtier::Consumers::GMessage message) override {
+        if(message && kindOf(*message) == GFrameKind::RESULT) {
+            sent_->n.fetch_add(1);
+            if(message->size() >= EvaluatorBuffers::MIN_SIZE &&
+               evaluatorBuffers.holds(message->data())) {
+                sent_->inEncoderBuffer.fetch_add(1);
+            }
+        }
+        if(auto inner = inner_.lock()) {
+            inner->send(std::move(message));
+        }
+    }
+    /** @brief Forwards @param how See GPeerI */
+    void close(GPeerClose how) override {
+        if(auto inner = inner_.lock()) {
+            inner->close(how);
+        }
+    }
+    /** @brief Forwards */
+    void abort() override {
+        if(auto inner = inner_.lock()) {
+            inner->abort();
+        }
+    }
+    /** @brief @return The wrapped end's executor, kept (see CountingPeer) */
+    [[nodiscard]] boost::asio::any_io_executor executor() override {
+        return executor_;
+    }
+    /** @brief @return The wrapped end's limit */
+    [[nodiscard]] std::size_t maxMessageBytes() const override {
+        auto inner = inner_.lock();
+        return inner ? inner->maxMessageBytes() : GPeerI::maxMessageBytes();
+    }
+    /** @brief Forwards @param interval See GPeerI */
+    void setKeepAlive(std::chrono::milliseconds interval) override {
+        if(auto inner = inner_.lock()) {
+            inner->setKeepAlive(interval);
+        }
+    }
+
+private:
+    std::weak_ptr<GPeerI> inner_;           ///< The wrapped end
+    boost::asio::any_io_executor executor_; ///< The wrapped end's executor, kept
+    std::shared_ptr<SentResults> sent_;     ///< Where it reports
+};
+
+/** @brief An in-process connector whose client ends are ResultCheckingPeers */
+class ResultCheckingConnector final : public Gem::Courtier::Consumers::GConnectorI {
+public:
+    /** @brief @param route Where the server is @param sent Where the ends report */
+    ResultCheckingConnector(
+        std::shared_ptr<GInProcessRoute> route,
+        std::shared_ptr<SentResults> sent
+    )
+      : inner_(std::move(route), true)
+      , sent_(std::move(sent)) { /* nothing */
+    }
+    /** @brief Connects as the in-process connector does, and wraps the end
+     *  @param executor See GConnectorI @param done See GConnectorI */
+    void connect(boost::asio::any_io_executor executor, done_type done) override {
+        inner_.connect(
+            std::move(executor),
+            [sent = sent_,
+             done = std::move(done)](std::shared_ptr<GPeerI> peer, std::string_view why) mutable {
+                if(not peer) {
+                    done(nullptr, why);
+                    return;
+                }
+                // The client holds its end weakly: the in-process end keeps this one, from start()
+                auto checking = std::make_shared<ResultCheckingPeer>(peer, sent);
+                done(checking, why);
+            }
+        );
+    }
+    /** @brief Forwards */
+    void cancel() override {
+        inner_.cancel();
+    }
+    /** @brief @return What the in-process connector answers */
+    [[nodiscard]] bool reconnectable() const override {
+        return inner_.reconnectable();
+    }
+
+private:
+    GInProcessConnector inner_;         ///< Makes the ends
+    std::shared_ptr<SentResults> sent_; ///< Where the ends report
+};
+} // namespace
+
+TEST_CASE(
+    "GPeerClientT: a result is sent in the buffer it was encoded in",
+    "[courtier][peer][client]"
+) {
+    // Regression: the io thread's handler that sends an encoded RESULT was not mutable, so its
+    // captured bytes were const and makeMessage() copied the whole message once more.
+    constexpr std::uint32_t LIMIT = 4;
+    auto sent = std::make_shared<SentResults>();
+    auto evaluations = std::make_shared<Evaluations>();
+    evaluatorBuffers.arm(true);
+    {
+        World world;
+        auto client = world.client(
+            std::make_unique<ResultCheckingConnector>(world.sharedRoute(), sent),
+            GPeerClientOptions{.name = "checked client", .mode = BIN, .prefetchDepth = 1},
+            evaluations,
+            0ms,
+            [](client_type &c) {
+                c.setProcessMax(LIMIT);
+                c.setItemProcessor([](GFaultyContainer &item) {
+                    evaluatesItems() = true; // the RESULT is encoded on this thread next
+                    item.markAsProcessedWith({true});
+                });
+            }
+        );
+        auto items = makeBatch(LIMIT);
+        REQUIRE(world.runBatch(items));
+        REQUIRE(eventually([&] { return world.clientsDone(); }));
+    }
+    evaluatorBuffers.arm(false);
+    CHECK_FALSE(evaluatorBuffers.overflowed());
+    CHECK(sent->n.load() == LIMIT);
+    CHECK(sent->inEncoderBuffer.load() == sent->n.load());
 }

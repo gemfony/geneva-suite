@@ -650,8 +650,10 @@ private:
                 auto &io = self->io_context_;
                 boost::asio::post(
                     io,
-                    [self = std::move(self), bytes = std::move(bytes), guard = std::move(guard)] {
-                        self->evaluated_(makeMessage(bytes));
+                    [self = std::move(self),
+                     bytes = std::move(bytes),
+                     guard = std::move(guard)] mutable {
+                        self->evaluated_(makeMessage(std::move(bytes)));
                     }
                 );
             }
