@@ -135,12 +135,12 @@ double profileMin(
         if(gnorm2 <= 1.e-18) {
             break; // already at the free minimum
         }
-        const GLineSearchResult r = GLineSearch::search(eval_fn, x, dir, f, -gnorm2, ls_opts);
+        GLineSearchResult r = GLineSearch::search(eval_fn, x, dir, f, -gnorm2, ls_opts);
         n_evals += r.n_evaluations;
         if(not r.success || r.f_new >= f) {
             break; // no further progress
         }
-        x = r.x_new; // dir[jfix] == 0, so x[jfix] stays == xjval
+        x = std::move(r.x_new); // dir[jfix] == 0, so x[jfix] stays == xjval
         f = r.f_new;
     }
     return f;

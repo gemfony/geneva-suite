@@ -72,7 +72,7 @@ const char THIS_LIBRARY = 0;
  * @throws gem_exception if a plain name names no shipped module
  */
 std::filesystem::path individualModule(const std::string &named) {
-    const std::filesystem::path given(named);
+    std::filesystem::path given(named); // not const: it is moved out by the return
     if(given.has_parent_path() or given.has_extension()) {
         return given;
     }

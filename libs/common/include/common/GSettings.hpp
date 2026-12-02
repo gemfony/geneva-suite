@@ -518,7 +518,7 @@ public:
                     [entry](GParserBuilder &gpb, struct_type &s, const std::string &prefix) {
                         entry.registerCL(gpb, s, prefix);
                     },
-                .given = [entry](
+                .given = [entry = std::move(entry)](
                              const GParserBuilder &gpb,
                              const struct_type &parsed,
                              struct_type &target,
@@ -564,7 +564,7 @@ public:
                     },
                 .command_line =
                     [key,
-                     comment,
+                     comment = std::move(comment),
                      get,
                      set](GParserBuilder &gpb, struct_type &s, const std::string &prefix) {
                         gpb.registerCLParameter<value_type>(
@@ -575,7 +575,7 @@ public:
                         );
                     },
                 .given =
-                    [key, get, set](
+                    [key = std::move(key), get = std::move(get), set = std::move(set)](
                         const GParserBuilder &gpb,
                         const struct_type &parsed,
                         struct_type &target,

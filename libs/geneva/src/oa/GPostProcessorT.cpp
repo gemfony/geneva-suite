@@ -108,7 +108,7 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     }
 
     // Clone the individual for post-processing
-    auto const p_unopt_ptr = p.template clone<Genome::GGenome>();
+    auto p_unopt_ptr = p.template clone<Genome::GGenome>();
 
     // Make sure the post-optimization does not trigger post-optimization recursively: the sub-EA's
     // population must carry NO post-processor (the optimization algorithm decides post-processing
@@ -131,21 +131,20 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // post-processed, so inline inner evaluation costs no useful parallelism.
     ea_ptr->setInlineEvaluation(true);
 
-    // Add our individual to the algorithm (the population owns its individuals by unique_ptr; this
-    // shared_ptr is bridged across the boundary with a clone -- the optimized result is read back below).
-    ea_ptr->push_back(p_unopt_ptr->clone());
-
     // The genome carries only structure -- the adaptors live on an OA-owned config. The post-optimizer is
     // a GENERIC local refiner with no knowledge of the problem's specific adaptor configuration, so it
     // takes the configuration derived from the genome's own structure (Gauss on every FP group, integer
     // Gauss on every int32 group, flip on every bool group), with numbers of its own: a wide start sigma,
     // as a refiner of a single individual wants, whose self-adaption rate the EA chooses (automatic).
-    ea_ptr->setAdaptionConfig(
-        OA::defaultAdaptionConfig(
-            *p_unopt_ptr,
-            {.sigma = 0.5, .min_sigma = 1e-3, .max_sigma = 2., .ad_prob = 1., .flip_ad_prob = 1.}
-        )
+    auto adaption_config = OA::defaultAdaptionConfig(
+        *p_unopt_ptr,
+        {.sigma = 0.5, .min_sigma = 1e-3, .max_sigma = 2., .ad_prob = 1., .flip_ad_prob = 1.}
     );
+
+    // Add our individual to the algorithm (the population owns its individuals by unique_ptr; the
+    // optimized result is read back below).
+    ea_ptr->push_back(std::move(p_unopt_ptr));
+    ea_ptr->setAdaptionConfig(std::move(adaption_config));
 
     // Perform the actual (sub-)optimization
     ea_ptr->optimize();
