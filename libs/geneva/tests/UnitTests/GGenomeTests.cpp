@@ -83,6 +83,7 @@
 #include "geneva/oa/GFactoryStore.hpp" // oaFactoryStore / registerOptimizationAlgorithm -- the one OA seam
 #include "geneva/oa/GOAModule.hpp" // oaManifest -- the module half of that seam
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
+#include "geneva/oa/GPostProcessorT.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
 #include "weft/GBinaryArchive.hpp" // GArchive binary codec (3d-A GGenome gem round-trip)
@@ -3548,6 +3549,38 @@ TEST_CASE(
     CHECK(copy.post().get() != orig.post().get());
     // ...and the pre slot must not have been aliased to the (double-copied) post processor.
     CHECK(copy.pre().get() != copy.post().get());
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "GEvolutionaryAlgorithmPostOptimizer refines an individual that carries its algorithm's "
+    "scratch",
+    "[flat][postprocessing][regression]"
+) {
+    // An algorithm post-processes the individuals it has evaluated, and they carry its scratch. The
+    // case pins that the post-optimizer's inner evolutionary algorithm takes such an individual (it
+    // used to refuse it, so no post-processing ever ran) and that the outer scratch survives it.
+    std::random_device rd;
+    auto const dir =
+        std::filesystem::temp_directory_path() / ("geneva_post_optimizer_" + std::to_string(rd()));
+    std::filesystem::create_directories(dir);
+    auto const config = dir / "GPostEvolutionaryAlgorithm.json";
+    std::ofstream(config) << R"({ "max_iterations": { "value": 3 } })" << '\n';
+
+    Sphere ind(3);
+    ind.randomInit(activityMode::ALLPARAMETERS);
+    ind.process();
+    REQUIRE(ind.is_processed());
+    constexpr AuxKey OUTER_SCRATCH = 0x5eedu;
+    ind.scratch().installAuxBlock<double>(OUTER_SCRATCH, 1, AuxScope::PerIndividual);
+    REQUIRE_FALSE(ind.scratch().empty());
+
+    GEvolutionaryAlgorithmPostOptimizer post(config.string());
+    CHECK_NOTHROW(post(ind));
+    CHECK(ind.is_processed());
+    CHECK(ind.scratch().hasAux(OUTER_SCRATCH));
+
+    std::filesystem::remove_all(dir);
 }
 
 /******************************************************************************/
