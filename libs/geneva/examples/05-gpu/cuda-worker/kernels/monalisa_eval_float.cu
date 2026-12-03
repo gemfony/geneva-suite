@@ -79,7 +79,8 @@
 //
 // The GPU consumer launches one block per item of the 256 threads the marshaller asks for
 // (parallelWorkPerItem()) and refuses, before the launch, more shared memory than a block gets. A
-// launch without them anyway scores nothing: every item gets NaN, which Geneva treats as an
+// launch without them anyway, or with a problem-constant blob of another size than the layout of
+// the compiled measure gives, scores nothing: every item gets NaN, which Geneva treats as an
 // evaluation error.
 
 #define TILE           16
@@ -336,6 +337,16 @@ __device__ __forceinline__ double joinGroups(double *w) {
     return w[0];
 }
 
+// The bytes of the problem-constant blob of a W x H target in the layout of the compiled measure
+__device__ __forceinline__ long long constantBytes(int W, int H) {
+    const long long CW = W > 2 * SSIM_RADIUS ? W - 2 * SSIM_RADIUS : 0;
+    const long long CH = H > 2 * SSIM_RADIUS ? H - 2 * SSIM_RADIUS : 0;
+    return (2LL + 3LL * W * H +
+            (MULTI_RESOLUTION ? 2LL + 3LL * (W / 2) * (H / 2) + 3LL * (W / 4) * (H / 4) : 0LL) +
+            (SSIM ? SSIM_EDGE * SSIM_EDGE + 6LL * CW * CH : 0LL)) *
+           (long long)sizeof(float);
+}
+
 // The number of bytes of shared memory the kernel needs for NT triangles
 __device__ __forceinline__ long long sharedBytes(int NT) {
     const int words = (NT + 31) / 32;
@@ -359,8 +370,10 @@ extern "C" __global__ void evaluate(
     }
 
     const float *pc = reinterpret_cast<const float *>(pconst);
-    const int W = (int)pc[0];
-    const int H = (int)pc[1];
+    // A blob too short to hold the size, or of another size than its layout, is not read
+    const bool sized = pconst_size >= 2 * (int)sizeof(float);
+    const int W = sized ? (int)pc[0] : 0;
+    const int H = sized ? (int)pc[1] : 0;
     const float *target = pc + 2;
     const int NT = (dim - 3) / 10;
 #if MULTI_RESOLUTION
@@ -376,7 +389,8 @@ extern "C" __global__ void evaluate(
     asm("mov.u32 %0, %%dynamic_smem_size;" : "=r"(cache_bytes));
 
     if(blockDim.x != TILE_PARTS || threads_per_item != TILE_PARTS ||
-       sharedBytes(NT) > (long long)cache_bytes) {
+       sharedBytes(NT) > (long long)cache_bytes || W < 1 || H < 1 ||
+       constantBytes(W, H) != pconst_size) {
         const long long gid = (long long)blockIdx.x * blockDim.x + threadIdx.x;
         if(gid % threads_per_item == 0 && gid / threads_per_item < n_items) {
             fitness[gid / threads_per_item] = __int_as_float(0x7fc00000); // NaN

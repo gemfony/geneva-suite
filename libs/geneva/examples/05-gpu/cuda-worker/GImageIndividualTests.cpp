@@ -40,6 +40,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <set>
 #include <span>
@@ -679,17 +680,20 @@ public:
 
     /**
      * @brief The scores of the genomes @p genomes (all of one size) against @p canvas, with
-     * @p shared bytes of shared memory per block and @p threads threads per item.
+     * @p shared bytes of shared memory per block and @p threads threads per item; the problem
+     * constants in the layout of @p blob_measure (by default the kernel's measure).
      */
     std::vector<T> evaluate(
         std::vector<std::vector<T>> const &genomes,
         Canvas<T> const &canvas,
         std::size_t shared,
-        int threads = MonaLisa::TILE_PARTS
+        int threads = MonaLisa::TILE_PARTS,
+        std::optional<MonaLisa::FitnessMeasure> blob_measure = std::nullopt
     ) {
+        auto const layout = blob_measure.value_or(measure_);
         std::vector<T> blob{static_cast<T>(canvas.width), static_cast<T>(canvas.height)};
         blob.insert(blob.end(), canvas.rgb.begin(), canvas.rgb.end());
-        if(measure_ == MonaLisa::FitnessMeasure::multi_resolution) {
+        if(layout == MonaLisa::FitnessMeasure::multi_resolution) {
             auto const pyramid =
                 MonaLisa::pyramidOf(canvas.width, canvas.height, canvas.rgb.data());
             blob.push_back(pyramid.weight1);
@@ -697,7 +701,7 @@ public:
             blob.insert(blob.end(), pyramid.level1.begin(), pyramid.level1.end());
             blob.insert(blob.end(), pyramid.level2.begin(), pyramid.level2.end());
         }
-        if(measure_ == MonaLisa::FitnessMeasure::ssim) {
+        if(layout == MonaLisa::FitnessMeasure::ssim) {
             auto const stats =
                 MonaLisa::ssimStatisticsOf(canvas.width, canvas.height, canvas.rgb.data());
             blob.insert(blob.end(), stats.weights.begin(), stats.weights.end());
@@ -982,6 +986,35 @@ TEST_CASE(
 ) {
     checkWrongLaunchGivesNaN<float>();
     checkWrongLaunchGivesNaN<double>();
+}
+
+/**
+ * @brief A kernel given problem constants in the layout of another fitness measure scores every
+ * individual NaN instead of reading past their end or misreading them.
+ */
+template <typename T>
+void checkOtherLayoutGivesNaN() {
+    auto const canvas = canvasOf<T>(37, 23);
+    auto const genomes = randomGenomes<T>(30, 2);
+    for(auto const measure : BUILT_MEASURES) {
+        Kernel<T> kernel(measure);
+        const std::size_t shared = sharedFor<T>(genomes.front().size(), measure);
+        for(auto const layout : BUILT_MEASURES) {
+            INFO(Gem::Common::enumName(measure) << " kernel, " << Gem::Common::enumName(layout));
+            for(T const score :
+                kernel.evaluate(genomes, canvas, shared, MonaLisa::TILE_PARTS, layout)) {
+                CHECK(std::isnan(score) == (layout != measure));
+            }
+        }
+    }
+}
+
+TEST_CASE(
+    "A kernel given the problem constants of another fitness measure scores NaN",
+    "[examples][monalisa][gpu]"
+) {
+    checkOtherLayoutGivesNaN<float>();
+    checkOtherLayoutGivesNaN<double>();
 }
 
 /******************************************************************************/
