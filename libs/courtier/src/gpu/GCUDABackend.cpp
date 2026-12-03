@@ -29,7 +29,9 @@
 
 // Standard headers
 #include <algorithm>
+#include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 // CUDA driver API + NVRTC (runtime kernel compilation). No CUDA runtime (cudart) is needed: the
@@ -83,6 +85,14 @@ void nvrtcCheck(nvrtcResult r, const char *what, const std::string &log = {}) {
         );
     }
 }
+
+/** @brief Destroys an NVRTC program: the deleter of the program's owner */
+struct NvrtcProgramDeleter {
+    /** @brief Destroys @p program @param program The program */
+    void operator()(nvrtcProgram program) const {
+        nvrtcDestroyProgram(&program);
+    }
+};
 
 } // namespace
 
@@ -287,6 +297,10 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
             nvrtcCreateProgram(&prog, src.c_str(), path.c_str(), 0, nullptr, nullptr),
             "nvrtcCreateProgram"
         );
+        // Owns the program: it is destroyed on every way out, an NVRTC call that fails after the
+        // compilation included
+        const std::unique_ptr<std::remove_pointer_t<nvrtcProgram>, NvrtcProgramDeleter>
+            program_owner(prog);
         const char *const opts[] = {arch.c_str(), "--std=c++17"};
         const nvrtcResult cr = nvrtcCompileProgram(prog, 2, opts);
         std::size_t log_size = 0;
@@ -295,15 +309,11 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
         if(log_size > 1) {
             nvrtcGetProgramLog(prog, log.data());
         }
-        if(cr != NVRTC_SUCCESS) {
-            nvrtcDestroyProgram(&prog);
-            nvrtcCheck(cr, "nvrtcCompileProgram", log);
-        }
+        nvrtcCheck(cr, "nvrtcCompileProgram", log);
         std::size_t ptx_size = 0;
         nvrtcCheck(nvrtcGetPTXSize(prog, &ptx_size), "nvrtcGetPTXSize");
         ptx.resize(ptx_size);
         nvrtcCheck(nvrtcGetPTX(prog, ptx.data()), "nvrtcGetPTX");
-        nvrtcDestroyProgram(&prog);
         cuCheck(drv.moduleLoadData(&p_->module, ptx.c_str()), "cuModuleLoadData(nvrtc)");
     }
 
