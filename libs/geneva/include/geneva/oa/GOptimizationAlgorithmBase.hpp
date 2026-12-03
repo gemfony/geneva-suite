@@ -152,6 +152,7 @@ struct GOptimizationAlgorithmSettings {
 
     /** @brief The description of the settings (the keys of the configuration file)
      *  @return A tuple of the entries */
+    // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
     static auto settings() {
         using S = GOptimizationAlgorithmSettings;
         using Gem::Common::setting;

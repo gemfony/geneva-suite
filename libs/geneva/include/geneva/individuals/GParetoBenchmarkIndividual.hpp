@@ -57,6 +57,7 @@ namespace Gem::Geneva::Individuals {
  * known Pareto front, so the quality of a set of trade-offs an algorithm found can be measured against
  * it. All criteria are minimized; every parameter lies in [0, 1).
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class paretoBenchmark : Gem::Common::ENUMBASETYPE {
     /**
      * ZDT1 (Zitzler, Deb, Thiele 2000), two criteria, n >= 2 parameters:
@@ -144,11 +145,6 @@ public:
         std::size_t n_parameters,
         std::size_t n_criteria
     );
-    /** @brief The copy constructor */
-    GParetoBenchmarkIndividual(const GParetoBenchmarkIndividual &cp) = default;
-    /** @brief The destructor */
-    ~GParetoBenchmarkIndividual() override = default;
-
     /** @brief The problem this individual evaluates */
     [[nodiscard]] paretoBenchmark getProblem() const noexcept;
 

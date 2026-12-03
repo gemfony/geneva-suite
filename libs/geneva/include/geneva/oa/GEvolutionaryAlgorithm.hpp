@@ -119,6 +119,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
     }
 
     /** @brief Refuses settings that do not fit (GParChild's check()) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -503,7 +504,6 @@ private:
 
     /***************************************************************************/
 
-private:
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {
         settings_.check();

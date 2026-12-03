@@ -76,6 +76,7 @@ struct GSimulatedAnnealingSettings : GParChildSettings {
     }
 
     /** @brief Refuses settings that do not fit (GParChild's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -243,7 +244,6 @@ private:
     /// The current temperature (run state: a new run starts with the setting t0)
     double t_ = SA_T0;
 
-private:
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {
         settings_.check();

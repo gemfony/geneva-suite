@@ -263,7 +263,7 @@ plain settings, spec and C-ABI structs, are `snake_case` without the trailing un
 class GOptimizer {
 public:
     void setCopyBestIndividualsOnly(bool copy_best_individuals_only);
-    bool onlyBestIndividualsAreCopied() const;
+    [[nodiscard]] bool onlyBestIndividualsAreCopied() const;
     // ...
 
 private:

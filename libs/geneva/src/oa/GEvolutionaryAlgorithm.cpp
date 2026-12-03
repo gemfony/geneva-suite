@@ -287,6 +287,80 @@ std::vector<TunableParam> GType::tunableManifest() {
 }
 
 /******************************************************************************/
+namespace {
+/**
+ * @brief Takes a Pareto front into the global archive: who is dominated is decided over archive and
+ * front together, then the front joins and, beyond the archive's size, the trim by hypervolume
+ * contribution chooses who stays (see GEvolutionaryAlgorithm::updateGlobalBestsPQ_())
+ *
+ * @param best_individuals The global archive
+ * @param pareto_inds The current front (fresh clones, taken over)
+ */
+void addParetoFront(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals,
+    std::vector<std::unique_ptr<Genome::GGenome>> pareto_inds
+) {
+    constexpr bool DO_NOT_REPLACE = false;
+
+    // Who is dominated is decided over archive and front together, before either changes
+    std::vector<Genome::GGenome const *> pool;
+    for(auto const &held : best_individuals) {
+        pool.push_back(&held);
+    }
+    for(auto const &ind : pareto_inds) {
+        pool.push_back(ind.get());
+    }
+    std::vector<Genome::GGenome const *> dominated;
+    std::ranges::copy_if(pool, std::back_inserter(dominated), [&pool](auto const *candidate) {
+        return std::ranges::any_of(pool, [candidate](auto const *other) {
+            return paretoDominates(*other, *candidate);
+        });
+    });
+    auto const is_dominated = [&dominated](Genome::GGenome const *ind) {
+        return std::ranges::contains(dominated, ind);
+    };
+
+    best_individuals.eraseIf([&is_dominated](Genome::GGenome const &held) {
+        return is_dominated(&held);
+    });
+    std::erase_if(pareto_inds, [&is_dominated](auto const &ind) {
+        return is_dominated(ind.get());
+    });
+
+    std::size_t const max_size = best_individuals.getMaxSize();
+    if(0 == max_size) {
+        best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
+        return;
+    }
+
+    // The front joins without a limit (the queue's same-entry rule still applies), then the trim
+    // by hypervolume contribution chooses who stays. The members held before come first, the
+    // newcomers after them, so that of equal shares a member held before goes first.
+    std::vector<Genome::GGenome const *> members;
+    for(auto const &held : best_individuals) {
+        members.push_back(&held);
+    }
+    best_individuals.setMaxSize(0);
+    Gem::Common::GScopeExit const restore_size{[&best_individuals, max_size] {
+        best_individuals.setMaxSize(max_size);
+    }};
+    best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
+    for(auto const &held : best_individuals) {
+        if(not std::ranges::contains(members, &held)) {
+            members.push_back(&held);
+        }
+    }
+    if(members.size() > max_size) {
+        std::vector<Genome::GGenome const *> const kept =
+            trimByHypervolume(std::move(members), max_size);
+        best_individuals.eraseIf([&kept](Genome::GGenome const &held) {
+            return not std::ranges::contains(kept, &held);
+        });
+    }
+}
+} // namespace
+
+/******************************************************************************/
 
 /**
  * @brief Adds the iteration's bests to the global archive. In the single-criterion modes these are
@@ -321,61 +395,7 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
         std::vector<std::unique_ptr<Genome::GGenome>> pareto_inds;
         this->extractCurrentParetoIndividuals(pareto_inds);
 
-        // Who is dominated is decided over archive and front together, before either changes
-        std::vector<Genome::GGenome const *> pool;
-        for(auto const &held : best_individuals) {
-            pool.push_back(&held);
-        }
-        for(auto const &ind : pareto_inds) {
-            pool.push_back(ind.get());
-        }
-        std::vector<Genome::GGenome const *> dominated;
-        std::ranges::copy_if(pool, std::back_inserter(dominated), [&pool](auto const *candidate) {
-            return std::ranges::any_of(pool, [candidate](auto const *other) {
-                return paretoDominates(*other, *candidate);
-            });
-        });
-        auto const is_dominated = [&dominated](Genome::GGenome const *ind) {
-            return std::ranges::contains(dominated, ind);
-        };
-
-        best_individuals.eraseIf([&is_dominated](Genome::GGenome const &held) {
-            return is_dominated(&held);
-        });
-        std::erase_if(pareto_inds, [&is_dominated](auto const &ind) {
-            return is_dominated(ind.get());
-        });
-
-        std::size_t const max_size = best_individuals.getMaxSize();
-        if(0 == max_size) {
-            best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
-            break;
-        }
-
-        // The front joins without a limit (the queue's same-entry rule still applies), then the trim
-        // by hypervolume contribution chooses who stays. The members held before come first, the
-        // newcomers after them, so that of equal shares a member held before goes first.
-        std::vector<Genome::GGenome const *> members;
-        for(auto const &held : best_individuals) {
-            members.push_back(&held);
-        }
-        best_individuals.setMaxSize(0);
-        Gem::Common::GScopeExit const restore_size{[&best_individuals, max_size] {
-            best_individuals.setMaxSize(max_size);
-        }};
-        best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
-        for(auto const &held : best_individuals) {
-            if(not std::ranges::contains(members, &held)) {
-                members.push_back(&held);
-            }
-        }
-        if(members.size() > max_size) {
-            std::vector<Genome::GGenome const *> const kept =
-                trimByHypervolume(std::move(members), max_size);
-            best_individuals.eraseIf([&kept](Genome::GGenome const &held) {
-                return not std::ranges::contains(kept, &held);
-            });
-        }
+        addParetoFront(best_individuals, std::move(pareto_inds));
     } break;
     }
 }

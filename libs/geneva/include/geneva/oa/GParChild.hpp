@@ -145,6 +145,7 @@ protected:
     /** @brief Refuses settings that do not fit (the base's check() first). Protected for the
      *  reason GOptimizationAlgorithmSettings::check() is: the one public check of an algorithm's
      *  settings is GOptimizationAlgorithmBase::checkSettings(). */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 };
 

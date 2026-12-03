@@ -89,7 +89,7 @@ GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
         n_parameters
     );
     Genome::GGenomeBuilder b;
-    b.addDoubles(n_parameters, Genome::Bounds{0., 1.}).init(0.5).separateGroups();
+    b.addDoubles(n_parameters, Genome::Bounds{.lower = 0., .upper = 1.}).init(0.5).separateGroups();
     this->setGenome(b.build());
     this->setNumberOfResults(n_criteria);
 }

@@ -63,8 +63,7 @@ namespace Gem::Geneva::Individuals {
 /******************************************************************************/
 namespace {
 
-namespace fs = std::filesystem;
-namespace json = boost::json;
+namespace Json = boost::json;
 using Gem::Common::checkThat;
 
 /** @brief The parts of a tuning description; the first four are required */
@@ -95,10 +94,10 @@ struct GKnob {
 };
 
 /** @brief The tuning description, an object with known parts @param text Its JSON text */
-json::object tuningOf(std::string const &text) {
-    json::value v = Gem::Common::parseJsonString(text, "the tuning description");
+Json::object tuningOf(std::string const &text) {
+    Json::value v = Gem::Common::parseJsonString(text, "the tuning description");
     checkThat(v.is_object(), "The tuning description must be a JSON object");
-    json::object const &t = v.as_object();
+    Json::object const &t = v.as_object();
     for(auto const &[name, value] : t) {
         checkThat(
             std::ranges::find(TUNING_PARTS, std::string_view(name)) != TUNING_PARTS.end(),
@@ -114,7 +113,7 @@ json::object tuningOf(std::string const &text) {
 }
 
 /** @brief A number of the tuning description @param o The object @param name The member */
-double numberOf(json::object const &o, std::string_view name) {
+double numberOf(Json::object const &o, std::string_view name) {
     auto const *v = o.if_contains(name);
     checkThat(
         v != nullptr and v->is_number(),
@@ -126,7 +125,7 @@ double numberOf(json::object const &o, std::string_view name) {
 }
 
 /** @brief A string of the tuning description @param o The object @param name The member */
-std::string stringOf(json::object const &o, std::string_view name) {
+std::string stringOf(Json::object const &o, std::string_view name) {
     auto const *v = o.if_contains(name);
     checkThat(
         v != nullptr and v->is_string(),
@@ -138,23 +137,23 @@ std::string stringOf(json::object const &o, std::string_view name) {
 }
 
 /** @brief The knobs of the tuning description, checked @param t The tuning description */
-std::vector<GKnob> knobsOf(json::object const &t) {
+std::vector<GKnob> knobsOf(Json::object const &t) {
     std::vector<GKnob> knobs;
     for(auto const &v : t.at("knobs").as_array()) {
-        json::object const &k = v.as_object();
+        Json::object const &k = v.as_object();
         std::string const type = stringOf(k, "type");
         checkThat(
             type == "double" or type == "int",
             "A knob has the type \"",
             type,
-            "\"; known are \"double\" and \"int\""
+            R"("; known are "double" and "int")"
         );
         std::string const scale = k.contains("scale") ? stringOf(k, "scale") : "linear";
         checkThat(
             scale == "linear" or scale == "log",
             "A knob has the scale \"",
             scale,
-            "\"; known are \"linear\" and \"log\""
+            R"("; known are "linear" and "log")"
         );
         GKnob knob{
             .file = stringOf(k, "file"),
@@ -176,7 +175,7 @@ std::vector<GKnob> knobsOf(json::object const &t) {
             not knob.is_log or (not knob.is_integer and knob.lower > 0.),
             "The knob ",
             knob.label(),
-            " has the scale \"log\", which needs the type \"double\" and lower > 0"
+            R"( has the scale "log", which needs the type "double" and lower > 0)"
         );
         knobs.push_back(std::move(knob));
     }
@@ -185,8 +184,8 @@ std::vector<GKnob> knobsOf(json::object const &t) {
 }
 
 /** @brief The budget of the tuning description, checked @param t The tuning description */
-OA::GMetaBudget budgetOf(json::object const &t) {
-    json::object const &b = t.at("budget").as_object();
+OA::GMetaBudget budgetOf(Json::object const &t) {
+    Json::object const &b = t.at("budget").as_object();
     OA::GMetaBudget const budget{
         .start = numberOf(b, "start"),
         .factor = numberOf(b, "factor"),
@@ -221,13 +220,13 @@ std::vector<double> knobValues(Genome::GGenome const &g, std::vector<GKnob> cons
 }
 
 /** @brief Sets the value at the path a/b of an override document */
-void setAt(json::object &doc, std::string const &key, json::value value) {
-    json::object *o = &doc;
+void setAt(Json::object &doc, std::string const &key, Json::value value) {
+    Json::object *o = &doc;
     auto const parts = Gem::Common::splitString(key, "/");
     for(std::size_t i = 0; i + 1 < parts.size(); ++i) {
-        json::value &next = (*o)[parts[i]];
+        Json::value &next = (*o)[parts[i]];
         if(not next.is_object()) {
-            next = json::object();
+            next = Json::object();
         }
         o = &next.as_object();
     }
@@ -236,7 +235,7 @@ void setAt(json::object &doc, std::string const &key, json::value value) {
 
 /** @brief The best fitness in records/best_fitness.csv: the last row of rank 0, column global_best
  *  @param csv The file's content @param dir The run directory, for messages */
-double bestFitnessOf(std::string const &csv, fs::path const &dir) {
+double bestFitnessOf(std::string const &csv, std::filesystem::path const &dir) {
     std::istringstream in(csv);
     std::string line;
     std::getline(in, line);
@@ -262,7 +261,7 @@ double bestFitnessOf(std::string const &csv, fs::path const &dir) {
         dir.string(),
         " holds no row of rank 0"
     );
-    return *found;
+    return found.value(); // checked above
 }
 
 } // namespace
@@ -278,27 +277,31 @@ double bestFitnessOf(std::string const &csv, fs::path const &dir) {
  * @throws gem_exception if the tuning description is incomplete or wrong
  */
 Genome::GenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c) {
-    json::object const t = tuningOf(Gem::Common::loadTextDataFromFile(c.tuning_file));
+    Json::object const t = tuningOf(Gem::Common::loadTextDataFromFile(c.tuning_file));
     static_cast<void>(budgetOf(t));
     Genome::GGenomeBuilder b;
     for(auto const &knob : knobsOf(t)) {
         if(knob.is_integer) {
             b.addInt32(
                  Genome::Bounds{
-                     static_cast<std::int32_t>(knob.lower),
-                     static_cast<std::int32_t>(knob.upper)
+                     .lower = static_cast<std::int32_t>(knob.lower),
+                     .upper = static_cast<std::int32_t>(knob.upper)
                  }
             )
                 .init(static_cast<std::int32_t>(knob.init))
                 .label(knob.label());
         }
         else if(knob.is_log) {
-            b.addDouble(Genome::Bounds{std::log10(knob.lower), std::log10(knob.upper)})
+            b.addDouble(
+                 Genome::Bounds{.lower = std::log10(knob.lower), .upper = std::log10(knob.upper)}
+            )
                 .init(std::log10(knob.init))
                 .label(knob.label());
         }
         else {
-            b.addDouble(Genome::Bounds{knob.lower, knob.upper}).init(knob.init).label(knob.label());
+            b.addDouble(Genome::Bounds{.lower = knob.lower, .upper = knob.upper})
+                .init(knob.init)
+                .label(knob.label());
         }
     }
     return b.build();
@@ -409,6 +412,7 @@ std::vector<std::pair<std::string, double>> GMetaOptimizerProgramIndividual::kno
     auto const all = knobsOf(tuningOf(tuning_));
     auto const values = knobValues(*this, all);
     std::vector<std::pair<std::string, double>> result;
+    result.reserve(all.size());
     for(std::size_t k = 0; k < all.size(); ++k) {
         result.emplace_back(all[k].label(), values[k]);
     }
@@ -428,8 +432,8 @@ std::vector<std::pair<std::string, double>> GMetaOptimizerProgramIndividual::kno
  */
 std::vector<std::pair<std::filesystem::path, std::string>>
 GMetaOptimizerProgramIndividual::configFiles(std::uint32_t meta_iteration) const {
-    json::object const t = tuningOf(tuning_);
-    std::map<std::string, json::object> overrides;
+    Json::object const t = tuningOf(tuning_);
+    std::map<std::string, Json::object> overrides;
     if(auto const *fixed = t.if_contains("fixed")) {
         for(auto const &[file, doc] : fixed->as_object()) {
             overrides[std::string(file)] = doc.as_object();
@@ -442,32 +446,35 @@ GMetaOptimizerProgramIndividual::configFiles(std::uint32_t meta_iteration) const
         setAt(
             overrides[knobs[k].file],
             knobs[k].key,
-            knobs[k].is_integer ? json::value(static_cast<std::int64_t>(values[k]))
-                                : json::value(values[k])
+            knobs[k].is_integer ? Json::value(static_cast<std::int64_t>(values[k]))
+                                : Json::value(values[k])
         );
     }
-    json::object const &b = t.at("budget").as_object();
+    Json::object const &b = t.at("budget").as_object();
     setAt(
         overrides[stringOf(b, "file")],
         stringOf(b, "key"),
-        json::value(static_cast<std::int64_t>(budgetOf(t).iterations(meta_iteration)))
+        Json::value(static_cast<std::int64_t>(budgetOf(t).iterations(meta_iteration)))
     );
-    setAt(overrides["GOptimizer.json"], "record_best_fitness", json::value(true));
+    setAt(overrides["GOptimizer.json"], "record_best_fitness", Json::value(true));
 
-    std::vector<std::pair<fs::path, std::string>> files;
+    std::vector<std::pair<std::filesystem::path, std::string>> files;
     std::set<std::string> found;
-    fs::path const base = stringOf(t, "base_config_directory");
-    for(auto const &entry : fs::directory_iterator(base)) {
+    std::filesystem::path const base = stringOf(t, "base_config_directory");
+    for(auto const &entry : std::filesystem::directory_iterator(base)) {
         std::string const name = entry.path().filename().string();
         if(entry.path().extension() != ".json") {
             continue;
         }
-        json::value doc = Gem::Common::parseJsonFile(entry.path());
+        Json::value doc = Gem::Common::parseJsonFile(entry.path());
         if(auto const it = overrides.find(name); it != overrides.end()) {
             Gem::Common::applyConfigOverrides(doc, it->second);
             found.insert(name);
         }
-        files.emplace_back(fs::path("config") / name, Gem::Common::prettyPrintJson(doc));
+        files.emplace_back(
+            std::filesystem::path("config") / name,
+            Gem::Common::prettyPrintJson(doc)
+        );
     }
     for(auto const &[name, doc] : overrides) {
         checkThat(
@@ -507,7 +514,7 @@ std::string GMetaOptimizerProgramIndividual::print() const {
  * @throws gem_exception if a run fails, or (throwSubRunInterrupted()) if a stop request ends one
  */
 std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
-    json::object const t = tuningOf(tuning_);
+    Json::object const t = tuningOf(tuning_);
     Gem::Common::GFileExchangeSpec spec;
     spec.program = stringOf(t, "program");
     if(auto const *arguments = t.if_contains("arguments")) {
@@ -519,7 +526,7 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
         spec.link_from = std::string(dir->as_string());
     }
     spec.inputs = this->configFiles(this->getAssignedIteration());
-    spec.result = fs::path("records") / "best_fitness.csv";
+    spec.result = std::filesystem::path("records") / "best_fitness.csv";
     spec.run_inside = true;
     spec.limits.end_on_stop_request = true;
     spec.limits.time_limit = this->subRunTimeLimit(this->getAssignedIteration());
@@ -542,7 +549,7 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
             " without a best fitness; its last output:\n",
             result.output_tail
         );
-        bests.push_back(bestFitnessOf(*result.result, result.directory));
+        bests.push_back(bestFitnessOf(result.result.value(), result.directory)); // checked above
     }
     return {std::get<0>(Gem::Common::GStandardDeviation(bests))};
 }

@@ -190,6 +190,7 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
     }
 
     /** @brief Refuses settings that do not fit (the base's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -468,7 +469,6 @@ private:
     /// transient: the cached roulette-wheel probabilities p_l, computed from k and q in init()
     std::vector<double> selection_probabilities_;
 
-private:
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {
         settings_.check();

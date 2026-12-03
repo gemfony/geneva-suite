@@ -420,8 +420,8 @@ public:
             if(tp.is_integer) {
                 b.addInt32(
                      Genome::Bounds{
-                         static_cast<std::int32_t>(tp.lower),
-                         static_cast<std::int32_t>(tp.upper)
+                         .lower = static_cast<std::int32_t>(tp.lower),
+                         .upper = static_cast<std::int32_t>(tp.upper)
                      }
                 )
                     .init(static_cast<std::int32_t>(tp.init))
@@ -430,7 +430,9 @@ public:
         }
         for(const auto &tp : manifest) {
             if(not tp.is_integer) {
-                b.addDouble(Genome::Bounds{tp.lower, tp.upper}).init(tp.init).label(tp.name);
+                b.addDouble(Genome::Bounds{.lower = tp.lower, .upper = tp.upper})
+                    .init(tp.init)
+                    .label(tp.name);
             }
         }
 

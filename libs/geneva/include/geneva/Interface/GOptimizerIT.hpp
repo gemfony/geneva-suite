@@ -106,7 +106,7 @@ public:
     //! [results-accessor-signatures#1]
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
-    std::unique_ptr<individual_type> getBestGlobalIndividual() const {
+    [[nodiscard]] std::unique_ptr<individual_type> getBestGlobalIndividual() const {
         return castBest_<individual_type>(
             this->getBestGlobalIndividual_(),
             "getBestGlobalIndividual"
@@ -135,7 +135,7 @@ public:
     //! [results-accessor-signatures#2]
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
-    std::vector<std::unique_ptr<individual_type>> getBestGlobalIndividuals() const {
+    [[nodiscard]] std::vector<std::unique_ptr<individual_type>> getBestGlobalIndividuals() const {
         std::vector<std::unique_ptr<individual_type>> best_individuals;
         std::vector<std::unique_ptr<Genome::GGenome>> best_base_individuals =
             this->getBestGlobalIndividuals_();
@@ -167,7 +167,7 @@ public:
     //! [results-accessor-signatures#3]
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
-    std::unique_ptr<individual_type> getBestIterationIndividual() const {
+    [[nodiscard]] std::unique_ptr<individual_type> getBestIterationIndividual() const {
         return castBest_<individual_type>(
             this->getBestIterationIndividual_(),
             "getBestIterationIndividual"
@@ -188,7 +188,8 @@ public:
     //! [results-accessor-signatures#4]
     template <typename individual_type>
         requires std::derived_from<individual_type, Genome::GGenome>
-    std::vector<std::unique_ptr<individual_type>> getBestIterationIndividuals() const {
+    [[nodiscard]] std::vector<std::unique_ptr<individual_type>>
+    getBestIterationIndividuals() const {
         std::vector<std::unique_ptr<individual_type>> best_individuals;
         std::vector<std::unique_ptr<Genome::GGenome>> best_base_individuals =
             this->getBestIterationIndividuals_();
@@ -212,7 +213,7 @@ public:
 	  *
 	  * @return The human-readable name of this optimization algorithm
 	  */
-    std::string getAlgorithmName() const {
+    [[nodiscard]] std::string getAlgorithmName() const {
         return this->getAlgorithmName_();
     }
 
@@ -222,7 +223,7 @@ public:
 	  *
 	  * @return The current iteration counter
 	  */
-    std::uint32_t getIteration() const {
+    [[nodiscard]] std::uint32_t getIteration() const {
         return this->getIteration_();
     }
 
@@ -261,19 +262,21 @@ private:
     virtual void evaluatePopulation_() = 0;
 
     /** @brief Retrieves the best individual found globally, or an empty pointer if none was recorded */
-    virtual std::unique_ptr<Genome::GGenome> getBestGlobalIndividual_() const = 0;
+    [[nodiscard]] virtual std::unique_ptr<Genome::GGenome> getBestGlobalIndividual_() const = 0;
     /** @brief Retrieves a list of the best individuals found globally*/
-    virtual std::vector<std::unique_ptr<Genome::GGenome>> getBestGlobalIndividuals_() const = 0;
+    [[nodiscard]] virtual std::vector<std::unique_ptr<Genome::GGenome>>
+    getBestGlobalIndividuals_() const = 0;
     /** @brief Retrieves the best individual found in the current iteration, or an empty pointer if
      *  none was recorded */
-    virtual std::unique_ptr<Genome::GGenome> getBestIterationIndividual_() const = 0;
+    [[nodiscard]] virtual std::unique_ptr<Genome::GGenome> getBestIterationIndividual_() const = 0;
     /** @brief Retrieves a list of the best individuals found in the current iteration */
-    virtual std::vector<std::unique_ptr<Genome::GGenome>> getBestIterationIndividuals_() const = 0;
+    [[nodiscard]] virtual std::vector<std::unique_ptr<Genome::GGenome>>
+    getBestIterationIndividuals_() const = 0;
 
     /** @brief Returns a descriptive name assigned to this algorithm */
-    virtual std::string getAlgorithmName_() const = 0;
+    [[nodiscard]] virtual std::string getAlgorithmName_() const = 0;
     /** @brief Retrieves the current iteration of this object */
-    virtual std::uint32_t getIteration_() const = 0;
+    [[nodiscard]] virtual std::uint32_t getIteration_() const = 0;
 
     /***************************************************************************/
     /**

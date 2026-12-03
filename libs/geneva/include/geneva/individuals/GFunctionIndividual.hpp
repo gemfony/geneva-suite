@@ -592,6 +592,7 @@ public:
 
         /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          *  @return The description */
+        // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
