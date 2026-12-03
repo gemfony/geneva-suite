@@ -1016,49 +1016,49 @@ public:
                 setting(
                     "ad_prob",
                     &Config::ad_prob,
-                    "The probability for random adaptions of values in evolutionary algorithms;"
+                    "The probability for random adaptions of values in evolutionary algorithms"
                 ),
                 setting(
                     "adapt_ad_prob",
                     &Config::adapt_ad_prob,
                     "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this "
-                    "feature;"
+                    "feature"
                 ),
                 setting(
                     "min_ad_prob",
                     &Config::min_ad_prob,
-                    "The lower allowed boundary for ad_prob-variation;"
+                    "The lower allowed boundary for ad_prob-variation"
                 ),
                 setting(
                     "max_ad_prob",
                     &Config::max_ad_prob,
-                    "The upper allowed boundary for ad_prob-variation;"
+                    "The upper allowed boundary for ad_prob-variation"
                 ),
-                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES;"),
+                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES"),
                 setting(
                     "sigma_sigma",
                     &Config::sigma_sigma,
                     "The self-adaption rate of sigma: "
-                    "a number, used as written, or \"auto\";an automatic rate is chosen by the "
+                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
                     "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2);"
+                    "dimension-scaled rate, otherwise 0.2)"
                 ),
-                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma;"),
-                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma;"),
+                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma"),
+                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma"),
                 setting(
                     "min_var",
                     &Config::min_var,
-                    "The lower boundary of the initialization range for parameters;"
+                    "The lower boundary of the initialization range for parameters"
                 ),
                 setting(
                     "max_var",
                     &Config::max_var,
-                    "The upper boundary of the initialization range for parameters;"
+                    "The upper boundary of the initialization range for parameters"
                 ),
                 setting(
                     "transfer_function",
                     &Config::t_f,
-                    "The transfer function: SIGMOID or RBF (radial basis function);"
+                    "The transfer function: SIGMOID or RBF (radial basis function)"
                 )
             );
         }

@@ -951,16 +951,14 @@ tunableSettings(std::vector<OA::TunableParam> const &manifest) {
             };
 
         std::string const &key = knob.configKey();
-        add("init_" + key,
-            &OA::TunableParam::init,
-            "The initial value of the " + knob.description + ";");
+        add("init_" + key, &OA::TunableParam::init, "The initial value of the " + knob.description);
         if(not knob.fixed_range) {
             add(key + "_lb",
                 &OA::TunableParam::lower,
-                "The lower boundary for the variation of the " + knob.description + ";");
+                "The lower boundary for the variation of the " + knob.description);
             add(key + "_ub",
                 &OA::TunableParam::upper,
-                "The upper boundary for the variation of the " + knob.description + ";");
+                "The upper boundary for the variation of the " + knob.description);
         }
     }
     return description;

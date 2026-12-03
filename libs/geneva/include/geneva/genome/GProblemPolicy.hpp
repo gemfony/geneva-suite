@@ -102,7 +102,7 @@ struct GGenomeSettings {
                 &S::barrier,
                 "When using a sigmoid function to transform the individual's fitness,\n"
                 "this parameter sets the upper/lower boundary of the sigmoid.\n"
-                "The parameter must have a value > 0.;"
+                "The parameter must have a value > 0."
             ),
             setting(
                 "max_mode",

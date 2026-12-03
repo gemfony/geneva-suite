@@ -200,6 +200,9 @@ says what behaviour the case pins, and may add one sentence on the failure it gu
 behaviour ("a resumed run keeps its adaption configuration"), not as the story of a defect. An
 invariant cited in a comment comes with its reason in words; its number alone explains nothing.
 
+In the description of a setting, and in the header of a configuration file, a `;` is punctuation and a
+line break is written as `\n`; a configuration file shows each line of the description as a comment line.
+
 An empty body — common for an intentionally empty constructor — is marked as such rather than left blank, so
 the emptiness reads as deliberate:
 

@@ -136,7 +136,7 @@ public:
                 &Config::data_file,
                 "The path of a whitespace-separated \"x y\" data-point file (one point per line, "
                 "'#' "
-                "comments);"
+                "comments)"
             ));
         }
     };

@@ -1224,8 +1224,8 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // The comment lines of a written file give back the description and the header when joined with
-// spaces: a ';' ends its line and stays in it, a newline is a line break. Guards against the ';'
-// being dropped, which ran "A threshold; the run stops" together into "A threshold the run stops".
+// spaces: a newline is the only line break, a ';' is punctuation and stays inside its line. Guards
+// against the ';' being dropped or breaking the line, which tore "A threshold; the run stops" apart.
 
 TEST_CASE(
     "GParserBuilder::writeConfigFile keeps the semicolons of a description and of the header",
@@ -1235,8 +1235,8 @@ TEST_CASE(
     std::filesystem::remove(cfg);
 
     std::string const description =
-        "A threshold; the run stops once the best fitness equals it or is better;\n"
-        "it is used only when has_quality_threshold is true";
+        "A threshold; the run stops once the best fitness equals it or is better.\n"
+        "It is used only when has_quality_threshold is true";
     std::string const header = "First header line; second header line";
     {
         GParserBuilder gpb;
@@ -1264,11 +1264,12 @@ TEST_CASE(
 
     CHECK(
         joined("threshold") ==
-        "A threshold; the run stops once the best fitness equals it or is better; "
-        "it is used only when has_quality_threshold is true"
+        "A threshold; the run stops once the best fitness equals it or is better. "
+        "It is used only when has_quality_threshold is true"
     );
-    CHECK(root.at("threshold").as_object().at("comment").as_array().size() == 3);
+    CHECK(root.at("threshold").as_object().at("comment").as_array().size() == 2);
     CHECK(joined("header") == header);
+    CHECK(root.at("header").as_object().at("comment").as_array().size() == 1);
 
     std::filesystem::remove(cfg);
 }

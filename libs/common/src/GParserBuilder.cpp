@@ -299,8 +299,8 @@ GParsableI &GParsableI::operator<<([[maybe_unused]] nextComment const &nc) {
 /**
  * @brief Splits a comment into the lines of a configuration file.
  *
- * A newline is a line break; a ';' ends its line and stays at its end, so that the lines joined with
- * spaces give the comment back (a newline read as a space). Each line is trimmed; empty ones are left out.
+ * A newline is the only line break: a ';' is punctuation and stays where it is. Each line is trimmed;
+ * empty ones are left out.
  *
  * @param comment The comment string to be split (an empty string yields no lines)
  * @return The lines obtained from @p comment
@@ -311,15 +311,8 @@ std::vector<std::string> GParsableI::splitComment(std::string const &comment) {
     std::istringstream buffer(comment);
     std::string line;
     while(std::getline(buffer, line)) {
-        auto pieces = Gem::Common::splitFields(line, ";");
-        for(std::size_t i = 0; i < pieces.size(); i++) {
-            // Every piece but the last was ended by a ';'
-            if(i + 1 < pieces.size()) {
-                pieces[i] += ';';
-            }
-            if(not pieces[i].empty()) {
-                results.push_back(std::move(pieces[i]));
-            }
+        if(auto trimmed = Gem::Common::trimWhitespace(line); not trimmed.empty()) {
+            results.push_back(std::move(trimmed));
         }
     }
 

@@ -69,7 +69,7 @@ struct GSimulatedAnnealingSettings : GParChildSettings {
                     "alpha",
                     &S::alpha,
                     "The degradation strength used in the cooling\n"
-                    "schedule in simulated annealing;"
+                    "schedule in simulated annealing"
                 )
             )
         );

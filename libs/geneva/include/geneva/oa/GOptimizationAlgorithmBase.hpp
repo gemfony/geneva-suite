@@ -272,7 +272,7 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "quality_threshold",
                     &S::quality_threshold,
-                    "A threshold; the run stops once the best fitness equals it or is better;\n"
+                    "A threshold; the run stops once the best fitness equals it or is better; "
                     "it is used only when has_quality_threshold is true"
                 ),
                 setting(

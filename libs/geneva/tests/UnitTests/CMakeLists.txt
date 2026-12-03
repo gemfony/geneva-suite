@@ -61,6 +61,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GSepCmaEvolutionStrategyTests.cpp
 	GTestIndividualsTests.cpp
 	GIndividualSettingsTests.cpp
+	GSettingDescriptionsTests.cpp
 	GExternalEvaluatorIndividualTests.cpp
 	GMetaOptimizerTests.cpp
 	GSelfRegistrationTests.cpp

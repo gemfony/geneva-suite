@@ -599,111 +599,113 @@ public:
                 setting(
                     "ad_prob",
                     &Config::ad_prob,
-                    "The probability for random adaption of values in evolutionary algorithms;"
+                    "The probability for random adaption of values in evolutionary algorithms"
                 ),
                 setting(
                     "adapt_ad_prob",
                     &Config::adapt_ad_prob,
                     "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this "
-                    "feature;"
+                    "feature"
                 ),
                 setting(
                     "min_ad_prob",
                     &Config::min_ad_prob,
-                    "The lower allowed boundary for ad_prob-variation;"
+                    "The lower allowed boundary for ad_prob-variation"
                 ),
                 setting(
                     "max_ad_prob",
                     &Config::max_ad_prob,
-                    "The upper allowed boundary for ad_prob-variation;"
+                    "The upper allowed boundary for ad_prob-variation"
                 ),
                 setting(
                     "adaption_threshold",
                     &Config::adaption_threshold,
-                    "The number of successful calls to an adaptor after which adaption;"
-                    "of mutation parameters takes place (e.g sigma-variation in gauss mutation);"
+                    "The number of successful calls to an adaptor after which adaption\n"
+                    "of mutation parameters takes place (e.g sigma-variation in gauss mutation)"
                 ),
                 setting(
                     "use_bi_gaussian",
                     &Config::use_bi_gaussian,
-                    "Whether to use a double gaussion for the adaption of parmeters in ES;"
+                    "Whether to use a double gaussion for the adaption of parmeters in ES"
                 ),
                 setting(
                     "sigma1",
                     &Config::sigma1,
-                    "The sigma for gauss-adaption in ES;(or the sigma of the left peak of a double "
-                    "gaussian);"
+                    "The sigma for gauss-adaption in ES\n(or the sigma of the left peak of a "
+                    "double "
+                    "gaussian)"
                 ),
                 setting(
                     "sigma_sigma1",
                     &Config::sigma_sigma1,
                     "The self-adaption rate of sigma1: "
-                    "a number, used as written, or \"auto\";an automatic rate is chosen by the "
+                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
                     "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2);"
+                    "dimension-scaled rate, otherwise 0.2)"
                 ),
-                setting("min_sigma1", &Config::min_sigma1, "The minimum value of sigma1;"),
-                setting("max_sigma1", &Config::max_sigma1, "The maximum value of sigma1;"),
+                setting("min_sigma1", &Config::min_sigma1, "The minimum value of sigma1"),
+                setting("max_sigma1", &Config::max_sigma1, "The maximum value of sigma1"),
                 setting(
                     "sigma2",
                     &Config::sigma2,
-                    "The sigma of the right peak of a double gaussian (if any);"
+                    "The sigma of the right peak of a double gaussian (if any)"
                 ),
                 setting(
                     "sigma_sigma2",
                     &Config::sigma_sigma2,
                     "The self-adaption rate of sigma2: "
-                    "a number, used as written, or \"auto\";an automatic rate is chosen by the "
+                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
                     "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2);"
+                    "dimension-scaled rate, otherwise 0.2)"
                 ),
-                setting("min_sigma2", &Config::min_sigma2, "The minimum value of sigma2;"),
-                setting("max_sigma2", &Config::max_sigma2, "The maximum value of sigma2;"),
+                setting("min_sigma2", &Config::min_sigma2, "The minimum value of sigma2"),
+                setting("max_sigma2", &Config::max_sigma2, "The maximum value of sigma2"),
                 setting(
                     "delta",
                     &Config::delta,
-                    "The start distance between both peaks used for bi-gaussian mutations in ES;"
+                    "The start distance between both peaks used for bi-gaussian mutations in ES"
                 ),
                 setting(
                     "sigma_delta",
                     &Config::sigma_delta,
                     "The self-adaption rate of delta: "
-                    "a number, used as written, or \"auto\";an automatic rate is chosen by the "
+                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
                     "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2);"
+                    "dimension-scaled rate, otherwise 0.2)"
                 ),
-                setting("min_delta", &Config::min_delta, "The minimum allowed value of delta;"),
-                setting("max_delta", &Config::max_delta, "The maximum allowed value of delta;"),
+                setting("min_delta", &Config::min_delta, "The minimum allowed value of delta"),
+                setting("max_delta", &Config::max_delta, "The maximum allowed value of delta"),
                 setting(
                     "par_dim",
                     &Config::par_dim,
-                    "The number of dimensions used for the demo function;"
+                    "The number of dimensions used for the demo function"
                 ),
                 setting(
                     "min_var",
                     &Config::min_var,
-                    "The lower boundary of the initialization range for parameters;"
+                    "The lower boundary of the initialization range for parameters"
                 ),
                 setting(
                     "max_var",
                     &Config::max_var,
-                    "The upper boundary of the initialization range for parameters;"
+                    "The upper boundary of the initialization range for parameters"
                 ),
                 setting(
                     "parameter_type",
                     &Config::p_t,
                     "Selects the flat-genome structure, along two axes -- bounded-vs-unbounded and "
                     "shared-vs-per-"
-                    "parameter adaptor group;UNBOUNDED_SHARED: unbounded, one shared "
-                    "group;BOUNDED_SHARED: "
-                    "bounded, one shared group;UNBOUNDED_PER_PARAMETER: unbounded, one group per "
-                    "parameter;BOUNDED_PER_PARAMETER: bounded, one group per parameter;"
+                    "parameter adaptor group:\n"
+                    "UNBOUNDED_SHARED: unbounded, one shared group\n"
+                    "BOUNDED_SHARED: bounded, one shared group\n"
+                    "UNBOUNDED_PER_PARAMETER: unbounded, one group per parameter\n"
+                    "BOUNDED_PER_PARAMETER: bounded, one group per parameter"
                 ),
                 setting(
                     "demo_function",
                     &Config::demo_function,
                     "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by "
-                    "its name;"
+                    "its name"
                 )
             );
         }

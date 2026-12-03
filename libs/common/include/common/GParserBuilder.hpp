@@ -694,7 +694,8 @@ public:
 
 protected:
     /***************************************************************************/
-    /** @brief Splits a comment into sub-tokens */
+    /** @brief Splits a comment into the lines of a configuration file: a newline breaks a line, a ';'
+     *  is punctuation */
     static std::vector<std::string> splitComment(std::string const &comment);
 
 private:
