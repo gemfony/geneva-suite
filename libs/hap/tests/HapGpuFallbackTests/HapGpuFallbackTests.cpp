@@ -617,8 +617,8 @@ TEST_CASE(
 
 TEST_CASE("A draw throws when no producer thread is left", "[no-producer-left]") {
     setUseGpuRandomNumbers(true);
-    // Regression: when every producer had ended with an error, a proxy waited for ever for a
-    // container, silently. Now the draw throws, naming the reason and the last producer's error.
+    // When every producer has ended with an error, the draw throws, naming the reason and the last
+    // producer's error, instead of a proxy waiting for ever for a container, silently.
     // The test's time limit (CMake) turns a hang into a failure.
     randomFactory()->setNProducerThreads(1);
     failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, true);
