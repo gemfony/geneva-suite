@@ -32,7 +32,7 @@ Generated HTML / XML / tag files land in the **build tree**:
 ## What lives here
 
 - `CMakeLists.txt`  -- registers the `doc-courtier` target and its
-                       `doc-common` dependency
+                       `doc-weft` and `doc-common` dependencies
 - `README.md`       -- this file
 
 Reserved for future Courtier-library manuals (consumer protocol,

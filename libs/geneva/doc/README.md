@@ -1,7 +1,7 @@
 # geneva/doc
 
 Per-library documentation directory for the **Geneva** library
-(the largest of the five; core optimisation: `GOptimizer` driver, the flat
+(the largest of the six; core optimisation: `GOptimizer` driver, the flat
 `GGenome` model with OA-owned adaption configs, the optimisation
 algorithms -- EA, SA, swarm, CGD, Nelder-Mead, parameter scan, ACO,
 PSO, generalized SA, sepCMA-ES, the meta-EA -- per-category
@@ -36,8 +36,8 @@ Generated HTML / XML / tag files land in the **build tree**:
 ## What lives here
 
 - `CMakeLists.txt`  -- registers the `doc-geneva` target and its
-                       `doc-common` + `doc-hap` + `doc-dietrich` +
-                       `doc-courtier` dependencies
+                       `doc-weft` + `doc-common` + `doc-hap` +
+                       `doc-dietrich` + `doc-courtier` dependencies
 - `README.md`       -- this file
 
 Reserved for future Geneva-library manuals: the `GOptimizer` workflow tutorial,
