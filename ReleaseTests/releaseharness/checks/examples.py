@@ -1,7 +1,8 @@
 """Example checks.
 
-An in-tree example build+run is implemented; a networked example and the CUDA
-example are wired with GPU/feature gating, the networked split being a stub.
+The simple optimizer runs with its defaults; the CUDA example runs on the GPU
+in the cells that build CUDA. The networked run of an example is the websocket
+check of checks/consumers.py.
 """
 
 from __future__ import annotations
@@ -38,17 +39,6 @@ def simple_optimizer(ctx: JobContext) -> CheckResult:
         ["bash", "-lc", f"cd {GUEST_BUILD}/{_SIMPLE_DIR} && {_SIMPLE}"],
         workdir=GUEST_BUILD, timeout=900)
     return ctx.record("example/simple-optimizer", tier, res, started=started)
-
-
-def networked(ctx: JobContext) -> CheckResult:
-    """One networked example, client+server on localhost — STUB."""
-    tier = Tier.LONG
-    if not ctx.job.spec.build_examples:
-        return ctx.skipped("example/networked", tier, "examples not built")
-    return ctx.skipped(
-        "example/networked", tier,
-        "STUB: start a server + client example on localhost and compare (TODO)",
-    )
 
 
 def cuda(ctx: JobContext) -> CheckResult:

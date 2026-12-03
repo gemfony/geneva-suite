@@ -3,16 +3,15 @@
 Runs a simple optimization under each consumer via the example simple-optimizer
 (GSimpleOptimizer). The consumer is selected with ``-c``:
   stc   -> GStdThreadConsumerT (multithreaded; the local default)
-  beast -> GWebsocketConsumerT
+  beast -> GWebsocketConsumerT: a server and two clients on localhost, started
+           by scripts/startLocalJobs.sh
 There is no serial consumer any more (one consumer per process; stc is the
 local one), so there is no serial check either. The StdThread consumer's thread
 count is taken from the JSON config, not a CLI flag, so the threaded check
 simply runs the stc consumer to completion.
 
 The MPI consumer is exercised via the example mpi-consumer (GMPIConsumer), launched with
-``mpirun`` (rank 0 = server/broker, ranks 1..n = clients) to completion. The
-websocket split remains a structured stub (needs server+client orchestration on
-a localhost port).
+``mpirun`` (rank 0 = server/broker, ranks 1..n = clients) to completion.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from __future__ import annotations
 import time
 
 from ..model import CheckResult, Tier
-from ..runner import GUEST_BUILD, JobContext
+from ..runner import GUEST_BUILD, GUEST_SRC, JobContext
 
 # The example simple-optimizer is the canonical simple optimizer; built under libs/geneva/examples
 # (post-Lager-A per-library layout). It writes/reads ./config/GOptimizer.json relative
@@ -49,20 +48,54 @@ def threaded(ctx: JobContext) -> list[CheckResult]:
     return [ctx.record("consumer/threaded", tier, res, started=started)]
 
 
-def websocket(ctx: JobContext) -> CheckResult:
-    """Client/server split on localhost via GWebsocketConsumerT (beast) — STUB.
+# A networked run: three iterations of the EA, minimizing; the server waits for both clients
+# before it produces anything, so that each of them gets work.
+_SHORT_RUN = '{ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } }'
+_MINIMIZE = '{ "max_mode": { "value": "MINIMIZE" } }'
+_N_CLIENTS = 2
 
-    Intended flow: start the server example backgrounded (``-c beast`` in server
-    mode), start a client pointing at localhost, wait for completion, compare
-    results. Requires process orchestration and a free port; left as a TODO.
+
+def _server_and_clients(ctx: JobContext, check: str, consumer: str, port: int,
+                        prepare: str = "") -> CheckResult:
+    """Runs the simple optimizer as a server and two clients through scripts/startLocalJobs.sh.
+
+    PASS needs the server to end with 0 after at least one iteration, and every client to report
+    that it processed at least one item. ``prepare`` is shell run first in the run directory
+    (for MQTT: starting the broker).
     """
-    tier = Tier.LONG
-    if not ctx.job.spec.build_examples:
-        return ctx.skipped("consumer/websocket", tier, "examples not built")
-    return ctx.skipped(
-        "consumer/websocket", tier,
-        "STUB: orchestrate `-c beast` server+client on localhost (TODO)",
+    started = time.monotonic()
+    script = (
+        "set -e\n"
+        f"d=$(mktemp -d {GUEST_BUILD}/consumer-{consumer}-XXXXXX)\n"
+        'cd "$d" && mkdir config\n'
+        f"echo '{_MINIMIZE}' > config/GFunctionIndividual.json\n"
+        f"echo '{_SHORT_RUN}' > short.json\n"
+        f"{prepare}"
+        "rc=0\n"
+        f"GEM_RUN_TIMEOUT=120 {GUEST_SRC}/scripts/startLocalJobs.sh "
+        f"{GUEST_BUILD}/{_SIMPLE_DIR}/{_SIMPLE} {_N_CLIENTS} {port} {consumer} "
+        f'-- -a "ea($d/short.json)" --wait_for_clients={_N_CLIENTS} || rc=$?\n'
+        "tail -20 output/output_server\n"
+        '[ "$rc" = 0 ] || { echo "the server ended with $rc"; exit 1; }\n'
+        "n=$(grep -cE '^[0-9]+: \\(' output/output_server || true)\n"
+        '[ "$n" -ge 1 ] || { echo "the server reported no iteration"; exit 1; }\n'
+        f"for i in $(seq 1 {_N_CLIENTS}); do\n"
+        "  p=$(sed -n 's/.*Processed \\([0-9]*\\) items in total.*/\\1/p' "
+        '"output/output_client_$i" | tail -1)\n'
+        '  [ "${p:-0}" -gt 0 ] || { echo "client $i processed no item"; '
+        'tail -20 "output/output_client_$i"; exit 1; }\n'
+        '  echo "client $i processed $p items"\n'
+        "done\n"
     )
+    res = ctx.exec_in_guest(["bash", "-lc", script], workdir=GUEST_BUILD, timeout=300)
+    return ctx.record(check, Tier.SHORT, res, started=started)
+
+
+def websocket(ctx: JobContext) -> CheckResult:
+    """A server and two clients of GWebsocketConsumerT (beast) on localhost run to the end."""
+    if not ctx.job.spec.build_examples:
+        return ctx.skipped("consumer/websocket", Tier.SHORT, "examples not built")
+    return _server_and_clients(ctx, "consumer/websocket", "beast", 10517)
 
 
 def mpi(ctx: JobContext) -> CheckResult:

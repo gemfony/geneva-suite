@@ -56,7 +56,6 @@ def _run_job(ctx: JobContext, log) -> list[CheckResult]:
 
     # Examples
     results.append(examples.simple_optimizer(ctx))
-    results.append(examples.networked(ctx))
     results.append(examples.cuda(ctx))
 
     # Benchmarks (medium/full tiers: start each one once; aborting is fine)
