@@ -43,6 +43,7 @@
 #include "GNeuralNetworkTestData.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
@@ -124,7 +125,7 @@ TEST_CASE("networkData: disk round-trip preserves all data", "[individuals][nn]"
     const networkData n_d = makeSampleData();
 
     const std::string file =
-        (std::filesystem::temp_directory_path() / "geneva-nn-data-roundtrip.json").string();
+        (Gem::Common::Testing::processScratchPath("geneva-nn-data-roundtrip.json")).string();
     n_d.saveToDisk(file);
     networkData const loaded(file);
     std::remove(file.c_str());

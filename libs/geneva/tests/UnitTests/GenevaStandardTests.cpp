@@ -44,8 +44,6 @@
 #include <type_traits>
 #include <vector>
 
-#include <unistd.h> // getpid(): a scratch directory of this process
-
 // All classes that will be tested in this file
 #include "GNeuralNetworkTestData.hpp"
 #include "GTestIndividual1.hpp"
@@ -1166,8 +1164,7 @@ bool sameValues(std::vector<double> const &a, std::vector<double> const &b) {
 std::filesystem::path freshConfigDirectory(std::string const &name) {
     // One directory per process: two test runs at the same time (of two build trees, say) must not
     // remove or overwrite each other's files
-    const auto dir =
-        std::filesystem::temp_directory_path() / (name + "_" + std::to_string(::getpid()));
+    const auto dir = Gem::Common::Testing::processScratchPath(name);
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     return dir;

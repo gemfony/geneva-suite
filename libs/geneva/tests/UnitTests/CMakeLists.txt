@@ -230,6 +230,17 @@ SET_TESTS_PROPERTIES(${EXECUTABLENAME}-lost-return-parent PROPERTIES LABELS "gen
 	PASS_REGULAR_EXPRESSION "FATAL: processBatch\\(\\): a work item that may not be substituted.*checkpoints written before the end: 0")
 GEM_TEST_SIZE(${EXECUTABLENAME}-lost-return-parent S)
 
+# Two processes of the suite run the cases that write and read configuration files below the
+# temporary directory at the same time, ten rounds in a row, and both pass: every file a test writes
+# there lies in a path of its own process (processScratchPath()), so neither process removes,
+# overwrites or refuses a file of the other. Guards against two test runs on one host -- two shards,
+# two build trees, a run by hand beside ctest -- failing each other.
+ADD_TEST(NAME ${EXECUTABLENAME}-two-processes
+	COMMAND sh -c "for round in 1 2 3 4 5 6 7 8 9 10; do \"$0\" \"$1\" & first=$!; \"$0\" \"$1\"; second=$?; wait $first && [ $second -eq 0 ] || exit 1; done"
+		$<TARGET_FILE:${EXECUTABLENAME}> "[settings]")
+SET_TESTS_PROPERTIES(${EXECUTABLENAME}-two-processes PROPERTIES LABELS "geneva")
+GEM_TEST_SIZE(${EXECUTABLENAME}-two-processes S)
+
 # The guard that keeps the sharding honest: it fails if any case is selected by no shard or by more
 # than one. Cheap -- it only lists test cases, it does not run them.
 ADD_TEST(

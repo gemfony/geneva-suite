@@ -61,6 +61,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 extern char **environ; // posix_spawn wants it
 
@@ -70,7 +71,7 @@ using Catch::Matchers::ContainsSubstring;
 namespace {
 
 std::filesystem::path scratch(std::string const &tag) {
-    auto base = std::filesystem::temp_directory_path() / "gem_parserbuilder_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
     std::filesystem::create_directories(base);
     return base / (tag + ".json");
 }
@@ -678,7 +679,7 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     // The scratch helper guarantees this directory exists.
-    auto dir = std::filesystem::temp_directory_path() / "gem_parserbuilder_tests";
+    auto dir = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
     std::filesystem::create_directories(dir);
 
     GParserBuilder gpb;
@@ -714,7 +715,7 @@ TEST_CASE(
 ) {
     // A missing parent directory is created for the user (with a logged note) rather than treated
     // as an error -- this is what lets a fresh ./config directory come into being on first run.
-    auto missing_dir = std::filesystem::temp_directory_path() / "gpb_no_such_parent_dir_xyz";
+    auto missing_dir = Gem::Common::Testing::processScratchPath("gpb_no_such_parent_dir_xyz");
     std::filesystem::remove_all(missing_dir);
     auto cfg = missing_dir / "file.json";
 
@@ -734,7 +735,7 @@ TEST_CASE(
 ) {
     // If the intended parent path already exists but is a regular file, it cannot be turned into a
     // configuration directory -- that is a genuine error.
-    auto not_a_dir = std::filesystem::temp_directory_path() / "gpb_parent_is_a_file_xyz";
+    auto not_a_dir = Gem::Common::Testing::processScratchPath("gpb_parent_is_a_file_xyz");
     std::filesystem::remove_all(not_a_dir);
     {
         std::ofstream ofs(not_a_dir);
@@ -755,7 +756,7 @@ TEST_CASE(
     "GParserBuilder::writeConfigFile throws for a non-.json extension",
     "[common][parser-builder]"
 ) {
-    auto base = std::filesystem::temp_directory_path() / "gem_parserbuilder_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
     std::filesystem::create_directories(base);
     auto cfg = base / "config_bad_ext.txt";
     std::filesystem::remove(cfg);
@@ -822,7 +823,7 @@ TEST_CASE(
 ) {
     // Any existing directory makes is_regular_file() return false -> parseConfigFile throws
     // (a return value of false could be ignored by a caller, which would run on its defaults).
-    auto dir = std::filesystem::temp_directory_path() / "gem_parserbuilder_tests";
+    auto dir = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
     std::filesystem::create_directories(dir);
 
     GParserBuilder gpb;
@@ -2071,8 +2072,8 @@ TEST_CASE(
     "GParserBuilder: GEM_CONFIG_BASENAME places the configuration files below its directory",
     "[common][parser-builder]"
 ) {
-    auto const top = std::filesystem::temp_directory_path() / "gem_parserbuilder_tests" /
-                     ("basename_" + std::to_string(::getpid()));
+    auto const top =
+        Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests") / "basename";
     auto const base = top / "configs";
     std::filesystem::remove_all(top);
     std::filesystem::create_directories(top);
@@ -2276,7 +2277,7 @@ TEST_CASE(
     constexpr std::size_t N_ROUNDS = 10;
 
     std::filesystem::path const self = std::filesystem::read_symlink("/proc/self/exe");
-    auto const dir = std::filesystem::temp_directory_path() / "gem_parserbuilder_tests" / "race";
+    auto const dir = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests") / "race";
 
     for(std::size_t round = 0; round < N_ROUNDS; ++round) {
         std::filesystem::remove_all(dir);

@@ -50,10 +50,9 @@
 #include <string>
 #include <vector>
 
-#include <unistd.h> // getpid()
-
 #include "GNeuralNetworkTestData.hpp"
 #include "common/GExceptions.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "dietrich/plotting/GPlotDesigner.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 
@@ -94,8 +93,7 @@ TEST_CASE(
     CHECK_THROWS_AS(ind.writeTrainedNetwork(""), Gem::Common::gem_exception);
 
     // A file name that can be written is accepted.
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() /
-                                      ("geneva-nn-writers-" + std::to_string(::getpid()));
+    const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("geneva-nn-writers");
     std::filesystem::create_directories(dir);
     ind.writeTrainedNetwork((dir / "trainedNetwork.hpp").string());
     CHECK(std::filesystem::exists(dir / "trainedNetwork.hpp"));
@@ -152,8 +150,7 @@ TEST_CASE(
     "[individuals][nn]"
 ) {
     const GNeuralNetworkIndividual ind = makeIndividual();
-    const std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / ("geneva-nn-figure-" + std::to_string(::getpid()));
+    const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("geneva-nn-figure");
     std::filesystem::create_directories(dir);
 
     const auto text_of = [](const std::filesystem::path &file) {
@@ -187,8 +184,7 @@ TEST_CASE(
 // removed in C++17).
 TEST_CASE("The header of the trained network compiles as C++17", "[individuals][nn]") {
     GNeuralNetworkIndividual ind = makeIndividual();
-    const std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / ("geneva-nn-header-" + std::to_string(::getpid()));
+    const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("geneva-nn-header");
     std::filesystem::create_directories(dir);
     const std::filesystem::path header = dir / "trainedNetwork.hpp";
     const std::filesystem::path log = dir / "compile.log";

@@ -35,8 +35,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <unistd.h>
-
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -50,6 +48,7 @@
 
 #include "GCapturedLog.hpp"
 #include "GDemoProcessingContainers.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessingContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
@@ -241,10 +240,7 @@ class ScratchDirectory {
 public:
     explicit ScratchDirectory(std::string const &tag)
       : previous_(std::filesystem::current_path())
-      , path_(
-            std::filesystem::temp_directory_path() /
-            ("gem_courtier_error_report_" + tag + "_" + std::to_string(::getpid()))
-        ) {
+      , path_(Gem::Common::Testing::processScratchPath("gem_courtier_error_report_" + tag)) {
         std::filesystem::remove_all(path_);
         std::filesystem::create_directories(path_);
         std::filesystem::current_path(path_);

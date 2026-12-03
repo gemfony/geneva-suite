@@ -47,6 +47,7 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 
@@ -197,7 +198,7 @@ TEST_CASE(
     "[common][serialization-helpers]"
 ) {
     auto const path =
-        std::filesystem::temp_directory_path() / "GSerializationHelperFunctionsT-archive.txt";
+        Gem::Common::Testing::processScratchPath("GSerializationHelperFunctionsT-archive.txt");
     TestPayload const in(11, 2.5, "delta");
     for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         INFO("mode " << static_cast<int>(mode));

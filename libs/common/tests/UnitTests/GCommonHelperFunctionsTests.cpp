@@ -60,6 +60,7 @@
 #include "common/GStopRequest.hpp"
 
 #include "GChildProcess.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 using namespace Gem::Common::Tests;
@@ -68,7 +69,7 @@ using namespace Gem::Common::Tests;
 // concurrent runs do not collide.
 namespace {
 std::filesystem::path scratch(std::string const &tag) {
-    auto base = std::filesystem::temp_directory_path() / "gem_helper_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_helper_tests");
     std::filesystem::create_directories(base);
     return base / tag;
 }
@@ -443,7 +444,7 @@ TEST_CASE(
     "[common][helper-nonT][backup]"
 ) {
     const std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / "gem-backup-existing-file-test";
+        Gem::Common::Testing::processScratchPath("gem-backup-existing-file-test");
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
 
@@ -511,7 +512,7 @@ TEST_CASE(
     "[common][helper-nonT][backup]"
 ) {
     const std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / "gem-backup-absent-file-test";
+        Gem::Common::Testing::processScratchPath("gem-backup-absent-file-test");
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
 

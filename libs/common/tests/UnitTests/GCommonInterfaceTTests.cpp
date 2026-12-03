@@ -50,6 +50,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 
@@ -369,7 +370,7 @@ TEST_CASE(
     "GCommonInterfaceT: toFile / fromFile round-trip in GEM_JSON mode",
     "[common][interface][serialize]"
 ) {
-    auto base = std::filesystem::temp_directory_path() / "gem_interface_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_interface_tests");
     std::filesystem::create_directories(base);
     auto path = base / "obj.json";
     std::filesystem::remove(path);
@@ -391,7 +392,7 @@ TEST_CASE(
     "GCommonInterfaceT::toFile: a write that fails midway leaves the previous file",
     "[common][interface][serialize]"
 ) {
-    auto const base = std::filesystem::temp_directory_path() / "gem_interface_tests_failed_write";
+    auto const base = Gem::Common::Testing::processScratchPath("gem_interface_tests_failed_write");
     std::filesystem::remove_all(base);
     std::filesystem::create_directories(base);
     auto const path = base / "obj.json";

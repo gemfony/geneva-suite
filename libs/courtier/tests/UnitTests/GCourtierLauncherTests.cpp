@@ -69,6 +69,7 @@
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
@@ -860,7 +861,7 @@ class RecordDirectory {
 public:
     explicit RecordDirectory(const std::string &tag)
       : dir_(
-            std::filesystem::temp_directory_path() / "gem_launcher_record_tests" /
+            Gem::Common::Testing::processScratchPath("gem_launcher_record_tests") /
             (tag + "_" +
              std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))
         ) {
@@ -1097,7 +1098,7 @@ TEST_CASE(
     "--ignore_unknown_keys is given",
     "[launcher]"
 ) {
-    const auto config = std::filesystem::temp_directory_path() / "GLauncherUnknownKey.json";
+    const auto config = Gem::Common::Testing::processScratchPath("GLauncherUnknownKey.json");
     {
         std::ofstream out(config);
         out << R"({ "consumr": { "value": "stc" } })" << '\n';

@@ -60,6 +60,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GNetworkedConsumerT.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
@@ -784,7 +785,7 @@ TEST_CASE(
     "[courtier][timeout][config]"
 ) {
     SECTION("an absent config file materializes the two limits, both 0") {
-        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_defaults.json";
+        const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_defaults.json");
         std::filesystem::remove(path);
         // absent -> written with defaults, then read back
         const auto cfg = Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
@@ -794,7 +795,7 @@ TEST_CASE(
     }
 
     SECTION("non-default values round-trip through the JSON config file") {
-        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_roundtrip.json";
+        const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_roundtrip.json");
         std::filesystem::remove(path);
         // absent -> writes THESE values, reads them back
         (void)Gem::Common::readSettings(
@@ -811,7 +812,7 @@ TEST_CASE(
     SECTION("the file has the keys and the defaults it had before the description") {
         // The keys a user writes are a format contract (CODING-STYLE 4.4): the file of
         // docs/config-reference/config/GNetworkedConsumer.json, key for key, default for default
-        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_keys.json";
+        const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_keys.json");
         std::filesystem::remove(path);
         (void)Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
         const auto doc = Gem::Common::parseJsonFile(path).as_object();
@@ -826,7 +827,7 @@ TEST_CASE(
     }
 
     SECTION("a value in the file that is no time limit is refused, naming its key") {
-        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_negative.json";
+        const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_negative.json");
         std::filesystem::remove(path);
         std::ofstream(path) << R"({ "give_up_window_ms": { "value": -5 } })";
         CHECK_THROWS_WITH(

@@ -57,7 +57,7 @@ class ScratchDirectory {
 public:
     explicit ScratchDirectory(std::string const &tag)
       : dir_(
-            std::filesystem::temp_directory_path() / "gem_plot_sink_tests" /
+            Gem::Common::Testing::processScratchPath("gem_plot_sink_tests") /
             (tag + "_" +
              std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))
         ) {

@@ -47,6 +47,7 @@
 #include <string_view>
 #include <vector>
 
+#include "common/testing/GStandardTests.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -101,7 +102,8 @@ struct ContractResult {
 ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode mode) {
     namespace fs = std::filesystem;
     const fs::path settings =
-        fs::temp_directory_path() / "geneva-algorithm-contract" / (mnemonic + ".json");
+        Gem::Common::Testing::processScratchPath("geneva-algorithm-contract") /
+        (mnemonic + ".json");
     fs::create_directories(settings.parent_path());
     fs::remove(settings); // written anew: a file of an earlier run may hold keys of another version
 

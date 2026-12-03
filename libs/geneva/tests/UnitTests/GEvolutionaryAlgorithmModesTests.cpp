@@ -67,6 +67,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExit.hpp"
 #include "common/GTemplateClassName.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -1166,7 +1167,7 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
 
 TEST_CASE("ea writes its sorting method by name and reads a name or a number", "[ea][oa][config]") {
     using Gem::Geneva::sortingMode;
-    const auto dir = std::filesystem::temp_directory_path() / "geneva_ea_config_tests";
+    const auto dir = Gem::Common::Testing::processScratchPath("geneva_ea_config_tests");
     std::filesystem::create_directories(dir);
     const auto cfg = dir / "GEvolutionaryAlgorithm.json";
     {

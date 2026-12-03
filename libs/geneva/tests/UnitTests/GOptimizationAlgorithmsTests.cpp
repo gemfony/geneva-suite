@@ -81,6 +81,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GTemplateClassName.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -730,7 +731,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
 
     // Serialize through the checkpoint mechanism, then resume into a fresh algorithm.
     const std::filesystem::path cp =
-        std::filesystem::temp_directory_path() / "checkpoint-ea-scratchtest.cp";
+        Gem::Common::Testing::processScratchPath("checkpoint-ea-scratchtest.cp");
     pop->saveCheckpoint(cp);
 
     auto resumed = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -792,7 +793,7 @@ TEST_CASE(
     }
 
     const std::filesystem::path cp =
-        std::filesystem::temp_directory_path() / "checkpoint-ea-policytest.cp";
+        Gem::Common::Testing::processScratchPath("checkpoint-ea-policytest.cp");
     pop->saveCheckpoint(cp);
 
     auto resumed = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -827,7 +828,8 @@ TEST_CASE(
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
 
-    const fs::path cp_dir = fs::temp_directory_path() / "geneva-lazy-checkpoint-dir-test";
+    const fs::path cp_dir =
+        Gem::Common::Testing::processScratchPath("geneva-lazy-checkpoint-dir-test");
     fs::remove_all(cp_dir);
 
     auto makeRun = [&](std::int32_t cp_interval) {
@@ -886,7 +888,8 @@ TEST_CASE(
     "[oa]"
 ) {
     namespace fs = std::filesystem;
-    const fs::path cp_dir = fs::temp_directory_path() / "geneva-unregistered-class-test";
+    const fs::path cp_dir =
+        Gem::Common::Testing::processScratchPath("geneva-unregistered-class-test");
     fs::remove_all(cp_dir);
 
     OA::GEvolutionaryAlgorithm ea;
@@ -917,7 +920,8 @@ TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
-    const fs::path cp_dir = fs::temp_directory_path() / "geneva-final-checkpoint-iteration-test";
+    const fs::path cp_dir =
+        Gem::Common::Testing::processScratchPath("geneva-final-checkpoint-iteration-test");
     fs::remove_all(cp_dir);
 
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -975,7 +979,8 @@ TEST_CASE(
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base = fs::temp_directory_path() / "geneva-job-settings-resume-test";
+    const fs::path base =
+        Gem::Common::Testing::processScratchPath("geneva-job-settings-resume-test");
     fs::remove_all(base);
 
     // Job 1: iterations 0 to 2, a checkpoint every iteration; the final one holds iteration 2
@@ -1085,7 +1090,7 @@ TEST_CASE(
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base = fs::temp_directory_path() / "geneva-monitors-resume-test";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva-monitors-resume-test");
     fs::remove_all(base);
     // The stream of a recording monitor goes on in the resumed run: its file is appended to
     auto &recorder = Gem::Common::Record::recorder();
@@ -1205,7 +1210,8 @@ TEST_CASE(
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base = fs::temp_directory_path() / "geneva-monitors-older-checkpoint-test";
+    const fs::path base =
+        Gem::Common::Testing::processScratchPath("geneva-monitors-older-checkpoint-test");
     fs::remove_all(base);
     auto &recorder = Gem::Common::Record::recorder();
     const fs::path previous_directory = recorder.directory();
@@ -1298,7 +1304,7 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base = fs::temp_directory_path() / "geneva-monitors-chain-test";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva-monitors-chain-test");
     fs::remove_all(base);
     auto &recorder = Gem::Common::Record::recorder();
     const fs::path previous_directory = recorder.directory();
@@ -1399,7 +1405,7 @@ TEST_CASE(
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base = fs::temp_directory_path() / "geneva-chain-resume-test";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva-chain-resume-test");
     fs::remove_all(base);
     auto &recorder = Gem::Common::Record::recorder();
     const fs::path previous_directory = recorder.directory();
@@ -1915,7 +1921,7 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     ea->settings().report_interval = 0;
     ea->settings().n_record_best_individuals = n_record;
     ea->setAdaptionConfig(src.getAdaptionConfig());
-    const fs::path cp_dir = fs::temp_directory_path() / "geneva-record-capacity-test";
+    const fs::path cp_dir = Gem::Common::Testing::processScratchPath("geneva-record-capacity-test");
     fs::remove_all(cp_dir);
     ea->settings().cp_interval = 1;
     ea->settings().cp_directory = cp_dir.string();
@@ -1971,7 +1977,7 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     job1->settings().max_iterations = 2;
     job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
-    const fs::path cp_dir = fs::temp_directory_path() / "geneva-record-resume-test";
+    const fs::path cp_dir = Gem::Common::Testing::processScratchPath("geneva-record-resume-test");
     fs::remove_all(cp_dir);
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = cp_dir.string();
@@ -2034,7 +2040,8 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     job1->settings().max_iterations = 2;
     job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
-    const fs::path cp_dir = fs::temp_directory_path() / "geneva-reset-after-resume-test";
+    const fs::path cp_dir =
+        Gem::Common::Testing::processScratchPath("geneva-reset-after-resume-test");
     fs::remove_all(cp_dir);
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = cp_dir.string();
@@ -2077,7 +2084,8 @@ TEST_CASE("a checkpoint names its algorithm inside the file", "[oa]") {
     // named after another algorithm is not taken for one of it.
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
-    auto const dir = std::filesystem::temp_directory_path();
+    auto const dir = Gem::Common::Testing::processScratchPath("geneva-checkpoint-names");
+    std::filesystem::create_directories(dir);
 
     OA::GEvolutionaryAlgorithm ea;
     ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
@@ -2104,7 +2112,7 @@ TEST_CASE("a checkpoint names its algorithm inside the file", "[oa]") {
         Catch::Matchers::ContainsSubstring("was written by the algorithm sa") &&
             Catch::Matchers::ContainsSubstring("not by this one (ea)")
     );
-    std::filesystem::remove(misnamed);
+    std::filesystem::remove_all(dir);
 }
 
 namespace {
@@ -2139,7 +2147,7 @@ TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another co
     for(auto const mode :
         {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
         INFO("serialization mode " << Gem::Common::enumName(mode));
-        auto const cp = std::filesystem::temp_directory_path() / "checkpoint-ea-foreign-commit.cp";
+        auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-ea-foreign-commit.cp");
         OA::GEvolutionaryAlgorithm ea;
         ea.settings().cp_serialization_mode = mode;
         ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
@@ -2165,7 +2173,7 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const std::string commit{Gem::Common::gemCommit()};
     const std::string foreign_commit(commit.size(), 'f');
-    auto const cp = std::filesystem::temp_directory_path() / "checkpoint-ea-damaged.cp";
+    auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-ea-damaged.cp");
 
     OA::GEvolutionaryAlgorithm ea;
     ea.settings().cp_serialization_mode = Gem::Common::serializationMode::GEM_BINARY;
@@ -2239,7 +2247,7 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
         nm.at(i)->setPersonality(personality);
     }
 
-    auto const cp = std::filesystem::temp_directory_path() / "nm-position-personality.cp";
+    auto const cp = Gem::Common::Testing::processScratchPath("nm-position-personality.cp");
     nm.saveCheckpoint(cp);
 
     OA::GNelderMead resumed;
@@ -2270,7 +2278,7 @@ TEST_CASE("a checkpoint refuses a serialization mode that is not one of the two"
     // A checkpoint is not written or read as JSON in a mode that names no codec.
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
-    auto const cp = std::filesystem::temp_directory_path() / "checkpoint-unknown-mode-test.cp";
+    auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-unknown-mode-test.cp");
     auto const unknown = static_cast<Gem::Common::serializationMode>(99);
 
     OA::GEvolutionaryAlgorithm ea;
@@ -2296,7 +2304,7 @@ TEST_CASE("an empty checkpoint file is reported as empty", "[oa]") {
     // An empty checkpoint file -- left by a job that was killed while it wrote one in place -- is
     // reported as empty, not as "usually means the individual type ... is not available".
     const std::filesystem::path cp =
-        std::filesystem::temp_directory_path() / "checkpoint-ea-0-0-emptytest.cp";
+        Gem::Common::Testing::processScratchPath("checkpoint-ea-0-0-emptytest.cp");
     {
         std::ofstream const create(cp, std::ofstream::trunc);
     }
@@ -2326,7 +2334,7 @@ TEST_CASE(
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
 
-    const fs::path base = fs::temp_directory_path() / "geneva-goptimizer-resume-test";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva-goptimizer-resume-test");
     fs::remove_all(base);
 
     // Job 1: a short run whose last checkpoint is the final one
@@ -3365,7 +3373,7 @@ TEST_CASE(
     };
 
     SECTION("from a configuration file") {
-        const auto dir = std::filesystem::temp_directory_path() / "geneva_parameter_scan_tests";
+        const auto dir = Gem::Common::Testing::processScratchPath("geneva_parameter_scan_tests");
         std::filesystem::create_directories(dir);
         const auto cfg = dir / "GParameterScan.json";
         {
@@ -4188,7 +4196,7 @@ private:
 } // namespace
 
 TEST_CASE("an algorithm factory's get() returns the algorithm on every path", "[oa][factory]") {
-    const auto dir = std::filesystem::temp_directory_path() / "geneva-oa-factory-get-test";
+    const auto dir = Gem::Common::Testing::processScratchPath("geneva-oa-factory-get-test");
     std::filesystem::create_directories(dir);
     std::filesystem::remove(dir / "GEvolutionaryAlgorithm.json");
     EAFactory factory(dir / "GEvolutionaryAlgorithm.json");
@@ -4209,7 +4217,7 @@ TEST_CASE("an algorithm factory's get() returns the algorithm on every path", "[
 TEST_CASE("an algorithm factory refuses an empty product on every path", "[oa][factory]") {
     // get<target_type>() and provide() -- the path of the algorithm store -- both refuse an empty
     // product.
-    const auto dir = std::filesystem::temp_directory_path() / "geneva-oa-factory-empty-test";
+    const auto dir = Gem::Common::Testing::processScratchPath("geneva-oa-factory-empty-test");
     std::filesystem::create_directories(dir);
     std::filesystem::remove(dir / "EmptyProduct.json");
     EmptyProductFactory factory(dir / "EmptyProduct.json");
@@ -4486,7 +4494,8 @@ TEST_CASE(
     "[oa][goptimizer]"
 ) {
     namespace fs = std::filesystem;
-    const fs::path config_file = fs::temp_directory_path() / "geneva-u208-sphere-factory.json";
+    const fs::path config_file =
+        Gem::Common::Testing::processScratchPath("geneva-u208-sphere-factory.json");
 
     for(double const problem_sigma : {0.44, 0.}) {
         CAPTURE(problem_sigma);
@@ -4558,7 +4567,8 @@ private:
 
 TEST_CASE("A resumed run keeps the problem's adaption config", "[oa][goptimizer][resume]") {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva-resume-problem-config-test";
+    const fs::path base =
+        Gem::Common::Testing::processScratchPath("geneva-resume-problem-config-test");
     fs::remove_all(base);
     fs::create_directories(base);
     constexpr double PROBLEM_SIGMA = 0.44;
@@ -4695,7 +4705,8 @@ TEST_CASE(
     // With a pushed individual GOptimizer asks the content creator for the rest of the population,
     // not filling it with random copies of the pushed one
     namespace fs = std::filesystem;
-    const fs::path config_file = fs::temp_directory_path() / "geneva-seed-sphere-factory.json";
+    const fs::path config_file =
+        Gem::Common::Testing::processScratchPath("geneva-seed-sphere-factory.json");
     seed_test_start_population.clear();
 
     SphereOA seed;
@@ -4738,7 +4749,7 @@ TEST_CASE(
     "[oa][goptimizer]"
 ) {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "geneva-u208-settings-file";
+    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-u208-settings-file");
     fs::remove_all(dir);
     fs::create_directories(dir);
     const fs::path settings = dir / "my-ea.json";
@@ -4891,7 +4902,7 @@ std::vector<std::string> chainOf(Gem::Geneva::GOptimizer &go) {
 
 TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][goptimizer][config]") {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "geneva-c232-two-eas";
+    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-two-eas");
     fs::create_directories(dir);
     writeShortEASettings(dir / "ea1.json", 2);
     writeShortEASettings(dir / "ea2.json", 3);
@@ -4921,7 +4932,7 @@ TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][gopt
 
 TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer][config]") {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "geneva-c232-replace";
+    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-replace");
     fs::create_directories(dir);
     writeShortEASettings(dir / "ea.json", 1);
     const std::string chain = "ea(" + (dir / "ea.json").string() + ")";
@@ -5000,7 +5011,7 @@ TEST_CASE(
     // The chain can be kept in GOptimizer.json; precedence -a > file > code > default algorithm
     namespace fs = std::filesystem;
     using Catch::Matchers::ContainsSubstring;
-    const fs::path dir = fs::temp_directory_path() / "geneva-r238-algorithms-key";
+    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-r238-algorithms-key");
     fs::create_directories(dir);
     writeShortEASettings(dir / "ea.json", 1);
     const std::string file_chain = "ea(" + (dir / "ea.json").string() + "),sa";
@@ -5086,7 +5097,7 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
     using Catch::Matchers::ContainsSubstring;
     using Gem::Geneva::GAlgorithmEntry;
     using Gem::Geneva::parseAlgorithmList;
-    const fs::path dir = fs::temp_directory_path() / "geneva-c232-refusals";
+    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-refusals");
     fs::create_directories(dir);
     const fs::path file = dir / "my ea.json"; // a blank inside a path is allowed
     std::ofstream(file) << "{}\n";
@@ -5420,7 +5431,8 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     // its halt criteria end it before its first iteration, as they ended job 2.
     namespace fs = std::filesystem;
     auto const job1 = evaluationLimitedEA(0, 2);
-    const fs::path cp_dir = fs::temp_directory_path() / "geneva-evaluations-resume-test";
+    const fs::path cp_dir =
+        Gem::Common::Testing::processScratchPath("geneva-evaluations-resume-test");
     fs::remove_all(cp_dir);
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = cp_dir.string();
@@ -5648,7 +5660,7 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     }
     // A run resumed from a checkpoint goes on with the evaluated children: nothing is due
     std::filesystem::path const cp =
-        std::filesystem::temp_directory_path() / "checkpoint-cgd-unmovedtest.cp";
+        Gem::Common::Testing::processScratchPath("checkpoint-cgd-unmovedtest.cp");
     cgd->saveCheckpoint(cp);
     auto resumed = std::make_shared<OA::GConjugateGradientDescent>();
     resumed->loadCheckpoint(cp);
@@ -5871,7 +5883,8 @@ TEST_CASE(
     "[oa][goptimizer][resume]"
 ) {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva-chain-final-checkpoint-test";
+    const fs::path base =
+        Gem::Common::Testing::processScratchPath("geneva-chain-final-checkpoint-test");
     fs::remove_all(base);
 
     // One job of GOptimizer: the chain (EA, then Nelder-Mead, or Nelder-Mead alone), a seed or the

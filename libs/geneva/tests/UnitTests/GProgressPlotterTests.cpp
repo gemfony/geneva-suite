@@ -50,6 +50,7 @@
 #include <vector>
 
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -107,7 +108,7 @@ class RecordDirectory {
 public:
     explicit RecordDirectory(const std::string &tag)
       : dir_(
-            std::filesystem::temp_directory_path() / "geneva_monitor_tests" /
+            Gem::Common::Testing::processScratchPath("geneva_monitor_tests") /
             (tag + "_" +
              std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))
         ) {

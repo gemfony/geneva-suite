@@ -35,6 +35,7 @@
 #include "common/GConfigurableI.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 
@@ -70,7 +71,7 @@ class NoOption : public GConfigurableI {};
 /** @brief The path of a configuration file in the test directory that does not exist yet */
 std::filesystem::path fresh_config(std::string const &tag) {
     auto const out =
-        std::filesystem::temp_directory_path() / "gem_configurable_tests" / (tag + ".json");
+        Gem::Common::Testing::processScratchPath("gem_configurable_tests") / (tag + ".json");
     std::filesystem::create_directories(out.parent_path());
     std::filesystem::remove(out);
     return out;

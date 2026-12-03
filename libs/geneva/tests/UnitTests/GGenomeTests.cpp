@@ -55,6 +55,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/GWireSerializationContext.hpp" // layout send-once: wire context + registry
@@ -1785,7 +1786,7 @@ TEST_CASE(
     // A temporary config file. writeConfigFile() generates it from the Config's settings()
     // defaults; get_as<>() then reads it back and produces individuals.
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva_flat_factory_tests";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
     fs::create_directories(base);
     const fs::path cfg = base / "FactorySphere.json";
 
@@ -1834,7 +1835,7 @@ TEST_CASE(
     // The factory's getAdaptionConfig() forwards to the individual's optional buildAdaptionConfig hook
     // and returns the OA-owned config matching the produced genome (used with registerAdaptionConfig).
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva_flat_factory_tests";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
     fs::create_directories(base);
     const fs::path cfg = base / "FactorySphereAdaption.json";
 
@@ -3411,7 +3412,7 @@ TEST_CASE(
     "[flat][module][goptimizer]"
 ) {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva_claimonce_tests";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva_claimonce_tests");
     fs::create_directories(base);
 
     GOptimizer go;
@@ -3639,7 +3640,8 @@ TEST_CASE(
 
     SECTION("through the configuration file") {
         namespace fs = std::filesystem;
-        const fs::path base = fs::temp_directory_path() / "geneva_flat_settings_tests";
+        const fs::path base =
+            Gem::Common::Testing::processScratchPath("geneva_flat_settings_tests");
         fs::create_directories(base);
         const fs::path path = base / "GGenomeSettings.json";
         fs::remove(path);
@@ -3697,7 +3699,7 @@ TEST_CASE(
 
 TEST_CASE("GIndividualFactory: a genome setting that does not fit is refused", "[flat][factory]") {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva_flat_factory_tests";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
     fs::create_directories(base);
     const fs::path cfg = base / "FactorySphereBadSteepness.json";
     {

@@ -64,6 +64,7 @@
 #include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
 #include "common/concurrency/GThreadPool.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 
@@ -91,10 +92,7 @@ class ScratchDirectory {
 public:
     explicit ScratchDirectory(std::string const &tag)
       : previous_(std::filesystem::current_path())
-      , path_(
-            std::filesystem::temp_directory_path() /
-            ("gem_error_report_" + tag + "_" + std::to_string(::getpid()))
-        ) {
+      , path_(Gem::Common::Testing::processScratchPath("gem_error_report_" + tag)) {
         std::filesystem::remove_all(path_);
         std::filesystem::create_directories(path_);
         std::filesystem::current_path(path_);

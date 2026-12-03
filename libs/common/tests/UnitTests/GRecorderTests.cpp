@@ -55,6 +55,7 @@
 #include "common/record/GJsonLinesSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common::Record;
 
@@ -66,7 +67,7 @@ class ScratchDirectory {
 public:
     explicit ScratchDirectory(std::string const &tag)
       : dir_(
-            std::filesystem::temp_directory_path() / "gem_record_tests" /
+            Gem::Common::Testing::processScratchPath("gem_record_tests") /
             (tag + "_" +
              std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))
         ) {

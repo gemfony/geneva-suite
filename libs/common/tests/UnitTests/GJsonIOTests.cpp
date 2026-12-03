@@ -40,13 +40,14 @@
 
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 namespace json = boost::json;
 
 namespace {
 std::filesystem::path scratch(std::string const &tag) {
-    auto base = std::filesystem::temp_directory_path() / "gem_json_io_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_json_io_tests");
     std::filesystem::create_directories(base);
     return base / tag;
 }
@@ -174,7 +175,7 @@ TEST_CASE(
     "writeJsonFile: replaces an existing file as a whole and leaves nothing beside it",
     "[common][json-io][file]"
 ) {
-    auto const dir = std::filesystem::temp_directory_path() / "gem_json_io_tests" / "replace";
+    auto const dir = Gem::Common::Testing::processScratchPath("gem_json_io_tests") / "replace";
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     auto const path = dir / "data.json";

@@ -44,6 +44,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GLogger.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "weft/GBinaryArchive.hpp"
 
 using namespace Gem::Common;
@@ -113,7 +114,7 @@ public:
 // Creates and returns a path to a config file with the given content. The
 // content does not need to be parseable for tests of write/path behaviour.
 std::filesystem::path make_config(std::string const &tag, std::string const &content = "{}") {
-    auto base = std::filesystem::temp_directory_path() / "gem_factory_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_factory_tests");
     std::filesystem::create_directories(base);
     auto p = base / (tag + ".json"); // GParserBuilder enforces .json
     {
@@ -579,7 +580,7 @@ TEST_CASE(
     CHECK_THROWS_AS(f.get(), gem_exception);
 
     auto const out =
-        std::filesystem::temp_directory_path() / "gem_factory_tests" / "empty_product_out.json";
+        Gem::Common::Testing::processScratchPath("gem_factory_tests") / "empty_product_out.json";
     std::filesystem::remove(out);
     f.setConfigFile(out.string());
     CHECK_THROWS_AS(f.writeConfigFile("header"), gem_exception);
@@ -604,7 +605,8 @@ struct CapturingLogTarget : GBaseLogTarget {
 
 /** @brief The path of an output file in the test directory that does not exist yet */
 std::filesystem::path fresh_output(std::string const &tag) {
-    auto const out = std::filesystem::temp_directory_path() / "gem_factory_tests" / (tag + ".json");
+    auto const out =
+        Gem::Common::Testing::processScratchPath("gem_factory_tests") / (tag + ".json");
     std::filesystem::create_directories(out.parent_path());
     std::filesystem::remove(out);
     return out;

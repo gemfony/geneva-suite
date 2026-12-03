@@ -53,6 +53,7 @@
 #include "common/record/GJsonLinesSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 
@@ -80,7 +81,7 @@ public:
 
 // Build a unique scratch path for file-based tests.
 std::filesystem::path scratch(std::string const &tag) {
-    auto base = std::filesystem::temp_directory_path() / "gem_logger_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_logger_tests");
     std::filesystem::create_directories(base);
     return base / tag;
 }

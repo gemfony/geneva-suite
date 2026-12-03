@@ -47,8 +47,6 @@
 #include <tuple>
 #include <vector>
 
-#include <unistd.h> // getpid(): a scratch directory of this process
-
 #include "dietrich/GPlotDesigner.hpp"
 #include "dietrich/plotting/detail/GPlotDetail.hpp" // emitRootLegend(), tested directly
 
@@ -2733,8 +2731,7 @@ TEST_CASE("writeToFile refuses a file it cannot write", "[plotting]") {
     GPlotDesigner gpd("a figure", 1, 1);
     gpd.registerPlotter(g);
 
-    const std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / ("dietrich-write-" + std::to_string(::getpid()));
+    const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("dietrich-write");
     std::filesystem::create_directories(dir);
     // A directory that does not exist is created; one that cannot be (a file in its place) is not
     gpd.writeToFile(dir / "no-such-directory" / "figure.C");
