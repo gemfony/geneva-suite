@@ -318,10 +318,12 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * @par Step and batch model
  * A descent safeguard forces \f$ \mathbf{d}_k=-\mathbf{g}_k \f$ whenever a stale direction fails
  * \f$ \mathbf{g}_k^{\!\top}\mathbf{d}_k<0 \f$, after which the next point is
- * \f$ \mathbf{x}_{k+1}=\mathbf{x}_k+\lambda\,\mathbf{d}_k \f$. The line search uses a fixed,
- * range-scaled trial step \f$ \lambda \f$ (configurable multiplier) rather than a Wolfe line search,
- * which keeps the whole method compatible with Geneva's batch evaluation model (one submission of
- * the entire population per iteration). Only difference quotients of the objective are used; no analytic
+ * \f$ \mathbf{x}_{k+1}=\mathbf{x}_k+\lambda\,\mathbf{d}_k \f$. The step length \f$ \lambda \f$ comes
+ * from a backtracking line search under the Armijo sufficient-decrease condition (GLineSearch): its
+ * first trial step is step_size / finite_step times the difference-quotient step, and each round
+ * evaluates several shorter trial steps at once, as one batch through the algorithm's consumer, which
+ * fits Geneva's batch evaluation model. A starting point for which no trial step decreases the
+ * objective enough stays where it is. Only difference quotients of the objective are used; no analytic
  * gradient is required. Optional post-run parameter-error estimates (errorEstimationMode: DIAGONAL /
  * FULL / MINOS) can be computed from the Hessian but do not influence the optimization itself.
  */
