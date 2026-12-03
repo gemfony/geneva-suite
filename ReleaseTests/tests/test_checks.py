@@ -16,7 +16,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from releaseharness.backends.base import CommandResult  # noqa: E402
-from releaseharness.checks import algorithms, ctest  # noqa: E402
+from releaseharness import config, matrix, orchestrator  # noqa: E402
+from releaseharness.checks import algorithms, consumers, ctest  # noqa: E402
 from releaseharness.model import BuildSpec, BuildType, Compiler, GuestOS, Job, Status  # noqa: E402
 from releaseharness.runner import JobContext, git_mounts  # noqa: E402
 
@@ -94,6 +95,76 @@ class StandardTestsCount(unittest.TestCase):
 
     def test_nothing_ran(self) -> None:
         self.assertIs(self.verdict("No tests ran\n").status, Status.FAIL)
+
+
+class ReleaseMatrix(unittest.TestCase):
+    """The full matrix covers what a release must have tested."""
+
+    def test_full_matrix_covers_compilers_build_types_mpi_and_cuda(self) -> None:
+        cfg = config.load(Path(__file__).resolve().parent.parent / "config.yaml")
+        cells = {(j.spec.compiler.value, j.spec.build_type.value, j.label, j.spec.with_mpi,
+                  j.spec.with_cuda) for j in matrix.expand(cfg, full=True)}
+        for compiler in ("gcc", "clang"):
+            for build_type in ("Debug", "Release"):
+                self.assertIn((compiler, build_type, "base", False, False), cells)
+            self.assertIn((compiler, "Release", "full", True, False), cells)
+            self.assertIn((compiler, "Release", "cuda", False, True), cells)
+
+    def test_quick_matrix_has_no_mpi_and_no_cuda_cell(self) -> None:
+        cfg = config.load(Path(__file__).resolve().parent.parent / "config.yaml")
+        jobs = matrix.expand(cfg, full=False)
+        self.assertTrue(jobs)
+        self.assertFalse(any(j.spec.with_mpi or j.spec.with_cuda for j in jobs))
+
+
+class CudaCell(unittest.TestCase):
+    """A CUDA cell runs only where its container sees a GPU; otherwise it is refused, not passed."""
+
+    def run_cell(self, answers: list[tuple[int, str]]):
+        spec = BuildSpec(build_type=BuildType.RELEASE, compiler=Compiler.GCC, with_cuda=True)
+        backend = FakeBackend(answers)
+        with tempfile.TemporaryDirectory(prefix="geneva-harness-checks-") as name:
+            results = orchestrator._run_job(context(backend, Path(name), spec), _NullLog())
+        return results, backend
+
+    def test_without_a_gpu_the_cell_is_refused(self) -> None:
+        results, backend = self.run_cell([(9, "NVIDIA-SMI has failed")])
+        self.assertEqual(len(backend.commands), 1)
+        self.assertEqual([r.check for r in results], ["cuda/gpu-visible"])
+        self.assertIs(results[0].status, Status.SKIP)
+        self.assertTrue(results[0].message.startswith("refused: no GPU is visible"))
+
+    def test_with_a_gpu_the_build_follows(self) -> None:
+        results, backend = self.run_cell([(0, "GPU 0: NVIDIA GeForce RTX 4090 (UUID: GPU-1)"),
+                                          (1, "configure failed")])
+        self.assertIs(results[0].status, Status.PASS)
+        self.assertEqual(results[1].check, "build/configure")
+
+    def test_cuda_cell_configures_the_gpu_features_on(self) -> None:
+        text = BuildSpec(build_type=BuildType.RELEASE, compiler=Compiler.GCC,
+                         with_cuda=True).gcfg_text()
+        for line in ('BUILDGPUCONSUMER="on"', 'USECUDARNG="on"', 'SKIPALLCUDA="0"'):
+            self.assertIn(line, text)
+
+
+class _NullLog:
+    def warning(self, *args) -> None:
+        pass
+
+
+class NetworkedConsumers(unittest.TestCase):
+    """The websocket and MQTT checks run a server and two clients through startLocalJobs.sh."""
+
+    def test_mqtt_starts_its_broker_and_two_clients(self) -> None:
+        backend = FakeBackend([(0, "")])
+        with tempfile.TemporaryDirectory(prefix="geneva-harness-checks-") as name:
+            result = consumers.mqtt(context(backend, Path(name)))
+        script = backend.commands[0][-1]
+        self.assertIs(result.status, Status.PASS)
+        self.assertIn("mosquitto -c", script)
+        self.assertIn("startLocalJobs.sh", script)
+        self.assertRegex(script, r"GSimpleOptimizer 2 18830 mqtt ")
+        self.assertIn("--wait_for_clients=2", script)
 
 
 class WorktreeRepository(unittest.TestCase):

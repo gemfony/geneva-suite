@@ -87,17 +87,24 @@ benchmarks/MPI/CUDA OFF):
 |-------------|------------------------------|--------|-----------------|
 | Ubuntu 26.10| gcc 15.3, clang 22.1         | 4.3.4  | gcc + clang     |
 
+Boost 1.90.0, Catch2 3.7.1, OpenMPI (MPI image), mosquitto 2.1 and CUDA 13.3
+(CUDA image) come from the same archive.
+
 Ubuntu 26.10 is the recommended platform (INSTALL), and its GCC 15 and Clang 22
 are Geneva's compiler floor. Older Ubuntu releases are not in the matrix: 26.04
 ships Clang 21 and 24.04 GCC 13.
 
 `--quick` expands to OS x compiler x {Debug, Release}, i.e. **both Debug and
-Release are built for every supported compiler on every guest OS** (8 base
-cells: 2 OS x 2 compilers x 2 build types). `--full` additionally exercises
-RelWithDebInfo and Sanitize build types, a minimal (all-options-off) build, and
-a full-feature build (benchmarks + MPI, CUDA when a GPU is present), plus the
-LONG-tier functional checks (consumers, all algorithms, networked example,
-install / out-of-tree, etc.).
+Release are built for every supported compiler on every guest OS** (4 base
+cells: 1 OS x 2 compilers x 2 build types). Every cell installs Geneva, builds
+the quickstart out of the tree against the installation, and runs the threaded,
+websocket and MQTT consumers. `--full` adds per compiler: the RelWithDebInfo and
+Sanitize build types, a minimal (all-options-off) build, the `full` cell
+(Release with benchmarks and MPI: the MPI consumer under `mpirun` and the
+installed MPI module), and the `cuda` cell (Release with the GPU consumer and
+CUDA random numbers: the test suite and the CUDA example on the GPU). A `cuda`
+cell runs only where its container sees a GPU; otherwise it is refused, and the
+report says why (see "GPU / CUDA passthrough").
 
 **Every build is a clean build.** `build.sh --clean` is always invoked
 (in both `--quick` and `--full`), so each matrix cell compiles from a pristine
@@ -145,6 +152,7 @@ built, MPI off, no GPU) is reported as `skip` with the reason.
 | Check | Tier | What it checks |
 |---|---|---|
 | `metadata/version`, `metadata/changes` | host, once | the version in `GGlobalDefines.hpp.in` and an entry for it near the top of `CHANGES` |
+| `cuda/gpu-visible` | CUDA cells, first | `nvidia-smi -L` in the container lists a GPU; else the cell is refused (skip, with the reason) and nothing else of it runs |
 | `build/configure` | SHORT (LONG for RelWithDebInfo, Sanitize) | `scripts/build.sh --clean` with a `.gcfg` generated for the cell configures without a CMake error |
 | `build/core`, `build/gemfony-build-all` | as configure | the libraries, then everything (tests, examples, benchmarks where enabled) build without a compiler or linker error in the output |
 | `build/doc` | SHORT | `make doc` (Doxygen) ends with 0 |
@@ -152,13 +160,14 @@ built, MPI off, no GPU) is reported as `skip` with the reason.
 | `test/standard` | SHORT | `GenevaStandardTests` passes and runs at least one assertion |
 | `consumer/threaded` | SHORT | the simple optimizer runs to its end with the threaded consumer |
 | `consumer/websocket` | SHORT | the simple optimizer as a websocket server and two clients on localhost (`scripts/startLocalJobs.sh`): the server ends with 0 after an iteration, each client processed at least one item |
+| `consumer/mqtt` | SHORT | the same through MQTT: the check starts a mosquitto broker of its own in the container (configured as INSTALL describes), then a server and two clients |
 | `consumer/mpi` | LONG, MPI cells | the MPI example runs under `mpirun -np 3` to its end |
 | `algorithm/list` | SHORT | the simple optimizer's `--help` lists at least one algorithm (read with `CMakeModules/GemAlgorithmMnemonics.cmake`, as the ctest entries read it) |
 | `algorithm/<mnemonic>` | SHORT | every listed algorithm runs once, minimizing, for three iterations, ends with 0 and reports an iteration |
 | `algorithm/goptimizer-config-roundtrip` | SHORT | with no configuration files the program writes its defaults, and a second run reads them |
 | `algorithm/checkpoint-identity` | SHORT | an EA run writes checkpoints, and a second run started from one accepts it |
 | `example/simple-optimizer` | SHORT | the simple optimizer runs with its defaults |
-| `example/cuda` | LONG, CUDA cells | the CUDA example runs on the GPU |
+| `example/cuda` | CUDA cells | the CUDA example evaluates on the GPU (`--consumer gpu`) for two EA iterations |
 | `benchmark/smoke-start` | SHORT, cells with benchmarks | every benchmark starts and runs for up to 60 s (a timeout counts as a start) |
 | `install/make-install` | SHORT | `make install` puts the headers, the libraries and `GenevaConfig.cmake` into the prefix |
 | `install/ldd` | SHORT | every installed library resolves all its dependencies without `LD_LIBRARY_PATH` |
@@ -239,11 +248,20 @@ Example output on the reference host:
 
 ## GPU / CUDA passthrough
 
-CUDA matrix entries run only on `--full` and only when a GPU is usable: when
+The `cuda` cells (`--full` only) build from an image with the CUDA toolkit
+(`cuda-toolkit-13-3` from the Ubuntu archive, as INSTALL says) and pass the GPU
+to every command of the cell, the configure included, which checks the CUDA
+version of the driver. The cell's first check, `cuda/gpu-visible`, runs
+`nvidia-smi -L` in the container; when that lists no GPU, the cell is
+**refused**: the check is reported as skipped with the reason, and nothing else
+of the cell runs, so a CUDA cell never passes without a GPU.
+
+On the host, the GPU counts as usable when
 `nvidia-smi --query-gpu=driver_version --format=csv,noheader` succeeds and names a
 driver (the table `nvidia-smi` prints is not read; its wording changes between
 drivers). A driver/library version mismatch is treated as *usable-with-warning*
-(CUDA compute still works), not absent. The detection has unit tests with a fake
+(CUDA compute still works), not absent. Only then is the device passed to the
+container. The detection has unit tests with a fake
 `nvidia-smi` (`ReleaseTests/tests`; ctest entry `ReleaseHarnessUnitTests`, or
 `python3 -B -m unittest discover -s ReleaseTests/tests`).
 

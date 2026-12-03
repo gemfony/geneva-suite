@@ -5,6 +5,7 @@ Runs a simple optimization under each consumer via the example simple-optimizer
   stc   -> GStdThreadConsumerT (multithreaded; the local default)
   beast -> GWebsocketConsumerT: a server and two clients on localhost, started
            by scripts/startLocalJobs.sh
+  mqtt  -> GMqttConsumerT: the same, through a mosquitto broker the check starts
 There is no serial consumer any more (one consumer per process; stc is the
 local one), so there is no serial check either. The StdThread consumer's thread
 count is taken from the JSON config, not a CLI flag, so the threaded check
@@ -96,6 +97,32 @@ def websocket(ctx: JobContext) -> CheckResult:
     if not ctx.job.spec.build_examples:
         return ctx.skipped("consumer/websocket", Tier.SHORT, "examples not built")
     return _server_and_clients(ctx, "consumer/websocket", "beast", 10517)
+
+
+# A broker of the check's own, configured as INSTALL describes ("The broker of the MQTT consumer"),
+# on a port of its own inside the container. Its configuration lies in /etc/mosquitto: where an
+# AppArmor profile confines mosquitto, as on an Ubuntu host (it applies inside the container too),
+# mosquitto reads one only from there (INSTALL). The same profile refuses signals from the check's
+# shell, so the broker is not ended by it: it ends with the container (podman run --rm), when the
+# check's shell, the container's first process, ends.
+_MQTT_PORT = 18830
+_START_BROKER = (
+    f"printf 'listener {_MQTT_PORT} 127.0.0.1\\nallow_anonymous true\\nset_tcp_nodelay true\\n"
+    "max_connections -1\\npersistence false\\n' > /etc/mosquitto/geneva-check.conf\n"
+    "mosquitto -c /etc/mosquitto/geneva-check.conf > mosquitto.log 2>&1 &\n"
+    f"for i in $(seq 50); do (exec 3<>/dev/tcp/127.0.0.1/{_MQTT_PORT}) 2>/dev/null && break; "
+    "sleep 0.1; done\n"
+    f"(exec 3<>/dev/tcp/127.0.0.1/{_MQTT_PORT}) 2>/dev/null "
+    '|| { echo "the broker did not start"; cat mosquitto.log; exit 1; }\n'
+)
+
+
+def mqtt(ctx: JobContext) -> CheckResult:
+    """A server and two clients of GMqttConsumerT on localhost, through a mosquitto of the check's
+    own, run to the end."""
+    if not ctx.job.spec.build_examples:
+        return ctx.skipped("consumer/mqtt", Tier.SHORT, "examples not built")
+    return _server_and_clients(ctx, "consumer/mqtt", "mqtt", _MQTT_PORT, prepare=_START_BROKER)
 
 
 def mpi(ctx: JobContext) -> CheckResult:

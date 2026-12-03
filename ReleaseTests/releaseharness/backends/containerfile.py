@@ -33,9 +33,15 @@ def boost_minimum() -> tuple[str, int]:
     return f"{major}.{minor}", major * 100000 + minor * 100
 
 
-def _packages(with_mpi: bool) -> str:
+# The CUDA toolkit from the Ubuntu archive that INSTALL names ("GPU support on Ubuntu 26.10")
+CUDA_PACKAGE = "cuda-toolkit-13-3"
+
+
+def _packages(with_mpi: bool, with_cuda: bool) -> str:
     """The packages of the image: those INSTALL names for building Geneva on Debian/Ubuntu,
-    and what the checks run besides (make, Doxygen and Graphviz for the documentation)."""
+    and what the checks run besides (make, Doxygen and Graphviz for the documentation, the
+    mosquitto broker the MQTT tests and the MQTT check start). The CUDA variant adds the
+    toolkit and libpng, which the CUDA example needs to read its image."""
     pkgs = [
         "ca-certificates",
         "git",
@@ -51,13 +57,16 @@ def _packages(with_mpi: bool) -> str:
         "doxygen",
         "graphviz",
         "python3",
+        "mosquitto",
     ]
     if with_mpi:
         pkgs += ["openmpi-bin", "libopenmpi-dev"]
+    if with_cuda:
+        pkgs += [CUDA_PACKAGE, "libpng-dev"]
     return " ".join(pkgs)
 
 
-def containerfile(guest: GuestOS, *, with_mpi: bool = False) -> str:
+def containerfile(guest: GuestOS, *, with_mpi: bool = False, with_cuda: bool = False) -> str:
     """Render the Containerfile for one guest OS.
 
     Build jobs later mount the read-only Geneva source and a writable build dir
@@ -73,7 +82,7 @@ ENV TZ=Etc/UTC
 
 # --- Toolchains, tools and Boost from the distribution (INSTALL) ------------
 RUN apt-get update \\
- && apt-get install -y --no-install-recommends {_packages(with_mpi)} \\
+ && apt-get install -y --no-install-recommends {_packages(with_mpi, with_cuda)} \\
  && rm -rf /var/lib/apt/lists/*
 
 # --- The distribution's Boost must be new enough ------------------------------

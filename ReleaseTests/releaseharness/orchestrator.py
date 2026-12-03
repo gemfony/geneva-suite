@@ -25,6 +25,14 @@ def _run_job(ctx: JobContext, log) -> list[CheckResult]:
     """Run the full check sequence for one job, in test-plan order."""
     results: list[CheckResult] = []
 
+    # A CUDA cell needs a GPU in its container; without one it is refused, not passed.
+    if ctx.job.spec.with_cuda:
+        gpu = examples.gpu_visible(ctx)
+        results.append(gpu)
+        if gpu.status is not Status.PASS and not ctx.dry_run:
+            log.warning("  %s: %s", ctx.job.slug, gpu.message)
+            return results
+
     # Build system
     build_results = build.configure_and_build(ctx)
     results.extend(build_results)
@@ -47,6 +55,7 @@ def _run_job(ctx: JobContext, log) -> list[CheckResult]:
     # Parallelization consumers
     results.extend(consumers.threaded(ctx))
     results.append(consumers.websocket(ctx))
+    results.append(consumers.mqtt(ctx))
     results.append(consumers.mpi(ctx))
 
     # Optimization algorithms

@@ -8,7 +8,7 @@ run in ephemeral containers (``podman run --rm``) with the Geneva source tree
 bind-mounted read-only and a writable per-job build directory mounted from the
 work area.
 
-The image is keyed on (guest OS, MPI on/off) only — NOT on the compiler —
+The image is keyed on (guest OS, MPI or CUDA variant) only — NOT on the compiler —
 because the distribution's Boost serves both the GCC and the Clang builds of Geneva.
 """
 
@@ -34,9 +34,13 @@ class PodmanBackend(ContainerBackend):
         res = self._exec([self.executable, "info"], timeout=20)
         return res.ok
 
+    @staticmethod
+    def _variant(spec: BuildSpec) -> str:
+        return f"{'-mpi' if spec.with_mpi else ''}{'-cuda' if spec.with_cuda else ''}"
+
     def image_tag(self, guest: GuestOS, spec: BuildSpec) -> str:
-        # One image per OS (and MPI variant); shared across compilers.
-        return f"geneva-rt/{guest.slug}{'-mpi' if spec.with_mpi else ''}"
+        # One image per OS (and MPI or CUDA variant); shared across compilers.
+        return f"geneva-rt/{guest.slug}{self._variant(spec)}"
 
     def build_image(
         self,
@@ -46,8 +50,8 @@ class PodmanBackend(ContainerBackend):
         images_dir: Path,
     ) -> CommandResult:
         tag = self.image_tag(guest, spec)
-        body = containerfile(guest, with_mpi=spec.with_mpi)
-        df_path = images_dir / f"Containerfile.{guest.slug}{'-mpi' if spec.with_mpi else ''}"
+        body = containerfile(guest, with_mpi=spec.with_mpi, with_cuda=spec.with_cuda)
+        df_path = images_dir / f"Containerfile.{guest.slug}{self._variant(spec)}"
         if not self.dry_run:
             df_path.write_text(body, encoding="utf-8")
         argv = [self.executable, "build", "-t", tag, "-f", str(df_path), str(images_dir)]

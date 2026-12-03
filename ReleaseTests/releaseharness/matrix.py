@@ -16,23 +16,7 @@ from .runner import GUEST_BUILD
 _GUEST_INSTALL_PREFIX = f"{GUEST_BUILD}/install-prefix"
 
 
-# The release-test images ship NO CUDA toolkit (see backends/containerfile.py),
-# so a containerized build can never compile CUDA regardless of the host GPU --
-# enabling GEM_USE_CUDA_RNG there makes hap's ENABLE_LANGUAGE(CUDA) hard-fail
-# ("Failed to find nvcc"). CUDA must therefore be gated on the IMAGE providing a
-# toolkit, not on host gpu_available. Until a CUDA image variant exists this is
-# always False. Flip to True (and add CUDA to the Containerfile + GPU passthrough
-# in the backend) to actually exercise the CUDA build.
-_IMAGES_HAVE_CUDA = False
-
-
-def _spec(cfg: Config, compiler: Compiler, build_type: BuildType,
-          fs: FeatureSet, gpu_available: bool) -> BuildSpec:
-    # CUDA needs: the feature set wants it, a usable host GPU, AND a CUDA toolkit
-    # inside the build image. The image has none, so this is currently always
-    # off -- which keeps the otherwise-CUDA-less "full" set (MPI+benchmarks)
-    # buildable instead of failing cmake configuration.
-    want_cuda = fs.cuda and gpu_available and _IMAGES_HAVE_CUDA
+def _spec(cfg: Config, compiler: Compiler, build_type: BuildType, fs: FeatureSet) -> BuildSpec:
     return BuildSpec(
         build_type=build_type,
         compiler=compiler,
@@ -40,13 +24,12 @@ def _spec(cfg: Config, compiler: Compiler, build_type: BuildType,
         build_examples=fs.examples,
         build_benchmarks=fs.benchmarks,
         with_mpi=fs.mpi,
-        with_cuda_rng=want_cuda,
-        skip_all_cuda=not want_cuda,
+        with_cuda=fs.cuda,
         install_dir=_GUEST_INSTALL_PREFIX,
     )
 
 
-def expand(cfg: Config, *, full: bool, gpu_available: bool,
+def expand(cfg: Config, *, full: bool,
            only_build_types: set[BuildType] | None = None,
            medium: bool = False) -> list[Job]:
     """Build the full job list for the requested tier.
@@ -56,8 +39,8 @@ def expand(cfg: Config, *, full: bool, gpu_available: bool,
     types, base feature set) but additionally builds the benchmarks so they can
     be smoke-started once (see checks/benchmarks.py); it does NOT add the long
     build types or the minimal/full feature cells. ``--full`` adds the long
-    build types, the ``minimal`` build and the ``full`` (MPI/CUDA/benchmarks)
-    feature set.
+    build types, the ``minimal`` build, the ``full`` (MPI/benchmarks) feature
+    set and the ``cuda`` feature set.
 
     ``only_build_types`` (from ``--build-type``) restricts the matrix to the
     given build types *before* expansion, so e.g. running only ``Release`` (or
@@ -84,7 +67,7 @@ def expand(cfg: Config, *, full: bool, gpu_available: bool,
         for compiler in cfg.compilers:
             for bt in build_types:
                 jobs.append(Job(guest=guest,
-                                 spec=_spec(cfg, compiler, bt, base_fs, gpu_available),
+                                 spec=_spec(cfg, compiler, bt, base_fs),
                                  label="base"))
 
             if full:
@@ -93,15 +76,17 @@ def expand(cfg: Config, *, full: bool, gpu_available: bool,
                 if mini is not None and allowed(BuildType.DEBUG):
                     jobs.append(Job(
                         guest=guest,
-                        spec=_spec(cfg, compiler, BuildType.DEBUG, mini, gpu_available),
+                        spec=_spec(cfg, compiler, BuildType.DEBUG, mini),
                         label="minimal"))
-                # Full-feature build (MPI + benchmarks, CUDA if GPU) — Release.
-                full_fs = cfg.feature_sets.get("full")
-                if full_fs is not None and allowed(BuildType.RELEASE):
-                    jobs.append(Job(
-                        guest=guest,
-                        spec=_spec(cfg, compiler, BuildType.RELEASE, full_fs, gpu_available),
-                        label="full"))
+                # Full-feature build (MPI + benchmarks) and the CUDA build — Release. The CUDA
+                # cell is refused when it runs if no GPU is visible to its container.
+                for label in ("full", "cuda"):
+                    fs = cfg.feature_sets.get(label)
+                    if fs is not None and allowed(BuildType.RELEASE):
+                        jobs.append(Job(
+                            guest=guest,
+                            spec=_spec(cfg, compiler, BuildType.RELEASE, fs),
+                            label=label))
 
     return jobs
 

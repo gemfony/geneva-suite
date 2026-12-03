@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 
-from ..model import CheckResult, Tier
+from ..model import CheckResult, Status, Tier
 from ..runner import GUEST_BUILD, JobContext
 
 # Examples read/write ./config/GOptimizer.json relative to the CWD, so run each from
@@ -41,15 +41,37 @@ def simple_optimizer(ctx: JobContext) -> CheckResult:
     return ctx.record("example/simple-optimizer", tier, res, started=started)
 
 
+def gpu_visible(ctx: JobContext) -> CheckResult:
+    """``nvidia-smi -L`` in the cell's container lists a GPU.
+
+    Runs first in a CUDA cell. When no GPU is visible (none on the host, no CDI device spec, a
+    driver that does not answer) the cell is refused: this check is reported as skipped with the
+    reason, and nothing else of the cell runs, so a CUDA cell never passes without a GPU.
+    """
+    started = time.monotonic()
+    res = ctx.exec_in_guest(["bash", "-lc", "nvidia-smi -L"], workdir=GUEST_BUILD, timeout=60)
+    result = ctx.record("cuda/gpu-visible", Tier.SHORT, res, started=started)
+    if ctx.dry_run:
+        return result
+    if result.status is Status.PASS and "GPU" in res.stdout:
+        result.message = res.stdout.strip().splitlines()[0]
+        return result
+    answer = (res.stderr or res.stdout).strip().splitlines()
+    result.status = Status.SKIP
+    result.message = ("refused: no GPU is visible to the container"
+                      f" ({answer[-1] if answer else f'nvidia-smi exit {res.returncode}'});"
+                      " the CUDA cell needs one (README, GPU / CUDA passthrough)")
+    return result
+
+
 def cuda(ctx: JobContext) -> CheckResult:
-    """The CUDA example cuda-worker — runs only when a GPU is available and CUDA was built."""
-    tier = Tier.LONG
-    if not ctx.job.spec.with_cuda_rng:
-        return ctx.skipped("example/cuda", tier, "CUDA not enabled / no GPU on host")
-    if not ctx.should_run(tier):
-        return ctx.skipped("example/cuda", tier, "LONG tier skipped in --quick")
+    """The CUDA example cuda-worker evaluates on the GPU (--consumer gpu) for two EA iterations."""
+    tier = Tier.SHORT
+    if not ctx.job.spec.with_cuda:
+        return ctx.skipped("example/cuda", tier, "CUDA not built in this cell")
     started = time.monotonic()
     res = ctx.exec_in_guest(
-        ["bash", "-lc", f"cd {GUEST_BUILD}/{_GCUDA_DIR} && {_GCUDA}"],
-        workdir=GUEST_BUILD, use_gpu=True, timeout=1800)
+        ["bash", "-lc", f"cd {GUEST_BUILD}/{_GCUDA_DIR} && {_GCUDA} --module ./libGImageIndividual.so "
+                        '--consumer gpu -a "ea($PWD/test-settings/ea-2-iterations.json)"'],
+        workdir=GUEST_BUILD, timeout=1800)
     return ctx.record("example/cuda", tier, res, started=started)

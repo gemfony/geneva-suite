@@ -50,7 +50,7 @@ class JobContext:
 
 
     def exec_in_guest(self, argv: list[str], *, workdir: str = GUEST_BUILD,
-                      use_gpu: bool = False, timeout: int | None = None) -> CommandResult:
+                      timeout: int | None = None) -> CommandResult:
         # Sanitizer-instrumented binaries refuse to start under high ASLR entropy
         # ("Please rerun with lower ASLR entropy"). Disable ASLR per-process via
         # `setarch -R` for the whole Sanitize cell (harmless for build commands).
@@ -61,7 +61,9 @@ class JobContext:
         return self.backend.run(
             self.job.guest, self.job.spec, argv,
             mounts=self.mounts(), workdir=workdir,
-            use_gpu=use_gpu, timeout=timeout,
+            # Every command of a CUDA cell gets the GPU: the configure checks the driver's CUDA
+            # version, the tests and the example run on the device.
+            use_gpu=self.job.spec.with_cuda, timeout=timeout,
         )
 
     def should_run(self, tier: Tier) -> bool:

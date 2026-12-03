@@ -46,8 +46,11 @@ long_build_types:
 
 # Feature combinations to add on top of the base matrix.
 #   "minimal" => all optional components OFF (tests/examples/benchmarks/MPI/CUDA).
-#   "full"    => tests+examples+benchmarks ON, MPI ON, CUDA gated on a GPU.
+#   "full"    => tests+examples+benchmarks ON, MPI ON.
+#   "cuda"    => tests+examples ON, CUDA ON (GPU consumer and CUDA random numbers); the cell is
+#                refused, with the reason in the report, when no GPU is visible to its container.
 feature_sets:
   base:        { tests: true,  examples: true,  benchmarks: false, mpi: false, cuda: false }
   minimal:     { tests: false, examples: false, benchmarks: false, mpi: false, cuda: false }
-  full:        { tests: true,  examples: true,  benchmarks: true,  mpi: true,  cuda: true  }
+  full:        { tests: true,  examples: true,  benchmarks: true,  mpi: true,  cuda: false }
+  cuda:        { tests: true,  examples: true,  benchmarks: false, mpi: false, cuda: true  }

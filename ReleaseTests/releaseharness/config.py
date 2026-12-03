@@ -40,7 +40,9 @@ _DEFAULTS: dict[str, Any] = {
         "minimal": {"tests": False, "examples": False, "benchmarks": False,
                     "mpi": False, "cuda": False},
         "full": {"tests": True, "examples": True, "benchmarks": True,
-                 "mpi": True, "cuda": True},
+                 "mpi": True, "cuda": False},
+        "cuda": {"tests": True, "examples": True, "benchmarks": False,
+                 "mpi": False, "cuda": True},
     },
 }
 
