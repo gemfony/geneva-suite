@@ -32,8 +32,9 @@
  * its mnemonic through GOptimizer, with the settings a user gets by default and no adaption
  * configuration in the program (an adapting algorithm derives the default), it minimizes and
  * maximizes a small bowl and returns a well-formed result. A newly registered algorithm enters the
- * test by being registered. Runs are short (Invariant 22); where a result is checked against the
- * known optimum, the best of a few runs counts (Invariant 18).
+ * test by being registered. Runs are short: they show that the machinery runs, not that it
+ * converges; where a result is checked against the known optimum, the best of a few runs counts,
+ * because every search is stochastic.
  */
 
 #include <catch2/catch_test_macros.hpp>

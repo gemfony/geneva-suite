@@ -224,8 +224,8 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
             .get<OA::GOptimizationAlgorithmBase>();
     }
     if(entry.mnemonic == "gd" || entry.mnemonic == "cgd") {
-        // "gd" was retired as a separate algorithm; it is the steepest-descent mode of the conjugate
-        // gradient descent. Produce a CGD and, for the legacy "gd" tag, force steepest descent.
+        // The tag "gd" selects the steepest-descent mode of the conjugate gradient descent: produce
+        // a CGD and, for "gd", force steepest descent.
         auto p = OA::GOptimizationAlgorithmFactoryT<OA::GConjugateGradientDescent>(entry.configFile)
                      .get<OA::GOptimizationAlgorithmBase>();
         if(entry.mnemonic == "gd") {

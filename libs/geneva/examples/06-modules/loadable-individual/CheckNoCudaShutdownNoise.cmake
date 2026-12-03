@@ -1,9 +1,9 @@
-# Regression guard for the GCudaRNG teardown race (libs/hap/src/GCUDARng.cu).
+# Checks that the GCudaRNG teardown (libs/hap/src/GCUDARng.cu) prints no cuRAND error at exit.
 #
 # At process exit the CUDA runtime unloads (atexit) while the GRandomFactory's producer threads may still be
-# refilling on the GPU. cuRAND reports that as a generic CURAND_STATUS_LAUNCH_FAILURE which -- before the fix
-# -- was printed to stderr as "GCudaRNG: cuRAND call failed (...)", because the cuRAND error path could not
-# recognise shutdown on its own. The race is non-deterministic (about 40% of runs on the reference machine),
+# refilling on the GPU. cuRAND reports that as a generic CURAND_STATUS_LAUNCH_FAILURE, which the
+# cuRAND error path must recognise as shutdown rather than print to stderr as "GCudaRNG: cuRAND call
+# failed (...)". The race is non-deterministic (about 40% of runs on the reference machine),
 # so this guard runs the reproducer many times and fails if the noise appears in ANY run. It is registered
 # only when the CUDA RNG backend is built (GEM_USE_CUDA_RNG_ENABLED) -- the defect cannot occur otherwise --
 # and chooses GPU random numbers (--gpu_random_numbers), which are off by default.

@@ -189,11 +189,11 @@ TEST_CASE(
     "GHesseError(MINOS): an unbracketable direction is reported invalid and not fabricated",
     "[geneva][hesse][minos]"
 ) {
-    // Regression test for the silent-wrong-result bug: f(x) = c x^2 / (1 + x^2) has POSITIVE curvature at
+    // f(x) = c x^2 / (1 + x^2) has POSITIVE curvature at
     // the minimum (so a symmetric HESSE error exists and the parameter is attempted) but is bounded above
     // by c. With c < UP (=1) the profiled objective can NEVER rise by UP, so neither MINOS side can bracket
-    // the crossing. Previously minosBound() returned a best-effort distance and the caller marked the
-    // result minos_valid == true (a fabricated confidence interval). It must now be reported INVALID.
+    // the crossing. Such a result is reported INVALID: a best-effort distance marked minos_valid ==
+    // true would be a fabricated confidence interval.
     const double c = 0.3;
     auto f = [c](std::vector<double> const &x) { return c * x[0] * x[0] / (1. + x[0] * x[0]); };
 

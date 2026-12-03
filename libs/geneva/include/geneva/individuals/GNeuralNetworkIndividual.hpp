@@ -111,7 +111,7 @@ struct trainingSet {
 
     // Rule of zero: with std::vector data members the compiler-generated
     // copy/move/assignment operations are deep, self-assignment-safe and
-    // exception-safe (the former hand-written array management was neither).
+    // exception-safe.
     trainingSet(const trainingSet &) = default;
     trainingSet(trainingSet &&) = default;
     trainingSet &operator=(const trainingSet &) = default;
@@ -408,8 +408,7 @@ constexpr transferFunction GNN_DEF_TRANSFER = transferFunction::SIGMOID;
 /**
  * The semantic architecture (DM §4) of a feed-forward neural network: a layout-agnostic decoder that
  * maps the individual's flat floating-point genome (the concatenated layer weight vectors) to the
- * network's per-layer weight offsets. It is the first real GGenomeArchitecture user. The weight layout
- * (matching the historical tree genome's GDoubleObjectCollection-per-layer ordering) is:
+ * network's per-layer weight offsets. The weight layout is:
  *  - input layer (layer 0): 2 * nodes[0] weights (per input node: one multiplier + one bias);
  *  - layer L > 0: nodes[L] * (nodes[L-1] + 1) weights (per node: one weight per previous node + bias).
  * The architecture computes only the structure (offsets / sizes); the forward pass + transfer function
@@ -595,11 +594,10 @@ class GNeuralNetworkIndividual : public Genome::GGenomeT<GNeuralNetworkIndividua
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /** @brief The single declaration of this class'es serialised local data members. n_d_ (the training
-     *  data) is intentionally NOT listed: every constructor -- including the one Boost invokes before it
-     *  deserialises -- sets it from the global nnTrainingDataStore() singleton, so it never needs to travel
-     *  in the archive. (The former split save()/load() reassigned n_d_ in load() redundantly, which is why
-     *  it needed to be asymmetric; a single generated serialize() suffices.) nn_arch_ is a transient cache
-     *  rebuilt from n_d_ on demand. */
+     * data) is intentionally NOT listed: every constructor -- including the one used before an
+     * archive is loaded into the object -- sets it from the global nnTrainingDataStore() singleton,
+     * so it never needs to travel in the archive; a single generated serialize() suffices. nn_arch_
+     * is a transient cache rebuilt from n_d_ on demand. */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(Gem::Common::make_member("t_f_", self.t_f_));
@@ -729,7 +727,6 @@ public:
             [&](Gem::Hap::GRandom &gr_l, trainingSet &t_s) {
                 const std::size_t n_dim = t_s.Input.size();
 
-                // Declared at first assignment (the former leading `= 1.` initializer was a dead store).
                 double const local_radius = uniform_real_distribution(
                     gr_l,
                     std::uniform_real_distribution<double>::param_type(0., 3 * radius)

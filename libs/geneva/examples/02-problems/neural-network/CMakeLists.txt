@@ -40,7 +40,7 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES}
-		# GNeuralNetworkIndividual is no longer in the geneva library; this example compiles it in via its
+		# GNeuralNetworkIndividual is not in the geneva library; this example compiles it in via its
 		# object library (the alternative to loading it as a module).
 		GNeuralNetworkIndividual-obj)
 
@@ -56,8 +56,7 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # GEM_MATERIALIZE_CONFIGS applies to configuration -- instead of being shipped as data files. This
 # example writes them itself (--training_data_type selects the distribution and the run also emits the
 # matching ROOT visualization macro "<name>.dat.C"), so a checked-in copy is a hand-synced duplicate of
-# what the code already produces: the shipped set was written by Boost.Serialization and became
-# unreadable the moment serialization moved to GArchive, with the example aborting on start.
+# what the code already produces, in a format that changes with the archive.
 # Generation costs a fraction of a second and cannot go stale.
 SET ( _nn_data_dir ${CMAKE_CURRENT_BINARY_DIR}/DataSets )
 SET ( _nn_data_sets 2000 )

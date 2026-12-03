@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
          .produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
              //---------------------------------------------------------------------------
              // Read the delay-individual configuration (the individual owns its own config
-             // parsing and construction; there is no bespoke factory anymore).
+             // parsing and construction).
              auto delay_config = Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
                  "./config/GDelayIndividual.json"
              );

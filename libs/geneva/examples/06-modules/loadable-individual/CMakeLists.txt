@@ -33,7 +33,7 @@
 # The loadable individual module -> libGLoadableParaboloid.so. It carries the problem code + its
 # archive-tag registration + the module entry points. GENEVA_ADD_INDIVIDUAL_MODULE builds it as a shared MODULE
 # that links none of the Geneva libraries (it resolves their symbols from the HOST PROCESS at load time via
-# RTLD_GLOBAL, needing only their headers) -- the reusable recipe every modularised individual now shares.
+# RTLD_GLOBAL, needing only their headers) -- the recipe of every individual module.
 GENEVA_ADD_INDIVIDUAL_MODULE(GLoadableParaboloid GLoadableParaboloidModule.cpp)
 
 # Module-ABI smoke test: geneva-optimize dlopen()s the just-built individual module through the real
@@ -54,13 +54,14 @@ GEM_ADD_BEST_OF_TEST(NAME GLoadableIndividual ATTEMPTS 3 BEST_BELOW 1e-2
 SET_TESTS_PROPERTIES(GLoadableIndividual PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GLoadableIndividual S)
 
-# Regression guard (Inv 15) for the GCudaRNG teardown race fixed in hap/src/GCUDARng.cu. At process exit the
-# CUDA runtime unloads while the GRandomFactory's producer threads may still be refilling on the GPU; cuRAND
-# reports that as CURAND_STATUS_LAUNCH_FAILURE, which used to leak "cuRAND call failed" to stderr because the
-# cuRAND error path could not recognise shutdown on its own. This module optimizer keeps those producer
-# threads saturated on the GPU (--gpu_random_numbers) until it exits -- the reproducer that reliably
-# provokes the race -- so we run it many times and fail if the noise reappears in ANY run. Registered only when the CUDA RNG backend is built -- the
-# defect cannot occur otherwise -- which is a real, configure-time-detected condition.
+# No cuRAND error text on stderr at exit (the GCudaRNG teardown in hap/src/GCUDARng.cu). At process
+# exit the CUDA runtime unloads while the GRandomFactory's producer threads may still be refilling
+# on the GPU; cuRAND reports that as CURAND_STATUS_LAUNCH_FAILURE, and the cuRAND error path must
+# recognise that as shutdown instead of printing "cuRAND call failed" to stderr. This module
+# optimizer keeps those producer threads saturated on the GPU (--gpu_random_numbers) until it exits
+# -- the reproducer that reliably provokes the race -- so we run it many times and fail if the noise
+# reappears in ANY run. Registered only when the CUDA RNG backend is built -- the defect cannot
+# occur otherwise -- which is a real, configure-time-detected condition.
 IF(GEM_USE_CUDA_RNG_ENABLED)
 	ADD_TEST(
 		NAME GCudaRngShutdownNoise

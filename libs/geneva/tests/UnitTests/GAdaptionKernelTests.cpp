@@ -298,8 +298,8 @@ TEST_CASE(
     "adaptBiGaussGroup: a step too small to change a value nudges it in its own direction",
     "[kernel]"
 ) {
-    // Regression: when a bi-gaussian step was lost in the value's precision, the value was always
-    // moved one ULP upwards; the Gauss kernel moves it in the direction of the step. Both do now.
+    // When a step is lost in the value's precision, both the bi-gaussian and the Gauss kernel move
+    // the value one ULP in the direction of the step (not always upwards).
     BiGaussConfig<double> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.adaption_threshold = 0; // the widths stay fixed: no self-adaption
@@ -435,10 +435,9 @@ TEST_CASE(
     "adaptGaussIntGroup: a range as wide as int32 gives a symmetric step and an int32 value",
     "[kernel]"
 ) {
-    // Regression: the step range * N(0, sigma) was converted to int32 and added in int32. For a range
-    // near INT32_MAX about a third of the steps did not fit: the conversion was undefined (a fixed jump
-    // to INT32_MIN or a wrap, by compiler) and the addition overflowed. The step is now computed in 64
-    // bits, and the sum saturates at the limits of int32.
+    // The step range * N(0, sigma) is computed in 64 bits and the sum saturates at the limits of
+    // int32. Converted to int32 and added in int32, about a third of the steps for a range near
+    // INT32_MAX would not fit (an undefined conversion) and the addition would overflow.
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.adaption_threshold = 0; // sigma stays fixed: no self-adaption

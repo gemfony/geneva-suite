@@ -51,7 +51,7 @@ compute-capability list needs editing.
 ## Building
 
 The benchmark is built as part of the `benchmarks-geneva` target (and the default build) whenever
-benchmarks are enabled — it no longer depends on CUDA being found at configure time.
+benchmarks are enabled — it does not depend on CUDA being found at configure time.
 
 ```bash
 # From an existing out-of-source Geneva build directory:
@@ -225,7 +225,7 @@ GCUDAOptBenchmarkMain.cpp   (C++23, compiled by GCC)
            and registers it as the process consumer (GConsumerRegistry)
            (the SAME unified GPU consumer example cuda-worker uses), runs
            GAlgorithmBenchmarkRunner, writes output via GBenchmarkResultWriter.
-           There is no build-time CUDA compilation unit any more.
+           No CUDA code is compiled at build time.
 
 GBenchmarkGPUMarshaller.hpp
   GBenchmarkGPUMarshaller — a Gem::Courtier::GPU::GGPUEvaluableI marshaller: flattens a batch of

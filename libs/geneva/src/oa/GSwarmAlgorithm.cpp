@@ -386,8 +386,7 @@ std::tuple<double, double> GSwarmAlgorithm::cycleLogic_() {
 /******************************************************************************/
 /**
  * Repairs the neighborhood topology after a job submission (e.g. splicing fresh slots into short
- * neighborhoods after partial returns). It was introduced to avoid adding a separate cycleLogic to
- * GSwarmAlgorithm.
+ * neighborhoods after partial returns).
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent per-iteration repair pass over the neighborhood topology (surplus-trim / after-first-iteration backfill / first-iteration random backfill are mutually exclusive per-neighborhood branches sharing the sequentially-recomputed first_ni_pos), bookended by invariant checks
 void GSwarmAlgorithm::adjustNeighborhoods() {

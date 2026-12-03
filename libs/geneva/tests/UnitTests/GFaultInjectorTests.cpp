@@ -314,7 +314,7 @@ TEST_CASE("fault injector: an explicit NONE fault is a pass-through", "[faultinj
 /******************************************************************************/
 // get() handed out a raw pointer while the registry kept the only owner: a clear() or set() on
 // another thread freed the injector that an evaluation was still calling (a use-after-free that
-// AddressSanitizer reports). get() now hands out a shared owner that the caller holds for the call.
+// AddressSanitizer reports). get() hands out a shared owner that the caller holds for the call.
 TEST_CASE("fault injector: what get() returned stays usable after a clear", "[faultinj]") {
     GFaultInjectorRegistry::set(
         std::make_unique<ConstantInjector>(GFaultInjector::Fault::FLAG_ERROR)
@@ -372,9 +372,9 @@ TEST_CASE("sep-CMA-ES keeps its lambda offspring when evaluations fail", "[fault
 }
 
 TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][oa]") {
-    // Regression: with every member of a neighborhood gone after an evaluation, the search for
-    // the neighborhood's best read the element at its (empty) start: for the last neighborhood the
-    // one behind the population.
+    // With every member of a neighborhood gone after an evaluation, the search for the
+    // neighborhood's best does not read the element at its (empty) start -- for the last
+    // neighborhood the one behind the population.
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
     SECTION("in a later iteration the neighborhood is refilled and the run goes on") {

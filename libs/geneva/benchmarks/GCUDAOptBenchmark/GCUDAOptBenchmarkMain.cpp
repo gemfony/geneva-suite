@@ -5,7 +5,7 @@
  *
  * The whole population of each generation is scored in one bulk, runtime-compiled kernel launch
  * through the unified courtier GPU consumer (Gem::Courtier::GPU::GGPUConsumerT) -- the SAME consumer
- * example cuda-worker uses. There is no build-time CUDA compilation unit any more: the kernel
+ * example cuda-worker uses. No CUDA code is compiled at build time: the kernel
  * (kernels/benchmark_eval.cu via NVRTC) is loaded at run time from config/GGPUConsumer.json. The GPU
  * consumer is device-only (backend cuda); a CPU run uses the individual's own evaluate() via a CPU
  * consumer such as --consumer stc.

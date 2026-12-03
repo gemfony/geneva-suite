@@ -38,7 +38,7 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 )
 
 SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is no longer in the geneva library; compiled in via its object library (before the
+		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
 		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
 		GFunctionIndividual-obj
 		${GENEVA_LIBRARIES}
@@ -48,8 +48,7 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-# Materialize the configuration files from code defaults at build time (in
-# place of the former shipped-config ADD_SUBDIRECTORY(config)).
+# Materialize the configuration files from code defaults at build time.
 GEM_MATERIALIZE_CONFIGS(${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config)
 
 # Runs a short fixed number of restarted optimizations on the materialized default configuration and

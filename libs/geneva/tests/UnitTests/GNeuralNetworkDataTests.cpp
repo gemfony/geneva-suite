@@ -24,11 +24,9 @@
 
 /**
  * @file
- * @brief Regression tests for the neural-network training-data containers (trainingSet /
- * networkData) after their conversion from hand-managed raw owning arrays to std::vector
- * (Inv 21). Guards exactly the failure modes of the retired implementation: unsafe
- * self-assignment, a copy path that silently dropped state (init_range_), shallow-vs-deep
- * copy semantics, and the on-disk archive round-trip whose layout the conversion must
+ * @brief Tests of the neural-network training-data containers (trainingSet / networkData), held
+ * in std::vector: safe self-assignment, a copy that keeps all state (init_range_), deep copies,
+ * and the on-disk archive round-trip.
  * preserve.
  */
 
@@ -86,7 +84,7 @@ TEST_CASE("trainingSet: copy is deep and self-assignment is safe", "[individuals
     CHECK(copy.nInputNodes == 2);
     CHECK(copy.Output[0] == 3.);
 
-    // The retired hand-written operator= was not self-assignment-safe
+    // Self-assignment is safe
     trainingSet const &self = t_s;
     t_s = self;
     CHECK(t_s.Input[0] == 1.);
@@ -101,7 +99,7 @@ TEST_CASE("networkData: copy and assignment are deep and complete", "[individual
     networkData const copy(n_d);
     CHECK(copy.getNInputNodes() == 2);
     CHECK(copy.getNOutputNodes() == 1);
-    REQUIRE(copy.initRangeSet()); // the retired copy path silently dropped init_range_
+    REQUIRE(copy.initRangeSet()); // a copy keeps init_range_
     CHECK(copy.getInitRange() == n_d.getInitRange());
     auto orig_set = n_d.getTrainingSet(0);
     auto copied_set = copy.getTrainingSet(0);
@@ -146,7 +144,7 @@ TEST_CASE("networkData: disk round-trip preserves all data", "[individuals][nn]"
 }
 
 // The GArchive codecs (binary + JSON) round-trip the same training data as the disk path. This covers
-// the archive-generic serialize that a Boost-free saveToDisk will use: the value vectors via
+// the archive-generic serialize: the value vectors via
 // archive_named, the GValueContainerT<size_t> geometry base slice, and the std::vector<shared_ptr<
 // trainingSet>> whose concrete (non-polymorphic) elements reconstruct element-wise through the
 // concrete-pointer path -- the std::vectors serialized directly, with no make_array, explicit count or
@@ -194,9 +192,9 @@ TEST_CASE(
     }
 }
 
-// compare() checked the geometry and the number of training-set slots only: two networkData with
-// different initialization ranges compared equal, although the range is serialized. compare() and
-// serialize() now take their members from one list, localMembers_().
+// compare() covers what is serialized, not only the geometry and the number of training-set slots:
+// two networkData with different initialization ranges differ. compare() and serialize() take
+// their members from one list, localMembers_().
 TEST_CASE("networkData: compare covers what is serialized", "[individuals][nn]") {
     using Gem::Common::expectation;
     const networkData n_d = makeSampleData();
@@ -223,9 +221,9 @@ TEST_CASE("networkData: compare covers what is serialized", "[individuals][nn]")
     );
 }
 
-// compare() checked the training sets by their number only: two networkData with the same number
-// of different training sets compared equal. The training sets are now in the compared members,
-// and a pointer to a trainingSet is compared through trainingSet::compare().
+// compare() checks the contents of the training sets, not only their number: the training sets are
+// in the compared members, and a pointer to a trainingSet is compared through
+// trainingSet::compare().
 TEST_CASE("networkData: compare checks the contents of the training sets", "[individuals][nn]") {
     using Gem::Common::expectation;
     const networkData n_d = makeSampleData();
@@ -326,9 +324,9 @@ TEST_CASE("Hyper-sphere data report the range of their inputs", "[individuals][n
     }
 }
 
-// toROOT() wrote its ROOT macro by hand, within an axis range its caller passed: for the hyper-sphere
-// data +-1 while the data reach +-1.5, so part of them lay outside the frame. The figure is now drawn
-// through dietrich: its data description holds every training set, one series per side of 0.5 of
+// The figure of the training data is drawn through dietrich, so its frame holds every point (the
+// hyper-sphere data reach +-1.5, beyond a fixed axis range of +-1): its data description holds
+// every training set, one series per side of 0.5 of
 // the desired output, and the frame of a 2-d graph is set by the data.
 TEST_CASE("The figure of the training data holds every training set", "[individuals][nn]") {
     const auto series =

@@ -32,10 +32,9 @@
  * Tests of the normalized genome: a bounded parameter is held internally in
  * normalized coordinates, [-0.5, 0.5), and mapped to its external range [lower, upper)
  * on access; an unbounded one takes its scale from its initialisation perimeter. The
- * harness was written before the genome moved to this model, pinning the behaviour the
- * move had to preserve, and grew with it. The cases cover:
+ * cases cover:
  *
- *   - the reflecting fold contract (the maths of the former GConstrainedFPT::transfer);
+ *   - the reflecting fold contract;
  *   - faithful value round-trip across magnitudes, incl. offset/narrow boxes
  *     (the cancellation case the normalized model fixes);
  *   - bounded and unbounded parameters coexisting on one genome;
@@ -337,7 +336,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// --- coordinate-model helpers (Phase 1, not yet wired into the live path) --------------------------
+// --- coordinate-model helpers --------------------------------------------------------------------
 
 namespace {
 struct Box {
@@ -379,11 +378,11 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     // For in- and out-of-range probes, folding in the centered internal interval and mapping back
-    // must equal the existing user-coordinate fold -- this is what makes the Phase 2 switch safe.
-    // Probes span the REALISTIC regime: with fold-on-write the internal value is folded every step, so
-    // the fold never sees more than ~1 step out of range. (Folding a value many box-widths out is
-    // precision-meaningless -- the residual is a catastrophic cancellation in either framing -- so for
-    // far-out inputs only range-membership is meaningful; that is covered by the fold-contract test.)
+    // must equal the user-coordinate fold. Probes span the REALISTIC regime: with fold-on-write the
+    // internal value is folded every step, so the fold never sees more than ~1 step out of range.
+    // (Folding a value many box-widths out is precision-meaningless -- the residual is a
+    // catastrophic cancellation in either framing -- so for far-out inputs only range-membership is
+    // meaningful; that is covered by the fold-contract test.)
     const std::vector<double> fracs = {-2.7, -1.5, -1.0, -0.5, 0.0, 0.25, 0.499, 0.9, 1.5, 2.7};
     for(const auto &bx : kBoxes) {
         const double scale = bx.hi - bx.lo;
@@ -409,7 +408,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// --- Phase 2: the split read/write contract (now wired into the live path) -------------------------
+// --- the split read/write contract ---------------------------------------------------------------
 
 TEST_CASE(
     "normalized-genome: an out-of-range EXTERNAL write throws (incl. exactly the open upper)",
@@ -546,8 +545,8 @@ TEST_CASE(
     "normalized-genome: int32 ranges as wide as int32 fold and scale in 64 bits",
     "[normalized-genome]"
 ) {
-    // Regression: hi - lo + 1 in the fold and upper - lower in ngScale were computed in int32 and
-    // overflowed for ranges wider than INT32_MAX. They are computed in 64 bits; the values stay int32.
+    // hi - lo + 1 in the fold and upper - lower in ngScale are computed in 64 bits, so they do not
+    // overflow for ranges wider than INT32_MAX; the values stay int32.
     constexpr std::int32_t MIN32 = std::numeric_limits<std::int32_t>::min();
     constexpr std::int32_t MAX32 = std::numeric_limits<std::int32_t>::max();
     for(auto const &[lo, hi] :
@@ -597,7 +596,7 @@ TEST_CASE(
     REQUIRE(ch.size() == 4);
 
     // The single `scale` concept is computed on demand from the bounds -- there is no stored `range`
-    // field on the group (Phase-3 unification).
+    // field on the group.
     CHECK(ngScale(ch, 0) == 4.);
     CHECK(ngAnchor(ch, 0) == 1.);
     CHECK(ngScale(ch, 2) == 20.);

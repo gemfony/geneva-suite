@@ -58,7 +58,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 /******************************************************************************/
 /**
  * Selects how the search direction is built from the (finite-difference) gradient. Steepest descent is
- * the former, separate "gd" algorithm folded in as the beta == 0 special case. The nonlinear
+ * the beta == 0 special case (also selected by the mnemonic "gd"). The nonlinear
  * conjugate gradient (CG) variants differ in their choice of beta; LBFGS builds its quasi-Newton
  * direction with the two-loop recursion over the last m (s,y) pairs.
  */
@@ -158,7 +158,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     double finite_step = DEFAULTCGDFINITESTEP;
     /// The size of the initial trial step along the search direction, in per mill (in ]0, 1000])
     double step_size = DEFAULTCGDSTEPSIZE;
-    /// The search-direction rule (STEEPEST_DESCENT is the former "gd")
+    /// The search-direction rule (STEEPEST_DESCENT is what "gd" selects)
     gradientMethod gradient_method = gradientMethod::CONJUGATE_PR_PLUS;
     /// The L-BFGS history size m (LBFGS only; > 0)
     std::size_t lbfgs_memory = DEFAULTCGDLBFGSMEMORY;

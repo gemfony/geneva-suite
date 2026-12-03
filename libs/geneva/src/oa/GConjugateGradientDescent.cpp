@@ -180,7 +180,7 @@ std::tuple<double, double> GConjugateGradientDescent::cycleLogic_() {
 void GConjugateGradientDescent::updateChildParameters() {
     // One probe per direction (forward) by default, two (forward + backward) for central differences.
     // child_pos = settings_.n_starting_points + i*children_per_sp + j*n_probes + probe; with n_probes == 1 this
-    // collapses to the historical layout settings_.n_starting_points + i*n_fp + j (the default path is unchanged).
+    // is settings_.n_starting_points + i*n_fp + j.
     const std::size_t n_probes = settings_.central_differences ? 2 : 1;
     const std::size_t children_per_sp = n_fp_parms_first_ * n_probes;
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
@@ -235,9 +235,9 @@ void GConjugateGradientDescent::updateChildParameters() {
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel implementing the documented 6-step nonlinear-CG/line-search algorithm per starting point; the steps share loop-carried gradient/direction/scratch state and splitting them would scatter one tightly coupled numeric procedure
 void GConjugateGradientDescent::updateParentIndividuals() {
-    // The line search's first trial step reproduces the former fixed step (settings_.step_size/settings_.finite_step) and
-    // backtracks from there, so the method is never worse than the old fixed step and -- by the Armijo
-    // sufficient-decrease test -- never moves a starting point uphill.
+    // The line search's first trial step is settings_.step_size/settings_.finite_step; it
+    // backtracks from there and -- by the Armijo sufficient-decrease test -- never moves a starting
+    // point uphill.
     const double step_ratio = settings_.step_size / settings_.finite_step;
 
     // A representative parameter-space scale for the initial trial step. The gradient below is

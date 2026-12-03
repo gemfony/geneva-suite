@@ -53,8 +53,7 @@
  * taken from the example `06_DirectEA`. The example `06_DirectEA` concerning
  * consumers only provides the options of local serial execution, local multicore
  * execution and networked execution using the websocket consumer. As the GMPIConsumerT
- * was developed at a later point in time and has another dependency (MPI library),
- * we decided to create this example separate example of how to use the GMPIConsumerT.
+ * has another dependency (an MPI library), it has an example of its own.
  * 
  * The example is best started with a runner program like `mpirun` like so:
  * `mpirun -np 4 ./GMPIConsumer

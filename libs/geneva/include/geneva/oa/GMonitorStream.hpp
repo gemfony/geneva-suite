@@ -50,7 +50,7 @@ class GOptimizationAlgorithmBase;
  * The stream of a pluggable monitor (GBasePluggableOM) in the recorder (Gem::Common::Record), and
  * what every shipped monitor's rows share. A monitor holds one as a member:
  *
- * - **Transient.** It is no part of the monitor's configuration (Inv 4): a copy of it is empty,
+ * - **Transient.** It is no part of the monitor's configuration: a copy of it is empty,
  *   so a monitor's copy constructor can stay defaulted and a clone has no stream of its own; an
  *   assigned monitor keeps its own stream.
  * - **Declared at INFOINIT.** A monitor declares its stream (declare()) at INFOINIT when it is not

@@ -29,11 +29,10 @@
 
 # Example cuda-worker -- the Mona-Lisa problem, evaluated through the unified courtier GPU consumer
 # (folded into gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON, which gates this whole
-# example -- see geneva/examples/CMakeLists.txt). Unlike its predecessor it does NOT enable the CUDA
-# language: the kernel is runtime-compiled by NVRTC at run time, so the example builds with an
-# ordinary C++ toolchain. It only
-# needs libpng to load the target image and write result pictures; if libpng is missing the example
-# is skipped.
+# example -- see geneva/examples/CMakeLists.txt). It does NOT enable the CUDA language: the kernel
+# is runtime-compiled by NVRTC at run time, so the example builds with an ordinary C++ toolchain. It
+# only needs libpng to load the target image and write result pictures; if libpng is missing the
+# example is skipped.
 
 # GIMAGE_USE_FLOAT (float or double parameters and GPU kernel) is an option of the top-level
 # CMakeLists.txt.

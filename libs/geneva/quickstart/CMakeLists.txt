@@ -62,7 +62,7 @@ FIND_PACKAGE(Geneva CONFIG REQUIRED)
 # include directories, Boost, the C++23 requirement and (when the install was
 # built with it) the MPI consumer dependencies.
 
-# Package the GStarter individual BOTH ways from one source (the DA1b "build both" model), using the helper
+# Package the GStarter individual BOTH ways from one source, using the helper
 # the installed Geneva CMake package exports -- find_package(Geneva) above brought GENEVA_DECLARE_INDIVIDUAL
 # into scope, so this standalone/out-of-tree example authors its loadable module with the exact same one-line
 # declaration the in-tree examples use. It produces a compiled-in object library (GStarterIndividual-obj) and

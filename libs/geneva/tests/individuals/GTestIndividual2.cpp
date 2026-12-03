@@ -93,7 +93,7 @@ GTestIndividual2::GTestIndividual2(const std::size_t &n_objects, const PERFOBJEC
     } break;
 
     case PERFOBJECTTYPE::PERFGDOUBLECOLLECTION: {
-        // n unbounded double parameters sharing one adaptor (GDoubleCollection).
+        // n unbounded double parameters sharing one adaptor.
         b.addDoubles(n_objects, Genome::Unbounded{.init_range = {-10., 10.}});
     } break;
 

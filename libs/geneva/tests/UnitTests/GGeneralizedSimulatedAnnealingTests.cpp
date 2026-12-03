@@ -164,7 +164,7 @@ TEST_CASE(
 ) {
     // The short GSA check of the per-commit gate (the convergence cases below are [gsa], size XL):
     // a few chains for a few iterations must run, halt at the iteration limit and end below the
-    // f = 5 * 9 = 45 start. Best of three runs (Invariant 18).
+    // f = 5 * 9 = 45 start. Best of three runs: the search is stochastic.
     constexpr std::uint32_t ITER = 50;
     auto run = []() {
         auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();

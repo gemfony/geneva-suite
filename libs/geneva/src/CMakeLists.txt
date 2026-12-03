@@ -71,12 +71,12 @@ SET ( OPTIMIZATIONSOURCES
 	GPersonalityTraits.cpp
 )
 
-# The reusable sample individuals are packaged, NOT compiled into the geneva library (DA1: libgemfony-geneva
-# ships zero concrete GGenome subclasses). Each MODE-both declaration builds an OBJECT library
-# <name>-obj (linked by the individual's compile-in consumers -- examples / tests / benchmarks) and a
-# runtime-loadable module lib<name>.so (loaded by the generic optimizer via --individual). The
-# individual's own registration for archives (GGenomeT, under its class_name) serves both; each
-# module-only glue TU carries the extern "C" manifest entry point.
+# The reusable sample individuals are packaged, NOT compiled into the geneva library
+# (libgemfony-geneva ships no concrete GGenome subclass). Each MODE-both declaration builds an
+# OBJECT library <name>-obj (linked by the individual's compile-in consumers -- examples / tests /
+# benchmarks) and a runtime-loadable module lib<name>.so (loaded by the generic optimizer via
+# --individual). The individual's own registration for archives (GGenomeT, under its class_name)
+# serves both; each module-only glue TU carries the extern "C" manifest entry point.
 #! [modules-cmake-declare]
 GENEVA_DECLARE_INDIVIDUAL(GLineFitIndividual
 	MODE    both
@@ -101,7 +101,7 @@ GENEVA_DECLARE_INDIVIDUAL(GExternalEvaluatorIndividual
 # fitness just sleeps, its genome is transport ballast) and deliberately owns its own config parsing and
 # construction (readConfig / create) instead of going through GIndividualFactory. There is nothing to
 # load into the generic optimizer, so it is MODE compile: an object library its benchmark / test consumers
-# link, but no runtime-loadable module. (Maintainer-confirmed 2026-07-06: compile-in is fine here.)
+# link, but no runtime-loadable module.
 GENEVA_DECLARE_INDIVIDUAL(GDelayIndividual
 	MODE    compile
 	SOURCES individuals/GDelayIndividual.cpp)

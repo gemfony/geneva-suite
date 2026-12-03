@@ -431,12 +431,11 @@ private:
      * best-so-far records, the stall counter, the worst known valid evaluations, and the search
      * state and search parameters of the derived algorithms. What the job that resumes it is to do
      * with that state comes from that job's own configuration: these halt criteria, checkpoint
-     * settings, threads, report interval and termination messages (maintainer
-     * decision, 2026-11-20). Kept from the checkpoint instead, a resumed run could not be given a
-     * higher iteration limit, nor write its checkpoints elsewhere. The pluggable optimization
-     * monitors belong to the job as well (maintainer decision, 2026-11-21): those registered before
-     * the load stay, those of the checkpoint are dropped -- else GOptimizer, which registers the
-     * job's monitors after the load, would run each monitor twice.
+     * settings, threads, report interval and termination messages. Kept from the checkpoint
+     * instead, a resumed run could not be given a higher iteration limit, nor write its checkpoints
+     * elsewhere. The pluggable optimization monitors belong to the job as well: those registered
+     * before the load stay, those of the checkpoint are dropped -- else GOptimizer, which registers
+     * the job's monitors after the load, would run each monitor twice.
      *
      * @tparam self_type The (deduced) class type
      * @param self The algorithm

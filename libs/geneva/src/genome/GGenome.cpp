@@ -350,8 +350,8 @@ void GGenome::cannibalize(GGenome &cp_base) {
  * @brief Transformation of the individual's parameters into a JSON object.
  *
  * Returns the individual body only (no wrapping key); callers place it wherever they need it. The
- * parameters live in a "vars" JSON array (index = position) and the results in a "results" JSON array,
- * replacing the former positional var0/result0 keys. Numeric and boolean values are native JSON numbers
+ * parameters live in a "vars" JSON array (index = position) and the results in a "results" JSON
+ * array. Numeric and boolean values are native JSON numbers
  * and bools; the transformation policy is a string.
  *
  * @return A boost::json::object holding this individual's parameters, metadata and results
@@ -423,8 +423,7 @@ bool GGenome::modifyForTest() {
 
     // Guarantee an observable change to a compared member even for individuals with no randomisable
     // parameters (e.g. GDelayIndividual), so the clone-independence / serialize-round-trip tests remain
-    // meaningful. This bumps assigned_iteration_ (a compared base member) -- the data-oriented successor
-    // of the old n_stalls_ bump, which was retired when stall bookkeeping moved wholly onto the OA.
+    // meaningful. This bumps assigned_iteration_ (a compared base member).
     this->setAssignedIteration(this->getAssignedIteration() + 1);
     return true;
 }

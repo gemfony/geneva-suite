@@ -371,8 +371,8 @@ int main(int argc, char **argv) {
         std::shared_ptr<Genome::GGenome> const functionIndividual_ptr = gfi();
 
         // Give the individual a genome of `parDim` unbounded doubles in [minVar, maxVar[, sharing one
-        // Gauss adaptor (the flat-genome equivalent of a GDoubleCollection). This replaces the
-        // factory-produced genome with the benchmark's command-line geometry.
+        // Gauss adaptor. This replaces the factory-produced genome with the benchmark's
+        // command-line geometry.
         Genome::GGenomeBuilder b;
         b.addDoubles(
             parDim,
@@ -411,8 +411,8 @@ int main(int argc, char **argv) {
         pop_ptr->push_back(parentIndividuals[p]->clone());
     }
 
-    // The EA's Gauss adaptor now lives on the OA-owned config (authored here from the shared genome
-    // geometry), not baked into the genome layout. Hand it to the population.
+    // The EA's Gauss adaptor is part of the algorithm's adaption config (authored here from the
+    // shared genome geometry), not of the genome layout. Hand it to the population.
     {
         const auto &flat0 = dynamic_cast<const Genome::GGenome &>(*parentIndividuals[0]);
         auto cfg = OA::makeAdaptionConfig(flat0);

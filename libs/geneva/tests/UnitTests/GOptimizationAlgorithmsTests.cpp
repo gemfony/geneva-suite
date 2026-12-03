@@ -661,9 +661,8 @@ TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE("the progress line of a run leaves the precision of std::cout as it was", "[flat][oa]") {
-    // The progress line printed every report_interval iterations once put std::setprecision(5)
-    // on std::cout: the values on the line did not take it, and everything the program printed
-    // afterwards did.
+    // The progress line printed every report_interval iterations does not leave its precision on
+    // std::cout, where everything the program prints afterwards would take it.
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
@@ -681,7 +680,7 @@ TEST_CASE("the progress line of a run leaves the precision of std::cout as it wa
 /******************************************************************************/
 
 TEST_CASE("EA in a PARETO mode degenerates safely on a single-objective individual", "[flat][oa]") {
-    // B-4: selecting a PARETO sorting mode with a single-criterion individual makes Pareto selection
+    // Selecting a PARETO sorting mode with a single-criterion individual makes Pareto selection
     // degenerate. The EA must fall back to the corresponding single-eval sort (it warns once) and still
     // optimize correctly rather than mis-selecting or crashing.
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -847,10 +846,9 @@ TEST_CASE(
         return pop;
     };
 
-    // Regression (2026-07-18): setting the checkpoint location eagerly created the directory (with a
-    // GLogger warning) for EVERY configured algorithm, checkpointing enabled or not -- e.g. once per
-    // default-constructed algorithm during build-time config materialization. Configuring must have
-    // no filesystem side effects.
+    // Setting the checkpoint location creates no directory (nor a GLogger warning) for a configured
+    // algorithm, checkpointing enabled or not -- e.g. once per default-constructed algorithm during
+    // build-time config materialization. Configuring has no filesystem side effects.
     auto idle = makeRun(0);
     CHECK(not fs::exists(cp_dir)); // configuring created nothing
 
@@ -860,9 +858,9 @@ TEST_CASE(
     CHECK(not fs::exists(cp_dir));
 
     // With checkpointing enabled the directory appears lazily at the first write, and the run ends
-    // with a "final" checkpoint. Regression (2026-07-18): halted_ is only set in the optimize loop's
-    // while-condition AFTER the in-loop checkpoint() call, so without the post-loop checkpoint()
-    // call no "final"-tagged file was ever written.
+    // with a "final" checkpoint. halted_ is only set in the optimize loop's while-condition AFTER
+    // the in-loop checkpoint() call, so the post-loop checkpoint() call writes the "final"-tagged
+    // file.
     auto active = makeRun(2);
     CHECK(not fs::exists(cp_dir)); // still lazy
     active->optimize();
@@ -880,10 +878,9 @@ TEST_CASE(
 
 /******************************************************************************/
 
-// A problem class without a registration for archives ran locally and failed at the first checkpoint, after
-// its first iteration, with a message that named the identity-only macro and a mangled type (U166
-// D4). A run that writes checkpoints now refuses it at its start, before anything is evaluated or
-// written, and the message names the macro and the class.
+// A problem class without a registration for archives would run locally and fail at the first
+// checkpoint, after its first iteration. A run that writes checkpoints refuses it at its start,
+// before anything is evaluated or written, and the message names the macro and the class.
 TEST_CASE(
     "a run that writes checkpoints refuses an unregistered problem class at its start",
     "[oa]"
@@ -915,9 +912,8 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
-    // A resume starts at the iteration after the one its checkpoint holds (GOptimizer). Regression
-    // (2026-11-20): the final checkpoint was written after the loop had counted on, so it held the
-    // iteration that would have come next, and a run resumed from it skipped one iteration.
+    // A resume starts at the iteration after the one its checkpoint holds (GOptimizer): the final
+    // checkpoint is written before the loop counts on, so a run resumed from it skips no iteration.
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
@@ -972,9 +968,8 @@ TEST_CASE(
     "[oa][goptimizer]"
 ) {
     // The checkpoint supplies the state of the run; the halt criteria and the checkpoint settings
-    // are those of the job that resumes it (maintainer decision, 2026-11-20). Regression: they came
-    // from the checkpoint, so a run ended by its iteration limit could not be continued -- job 2 ran
-    // one iteration past job 1's limit, whatever limit it was given.
+    // are those of the job that resumes it, so that a run ended by its iteration limit can be
+    // continued -- job 2 runs to the limit it is given, not one iteration past job 1's limit.
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
@@ -1082,9 +1077,9 @@ TEST_CASE(
     "a resumed run is watched by the monitors of the job that resumes it",
     "[oa][goptimizer]"
 ) {
-    // Pluggable monitors belong to the job, not to the state of the run (maintainer decision,
-    // 2026-11-21). Regression: the checkpoint brought job 1's monitors back and GOptimizer
-    // registered job 2's beside them, so a monitor ran twice in every iteration of the resumed run.
+    // Pluggable monitors belong to the job, not to the state of the run: the checkpoint does not
+    // bring job 1's monitors back beside job 2's, which would run a monitor twice in every
+    // iteration.
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
@@ -1202,9 +1197,9 @@ TEST_CASE(
     "[oa][goptimizer]"
 ) {
     // A resumed run cuts the streams of its monitors back to its checkpoint before it appends
-    // (GStreamOptions::resumeColumn, GMonitorStream::declare()). Regression: the iterations between
-    // the checkpoint and the end of the earlier run -- after a crash, those since the last
-    // checkpoint -- appeared twice.
+    // (GStreamOptions::resumeColumn, GMonitorStream::declare()), so the iterations between the
+    // checkpoint and the end of the earlier run -- after a crash, those since the last checkpoint
+    // -- do not appear twice.
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
@@ -1297,8 +1292,7 @@ TEST_CASE(
 TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa][goptimizer]") {
     // GOptimizer registers the same monitor with every algorithm of a chain. Its stream is declared
     // at the first INFOINIT and ends with the run, so it holds the rows of both algorithms and the
-    // plot shows them all. Regression: the progress plotter began a new plot at every INFOINIT, so
-    // only the last algorithm's data were written.
+    // plot shows them all, not only the last algorithm's data.
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
@@ -1397,9 +1391,9 @@ TEST_CASE(
 ) {
     // A checkpoint carries the number of chain iterations before its algorithm
     // (GOptimizationAlgorithmBase::getChainOffset(); GOptimizer sets it before every algorithm
-    // runs). Regression: the monitor stream of a run resumed from a checkpoint of the second
-    // algorithm of a chain was cut back at that algorithm's own iteration, which dropped rows of
-    // the first algorithm, and the resumed rows counted the chain from there.
+    // runs). The monitor stream of a run resumed from a checkpoint of the second algorithm of a
+    // chain is cut back at the chain's iteration, not at that algorithm's own, which would drop
+    // rows of the first algorithm, and the resumed rows count the chain on.
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
@@ -1515,8 +1509,7 @@ TEST_CASE(
     // GOptimizer hands an algorithm of a chain the best individuals of the one before -- up to the
     // number of best individuals that algorithm records, 10 by default -- which may be more than
     // its population size. The EA evaluates them all in its first iteration and selects down to its
-    // size, as SA does. Regression: the EA of a Debug build demanded its exact population size
-    // before the evaluation and threw.
+    // size, as SA does, also in a Debug build.
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
@@ -1549,8 +1542,8 @@ TEST_CASE(
 ) {
     // GOptimizer hands one registered adaption configuration to every algorithm of a chain. An EA
     // installs its step control on the configuration it works with (CSA sets every sigma_sigma to
-    // 0). Regression: the EA worked on the registered object itself, so the user's object was
-    // rewritten and the SA after it ran with the EA's step control and never adapted its sigma.
+    // 0), not the registered object itself: the user's object stays as it is, and the SA after it
+    // runs with its own step control and adapts its sigma.
     const SphereOA src;
     auto const registered = src.buildAdaptionConfig();
     auto const authored = src.buildAdaptionConfig(); // the same, untouched
@@ -1743,8 +1736,7 @@ TEST_CASE(
 ) {
     // copy_best_individuals_only says which individuals go on to the next algorithm of a chain;
     // getBestGlobalIndividual(s)() return the bests of the whole run either way, as the algorithm
-    // recorded them. Regression (N15): with the setting false GOptimizer returned the last
-    // population.
+    // recorded them, not the last population.
     for(bool const copy_best_only : {true, false}) {
         CAPTURE(copy_best_only);
         std::size_t n_lost = 0; // runs whose last iteration was worse than the best found
@@ -1768,7 +1760,7 @@ TEST_CASE(
                 ++n_lost;
             }
         }
-        // The case that tells the two apart occurred (best of N runs, Invariant 18)
+        // The case that tells the two apart occurred (stochastic: in at least one of N runs)
         CHECK(n_lost > 0);
     }
 }
@@ -1780,8 +1772,8 @@ TEST_CASE(
     "[oa][goptimizer]"
 ) {
     // GOptimizerIT::optimize() hands back a reference to the object it ran on, so a result is read
-    // in the same expression. Regression: the algorithms returned a pointer to a const object, and
-    // GOptimizer hid the interface's optimize() with one of its own.
+    // in the same expression; GOptimizer does not hide the interface's optimize() with one of its
+    // own.
     static_assert(std::is_same_v<
                   decltype(std::declval<OA::GEvolutionaryAlgorithm &>().optimize()),
                   OA::GOptimizationAlgorithmBase &>);
@@ -1831,8 +1823,8 @@ TEST_CASE(
 ) {
     // With copy_best_individuals_only the bests of the first algorithm go on into the second and
     // into its archive; without it the second algorithm starts from the first one's last
-    // population. In both cases GOptimizer returns the best found by either. Regression (N15): with
-    // the setting false GOptimizer returned the best of the second algorithm's last population.
+    // population. In both cases GOptimizer returns the best found by either, not the best of the
+    // second algorithm's last population.
     for(bool const copy_best_only : {true, false}) {
         CAPTURE(copy_best_only);
         for(std::size_t run = 0; run < 20; ++run) {
@@ -1875,8 +1867,7 @@ TEST_CASE(
     "GOptimizer's iteration accessors return the last iteration of its last algorithm",
     "[oa][goptimizer]"
 ) {
-    // Regression (N27): both threw "This function should not be called". Before a run there is no
-    // iteration, and both kinds of accessors say so.
+    // Before a run there is no iteration, and both kinds of accessors say so.
     SphereOA const src;
     Gem::Geneva::GOptimizer go;
     go.push_back(src.clone());
@@ -1909,8 +1900,8 @@ TEST_CASE(
 TEST_CASE("the iteration archive takes the number of best individuals to record", "[oa]") {
     // n_record_best_individuals sets the capacity of both archives, also in a copy and in a run
     // resumed from a checkpoint. An EA with 15 parents offers 15 individuals per iteration.
-    // Regression: setting the number of best individuals resized the global archive only, and the iteration
-    // archive kept the default of 10; a checkpoint did not hold it, so a resume had 10 as well.
+    // Setting the number of best individuals resizes the global archive and the iteration archive,
+    // and a checkpoint holds it, so a resume has it as well.
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     constexpr std::size_t n_record = Gem::Geneva::DEFNRECORDBESTINDIVIDUALS + 2;
@@ -1962,9 +1953,9 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
 
 TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[oa]") {
     // The best-so-far record and the stall counter belong to the state of a run, which a
-    // checkpoint supplies. Regression (2026-11-20): optimize() reset both at every start, a resume
-    // included, so a resumed run reported and checkpointed only the best of its own iterations
-    // (worse than the checkpoint's, where the population keeps no parents) and counted stalls anew.
+    // checkpoint supplies: optimize() does not reset them at the start of a resume, where a resumed
+    // run would report and checkpoint only the best of its own iterations (worse than the
+    // checkpoint's, where the population keeps no parents) and count stalls anew.
     // The checkpoint is edited to hold a record no fitness can reach (a squared error is >= 0) and a
     // stall counter of 7, so that the outcome is certain.
     namespace fs = std::filesystem;
@@ -2024,10 +2015,10 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
 /******************************************************************************/
 
 TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
-    // Regression: resetToOptimizationStart() cleared the population and the records but left the
-    // mark "resumed from a checkpoint". The next optimize() then kept the reset record (0, 0) as the
-    // best fitness known: no fitness of a minimized, positive function is better, so the record
-    // never followed the run and every iteration counted as a stall.
+    // resetToOptimizationStart() clears the mark "resumed from a checkpoint" as well as the
+    // population and the records. Kept, the next optimize() would take the reset record (0, 0) as
+    // the best fitness known: no fitness of a minimized, positive function is better, so the record
+    // would never follow the run and every iteration would count as a stall.
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 1.}, {1., 3.}, {2., 2.}};
@@ -2082,9 +2073,8 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
 /******************************************************************************/
 
 TEST_CASE("a checkpoint names its algorithm inside the file", "[oa]") {
-    // Regression: the algorithm of a checkpoint was read from the second hyphen-separated token of
-    // its file name, so a renamed checkpoint could not be loaded, and a file named after another
-    // algorithm was taken for one of it. The algorithm's mnemonic is now the file's first field.
+    // The algorithm's mnemonic is the file's first field: a renamed checkpoint loads, and a file
+    // named after another algorithm is not taken for one of it.
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     auto const dir = std::filesystem::temp_directory_path();
@@ -2140,8 +2130,7 @@ void replaceOnce(std::string &text, std::string const &what, std::string const &
 
 TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another commit", "[oa]") {
     // A checkpoint stores the version and the commit of the Geneva that wrote it. They are not
-    // compared: a checkpoint of another commit loads when its format fits (the maintainer's
-    // decision of 2026-12-02).
+    // compared: a checkpoint of another commit loads when its format fits.
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const std::string commit{Gem::Common::gemCommit()};
@@ -2226,9 +2215,8 @@ TEST_CASE("an algorithm states its identity once and on itself", "[oa]") {
     OA::GEvolutionaryAlgorithm const ea;
     CHECK(ea.getAlgorithmMnemonic() == "ea");
 
-    // Regression: the meta-EA derived from the EA without the identity scaffold, so the name it
-    // states was never read and it reported itself as "Evolutionary Algorithm". It inherits the
-    // EA's mnemonic, which it does not restate.
+    // The meta-EA states its own name, not "Evolutionary Algorithm", and inherits the EA's
+    // mnemonic, which it does not restate.
     OA::GMetaEvolutionaryAlgorithm const meta;
     CHECK(meta.getAlgorithmName() == "Meta Evolutionary Algorithm");
     CHECK(meta.getAlgorithmMnemonic() == "ea");
@@ -2279,8 +2267,7 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
 /******************************************************************************/
 
 TEST_CASE("a checkpoint refuses a serialization mode that is not one of the two", "[oa]") {
-    // Regression: a checkpoint took every mode other than binary for JSON, so it was written and read
-    // as JSON in a mode that names no codec.
+    // A checkpoint is not written or read as JSON in a mode that names no codec.
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     auto const cp = std::filesystem::temp_directory_path() / "checkpoint-unknown-mode-test.cp";
@@ -2306,8 +2293,8 @@ TEST_CASE("a checkpoint refuses a serialization mode that is not one of the two"
 /******************************************************************************/
 
 TEST_CASE("an empty checkpoint file is reported as empty", "[oa]") {
-    // Regression (2026-11-20): an empty checkpoint file -- left by a job that was killed while it
-    // wrote one in place -- was reported as "usually means the individual type ... is not available".
+    // An empty checkpoint file -- left by a job that was killed while it wrote one in place -- is
+    // reported as empty, not as "usually means the individual type ... is not available".
     const std::filesystem::path cp =
         std::filesystem::temp_directory_path() / "checkpoint-ea-0-0-emptytest.cp";
     {
@@ -2331,8 +2318,8 @@ TEST_CASE(
 ) {
     // A program that registers its individual with GOptimizer::push_back() (instead of a content
     // creator) and is started again with --cp_file: the checkpoint brings the whole population.
-    // Regression (2026-11-20): GOptimizer added its own individuals to the restored population as
-    // well, and the algorithm stopped with "Size of data vector (5) should be 4".
+    // GOptimizer does not add its own individuals to the restored population as well, where the
+    // algorithm would stop with "Size of data vector (5) should be 4".
     namespace fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
@@ -2545,9 +2532,9 @@ TEST_CASE(
     "Simulated annealing refuses a population with fewer children than parents",
     "[flat][oa][sa]"
 ) {
-    // Regression: the selection pairs every parent with one of the n_parents best children, but the
-    // size check only asked for one child. With 6 parents and 4 children the partial sort of the
-    // children ran past the end of the population.
+    // The selection pairs every parent with one of the n_parents best children, so the size check
+    // asks for n_parents children, not one: with 6 parents and 4 children the partial sort of the
+    // children would run past the end of the population.
     auto pop = std::make_shared<OA::GSimulatedAnnealing>();
     pop->settings().population_size = 10;
     pop->settings().n_parents = 6;
@@ -2675,9 +2662,9 @@ TEST_CASE(
     "Swarm neighborhood-best accessor hands out a sole-owned copy and not the stored best",
     "[flat][oa]"
 ) {
-    // getBestNeighborhoodIndividual<>() was the one getBest*-named accessor that returned a co-owning
-    // handle to the algorithm's own stored best, mutable behind its back. It now clones like its
-    // siblings. Pin both halves: the caller owns a fresh copy, and mutating it leaves the algorithm's
+    // getBestNeighborhoodIndividual<>() clones like its getBest*-named siblings: it does not return
+    // a co-owning handle to the algorithm's own stored best, mutable behind its back. Pin both
+    // halves: the caller owns a fresh copy, and mutating it leaves the algorithm's
     // stored best untouched (a second retrieval still shows the original values).
     auto pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
@@ -2711,12 +2698,11 @@ TEST_CASE(
     "Swarm load() reproduces a POPULATED state (neighborhood + global bests past iteration 0)",
     "[flat][oa]"
 ) {
-    // After the fold, the neighborhood bests (neighborhood_bests_cnt_) and the global best (global_best_ptr_)
-    // are deep-cloned and compared through the generic cloneable-member policies rather than the old
-    // iteration-conditional tail in load_()/compare_(). Run a swarm several iterations so those bests are
-    // populated (afterFirstIteration, non-null), then pin that load() into a fresh swarm reproduces the whole
-    // state and compares EQUAL -- exercising exactly the conditional reconstruction the fold removed. A fresh
-    // swarm (null bests) is already covered by the [serialization] safety-net; this covers the populated path.
+    // The neighborhood bests (neighborhood_bests_cnt_) and the global best (global_best_ptr_) are
+    // deep-cloned and compared through the generic cloneable-member policies. Run a swarm several
+    // iterations so those bests are populated (afterFirstIteration, non-null), then pin that load()
+    // into a fresh swarm reproduces the whole state and compares EQUAL. A fresh swarm (null bests)
+    // is already covered by the [serialization] safety-net; this covers the populated path.
     auto original = std::make_shared<OA::GSwarmAlgorithm>();
     original->settings().n_neighborhoods = 3;
     original->settings().n_neighborhood_members = 6;
@@ -2738,10 +2724,10 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Swarm: a stored personal best carries no personality of its own", "[flat][oa]") {
-    // Regression: on every improvement the swarm registers the particle as its personal best. A copy of
-    // it carries the particle's OA scratch (Inv 6), i.e. the personality holding the previous
-    // personal best, so each improvement nested the previous best one level deeper and every copy of
-    // the particle grew for the rest of the run. The stored best must be a bare individual.
+    // On every improvement the swarm registers the particle as its personal best. A copy of it
+    // carries the particle's OA scratch (Inv 6), i.e. the personality holding the previous personal
+    // best; the stored best must be a bare individual, or each improvement would nest the previous
+    // best one level deeper and every copy of the particle would grow for the rest of the run.
     SphereOA particle;
     particle.setPersonality(std::make_shared<OA::GSwarmAlgorithm_PersonalityTraits>());
     particle.process();
@@ -2777,7 +2763,7 @@ TEST_CASE("Swarm: the stored neighborhood bests carry no personality", "[flat][o
 /******************************************************************************/
 
 TEST_CASE("Swarm tolerates a frozen (equal-bound) parameter", "[flat][oa]") {
-    // Regression for the PSO crash on a fixed parameter: a dimension with upper == lower has a velocity
+    // A fixed parameter: a dimension with upper == lower has a velocity
     // range of l*(upper-lower) == 0; pruneVelocity() must clamp it to zero instead of throwing, and the
     // constrained fold must map the frozen value to its single point instead of dividing by a zero range.
     auto pop = std::make_shared<OA::GSwarmAlgorithm>();
@@ -2798,11 +2784,10 @@ TEST_CASE("Swarm tolerates a frozen (equal-bound) parameter", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE("Swarm normalizes a non-canonical user population at setup", "[flat][oa]") {
-    // Regression for the two self-admitted adjustPopulation_() bugs: when the user pushed more than
-    // n_neighborhoods but not exactly default_pop_size, the population was either resized down to
-    // n_neighborhoods (silently discarding the user's extra start individuals) or had ALL surplus dumped
-    // into the last neighborhood (corrupting the topology). The setup must instead normalize to exactly
-    // default_pop_size, every neighborhood at its default member count, without throwing.
+    // When the user pushes more than n_neighborhoods but not exactly default_pop_size individuals,
+    // the setup normalizes to exactly default_pop_size, every neighborhood at its default member
+    // count, without throwing -- it neither discards the user's extra start individuals nor dumps
+    // the surplus into the last neighborhood (which would corrupt the topology).
     constexpr std::size_t n_neighborhoods = 3;
     constexpr std::size_t n_members = 6;
     constexpr std::size_t default_pop_size = n_neighborhoods * n_members; // 18
@@ -2855,12 +2840,11 @@ TEST_CASE("Inverted parameter bounds are rejected at genome build instead of UB"
 /******************************************************************************/
 
 TEST_CASE("Swarm with many neighborhoods does not overflow its bookkeeping", "[flat][oa]") {
-    // Regression for a heap-buffer-overflow in fillUpNeighborhood1(): a default-constructed swarm sizes
-    // n_neighborhood_members_cnt_ to the DEFAULT neighborhood count, but the settings can raise
-    // n_neighborhoods beyond that; adjustPopulation_()->fillUpNeighborhood1() then indexed the (too
-    // small) vector by neighborhood and wrote past its end. adjustPopulation_() now resizes the per-
-    // neighborhood vectors to the settings first. Using more neighborhoods than the default (5) triggers the old
-    // overflow (deterministically caught under AddressSanitizer; here it must simply run and converge).
+    // A default-constructed swarm sizes n_neighborhood_members_cnt_ to the DEFAULT neighborhood
+    // count, but the settings can raise n_neighborhoods beyond that; adjustPopulation_() resizes
+    // the per-neighborhood vectors to the settings first, so fillUpNeighborhood1() does not write
+    // past their end. More neighborhoods than the default (5) exercise that (an overflow would be
+    // caught under AddressSanitizer; here it must simply run and converge).
     auto pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 8;
     pop->settings().n_neighborhood_members = 8; // 8 neighborhoods (> the default), 64 particles
@@ -3191,10 +3175,10 @@ TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa][ps]") {
-    // Regression for the copy ctor that dropped the GValueContainerT base: a cloned GRID scan
-    // (scan_randomly = false) used to lose its pre-computed grid, so getCurrentItem -> at(step_) threw
-    // during the sweep. We build a grid scan, CLONE it (via the copy ctor that clone() uses), and run the
-    // clone: it must sweep the intact grid and find the origin (which is on a 3-step [-5, 5] grid).
+    // The copy ctor copies the GValueContainerT base: a cloned GRID scan (scan_randomly = false)
+    // keeps its pre-computed grid, so getCurrentItem -> at(step_) does not throw during the sweep.
+    // We build a grid scan, CLONE it (via the copy ctor that clone() uses), and run the clone: it
+    // must sweep the intact grid and find the origin (which is on a 3-step [-5, 5] grid).
     // clang-format off
     //! [ps-direct-construction]
     auto pop = std::make_shared<OA::GParameterScan>();
@@ -3210,9 +3194,7 @@ TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa]
 
     // Deep-copy through the copy constructor (exactly what clone() / load_() use).
     auto clone = std::make_shared<OA::GParameterScan>(*pop);
-    CHECK_NOTHROW(
-        clone->optimize()
-    ); // would throw before the fix (empty grid -> at(step_) out of range)
+    CHECK_NOTHROW(clone->optimize()); // an empty grid would throw here (at(step_) out of range)
 
     auto best = clone->getBestGlobalIndividual<SphereOA>();
     REQUIRE(best);
@@ -3222,9 +3204,9 @@ TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa]
 /******************************************************************************/
 
 TEST_CASE("Parameter scan random int stays within the inclusive bounds", "[flat][oa][ps]") {
-    // Regression for the int32 random off-by-one: uniform_int_distribution treats both bounds as
-    // inclusive, so passing upper + 1 let draws exceed the configured upper bound. A random scan over the
-    // inclusive range [3, 5] must therefore never produce a 6.
+    // uniform_int_distribution treats both bounds as inclusive, so upper + 1 would let draws exceed
+    // the configured upper bound. A random scan over the inclusive range [3, 5] must therefore
+    // never produce a 6.
     {
         std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
         g_scan_int_samples.clear();
@@ -3245,7 +3227,7 @@ TEST_CASE("Parameter scan random int stays within the inclusive bounds", "[flat]
     std::set<std::int32_t> seen;
     for(std::int32_t const s : g_scan_int_samples) {
         CHECK(s >= 3);
-        CHECK(s <= 5); // never 6 -- the former upper_ + 1 off-by-one
+        CHECK(s <= 5); // never 6 (no upper_ + 1 off-by-one)
         seen.insert(s);
     }
     CHECK(seen.size() > 1); // the draws actually vary across the range (randomness happened)
@@ -3293,10 +3275,10 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Parameter scan over a boolean visits each of its two values once", "[flat][oa][ps]") {
-    // Regression: a grid scan used to step through a boolean up to the spec's step count -- 100
-    // when a bare b(...) gives none -- while the boolean's grid holds two values, so the third step
-    // read past the grid (std::out_of_range), and a step count of 1 left `true` unscanned. The grid
-    // itself bounds the traversal: every spec below visits false and true exactly once.
+    // A grid scan steps through a boolean's grid of two values, whatever the spec's step count (100
+    // when a bare b(...) gives none): a third step would read past the grid (std::out_of_range),
+    // and a step count of 1 would leave `true` unscanned. The grid itself bounds the traversal:
+    // every spec below visits false and true exactly once.
     for(const char *spec : {"b(0)", "b(0, false, true, 5)", "b(0, 1)"}) {
         CAPTURE(spec);
         {
@@ -3362,11 +3344,10 @@ TEST_CASE(
     "Parameter scan mode does not depend on the order of the two settings",
     "[flat][oa][ps]"
 ) {
-    // Regression: the scan objects were built when the specification was set, in the scan mode of
-    // that moment. A configuration file applies parameter_options before scan_randomly, so
-    // "scan_randomly": false came too late and the scan drew random values; the same happened on
-    // the API when the scan mode was set after the specification. The scan objects are now built
-    // from both settings at the start of a run.
+    // The scan objects are built from both settings at the start of a run, not when the
+    // specification is set: a configuration file applies parameter_options before scan_randomly, so
+    // with objects built then, "scan_randomly": false would come too late and the scan would draw
+    // random values (as on the API when the scan mode is set after the specification).
     const auto run_and_count = [](const std::shared_ptr<OA::GParameterScan> &pop) {
         {
             std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
@@ -3418,9 +3399,8 @@ TEST_CASE(
     "A parameter-scan specification with a label is refused when it is parsed",
     "[flat][oa][ps]"
 ) {
-    // A specification addresses each variable by its index; a trailing label used to be accepted
-    // by the grammar and refused only when the scan ran (as the remainder of the removed by-name
-    // addressing).
+    // A specification addresses each variable by its index; the grammar refuses a trailing label,
+    // not only the scan when it runs.
     for(const char *spec :
         {"d(0, -1., 1., 10, x)",
          "f(0, -1., 1., x)",
@@ -3444,9 +3424,9 @@ TEST_CASE(
     // An empty field is refused, not skipped: read without it, "d(0,,-1.,1.)" would be a valid spec
     CHECK_THROWS_AS(Genome::GParameterPropertyParser("d(0,,-1.,1.)"), Gem::Common::gem_exception);
 
-    // A number is read as a whole and refused with the parser's message otherwise. Defects: std::stod
-    // read "1.x" as 1, std::stoi read "2.5" as 2, and text or a number out of range escaped as
-    // std::invalid_argument / std::out_of_range instead of a gem_exception.
+    // A number is read as a whole and refused with the parser's message otherwise: "1.x" is not 1,
+    // "2.5" is not 2, and text or a number out of range is a gem_exception, not
+    // std::invalid_argument / std::out_of_range.
     for(const char *spec :
         {"d(0, -1., 1.x)",
          "f(0, abc, 1.)",
@@ -3481,9 +3461,9 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat][oa][ps]") {
-    // Regression for the simple-scan over-count + stale individual: the counter was incremented after the
-    // population-full break (under-counting) and the population was trimmed to one too many (keeping an
-    // un-initialized clone). A simple scan "s(k)" must evaluate exactly k random items.
+    // The counter is incremented before the population-full break, and the population is trimmed to
+    // its size (no un-initialized clone kept). A simple scan "s(k)" must evaluate exactly k random
+    // items.
     constexpr std::size_t k = 7;
     {
         std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
@@ -3499,7 +3479,7 @@ TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat]
     pop->push_back(ScanPairProbe().clone());
     pop->optimize();
 
-    CHECK(pop->getNScansPerformed() == k); // exact count, not k-1 (the former under-count)
+    CHECK(pop->getNScansPerformed() == k); // exact count, not k-1
 
     std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
     CHECK(g_scan_pair_samples.size() == k); // exactly k items evaluated, no stale extra
@@ -3534,7 +3514,7 @@ TEST_CASE("Parameter scan survives a serialization round-trip", "[flat][oa][ps]"
     using Gem::Common::expectation;
     using Gem::Common::serializationMode;
 
-    // The scan-parameter vectors are now folded into the single-source localMembers() route (they carry
+    // The scan-parameter vectors are part of the single-source localMembers() route (they carry
     // the Gemfony common interface). This pins that serialize_members() (de)serializes them: a grid scan
     // written to a string and read back must compare EQUAL -- including its pre-computed grid points.
     auto a = std::make_shared<OA::GParameterScan>();
@@ -3554,9 +3534,9 @@ TEST_CASE("Parameter scan survives a serialization round-trip", "[flat][oa][ps]"
 /******************************************************************************/
 
 TEST_CASE("Parameter scan with no scanned parameters does not crash", "[flat][oa][ps]") {
-    // Regression for the empty-vector deref in switchToNextParameterSet(): with no scanned parameters
-    // (and not in simple-scan mode) the central parameter vector is empty; advancing it must halt
-    // cleanly instead of dereferencing all_par_cnt_.begin() on an empty container.
+    // With no scanned parameters (and not in simple-scan mode) the central parameter vector is
+    // empty; advancing it must halt cleanly instead of dereferencing all_par_cnt_.begin() on an
+    // empty container.
     auto pop = std::make_shared<OA::GParameterScan>();
     pop->settings().max_iterations = 10;
     pop->settings().max_stall_iterations = 0;
@@ -3640,7 +3620,7 @@ TEST_CASE("EA optimizes a flat BOOLEAN OneMax with a FLIP adaptor", "[flat][oa][
     };
     // OneMax converges from the all-false start toward all-true; the last few bits are a heavy
     // (coupon-collector) tail, so a small residue is allowed rather than a perfect sweep. Measured
-    // 2026-11-19, 3000 single runs: residue 0/1/2/3/4 in 73/887/1645/392/3 of them, so one run in
+    // over 3000 single runs: residue 0/1/2/3/4 in 73/887/1645/392/3 of them, so one run in
     // about a thousand misses the bar of 3. Best-of-3 with early-out (Invariant 18: a stochastic bar
     // gets best-of-N, never a looser threshold); an algorithm that cannot reach the bar fails all three.
     std::size_t false_count = run();
@@ -3975,8 +3955,8 @@ TEST_CASE(
 ) {
     // The two-objective front of (f1 = sum x^2, f2 = sum (x-2)^2) over N_DIM=5 dims runs from (0,20) to
     // (20,0). With NSGA-II selection (non-dominated front + crowding distance) the mu survivors should
-    // spread ALONG that front rather than cluster -- exactly what the former first-front + random-shuffle
-    // selection failed to do. We measure the spread (the f1 range the survivors cover) and the 2-D
+    // spread ALONG that front rather than cluster (a first front + random shuffle would not). We
+    // measure the spread (the f1 range the survivors cover) and the 2-D
     // hypervolume of the surviving front (which rewards BOTH convergence and coverage).
     constexpr std::size_t MU = 20;
 
@@ -4057,9 +4037,9 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("OA settings().n_adaption_threads 0 means the assigned hardware threads", "[flat][oa]") {
-    // Regression: an n_threads of 0 was replaced the 0 by 2 (DEFAULTNSTDTHREADS) with a warning, although
-    // the option says "0 means automatic". The 0 is now kept; init() builds the pool with as many
-    // threads as the process has hardware threads assigned (GThreadPool's rule for 0).
+    // An n_threads of 0 means automatic, as the option says: init() builds the pool with as many
+    // threads as the process has hardware threads assigned (GThreadPool's rule for 0), not 2
+    // (DEFAULTNSTDTHREADS).
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().n_adaption_threads = 0;
     CHECK(ea->settings().n_adaption_threads == 0);
@@ -4073,12 +4053,10 @@ TEST_CASE(
 ) {
     using Gem::Common::expectation;
 
-    // Regression (2026-07-18): the hand-written member-by-member copy constructor of
-    // GOptimizationAlgorithmBase had drifted from the localMembers_() single source -- clones silently
-    // lost n_threads, late_return_ttl and late_return_cap_factor (e.g. a GOptimizer-configured
-    // algorithm cloned into a run reverted those knobs to defaults). The ctor now copies THROUGH
-    // localMembers_(), so any future member joins the copy automatically. Pin non-default values
-    // across a copy.
+    // The copy constructor of GOptimizationAlgorithmBase copies THROUGH localMembers_(), so clones
+    // keep n_threads, late_return_ttl and late_return_cap_factor (a GOptimizer-configured algorithm
+    // cloned into a run keeps those knobs), and any future member joins the copy automatically. Pin
+    // non-default values across a copy.
     auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().n_adaption_threads = 7;
     pop->settings().late_return_ttl = 1234;
@@ -4102,10 +4080,9 @@ TEST_CASE(
 TEST_CASE("individual copy runs through localMembers_ (copy ctor vs single source)", "[flat][oa]") {
     using Gem::Common::expectation;
 
-    // Companion to the OA-base test above, one level down (2026-07-18): GGenome's copy
-    // constructor also hand-enumerated its local members outside localMembers_(), so the next member
-    // added to the single source would silently not be cloned. The ctor now copies THROUGH
-    // localMembers_() like load_(); pin a perturbed, non-default state across a copy.
+    // Companion to the OA-base test above, one level down: GGenome's copy constructor copies
+    // THROUGH localMembers_() like load_(), so a member added to the single source is cloned as
+    // well; pin a perturbed, non-default state across a copy.
     SphereOA src;
     src.vetoPostProcessing(true); // pre-/post-veto flags are localMembers_ state
     src.process();                // sets results / validity-related lifecycle state
@@ -4128,11 +4105,9 @@ TEST_CASE(
     using Gem::Common::expectation;
     using Gem::Common::serializationMode;
 
-    // Regression (2026-07-18): n_orchestration_threads_ was copied by the hand-written copy ctor but
-    // deliberately excluded from serialize()/load_()/compare_() as "transient" -- half config, half
-    // run state. A configured meta-EA lost the knob across a serialization round-trip, and two metas
-    // differing only in it compared EQUAL. It is now full config state routed through localMembers_()
-    // on all four paths (only the orchestration pool itself stays transient).
+    // n_orchestration_threads_ is full config state routed through localMembers_() on all four
+    // paths (only the orchestration pool itself is transient): a configured meta-EA keeps the knob
+    // across a serialization round-trip, and two metas differing only in it do not compare EQUAL.
     auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     meta->setNOrchestrationThreads(5);
 
@@ -4222,8 +4197,8 @@ TEST_CASE("an algorithm factory's get() returns the algorithm on every path", "[
 }
 
 TEST_CASE("an algorithm factory refuses an empty product on every path", "[oa][factory]") {
-    // Regression: only get<target_type>() checked for an empty product; provide() -- the path of
-    // the algorithm store -- handed the empty pointer on.
+    // get<target_type>() and provide() -- the path of the algorithm store -- both refuse an empty
+    // product.
     const auto dir = std::filesystem::temp_directory_path() / "geneva-oa-factory-empty-test";
     std::filesystem::create_directories(dir);
     std::filesystem::remove(dir / "EmptyProduct.json");
@@ -4411,7 +4386,7 @@ std::shared_ptr<OA::GAdaptionConfig> sphereConfigWithSigma(double sigma) {
     return cfg;
 }
 
-/** @brief A short EA (Invariant 22) */
+/** @brief A short EA: it shows that the machinery runs, not that it converges */
 std::shared_ptr<OA::GEvolutionaryAlgorithm> shortEA() {
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
@@ -4421,7 +4396,7 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> shortEA() {
     return ea;
 }
 
-/** @brief A short SA (Invariant 22) */
+/** @brief A short SA: it shows that the machinery runs, not that it converges */
 std::shared_ptr<OA::GSimulatedAnnealing> shortSA() {
     auto sa = std::make_shared<OA::GSimulatedAnnealing>();
     sa->settings().population_size = 4;
@@ -4528,9 +4503,9 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// A run resumed from a checkpoint keeps the problem's adaption config. Regression: the problem's
-// configuration was taken from the seeds only, which a resumed run does not have, so the resumed
-// algorithm ran with the default derived from the genome (found resuming a meta-optimization).
+// A run resumed from a checkpoint keeps the problem's adaption config: the configuration is not
+// taken from the seeds only, which a resumed run does not have (else the resumed algorithm would
+// run with the default derived from the genome).
 namespace {
 /** A content creator of line fits whose own adaption configuration has the given start sigma */
 class LineFitFactoryOA final : public Genome::GGenomeFactory {
@@ -4707,8 +4682,8 @@ TEST_CASE(
     "individuals given with push_back() are seeds and the content creator fills the rest",
     "[oa][goptimizer]"
 ) {
-    // Regression: with a pushed individual GOptimizer asked the content creator for none, and the
-    // algorithm filled its population with random copies of the pushed one
+    // With a pushed individual GOptimizer asks the content creator for the rest of the population,
+    // not filling it with random copies of the pushed one
     namespace fs = std::filesystem;
     const fs::path config_file = fs::temp_directory_path() / "geneva-seed-sphere-factory.json";
     seed_test_start_population.clear();
@@ -4835,7 +4810,7 @@ struct GParsedDescription {
 
 /**
  * @brief Writes an EA settings file with the defaults, then sets its max_iterations and a small
- * population (Invariant 22)
+ * population, a short run
  * @param file The file
  * @param max_iterations The iterations the EA runs
  */
@@ -5206,7 +5181,7 @@ evaluationLimitedEA(std::uint64_t max_evaluations, std::uint32_t max_iterations 
 } // namespace
 
 TEST_CASE("a limit on evaluations ends the run before an iteration that would exceed it", "[oa]") {
-    // The maintainer's example (2026-11-27): limit 123, 2 parents and 20 children. The first
+    // An example: limit 123, 2 parents and 20 children. The first
     // iteration evaluates all 22, every further one the 20 children: 22, 42, ..., 122; the seventh
     // would reach 142 > 123, so the run ends after 6 iterations with 122 evaluations.
     auto const ea = evaluationLimitedEA(123);
@@ -5280,7 +5255,7 @@ struct LimitedAlgorithm {
     bool exact = true;
 };
 
-/** @brief The algorithms of the test, each small (Inv 22) and halted by nothing but the limit or
+/** @brief The algorithms of the test, each small (a short run) and halted by nothing but the limit or
  *  the iteration count */
 std::vector<LimitedAlgorithm> limitedAlgorithms() {
     auto const sphere = [](auto alg) {
@@ -5520,7 +5495,7 @@ TEST_CASE(
     CHECK(cgd.settings().error_estimation == OA::errorEstimationMode::FULL);
     load(ea, R"({ "step_control": { "value": "CSA" } })");
     CHECK(ea.settings().step_control == OA::stepControl::CSA);
-    load(ea, R"({ "step_control": { "value": 0 } })"); // a number, as earlier files hold it
+    load(ea, R"({ "step_control": { "value": 0 } })"); // a number: the numeric form
     CHECK(ea.settings().step_control == OA::stepControl::SELF_ADAPT);
 }
 

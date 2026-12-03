@@ -38,7 +38,7 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 )
 
 SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is no longer in the geneva library; compiled in via its object library (before the
+		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
 		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
 		GFunctionIndividual-obj
 		${GENEVA_LIBRARIES}
@@ -54,7 +54,7 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
 # End-to-end test on the materialized default configuration: the stall criterion halts the run after a
-# few dozen iterations, well inside a second (Inv 22).
+# few dozen iterations, well inside a second.
 ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)

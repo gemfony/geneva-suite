@@ -139,7 +139,7 @@ using Gem::Tests::FailOnce;
 
 /******************************************************************************/
 /**
- * Builds the algorithm of a scenario, short (Invariant 22).
+ * Builds the algorithm of a scenario, a short run.
  * @param algorithm The scenario's algorithm
  * @param retries The value of max_failed_retries
  * @return The algorithm, holding one individual; empty for an unknown name

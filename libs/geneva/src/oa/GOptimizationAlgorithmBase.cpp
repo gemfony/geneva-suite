@@ -665,10 +665,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // Initialize a file-clock start time for the touchHalt feature, which compares it against a
     // termination file's last_write_time() (both are std::filesystem::file_time_type). C++20's
     // std::chrono::file_clock::now() reads the filesystem clock directly -- no need to create, stat and
-    // remove a marker file. The former touch-a-file approach used a single fixed name in the working
-    // directory, which raced fatally when several algorithms started concurrently (one removed the marker
-    // between another's create and its last_write_time() read, throwing std::filesystem_error and
-    // aborting the process).
+    // remove a marker file, which, with one fixed name in the working directory, would race when
+    // several algorithms start concurrently.
     file_start_time_ = std::chrono::file_clock::now();
 
     // With a limit on evaluations the first iteration must fit into it (the others are checked by

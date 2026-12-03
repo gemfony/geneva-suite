@@ -28,11 +28,12 @@
  ********************************************************************************/
 
 /**
- * Validation + head-to-head convergence checks for the adaptive EA modes vs the legacy EA mode of
- * GEvolutionaryAlgorithm ("ea"). The headline test runs both on a HIGH-DIMENSIONAL sphere (the CPU proxy
- * for the GPU image benchmark) for the same budget and asserts the adaptive variant reaches a markedly
- * lower fitness -- precisely the fine-convergence-near-the-optimum behaviour the stock EA lacks at large
- * n because its sigma self-adaption rate is fixed (not scaled by n).
+ * Validation + head-to-head convergence checks for the adaptive EA modes vs the unscaled
+ * self-adaptive mode of GEvolutionaryAlgorithm ("ea"). The headline test runs both on a
+ * HIGH-DIMENSIONAL sphere (the CPU proxy for the GPU image benchmark) for the same budget and
+ * asserts the adaptive variant reaches a markedly lower fitness -- precisely the
+ * fine-convergence-near-the-optimum behaviour the stock EA lacks at large n because its sigma
+ * self-adaption rate is fixed (not scaled by n).
  */
 
 #include <catch2/catch_approx.hpp>
@@ -139,9 +140,9 @@ protected:
     }
 };
 
-/** @brief Runs the EA in its LEGACY (pre-adaptive) mode -- the documented opt-in stepControl=SELF_ADAPT,
+/** @brief Runs the EA in its unscaled self-adaptive mode -- the documented opt-in stepControl=SELF_ADAPT,
  *  i.e. classic log-normal sigma self-adaption with no dimension scaling -- on the high-dim sphere for a
- *  fixed budget and returns the best fitness. This reproduces the behaviour of the former stock EA. */
+ *  fixed budget and returns the best fitness. */
 template <std::size_t N>
 double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -150,8 +151,7 @@ double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) 
     p->settings().max_iterations = iterations;
     p->settings().max_stall_iterations = 0;
     p->settings().report_interval = 100000;
-    p->settings().step_control =
-        stepControl::SELF_ADAPT; // legacy fixed-sigma-self-adaption behaviour
+    p->settings().step_control = stepControl::SELF_ADAPT; // fixed-rate sigma self-adaption
     HighDimSphere<N> const src;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
@@ -325,9 +325,9 @@ protected:
 
 TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     // With recombine_sigma (the default) and several parents, each child's sigma in group i is the
-    // mean of the parents' sigmas in group i, inside group i's band. Regression: recombine()
-    // averaged one representative sigma (the first group's) and wrote it into every group, so
-    // "main" got the "loc" value 0.02, below its band [0.05, 0.5].
+    // mean of the parents' sigmas in group i, inside group i's band -- not one representative sigma
+    // (the first group's) written into every group, which would give "main" the "loc" value 0.02,
+    // below its band [0.05, 0.5].
     auto p = std::make_shared<SigmaRecombinationProbe>();
     p->settings().population_size = 8;
     p->settings().n_parents = 3;
@@ -359,10 +359,10 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
 
 /******************************************************************************/
 
-// Regression: a child that no adaption changed -- its adaption probability had drifted to its lower
-// bound 0, as a meta-optimization's inner EA allows -- kept its parent's PROCESSED state, so the EA's
-// check that every child is due for processing ended the run in a Debug build. Every child an
-// adaption leaves behind is now due, changed or not.
+// Every child an adaption leaves behind is due for processing, changed or not -- also a child that
+// no adaption changed because its adaption probability drifted to its lower bound 0, as a
+// meta-optimization's inner EA allows. Kept PROCESSED, it would fail the EA's check that every
+// child is due, and end the run in a Debug build.
 TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
     for(auto const *mnemonic : {"ea", "sa"}) {
         INFO("algorithm " << mnemonic);
@@ -400,8 +400,8 @@ TEST_CASE("ea optimizes a flat individual (basic)", "[ea][oa]") {
 
 TEST_CASE("ea default step control is SELF_ADAPT_SCALED", "[ea][oa]") {
     // The default is the dimension-scaled per-parameter self-adaption: it converges cleanly in every
-    // sorting mode. (The global-sigma controllers CSA / ONE_FIFTH remain selectable but are no longer
-    // the default -- their success signal is only sound once measured per-offspring-vs-own-parent.)
+    // sorting mode. (The global-sigma controllers CSA / ONE_FIFTH are selectable but not the
+    // default -- their success signal is only sound once measured per-offspring-vs-own-parent.)
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     CHECK(p->settings().step_control == stepControl::SELF_ADAPT_SCALED);
 }
@@ -476,15 +476,14 @@ TEST_CASE("ea ONE_FIFTH and CSA controllers converge", "[ea][oa]") {
 /******************************************************************************/
 
 TEST_CASE("ea converges under EVERY step_control x sorting mode", "[ea][oa][stepcontrol]") {
-    // Regression guard for the global-sigma step-controller defect: the ONE_FIFTH / CSA controllers
-    // measured their success rate against a NON-MONOTONE reference (surviving parents vs. the previous
-    // generation's best), which under comma selection let sigma run away instead of annealing -- the EA
-    // converged for a few iterations, then bounced over orders of magnitude and stalled out. The signal
-    // is now the textbook Rechenberg quantity (fraction of offspring that beat their OWN parent, measured
-    // before selection reorders the population), which is sound in every sorting mode. This asserts that
-    // ALL FOUR step controllers converge cleanly on a small sphere in BOTH the plus and the comma sorting
-    // modes -- the 4x2 matrix that a healthy EA must pass. It FAILS on the pre-fix ONE_FIFTH / CSA comma
-    // combinations (they stall around 0.05+) and passes once the success signal is corrected.
+    // The ONE_FIFTH / CSA controllers measure their success rate as the textbook Rechenberg
+    // quantity (fraction of offspring that beat their OWN parent, measured before selection
+    // reorders the population), which is sound in every sorting mode. Measured against a
+    // NON-MONOTONE reference (surviving parents vs. the previous generation's best), comma
+    // selection lets sigma run away instead of annealing -- the EA converges for a few iterations,
+    // then bounces over orders of magnitude and stalls out (around 0.05+). This asserts that ALL
+    // FOUR step controllers converge cleanly on a small sphere in BOTH the plus and the comma
+    // sorting modes -- the 4x2 matrix that a healthy EA must pass.
     using Gem::Geneva::sortingMode;
     for(stepControl const sc :
         {stepControl::SELF_ADAPT,
@@ -496,8 +495,7 @@ TEST_CASE("ea converges under EVERY step_control x sorting mode", "[ea][oa][step
             // 2-D sphere, pop 42 / 2 parents (the shape of the example function-minimizer). A
             // healthy controller anneals sigma and reaches ~1e-8 or better within this budget; a
             // broken global-sigma controller lets sigma run away, after which no sample beats the
-            // early best again -- its best-ever FREEZES well above the 1e-4 bar (measured: the
-            // pre-fix stalls sit around 0.05).
+            // early best again -- its best-ever FREEZES well above the 1e-4 bar (around 0.05).
             //
             // Best-of-5 seed guard (early-out): most combinations converge to ~1e-19 on EVERY run, but the
             // two PLUS-selection per-parameter self-adaptive modes have a convergence tail above 1e-4 on
@@ -586,12 +584,12 @@ TEST_CASE("ea out-converges the stock EA at n=10000", "[ea][oa][highdim10k]") {
     //
     //  (1) The stock EA is DETERMINISTICALLY frozen at the start: its fixed sigma_sigma=0.8 instantly
     //      random-walks the one shared sigma, so no child ever beats the f=40000 start. This is the
-    //      headline high-dimensional failure of the legacy fixed-rate self-adaption, and it is reliable.
+    //      headline high-dimensional failure of the fixed-rate self-adaption, and it is reliable.
     //
     //  (2) The dimension-scaled EA descends where the stock EA cannot. At this dimension/budget a single
     //      run's progress is real but seed-marginal (the per-step variance Sum(delta^2) is comparable to
     //      the achievable improvement, so an individual run occasionally registers no net gain). Rather
-    //      than the former thin, flaky single-run "f_scaled < f_ea", we take the best over a few seeds --
+    //      than a thin, flaky single-run "f_scaled < f_ea", we take the best over a few seeds --
     //      a legitimate capability test for a stochastic optimiser -- which is essentially never frozen.
     //      The single-global-sigma controllers (CSA / ONE_FIFTH) are NOT the lever here: at this tiny
     //      budget their ~zero success rate collapses the one shared sigma and they freeze too; the
@@ -617,8 +615,8 @@ TEST_CASE("ea out-converges the stock EA at n=10000", "[ea][oa][highdim10k]") {
 /******************************************************************************/
 
 TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[ea][oa]") {
-    // Regression: GParChild consumed the futures of its pool tasks inside catch blocks that rewrapped
-    // every exception into a plain gem_exception string, so a typed error lost its type and its state.
+    // An exception of a worker thread reaches the caller with its type and its state, not rewrapped
+    // into a plain gem_exception string.
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 6;
     p->settings().n_parents = 2;
@@ -680,10 +678,9 @@ GEM_REGISTER_ARCHIVABLE(GBestOfIterationMonitor) // NOLINT
 TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
     // In this mode the best parent stays unless a child is better, so the best fitness of an
     // iteration is never worse than that of the one before: a property of every single run, not a
-    // statistical one. Regression: after each evaluation the population was sorted "parents first"
-    // with an unstable sort, which with 15 parents among 40 individuals reordered the parents; the
-    // selection then took whichever parent stood at position 0 for the best one and dropped the
-    // real best with the rest.
+    // statistical one. The "parents first" sort after each evaluation is stable: an unstable one
+    // reorders the parents (15 among 40 individuals), and the selection then takes whichever parent
+    // stands at position 0 for the best one and drops the real best with the rest.
     best_of_iteration.clear();
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 40;
@@ -715,8 +712,8 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
     // The iteration archive is replaced in every iteration, so getBestIterationIndividual() returns
     // the best of the last iteration -- the fitness the EA reports as getBestCurrentPrimaryFitness().
     // With comma selection and a large fixed step the last iteration is often worse than an earlier
-    // one. Regression: in the single-criterion modes the EA added to the archive without replacing
-    // it, so it accumulated like the global archive and handed out the best of all iterations.
+    // one. In the single-criterion modes the EA replaces the iteration archive, so it does not
+    // accumulate like the global archive and hand out the best of all iterations.
     std::size_t n_lost = 0; // runs whose last iteration was worse than the best found
     for(std::size_t run = 0; run < 20; ++run) {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -746,7 +743,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
             ++n_lost;
         }
     }
-    // The case that tells the two archives apart occurred (best of N runs, Invariant 18)
+    // The case that tells the two archives apart occurred (stochastic: in at least one of N runs)
     CHECK(n_lost > 0);
 }
 
@@ -754,9 +751,9 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
 
 TEST_CASE("ea's global archive holds no individual twice under plus selection", "[ea][oa]") {
     // With plus selection a parent that no child beats stays, and is offered to the global archive
-    // again in every iteration; the archive keeps one entry per set of parameter values. Regression:
-    // it removed only the same object offered twice, so every copy of a surviving parent stayed
-    // and getBestGlobalIndividuals() returned it several times (e.g. 4 + 5 of 10 entries).
+    // again in every iteration; the archive keeps one entry per set of parameter values, not only
+    // one per object, so getBestGlobalIndividuals() does not return a surviving parent several
+    // times (e.g. 4 + 5 of 10 entries).
     for(std::size_t run = 0; run < 5; ++run) {
         auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 5;
@@ -1279,7 +1276,7 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> eaWith(stepControl sc, double c = 1.
 
 } // namespace
 
-// R230 F8: the EA's default step control replaced every given rate by one computed rate. The three
+// The EA's default step control uses every given rate, not one computed rate for all. The three
 // rates of the example (a, b, c) and the group of four are used as written, in both self-adaptive
 // modes of the EA and in simulated annealing.
 TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", "[ea][sa][oa]") {
@@ -1406,8 +1403,8 @@ std::vector<std::string> loggedLines(
 
 } // namespace
 
-// The start of a run states the automatic rates it chose (finding 11 of the review: counts, and at
-// most one number per kind of group), and a global step control counts the given rates it does not
+// The start of a run states the automatic rates it chose (counts, and at most one number per kind
+// of group), and a global step control counts the given rates it does not
 // use
 TEST_CASE("the start of a run states the automatic rates and the unused given ones", "[ea][oa]") {
     RateGroups const src;
@@ -1458,10 +1455,10 @@ TEST_CASE("the start of a run states the automatic rates and the unused given on
     }
 }
 
-// R230 F8 review finding 4: under ONE_FIFTH and CSA a bi-Gauss group neither self-adapted (its rates
-// were set to 0) nor followed the global step width (writeGlobalSigma() writes the Gauss groups
-// only): it ran with its start widths for the whole run, and nothing said so. The configuration is
-// refused at the start instead; the self-adaptive modes run it as before.
+// Under ONE_FIFTH and CSA a bi-Gauss group can neither self-adapt (its rates are set to 0) nor
+// follow the global step width (writeGlobalSigma() writes the Gauss groups only): it would run with
+// its start widths for the whole run, without a word. The configuration is refused at the start;
+// the self-adaptive modes run it.
 TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
     RateGroups const src;
     auto const cfg = rateConfig(src, {0.5, 0.5, 0.5, 0.5}, 0.5);

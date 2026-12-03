@@ -42,7 +42,7 @@ INSTALL ( TARGETS geneva-optimize DESTINATION ${CMAKE_INSTALL_BINDIR} )
 # The program optimizes an external program through the shipped module, named by its plain name
 # (minimal-evaluator.py, a Python script: the test is registered where configure finds a Python 3
 # interpreter, as example external-evaluator's), and refuses a plain name that names no shipped
-# module. Each run takes a second or two (Inv 22).
+# module. Each run takes a second or two: it shows that the machinery runs, not that it converges.
 IF ( GEM_BUILD_TESTS )
 	FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
 	IF ( Python3_Interpreter_FOUND )

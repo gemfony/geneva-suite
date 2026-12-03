@@ -107,7 +107,7 @@ void registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */)
 [[gnu::used, gnu::section(".preinit_array")]] void (*preinitEndCheck)(int, char **, char **) =
     &registerTheEndCheck;
 
-/** @brief The submitter's part: two iterations of a small population (Inv 22)
+/** @brief The submitter's part: two iterations of a small population, a short run
  *  @param go The GOptimizer of the run
  *  @return 0 */
 int optimize(GOptimizer &go) {

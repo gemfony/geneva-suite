@@ -80,7 +80,7 @@ SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES}
 		Catch2::Catch2WithMain
-		# These individuals are no longer compiled into the geneva library; the tests construct and serialize
+		# These individuals are not compiled into the geneva library; the tests construct and serialize
 		# them directly, so they link the individuals' object libraries (which carry their registration).
 		GLineFitIndividual-obj
 		GNeuralNetworkIndividual-obj
@@ -156,11 +156,11 @@ TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
 #
 # CTest registration: the binary is registered as SHARDS, not as one entry.
 #
-# As a single entry this suite was the serial long pole of the whole test run -- it took as long on
-# its own as every other test put together, so `ctest -j` could never finish faster than it. Nothing
-# in it is genuinely sequential: the cost is concentrated in a handful of convergence measurements.
-# Registering test-spec subsets of the SAME binary lets CTest overlap them. No test code moves; the
-# executable is unchanged and still runs everything when invoked by hand.
+# As a single entry this suite would be the serial long pole of the whole test run -- it takes as
+# long on its own as every other test put together, so `ctest -j` could never finish faster than it.
+# Nothing in it is genuinely sequential: the cost is concentrated in a handful of convergence
+# measurements. Registering test-spec subsets of the SAME binary lets CTest overlap them. No test
+# code moves; the executable is unchanged and still runs everything when invoked by hand.
 #
 # The specs are chosen by measured cost, heaviest first, so the shards are balanced rather than
 # merely equal in case count. The two EA convergence cases are ~25 s and ~22 s EACH -- a single
@@ -365,7 +365,7 @@ GEM_USER_MISTAKE(WrongAdaptionGroup wrong_group
 # unknown key in a configuration file (GParserBuilder's tests), an unregistered class and two classes
 # of one class_name (GSelfRegistrationTests, GDuplicateClassNameRefused), a bare adaption group
 # (GOptimizationAlgorithmsTests); a missing adaption configuration and a missing class_name are no runtime
-# mistakes any more (a default is derived; the class does not compile).
+# mistakes (a default is derived; the class does not compile).
 GEM_USER_MISTAKE(UnknownAlgorithm none
 	"the entry \"foo\" names no available algorithm;The available algorithms are: acor, cgd," -a foo)
 GEM_USER_MISTAKE(MalformedAlgorithmList none

@@ -240,10 +240,7 @@ class GCollectiveMonitor // NOLINT(cppcoreguidelines-special-member-functions)
      * pluggable_monitors_ (a container of cloneable monitor pointers). It drives
      * the GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place
      * via make_cloneable_container_member -- the same shape GBasePlotter uses for
-     * its secondary_plotter_. (The former bespoke serialize() with a load-time
-     * pluggable_monitors_.clear() was a Boost 1.58 relic; Boost's vector-of-
-     * shared_ptr load resizes the target correctly, so no pre-clear is needed and
-     * the member folds like any other.)
+     * its secondary_plotter_.
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {

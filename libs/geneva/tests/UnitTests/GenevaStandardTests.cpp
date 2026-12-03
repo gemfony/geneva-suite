@@ -453,8 +453,7 @@ TEST_CASE("GSphereConstraint round-trips in BINARY/JSON", "[geneva][serializatio
     using Gem::Common::serializationMode;
 
     for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
-        // Non-default value (default 1.0): catches the previously-latent bug where
-        // GSphereConstraint::serialize() did not store diameter_ at all.
+        // Non-default value (default 1.0): GSphereConstraint::serialize() must store diameter_.
         Individuals::GSphereConstraint const original(3.5);
         Individuals::GSphereConstraint restored(2.0);
 
@@ -488,8 +487,7 @@ TEST_CASE("GDoubleSumGapConstraint round-trips in BINARY/JSON", "[geneva][serial
     }
 }
 
-// Regression: GExternalEvaluatorIndividual::serialize() previously omitted run_id_,
-// so it was silently lost on (de)serialization. A non-default run_id_ must survive a
+// GExternalEvaluatorIndividual::serialize() stores run_id_: a non-default run_id_ must survive a
 // round-trip in both modes.
 TEST_CASE(
     "GExternalEvaluatorIndividual round-trips run_id_ in BINARY/JSON",
@@ -514,13 +512,10 @@ TEST_CASE(
     }
 }
 
-// Safety net for the OA::GOptimizationAlgorithmBase serialize() refactor: OA::GOptimizationAlgorithmBase is the central
-// serialised class for all optimization algorithms (checkpoints + network
-// transport). Its split save()/load() was collapsed into a single serialize()
-// after std::filesystem::path gained a free serialization. This test sets several
-// OA::GOptimizationAlgorithmBase settings -- in particular settings().cp_directory (once a path that forced the
-// former split) -- to NON-DEFAULT values and verifies they survive a round-trip in
-// both modes, guarding against silently dropping a member.
+// OA::GOptimizationAlgorithmBase is the central serialised class for all optimization algorithms
+// (checkpoints + network transport). This test sets several OA::GOptimizationAlgorithmBase settings
+// -- settings().cp_directory, a path, among them -- to NON-DEFAULT values and verifies they survive
+// a round-trip in both modes, guarding against silently dropping a member.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent serialization sweep (BINARY/JSON) for OA::GOptimizationAlgorithmBase's members
 TEST_CASE(
     "OA::GOptimizationAlgorithmBase (via GEvolutionaryAlgorithm) round-trips its members incl. the "
@@ -565,14 +560,13 @@ TEST_CASE(
     }
 }
 
-// Safety net for the GGenome serialize()/load_()/compare_() unification
-// onto a single localMembers() declaration. GGenome is the central serialised
-// base for all individuals. This test sets several of its localMembers()-listed members
-// to non-default values (the adaption limits and the stall / best-known-fitness book-keeping)
-// and checks they survive both an in-memory load() (clone path) AND a wire round-trip; if any
-// member were dropped from serialize()/load_()/compare_(), one of those would fail. The shared
-// optimization direction (carried by the policy) is checked alongside. Exercised on the concrete
-// GTestIndividual1 (a GGenome subclass).
+// GGenome serializes, loads and compares the members of a single localMembers() declaration.
+// GGenome is the central serialised base for all individuals. This test sets several of its
+// localMembers()-listed members to non-default values (the adaption limits and the stall /
+// best-known-fitness book-keeping) and checks they survive both an in-memory load() (clone path)
+// AND a wire round-trip; if any member were dropped from serialize()/load_()/compare_(), one of
+// those would fail. The shared optimization direction (carried by the policy) is checked alongside.
+// Exercised on the concrete GTestIndividual1 (a GGenome subclass).
 TEST_CASE(
     "GGenome (via GTestIndividual1) round-trips its serialised members",
     "[geneva][serialization]"
@@ -619,12 +613,11 @@ TEST_CASE(
     }
 }
 
-// Safety net for the OA::GSwarmAlgorithm serialize()/load_()/compare_() unification
-// onto a single localMembers() declaration (the unconditional members) plus a manual
-// tail for the conditionally-reconstructed neighborhood/global-best members. This test
-// sets several of the about-to-be-tied members to NON-DEFAULT values and verifies they
-// survive a wire round-trip AND an in-memory load() (clone path), guarding against the
-// default-value masking that hides a dropped member.
+// OA::GSwarmAlgorithm serializes, loads and compares through a single localMembers() declaration
+// (the unconditional members) plus a manual tail for the conditionally-reconstructed
+// neighborhood/global-best members. This test sets several of these members to NON-DEFAULT values
+// and verifies they survive a wire round-trip AND an in-memory load() (clone path), guarding
+// against the default-value masking that hides a dropped member.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent serialization sweep (load() clone path + BINARY/JSON wire round-trip) for OA::GSwarmAlgorithm's tied members
 TEST_CASE(
     "OA::GSwarmAlgorithm round-trips its members in BINARY/JSON and via load()",
@@ -694,11 +687,10 @@ TEST_CASE(
     }
 }
 
-// Safety net for the OA::GParameterScan serialize()/load_()/compare_() unification
-// onto a single localMembers() declaration (the plain members) plus a manual tail
-// (the scan-parameter vectors, whose element type lacks the Gemfony common interface,
-// and the load-only transient cycle_logic_halt_). This test sets several of the
-// about-to-be-tied plain members to NON-DEFAULT values and verifies they survive a
+// OA::GParameterScan serializes, loads and compares through a single localMembers() declaration
+// (the plain members) plus a manual tail (the scan-parameter vectors, whose element type lacks the
+// Gemfony common interface, and the load-only transient cycle_logic_halt_). This test sets several
+// of the plain members to NON-DEFAULT values and verifies they survive a
 // wire round-trip AND an in-memory load() (clone path).
 TEST_CASE(
     "OA::GParameterScan round-trips its members in BINARY/JSON and via load()",
@@ -754,13 +746,13 @@ TEST_CASE(
     }
 }
 
-// Regression for the GScanParT fold: the four concrete scan-parameter leaves (GBScanPar, GInt32ScanPar,
-// GDScanPar, GFScanPar) lost their hand-written serialize() and now inherit the GReflectiveInterfaceT-generated
-// one (base_object<GBaseScanParT<T>> plus an empty localMembers()), with clone_() generated by the same
-// mixin. A POPULATED GParameterScan carries one object of every leaf type through its
-// d_cnt_/f_cnt_/int32_cnt_/b_cnt_ vectors, so this pins that all four survive a wire round-trip (BINARY,
-// JSON) AND an in-memory load() (the generated clone_/load_ path), with their pre-computed grids intact.
-// The preceding test populates none of these vectors, so without this one the fold would be untested.
+// The four concrete scan-parameter leaves (GBScanPar, GInt32ScanPar, GDScanPar, GFScanPar) inherit
+// the GReflectiveInterfaceT-generated serialize() (base_object<GBaseScanParT<T>> plus an empty
+// localMembers()), with clone_() generated by the same mixin. A POPULATED GParameterScan carries
+// one object of every leaf type through its d_cnt_/f_cnt_/int32_cnt_/b_cnt_ vectors, so this pins
+// that all four survive a wire round-trip (BINARY, JSON) AND an in-memory load() (the generated
+// clone_/load_ path), with their pre-computed grids intact. The preceding test populates none of
+// these vectors.
 TEST_CASE(
     "OA::GParameterScan round-trips its concrete scan parameters (all four leaf types)",
     "[geneva][serialization][ps]"
@@ -807,9 +799,8 @@ TEST_CASE(
 // -- plain, load-only and transient -- used to pin the member-descriptor policy matrix directly. The real
 // classes exercise these indirectly, but this isolates the axis that distinguishes make_transient_member
 // from make_load_only_member: a transient member IS part of comparable identity yet is NOT serialized,
-// whereas a load-only member is neither compared nor serialized. No other single test pins that on its own;
-// it guards both the policy refactor of the reflection layer and the new transient flavour that the
-// GOptimizationAlgorithmBase fold introduced (its best_iteration_individuals_pq_ is exactly this kind).
+// whereas a load-only member is neither compared nor serialized. No other single test pins that on
+// its own (GOptimizationAlgorithmBase's best_iteration_individuals_pq_ is a transient member).
 namespace {
 class GPolicyProbe
   : public Gem::Common::
@@ -976,9 +967,9 @@ TEST_CASE(
 }
 
 // ============================================================================
-// Copy assignment is as deep as copy construction. Both classes below wrote their copy constructor by
-// hand (a deep clone of a pointer member) and left the copy assignment implicit, so an assigned object
-// shared that member with its source.
+// Copy assignment is as deep as copy construction. Both classes below write their copy constructor
+// by hand (a deep clone of a pointer member); an implicit copy assignment would share that member
+// with its source.
 // ============================================================================
 
 TEST_CASE(
@@ -1100,9 +1091,8 @@ TEST_CASE(
 // ============================================================================
 // Every point of the meta-optimizer's default search space is an evolutionary algorithm that runs:
 // the corner with the most parents and the fewest children fits each sorting mode, also a comma
-// selection, which needs at least twice as many individuals as parents. With 6 parents and 5
-// children the sub-run of such a point threw, and the standard test of the meta individual failed
-// whenever its random start drew it.
+// selection, which needs at least twice as many individuals as parents (6 parents and 5 children
+// would make the sub-run of such a point throw).
 // ============================================================================
 
 TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "[geneva][meta]") {

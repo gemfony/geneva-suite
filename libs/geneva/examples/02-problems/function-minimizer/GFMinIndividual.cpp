@@ -94,16 +94,15 @@ targetFunction GFMinIndividual::getTargetFunction() const {
 /**
  * Retrieves the average value of sigma used in Gauss adaptors. Note: This function is highly
  * dependent on the parameter object loaded into this class. It is not meant for general
- * consumption, but has been added here to allow an optimization monitor demo to extract
- * further information.
+ * consumption; it lets an optimization monitor demo extract further information.
  *
  * @return The average value of sigma used in Gauss adaptors
  */
 double GFMinIndividual::getAverageSigma() const {
-    // The Gauss adaptor configuration now lives on the OA-owned config (the genome is structure-only), and
-    // the live evolving sigma is OA-owned scratch carried on the individual itself (its GAuxiliaryStore). An
-    // individual queried in isolation (as here) is detached from its slot, so this reports the configured
-    // SEED sigma the factory stamped at construction.
+    // The Gauss adaptor configuration is part of the OA-owned config (the genome is
+    // structure-only), and the live evolving sigma is OA-owned scratch carried on the individual
+    // itself (its GAuxiliaryStore). An individual queried in isolation (as here) is detached from
+    // its slot, so this reports the configured SEED sigma the factory stamped at construction.
     return seed_sigma_;
 }
 

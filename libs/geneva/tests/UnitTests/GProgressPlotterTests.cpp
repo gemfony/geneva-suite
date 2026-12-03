@@ -416,10 +416,10 @@ TEST_CASE(
     "GAllSolutionFileLogger records only the raw or the transformed fitness when asked",
     "[monitor][oa]"
 ) {
-    // With setFitnessOnly() the stream holds the individual and its fitness values only (what the
-    // former GIterationResultsFileLogger recorded). And setUseTrueFitness() is honoured: with a
-    // sigmoid evaluation policy the transformed fitness of a valid individual differs from its raw
-    // fitness, so two monitors of one run, one raw and one transformed, record different values.
+    // With setFitnessOnly() the stream holds the individual and its fitness values only. And
+    // setUseTrueFitness() is honoured: with a sigmoid evaluation policy the transformed fitness of
+    // a valid individual differs from its raw fitness, so two monitors of one run, one raw and one
+    // transformed, record different values.
     RecordDirectory const dir("fitness_only");
     auto raw = std::make_shared<Gem::Geneva::GAllSolutionFileLogger>();
     raw->setFitnessOnly();
@@ -499,9 +499,8 @@ TEST_CASE("A copy of a monitor's stream holder is empty", "[monitor][oa]") {
 /******************************************************************************/
 
 TEST_CASE("GProcessingTimesLogger refuses histograms without bins", "[monitor][oa]") {
-    // Regression: setNBinsX(0) and setNBinsY(0) once refused 0, lost the refusal when the monitor
-    // moved onto streams, and so asked the plot for a histogram of zero bins. They refuse it again,
-    // and so does the constructor.
+    // setNBinsX(0) and setNBinsY(0) refuse 0, and so does the constructor: the plot is never asked
+    // for a histogram of zero bins.
     Gem::Geneva::GProcessingTimesLogger monitor;
     CHECK_THROWS_AS(monitor.setNBinsX(0), Gem::Common::gem_exception);
     CHECK_THROWS_AS(monitor.setNBinsY(0), Gem::Common::gem_exception);
@@ -530,7 +529,7 @@ TEST_CASE(
     "GProgressPlotter: an assigned plotter keeps its own landscape sink",
     "[geneva][monitors]"
 ) {
-    // Regression: the implicit assignment took the source's sink, so a chain drew its landscape there
+    // An assignment keeps the target's sink: a chain draws its landscape in its own
     using Gem::Geneva::GProgressPlotterTestAccess;
     Gem::Geneva::GProgressPlotter source;
     GProgressPlotterTestAccess::landscapeSink(source) =

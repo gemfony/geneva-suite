@@ -33,9 +33,9 @@ how long it waited, and ends with an error if fewer than N have come within
 --client_wait_limit seconds (600 by default). A consumer that cannot tell how
 many clients it has is not waited for; the log says so. A consumer without
 clients (stc, the default) refuses the option. The reference and the measurement must use the same
-config/GEvolutionaryAlgorithm.json. Both halves used to run in one process;
-an algorithm submits through the one consumer of its process, so that
-reference ran on the same workers as the measurement.
+config/GEvolutionaryAlgorithm.json. The two halves run in separate processes:
+an algorithm submits through the one consumer of its process, so a reference
+in the same process would run on the same workers as the measurement.
 
 ***
 ATTENTION: This test can run for a VERY long time

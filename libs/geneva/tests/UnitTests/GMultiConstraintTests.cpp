@@ -47,11 +47,10 @@ namespace Genome = Gem::Geneva::Genome;
  * Round-trips a GCheckCombinerT through serialization and checks that its
  * contained validity_checks_ (held on the GValidityCheckContainerT base) survive.
  *
- * This pins the fix for a defect where GCheckCombinerT::serialize()/load_() serialized
- * the GRANDPARENT GPreEvaluationValidityCheckT base directly, bypassing the direct
- * GValidityCheckContainerT base that carries validity_checks_ -- so a combiner came back
- * with an EMPTY check vector (constraints silently dropped on the wire / in checkpoints).
- * Before the fix the EQUALITY compare below throws (size mismatch); after it, it passes.
+ * GCheckCombinerT serializes through its direct GValidityCheckContainerT base, which carries
+ * validity_checks_, not the GRANDPARENT GPreEvaluationValidityCheckT base: else a combiner comes
+ * back with an EMPTY check vector (constraints silently dropped on the wire / in checkpoints), and
+ * the EQUALITY compare below throws (size mismatch).
  */
 TEST_CASE(
     "GCheckCombinerT: serialization preserves the contained validity checks",

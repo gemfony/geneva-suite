@@ -28,9 +28,9 @@
 ################################################################################
 #
 # Orchestrator for the self-contained Geneva library subtree (the largest
-# of the four; absorbed the former geneva-individuals library in the 1.99 redesign).
+# of the libraries; it holds the reusable problem definitions as well).
 #
-# Layout (per the 2026-05-28 repo-layout reorganisation):
+# Layout:
 #   geneva/include/geneva/             public headers (install layout 1:1)
 #     *.hpp                              top-level orchestration / cross-layer
 #                                        (GOptimizer.hpp, GOptimizationDescription.hpp,
