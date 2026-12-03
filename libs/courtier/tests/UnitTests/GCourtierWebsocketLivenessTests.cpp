@@ -151,8 +151,10 @@ private:
 } /* anonymous namespace */
 
 namespace Gem::Courtier {
-/** @brief The wire seam of GSimpleContainer in this file: the default one, except that applying a
- *  return can be made to throw. That is how a test makes the consumer's check-in fail. */
+/**
+ * @brief The wire seam of GSimpleContainer in this file: the default one, except that applying a
+ * return can be made to throw. That is how a test makes the consumer's check-in fail.
+ */
 template <>
 struct GWireProtocolT<GSimpleContainer> {
     using payload_type = GNoLibraryPayload;
@@ -222,9 +224,11 @@ std::shared_ptr<GWebsocketConsumerT<item_type>> startedServer(std::size_t n_thre
     return consumer;
 }
 
-/** @brief Asks a client to close when it goes, however the test leaves its scope: a client that
- *  is not asked goes on (it connects again) and the thread that runs it is never joined. Declared
- *  after that thread, so that it goes first. */
+/**
+ * @brief Asks a client to close when it goes, however the test leaves its scope: a client that
+ * is not asked goes on (it connects again) and the thread that runs it is never joined. Declared
+ * after that thread, so that it goes first.
+ */
 template <typename client_type>
 class ClosesAtEnd {
 public:
@@ -256,8 +260,10 @@ std::shared_ptr<GWebsocketClientT<item_type>> matchingClient(unsigned short port
     });
 }
 
-/** @brief Polls @p condition until it holds or @p patience has passed.
- *  @return Whether the condition held in time */
+/**
+ * @brief Polls @p condition until it holds or @p patience has passed.
+ * @return Whether the condition held in time
+ */
 template <typename condition_type>
 bool eventually(condition_type condition, std::chrono::milliseconds patience = PATIENCE) {
     const auto give_up_at = std::chrono::steady_clock::now() + patience;
@@ -270,9 +276,11 @@ bool eventually(condition_type condition, std::chrono::milliseconds patience = P
     return condition();
 }
 
-/** @brief A websocket client played by hand: it connects and completes the handshake, and from then
- *  on does only what a test tells it to. Left alone it is a peer that has fallen silent: it reads
- *  nothing, so it answers no ping. */
+/**
+ * @brief A websocket client played by hand: it connects and completes the handshake, and from then
+ * on does only what a test tells it to. Left alone it is a peer that has fallen silent: it reads
+ * nothing, so it answers no ping.
+ */
 struct HandDrivenPeer {
     boost::asio::io_context ctx;
     Websocket::stream<tcp::socket> ws{ctx};
@@ -455,8 +463,10 @@ TEST_CASE(
 
 namespace {
 
-/** @brief Reads the next message of a hand-driven client @param peer The client
- *  @return It, decoded */
+/**
+ * @brief Reads the next message of a hand-driven client @param peer The client
+ * @return It, decoded
+ */
 GCommandContainerT<GFaultyContainer> readFrame(HandDrivenPeer &peer) {
     boost::beast::flat_buffer buffer;
     peer.ws.read(buffer);
@@ -469,9 +479,11 @@ GCommandContainerT<GFaultyContainer> readFrame(HandDrivenPeer &peer) {
     return frame;
 }
 
-/** @brief A batch of one item that may end without a usable result: its slot is then filled with
- *  a clone of a template, so that the test, not the policy, judges it
- *  @param consumer The server @param items The batch @return It, running */
+/**
+ * @brief A batch of one item that may end without a usable result: its slot is then filled with
+ * a clone of a template, so that the test, not the policy, judges it
+ * @param consumer The server @param items The batch @return It, running
+ */
 std::future<void> tolerantBatch(
     const std::shared_ptr<GWebsocketConsumerT<GFaultyContainer>> &consumer,
     std::vector<std::unique_ptr<GFaultyContainer>> &items
@@ -769,8 +781,10 @@ struct SlowCodecCase {
     std::size_t clients;       ///< How many clients take part, each with its own connection
 };
 
-/** @brief Runs one batch of one item per client with the given run slow, and checks that every
- *  connection survives it. */
+/**
+ * @brief Runs one batch of one item per client with the given run slow, and checks that every
+ * connection survives it.
+ */
 // NOLINTNEXTLINE(readability-function-size) -- one linear scenario; the count comes from the assertion macros
 void runSlowCodecCase(const SlowCodecCase &c) {
     slowRun.store(c.run);

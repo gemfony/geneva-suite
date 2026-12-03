@@ -70,8 +70,10 @@ public:
 
     /** @brief The default constructor */
     GPositionPersonalityTraits() = default;
-    /** @brief The copy constructor
-     *  @param cp Another GPositionPersonalityTraits object whose state is copied */
+    /**
+     * @brief The copy constructor
+     * @param cp Another GPositionPersonalityTraits object whose state is copied
+     */
     GPositionPersonalityTraits(const GPositionPersonalityTraits &cp) = default;
     /** @brief The standard destructor */
     ~GPositionPersonalityTraits() override = default;
@@ -91,9 +93,11 @@ public:
         return pop_pos_;
     }
 
-    /** @brief Changes these traits for the standard tests: the population position. Traits that add
-     *  members call this function and change their own.
-     *  @return Whether the traits were changed (always true) */
+    /**
+     * @brief Changes these traits for the standard tests: the population position. Traits that add
+     * members call this function and change their own.
+     * @return Whether the traits were changed (always true)
+     */
     bool modifyForTest();
 
 protected:

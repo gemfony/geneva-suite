@@ -89,29 +89,35 @@ public:
     GBaseConsumerT &operator=(GBaseConsumerT &&) = delete;
 
     /***************************************************************************/
-    /** @brief Enables/sizes the consumer's late-return buffer: results that come back AFTER their
-     *  batch was already reconciled are retained (instead of dropped) for the submitter to
-     *  reap. @p cap == 0 disables it. Default: a no-op -- local (serial / thread-pool) consumers never
-     *  produce late returns. Networked consumers override this. The arguments are the maximum number
-     *  of late-return items to buffer (cap; 0 disables late-return buffering) and the number of
-     *  dispatch rounds a buffered late return is kept before being discarded (ttl_rounds). */
+    /**
+     * @brief Enables/sizes the consumer's late-return buffer: results that come back AFTER their
+     * batch was already reconciled are retained (instead of dropped) for the submitter to
+     * reap. @p cap == 0 disables it. Default: a no-op -- local (serial / thread-pool) consumers never
+     * produce late returns. Networked consumers override this. The arguments are the maximum number
+     * of late-return items to buffer (cap; 0 disables late-return buffering) and the number of
+     * dispatch rounds a buffered late return is kept before being discarded (ttl_rounds).
+     */
     virtual void enableLateReturns(std::size_t /*cap*/, std::uint64_t /*ttl_rounds*/) {
     }
 
-    /** @brief Hands back (transfers ownership of) the work items the consumer buffered as late returns,
-     *  emptying the buffer. Default: none. Networked consumers override this to drain their buffer.
-     *  @return The buffered late-return items (ownership transferred); empty if the consumer buffers none */
+    /**
+     * @brief Hands back (transfers ownership of) the work items the consumer buffered as late returns,
+     * emptying the buffer. Default: none. Networked consumers override this to drain their buffer.
+     * @return The buffered late-return items (ownership transferred); empty if the consumer buffers none
+     */
     virtual std::vector<item_ptr> getLateReturns() {
         return {};
     }
 
     /***************************************************************************/
-    /** @brief How many clients are connected to this consumer now: the one question about its
-     *  clients that every consumer answers, so that a caller need not know the transport. A
-     *  consumer without clients (a local one) answers 0, the default; a networked consumer that
-     *  cannot tell answers std::nullopt (GNetworkedConsumerT); one that can, its count. From any
-     *  thread.
-     *  @return The number of connected clients, or std::nullopt if this consumer cannot tell */
+    /**
+     * @brief How many clients are connected to this consumer now: the one question about its
+     * clients that every consumer answers, so that a caller need not know the transport. A
+     * consumer without clients (a local one) answers 0, the default; a networked consumer that
+     * cannot tell answers std::nullopt (GNetworkedConsumerT); one that can, its count. From any
+     * thread.
+     * @return The number of connected clients, or std::nullopt if this consumer cannot tell
+     */
     [[nodiscard]] virtual std::optional<std::size_t> connectedClients() const {
         return 0;
     }
@@ -120,28 +126,32 @@ public:
     /** @brief The figures of a consumer at the end of a run, as (name, value) pairs */
     using figures_type = std::vector<std::pair<std::string, std::uint64_t>>;
 
-    /** @brief The counters this consumer keeps, for the end-of-run report (recordEndOfRun()). The
-     *  default has none: a local consumer counts nothing worth a report. A consumer that counts
-     *  overrides it (the networked ones: GNetworkedConsumerT). Read, not reset.
-     *  @return The figures, by name */
+    /**
+     * @brief The counters this consumer keeps, for the end-of-run report (recordEndOfRun()). The
+     * default has none: a local consumer counts nothing worth a report. A consumer that counts
+     * overrides it (the networked ones: GNetworkedConsumerT). Read, not reset.
+     * @return The figures, by name
+     */
     [[nodiscard]] virtual figures_type endOfRunFigures() const {
         return {};
     }
 
-    /** @brief The end-of-run report: appends one row of endOfRunFigures(), after the name of the
-     *  consumer, to the stream "courtier" of the recorder (Gem::Common::Record), and closes the
-     *  stream, so the file is complete at once. A consumer without figures records nothing (and so
-     *  creates no file). courtier's launcher calls it when it releases its consumer, also after an
-     *  exception or a stop request. A program may draw the report as well, with a plot sink of
-     *  dietrich added to the stream before it is declared:
-     *  @code
-     *  Gem::Dietrich::GDataLog layout("End of run", 1, 1);
-     *  Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::plotKind::graph_2d);
-     *  spec.columns = {"requeued", "dropped_returns"};
-     *  layout.declareSeries(spec);
-     *  recorder().addSink("courtier", std::make_shared<Gem::Dietrich::GPlotSink>(layout));
-     *  @endcode
-     *  @param consumer The name of the consumer (its mnemonic) */
+    /**
+     * @brief The end-of-run report: appends one row of endOfRunFigures(), after the name of the
+     * consumer, to the stream "courtier" of the recorder (Gem::Common::Record), and closes the
+     * stream, so the file is complete at once. A consumer without figures records nothing (and so
+     * creates no file). courtier's launcher calls it when it releases its consumer, also after an
+     * exception or a stop request. A program may draw the report as well, with a plot sink of
+     * dietrich added to the stream before it is declared:
+     * @code
+     * Gem::Dietrich::GDataLog layout("End of run", 1, 1);
+     * Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::plotKind::graph_2d);
+     * spec.columns = {"requeued", "dropped_returns"};
+     * layout.declareSeries(spec);
+     * recorder().addSink("courtier", std::make_shared<Gem::Dietrich::GPlotSink>(layout));
+     * @endcode
+     * @param consumer The name of the consumer (its mnemonic)
+     */
     void recordEndOfRun(std::string const &consumer) const {
         figures_type figures = this->endOfRunFigures();
         if(figures.empty()) {
@@ -385,10 +395,12 @@ protected:
     virtual void dispatch_(std::span<item_ptr> items) = 0;
 
     /***************************************************************************/
-    /** @brief Clean, fatal exit when the policy cannot be honoured. This is an expected terminal
-     *  condition (e.g. a lost evaluation under a need-all policy), not an internal fault, so it
-     *  exits cleanly via GEM_LOGEXIT rather than std::terminate()-ing with a core dump.
-     *  @param msg The human-readable reason for the fatal exit (logged before exiting) */
+    /**
+     * @brief Clean, fatal exit when the policy cannot be honoured. This is an expected terminal
+     * condition (e.g. a lost evaluation under a need-all policy), not an internal fault, so it
+     * exits cleanly via GEM_LOGEXIT rather than std::terminate()-ing with a core dump.
+     * @param msg The human-readable reason for the fatal exit (logged before exiting)
+     */
     void fatal_(const std::string &msg) const {
         GEM_LOGGER << "In Gem::Courtier consumer:" << '\n'
                    << "FATAL: " << msg << '\n'
@@ -396,14 +408,16 @@ protected:
     }
 
     /***************************************************************************/
-    /** @brief Deep-clones one (uniquely owned) work item into a fresh owning item. In this order:
-     *  the clone function, if one was set (setCloneFunction()); else the item's own clone(), if it
-     *  yields the item pointer (so a polymorphic base such as Geneva's GGenome is copied with its
-     *  dynamic type, not sliced); else copy construction (correct for leaf/concrete item types).
-     *  Used both by the refill path and by the networked consumers when handing a session a copy to
-     *  ship.
-     *  @param src The (borrowed) uniquely owned work item to clone from
-     *  @return A fresh owning copy of @p src; an empty item_ptr if cloning is impossible (after fatal exit) */
+    /**
+     * @brief Deep-clones one (uniquely owned) work item into a fresh owning item. In this order:
+     * the clone function, if one was set (setCloneFunction()); else the item's own clone(), if it
+     * yields the item pointer (so a polymorphic base such as Geneva's GGenome is copied with its
+     * dynamic type, not sliced); else copy construction (correct for leaf/concrete item types).
+     * Used both by the refill path and by the networked consumers when handing a session a copy to
+     * ship.
+     * @param src The (borrowed) uniquely owned work item to clone from
+     * @return A fresh owning copy of @p src; an empty item_ptr if cloning is impossible (after fatal exit)
+     */
     [[nodiscard]] item_ptr clone_item_(const item_ptr &src) const {
         if(clone_fn_) {
             return clone_fn_(src);
@@ -428,34 +442,38 @@ protected:
 
 public:
     /***************************************************************************/
-    /** @brief Sets the function that copies a work item, used before anything else (see
-     *  clone_item_()). Without one, an item is copied through its own clone() if that yields the
-     *  item pointer -- which covers a polymorphic base such as Geneva's GGenome -- and by copy
-     *  construction otherwise. A function is needed only for an item type that has no fitting
-     *  clone() and must not be copy-constructed, or to copy in a special way (a test double).
-     *  @param fn The deep-clone functor taking a borrowed source item and returning a fresh owning copy */
+    /**
+     * @brief Sets the function that copies a work item, used before anything else (see
+     * clone_item_()). Without one, an item is copied through its own clone() if that yields the
+     * item pointer -- which covers a polymorphic base such as Geneva's GGenome -- and by copy
+     * construction otherwise. A function is needed only for an item type that has no fitting
+     * clone() and must not be copy-constructed, or to copy in a special way (a test double).
+     * @param fn The deep-clone functor taking a borrowed source item and returning a fresh owning copy
+     */
     void setCloneFunction(std::function<item_ptr(const item_ptr &)> fn) {
         clone_fn_ = std::move(fn);
     }
 
 private:
     /***************************************************************************/
-    /** @brief Refills an unresolved slot @p dest with a viable sibling under clone-on-partial-return,
-     *  preferring an in-place substitution that PRESERVES the slot's heap address.
+    /**
+     * @brief Refills an unresolved slot @p dest with a viable sibling under clone-on-partial-return,
+     * preferring an in-place substitution that PRESERVES the slot's heap address.
      *
-     *  Source = a caller-supplied @p clone_template (e.g. a representative item) if present, else the
-     *  first successfully evaluated sibling in the batch. The substitution copies the source's content INTO
-     *  the failed slot without relocating it (@c loadContentFrom) and then mints a fresh lineage id -- a
-     *  refill is a NEW item, distinct from the failed original, so a very-late return for that
-     *  original never reunites with the substitute. Either way the refill is marked as a substitute
-     *  (GProcessable::isSubstitute()), so the submitter sees that this evaluation went wrong. Item types that need no address stability (the
-     *  containers of courtier's tests) return false from @c loadContentFrom and fall back to
-     *  clone-and-replace, exactly as before. Keeping the address stable lets a submitter's
-     *  concurrent per-item prefetch hold a snapshot of the batch's addresses across the submission.
+     * Source = a caller-supplied @p clone_template (e.g. a representative item) if present, else the
+     * first successfully evaluated sibling in the batch. The substitution copies the source's content INTO
+     * the failed slot without relocating it (@c loadContentFrom) and then mints a fresh lineage id -- a
+     * refill is a NEW item, distinct from the failed original, so a very-late return for that
+     * original never reunites with the substitute. Either way the refill is marked as a substitute
+     * (GProcessable::isSubstitute()), so the submitter sees that this evaluation went wrong. Item types that need no address stability (the
+     * containers of courtier's tests) return false from @c loadContentFrom and fall back to
+     * clone-and-replace, exactly as before. Keeping the address stable lets a submitter's
+     * concurrent per-item prefetch hold a snapshot of the batch's addresses across the submission.
      *
-     *  @param dest The unresolved slot to refill (its owning pointer, so a fallback can replace it)
-     *  @param items The batch, scanned for a successfully evaluated sibling when no template is given
-     *  @param clone_template An explicit clone source; if empty, the first processed item of @p items is used */
+     * @param dest The unresolved slot to refill (its owning pointer, so a fallback can replace it)
+     * @param items The batch, scanned for a successfully evaluated sibling when no template is given
+     * @param clone_template An explicit clone source; if empty, the first processed item of @p items is used
+     */
     void
     refill_slot_(item_ptr &dest, std::span<item_ptr> items, const item_ptr &clone_template) const {
         // Items are uniquely owned, so the source is only borrowed (a pointer to the chosen owner).

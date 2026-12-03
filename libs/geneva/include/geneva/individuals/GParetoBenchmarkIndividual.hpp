@@ -136,8 +136,10 @@ public:
 
     /** @brief A genome-less shell, for loading from an archive */
     GParetoBenchmarkIndividual() = default;
-    /** @brief Builds the genome of the problem: n_parameters doubles in [0, 1), the problem's
-     *  default number of criteria */
+    /**
+     * @brief Builds the genome of the problem: n_parameters doubles in [0, 1), the problem's
+     * default number of criteria
+     */
     GParetoBenchmarkIndividual(paretoBenchmark problem, std::size_t n_parameters);
     /** @brief Builds the genome of the problem: n_parameters doubles in [0, 1), n_criteria criteria */
     GParetoBenchmarkIndividual(

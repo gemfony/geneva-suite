@@ -178,9 +178,11 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief The copy constructor. Copies the configuration but NOT the async writer: the
-     *  in-flight output queue is per-instance runtime state, so a clone starts with its own
-     *  (lazily created) writer rather than sharing the original's queue. */
+    /**
+     * @brief The copy constructor. Copies the configuration but NOT the async writer: the
+     * in-flight output queue is per-instance runtime state, so a clone starts with its own
+     * (lazily created) writer rather than sharing the original's queue.
+     */
     GImagePOM(const GImagePOM &cp)
       : OA::GBasePluggableOM(cp)
       , resultImageDirectory_(cp.resultImageDirectory_)

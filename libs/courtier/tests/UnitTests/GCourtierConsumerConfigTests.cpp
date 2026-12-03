@@ -125,8 +125,10 @@ public:
         std::set<std::thread::id> ids; ///< The threads that processed an item
     };
 
-    /** @brief An item due for processing that records into @p seen
-     *  @param seen Where the thread is recorded */
+    /**
+     * @brief An item due for processing that records into @p seen
+     * @param seen Where the thread is recorded
+     */
     explicit ThreadProbe(Seen *seen)
       : seen_(seen) {
         this->mark_as_due_for_processing();
@@ -150,11 +152,13 @@ private:
 
 using probe_ptr = std::unique_ptr<ThreadProbe>;
 
-/** @brief Runs @p n items through @p consumer and returns how many were processed
- *  @param consumer The consumer
- *  @param seen Where the items record their threads
- *  @param n The number of items
- *  @return The number of processed items */
+/**
+ * @brief Runs @p n items through @p consumer and returns how many were processed
+ * @param consumer The consumer
+ * @param seen Where the items record their threads
+ * @param n The number of items
+ * @return The number of processed items
+ */
 std::size_t runBatch(
     Gem::Courtier::GStdThreadConsumerT<ThreadProbe> &consumer,
     ThreadProbe::Seen &seen,
@@ -302,8 +306,10 @@ static_assert(not Gem::Courtier::ConsumerConfig<int>);
 
 namespace {
 
-/** @brief A directory of its own for one test, empty, below the system's temporary directory
- *  @param name The test's part of the directory's name @return The directory */
+/**
+ * @brief A directory of its own for one test, empty, below the system's temporary directory
+ * @param name The test's part of the directory's name @return The directory
+ */
 std::filesystem::path scratchDirectory(const std::string &name) {
     const auto dir = Gem::Common::Testing::processScratchPath("gem_cascade_config_" + name);
     std::error_code ignored;

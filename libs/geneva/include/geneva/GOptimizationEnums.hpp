@@ -451,8 +451,10 @@ template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::adaptionMode> =
     numeric_enum_range<Gem::Geneva::adaptionMode::ALWAYS, Gem::Geneva::adaptionMode::NEVER>();
 
-/** @brief The names of the evaluation policies, as an individual's JSON report carries them (see
- *  enum_names_v in GCommonEnums.hpp) */
+/**
+ * @brief The names of the evaluation policies, as an individual's JSON report carries them (see
+ * enum_names_v in GCommonEnums.hpp)
+ */
 template <>
 inline constexpr auto enum_names_v<Gem::Geneva::evaluationPolicy> =
     std::to_array<std::pair<Gem::Geneva::evaluationPolicy, std::string_view>>(
@@ -484,8 +486,10 @@ inline constexpr auto enum_names_v<Gem::Geneva::updateRule> =
          {Gem::Geneva::updateRule::SWARM_UPDATERULE_CLASSIC, "SWARM_UPDATERULE_CLASSIC"}}
     );
 
-/** @brief The names of the sorting modes, as a configuration file holds them (see enum_names_v in
- *  GCommonEnums.hpp) */
+/**
+ * @brief The names of the sorting modes, as a configuration file holds them (see enum_names_v in
+ * GCommonEnums.hpp)
+ */
 template <>
 inline constexpr auto enum_names_v<Gem::Geneva::sortingMode> =
     std::to_array<std::pair<Gem::Geneva::sortingMode, std::string_view>>(

@@ -146,8 +146,10 @@ bool waitFor(const condition_type &condition, std::chrono::milliseconds limit) {
     return true;
 }
 
-/** A program that initialized MPI below MPI_THREAD_MULTIPLE must be refused. Returns 77 (skipped)
- *  if the MPI library grants MPI_THREAD_MULTIPLE whatever is asked for. */
+/**
+ * A program that initialized MPI below MPI_THREAD_MULTIPLE must be refused. Returns 77 (skipped)
+ * if the MPI library grants MPI_THREAD_MULTIPLE whatever is asked for.
+ */
 int lowThreadLevel(int argc, char **argv) {
     int provided = 0;
     MPI_Init_thread(&argc, &argv, MPI_THREAD_SINGLE, &provided);
@@ -192,8 +194,10 @@ int refusal(int argc, char **argv) {
     return verdict(refused, "a client was refused the MPI consumer");
 }
 
-/** Makes @p n items, of which every @p every -th (if not 0) has the fault @p mode, and each sleeps
- *  @p ms milliseconds (0: none). */
+/**
+ * Makes @p n items, of which every @p every -th (if not 0) has the fault @p mode, and each sleeps
+ * @p ms milliseconds (0: none).
+ */
 std::vector<std::unique_ptr<GFaultyContainer>> makeItems(
     std::size_t n,
     unsigned int ms = 0,
@@ -227,9 +231,11 @@ std::size_t runBatch(
     }));
 }
 
-/** Many batches of changing size from three submitters, with idle phases in between. There is no
- *  time limit (the default), so a lost item or a lost result makes the run hang (ctest's limit ends
- *  it), and nothing may be put back or dropped. */
+/**
+ * Many batches of changing size from three submitters, with idle phases in between. There is no
+ * time limit (the default), so a lost item or a lost result makes the run hang (ctest's limit ends
+ * it), and nothing may be put back or dropped.
+ */
 int soak(consumer_type &consumer, std::size_t workers) {
     constexpr int ROUNDS = 80;
     consumer.startServer();
@@ -284,8 +290,10 @@ int soak(consumer_type &consumer, std::size_t workers) {
     );
 }
 
-/** The stop cases: what the master does before it stops differs, the check is the same --
- *  stopServer() returns within a bound (every client is told the end of the run: runClient()). */
+/**
+ * The stop cases: what the master does before it stops differs, the check is the same --
+ * stopServer() returns within a bound (every client is told the end of the run: runClient()).
+ */
 int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t workers) {
     consumer.startServer();
     bool ok = true;

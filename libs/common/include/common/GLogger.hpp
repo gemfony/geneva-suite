@@ -233,32 +233,42 @@ public:
     template <typename T>
     GLogStreamer operator<<(T const &t);
 
-    /** @brief Forwards a std::ostream manipulator (e.g. std::endl) to a new streamer
-     *  @param val A std::ostream manipulator function pointer
-     *  @return A freshly created GLogStreamer with the manipulator applied */
+    /**
+     * @brief Forwards a std::ostream manipulator (e.g. std::endl) to a new streamer
+     * @param val A std::ostream manipulator function pointer
+     * @return A freshly created GLogStreamer with the manipulator applied
+     */
     GLogStreamer operator<<(std::ostream &(*val)(std::ostream &));
 
-    /** @brief Forwards a std::ios manipulator to a new streamer
-     *  @param val A std::ios manipulator function pointer
-     *  @return A freshly created GLogStreamer with the manipulator applied */
+    /**
+     * @brief Forwards a std::ios manipulator to a new streamer
+     * @param val A std::ios manipulator function pointer
+     * @return A freshly created GLogStreamer with the manipulator applied
+     */
     GLogStreamer operator<<(std::ios &(*val)(std::ios &));
 
-    /** @brief Forwards a std::ios_base manipulator to a new streamer
-     *  @param val A std::ios_base manipulator function pointer
-     *  @return A freshly created GLogStreamer with the manipulator applied */
+    /**
+     * @brief Forwards a std::ios_base manipulator to a new streamer
+     * @param val A std::ios_base manipulator function pointer
+     * @return A freshly created GLogStreamer with the manipulator applied
+     */
     GLogStreamer operator<<(std::ios_base &(*val)(std::ios_base &));
 
-    /** @brief Creates a streamer that logs with a source name (emitted alongside console
-     *  output / appended to a log-file name with an underscore), as in
-     *  GEM_LOGGER.withSource("solver") << ... << GEM_LOGGING
-     *  @param name The source name to attach to the streamer
-     *  @return A freshly created GLogStreamer carrying the source name */
+    /**
+     * @brief Creates a streamer that logs with a source name (emitted alongside console
+     * output / appended to a log-file name with an underscore), as in
+     * GEM_LOGGER.withSource("solver") << ... << GEM_LOGGING
+     * @param name The source name to attach to the streamer
+     * @return A freshly created GLogStreamer carrying the source name
+     */
     GLogStreamer withSource(std::string const &name);
 
-    /** @brief Creates a streamer that writes to a one-time log file, as in
-     *  GEM_LOGGER.toFile("result.txt") << ... << GEM_FILE
-     *  @param path The path of the one-time log file to write to
-     *  @return A freshly created GLogStreamer bound to the given log file */
+    /**
+     * @brief Creates a streamer that writes to a one-time log file, as in
+     * GEM_LOGGER.toFile("result.txt") << ... << GEM_FILE
+     * @param path The path of the one-time log file to write to
+     * @return A freshly created GLogStreamer bound to the given log file
+     */
     GLogStreamer toFile(std::filesystem::path path);
 
     /***************************************************************************/

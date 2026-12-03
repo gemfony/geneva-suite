@@ -496,8 +496,10 @@ protected:
     }
 };
 
-/** @brief A ONE-dimensional flat sphere: a single constrained double in [-5, 5), started at 3.0. Used to
- *  exercise the n_vert == 2 (1-D) Nelder-Mead simplex path. */
+/**
+ * @brief A ONE-dimensional flat sphere: a single constrained double in [-5, 5), started at 3.0. Used to
+ * exercise the n_vert == 2 (1-D) Nelder-Mead simplex path.
+ */
 class Sphere1D : public Genome::GGenomeT<Sphere1D> {
 public:
     using genome_only =
@@ -519,9 +521,11 @@ protected:
     }
 };
 
-/** @brief A flat individual with INVERTED bounds (lower > upper): three constrained doubles declared as
- *  [5, -5]. The genome builder refuses such a range itself, so the bounds are swapped in a copy of the
- *  layout it built: a layout need not come from the builder, and setGenome() has to refuse it as well. */
+/**
+ * @brief A flat individual with INVERTED bounds (lower > upper): three constrained doubles declared as
+ * [5, -5]. The genome builder refuses such a range itself, so the bounds are swapped in a copy of the
+ * layout it built: a layout need not come from the builder, and setGenome() has to refuse it as well.
+ */
 class InvertedBoundsOA : public Genome::GGenomeT<InvertedBoundsOA> {
 public:
     using genome_only =
@@ -551,9 +555,11 @@ protected:
     }
 };
 
-/** @brief A MIXED flat individual: 3 constrained doubles in [-5, 5) plus 2 constrained int32 in [-10, 10].
- *  Used to confirm sep-CMA-ES (an FP-only evolution strategy) optimizes the doubles, leaves the integers
- *  at their start values, and warns rather than crashing on the non-FP parameters. */
+/**
+ * @brief A MIXED flat individual: 3 constrained doubles in [-5, 5) plus 2 constrained int32 in [-10, 10].
+ * Used to confirm sep-CMA-ES (an FP-only evolution strategy) optimizes the doubles, leaves the integers
+ * at their start values, and warns rather than crashing on the non-FP parameters.
+ */
 class MixedOA : public Genome::GGenomeT<MixedOA> {
 public:
     using genome_only =
@@ -584,8 +590,10 @@ protected:
     }
 };
 
-/** @brief An individual with a group on every channel and one group marked as fixed (NEVER), for
- *  the derived default adaption configuration. */
+/**
+ * @brief An individual with a group on every channel and one group marked as fixed (NEVER), for
+ * the derived default adaption configuration.
+ */
 class AllChannelsOA : public Genome::GGenomeT<AllChannelsOA> {
 public:
     using genome_only = void;
@@ -3017,8 +3025,10 @@ TEST_CASE("Nelder-Mead optimizes a 1-D individual", "[flat][oa][nm]") {
 
 namespace {
 
-/** @brief f(x, y) = x^2 + 4 y^2 on the internal coordinate of two unbounded doubles, so that the vertices
- *  and trial points of a hand-built simplex are the points the test names. */
+/**
+ * @brief f(x, y) = x^2 + 4 y^2 on the internal coordinate of two unbounded doubles, so that the vertices
+ * and trial points of a hand-built simplex are the points the test names.
+ */
 class ElongatedBowl2D : public Genome::GGenomeT<ElongatedBowl2D> {
 public:
     using genome_only = void;
@@ -3044,8 +3054,10 @@ public:
     using OA::GNelderMead::applyNelderMeadDecision;
     using OA::GNelderMead::proposeTrials;
 
-    /** @brief One simplex of three vertices in two dimensions, plus its four trial slots, laid out
-     *  by a run of one iteration */
+    /**
+     * @brief One simplex of three vertices in two dimensions, plus its four trial slots, laid out
+     * by a run of one iteration
+     */
     SteppedNelderMead() {
         this->settings().n_simplices = 1;
         this->settings().max_iterations = 1;
@@ -3112,8 +3124,10 @@ TEST_CASE("Nelder-Mead applies trials only to the vertex they were built for", "
 
 namespace {
 
-/** @brief One double; the result is +infinity on [0.5, 5) and -infinity on (-5, -0.5], so that every
- *  two individuals of one sign tie. */
+/**
+ * @brief One double; the result is +infinity on [0.5, 5) and -infinity on (-5, -0.5], so that every
+ * two individuals of one sign tie.
+ */
 class InfiniteEnergy : public Genome::GGenomeT<InfiniteEnergy> {
 public:
     using genome_only = void;
@@ -4808,8 +4822,10 @@ struct GParsedDescription {
     Gem::Geneva::GOptimizationDescription geneva;
     Gem::Common::GParserBuilder gpb;
 
-    /** @brief Parses @p args (the program's name first) and, if one is named, the configuration
-     *  file @p config_file @param args The command line @param config_file The configuration file */
+    /**
+     * @brief Parses @p args (the program's name first) and, if one is named, the configuration
+     * file @p config_file @param args The command line @param config_file The configuration file
+     */
     explicit GParsedDescription(
         std::vector<std::string> args,
         std::filesystem::path const &config_file = {}
@@ -5181,8 +5197,10 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
 /******************************************************************************/
 
 namespace {
-/** @brief An EA of 2 parents and 20 children on a line fit (a class registered for checkpoints),
- *  halted by nothing but its limit on evaluations (or by @p max_iterations). */
+/**
+ * @brief An EA of 2 parents and 20 children on a line fit (a class registered for checkpoints),
+ * halted by nothing but its limit on evaluations (or by @p max_iterations).
+ */
 std::shared_ptr<OA::GEvolutionaryAlgorithm>
 evaluationLimitedEA(std::uint64_t max_evaluations, std::uint32_t max_iterations = 1000) {
     const Gem::Geneva::Individuals::GLineFitIndividual proto(
@@ -5226,8 +5244,10 @@ TEST_CASE("a limit on evaluations ends the run before an iteration that would ex
 /******************************************************************************/
 
 namespace {
-/** @brief An EA that does not state the evaluations of its iterations, as an algorithm of a user's
- *  own that leaves the hook at its default */
+/**
+ * @brief An EA that does not state the evaluations of its iterations, as an algorithm of a user's
+ * own that leaves the hook at its default
+ */
 class UnstatedCountEA : public OA::GEvolutionaryAlgorithm {
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
         return std::nullopt;
@@ -5268,16 +5288,20 @@ TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", 
 /******************************************************************************/
 
 namespace {
-/** @brief One algorithm of the evaluation-limit test: its mnemonic, how it is built, whether its
- *  stated count is exact (or an upper bound) */
+/**
+ * @brief One algorithm of the evaluation-limit test: its mnemonic, how it is built, whether its
+ * stated count is exact (or an upper bound)
+ */
 struct LimitedAlgorithm {
     std::string name;
     std::function<std::shared_ptr<OA::GOptimizationAlgorithmBase>()> make;
     bool exact = true;
 };
 
-/** @brief The algorithms of the test, each small (a short run) and halted by nothing but the limit or
- *  the iteration count */
+/**
+ * @brief The algorithms of the test, each small (a short run) and halted by nothing but the limit or
+ * the iteration count
+ */
 std::vector<LimitedAlgorithm> limitedAlgorithms() {
     auto const sphere = [](auto alg) {
         SphereOA const src;
@@ -5357,8 +5381,10 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
     };
 }
 
-/** @brief Runs @p alg with the given limits and no other halt
- *  @return the algorithm after its run */
+/**
+ * @brief Runs @p alg with the given limits and no other halt
+ * @return the algorithm after its run
+ */
 std::shared_ptr<OA::GOptimizationAlgorithmBase> runLimited(
     std::shared_ptr<OA::GOptimizationAlgorithmBase> alg,
     std::uint32_t max_iterations,

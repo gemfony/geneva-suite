@@ -99,14 +99,18 @@ public:
       : limit_(limit) {
     }
 
-    /** @brief Whether the limit has been reached. @return true once the limit has passed; never
-     *  for a limit of zero or less */
+    /**
+     * @brief Whether the limit has been reached. @return true once the limit has passed; never
+     * for a limit of zero or less
+     */
     [[nodiscard]] bool expired() const noexcept {
         return hasLimit() && stopwatch_.elapsed() >= limit_;
     }
 
-    /** @brief The time left until the limit. @return Zero once the limit has expired;
-     *  duration::max() for a limit of zero or less */
+    /**
+     * @brief The time left until the limit. @return Zero once the limit has expired;
+     * duration::max() for a limit of zero or less
+     */
     [[nodiscard]] duration remaining() const noexcept {
         if(not hasLimit()) {
             return duration::max();
@@ -124,8 +128,10 @@ public:
         return limit_;
     }
 
-    /** @brief Changes the limit; the measurement goes on from the same start.
-     *  @param limit The new limit; zero or less means none */
+    /**
+     * @brief Changes the limit; the measurement goes on from the same start.
+     * @param limit The new limit; zero or less means none
+     */
     void setLimit(duration limit) noexcept {
         limit_ = limit;
     }

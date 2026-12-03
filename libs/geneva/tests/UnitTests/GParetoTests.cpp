@@ -71,8 +71,10 @@ namespace {
 /** The parameter value of a CriteriaPoint that stands for a non-finite criterion */
 constexpr double NON_FINITE = 9.5;
 
-/** The criteria of a benchmark individual at the given parameters, with the given number of criteria
- *  (0: the problem's default) */
+/**
+ * The criteria of a benchmark individual at the given parameters, with the given number of criteria
+ * (0: the problem's default)
+ */
 std::vector<double>
 criteriaAt(paretoBenchmark problem, std::vector<double> const &x, std::size_t n_criteria = 0) {
     GParetoBenchmarkIndividual ind(
@@ -183,8 +185,10 @@ double wfgOnly(std::vector<std::vector<double>> points, std::vector<double> cons
     return OA::Detail::wfgHypervolume(std::move(points), reference, wfgOnly);
 }
 
-/** Points of the positive orthant of the unit sphere in the given number of criteria, which dominate
- *  one another nowhere: the angles of the hyperspherical coordinates step through the given values */
+/**
+ * Points of the positive orthant of the unit sphere in the given number of criteria, which dominate
+ * one another nowhere: the angles of the hyperspherical coordinates step through the given values
+ */
 std::vector<std::vector<double>> spherePoints(std::size_t n_crit, std::size_t n_points) {
     std::vector<std::vector<double>> points;
     for(std::size_t i = 0; i < n_points; ++i) {

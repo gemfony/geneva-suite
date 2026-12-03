@@ -389,8 +389,10 @@ Canvas<T> canvasOf(int width, int height) {
     return c;
 }
 
-/** @brief @p n genomes of @p n_triangles triangles as the factory makes them (each blended with
- *  its own alpha), as scalars of type T. */
+/**
+ * @brief @p n genomes of @p n_triangles triangles as the factory makes them (each blended with
+ * its own alpha), as scalars of type T.
+ */
 template <typename T>
 std::vector<std::vector<T>> randomGenomes(std::size_t n_triangles, int n) {
     GImageIndividual::Config c;
@@ -454,8 +456,10 @@ std::vector<T> borderGenome(int width, int height) {
     return g;
 }
 
-/** @brief The colours of a loop over all pixels and all triangles, without tiles: the circle
- *  test, the edge test and the blend, in genome order. */
+/**
+ * @brief The colours of a loop over all pixels and all triangles, without tiles: the circle
+ * test, the edge test and the blend, in genome order.
+ */
 template <typename T>
 std::vector<T> referenceColours(std::vector<T> const &g, int width, int height) {
     const int NT = static_cast<int>(g.size() - 3) / 10;
@@ -654,8 +658,10 @@ public:
         backend_->initialize(spec);
     }
 
-    /** @brief The scores of the genomes @p genomes (all of one size) against @p canvas, with
-     *  @p shared bytes of shared memory per block and @p threads threads per item. */
+    /**
+     * @brief The scores of the genomes @p genomes (all of one size) against @p canvas, with
+     * @p shared bytes of shared memory per block and @p threads threads per item.
+     */
     std::vector<T> evaluate(
         std::vector<std::vector<T>> const &genomes,
         Canvas<T> const &canvas,
@@ -787,8 +793,10 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     checkParity<double>(1e-12);
 }
 
-/** @brief A launch without the kernel's geometry or shared memory scores every individual NaN (an
- *  evaluation error); the block size the configuration sets does not matter. */
+/**
+ * @brief A launch without the kernel's geometry or shared memory scores every individual NaN (an
+ * evaluation error); the block size the configuration sets does not matter.
+ */
 template <typename T>
 void checkWrongLaunchGivesNaN() {
     auto const canvas = canvasOf<T>(37, 23);

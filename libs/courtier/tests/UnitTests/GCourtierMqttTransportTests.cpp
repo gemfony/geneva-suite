@@ -93,8 +93,10 @@ struct Ended {
     std::string detail;
 };
 
-/** @brief Handlers that record the end, with the words that came with it
- *  @return The handlers and the future of the end */
+/**
+ * @brief Handlers that record the end, with the words that came with it
+ * @return The handlers and the future of the end
+ */
 std::pair<GPeerHandlers, std::future<Ended>> endWatch() {
     auto promise = std::make_shared<std::promise<Ended>>();
     auto future = promise->get_future();
@@ -127,8 +129,10 @@ std::size_t residentKiB() {
     return 0;
 }
 
-/** @brief A port that refuses connections for as long as this object lives: it is bound and does
- *  not listen */
+/**
+ * @brief A port that refuses connections for as long as this object lives: it is bound and does
+ * not listen
+ */
 class ClosedPort {
 public:
     ClosedPort()
@@ -294,8 +298,10 @@ TEST_CASE("MQTT transport: a connection costs its ends a few megabytes", "[court
 }
 
 /******************************************************************************/
-/** No broker: the listener refuses to start and names where it looked; the connector reports no
- *  end, with the broker in the reason. */
+/**
+ * No broker: the listener refuses to start and names where it looked; the connector reports no
+ * end, with the broker in the reason.
+ */
 TEST_CASE(
     "MQTT transport: without a broker the listener refuses to start and the connector fails",
     "[courtier][mqtt]"

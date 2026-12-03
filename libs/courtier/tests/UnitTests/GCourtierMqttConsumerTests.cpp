@@ -78,8 +78,10 @@ bool eventually(condition_type condition) {
     return Gem::Courtier::Tests::eventually(condition, PATIENCE);
 }
 
-/** @brief @return The configuration of a server and its clients on the tests' broker, under a
- *  topic prefix of its own, with a keep-alive of one second (the handshake limit is two) */
+/**
+ * @brief @return The configuration of a server and its clients on the tests' broker, under a
+ * topic prefix of its own, with a keep-alive of one second (the handshake limit is two)
+ */
 GMqttConsumerConfig testConfig() {
     const auto options = mqttTestOptions(1s);
     return GMqttConsumerConfig{
@@ -98,8 +100,10 @@ std::shared_ptr<GMqttConsumerT<GFaultyContainer>> startedServer(const GMqttConsu
     return consumer;
 }
 
-/** @brief A client of @p config that runs on a thread of its own and is asked to close when this
- *  goes (one that is not asked connects again, and its thread is never joined) */
+/**
+ * @brief A client of @p config that runs on a thread of its own and is asked to close when this
+ * goes (one that is not asked connects again, and its thread is never joined)
+ */
 class RunningClient {
 public:
     explicit RunningClient(const GMqttConsumerConfig &config)
@@ -124,8 +128,10 @@ private:
     std::jthread thread_;                                    ///< Runs it; joined after the close
 };
 
-/** @brief @param n How many @param mode What they do @param sleep_ms How long they sleep
- *  @return Work items */
+/**
+ * @brief @param n How many @param mode What they do @param sleep_ms How long they sleep
+ * @return Work items
+ */
 std::vector<item_ptr>
 itemsOf(std::size_t n, fault_mode mode = fault_mode::NONE, unsigned int sleep_ms = 0) {
     std::vector<item_ptr> items;

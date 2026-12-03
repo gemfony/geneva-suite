@@ -133,8 +133,10 @@ public:
         double sub_run_time_per_iteration = 0.;    ///< seconds per iteration of the budget; 0: none
         std::string run_directory = "./meta-runs"; ///< where the run directories are made
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(

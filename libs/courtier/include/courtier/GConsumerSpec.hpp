@@ -49,10 +49,12 @@
 namespace Gem::Courtier {
 
 /******************************************************************************/
-/** @brief The mnemonic of the consumer a process falls back to when none was chosen -- the local
- *  thread-pool consumer (GStdThreadConsumerConfig::MNEMONIC). Stated once, here: it is both the
- *  launcher's default (GLauncherT: the configuration file's key "consumer", and so --consumer) and
- *  the consumer ensureProcessConsumer() builds for a standalone algorithm that was never given one. */
+/**
+ * @brief The mnemonic of the consumer a process falls back to when none was chosen -- the local
+ * thread-pool consumer (GStdThreadConsumerConfig::MNEMONIC). Stated once, here: it is both the
+ * launcher's default (GLauncherT: the configuration file's key "consumer", and so --consumer) and
+ * the consumer ensureProcessConsumer() builds for a standalone algorithm that was never given one.
+ */
 inline constexpr std::string_view GDEFAULTCONSUMERMNEMONIC = "stc";
 
 /******************************************************************************/

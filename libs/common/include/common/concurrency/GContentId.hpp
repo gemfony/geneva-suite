@@ -128,8 +128,10 @@ private:
 /** @brief Hashes a GContentId128 into a std::size_t, so that the id can key an unordered map */
 template <>
 struct std::hash<Gem::Common::Concurrency::GContentId128> {
-    /** @brief The id is a strong hash already; the two words are mixed into one.
-     *  @param id The id to hash @return A std::size_t hash of the id */
+    /**
+     * @brief The id is a strong hash already; the two words are mixed into one.
+     * @param id The id to hash @return A std::size_t hash of the id
+     */
     std::size_t operator()(const Gem::Common::Concurrency::GContentId128 &id) const noexcept {
         return static_cast<std::size_t>(
             id.hi ^ (id.lo + 0x9E3779B97F4A7C15ULL + (id.hi << 6) + (id.hi >> 2))

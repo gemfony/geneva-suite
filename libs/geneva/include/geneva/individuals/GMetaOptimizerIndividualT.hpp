@@ -86,8 +86,10 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::metaOptimi
     numeric_enum_range<
         Gem::Geneva::Individuals::metaOptimizationTarget::BESTFITNESS,
         Gem::Geneva::Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS>();
-/** @brief The names of the meta-optimization targets, in words, as the report of the best
- *  settings names them (see enum_names_v in GCommonEnums.hpp) */
+/**
+ * @brief The names of the meta-optimization targets, in words, as the report of the best
+ * settings names them (see enum_names_v in GCommonEnums.hpp)
+ */
 template <>
 inline constexpr auto enum_names_v<Gem::Geneva::Individuals::metaOptimizationTarget> =
     std::to_array<std::pair<Gem::Geneva::Individuals::metaOptimizationTarget, std::string_view>>(
@@ -134,8 +136,10 @@ struct GMetaOptimizerSettings {
     /// Path and name of the configuration file of the (sub-)evolutionary algorithm
     std::string sub_ea_config = GMETAOPT_DEF_SUBEACONFIG;
 
-    /** @brief The description of the settings (the keys of the configuration file)
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings (the keys of the configuration file)
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GMetaOptimizerSettings;
         using Gem::Common::setting;
@@ -174,8 +178,10 @@ struct GMetaOptimizerSettings {
         );
     }
 
-    /** @brief The number of results an evaluation has under these settings @return 2 for the
-     *  multi-criterion target, else 1 */
+    /**
+     * @brief The number of results an evaluation has under these settings @return 2 for the
+     * multi-criterion target, else 1
+     */
     [[nodiscard]] std::size_t nResults() const {
         return metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == mo_target ? 2 : 1;
     }
@@ -603,8 +609,10 @@ protected:
      * @return The raw result vector (size == numberOfResults())
      */
     /***************************************************************************/
-    /** @brief The per-run measurements evaluate() accumulates across the sub-optimizations and then
-     *  reduces to the raw result (see runOneSubOptimization / assembleEvaluationResult). */
+    /**
+     * @brief The per-run measurements evaluate() accumulates across the sub-optimizations and then
+     * reduces to the raw result (see runOneSubOptimization / assembleEvaluationResult).
+     */
     struct SubRunMeasurements {
         std::vector<double> solver_calls;
         std::vector<double> iterations;
@@ -612,8 +620,10 @@ protected:
     };
 
     /***************************************************************************/
-    /** @brief Runs one sub-optimization (build population, drive adaption, optimize) and appends this
-     *  run's solver-calls / iterations / best-evaluation to @p measurements. */
+    /**
+     * @brief Runs one sub-optimization (build population, drive adaption, optimize) and appends this
+     * run's solver-calls / iterations / best-evaluation to @p measurements.
+     */
     void runOneSubOptimization(
         OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> &ea,
         std::uint32_t pop_size,

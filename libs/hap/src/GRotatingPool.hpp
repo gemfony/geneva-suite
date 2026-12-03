@@ -85,14 +85,18 @@ public:
     /** @brief Destroys ring_ first (joining its producer), then backend_; see the member-order note. */
     ~GRotatingPool() = default;
 
-    /** @brief Claims the next chunk and returns a pointer to its span for in-place reading.
-     *  @return Pointer to CHUNK_WORDS words inside one of the pools */
+    /**
+     * @brief Claims the next chunk and returns a pointer to its span for in-place reading.
+     * @return Pointer to CHUNK_WORDS words inside one of the pools
+     */
     const std::uint64_t *claimSpan() {
         return ring_.claimSpan();
     }
 
-    /** @brief Claims the next chunk and copies it out word-by-word into dst.
-     *  @param dst Destination buffer (at least CHUNK_WORDS words) */
+    /**
+     * @brief Claims the next chunk and copies it out word-by-word into dst.
+     * @param dst Destination buffer (at least CHUNK_WORDS words)
+     */
     void copyChunkInto(std::uint64_t *dst) {
         ring_.copyChunkInto(dst);
     }

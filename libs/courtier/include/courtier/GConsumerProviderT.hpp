@@ -93,8 +93,10 @@ public:
     [[nodiscard]] virtual std::string getMnemonic() const = 0;
     /** @brief A human-readable name, for listings @return The name */
     [[nodiscard]] virtual std::string getName() const = 0;
-    /** @brief Registers the family's command-line options, bound to values the provider keeps
-     *  @param gpb The launcher's parser */
+    /**
+     * @brief Registers the family's command-line options, bound to values the provider keeps
+     * @param gpb The launcher's parser
+     */
     virtual void registerOptions(Gem::Common::GParserBuilder &gpb) = 0;
     /**
      * @brief The family's configuration after the parse: @p chosen (a choice made in main(), the
@@ -106,17 +108,25 @@ public:
      */
     [[nodiscard]] virtual std::any
     configuration(const Gem::Common::GParserBuilder &gpb, const std::any &chosen) const = 0;
-    /** @brief Builds the consumer; called on a submitter only @param spec Mnemonic and
-     *  configuration @return The consumer */
+    /**
+     * @brief Builds the consumer; called on a submitter only @param spec Mnemonic and
+     * configuration @return The consumer
+     */
     virtual consumer_ptr setup(const ConsumerSpec &spec) = 0;
-    /** @brief Builds the client; called on a client only @param spec Mnemonic and configuration
-     *  @return The client, or nullptr for a consumer without clients */
+    /**
+     * @brief Builds the client; called on a client only @param spec Mnemonic and configuration
+     * @return The client, or nullptr for a consumer without clients
+     */
     [[nodiscard]] virtual client_ptr buildClient(const ConsumerSpec &spec) const = 0;
-    /** @brief Whether a process choosing this consumer can be its client (--client)
-     *  @return true for a networked consumer */
+    /**
+     * @brief Whether a process choosing this consumer can be its client (--client)
+     * @return true for a networked consumer
+     */
     [[nodiscard]] virtual bool needsClient() const = 0;
-    /** @brief Whether the consumer decides the role of a process at run time (from an MPI rank)
-     *  instead of from --client @return false by default */
+    /**
+     * @brief Whether the consumer decides the role of a process at run time (from an MPI rank)
+     * instead of from --client @return false by default
+     */
     [[nodiscard]] virtual bool determinesRoleAtRuntime() const {
         return false;
     }
@@ -132,8 +142,10 @@ public:
         return client_requested && this->needsClient() ? processRole::CLIENT
                                                        : processRole::SUBMITTER;
     }
-    /** @brief Writes the configuration files this provider owns alone (--update_configs); none by
-     *  default */
+    /**
+     * @brief Writes the configuration files this provider owns alone (--update_configs); none by
+     * default
+     */
     virtual void materializeConfigFiles() const { /* owns none */
     }
     /**
@@ -205,15 +217,19 @@ public:
         return std::string(MNEMONIC);
     }
 
-    /** @brief Registers the family's options (the struct's description), bound to this
-     *  provider's struct @param gpb The launcher's parser */
+    /**
+     * @brief Registers the family's options (the struct's description), bound to this
+     * provider's struct @param gpb The launcher's parser
+     */
     void registerOptions(Gem::Common::GParserBuilder &gpb) final {
         bound_ = config_type{};
         Gem::Common::registerCLSettings(gpb, bound_);
     }
 
-    /** @brief See GConsumerProviderT::configuration() @param gpb The parser after its parse
-     *  @param chosen A configuration chosen in main(), or empty @return The configuration */
+    /**
+     * @brief See GConsumerProviderT::configuration() @param gpb The parser after its parse
+     * @param chosen A configuration chosen in main(), or empty @return The configuration
+     */
     [[nodiscard]] std::any
     configuration(const Gem::Common::GParserBuilder &gpb, const std::any &chosen) const final {
         if(not chosen.has_value()) {

@@ -113,8 +113,10 @@ bool eventually(condition_type condition) {
     return condition();
 }
 
-/** @brief A port that refuses connections for as long as this object lives: it is bound and does
- *  not listen, so no other process can take it meanwhile */
+/**
+ * @brief A port that refuses connections for as long as this object lives: it is bound and does
+ * not listen, so no other process can take it meanwhile
+ */
 class ClosedPort {
 public:
     ClosedPort()
@@ -162,8 +164,10 @@ bool reaches(const std::string &address, unsigned short port) {
     return not ec;
 }
 
-/** @brief A started listener on an address and a port the system chooses; it keeps the peers it
- *  is handed without starting them, and stops when it goes */
+/**
+ * @brief A started listener on an address and a port the system chooses; it keeps the peers it
+ * is handed without starting them, and stops when it goes
+ */
 class KeepingListener {
 public:
     explicit KeepingListener(const std::string &address)
@@ -221,8 +225,10 @@ std::string startFailure(const std::string &address) {
 } /* anonymous namespace */
 
 /******************************************************************************/
-/** A port that cannot be bound makes start() throw, with the port in the message; the listener
- *  is then as if it had not been started. */
+/**
+ * A port that cannot be bound makes start() throw, with the port in the message; the listener
+ * is then as if it had not been started.
+ */
 TEST_CASE(
     "GWebsocketListener: a port that is taken makes start throw and names the port",
     "[courtier][websocket][transport]"
@@ -247,8 +253,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** Port 0 lets the system choose; the listener tells which port it got, and a connector reaches it:
- *  the listener hands the server's end to on_peer, on a thread of its own, and both ends open. */
+/**
+ * Port 0 lets the system choose; the listener tells which port it got, and a connector reaches it:
+ * the listener hands the server's end to on_peer, on a thread of its own, and both ends open.
+ */
 TEST_CASE(
     "GWebsocketListener: port 0 yields a port that a connector reaches",
     "[courtier][websocket][transport]"
@@ -310,8 +318,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** A listener on 127.0.0.1 is not reached on another address of this host; one on the default
- *  address, every IPv4 interface, is reached on both. */
+/**
+ * A listener on 127.0.0.1 is not reached on another address of this host; one on the default
+ * address, every IPv4 interface, is reached on both.
+ */
 TEST_CASE(
     "GWebsocketListener: only the default address is reached on every address of this host",
     "[courtier][websocket][transport]"
@@ -339,8 +349,10 @@ TEST_CASE("GWebsocketListener: listens on an IPv6 address", "[courtier][websocke
 }
 
 /******************************************************************************/
-/** A listening address that is no IP address -- a host name included -- makes start() throw with
- *  the address in the message. */
+/**
+ * A listening address that is no IP address -- a host name included -- makes start() throw with
+ * the address in the message.
+ */
 TEST_CASE(
     "GWebsocketListener: an address that is no IP address makes start throw and names it",
     "[courtier][websocket][transport]"
@@ -352,8 +364,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** An IP address that belongs to no interface of this host makes start() throw with the address
- *  in the message (192.0.2.1 is reserved for documentation). */
+/**
+ * An IP address that belongs to no interface of this host makes start() throw with the address
+ * in the message (192.0.2.1 is reserved for documentation).
+ */
 TEST_CASE(
     "GWebsocketListener: an address of no interface of this host makes start throw and names it",
     "[courtier][websocket][transport]"
@@ -510,8 +524,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** The listener names its ping interval: the one its sessions name to their clients in the HELLO
- *  (0: no keep-alive). */
+/**
+ * The listener names its ping interval: the one its sessions name to their clients in the HELLO
+ * (0: no keep-alive).
+ */
 TEST_CASE(
     "GWebsocketListener: keepAlive names the ping interval",
     "[courtier][websocket][transport]"
@@ -525,8 +541,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** After stop() the listener makes no peer: a client that connects is refused, and on_peer is not
- *  called. Three connections before it get the ids 1, 2 and 3. */
+/**
+ * After stop() the listener makes no peer: a client that connects is refused, and on_peer is not
+ * called. Three connections before it get the ids 1, 2 and 3.
+ */
 TEST_CASE(
     "GWebsocketListener: the ids count from 1 and no peer comes after stop",
     "[courtier][websocket][transport]"
@@ -572,8 +590,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** endWork() lets the open connections go without onClosed (GListenerI::endWork(), rule 5): the
- *  handlers are dropped, and with them what they hold. */
+/**
+ * endWork() lets the open connections go without onClosed (GListenerI::endWork(), rule 5): the
+ * handlers are dropped, and with them what they hold.
+ */
 TEST_CASE(
     "GWebsocketListener: endWork lets open connections go without onClosed",
     "[courtier][websocket][transport]"

@@ -77,8 +77,10 @@
 namespace Gem::Courtier::Tests {
 
 /******************************************************************************/
-/** @brief @return The port of the tests' broker, as the fixture wrote it
- *  @throws std::runtime_error if there is none */
+/**
+ * @brief @return The port of the tests' broker, as the fixture wrote it
+ * @throws std::runtime_error if there is none
+ */
 inline unsigned short mqttBrokerPort() {
     std::ifstream file(std::string(GCOURTIER_MQTT_BROKER_DIR) + "/port");
     unsigned int port = 0;
@@ -90,8 +92,10 @@ inline unsigned short mqttBrokerPort() {
     return static_cast<unsigned short>(port);
 }
 
-/** @brief @param keep_alive The MQTT keep-alive @return Options for the tests' broker, with a topic
- *  prefix no other test uses */
+/**
+ * @brief @param keep_alive The MQTT keep-alive @return Options for the tests' broker, with a topic
+ * prefix no other test uses
+ */
 inline Gem::Courtier::Consumers::GMqttOptions
 mqttTestOptions(std::chrono::seconds keep_alive = std::chrono::seconds(15)) {
     static std::mt19937_64 engine{std::random_device{}()};
@@ -142,8 +146,10 @@ public:
     boost::asio::any_io_executor executor() {
         return ctx_.get_executor();
     }
-    /** @brief Lets the threads run out of work (at most five seconds), then stops the context and
-     *  joins them; the context stays */
+    /**
+     * @brief Lets the threads run out of work (at most five seconds), then stops the context and
+     * joins them; the context stays
+     */
     void join() {
         guard_.reset();
         std::ignore = idle_->wait_for(std::chrono::seconds(5));
@@ -181,8 +187,10 @@ public:
             peers_.push_back(std::move(peer));
         });
     }
-    /** @brief Stops the listener, lets go of the ends, joins the handlers' threads and ends the
-     *  listener's work */
+    /**
+     * @brief Stops the listener, lets go of the ends, joins the handlers' threads and ends the
+     * listener's work
+     */
     ~MqttServer() {
         listener_->stop();
         {
@@ -219,8 +227,10 @@ private:
     std::vector<peer_ptr> peers_; ///< The ends handed out, in order
 };
 
-/** @brief Asks @p connector for a connection on @p executor and waits for it, at most ten seconds
- *  @return The client's end, or none and the reason */
+/**
+ * @brief Asks @p connector for a connection on @p executor and waits for it, at most ten seconds
+ * @return The client's end, or none and the reason
+ */
 inline std::pair<std::shared_ptr<Gem::Courtier::Consumers::GPeerI>, std::string> mqttConnect(
     Gem::Courtier::Consumers::GMqttConnector &connector,
     const boost::asio::any_io_executor &executor
@@ -293,8 +303,10 @@ public:
     void startAgain() {
         REQUIRE(this->script_("start", port_) == 0);
     }
-    /** @brief Stops its process (SIGSTOP): it reads, forwards and answers nothing, while its
-     *  clients' connections stay open and what they send waits in its sockets */
+    /**
+     * @brief Stops its process (SIGSTOP): it reads, forwards and answers nothing, while its
+     * clients' connections stay open and what they send waits in its sockets
+     */
     void pause() {
         REQUIRE(this->signal_(SIGSTOP));
         paused_ = true;
@@ -306,8 +318,10 @@ public:
     }
 
 private:
-    /** @brief Sends @p signal to the broker of this directory's pid file, if that process is a
-     *  mosquitto (never any other) @param signal The signal @return Whether it was sent */
+    /**
+     * @brief Sends @p signal to the broker of this directory's pid file, if that process is a
+     * mosquitto (never any other) @param signal The signal @return Whether it was sent
+     */
     [[nodiscard]] bool signal_(int signal) const {
         std::ifstream pid_file(dir_ + "/pid");
         pid_t pid = 0;
@@ -319,8 +333,10 @@ private:
         return (comm >> name) && name == "mosquitto" && ::kill(pid, signal) == 0;
     }
 
-    /** @brief Runs the script on this broker's directory (it ends within seconds)
-     *  @return Its exit status */
+    /**
+     * @brief Runs the script on this broker's directory (it ends within seconds)
+     * @return Its exit status
+     */
     [[nodiscard]] int script_(const std::string &action, unsigned short port = 0) const {
         std::string command = std::string("'") + GCOURTIER_MQTT_BROKER_SCRIPT + "' " + action +
                               " '" + GCOURTIER_MOSQUITTO + "' '" + dir_ + "'";

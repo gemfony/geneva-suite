@@ -104,8 +104,10 @@ private:
     std::size_t n_updates_ = 0;                     ///< The number of updates
 };
 
-/** A benchmark problem, the number of its criteria, and the numbers of parameters and of iterations
- *  it runs with */
+/**
+ * A benchmark problem, the number of its criteria, and the numbers of parameters and of iterations
+ * it runs with
+ */
 struct Problem {
     paretoBenchmark problem;
     std::size_t n_criteria;

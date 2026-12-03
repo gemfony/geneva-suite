@@ -173,9 +173,11 @@ public:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Initialization with a frame kind and a work item
-     *  @param kind The frame kind
-     *  @param payload_ptr The work item transported by this frame (sole ownership is taken by move) */
+    /**
+     * @brief Initialization with a frame kind and a work item
+     * @param kind The frame kind
+     * @param payload_ptr The work item transported by this frame (sole ownership is taken by move)
+     */
     GCommandContainerT(GFrameKind kind, std::unique_ptr<processable_type> payload_ptr)
       : payload_(std::move(payload_ptr)) {
         head_.kind = kind;
@@ -197,10 +199,12 @@ public:
     GCommandContainerT &operator=(const GCommandContainerT &) = delete;
 
     //-------------------------------------------------------------------------
-    /** @brief Resets the frame to a new kind, dropping head and payload, so a reused container
-     *  never carries stale data into the next message.
-     *  @param kind The new frame kind (defaults to NONE, i.e. cleared)
-     *  @return A reference to this object */
+    /**
+     * @brief Resets the frame to a new kind, dropping head and payload, so a reused container
+     * never carries stale data into the next message.
+     * @param kind The new frame kind (defaults to NONE, i.e. cleared)
+     * @return A reference to this object
+     */
     const GCommandContainerT &reset(GFrameKind kind = GFrameKind::NONE) {
         head_ = GFrameHead{};
         head_.kind = kind;
@@ -209,10 +213,12 @@ public:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Resets the frame to a new kind carrying a work item
-     *  @param kind The new frame kind
-     *  @param payload_ptr The work item to carry (sole ownership is taken by move)
-     *  @return A reference to this object */
+    /**
+     * @brief Resets the frame to a new kind carrying a work item
+     * @param kind The new frame kind
+     * @param payload_ptr The work item to carry (sole ownership is taken by move)
+     * @return A reference to this object
+     */
     const GCommandContainerT &
     reset(GFrameKind kind, std::unique_ptr<processable_type> payload_ptr) {
         reset(kind);
@@ -232,8 +238,10 @@ public:
         return head_.kind;
     }
 
-    /** @brief Sets the outcome of a WORK or a RESULT (it names the item).
-     *  @param outcome The item's lifecycle report */
+    /**
+     * @brief Sets the outcome of a WORK or a RESULT (it names the item).
+     * @param outcome The item's lifecycle report
+     */
     void setOutcome(GProcessingOutcome outcome) {
         head_.outcome = std::move(outcome);
     }
@@ -242,12 +250,14 @@ public:
         return head_.outcome;
     }
 
-    /** @brief Makes the frame a HELLO with a build, a program identity, a keep-alive interval and
-     *  a release
-     *  @param build The server's build (the commit of its Geneva sources)
-     *  @param program The identity of the server's program (empty: none)
-     *  @param keep_alive The keep-alive interval of the connection (0: none)
-     *  @param release The server's Geneva release (GEM_VERSION_STRING) */
+    /**
+     * @brief Makes the frame a HELLO with a build, a program identity, a keep-alive interval and
+     * a release
+     * @param build The server's build (the commit of its Geneva sources)
+     * @param program The identity of the server's program (empty: none)
+     * @param keep_alive The keep-alive interval of the connection (0: none)
+     * @param release The server's Geneva release (GEM_VERSION_STRING)
+     */
     void setHello(
         std::string build,
         std::string program,
@@ -296,8 +306,10 @@ public:
     void setLibraryPayload(library_payload_type payload) {
         payload_ = std::move(payload);
     }
-    /** @brief @return A pointer to the carried library payload, or nullptr if the frame carries
-     *  something else */
+    /**
+     * @brief @return A pointer to the carried library payload, or nullptr if the frame carries
+     * something else
+     */
     [[nodiscard]] const library_payload_type *libraryPayload() const noexcept {
         return std::get_if<library_payload_type>(&payload_);
     }
@@ -315,15 +327,19 @@ public:
         payload_ = std::move(payload_ptr);
     }
 
-    /** @brief Retrieves the carried work item (a non-destructive borrow; releaseItem() takes it).
-     *  @return A pointer to the carried work item, or nullptr if this frame carries none */
+    /**
+     * @brief Retrieves the carried work item (a non-destructive borrow; releaseItem() takes it).
+     * @return A pointer to the carried work item, or nullptr if this frame carries none
+     */
     [[nodiscard]] const processable_type *item() const noexcept {
         const auto *held = std::get_if<std::unique_ptr<processable_type>>(&payload_);
         return held != nullptr ? held->get() : nullptr;
     }
 
-    /** @brief Extracts (moves out) the carried work item; the payload is empty afterwards.
-     *  @return The work item (empty if the frame carried none) */
+    /**
+     * @brief Extracts (moves out) the carried work item; the payload is empty afterwards.
+     * @return The work item (empty if the frame carried none)
+     */
     std::unique_ptr<processable_type> releaseItem() {
         auto *held = std::get_if<std::unique_ptr<processable_type>>(&payload_);
         if(held == nullptr) {
@@ -370,23 +386,29 @@ public:
     [[nodiscard]] std::string headToString(Gem::Common::serializationMode mode) const {
         return Gem::Common::archiveToString("head", head_, mode);
     }
-    /** @brief Archives the payload @param mode The serialization format
-     *  @param prefix The bytes the payload follows (empty by default; container_to_string() passes
-     *  the frame's head, so the message is built in one buffer)
-     *  @return @p prefix followed by the archived payload */
+    /**
+     * @brief Archives the payload @param mode The serialization format
+     * @param prefix The bytes the payload follows (empty by default; container_to_string() passes
+     * the frame's head, so the message is built in one buffer)
+     * @return @p prefix followed by the archived payload
+     */
     [[nodiscard]] std::string
     payloadToString(Gem::Common::serializationMode mode, std::string prefix = {}) const {
         // The blob send-once interning lives inside the work item's own save() (an ambient
         // GWireSerializationScope, if any, is honoured there).
         return Gem::Common::archiveToString("payload", payload_, mode, std::move(prefix));
     }
-    /** @brief Reads the head; the payload is left as it is
-     *  @param bytes The archived head @param mode The serialization format */
+    /**
+     * @brief Reads the head; the payload is left as it is
+     * @param bytes The archived head @param mode The serialization format
+     */
     void headFromString(std::string_view bytes, Gem::Common::serializationMode mode) {
         Gem::Common::archiveFromString("head", head_, bytes, mode);
     }
-    /** @brief Reads the payload @param bytes The archived payload
-     *  @param mode The serialization format */
+    /**
+     * @brief Reads the payload @param bytes The archived payload
+     * @param mode The serialization format
+     */
     void payloadFromString(std::string_view bytes, Gem::Common::serializationMode mode) {
         Gem::Common::archiveFromString("payload", payload_, bytes, mode);
     }

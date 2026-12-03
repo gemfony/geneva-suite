@@ -130,27 +130,29 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     /** @brief The typed half this class derives (result store and pre-/post-processors) */
     using typed_base = Gem::Courtier::GTypedProcessableT<GGenome, individual_processing_result>;
 
-    /** @brief Single declaration of ALL this class's data, feeding the GReflectiveInterfaceBaseT-generated
-     *  name_()/load_()/compare_() as well as save()/load() below.
+    /**
+     * @brief Single declaration of ALL this class's data, feeding the GReflectiveInterfaceBaseT-generated
+     * name_()/load_()/compare_() as well as save()/load() below.
      *
-     *  - the typed base (GTypedProcessableT: the GProcessable lifecycle, the result store and the
-     *    pre-/post-processors with their vetoes) rides make_base_object_member<>: serialized and loaded
-     *    as a whole, not compared;
-     *  - the two vetoes are object state and are compared: the base lists them as compare-only
-     *    descriptors (vetoMembersForCompare_()), which it serializes and loads itself;
-     *  - the two plain feasibility members are ordinary make_member (serialized + loaded + compared);
-     *  - the shared 1:N policy is state but not per-individual identity (serialized + loaded, not
-     *    compared);
-     *  - the OA scratch is copy-loaded and not compared, and its wire form (serialized on a checkpoint,
-     *    omitted on the wire) rides make_wire_omitted_ptr_member;
-     *  - the four value channels are plain members;
-     *  - the shared structural layout_ is a load-only member (make_load_only_member): plain-assigned on
-     *    load (it is SHARED, not value-copied) and excluded from compare_() (it is problem metadata, not
-     *    per-individual identity) and from the folded serialize() -- save()/load() below emit it through
-     *    the bespoke send-once wire protocol.
-     *  @tparam self_type The (const or non-const) deduced type of *this
-     *  @param self A reference to *this whose members are tied into the tuple
-     *  @return A tuple of named member references */
+     * - the typed base (GTypedProcessableT: the GProcessable lifecycle, the result store and the
+     *   pre-/post-processors with their vetoes) rides make_base_object_member<>: serialized and loaded
+     *   as a whole, not compared;
+     * - the two vetoes are object state and are compared: the base lists them as compare-only
+     *   descriptors (vetoMembersForCompare_()), which it serializes and loads itself;
+     * - the two plain feasibility members are ordinary make_member (serialized + loaded + compared);
+     * - the shared 1:N policy is state but not per-individual identity (serialized + loaded, not
+     *   compared);
+     * - the OA scratch is copy-loaded and not compared, and its wire form (serialized on a checkpoint,
+     *   omitted on the wire) rides make_wire_omitted_ptr_member;
+     * - the four value channels are plain members;
+     * - the shared structural layout_ is a load-only member (make_load_only_member): plain-assigned on
+     *   load (it is SHARED, not value-copied) and excluded from compare_() (it is problem metadata, not
+     *   per-individual identity) and from the folded serialize() -- save()/load() below emit it through
+     *   the bespoke send-once wire protocol.
+     * @tparam self_type The (const or non-const) deduced type of *this
+     * @param self A reference to *this whose members are tied into the tuple
+     * @return A tuple of named member references
+     */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::tuple_cat(
@@ -172,11 +174,13 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         );
     }
 
-    /** @brief Post-load hook (invoked by the GReflectiveInterfaceBaseT-generated load_() after the members are
-     *  loaded): re-key the parameter-count cache to the just-shared layout, as setLayout() does. The
-     *  cache also re-keys lazily on the next access, so
-     *  this is the eager, explicit form of that invalidation.
-     *  @see setLayout(), cachedCount() */
+    /**
+     * @brief Post-load hook (invoked by the GReflectiveInterfaceBaseT-generated load_() after the members are
+     * loaded): re-key the parameter-count cache to the just-shared layout, as setLayout() does. The
+     * cache also re-keys lazily on the next access, so
+     * this is the eager, explicit form of that invalidation.
+     * @see setLayout(), cachedCount()
+     */
     void postLoad_() {
         counts_layout_sp_.reset();
     }
@@ -306,15 +310,19 @@ public:
     /** @brief The destructor */
     ~GGenome() override = default;
 
-    /** @brief Un-hide the inherited public load(shared_ptr/unique_ptr/ref) overloads, which the
-     *  split-member load(archive_type&, unsigned) below would otherwise hide by name. */
+    /**
+     * @brief Un-hide the inherited public load(shared_ptr/unique_ptr/ref) overloads, which the
+     * split-member load(archive_type&, unsigned) below would otherwise hide by name.
+     */
     using Gem::Common::GCommonInterfaceT<GGenome>::load;
 
     /** @brief Installs the value arrays + shared layout produced by a GGenomeBuilder. */
     void setGenome(GenomeData const &g);
 
-    /** @brief Direct, shared access to the structural layout (problem metadata).
-     *  @return A shared handle to the immutable layout describing bounds, grouping and adaption config */
+    /**
+     * @brief Direct, shared access to the structural layout (problem metadata).
+     * @return A shared handle to the immutable layout describing bounds, grouping and adaption config
+     */
     std::shared_ptr<const GGenomeLayout> getLayout() const noexcept {
         return layout_;
     }
@@ -352,11 +360,13 @@ public:
     /***************************************************************************/
     // The copy into a caller's buffer without allocation (the GPU marshallers' hot path).
 
-    /** @brief Writes the external values of the par_type channel into a caller buffer, without allocating.
-     *  @tparam par_type The parameter value type (double, float or std::int32_t)
-     *  @param dst The destination buffer (must hold countParameters<par_type>(am) values)
-     *  @param am The activity mode selecting which parameters are written
-     *  @return The number of values written into dst */
+    /**
+     * @brief Writes the external values of the par_type channel into a caller buffer, without allocating.
+     * @tparam par_type The parameter value type (double, float or std::int32_t)
+     * @param dst The destination buffer (must hold countParameters<par_type>(am) values)
+     * @param am The activity mode selecting which parameters are written
+     * @return The number of values written into dst
+     */
     template <typename par_type>
     std::size_t copyParameterValuesTo(
         par_type *dst,
@@ -386,20 +396,24 @@ public:
     /** @brief Perform a cross-over operation between this genome and another (a GGenome). */
     [[nodiscard]] std::shared_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
 
-    /** @brief Cross-over in place: this genome takes the tail of each value channel of another (the one
-     *  point at which cross-over is customized; crossOverWith() uses it too). */
+    /**
+     * @brief Cross-over in place: this genome takes the tail of each value channel of another (the one
+     * point at which cross-over is customized; crossOverWith() uses it too).
+     */
     virtual void crossOverInPlace(GGenome const &other);
 
     /** @brief Retrieves parameters relevant for the evaluation from another GGenome. */
     virtual void cannibalize(GGenome &cp_base);
 
-    /** @brief Absorbs the parameter values and the shared structural layout of @p src into this genome,
-     *  in place (no relocation), leaving this genome's results, lifecycle and OA scratch alone.
+    /**
+     * @brief Absorbs the parameter values and the shared structural layout of @p src into this genome,
+     * in place (no relocation), leaving this genome's results, lifecycle and OA scratch alone.
      *
-     *  The genome-half counterpart of absorbResultsFrom(): a worker that MODIFIED its copy returns the
-     *  whole individual, and the server writes those parameters into the population element it already
-     *  holds rather than swapping the element out (its address is load-bearing).
-     *  @param src The returned genome supplying the parameter values + layout */
+     * The genome-half counterpart of absorbResultsFrom(): a worker that MODIFIED its copy returns the
+     * whole individual, and the server writes those parameters into the population element it already
+     * holds rather than swapping the element out (its address is load-bearing).
+     * @param src The returned genome supplying the parameter values + layout
+     */
     void absorbGenomeFrom(const GGenome &src) {
         dv_ = src.dv_;
         fv_ = src.fv_;
@@ -412,10 +426,12 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief Changes this genome for the standard tests (common/testing/GStandardTests.hpp): its
-     *  parameter values and its assigned iteration. A genome that adds members calls this function
-     *  and changes its own.
-     *  @return Whether the genome was changed (always true) */
+    /**
+     * @brief Changes this genome for the standard tests (common/testing/GStandardTests.hpp): its
+     * parameter values and its assigned iteration. A genome that adds members calls this function
+     * and changes its own.
+     * @return Whether the genome was changed (always true)
+     */
     bool modifyForTest();
 
     /***************************************************************************/
@@ -435,8 +451,10 @@ protected:
     virtual bool randomInit_(activityMode const &am);
 
 private:
-    /** @brief Installs a new shared layout and invalidates the parameter-count cache.
-     *  @param layout The new shared, immutable layout (the count cache is re-keyed to it) */
+    /**
+     * @brief Installs a new shared layout and invalidates the parameter-count cache.
+     * @param layout The new shared, immutable layout (the count cache is re-keyed to it)
+     */
     void setLayout(std::shared_ptr<const GGenomeLayout> layout) {
         layout_ = std::move(layout);
         // Re-key the count cache. Holding a copy of the shared_ptr keeps the layout alive while cached, so
@@ -444,8 +462,10 @@ private:
         counts_layout_sp_.reset();
     }
 
-    /** @brief Maps an activity mode to a cache column (0 == ALL, 1 == ACTIVEONLY, 2 == INACTIVEONLY).
-     *  @param am The activity mode. @return The cache column index */
+    /**
+     * @brief Maps an activity mode to a cache column (0 == ALL, 1 == ACTIVEONLY, 2 == INACTIVEONLY).
+     * @param am The activity mode. @return The cache column index
+     */
     static std::size_t amIndex(activityMode const &am) {
         switch(am) {
         case activityMode::ACTIVEONLY:
@@ -458,11 +478,13 @@ private:
         }
     }
 
-    /** @brief Returns a cached parameter count, recomputing the whole cache if the layout has changed.
-     *  The cache is keyed on the SHARED layout (a held shared_ptr), so a structural change (a new layout
-     *  object) re-keys it and the layout cannot be freed-and-reused underneath us while cached.
-     *  @param type_idx The channel index (0 double, 1 float, 2 int32, 3 bool)
-     *  @param am The activity mode. @return The number of matching parameters */
+    /**
+     * @brief Returns a cached parameter count, recomputing the whole cache if the layout has changed.
+     * The cache is keyed on the SHARED layout (a held shared_ptr), so a structural change (a new layout
+     * object) re-keys it and the layout cannot be freed-and-reused underneath us while cached.
+     * @param type_idx The channel index (0 double, 1 float, 2 int32, 3 bool)
+     * @param am The activity mode. @return The number of matching parameters
+     */
     std::size_t cachedCount(std::size_t type_idx, activityMode const &am) const {
         // The activity mode of each cache column, the inverse of amIndex()
         static constexpr std::array<activityMode, 3> COUNT_MODES{
@@ -490,10 +512,12 @@ private:
     /***************************************************************************/
     // Activity / fold helpers (genome-agnostic value mapping).
 
-    /** @brief Whether a value with the given active flag matches the requested activity mode.
-     *  @param active The per-parameter active flag (non-zero == active)
-     *  @param am The requested activity mode
-     *  @return true if the parameter should be included under the given activity mode */
+    /**
+     * @brief Whether a value with the given active flag matches the requested activity mode.
+     * @param active The per-parameter active flag (non-zero == active)
+     * @param am The requested activity mode
+     * @return true if the parameter should be included under the given activity mode
+     */
     static bool amMatch(std::uint8_t active, activityMode const &am) {
         switch(am) {
         case activityMode::ACTIVEONLY:
@@ -506,10 +530,12 @@ private:
         }
     }
 
-    /** @brief THE single source of truth for the per-element internal->external map (§2.1).
-     *  @tparam T The channel's value type (double / float / int32)
-     *  @param ch The channel layout. @param stored The internally stored value. @param k The index
-     *  @return The external (user-coordinate) representation of the stored value */
+    /**
+     * @brief THE single source of truth for the per-element internal->external map (§2.1).
+     * @tparam T The channel's value type (double / float / int32)
+     * @param ch The channel layout. @param stored The internally stored value. @param k The index
+     * @return The external (user-coordinate) representation of the stored value
+     */
     template <typename T>
     static T externalValue(ChannelLayout<T> const &ch, T stored, std::size_t k) {
         if constexpr(std::is_floating_point_v<T>) {
@@ -541,11 +567,13 @@ private:
         }
     }
 
-    /** @brief The per-element EXTERNAL->INTERNAL map for a floating-point external write (§2.2).
-     *  @tparam T The floating-point channel's value type (double / float)
-     *  @param ch The channel layout. @param x The external value. @param k The index
-     *  @param allow_upper_bound Whether a value exactly on the (inclusive) upper bound is accepted
-     *  @return The normalized internal coordinate to store */
+    /**
+     * @brief The per-element EXTERNAL->INTERNAL map for a floating-point external write (§2.2).
+     * @tparam T The floating-point channel's value type (double / float)
+     * @param ch The channel layout. @param x The external value. @param k The index
+     * @param allow_upper_bound Whether a value exactly on the (inclusive) upper bound is accepted
+     * @return The normalized internal coordinate to store
+     */
     template <typename T>
     static T externalToInternalChecked(
         ChannelLayout<T> const &ch,
@@ -579,13 +607,15 @@ private:
     /***************************************************************************/
     // Per-type channel helpers -- the templated bodies the public surface forwards to.
 
-    /** @brief Visits the values of a channel that an activity mode selects -- the one loop of the bulk
-     *  reads and writes of a channel. The activity mode is decided once per channel, not per value: for
-     *  all parameters (the common case) the loop has no test at all.
-     *  @tparam visitor_type A callable visit(k, pos) for value k, the pos-th selected value
-     *  @param n The number of values of the channel. @param active The per-value active flags
-     *  @param am The activity mode. @param visit The visitor
-     *  @return The number of values visited */
+    /**
+     * @brief Visits the values of a channel that an activity mode selects -- the one loop of the bulk
+     * reads and writes of a channel. The activity mode is decided once per channel, not per value: for
+     * all parameters (the common case) the loop has no test at all.
+     * @tparam visitor_type A callable visit(k, pos) for value k, the pos-th selected value
+     * @param n The number of values of the channel. @param active The per-value active flags
+     * @param am The activity mode. @param visit The visitor
+     * @return The number of values visited
+     */
     template <typename visitor_type>
     static std::size_t forSelected(
         std::size_t n,
@@ -608,12 +638,14 @@ private:
         return pos;
     }
 
-    /** @brief Writes the selected values of a channel, mapped to their external values, into a caller
-     *  buffer: the one bulk read of a channel. Each value goes through externalValue(), so the result is
-     *  that of the per-value map, bit for bit.
-     *  @tparam T The channel's value type. @param dst The destination buffer
-     *  @param ch The channel layout. @param store The internal value storage. @param am The activity mode
-     *  @return The number of values written into dst */
+    /**
+     * @brief Writes the selected values of a channel, mapped to their external values, into a caller
+     * buffer: the one bulk read of a channel. Each value goes through externalValue(), so the result is
+     * that of the per-value map, bit for bit.
+     * @tparam T The channel's value type. @param dst The destination buffer
+     * @param ch The channel layout. @param store The internal value storage. @param am The activity mode
+     * @return The number of values written into dst
+     */
     template <typename T>
     static std::size_t copyParameterValuesToImpl(
         T *dst,
@@ -626,8 +658,10 @@ private:
         });
     }
 
-    /** @brief Adaption-time write-fold (§2.2): contains every bounded value in the store.
-     *  @tparam T The channel's value type. @param ch The channel layout. @param store The storage (folded) */
+    /**
+     * @brief Adaption-time write-fold (§2.2): contains every bounded value in the store.
+     * @tparam T The channel's value type. @param ch The channel layout. @param store The storage (folded)
+     */
     template <typename T>
     static void foldChannelInPlace(ChannelLayout<T> const &ch, std::vector<T> &store) {
         for(std::size_t k = 0; k < store.size(); ++k) {
@@ -643,9 +677,11 @@ private:
         }
     }
 
-    /** @brief Writes a vector of EXTERNAL values back into the active slots of a channel (§2.2).
-     *  @tparam T The channel's value type. @param in The incoming external values, one per selected slot
-     *  @param ch The channel layout. @param store The storage to update. @param am The activity mode */
+    /**
+     * @brief Writes a vector of EXTERNAL values back into the active slots of a channel (§2.2).
+     * @tparam T The channel's value type. @param in The incoming external values, one per selected slot
+     * @param ch The channel layout. @param store The storage to update. @param am The activity mode
+     */
     template <typename T>
     void assignImpl(
         std::span<T const> in,
@@ -664,10 +700,12 @@ private:
         });
     }
 
-    /** @brief Appends a channel's active values in their raw INTERNAL representation (§2.3).
-     *  @tparam T The channel's value type. @param out The vector the values are appended to (each widened
-     *  to double). @param ch The channel layout. @param store The internal value storage. @param am The
-     *  activity mode */
+    /**
+     * @brief Appends a channel's active values in their raw INTERNAL representation (§2.3).
+     * @tparam T The channel's value type. @param out The vector the values are appended to (each widened
+     * to double). @param ch The channel layout. @param store The internal value storage. @param am The
+     * activity mode
+     */
     template <typename T>
     static void appendInternalValues(
         std::vector<double> &out,
@@ -682,9 +720,11 @@ private:
         }
     }
 
-    /** @brief Writes a vector of raw INTERNAL values back into the active slots of an FP channel (§2.2).
-     *  @tparam T The FP channel's value type. @param in The incoming internal values
-     *  @param ch The channel layout. @param store The storage to update. @param am The activity mode */
+    /**
+     * @brief Writes a vector of raw INTERNAL values back into the active slots of an FP channel (§2.2).
+     * @tparam T The FP channel's value type. @param in The incoming internal values
+     * @param ch The channel layout. @param store The storage to update. @param am The activity mode
+     */
     template <typename T>
     void assignInternalImpl(
         std::span<T const> in,
@@ -705,9 +745,11 @@ private:
         }
     }
 
-    /** @brief Counts how many of a channel's parameters match the requested activity mode.
-     *  @tparam T The channel's value type. @param ch The channel layout. @param am The activity mode
-     *  @return The number of matching parameters */
+    /**
+     * @brief Counts how many of a channel's parameters match the requested activity mode.
+     * @tparam T The channel's value type. @param ch The channel layout. @param am The activity mode
+     * @return The number of matching parameters
+     */
     template <typename T>
     std::size_t countImpl(ChannelLayout<T> const &ch, activityMode const &am) const {
         std::size_t n = 0;
@@ -719,9 +761,11 @@ private:
         return n;
     }
 
-    /** @brief Collects the lower/upper bounds of a channel's active parameters.
-     *  @tparam T The channel's value type. @param l Lower bounds out. @param u Upper bounds out
-     *  @param ch The channel layout. @param am The activity mode */
+    /**
+     * @brief Collects the lower/upper bounds of a channel's active parameters.
+     * @tparam T The channel's value type. @param l Lower bounds out. @param u Upper bounds out
+     * @param ch The channel layout. @param am The activity mode
+     */
     template <typename T>
     void boundariesImpl(
         std::vector<T> &l,
@@ -749,8 +793,10 @@ private:
     /***************************************************************************/
     // The bool channel is stored as bytes; these adapt the byte storage to the bool-typed surface.
 
-    /** @brief Collects the active bool parameters from the byte storage.
-     *  @param am The activity mode. @return The values of the matching bool parameters */
+    /**
+     * @brief Collects the active bool parameters from the byte storage.
+     * @param am The activity mode. @return The values of the matching bool parameters
+     */
     [[nodiscard]] std::vector<bool> boolParameterValues(activityMode const &am) const {
         std::vector<bool> out;
         for(std::size_t k = 0; k < bv_.size(); ++k) {
@@ -760,8 +806,10 @@ private:
         }
         return out;
     }
-    /** @brief Writes a bool vector back into the active slots of the byte storage.
-     *  @param in The incoming bool values. @param am The activity mode */
+    /**
+     * @brief Writes a bool vector back into the active slots of the byte storage.
+     * @param in The incoming bool values. @param am The activity mode
+     */
     void assignBool(std::vector<bool> const &in, activityMode const &am) {
         std::size_t pos = 0;
         for(std::size_t k = 0; k < bv_.size(); ++k) {
@@ -770,8 +818,10 @@ private:
             }
         }
     }
-    /** @brief Collects the bounds of the active bool parameters (always [false, true]).
-     *  @param l Lower bounds out. @param u Upper bounds out. @param am The activity mode */
+    /**
+     * @brief Collects the bounds of the active bool parameters (always [false, true]).
+     * @param l Lower bounds out. @param u Upper bounds out. @param am The activity mode
+     */
     void boundariesBool(std::vector<bool> &l, std::vector<bool> &u, activityMode const &am) const {
         l.clear();
         u.clear();
@@ -803,9 +853,11 @@ private:
     // The channel of a value type, chosen at compile time (normalized-genome architecture, §2). The bool
     // channel is stored as bytes, so the public templates treat it in a branch of its own.
 
-    /** @brief The values of the channel of type T, empty if the genome has none (the generic readers over
-     *  all channels use it; the public parameterValues() refuses an absent channel).
-     *  @tparam T The parameter value type. @param am The activity mode. @return The values */
+    /**
+     * @brief The values of the channel of type T, empty if the genome has none (the generic readers over
+     * all channels use it; the public parameterValues() refuses an absent channel).
+     * @tparam T The parameter value type. @param am The activity mode. @return The values
+     */
     template <typename T>
     [[nodiscard]] std::vector<T>
     channelValues(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
@@ -864,8 +916,10 @@ private:
         }
     }
 
-    /** @brief @tparam T double, float or std::int32_t. @return The internal storage of the channel of
-     *  type T (const iff *this is const) */
+    /**
+     * @brief @tparam T double, float or std::int32_t. @return The internal storage of the channel of
+     * type T (const iff *this is const)
+     */
     template <typename T, typename self_type>
     // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
     auto &channelStore(this self_type &&self) {
@@ -946,9 +1000,11 @@ public:
         double evaluation_time = 0.
     );
 
-    /** @brief An evaluation a caller supplies to process(): it gets the candidate, read-only,
-     *  and returns the raw results in the order evaluate() returns them (main criterion at
-     *  index 0, one entry per criterion). */
+    /**
+     * @brief An evaluation a caller supplies to process(): it gets the candidate, read-only,
+     * and returns the raw results in the order evaluate() returns them (main criterion at
+     * index 0, one entry per criterion).
+     */
     using evaluation_function = std::move_only_function<std::vector<double>(const GGenome &)>;
 
     /**
@@ -1013,8 +1069,10 @@ public:
     [[nodiscard]] const GGenomeSettings &settings() const {
         return policy_->settings();
     }
-    /** @brief Checks settings (GGenomeSettings::check()) and takes them over into the shared
-     *  problem policy @param settings The settings */
+    /**
+     * @brief Checks settings (GGenomeSettings::check()) and takes them over into the shared
+     * problem policy @param settings The settings
+     */
     void setSettings(const GGenomeSettings &settings) {
         policy_->setSettings(settings);
     }
@@ -1056,8 +1114,10 @@ public:
         return assigned_iteration_;
     }
 
-    /** @brief @return The number of adaptions performed during the last adaption (read from the OA
-     *  scratch, where the adaption machinery records it; 0 if no scratch is attached) */
+    /**
+     * @brief @return The number of adaptions performed during the last adaption (read from the OA
+     * scratch, where the adaption machinery records it; 0 if no scratch is attached)
+     */
     [[nodiscard]] std::size_t getNAdaptions() const {
         return scratch_ ? scratch_->getNAdaptions() : 0;
     }
@@ -1088,8 +1148,10 @@ public:
     // it permutes coherently through every sort / select / swap; it is server-side state, dropped at the
     // algorithm boundary (resetPersonality / clearScratch), and never travels on the wire (see serialize()).
 
-    /** @brief The optimization-algorithm-owned scratch (personality + POD adaption state).
-     *  @return A reference to the scratch store */
+    /**
+     * @brief The optimization-algorithm-owned scratch (personality + POD adaption state).
+     * @return A reference to the scratch store
+     */
     GAuxiliaryStore &scratch() noexcept {
         return *scratch_;
     }
@@ -1116,9 +1178,11 @@ public:
         );
     }
 
-    /** @brief The personality-traits base pointer.
-     *  @return A shared pointer to this entity's GPersonalityTraits
-     *  @throw gem_exception if the personality pointer is empty */
+    /**
+     * @brief The personality-traits base pointer.
+     * @return A shared pointer to this entity's GPersonalityTraits
+     * @throw gem_exception if the personality pointer is empty
+     */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits() {
         Gem::Common::checkThat(
             nullptr != scratch_->personalityRef(),
@@ -1127,9 +1191,11 @@ public:
         return scratch_->personalityRef();
     }
 
-    /** @brief Sets the personality of this entity.
-     *  @param gpt The personality-traits object to install (must be non-null)
-     *  @throw gem_exception if gpt is empty */
+    /**
+     * @brief Sets the personality of this entity.
+     * @param gpt The personality-traits object to install (must be non-null)
+     * @throw gem_exception if gpt is empty
+     */
     void setPersonality(std::shared_ptr<GPersonalityTraits> gpt) {
         if(not gpt) {
             throw Gem::Common::gem_exception(
@@ -1144,8 +1210,10 @@ public:
         scratch_->clearScratch();
     }
 
-    /** @brief A string identifier for the current personality.
-     *  @return The personality's name(), or "PERSONALITY_NONE" if no personality is set */
+    /**
+     * @brief A string identifier for the current personality.
+     * @return The personality's name(), or "PERSONALITY_NONE" if no personality is set
+     */
     [[nodiscard]] std::string getPersonality() const {
         if(scratch_->personalityRef()) {
             return scratch_->personalityRef()->name();
@@ -1290,8 +1358,10 @@ public:
         return countParameters<double>(am) + countParameters<float>(am);
     }
 
-    /** @brief The external values of all FP parameters in one double vector: the double-typed first, then
-     *  the float-typed widened to double. @param am The activity mode. @return The values */
+    /**
+     * @brief The external values of all FP parameters in one double vector: the double-typed first, then
+     * the float-typed widened to double. @param am The activity mode. @return The values
+     */
     [[nodiscard]] std::vector<double>
     fpParameterValues(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
         std::vector<double> par_vec = this->channelValues<double>(am);
@@ -1300,8 +1370,10 @@ public:
         return par_vec;
     }
 
-    /** @brief Scatters a double vector ordered as fpParameterValues() back onto the FP parameters.
-     *  @param par_vec The combined double vector. @param am The activity mode */
+    /**
+     * @brief Scatters a double vector ordered as fpParameterValues() back onto the FP parameters.
+     * @param par_vec The combined double vector. @param am The activity mode
+     */
     void assignFPValueVector(
         std::vector<double> const &par_vec,
         activityMode const &am = activityMode::DEFAULTACTIVITYMODE
@@ -1331,8 +1403,10 @@ public:
         }
     }
 
-    /** @brief Lower/upper boundaries of all FP parameters (matching fpParameterValues() ordering).
-     *  @param l_bnd_vec Lower bounds out (cleared). @param u_bnd_vec Upper bounds out (cleared). @param am The activity mode */
+    /**
+     * @brief Lower/upper boundaries of all FP parameters (matching fpParameterValues() ordering).
+     * @param l_bnd_vec Lower bounds out (cleared). @param u_bnd_vec Upper bounds out (cleared). @param am The activity mode
+     */
     void boundariesFP(
         std::vector<double> &l_bnd_vec,
         std::vector<double> &u_bnd_vec,
@@ -1361,8 +1435,10 @@ public:
     // filtering nor the float channel matters, the spans internalDoubleValues() / internalFloatValues()
     // read the same storage without a copy.
 
-    /** @brief The raw INTERNAL values of all FP parameters in one double vector (double-typed first, then
-     *  float-typed widened to double). @param am The activity mode. @return The values */
+    /**
+     * @brief The raw INTERNAL values of all FP parameters in one double vector (double-typed first, then
+     * float-typed widened to double). @param am The activity mode. @return The values
+     */
     [[nodiscard]] std::vector<double>
     internalFPValues(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
         std::vector<double> par_vec;
@@ -1371,8 +1447,10 @@ public:
         return par_vec;
     }
 
-    /** @brief Scatters a vector of raw INTERNAL values back onto the FP parameters (folds bounded values,
-     *  never range-validates). @param par_vec The combined internal-value vector. @param am The activity mode */
+    /**
+     * @brief Scatters a vector of raw INTERNAL values back onto the FP parameters (folds bounded values,
+     * never range-validates). @param par_vec The combined internal-value vector. @param am The activity mode
+     */
     void assignFPValueVectorInternal(
         std::vector<double> const &par_vec,
         activityMode const &am = activityMode::DEFAULTACTIVITYMODE
@@ -1426,9 +1504,11 @@ protected:
      */
     void setFitness_(std::vector<double> const &f_cnt);
 
-    /** @brief Records the feasibility (validity) level -- normally filled by fulfillsConstraints() during
-     *  evaluation; exposed here so a return reconciliation can carry the worker-computed value.
-     *  @param validity_level The validity level (<= 1 == feasible) */
+    /**
+     * @brief Records the feasibility (validity) level -- normally filled by fulfillsConstraints() during
+     * evaluation; exposed here so a return reconciliation can carry the worker-computed value.
+     * @param validity_level The validity level (<= 1 == feasible)
+     */
     void setValidityLevel(double validity_level) {
         validity_level_ = validity_level;
     }
@@ -1475,15 +1555,17 @@ protected:
     /***************************************************************************/
     // Pure-virtual hooks implemented by the genome layer.
 
-    /** @brief The evaluation hook a concrete individual implements: computes and RETURNS this individual's
-     *  raw result vector (size 1 for a single-criterion problem, one entry per criterion otherwise -- main
-     *  at index 0). It reads the individual through @c this (genome via parameterValues(), any per-run context via
-     *  the individual's own accessors) and RETURNS the results; the caller (@c runEvaluation_) writes them and
-     *  applies feasibility + policy + PROCESSED, so the hook itself sets no fitness. The single evaluation
-     *  call site dispatches here for a locally-evaluated individual; process(evaluation) calls the
-     *  supplied evaluation there instead. Implemented by every concrete
-     *  individual (the value-bearing genome layer's problem definition).
-     *  @return The raw result vector */
+    /**
+     * @brief The evaluation hook a concrete individual implements: computes and RETURNS this individual's
+     * raw result vector (size 1 for a single-criterion problem, one entry per criterion otherwise -- main
+     * at index 0). It reads the individual through @c this (genome via parameterValues(), any per-run context via
+     * the individual's own accessors) and RETURNS the results; the caller (@c runEvaluation_) writes them and
+     * applies feasibility + policy + PROCESSED, so the hook itself sets no fitness. The single evaluation
+     * call site dispatches here for a locally-evaluated individual; process(evaluation) calls the
+     * supplied evaluation there instead. Implemented by every concrete
+     * individual (the value-bearing genome layer's problem definition).
+     * @return The raw result vector
+     */
     virtual std::vector<double> evaluate() = 0;
 
 private:
@@ -1504,10 +1586,12 @@ private:
     [[nodiscard]] std::vector<double> transformed_fitness_vec_() const final;
 
     /***************************************************************************/
-    /** @brief Re-attaches the OA-owned scratch from @p original onto this individual (the wire omits the
-     *  scratch, so a networked return arrives without it; the consumer grafts it back from the retained
-     *  original -- see Gem::Courtier::GProcessable::graftRetainedStateFrom()).
-     *  @param original The originally-submitted item supplying the scratch (ignored if not a GGenome) */
+    /**
+     * @brief Re-attaches the OA-owned scratch from @p original onto this individual (the wire omits the
+     * scratch, so a networked return arrives without it; the consumer grafts it back from the retained
+     * original -- see Gem::Courtier::GProcessable::graftRetainedStateFrom()).
+     * @param original The originally-submitted item supplying the scratch (ignored if not a GGenome)
+     */
     void graftRetainedStateFrom_(const Gem::Courtier::GProcessable &original) override {
         const auto *src = dynamic_cast<const GGenome *>(&original);
         if(src != nullptr && src->scratch_) {
@@ -1522,18 +1606,22 @@ private:
         }
     }
 
-    /** @brief In-place return reconciliation (see Gem::Courtier::GProcessable::absorbResultsFrom): absorbs
-     *  the returned item's computed results + evaluation-derived local state + processing lifecycle, while
-     *  KEEPING this live population element's own genome value channels (an `evaluation` return leaves them
-     *  untouched; a full return grafts the genome separately, see GNetworkedConsumerT::checkin) and its
-     *  OA-owned scratch. Keeping the object in place (rather than swapping in the deserialized return) is
-     *  what preserves its heap address across a networked round-trip. */
+    /**
+     * @brief In-place return reconciliation (see Gem::Courtier::GProcessable::absorbResultsFrom): absorbs
+     * the returned item's computed results + evaluation-derived local state + processing lifecycle, while
+     * KEEPING this live population element's own genome value channels (an `evaluation` return leaves them
+     * untouched; a full return grafts the genome separately, see GNetworkedConsumerT::checkin) and its
+     * OA-owned scratch. Keeping the object in place (rather than swapping in the deserialized return) is
+     * what preserves its heap address across a networked round-trip.
+     */
     void absorbResultsFrom_(const Gem::Courtier::GProcessable &src) override;
 
-    /** @brief In-place full deep copy (see Gem::Courtier::GProcessable::loadContentFrom): replaces this
-     *  item's whole content (genome + results + scratch + lifecycle) with a copy of @p src without
-     *  relocating the object, so a concurrent snapshot of population addresses stays valid. Used by the
-     *  clone-on-partial-return refill to substitute a viable sibling into a failed slot. */
+    /**
+     * @brief In-place full deep copy (see Gem::Courtier::GProcessable::loadContentFrom): replaces this
+     * item's whole content (genome + results + scratch + lifecycle) with a copy of @p src without
+     * relocating the object, so a concurrent snapshot of population addresses stays valid. Used by the
+     * clone-on-partial-return refill to substitute a viable sibling into a failed slot.
+     */
     bool loadContentFrom_(const Gem::Courtier::GProcessable &src) override;
 
     /***************************************************************************/
@@ -1545,39 +1633,49 @@ private:
         evaluation_function *evaluation
     );
 
-    /** @brief The core step of the processing lifecycle: the fault injector's hook around
-     *  runEvaluation_(). Shared by process() and completeProcessing(). */
+    /**
+     * @brief The core step of the processing lifecycle: the fault injector's hook around
+     * runEvaluation_(). Shared by process() and completeProcessing().
+     */
     void processingCore_(
         const std::vector<individual_processing_result> &res_vec,
         evaluation_function *evaluation
     );
 
-    /** @brief The evaluation body run inside process(): feasibility check + evaluate()/res_vec
-     *  adoption + the evaluation-policy transform. */
+    /**
+     * @brief The evaluation body run inside process(): feasibility check + evaluate()/res_vec
+     * adoption + the evaluation-policy transform.
+     */
     void runEvaluation_(
         const std::vector<individual_processing_result> &res_vec,
         evaluation_function *evaluation
     );
 
-    /** @brief runEvaluation_() feasible branch: adopt the raw results and apply the evaluation-policy
-     *  transform (or worst-case the surface if the user flagged an error). */
+    /**
+     * @brief runEvaluation_() feasible branch: adopt the raw results and apply the evaluation-policy
+     * transform (or worst-case the surface if the user flagged an error).
+     */
     void finalizeFeasibleEvaluation_(
         const std::vector<individual_processing_result> &res_vec,
         evaluation_function *evaluation
     );
 
-    /** @brief Adopts the raw results into the result store -- either from a non-empty res_vec
-     *  (external GPU/network path), from the evaluation supplied to process(), or from a local
-     *  evaluate() -- returning the main (index-0) raw result and storing the secondary criteria.
-     *  Worst-cases the whole surface and rethrows on any failure. Extracted from runEvaluation_(). */
+    /**
+     * @brief Adopts the raw results into the result store -- either from a non-empty res_vec
+     * (external GPU/network path), from the evaluation supplied to process(), or from a local
+     * evaluate() -- returning the main (index-0) raw result and storing the secondary criteria.
+     * Worst-cases the whole surface and rethrows on any failure. Extracted from runEvaluation_().
+     */
     double adoptRawResults_(
         const std::vector<individual_processing_result> &res_vec,
         evaluation_function *evaluation
     );
 
-    /** @brief Applies the configured invalidity policy (worst-case, or the sigmoid barrier value)
-     *  to the whole quality surface of a constraint-violating candidate. Shared by
-     *  runEvaluation_() and setFitness_(). */
+    /**
+     * @brief Applies the configured invalidity policy (worst-case, or the sigmoid barrier value)
+     * to the whole quality surface of a constraint-violating candidate. Shared by
+     * runEvaluation_() and setFitness_().
+     */
     void applyInvalidityPolicy_();
 
     /** @brief Sets every raw and transformed fitness to the same value. @param val The value */
@@ -1599,9 +1697,11 @@ private:
     std::uint32_t assigned_iteration_ = 0; ///< The parent algorithm's optimization-cycle iteration
     double validity_level_ = 0.;           ///< How valid the current solution is (<= 1 == feasible)
 
-    /** @brief The OA-owned scratch (personality object + per-group adaption POD blocks). Always allocated
-     *  (so the accessors never null-check); deep-copied on clone/load; serialized only on a checkpoint
-     *  (omitted on the wire, see serialize()); excluded from the compared identity (not in localMembers_). */
+    /**
+     * @brief The OA-owned scratch (personality object + per-group adaption POD blocks). Always allocated
+     * (so the accessors never null-check); deep-copied on clone/load; serialized only on a checkpoint
+     * (omitted on the wire, see serialize()); excluded from the compared identity (not in localMembers_).
+     */
     std::unique_ptr<GAuxiliaryStore> scratch_ = std::make_unique<GAuxiliaryStore>();
 };
 

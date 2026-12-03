@@ -65,9 +65,11 @@ namespace {
 // GemContribution / GemModuleManifest are plain-C types at global scope (the module manifest is a
 // language-agnostic ABI boundary), so they are named unqualified below.
 
-/** @brief Contribution 1 -- the individual (claim-once). The thunk hands back a heap GIndividualFactoryPtr
- *  across the plain-C void* boundary; the loader moves it out and returns it for GOptimizer to
- *  claim. */
+/**
+ * @brief Contribution 1 -- the individual (claim-once). The thunk hands back a heap GIndividualFactoryPtr
+ * across the plain-C void* boundary; the loader moves it out and returns it for GOptimizer to
+ * claim.
+ */
 void *make_individual() {
     return new Gem::Geneva::GIndividualFactoryPtr(
         std::make_shared<Gem::Geneva::Genome::GIndividualFactory<GGPUParaboloid>>(
@@ -76,8 +78,10 @@ void *make_individual() {
     );
 }
 
-/** @brief Contribution 2 -- the GPU marshaller, registered under the "cuda" device target, reading its
- *  GPU-consumer config (backend + kernel selection) from ./config/GGPUConsumer.json. */
+/**
+ * @brief Contribution 2 -- the GPU marshaller, registered under the "cuda" device target, reading its
+ * GPU-consumer config (backend + kernel selection) from ./config/GGPUConsumer.json.
+ */
 void *make_marshaller() {
     return new Gem::Geneva::GMarshallerProviderPtr(
         std::make_shared<Gem::Geneva::GGPUMarshallerProviderT<GGPUParaboloidMarshaller>>(

@@ -95,17 +95,21 @@ public:
         /** @brief Default constructor: an empty (no-op) reservation */
         Reservation() = default;
 
-        /** @brief Move constructor: takes over the other handle's reservation
-         *  @param other The handle to take the reservation from (left empty) */
+        /**
+         * @brief Move constructor: takes over the other handle's reservation
+         * @param other The handle to take the reservation from (left empty)
+         */
         Reservation(Reservation &&other) noexcept
           : budget_(std::exchange(other.budget_, nullptr))
           , key_(std::exchange(other.key_, 0))
           , granted_(std::exchange(other.granted_, 0)) { /* nothing */
         }
 
-        /** @brief Move assignment: releases any held reservation, then takes over the other's
-         *  @param other The handle to take the reservation from (left empty)
-         *  @return A reference to this handle */
+        /**
+         * @brief Move assignment: releases any held reservation, then takes over the other's
+         * @param other The handle to take the reservation from (left empty)
+         * @return A reference to this handle
+         */
         Reservation &operator=(Reservation &&other) noexcept {
             if(this != &other) {
                 release();
@@ -124,8 +128,10 @@ public:
         Reservation(const Reservation &) = delete;
         Reservation &operator=(const Reservation &) = delete;
 
-        /** @brief The number of threads the pool should actually start
-         *  @return The granted thread count (0 only for an empty handle) */
+        /**
+         * @brief The number of threads the pool should actually start
+         * @return The granted thread count (0 only for an empty handle)
+         */
         [[nodiscard]] unsigned int granted() const noexcept {
             return granted_;
         }
@@ -140,10 +146,12 @@ public:
         }
 
     private:
-        /** @brief Constructs a live handle (used by GThreadBudget::reserve())
-         *  @param budget The owning budget
-         *  @param key The registry key of this reservation
-         *  @param granted The granted thread count */
+        /**
+         * @brief Constructs a live handle (used by GThreadBudget::reserve())
+         * @param budget The owning budget
+         * @param key The registry key of this reservation
+         * @param granted The granted thread count
+         */
         Reservation(GThreadBudget *budget, std::size_t key, unsigned int granted)
           : budget_(budget)
           , key_(key)
@@ -216,21 +224,27 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief The current sum of reserved threads across all live reservations
-     *  @return The reserved total */
+    /**
+     * @brief The current sum of reserved threads across all live reservations
+     * @return The reserved total
+     */
     [[nodiscard]] unsigned int reserved() const {
         std::scoped_lock const lk(mutex_);
         return reserved_;
     }
 
-    /** @brief The soft ceiling the budget compares against
-     *  @return The number of hardware threads */
+    /**
+     * @brief The soft ceiling the budget compares against
+     * @return The number of hardware threads
+     */
     [[nodiscard]] unsigned int ceiling() const {
         return getNHardwareThreads();
     }
 
-    /** @brief Whether the reserved total exceeds the hardware ceiling
-     *  @return true if more threads are reserved than the hardware provides */
+    /**
+     * @brief Whether the reserved total exceeds the hardware ceiling
+     * @return true if more threads are reserved than the hardware provides
+     */
     [[nodiscard]] bool oversubscribed() const {
         return reserved() > ceiling();
     }
@@ -254,9 +268,11 @@ private:
             elasticity; ///< Whether the pool could run smaller (recorded for diagnostics)
     };
 
-    /** @brief Returns a reservation to the budget (called by Reservation only). It does not throw:
-     *  reserve() asked ceiling() first, which returns its cached value from then on.
-     *  @param key The registry key handed out by reserve() */
+    /**
+     * @brief Returns a reservation to the budget (called by Reservation only). It does not throw:
+     * reserve() asked ceiling() first, which returns its cached value from then on.
+     * @param key The registry key handed out by reserve()
+     */
     void release_(std::size_t key) noexcept {
         std::scoped_lock const lk(mutex_);
         if(const auto it = entries_.find(key); it != entries_.end()) {
@@ -269,15 +285,19 @@ private:
         }
     }
 
-    /** @brief The reserved total above which the warning fires (mutex_ must be held or irrelevant)
-     *  @return ceiling() x OVERSUBSCRIPTION_FACTOR, as an integer count */
+    /**
+     * @brief The reserved total above which the warning fires (mutex_ must be held or irrelevant)
+     * @return ceiling() x OVERSUBSCRIPTION_FACTOR, as an integer count
+     */
     [[nodiscard]] unsigned int warnThreshold_() const {
         return static_cast<unsigned int>(static_cast<double>(ceiling()) * OVERSUBSCRIPTION_FACTOR);
     }
 
-    /** @brief The n largest live reservations, aggregated by source name (mutex_ must be held)
-     *  @param n The maximum number of (source, count) pairs to return
-     *  @return The aggregated reservations, largest first */
+    /**
+     * @brief The n largest live reservations, aggregated by source name (mutex_ must be held)
+     * @param n The maximum number of (source, count) pairs to return
+     * @return The aggregated reservations, largest first
+     */
     [[nodiscard]] std::vector<std::pair<std::string, unsigned int>>
     topReservations_(std::size_t n) const {
         std::map<std::string, unsigned int> by_source;

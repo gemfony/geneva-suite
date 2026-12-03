@@ -60,9 +60,11 @@ namespace Gem::Courtier {
 /******************************************************************************/
 namespace Detail {
 
-/** @brief The random salt of this process: the first half of every lineage id minted in it.
- *  One instance per process (defined in the courtier library, not in the header, so that a
- *  loaded module and its host agree on it). */
+/**
+ * @brief The random salt of this process: the first half of every lineage id minted in it.
+ * One instance per process (defined in the courtier library, not in the header, so that a
+ * loaded module and its host agree on it).
+ */
 [[nodiscard]] std::uint64_t lineageSalt() noexcept;
 
 /**
@@ -349,14 +351,18 @@ public:
         this->clearStoredResults_();
     }
 
-    /** @brief Marks this item as being due for processing (DO_PROCESS; a begun processing is
-     *  forgotten, so the item is begun again before it is completed). */
+    /**
+     * @brief Marks this item as being due for processing (DO_PROCESS; a begun processing is
+     * forgotten, so the item is begun again before it is completed).
+     */
     void mark_as_due_for_processing() {
         this->assignStatus_(processingStatus::DO_PROCESS);
     }
 
-    /** @brief Sets the UNPROCESSED flag so the item will not be processed (a begun processing is
-     *  forgotten). */
+    /**
+     * @brief Sets the UNPROCESSED flag so the item will not be processed (a begun processing is
+     * forgotten).
+     */
     void mark_as_ignorable() {
         this->assignStatus_(processingStatus::UNPROCESSED);
     }
@@ -937,9 +943,11 @@ protected:
         processingStatus::DO_PROCESS; ///< A new item is due: it has no result for its content yet
 
 private:
-    /** @brief Marks or unmarks this item as a substitute (see isSubstitute()); the consumer's
-     *  reconciliation is the only caller.
-     *  @param substitute Whether the item stands in for one whose evaluation failed or went missing */
+    /**
+     * @brief Marks or unmarks this item as a substitute (see isSubstitute()); the consumer's
+     * reconciliation is the only caller.
+     * @param substitute Whether the item stands in for one whose evaluation failed or went missing
+     */
     void setSubstitute_(bool substitute) noexcept {
         submission_marks_.substitute = substitute;
     }

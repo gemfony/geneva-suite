@@ -53,8 +53,10 @@ namespace Gem::Geneva {
  * claim. Consumers are courtier's: a consumer module is loaded by the launcher.
  */
 struct LoadedModule {
-    /** @brief The module's individual content-creator factory, or null if it contributes no
-     *  individual. */
+    /**
+     * @brief The module's individual content-creator factory, or null if it contributes no
+     * individual.
+     */
     GIndividualFactoryPtr individual;
     /** @brief How many optimization algorithms the module registered into @c oaFactoryStore(). */
     std::uint32_t oa_count = 0;

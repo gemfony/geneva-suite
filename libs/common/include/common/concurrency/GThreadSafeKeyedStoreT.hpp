@@ -85,9 +85,11 @@ public:
 
     /***************************************************************************/
 
-    /** @brief Retrieves a value into an out-parameter.
-     *  @param key The key to look up. @param out Receives the value on a hit (untouched on a miss).
-     *  @return true on a hit (out written), false on a miss. */
+    /**
+     * @brief Retrieves a value into an out-parameter.
+     * @param key The key to look up. @param out Receives the value on a hit (untouched on a miss).
+     * @return true on a hit (out written), false on a miss.
+     */
     bool get(const ordered_key_type &key, mapped_value_type &out) const {
         std::scoped_lock const guard(mutex_);
         if(auto const it = kvp_.find(key); it != kvp_.end()) {
@@ -97,8 +99,10 @@ public:
         return false;
     }
 
-    /** @brief Retrieves a value as an optional.
-     *  @param key The key to look up. @return The value, or std::nullopt on a miss. */
+    /**
+     * @brief Retrieves a value as an optional.
+     * @param key The key to look up. @return The value, or std::nullopt on a miss.
+     */
     std::optional<mapped_value_type> get(const ordered_key_type &key) const {
         std::scoped_lock const guard(mutex_);
         if(auto const it = kvp_.find(key); it != kvp_.end()) {
@@ -107,24 +111,30 @@ public:
         return std::nullopt;
     }
 
-    /** @brief Inserts a new entry or overwrites an existing one.
-     *  @param key The key. @param value The value to store. */
+    /**
+     * @brief Inserts a new entry or overwrites an existing one.
+     * @param key The key. @param value The value to store.
+     */
     void set(const ordered_key_type &key, mapped_value_type value) {
         std::scoped_lock const guard(mutex_);
         kvp_.insert_or_assign(key, std::move(value));
     }
 
-    /** @brief Inserts an entry only if the key is not already present.
-     *  @param key The key. @param value The value to store.
-     *  @return true if inserted, false if the key already existed (left unchanged). */
+    /**
+     * @brief Inserts an entry only if the key is not already present.
+     * @param key The key. @param value The value to store.
+     * @return true if inserted, false if the key already existed (left unchanged).
+     */
     // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink, moved into the map when the key is new
     bool setOnce(const ordered_key_type &key, mapped_value_type value) {
         std::scoped_lock const guard(mutex_);
         return kvp_.try_emplace(key, std::move(value)).second;
     }
 
-    /** @brief Removes an entry if present.
-     *  @param key The key to remove. @return true if an entry was removed, false if it was absent. */
+    /**
+     * @brief Removes an entry if present.
+     * @param key The key to remove. @return true if an entry was removed, false if it was absent.
+     */
     bool remove(const ordered_key_type &key) {
         std::scoped_lock const guard(mutex_);
         const bool removed = kvp_.erase(key) != 0;
@@ -134,8 +144,10 @@ public:
         return removed;
     }
 
-    /** @brief Removes an entry if present and hands its value over.
-     *  @param key The key to remove. @return The value, or nothing if the key was absent. */
+    /**
+     * @brief Removes an entry if present and hands its value over.
+     * @param key The key to remove. @return The value, or nothing if the key was absent.
+     */
     std::optional<mapped_value_type> take(const ordered_key_type &key) {
         std::scoped_lock const guard(mutex_);
         auto const it = kvp_.find(key);
@@ -190,9 +202,11 @@ public:
         return result;
     }
 
-    /** @brief Removes all entries and hands them over, in key order, in one step (an entry added
-     *  meanwhile is either among them or stays).
-     *  @return The entries that were in the store */
+    /**
+     * @brief Removes all entries and hands them over, in key order, in one step (an entry added
+     * meanwhile is either among them or stays).
+     * @return The entries that were in the store
+     */
     std::vector<std::pair<ordered_key_type, mapped_value_type>> drain() {
         std::scoped_lock const guard(mutex_);
         std::vector<std::pair<ordered_key_type, mapped_value_type>> result;
@@ -212,11 +226,13 @@ public:
         emptied_.notify_all();
     }
 
-    /** @brief Blocks until the store holds no entry, but not longer than @p limit. Returns at once
-     *  if it is empty already. The store must outlive every thread that may still be inside
-     *  remove() or clear() when this returns (see the class description).
-     *  @param limit The longest time to wait.
-     *  @return true if the store is empty, false if the limit passed first. */
+    /**
+     * @brief Blocks until the store holds no entry, but not longer than @p limit. Returns at once
+     * if it is empty already. The store must outlive every thread that may still be inside
+     * remove() or clear() when this returns (see the class description).
+     * @param limit The longest time to wait.
+     * @return true if the store is empty, false if the limit passed first.
+     */
     template <typename rep_type, typename period_type>
     bool waitUntilEmpty(const std::chrono::duration<rep_type, period_type> &limit) const {
         std::unique_lock guard(mutex_);

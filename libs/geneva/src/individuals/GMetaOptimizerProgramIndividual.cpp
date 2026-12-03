@@ -198,8 +198,10 @@ OA::GMetaBudget budgetOf(Json::object const &t) {
     return budget;
 }
 
-/** @brief The values of the knobs in their order: each channel of the genome holds its knobs in
- *  that order (buildGenome()) @param g The genome @param knobs The knobs */
+/**
+ * @brief The values of the knobs in their order: each channel of the genome holds its knobs in
+ * that order (buildGenome()) @param g The genome @param knobs The knobs
+ */
 std::vector<double> knobValues(Genome::GGenome const &g, std::vector<GKnob> const &knobs) {
     std::vector<std::int32_t> ints;
     std::vector<double> doubles;
@@ -233,8 +235,10 @@ void setAt(Json::object &doc, std::string const &key, Json::value value) {
     (*o)[parts.back()] = std::move(value);
 }
 
-/** @brief The best fitness in records/best_fitness.csv: the last row of rank 0, column global_best
- *  @param csv The file's content @param dir The run directory, for messages */
+/**
+ * @brief The best fitness in records/best_fitness.csv: the last row of rank 0, column global_best
+ * @param csv The file's content @param dir The run directory, for messages
+ */
 double bestFitnessOf(std::string const &csv, std::filesystem::path const &dir) {
     std::istringstream in(csv);
     std::string line;

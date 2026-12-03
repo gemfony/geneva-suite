@@ -69,18 +69,22 @@ namespace {
 // GemContribution / GemModuleManifest are plain-C types at global scope (the module manifest is a
 // language-agnostic ABI boundary), so they are named unqualified below.
 
-/** @brief Contribution 1 -- the individual (claim-once). The thunk hands back a heap GIndividualFactoryPtr
- *  across the plain-C void* boundary; the loader moves it out and returns it for GOptimizer to
- *  claim. The factory is the standard config-driven flat-individual factory on GImageIndividual. */
+/**
+ * @brief Contribution 1 -- the individual (claim-once). The thunk hands back a heap GIndividualFactoryPtr
+ * across the plain-C void* boundary; the loader moves it out and returns it for GOptimizer to
+ * claim. The factory is the standard config-driven flat-individual factory on GImageIndividual.
+ */
 void *make_individual() {
     return new Gem::Geneva::GIndividualFactoryPtr(
         std::make_shared<Gem::Geneva::GImageIndividualFactory>("./config/GImageIndividual.json")
     );
 }
 
-/** @brief Contribution 2 -- the GPU marshaller, registered under the "cuda" device target, reading its
- *  GPU-consumer config (backend + kernel selection) from the config matching the compiled scalar
- *  (GIMAGE_DEFAULT_GPUCONFIG: GGPUConsumer.json for double, GGPUConsumerFloat.json for float). */
+/**
+ * @brief Contribution 2 -- the GPU marshaller, registered under the "cuda" device target, reading its
+ * GPU-consumer config (backend + kernel selection) from the config matching the compiled scalar
+ * (GIMAGE_DEFAULT_GPUCONFIG: GGPUConsumer.json for double, GGPUConsumerFloat.json for float).
+ */
 void *make_marshaller() {
     return new Gem::Geneva::GMarshallerProviderPtr(
         std::make_shared<

@@ -69,8 +69,10 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
     double learning_rate_c = 1.;
     bool recombine_sigma = true; ///< Whether the parents' sigmas are averaged into the children's
 
-    /** @brief The description of the settings: GParChild's and this struct's
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings: GParChild's and this struct's
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GEvolutionaryAlgorithmSettings;
         using Gem::Common::setting;
@@ -310,8 +312,10 @@ public:
     static constexpr std::string_view class_name = "GEvolutionaryAlgorithm";
     static constexpr std::string_view oa_algorithm_name = "Evolutionary Algorithm";
     static constexpr std::string_view oa_mnemonic = "ea";
-    /** @brief The personality traits getPersonalityTraits_() hands out, the
-     *  per-individual scratch of this algorithm. */
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out, the
+     * per-individual scratch of this algorithm.
+     */
     using personality_traits_type = GBaseParChildPersonalityTraits;
     //! [geneva.oa.identifiers]
 
@@ -350,8 +354,10 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GEvolutionaryAlgorithmSettings;
-    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
-     *  which checks them @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
@@ -359,25 +365,31 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /** @brief Checks settings (settings_type::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (settings_type::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const settings_type &settings) {
         settings.check();
         settings_ = settings;
     }
 
-    /** @brief The current global step size of the ONE_FIFTH / CSA controllers (run state; a new
-     *  run seeds it at init from the slots' representative sigma, a resumed run keeps it; updated
-     *  once per generation).
-     *  Primarily an observability hook for monitors and tests.
-     *  @return The controllers' current global sigma (1.0 while no controller is active). */
+    /**
+     * @brief The current global step size of the ONE_FIFTH / CSA controllers (run state; a new
+     * run seeds it at init from the slots' representative sigma, a resumed run keeps it; updated
+     * once per generation).
+     * Primarily an observability hook for monitors and tests.
+     * @return The controllers' current global sigma (1.0 while no controller is active).
+     */
     double getGlobalSigma() const noexcept {
         return global_sigma_;
     }
 
-    /** @brief Extracts all individuals on the pareto front.
-     *  @param pareto_inds Output vector filled with freshly cloned copies of the individuals
-     *         currently on the front; the caller takes sole ownership of them */
+    /**
+     * @brief Extracts all individuals on the pareto front.
+     * @param pareto_inds Output vector filled with freshly cloned copies of the individuals
+     *        currently on the front; the caller takes sole ownership of them
+     */
     void
     extractCurrentParetoIndividuals(std::vector<std::unique_ptr<Genome::GGenome>> &pareto_inds);
 
@@ -393,8 +405,10 @@ public:
         return inline_evaluation_;
     }
 
-    /** @brief Changes this algorithm for the standard tests: the base's change and its sorting scheme.
-     *  @return Whether the algorithm was changed (always true) */
+    /**
+     * @brief Changes this algorithm for the standard tests: the base's change and its sorting scheme.
+     * @return Whether the algorithm was changed (always true)
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest();
 
@@ -418,12 +432,16 @@ protected:
     /** @brief Recombination + (optionally) intermediate sigma-recombination of children. */
     void recombine() override;
 
-    /** @brief Adds the iteration's bests to the global archive (in the Pareto modes: keeps the run's
-     *  non-dominated individuals); protected so that a derived algorithm can skip it
-     *  (GMetaEvolutionaryAlgorithm, for a dropped first iteration) */
+    /**
+     * @brief Adds the iteration's bests to the global archive (in the Pareto modes: keeps the run's
+     * non-dominated individuals); protected so that a derived algorithm can skip it
+     * (GMetaEvolutionaryAlgorithm, for a dropped first iteration)
+     */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
-    /** @brief Adds the iteration's individuals to this iteration's best priority queue; protected as
-     *  updateGlobalBestsPQ_() */
+    /**
+     * @brief Adds the iteration's individuals to this iteration's best priority queue; protected as
+     * updateGlobalBestsPQ_()
+     */
     void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
     /***************************************************************************/
@@ -451,23 +469,31 @@ private:
     /***************************************************************************/
     // Step-control machinery (the addition over GEvolutionaryAlgorithm).
 
-    /** @brief Resolves the automatic self-adaption rates of the run's configuration: the
-     *  dimension-scaled rate under SELF_ADAPT_SCALED, the unscaled one otherwise; under ONE_FIFTH
-     *  and CSA it logs the given rates the global step width replaces and refuses bi-Gauss groups
-     *  @param cfg The configuration of the run */
+    /**
+     * @brief Resolves the automatic self-adaption rates of the run's configuration: the
+     * dimension-scaled rate under SELF_ADAPT_SCALED, the unscaled one otherwise; under ONE_FIFTH
+     * and CSA it logs the given rates the global step width replaces and refuses bi-Gauss groups
+     * @param cfg The configuration of the run
+     */
     void adoptAdaptionRates_(GAdaptionConfig &cfg) const override;
 
-    /** @brief Installs the step-size controller onto the OA-owned adaption config at init() (rescales /
-     *  suppresses self-adaption per the chosen mode) and seeds the controller's global-sigma state. */
+    /**
+     * @brief Installs the step-size controller onto the OA-owned adaption config at init() (rescales /
+     * suppresses self-adaption per the chosen mode) and seeds the controller's global-sigma state.
+     */
     void installStepController();
-    /** @brief Measures the offspring success rate (fraction of children at least as good as their OWN
-     *  parent) BEFORE selection reorders the population, storing it in last_p_success_ for the global
-     *  step controller to consume. The Rechenberg success signal; a no-op for the self-adaptive modes
-     *  and in the first generation (no meaningful parents yet). Called at the top of selectBest_. */
+    /**
+     * @brief Measures the offspring success rate (fraction of children at least as good as their OWN
+     * parent) BEFORE selection reorders the population, storing it in last_p_success_ for the global
+     * step controller to consume. The Rechenberg success signal; a no-op for the self-adaptive modes
+     * and in the first generation (no meaningful parents yet). Called at the top of selectBest_.
+     */
     void measureOffspringSuccess_();
-    /** @brief Drives the global-sigma controller (ONE_FIFTH / CSA) once per generation after selection,
-     *  consuming the pre-selection success rate from measureOffspringSuccess_(), then pushes the updated
-     *  global sigma into every population slot's scratch. A no-op for the self-adaptive modes. */
+    /**
+     * @brief Drives the global-sigma controller (ONE_FIFTH / CSA) once per generation after selection,
+     * consuming the pre-selection success rate from measureOffspringSuccess_(), then pushes the updated
+     * global sigma into every population slot's scratch. A no-op for the self-adaptive modes.
+     */
     void driveGlobalSigmaController();
 
     /***************************************************************************/
@@ -478,16 +504,20 @@ private:
     void sortMunu1pretainMode();
     void sortMuPlusNuParetoMode();
     void sortMuCommaNuParetoMode();
-    /** @brief NSGA-II Pareto selection of the mu survivors (non-dominated front + crowding distance, via
-     *  the shared OptimizationAlgorithms::nonDominatedRank). @param include_parents true for mu+nu (parents
-     *  and children compete), false for mu,nu (only children). */
+    /**
+     * @brief NSGA-II Pareto selection of the mu survivors (non-dominated front + crowding distance, via
+     * the shared OptimizationAlgorithms::nonDominatedRank). @param include_parents true for mu+nu (parents
+     * and children compete), false for mu,nu (only children).
+     */
     void selectParetoParents(bool include_parents);
 
     /***************************************************************************/
     // Local data
 
-    /** @brief transient: evaluate the population inline -- a choice of the program that nests this
-     *  EA (the post-optimizer), not of the run's state. */
+    /**
+     * @brief transient: evaluate the population inline -- a choice of the program that nests this
+     * EA (the post-optimizer), not of the run's state.
+     */
     bool inline_evaluation_ = false;
 
     /***************************************************************************/

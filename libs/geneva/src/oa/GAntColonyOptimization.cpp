@@ -56,11 +56,13 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 using Gem::Geneva::activityMode;
 
-/** @brief A dimensionless floor on the sampling sigma, as a fraction of a parameter's (normalized)
- *  range. Without it a collapsed archive (all members coincident) drives the mean-distance bandwidth to
- *  zero regardless of remaining search volume, so the sampler stops exploring and the run converges
- *  prematurely. The floor is universal because every parameter is normalized to the unit interval. It is
- *  small enough not to cap the achievable precision. */
+/**
+ * @brief A dimensionless floor on the sampling sigma, as a fraction of a parameter's (normalized)
+ * range. Without it a collapsed archive (all members coincident) drives the mean-distance bandwidth to
+ * zero regardless of remaining search volume, so the sampler stops exploring and the run converges
+ * prematurely. The floor is universal because every parameter is normalized to the unit interval. It is
+ * small enough not to cap the achievable precision.
+ */
 constexpr double ACOR_SIGMA_FLOOR_FRACTION = 1.e-4;
 
 /******************************************************************************/

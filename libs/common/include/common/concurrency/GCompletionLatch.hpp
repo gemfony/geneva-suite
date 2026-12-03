@@ -80,16 +80,20 @@ public:
     GCompletionLatch(const GCompletionLatch &) = delete;
     GCompletionLatch &operator=(const GCompletionLatch &) = delete;
 
-    /** @brief (Re-)arms the latch to wait for @p n completions. Call only when no count_down/wait of a
-     *  previous round is still in flight. @param n The number of completions to await. */
+    /**
+     * @brief (Re-)arms the latch to wait for @p n completions. Call only when no count_down/wait of a
+     * previous round is still in flight. @param n The number of completions to await.
+     */
     void arm(std::size_t n) {
         std::scoped_lock const lk(m_);
         remaining_.store(n, std::memory_order_relaxed);
     }
 
-    /** @brief Records one completion. Must be called exactly @c n times after @c arm(n) (or construction
-     *  with n); a further call is refused with gem_exception. @return true iff this call brought the
-     *  count to zero (i.e. it was the last completion). */
+    /**
+     * @brief Records one completion. Must be called exactly @c n times after @c arm(n) (or construction
+     * with n); a further call is refused with gem_exception. @return true iff this call brought the
+     * count to zero (i.e. it was the last completion).
+     */
     bool count_down() {
         std::size_t old = remaining_.load();
         do {
@@ -113,8 +117,10 @@ public:
         cv_.wait(lk, [this] { return remaining_.load() == 0; });
     }
 
-    /** @brief Blocks until completion or @p d elapses.
-     *  @param d The maximum time to wait. @return true if the latch completed, false on timeout. */
+    /**
+     * @brief Blocks until completion or @p d elapses.
+     * @param d The maximum time to wait. @return true if the latch completed, false on timeout.
+     */
     template <typename rep_type, typename period_type>
     bool wait_for(const std::chrono::duration<rep_type, period_type> &d) {
         std::unique_lock<std::mutex> lk(m_);

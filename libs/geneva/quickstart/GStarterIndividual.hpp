@@ -168,8 +168,10 @@ public:
     /** @brief Allows to retrieve the current demo function */
     targetFunction getTargetFunction() const;
 
-    /** @brief Changes this individual for the standard tests: the genome's change and the target function.
-     *  @return Whether the individual was changed (always true) */
+    /**
+     * @brief Changes this individual for the standard tests: the genome's change and the target function.
+     * @return Whether the individual was changed (always true)
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest();
 
@@ -197,8 +199,10 @@ public:
         std::vector<double> upper_boundaries{2., 2., 2.};
         targetFunction target_function = GO_DEF_TARGETFUNCTION;
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
@@ -251,9 +255,11 @@ public:
             );
         }
 
-        /** @brief Refuses boundaries that do not fit the start values: one lower and one upper
-         *  boundary per start value, and lower <= start <= upper for each
-         *  @throws gem_exception naming what is wrong */
+        /**
+         * @brief Refuses boundaries that do not fit the start values: one lower and one upper
+         * boundary per start value, and lower <= start <= upper for each
+         * @throws gem_exception naming what is wrong
+         */
         void check() const {
             Gem::Common::checkThat(
                 not start_values.empty() && lower_boundaries.size() == start_values.size() &&
@@ -290,9 +296,11 @@ public:
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: stamps the (non-genome) target function */
     static void applyConfig(GStarterIndividual &ind, const Config &c);
-    /** @brief The OA-owned Gauss adaption config: every parameter group gets the
-     *  configured adaptor. Authored from the Config -- no adaptor data resides on the
-     *  individual. */
+    /**
+     * @brief The OA-owned Gauss adaption config: every parameter group gets the
+     * configured adaptor. Authored from the Config -- no adaptor data resides on the
+     * individual.
+     */
     static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     //! [problem-factory-hooks#2]

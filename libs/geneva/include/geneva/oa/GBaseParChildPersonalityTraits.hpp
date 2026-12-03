@@ -119,8 +119,10 @@ public:
     /** @brief Marks the parent id as unset. */
     void unsetParentId();
 
-    /** @brief Changes these traits for the standard tests: the base's change and the parent flag.
-     *  @return Whether the traits were changed (always true) */
+    /**
+     * @brief Changes these traits for the standard tests: the base's change and the parent flag.
+     * @return Whether the traits were changed (always true)
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest();
 

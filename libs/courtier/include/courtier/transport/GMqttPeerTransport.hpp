@@ -127,9 +127,11 @@
 namespace Gem::Courtier::Consumers {
 
 /******************************************************************************/
-/** @brief Where the ends of the MQTT transport find their broker, and how they name their topics.
- *  The server and its clients must agree on host, port and topic. The place where the settings of
- *  an encrypted broker connection (TLS) or of a login would join; there are none yet. */
+/**
+ * @brief Where the ends of the MQTT transport find their broker, and how they name their topics.
+ * The server and its clients must agree on host, port and topic. The place where the settings of
+ * an encrypted broker connection (TLS) or of a login would join; there are none yet.
+ */
 struct GMqttOptions {
     std::string name = "GMqttPeer";         ///< Who uses the transport, for the log
     std::string host = GMQTTDEFAULTBROKER;  ///< The broker's name or address
@@ -199,28 +201,34 @@ public:
     void abort() override;
     /** @brief The strand all handlers of this end run on. Any thread. */
     [[nodiscard]] boost::asio::any_io_executor executor() override;
-    /** @brief The longest message a packet the broker and the other end accept can carry. Any
-     *  thread. */
+    /**
+     * @brief The longest message a packet the broker and the other end accept can carry. Any
+     * thread.
+     */
     [[nodiscard]] std::size_t maxMessageBytes() const override;
     /** @brief Notes the interval the server named; the MQTT keep-alive stays as it connected */
     void setKeepAlive(std::chrono::milliseconds) override;
 
     /** @brief Whether the end has ended. Any thread. @return Whether it has */
     [[nodiscard]] bool ended() const noexcept;
-    /** @brief How many messages of the role have arrived from the other end so far (handed to the
-     *  handler strand, or waiting for start()). Any thread. A help for the rule tests of GPeerI.hpp
-     *  (their arrived()): they must know that this end has read a message while its handler strand
-     *  is held, or before it has been started. Both happen on the end's own I/O strand, where no
-     *  handler of a role or of a test runs; what is visible from outside (bytes through a relay, a
-     *  second subscriber) shows only messages on their way, which a close may still overtake.
-     *  @return The count */
+    /**
+     * @brief How many messages of the role have arrived from the other end so far (handed to the
+     * handler strand, or waiting for start()). Any thread. A help for the rule tests of GPeerI.hpp
+     * (their arrived()): they must know that this end has read a message while its handler strand
+     * is held, or before it has been started. Both happen on the end's own I/O strand, where no
+     * handler of a role or of a test runs; what is visible from outside (bytes through a relay, a
+     * second subscriber) shows only messages on their way, which a close may still overtake.
+     * @return The count
+     */
     [[nodiscard]] std::uint64_t received() const noexcept;
 
 private:
     struct GLink; ///< The MQTT client (GMqttPeerTransport.cpp)
 
-    /** @brief What the listener or the connector is told once the end is ready to be handed out
-     *  (an empty text), or why it cannot be (the end is then over) */
+    /**
+     * @brief What the listener or the connector is told once the end is ready to be handed out
+     * (an empty text), or why it cannot be (the end is then over)
+     */
     using ready_type = std::move_only_function<void(std::string_view)>;
 
     /** @brief How an end lets go of its MQTT client when it ends */
@@ -321,8 +329,10 @@ public:
     GMqttListener &operator=(const GMqttListener &) = delete;
     GMqttListener &operator=(GMqttListener &&) = delete;
 
-    /** @brief Starts the I/O thread, connects to the broker and subscribes to the joins; throws
-     *  (and is then as if not started) if the broker cannot be reached. */
+    /**
+     * @brief Starts the I/O thread, connects to the broker and subscribes to the joins; throws
+     * (and is then as if not started) if the broker cannot be reached.
+     */
     void start(boost::asio::any_io_executor, on_peer_type) override;
     /** @brief No joins and no new ends from here on. Bounded; idempotent. */
     void stop() override;

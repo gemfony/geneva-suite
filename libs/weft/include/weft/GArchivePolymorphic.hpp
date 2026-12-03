@@ -273,8 +273,10 @@ private:
         return *inst;
     }
 
-    /** @brief Guards @c map_: a plain mutex over the state of this leaked,
-     *  static-initialization-safe registry, as @ref Detail::rootCheckMutex(). */
+    /**
+     * @brief Guards @c map_: a plain mutex over the state of this leaked,
+     * static-initialization-safe registry, as @ref Detail::rootCheckMutex().
+     */
     std::mutex mutex_;
     Detail::tag_map_t<entry_t> map_;
 };

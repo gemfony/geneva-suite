@@ -66,8 +66,10 @@ public:
     /**********************************************************************/
     // Defaulted constructors, destructor and assignment operators
 
-    /** @brief Changes this object for the standard tests: the base members plus this graph's plot mode and a
-     *  data point. Never invoked on rendered objects. */
+    /**
+     * @brief Changes this object for the standard tests: the base members plus this graph's plot mode and a
+     * data point. Never invoked on rendered objects.
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest() {
         GBasePlotter::modifyForTest();
@@ -152,8 +154,10 @@ public:
     /**********************************************************************/
     // Defaulted constructors, destructor and assignment operators
 
-    /** @brief Changes this object for the standard tests: the base members plus an (x, ex, y, ey) data point.
-     *  Never invoked on rendered objects. */
+    /**
+     * @brief Changes this object for the standard tests: the base members plus an (x, ex, y, ey) data point.
+     * Never invoked on rendered objects.
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest() {
         GBasePlotter::modifyForTest();
@@ -236,8 +240,10 @@ public:
     /*********************************************************************/
     // Defaulted constructors, destructor and assignment operators
 
-    /** @brief Changes this object for the standard tests: the base members plus an (x, y, z) data point.
-     *  Never invoked on rendered objects. */
+    /**
+     * @brief Changes this object for the standard tests: the base members plus an (x, y, z) data point.
+     * Never invoked on rendered objects.
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest() {
         GBasePlotter::modifyForTest();
@@ -375,8 +381,10 @@ public:
     /*********************************************************************/
     // Defaulted constructors, destructor and assignment operators
 
-    /** @brief Changes this object for the standard tests: the base members plus an (x, y, z, w) data point.
-     *  Never invoked on rendered objects. */
+    /**
+     * @brief Changes this object for the standard tests: the base members plus an (x, y, z, w) data point.
+     * Never invoked on rendered objects.
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest() {
         GBasePlotter::modifyForTest();

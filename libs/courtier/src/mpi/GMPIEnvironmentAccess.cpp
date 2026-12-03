@@ -93,10 +93,12 @@ std::shared_ptr<environment_type>
  */
 thread_local bool building = false; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
-/** @brief Refuses a call of the three functions from the callable of mpiEnvironmentOn() (or from
- *  anything it calls), which runs while the environment is being built.
- *  @param where The function that was called
- *  @throws gem_exception on the thread that builds the environment */
+/**
+ * @brief Refuses a call of the three functions from the callable of mpiEnvironmentOn() (or from
+ * anything it calls), which runs while the environment is being built.
+ * @param where The function that was called
+ * @throws gem_exception on the thread that builds the environment
+ */
 void refuseWhileBuilding(const char *where) {
     if(building) {
         throw Gem::Common::gem_exception(
@@ -110,10 +112,12 @@ void refuseWhileBuilding(const char *where) {
     }
 }
 
-/** @brief The living environment, or a new one on @p make_base (anchored). Call with
- *  environment_mutex held.
- *  @param make_base Returns the base communicator once MPI is initialized
- *  @return The environment */
+/**
+ * @brief The living environment, or a new one on @p make_base (anchored). Call with
+ * environment_mutex held.
+ * @param make_base Returns the base communicator once MPI is initialized
+ * @return The environment
+ */
 std::shared_ptr<environment_type> obtainLocked(const std::function<MPI_Comm()> &make_base) {
     auto current = environment.lock();
     if(not current) {

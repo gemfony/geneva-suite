@@ -72,16 +72,20 @@ template <typename callable_type>
     requires std::invocable<callable_type &>
 class GScopeExit {
 public:
-    /** @brief Holds @p callable to run it when this object ends
-     *  @param callable What to run */
+    /**
+     * @brief Holds @p callable to run it when this object ends
+     * @param callable What to run
+     */
     explicit GScopeExit(
         callable_type callable
     ) noexcept(std::is_nothrow_move_constructible_v<callable_type>)
       : callable_(std::move(callable)) { /* nothing */
     }
 
-    /** @brief Takes over the duty of @p cp, which then runs nothing
-     *  @param cp The object whose callable this one runs */
+    /**
+     * @brief Takes over the duty of @p cp, which then runs nothing
+     * @param cp The object whose callable this one runs
+     */
     GScopeExit(GScopeExit &&cp) noexcept(std::is_nothrow_move_constructible_v<callable_type>)
       : callable_(std::move(cp.callable_))
       , armed_(std::exchange(cp.armed_, false)) { /* nothing */

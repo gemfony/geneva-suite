@@ -211,8 +211,10 @@ public:
         /** @brief Checks the parsed values against the ranges settings() documents (after every read) */
         void check() const;
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
@@ -397,13 +399,17 @@ public:
         }
     };
 
-    /** @brief Builds the flat genome's labelled structure (per triangle: cx,cy,radius,3 angles,r,g,b,a,
-     *  then 3 background colours), after checking the Config (Config::check()) */
+    /**
+     * @brief Builds the flat genome's labelled structure (per triangle: cx,cy,radius,3 angles,r,g,b,a,
+     * then 3 background colours), after checking the Config (Config::check())
+     */
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: sets the local members and random-inits the active parameters */
     static void applyConfig(GImageIndividual &ind, const Config &c);
-    /** @brief The OA-owned main/location Gauss adaption config, authored from the labelled genome layout.
-     *  Authored from the Config -- no adaptor data resides on the individual. */
+    /**
+     * @brief The OA-owned main/location Gauss adaption config, authored from the labelled genome layout.
+     * Authored from the Config -- no adaptor data resides on the individual.
+     */
     static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
 
@@ -445,10 +451,12 @@ public:
     }
 
 protected:
-    /** @brief The evaluation hook: the CPU render+score of the genome's triangles against the process-wide
-     *  target image (Gem::Geneva::MonaLisa::scoreAgainstTarget) -- the SAME render+score the GPU kernel uses,
-     *  so it doubles as the device cross-check reference. Reads only the genome and the shared target store.
-     *  @return The raw fitness (deviation from the target image) as a one-element vector */
+    /**
+     * @brief The evaluation hook: the CPU render+score of the genome's triangles against the process-wide
+     * target image (Gem::Geneva::MonaLisa::scoreAgainstTarget) -- the SAME render+score the GPU kernel uses,
+     * so it doubles as the device cross-check reference. Reads only the genome and the shared target store.
+     * @return The raw fitness (deviation from the target image) as a one-element vector
+     */
     std::vector<double> evaluate() override;
 
 private:

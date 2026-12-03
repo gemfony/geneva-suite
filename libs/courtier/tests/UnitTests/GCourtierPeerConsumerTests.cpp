@@ -100,8 +100,10 @@ bool eventually(condition_type condition) {
 /** @brief The shell under test, on the in-process listener */
 class Shell final : public Gem::Courtier::GPeerConsumerT<GFaultyContainer> {
 public:
-    /** @brief @param listener The in-process listener the shell owns a reference to
-     *  @param n_threads The session threads */
+    /**
+     * @brief @param listener The in-process listener the shell owns a reference to
+     * @param n_threads The session threads
+     */
     Shell(const std::shared_ptr<GInProcessListener> &listener, std::size_t n_threads)
       : Shell(std::make_unique<GInProcessListenerRef>(listener), n_threads) { /* nothing */
     }
@@ -126,17 +128,21 @@ public:
  */
 class ScriptedClient : public std::enable_shared_from_this<ScriptedClient> {
 public:
-    /** @brief @param n_pulls PULLs sent when the connection is open
-     *  @param returns Whether a WORK is evaluated and returned
-     *  @param foreign Whether a return claims that another server process handed its item out */
+    /**
+     * @brief @param n_pulls PULLs sent when the connection is open
+     * @param returns Whether a WORK is evaluated and returned
+     * @param foreign Whether a return claims that another server process handed its item out
+     */
     ScriptedClient(std::size_t n_pulls, bool returns, bool foreign = false)
       : n_pulls_(n_pulls)
       , returns_(returns)
       , foreign_(foreign) { /* nothing */
     }
 
-    /** @brief Connects through @p connector on @p executor and starts the peer it gets
-     *  @param connector The connector, kept alive by the caller @param executor Where it runs */
+    /**
+     * @brief Connects through @p connector on @p executor and starts the peer it gets
+     * @param connector The connector, kept alive by the caller @param executor Where it runs
+     */
     void connect(GInProcessConnector &connector, const boost::asio::any_io_executor &executor) {
         connector.connect(
             executor,
@@ -149,8 +155,10 @@ public:
         );
     }
 
-    /** @brief Sends a message as it is (on the peer's executor); the client must know its end
-     *  (open()), or the test is wrong and is told so @param bytes The message */
+    /**
+     * @brief Sends a message as it is (on the peer's executor); the client must know its end
+     * (open()), or the test is wrong and is told so @param bytes The message
+     */
     void sendBytes(std::string bytes) {
         auto peer = this->knownPeer_("sendBytes");
         boost::asio::post(peer->executor(), [peer, bytes = std::move(bytes)]() mutable {
@@ -158,8 +166,10 @@ public:
         });
     }
 
-    /** @brief Ends the connection at once, as a client that is lost does (on the peer's executor);
-     *  the client must know its end */
+    /**
+     * @brief Ends the connection at once, as a client that is lost does (on the peer's executor);
+     * the client must know its end
+     */
     void abort() {
         auto peer = this->knownPeer_("abort");
         boost::asio::post(peer->executor(), [peer] { peer->abort(); });
@@ -190,12 +200,14 @@ private:
         return peer_weak_.lock();
     }
 
-    /** @brief @param what The action that needs the peer @return The peer; if there is none, the
-     *  test program ends at once with a message (an action of the test before the client knows its
-     *  end would silently go nowhere). Not a throw: in a test that holds a batch in a std::async
-     *  future, the exception would unwind into the future's destructor, which waits for a batch
-     *  that only the server's stop ends, and the test would hang until ctest's timeout. (Catch2
-     *  has no death tests, so this path of a wrong test is not tested itself.) */
+    /**
+     * @brief @param what The action that needs the peer @return The peer; if there is none, the
+     * test program ends at once with a message (an action of the test before the client knows its
+     * end would silently go nowhere). Not a throw: in a test that holds a batch in a std::async
+     * future, the exception would unwind into the future's destructor, which waits for a batch
+     * that only the server's stop ends, and the test would hang until ctest's timeout. (Catch2
+     * has no death tests, so this path of a wrong test is not tested itself.)
+     */
     std::shared_ptr<GPeerI> knownPeer_(std::string_view what) const {
         auto peer = this->peer_();
         if(not peer) {
@@ -558,8 +570,10 @@ struct StartHold {
     static constexpr auto HOLD = 300ms; ///< How long a start() is held after the listener's stop()
 };
 
-/** @brief A server's end whose start() is held (StartHold); it records a close() before it.
- *  It is owned by the handlers it installs on the end it wraps, as a role is (rule 4). */
+/**
+ * @brief A server's end whose start() is held (StartHold); it records a close() before it.
+ * It is owned by the handlers it installs on the end it wraps, as a role is (rule 4).
+ */
 class HeldStartPeer final
   : public GPeerI
   , public std::enable_shared_from_this<HeldStartPeer> {

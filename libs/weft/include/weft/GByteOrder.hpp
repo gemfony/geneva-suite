@@ -58,16 +58,20 @@
 
 namespace Gem::Weft {
 
-/** @brief A number these functions write: an integer (signed ones as their two's-complement bits)
- *  or an IEEE-754 @c float / @c double. @c bool and @c long @c double are not among them. */
+/**
+ * @brief A number these functions write: an integer (signed ones as their two's-complement bits)
+ * or an IEEE-754 @c float / @c double. @c bool and @c long @c double are not among them.
+ */
 template <typename T>
 concept LittleEndianValue = (std::integral<T> && not std::same_as<T, bool>) ||
                             std::same_as<T, float> || std::same_as<T, double>;
 
 namespace Detail {
 
-/** @brief Byte-swaps @p u to little-endian storage order on a big-endian host; identity on
- *  little-endian. Its own inverse. */
+/**
+ * @brief Byte-swaps @p u to little-endian storage order on a big-endian host; identity on
+ * little-endian. Its own inverse.
+ */
 template <typename uint_type>
 constexpr uint_type toLe(uint_type u) noexcept {
     static_assert(std::is_unsigned_v<uint_type>);
@@ -79,8 +83,10 @@ constexpr uint_type toLe(uint_type u) noexcept {
     }
 }
 
-/** @brief The unsigned integer of the same width as @p T, which carries its bits (binary32 and
- *  binary64 for @c float and @c double) */
+/**
+ * @brief The unsigned integer of the same width as @p T, which carries its bits (binary32 and
+ * binary64 for @c float and @c double)
+ */
 template <LittleEndianValue T>
 using le_bits_type = std::conditional_t<
     std::is_floating_point_v<T>,

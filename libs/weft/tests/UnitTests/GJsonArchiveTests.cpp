@@ -423,8 +423,10 @@ struct Holder {
     }
 };
 
-/** @brief The message of the weft_exception that loading @p text throws; fails if it throws
- *  anything else or nothing */
+/**
+ * @brief The message of the weft_exception that loading @p text throws; fails if it throws
+ * anything else or nothing
+ */
 std::string malformedMessage(const std::string &text) {
     try {
         GJsonIArchive ia(text);
@@ -557,8 +559,10 @@ bool &countingAllocations() {
 }
 
 namespace {
-/** @brief The allocations made while reading @p n floating-point values from a JSON archive
- *  @param n The number of values @return The number of allocations */
+/**
+ * @brief The allocations made while reading @p n floating-point values from a JSON archive
+ * @param n The number of values @return The number of allocations
+ */
 template <typename fp_type>
 std::size_t allocationsToRead(std::size_t n) {
     const std::vector<fp_type> written(n, fp_type(0.25));
@@ -631,8 +635,10 @@ struct IntInner {
     }
 };
 
-/** @brief The allocations made while writing @p values (a container of objects) @param values
- *  The values @return The number of allocations */
+/**
+ * @brief The allocations made while writing @p values (a container of objects) @param values
+ * The values @return The number of allocations
+ */
 template <typename values_type>
 std::size_t allocationsToWrite(const values_type &values) {
     GJsonOArchive oa;

@@ -50,10 +50,12 @@ using Ring = GSPMCStagingRingT<kChunkWords, kChunksPerPool, kNPools>;
 
 constexpr std::uint64_t kSentinel = 0xA5A5A5A5DEADBEEFULL;
 
-/** @brief A fill that paints every word of a pool with the same sentinel. With this fill EVERY word
- *  any reader ever claims must equal the sentinel: an older (stale) generation was painted the same,
- *  and a torn old-or-new word mixes two sentinels -- still the sentinel. So any non-sentinel word is a
- *  genuine bug (garbage / wrong offset / uninitialised), giving a zero-flake validity oracle. */
+/**
+ * @brief A fill that paints every word of a pool with the same sentinel. With this fill EVERY word
+ * any reader ever claims must equal the sentinel: an older (stale) generation was painted the same,
+ * and a torn old-or-new word mixes two sentinels -- still the sentinel. So any non-sentinel word is a
+ * genuine bug (garbage / wrong offset / uninitialised), giving a zero-flake validity oracle.
+ */
 auto sentinel_fill = [](std::uint64_t *dst, std::size_t n) {
     for(std::size_t i = 0; i < n; ++i) {
         dst[i] = kSentinel;

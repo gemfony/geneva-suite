@@ -107,8 +107,10 @@ std::size_t count_processed(const std::vector<item_ptr> &v) {
     return c;
 }
 
-/** @brief A GNetworkedConsumerT with no real transport: exposes checkout/checkin so a pool of test
- *  driver threads can play "the shared client pool" against many concurrent dispatch_ submitters. */
+/**
+ * @brief A GNetworkedConsumerT with no real transport: exposes checkout/checkin so a pool of test
+ * driver threads can play "the shared client pool" against many concurrent dispatch_ submitters.
+ */
 class SimNetConsumer : public c2::GNetworkedConsumerT<GFaultyContainer> {
 public:
     using c2::GNetworkedConsumerT<GFaultyContainer>::checkout;
@@ -121,8 +123,10 @@ public:
     using c2::GNetworkedConsumerT<GFaultyContainer>::lateReturnBufferSize;
 };
 
-/** @brief Waits until @p condition holds, for at most five seconds.
- *  @return Whether the condition held in the end */
+/**
+ * @brief Waits until @p condition holds, for at most five seconds.
+ * @return Whether the condition held in the end
+ */
 template <typename condition_fn_type>
 bool eventually(condition_fn_type condition) {
     const auto deadline = std::chrono::steady_clock::now() + 5s;
@@ -135,9 +139,11 @@ bool eventually(condition_fn_type condition) {
     return true;
 }
 
-/** @brief Stops @p consumer at the end of a scope. Declared after a submitter thread, it releases
- *  a batch that still waits when a test fails half-way, so the thread can be joined and the test
- *  ends instead of hanging. After a batch has completed it does nothing of interest. */
+/**
+ * @brief Stops @p consumer at the end of a scope. Declared after a submitter thread, it releases
+ * a batch that still waits when a test fails half-way, so the thread can be joined and the test
+ * ends instead of hanging. After a batch has completed it does nothing of interest.
+ */
 struct GStopAtEnd {
     SimNetConsumer &consumer;
     explicit GStopAtEnd(SimNetConsumer &to_stop)

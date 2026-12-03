@@ -111,8 +111,10 @@ struct GCLCallBackOptionT; // below
  */
 namespace Detail {
 
-/** @brief Whether T is a std::optional (a value that may be "not set": JSON null in a file, the
- *  option left out on the command line) */
+/**
+ * @brief Whether T is a std::optional (a value that may be "not set": JSON null in a file, the
+ * option left out on the command line)
+ */
 template <typename T>
 inline constexpr bool is_optional_v = false;
 /** @brief Whether T is a std::optional: it is */
@@ -120,10 +122,12 @@ template <typename T>
 inline constexpr bool is_optional_v<std::optional<T>> = true;
 
 /******************************************************************************/
-/** @brief Converts a scalar configuration value to its on-disk string form.
- *  @tparam T The scalar parameter type
- *  @param v The value to convert
- *  @return The string stored under a parameter's "value"/"default" key */
+/**
+ * @brief Converts a scalar configuration value to its on-disk string form.
+ * @tparam T The scalar parameter type
+ * @param v The value to convert
+ * @return The string stored under a parameter's "value"/"default" key
+ */
 template <typename T>
 std::string cfgScalarToString(T const &v) {
     if constexpr(std::is_same_v<T, std::string>) {
@@ -146,12 +150,14 @@ std::string cfgScalarToString(T const &v) {
 }
 
 /******************************************************************************/
-/** @brief Names, for an error text, what a configuration value of type T must be.
- *  @tparam T The type of the value
- *  @return "a boolean (true, false, 1 or 0)", "an integer from 0 to 255" (an 8-bit integer), "an
- *  integer", "an integer >= 0", "a number", "one of the names A, B or C" (an enum, see
- *  enum_names_v), the rule of a time limit (a duration, see checkedDuration()) or "a value of its
- *  type" */
+/**
+ * @brief Names, for an error text, what a configuration value of type T must be.
+ * @tparam T The type of the value
+ * @return "a boolean (true, false, 1 or 0)", "an integer from 0 to 255" (an 8-bit integer), "an
+ * integer", "an integer >= 0", "a number", "one of the names A, B or C" (an enum, see
+ * enum_names_v), the rule of a time limit (a duration, see checkedDuration()) or "a value of its
+ * type"
+ */
 template <typename T>
 std::string cfgExpectedValue() {
     if constexpr(std::is_same_v<T, bool>) {
@@ -188,16 +194,18 @@ std::string cfgExpectedValue() {
 }
 
 /******************************************************************************/
-/** @brief Parses an on-disk scalar string back into its parameter type (inverse of
- *  cfgScalarToString), with the collection's strict reader Gem::Common::parseWhole(): a value that
- *  does not read as a whole as its type is refused, never read as far as it goes or wrapped around.
- *  Besides parseWhole()'s cases, refused is a value the type's own reader fails on (a number that is
- *  none of an enum's values, see numeric_enum_values_v).
- *  @tparam T The scalar parameter type
- *  @param s The string to parse
- *  @param key The configuration key the value belongs to (named in the error text)
- *  @return The parsed value
- *  @throws gem_exception if @p s is not a value of type T */
+/**
+ * @brief Parses an on-disk scalar string back into its parameter type (inverse of
+ * cfgScalarToString), with the collection's strict reader Gem::Common::parseWhole(): a value that
+ * does not read as a whole as its type is refused, never read as far as it goes or wrapped around.
+ * Besides parseWhole()'s cases, refused is a value the type's own reader fails on (a number that is
+ * none of an enum's values, see numeric_enum_values_v).
+ * @tparam T The scalar parameter type
+ * @param s The string to parse
+ * @param key The configuration key the value belongs to (named in the error text)
+ * @return The parsed value
+ * @throws gem_exception if @p s is not a value of type T
+ */
 template <typename T>
 T cfgScalarFromString(std::string const &s, std::string const &key) {
     std::optional<T> value = Gem::Common::parseWhole<T>(s);
@@ -214,17 +222,19 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
 }
 
 /******************************************************************************/
-/** @brief Converts a scalar configuration value to its on-disk JSON form.
+/**
+ * @brief Converts a scalar configuration value to its on-disk JSON form.
  *
- *  Plain arithmetic types and booleans are stored as native JSON numbers / bools, an enumeration
- *  as the JSON string of its name (every enumeration of a configuration file has a name table,
- *  enum_names_v; this is checked at compile time); strings are stored as JSON strings, a
- *  duration as the JSON number of its count; everything else is stored as a JSON string produced
- *  by cfgScalarToString, preserving that type's to_string/from_string round-trip. A std::optional
- *  that is not set is JSON null. The read path is cfgScalarFromJson().
- *  @tparam T The scalar parameter type
- *  @param v The value to convert
- *  @return The JSON value stored under a parameter's "value"/"default" key */
+ * Plain arithmetic types and booleans are stored as native JSON numbers / bools, an enumeration
+ * as the JSON string of its name (every enumeration of a configuration file has a name table,
+ * enum_names_v; this is checked at compile time); strings are stored as JSON strings, a
+ * duration as the JSON number of its count; everything else is stored as a JSON string produced
+ * by cfgScalarToString, preserving that type's to_string/from_string round-trip. A std::optional
+ * that is not set is JSON null. The read path is cfgScalarFromJson().
+ * @tparam T The scalar parameter type
+ * @param v The value to convert
+ * @return The JSON value stored under a parameter's "value"/"default" key
+ */
 template <typename T>
 boost::json::value cfgScalarToJson(T const &v) {
     static_assert(
@@ -262,14 +272,16 @@ boost::json::value cfgScalarToJson(T const &v) {
 }
 
 /******************************************************************************/
-/** @brief Refuses the entry of a known configuration key that does not have the form the key needs.
- *  The rule for every parameter kind: an ABSENT key keeps its registered default, a PRESENT key of
- *  the wrong form is an error -- never skipped in silence, which would leave the default in force
- *  while the file says otherwise (e.g. a flat "scan_randomly": false).
- *  @param key The key as it stands in the file (a combined parameter's sub-key as "group/key")
- *  @param expected The form the key needs, with an example
- *  @param found The entry found under the key
- *  @throws gem_exception always */
+/**
+ * @brief Refuses the entry of a known configuration key that does not have the form the key needs.
+ * The rule for every parameter kind: an ABSENT key keeps its registered default, a PRESENT key of
+ * the wrong form is an error -- never skipped in silence, which would leave the default in force
+ * while the file says otherwise (e.g. a flat "scan_randomly": false).
+ * @param key The key as it stands in the file (a combined parameter's sub-key as "group/key")
+ * @param expected The form the key needs, with an example
+ * @param found The entry found under the key
+ * @throws gem_exception always
+ */
 [[noreturn]] inline void cfgRefuseEntry(
     std::string const &key,
     std::string const &expected,
@@ -283,12 +295,14 @@ boost::json::value cfgScalarToJson(T const &v) {
 }
 
 /******************************************************************************/
-/** @brief Returns the group object of a combined parameter stored under @p key of @p parent, or
- *  nullptr if the key is absent (the registered defaults apply).
- *  @param parent The enclosing JSON object
- *  @param key The group label to look up
- *  @return A pointer to the group object, or nullptr if @p key is absent
- *  @throws gem_exception if the entry under @p key is not an object (see cfgRefuseEntry()) */
+/**
+ * @brief Returns the group object of a combined parameter stored under @p key of @p parent, or
+ * nullptr if the key is absent (the registered defaults apply).
+ * @param parent The enclosing JSON object
+ * @param key The group label to look up
+ * @return A pointer to the group object, or nullptr if @p key is absent
+ * @throws gem_exception if the entry under @p key is not an object (see cfgRefuseEntry())
+ */
 inline boost::json::object const *
 cfgGroupEntry(boost::json::object const &parent, std::string const &key) {
     auto const *v = parent.if_contains(key);
@@ -307,17 +321,19 @@ cfgGroupEntry(boost::json::object const &parent, std::string const &key) {
 }
 
 /******************************************************************************/
-/** @brief Returns the "value" of a parameter entry stored under @p key of @p parent, or nullptr if
- *  the key is absent (the registered default applies). A present entry must be an object whose
- *  "value" is a scalar (@p is_list false) or an array (@p is_list true).
- *  @param parent The enclosing JSON object
- *  @param key The member key to look up
- *  @param is_list Whether the parameter holds a list of values (a vector or array parameter)
- *  @param group The label of the enclosing group of a combined parameter, empty otherwise (names
- *         the key in the error text)
- *  @param nullable Whether a scalar "value" may be null (a std::optional parameter: not set)
- *  @return A pointer to the entry's "value", or nullptr if @p key is absent
- *  @throws gem_exception if the entry is not of that form (see cfgRefuseEntry()) */
+/**
+ * @brief Returns the "value" of a parameter entry stored under @p key of @p parent, or nullptr if
+ * the key is absent (the registered default applies). A present entry must be an object whose
+ * "value" is a scalar (@p is_list false) or an array (@p is_list true).
+ * @param parent The enclosing JSON object
+ * @param key The member key to look up
+ * @param is_list Whether the parameter holds a list of values (a vector or array parameter)
+ * @param group The label of the enclosing group of a combined parameter, empty otherwise (names
+ *        the key in the error text)
+ * @param nullable Whether a scalar "value" may be null (a std::optional parameter: not set)
+ * @return A pointer to the entry's "value", or nullptr if @p key is absent
+ * @throws gem_exception if the entry is not of that form (see cfgRefuseEntry())
+ */
 inline boost::json::value const *cfgEntryValue(
     boost::json::object const &parent,
     std::string const &key,
@@ -347,10 +363,12 @@ inline boost::json::value const *cfgEntryValue(
 }
 
 /******************************************************************************/
-/** @brief Renders a JSON value expected to hold a scalar as a std::string; a non-string value is
- *  rendered via its serialized token, so a native number or boolean yields a parseable string.
- *  @param v The JSON value
- *  @return The string form */
+/**
+ * @brief Renders a JSON value expected to hold a scalar as a std::string; a non-string value is
+ * rendered via its serialized token, so a native number or boolean yields a parseable string.
+ * @param v The JSON value
+ * @return The string form
+ */
 inline std::string cfgValueToString(boost::json::value const &v) {
     if(v.is_string()) {
         auto const &s = v.get_string();
@@ -360,16 +378,18 @@ inline std::string cfgValueToString(boost::json::value const &v) {
 }
 
 /******************************************************************************/
-/** @brief Reads the JSON value of a configuration entry as an enumeration with a name table: a
- *  string is the name of a value (see enum_names_v), a number without quotes the number of a value
- *  (the numeric form). A number in quotes is no name and
- *  is refused, as for every other number (the error says so).
- *  @tparam T The enumeration
- *  @param v The JSON value of the entry
- *  @param key The configuration key the value belongs to (named in the error text)
- *  @return The value read
- *  @throws gem_exception if @p v is neither a name nor the number of a value of T; the text lists
- *          the names and proposes the nearest one, if one is close */
+/**
+ * @brief Reads the JSON value of a configuration entry as an enumeration with a name table: a
+ * string is the name of a value (see enum_names_v), a number without quotes the number of a value
+ * (the numeric form). A number in quotes is no name and
+ * is refused, as for every other number (the error says so).
+ * @tparam T The enumeration
+ * @param v The JSON value of the entry
+ * @param key The configuration key the value belongs to (named in the error text)
+ * @return The value read
+ * @throws gem_exception if @p v is neither a name nor the number of a value of T; the text lists
+ *         the names and proposes the nearest one, if one is close
+ */
 template <named_enum T>
 T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
     if(v.is_string()) {
@@ -409,19 +429,21 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
 }
 
 /******************************************************************************/
-/** @brief Reads the JSON value of a configuration entry as its parameter type. A number and a
- *  boolean are written without quotes; a string in their place is refused, so that "5" is never
- *  read as the number 5. An enumeration is read by cfgEnumFromJson() (and must have a name table,
- *  checked at compile time). A duration is the number of its count, refused by checkedDuration() if
- *  it is no time limit. Every other type (a string, a custom type) is stored as a string and read
- *  through cfgScalarFromString(). A std::optional reads JSON null as "not set" and refuses an
- *  empty string.
- *  @tparam T The scalar parameter type
- *  @param v The JSON value of the entry
- *  @param key The configuration key the value belongs to (named in the error text)
- *  @return The value read
- *  @throws gem_exception if @p v is a string for a number or a boolean, or is not a value of type
- *          T */
+/**
+ * @brief Reads the JSON value of a configuration entry as its parameter type. A number and a
+ * boolean are written without quotes; a string in their place is refused, so that "5" is never
+ * read as the number 5. An enumeration is read by cfgEnumFromJson() (and must have a name table,
+ * checked at compile time). A duration is the number of its count, refused by checkedDuration() if
+ * it is no time limit. Every other type (a string, a custom type) is stored as a string and read
+ * through cfgScalarFromString(). A std::optional reads JSON null as "not set" and refuses an
+ * empty string.
+ * @tparam T The scalar parameter type
+ * @param v The JSON value of the entry
+ * @param key The configuration key the value belongs to (named in the error text)
+ * @return The value read
+ * @throws gem_exception if @p v is a string for a number or a boolean, or is not a value of type
+ *         T
+ */
 template <typename T>
 T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
     static_assert(
@@ -506,10 +528,12 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
 }
 
 /******************************************************************************/
-/** @brief Writes @p lines as a "comment" array into @p target when the list is non-empty. Each line
- *  is a separate array element so the pretty-printer emits one comment per line.
- *  @param target The JSON object receiving the comment array
- *  @param lines The individual comment lines */
+/**
+ * @brief Writes @p lines as a "comment" array into @p target when the list is non-empty. Each line
+ * is a separate array element so the pretty-printer emits one comment per line.
+ * @param target The JSON object receiving the comment array
+ * @param lines The individual comment lines
+ */
 inline void cfgWriteComments(boost::json::object &target, std::vector<std::string> const &lines) {
     if(not lines.empty()) {
         boost::json::array arr;
@@ -522,11 +546,13 @@ inline void cfgWriteComments(boost::json::object &target, std::vector<std::strin
 }
 
 /******************************************************************************/
-/** @brief Writes the names of an enumeration's values as a "names" array into @p target, so that a
- *  reader of the file sees every value the entry takes (nothing for a type that is no enumeration).
- *  The read path ignores the array; the code's name table (enum_names_v) stays the one source.
- *  @tparam T The parameter type (an enumeration, a std::optional of one, or another type)
- *  @param target The JSON object of the entry */
+/**
+ * @brief Writes the names of an enumeration's values as a "names" array into @p target, so that a
+ * reader of the file sees every value the entry takes (nothing for a type that is no enumeration).
+ * The read path ignores the array; the code's name table (enum_names_v) stays the one source.
+ * @tparam T The parameter type (an enumeration, a std::optional of one, or another type)
+ * @param target The JSON object of the entry
+ */
 template <typename T>
 void cfgWriteEnumNames(boost::json::object &target) {
     if constexpr(is_optional_v<T>) {
@@ -694,8 +720,10 @@ public:
 
 protected:
     /***************************************************************************/
-    /** @brief Splits a comment into the lines of a configuration file: a newline breaks a line, a ';'
-     *  is punctuation */
+    /**
+     * @brief Splits a comment into the lines of a configuration file: a newline breaks a line, a ';'
+     * is punctuation
+     */
     static std::vector<std::string> splitComment(std::string const &comment);
 
 private:
@@ -748,34 +776,42 @@ public:
     /** @brief Executes a stored call-back function */
     void executeCallBackFunction();
 
-    /** @brief Returns the top-level configuration-file (JSON) key this parameter
-     *  occupies. By default this is the first option name -- single, vector and
-     *  array parameters write their data directly under it. Combined parameters
-     *  override this to return their JSON group label, under which their
-     *  sub-options nest. Used by the unknown-key diagnostic to recognise valid
-     *  top-level keys.
-     *  @return The top-level configuration-file key occupied by this parameter */
+    /**
+     * @brief Returns the top-level configuration-file (JSON) key this parameter
+     * occupies. By default this is the first option name -- single, vector and
+     * array parameters write their data directly under it. Combined parameters
+     * override this to return their JSON group label, under which their
+     * sub-options nest. Used by the unknown-key diagnostic to recognise valid
+     * top-level keys.
+     * @return The top-level configuration-file key occupied by this parameter
+     */
     [[nodiscard]] virtual std::string topLevelConfigKey() const {
         return GParsableI::optionName(0);
     }
 
     /***************************************************************************/
-    /** @brief The keys this parameter reads inside the object under topLevelConfigKey(), if it
-     *  nests its options in a group (a combined parameter); empty otherwise. Used by the
-     *  unknown-key check, so that a misspelled key inside a group is found as well.
-     *  @return The keys of the group, or nothing for a parameter that is not a group */
+    /**
+     * @brief The keys this parameter reads inside the object under topLevelConfigKey(), if it
+     * nests its options in a group (a combined parameter); empty otherwise. Used by the
+     * unknown-key check, so that a misspelled key inside a group is found as well.
+     * @return The keys of the group, or nothing for a parameter that is not a group
+     */
     [[nodiscard]] virtual std::vector<std::string> groupConfigKeys() const {
         return {};
     }
 
 private:
     /***************************************************************************/
-    /** @brief Loads this parameter's value from the parsed configuration document
-     *  @param root The root JSON object of the parsed configuration */
+    /**
+     * @brief Loads this parameter's value from the parsed configuration document
+     * @param root The root JSON object of the parsed configuration
+     */
     virtual void load_from(boost::json::object const &root) = 0;
 
-    /** @brief Saves this parameter (comment, default and value) into the configuration document
-     *  @param root The root JSON object being assembled */
+    /**
+     * @brief Saves this parameter (comment, default and value) into the configuration document
+     * @param root The root JSON object being assembled
+     */
     virtual void save_to(boost::json::object &root) const = 0;
 
     /** @brief Executes a stored call-back function */
@@ -1000,17 +1036,21 @@ public:
     operator=(GFileCombinedParsableParameterT<par0_type, par1_type> &&) = delete;
 
     /***************************************************************************/
-    /** @brief The combined parameter nests its sub-options under a single JSON
-     *  group label, so that label -- not the individual sub-option names -- is the
-     *  top-level configuration-file key.
-     *  @return The combined JSON group label */
+    /**
+     * @brief The combined parameter nests its sub-options under a single JSON
+     * group label, so that label -- not the individual sub-option names -- is the
+     * top-level configuration-file key.
+     * @return The combined JSON group label
+     */
     [[nodiscard]] std::string topLevelConfigKey() const override {
         return combined_label_;
     }
 
     /***************************************************************************/
-    /** @brief The two sub-options are the keys of the group
-     *  @return The names of the two sub-options */
+    /**
+     * @brief The two sub-options are the keys of the group
+     * @return The names of the two sub-options
+     */
     [[nodiscard]] std::vector<std::string> groupConfigKeys() const override {
         return {GParsableI::optionName(0), GParsableI::optionName(1)};
     }
@@ -1526,48 +1566,62 @@ public:
     GParserBuilder &operator=(GParserBuilder const &) = delete;
     GParserBuilder &operator=(GParserBuilder &&) = delete;
 
-    /** @brief Reads and parses a configuration file, applying the values to the registered options. A
-     *  missing file is created from defaults. Optionally hands the parsed JSON document back via the
-     *  second argument so callers can cache it. Throws if the file cannot be read or applied. */
+    /**
+     * @brief Reads and parses a configuration file, applying the values to the registered options. A
+     * missing file is created from defaults. Optionally hands the parsed JSON document back via the
+     * second argument so callers can cache it. Throws if the file cannot be read or applied.
+     */
     void parseConfigFile(
         std::filesystem::path const &config_file,
         boost::json::value *captured = nullptr
     );
-    /** @brief Whether a configuration file exists, at the place parseConfigFile() reads it from
-     *  (below the directory GEM_CONFIG_BASENAME names, if it is set); nothing is created */
+    /**
+     * @brief Whether a configuration file exists, at the place parseConfigFile() reads it from
+     * (below the directory GEM_CONFIG_BASENAME names, if it is set); nothing is created
+     */
     [[nodiscard]] bool configFileExists(std::filesystem::path const &config_file) const;
-    /** @brief Applies an already-parsed configuration document to the registered options (no file
-     *  access); runs the optional unknown-key diagnostic. Throws if an entry has the wrong form or
-     *  a value does not read as its type. */
+    /**
+     * @brief Applies an already-parsed configuration document to the registered options (no file
+     * access); runs the optional unknown-key diagnostic. Throws if an entry has the wrong form or
+     * a value does not read as its type.
+     */
     void loadFromDocument(
         boost::json::value const &root,
         std::filesystem::path const &config_path = {},
         bool run_unknown_key_check = true
     );
-    /** @brief Writes out a configuration file; an existing file is refused. The file is written as a
-     *  whole through a temporary file, so a reader never sees a part of it. */
+    /**
+     * @brief Writes out a configuration file; an existing file is refused. The file is written as a
+     * whole through a temporary file, so a reader never sees a part of it.
+     */
     void writeConfigFile(
         std::filesystem::path const &config_file,
         std::string const &header = "",
         bool write_all = true
     ) const;
-    /** @brief Update-in-place: parse @p config_file (if it exists) into the registered options, then rewrite
-     *  it in canonical form -- stale keys (that no registered parameter consumes) dropped, existing values
-     *  preserved, newly-registered parameters emitted with their defaults, comments/order refreshed. A
-     *  missing file is created from defaults (same as parseConfigFile). The rewrite is atomic (a temp sibling
-     *  is written and then renamed over the target), and never runs during a build into the source tree
-     *  because it targets exactly the file it was given. Throws if the file cannot be read, applied or
-     *  rewritten. */
+    /**
+     * @brief Update-in-place: parse @p config_file (if it exists) into the registered options, then rewrite
+     * it in canonical form -- stale keys (that no registered parameter consumes) dropped, existing values
+     * preserved, newly-registered parameters emitted with their defaults, comments/order refreshed. A
+     * missing file is created from defaults (same as parseConfigFile). The rewrite is atomic (a temp sibling
+     * is written and then renamed over the target), and never runs during a build into the source tree
+     * because it targets exactly the file it was given. Throws if the file cannot be read, applied or
+     * rewritten.
+     */
     void updateConfigFile(std::filesystem::path const &config_file, std::string const &header = "");
-    /** @brief Globally enables/disables update-in-place: when enabled, every successful parseConfigFile() that
-     *  read an existing file also rewrites it in canonical form (mirrors setCheckUnknownKeys). Call once at startup. */
+    /**
+     * @brief Globally enables/disables update-in-place: when enabled, every successful parseConfigFile() that
+     * read an existing file also rewrites it in canonical form (mirrors setCheckUnknownKeys). Call once at startup.
+     */
     static void setUpdateInPlace(bool enabled);
     /** @brief Retrieves whether update-in-place is globally enabled */
     static bool updateInPlace();
-    /** @brief Globally enables/disables the creation-timestamp line in a generated config's header (default:
-     *  enabled). Disable it to produce byte-stable, reproducible output -- e.g. for a config set that is
-     *  checked into version control (the config-reference tree), where a changing timestamp would show as a
-     *  spurious diff on every regeneration. Call once at startup. */
+    /**
+     * @brief Globally enables/disables the creation-timestamp line in a generated config's header (default:
+     * enabled). Disable it to produce byte-stable, reproducible output -- e.g. for a config set that is
+     * checked into version control (the config-reference tree), where a changing timestamp would show as a
+     * spurious diff on every regeneration. Call once at startup.
+     */
     static void setEmitTimestamp(bool enabled);
     /** @brief Retrieves whether the header creation-timestamp line is emitted */
     static bool emitTimestamp();
@@ -1579,22 +1633,28 @@ public:
     static void setUnknownKeyIsError(bool is_error);
     /** @brief Retrieves whether unknown configuration-file keys are treated as an error */
     static bool unknownKeyIsError();
-    /** @brief Restores the four process-wide switches (update-in-place, the creation timestamp, the
-     *  unknown-key check and whether an unknown key is an error) to their defaults. Meant for tests,
-     *  which share one process: a test that sets a switch calls it when it is done. */
+    /**
+     * @brief Restores the four process-wide switches (update-in-place, the creation timestamp, the
+     * unknown-key check and whether an unknown key is an error) to their defaults. Meant for tests,
+     * which share one process: a test that sets a switch calls it when it is done.
+     */
     static void resetProcessSettings();
     /** @brief Provides information on the number of file configuration options stored in this class */
     [[nodiscard]] std::size_t numberOfFileOptions() const;
 
     /** @brief Parses the command line for options; throws GCommandLineError if it is malformed */
     bool parseCommandLine(int argc, char **argv, bool verbose = false);
-    /** @brief Reads the command-line options registered so far and ignores all others, without
-     *  error (an early parse, no help); throws GCommandLineError if a known option is malformed */
+    /**
+     * @brief Reads the command-line options registered so far and ignores all others, without
+     * error (an early parse, no help); throws GCommandLineError if a known option is malformed
+     */
     void parseKnownOptions(int argc, char **argv);
     /** @brief Whether the last parse found the option on the command line, not its default */
     [[nodiscard]] bool givenExplicitly(std::string const &option_name) const;
-    /** @brief Starts a section of the help text: the command-line options registered from now on
-     *  are listed under @p caption, the hidden ones (--show_all) under @p hidden_caption if given */
+    /**
+     * @brief Starts a section of the help text: the command-line options registered from now on
+     * are listed under @p caption, the hidden ones (--show_all) under @p hidden_caption if given
+     */
     void beginCLSection(std::string const &caption, std::string const &hidden_caption = "");
     /** @brief Registers a flag, an option without a value: @p flag is true if it is given */
     GCLParsableI &registerCLFlag(
@@ -2065,9 +2125,11 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief Adds an option without a default: @p parameter receives a value only if the option is
-     *  given, and stays as it was otherwise (so that "not given" needs no reserved value). Defined
-     *  in common/GCommandLineParser.hpp. */
+    /**
+     * @brief Adds an option without a default: @p parameter receives a value only if the option is
+     * given, and stays as it was otherwise (so that "not given" needs no reserved value). Defined
+     * in common/GCommandLineParser.hpp.
+     */
     template <typename parameter_type>
     GCLParsableI &registerCLParameter(
         std::string const &option_name,
@@ -2077,10 +2139,12 @@ public:
     );
 
     /***************************************************************************/
-    /** @brief Adds an option whose value goes to @p call_back after the parse, @p def_val if the
-     *  option is not given (the command-line twin of the file parameter with a call-back). The
-     *  library provides it for the types of Detail::GCLCallBackOptionT; another type (an
-     *  enumeration of the program) needs common/GCommandLineParser.hpp where it is registered. */
+    /**
+     * @brief Adds an option whose value goes to @p call_back after the parse, @p def_val if the
+     * option is not given (the command-line twin of the file parameter with a call-back). The
+     * library provides it for the types of Detail::GCLCallBackOptionT; another type (an
+     * enumeration of the program) needs common/GCommandLineParser.hpp where it is registered.
+     */
     template <typename parameter_type>
     GCLParsableI &registerCLParameter(
         std::string const &option_name,
@@ -2098,9 +2162,11 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief Adds an option that may be given several times (--module a --module b); @p values
-     *  receives all values in order, @p def_val if the option is not given. Defined in
-     *  common/GCommandLineParser.hpp. */
+    /**
+     * @brief Adds an option that may be given several times (--module a --module b); @p values
+     * receives all values in order, @p def_val if the option is not given. Defined in
+     * common/GCommandLineParser.hpp.
+     */
     template <typename parameter_type>
     GCLParsableI &registerCLRepeatableParameter(
         std::string const &option_name,
@@ -2111,16 +2177,18 @@ public:
 
 private:
     /***************************************************************************/
-    /** @brief Locates the proxy registered under @p option_name, or the end iterator.
+    /**
+     * @brief Locates the proxy registered under @p option_name, or the end iterator.
      *
-     *  The one place that states how a proxy is identified: by its FIRST option name. Both users --
-     *  the duplicate-registration guard below and file_at()'s retrieval -- ask exactly that
-     *  question, and spelling the predicate twice is how the two would eventually come to disagree
-     *  about it.
-     *  @tparam proxy_vector_type The proxy-vector type (file or command-line proxies; const or not)
-     *  @param proxies The proxy store to search
-     *  @param option_name The (first) option name to look for
-     *  @return An iterator to the matching proxy, or proxies.end() if there is none */
+     * The one place that states how a proxy is identified: by its FIRST option name. Both users --
+     * the duplicate-registration guard below and file_at()'s retrieval -- ask exactly that
+     * question, and spelling the predicate twice is how the two would eventually come to disagree
+     * about it.
+     * @tparam proxy_vector_type The proxy-vector type (file or command-line proxies; const or not)
+     * @param proxies The proxy store to search
+     * @param option_name The (first) option name to look for
+     * @return An iterator to the matching proxy, or proxies.end() if there is none
+     */
     template <typename proxy_vector_type>
     static auto findProxyByName_(proxy_vector_type &proxies, std::string const &option_name) {
         return std::ranges::find_if(proxies, [&](auto const &candidate_ptr) {
@@ -2129,13 +2197,15 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief The check shared by every registration overload (a file parameter's through
-     *  checkFileKeyFree_()): throws if an option of the given name was already registered in
-     *  @p proxies.
-     *  @tparam proxy_vector_type The proxy-vector type (file or command-line proxies)
-     *  @param option_name The (first) option name about to be registered
-     *  @param proxies The proxy store to look in
-     *  @param place The place of the registration (defaulted to the caller's location) */
+    /**
+     * @brief The check shared by every registration overload (a file parameter's through
+     * checkFileKeyFree_()): throws if an option of the given name was already registered in
+     * @p proxies.
+     * @tparam proxy_vector_type The proxy-vector type (file or command-line proxies)
+     * @param option_name The (first) option name about to be registered
+     * @param proxies The proxy store to look in
+     * @param place The place of the registration (defaulted to the caller's location)
+     */
     template <typename proxy_vector_type>
     static void checkNotRegistered_(
         std::string const &option_name,
@@ -2151,14 +2221,16 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief The check of every file-parameter registration: besides the option name (see
-     *  checkNotRegistered_()), the key the new parameter writes at the top of the configuration file
-     *  -- its option name, or the group label of a combined parameter -- must be free: neither the
-     *  key of another file parameter nor "header", the key of the file's header. Two parameters with
-     *  one key would write the same entry, and the later one would replace the earlier one.
-     *  @param option_name The (first) option name about to be registered
-     *  @param top_level_key The configuration-file key the new parameter writes
-     *  @param place The place of the registration (defaulted to the caller's location) */
+    /**
+     * @brief The check of every file-parameter registration: besides the option name (see
+     * checkNotRegistered_()), the key the new parameter writes at the top of the configuration file
+     * -- its option name, or the group label of a combined parameter -- must be free: neither the
+     * key of another file parameter nor "header", the key of the file's header. Two parameters with
+     * one key would write the same entry, and the later one would replace the earlier one.
+     * @param option_name The (first) option name about to be registered
+     * @param top_level_key The configuration-file key the new parameter writes
+     * @param place The place of the registration (defaulted to the caller's location)
+     */
     void checkFileKeyFree_(
         std::string const &option_name,
         std::string const &top_level_key,
@@ -2219,8 +2291,10 @@ private:
 
     /** @brief Stores a command-line proxy in the current section of the help text */
     GCLParsableI &addCLProxy_(std::shared_ptr<GCLParsableI> proxy);
-    /** @brief Adds the command-line options to @p desc, grouped by section; with @p show_all the
-     *  hidden ones too, with @p with_help --help and --show_all at the head of the first section */
+    /**
+     * @brief Adds the command-line options to @p desc, grouped by section; with @p show_all the
+     * hidden ones too, with @p with_help --help and --show_all at the head of the first section
+     */
     void describeCLOptions_(
         boost::program_options::options_description &desc,
         bool show_all,
@@ -2228,8 +2302,10 @@ private:
     ) const;
     /** @brief The text --help prints for the program @p usage_string names */
     [[nodiscard]] std::string helpText_(std::string const &usage_string) const;
-    /** @brief Parses the command line against @p desc, records the options given, assigns the
-     *  values; throws GCommandLineError if it is malformed */
+    /**
+     * @brief Parses the command line against @p desc, records the options given, assigns the
+     * values; throws GCommandLineError if it is malformed
+     */
     boost::program_options::variables_map parseAgainst_(
         int argc,
         char **argv,
@@ -2238,49 +2314,63 @@ private:
         bool permissive
     );
 
-    /** @brief Shared implementation of parseConfigFile()/updateConfigFile(): reads @p config_file (creating
-     *  it from defaults if absent), applies it to the registered options and, when @p do_rewrite is set and
-     *  the file already existed, rewrites it in canonical form; throws on any failure. */
+    /**
+     * @brief Shared implementation of parseConfigFile()/updateConfigFile(): reads @p config_file (creating
+     * it from defaults if absent), applies it to the registered options and, when @p do_rewrite is set and
+     * the file already existed, rewrites it in canonical form; throws on any failure.
+     */
     void doParseConfigFile_(
         std::filesystem::path const &config_file,
         boost::json::value *captured,
         bool do_rewrite,
         std::string const &rewrite_header = ""
     );
-    /** @brief The unknown-key diagnostic of loadFromDocument(): warns about (or refuses) each key of
-     *  @p obj that no registered parameter consumes, naming the nearest known key */
+    /**
+     * @brief The unknown-key diagnostic of loadFromDocument(): warns about (or refuses) each key of
+     * @p obj that no registered parameter consumes, naming the nearest known key
+     */
     void checkUnknownKeys_(
         boost::json::object const &obj,
         std::filesystem::path const &config_path
     ) const;
-    /** @brief Resolves @p config_file against the configured base directory (creating the directory if
-     *  absent), creates the file from defaults if it does not yet exist, and validates an existing file
-     *  (regular file, ".json" extension). Sets @p file_existed and returns the resolved path. */
+    /**
+     * @brief Resolves @p config_file against the configured base directory (creating the directory if
+     * absent), creates the file from defaults if it does not yet exist, and validates an existing file
+     * (regular file, ".json" extension). Sets @p file_existed and returns the resolved path.
+     */
     std::filesystem::path
     resolveConfigPathAndEnsureFile(std::filesystem::path const &config_file, bool &file_existed);
-    /** @brief Update-in-place rewrite: reports on-disk keys no registered parameter consumes, then rewrites
-     *  @p config_path in canonical form (using @p root's current values / @p rewrite_header). */
+    /**
+     * @brief Update-in-place rewrite: reports on-disk keys no registered parameter consumes, then rewrites
+     * @p config_path in canonical form (using @p root's current values / @p rewrite_header).
+     */
     void reportAndRewriteConfigFile(
         boost::json::value const &root,
         std::filesystem::path const &config_path,
         std::string const &rewrite_header
     );
-    /** @brief Builds the canonical configuration document (header + one entry per registered file
-     *  option: value = the current parsed/default value, default = the registered default). Shared by
-     *  writeConfigFile() and the update-in-place rewrite. */
+    /**
+     * @brief Builds the canonical configuration document (header + one entry per registered file
+     * option: value = the current parsed/default value, default = the registered default). Shared by
+     * writeConfigFile() and the update-in-place rewrite.
+     */
     [[nodiscard]] boost::json::value
     buildConfigDocument_(std::string const &header, bool write_all) const;
-    /** @brief Writes the configuration file from the registered options (creating its directory),
-     *  replacing it as a whole; without the no-overwrite guard of writeConfigFile(), so that processes
-     *  that create one missing file at the same time all succeed. */
+    /**
+     * @brief Writes the configuration file from the registered options (creating its directory),
+     * replacing it as a whole; without the no-overwrite guard of writeConfigFile(), so that processes
+     * that create one missing file at the same time all succeed.
+     */
     void createConfigFile_(
         std::filesystem::path const &config_file,
         std::string const &header,
         bool write_all
     ) const;
-    /** @brief Atomically replaces @p config_file with the pretty-printed serialization of @p document
-     *  (Gem::Common::replaceFileAtomically()); used by the creation of a missing file and by the
-     *  update path, which are the callers that may overwrite a file. */
+    /**
+     * @brief Atomically replaces @p config_file with the pretty-printed serialization of @p document
+     * (Gem::Common::replaceFileAtomically()); used by the creation of a missing file and by the
+     * update path, which are the callers that may overwrite a file.
+     */
     void atomicReplaceConfigFile_(
         std::filesystem::path const &config_file,
         boost::json::value const &document
@@ -2314,8 +2404,10 @@ namespace Detail {
  */
 template <typename parameter_type>
 struct GCLCallBackOptionT {
-    /** @brief The body of GParserBuilder::registerCLParameter() with a call-back, on @p gpb
-     *  (documented at its definition in common/GCommandLineParser.hpp) */
+    /**
+     * @brief The body of GParserBuilder::registerCLParameter() with a call-back, on @p gpb
+     * (documented at its definition in common/GCommandLineParser.hpp)
+     */
     static GCLParsableI &registerOption(
         GParserBuilder &gpb,
         std::string const &option_name,

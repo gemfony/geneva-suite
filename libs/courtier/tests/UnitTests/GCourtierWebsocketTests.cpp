@@ -221,9 +221,11 @@ struct AtOnce {
     std::size_t most = 0;
 };
 
-/** @brief Runs a batch through one websocket client of @p config whose evaluations take a while,
- *  and counts how many ran at once @param config The family's configuration (depth and m)
- *  @return The largest number of evaluations at once */
+/**
+ * @brief Runs a batch through one websocket client of @p config whose evaluations take a while,
+ * and counts how many ran at once @param config The family's configuration (depth and m)
+ * @return The largest number of evaluations at once
+ */
 std::size_t mostAtOnce(c2::GWebsocketConsumerConfig config) {
     constexpr std::size_t ITEMS = 18;
     auto consumer = std::make_shared<c2::GWebsocketConsumerT<GFaultyContainer>>(config);

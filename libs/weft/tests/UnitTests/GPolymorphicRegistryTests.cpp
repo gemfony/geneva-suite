@@ -425,8 +425,10 @@ struct ArchivedSquareWithALongTag : ArchivedShapeRoot {
 
 using shapes_t = std::vector<std::unique_ptr<ArchivedShapeRoot>>;
 
-/** @brief @p n shapes, circles and squares by turns, of growing size @param n The number of shapes
- *  @return The shapes */
+/**
+ * @brief @p n shapes, circles and squares by turns, of growing size @param n The number of shapes
+ * @return The shapes
+ */
 shapes_t someShapes(std::size_t n) {
     shapes_t shapes;
     for(std::size_t i = 0; i < n; ++i) {
@@ -444,8 +446,10 @@ shapes_t someShapes(std::size_t n) {
     return shapes;
 }
 
-/** @brief Whether two lists of shapes hold the same shapes @param a, b The lists @return Whether
- *  they are equal */
+/**
+ * @brief Whether two lists of shapes hold the same shapes @param a, b The lists @return Whether
+ * they are equal
+ */
 bool sameShapes(const shapes_t &a, const shapes_t &b) {
     if(a.size() != b.size()) {
         return false;
@@ -464,9 +468,11 @@ struct ShapeAllocations {
     std::size_t load = 0; ///< While loading
 };
 
-/** @brief The allocations made while saving and loading @p n polymorphic pointers through the
- *  archive pair @p oarchive_type / @p iarchive_type; checks that the round trip gives the same
- *  shapes @param n The number of pointers @return The allocations */
+/**
+ * @brief The allocations made while saving and loading @p n polymorphic pointers through the
+ * archive pair @p oarchive_type / @p iarchive_type; checks that the round trip gives the same
+ * shapes @param n The number of pointers @return The allocations
+ */
 template <typename oarchive_type, typename iarchive_type>
 ShapeAllocations allocationsForShapes(std::size_t n) {
     const shapes_t written = someShapes(n);

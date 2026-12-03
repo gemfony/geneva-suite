@@ -70,8 +70,10 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 namespace Gem::Tests {
 
 /******************************************************************************/
-/** A flat individual: n constrained doubles in [lo, hi). Used to exercise the genome
- *  read/write/round-trip contract under offset / narrow boxes. */
+/**
+ * A flat individual: n constrained doubles in [lo, hi). Used to exercise the genome
+ * read/write/round-trip contract under offset / narrow boxes.
+ */
 class NgBoxIndividual : public GGenomeT<NgBoxIndividual> {
 public:
     using genome_only =
@@ -147,8 +149,10 @@ private:
 };
 
 /******************************************************************************/
-/** A flat individual mixing a constrained group and an unbounded (plain) group on ONE
- *  genome -- exercising bounded/unbounded coexistence (§2.5). */
+/**
+ * A flat individual mixing a constrained group and an unbounded (plain) group on ONE
+ * genome -- exercising bounded/unbounded coexistence (§2.5).
+ */
 class NgMixedIndividual : public GGenomeT<NgMixedIndividual> {
 public:
     using genome_only =
@@ -192,8 +196,10 @@ private:
 };
 
 /******************************************************************************/
-/** A flat individual fed an externally-built genome, for exercising the GGenomeBuilder ergonomics
- *  (vector-of-starts groups, random-init helpers). */
+/**
+ * A flat individual fed an externally-built genome, for exercising the GGenomeBuilder ergonomics
+ * (vector-of-starts groups, random-init helpers).
+ */
 class NgErgoIndividual : public GGenomeT<NgErgoIndividual> {
 public:
     using genome_only =
@@ -227,9 +233,11 @@ using Gem::Tests::NgMixedIndividual;
 
 namespace {
 
-/** Faithful round-trip: equal to within a few ULP. Exact under today's identity store;
- *  correctly-rounded (not necessarily bit-identical) under the normalized long-double
- *  transfer to come (§2.1) -- so this assertion is durable across the transition. */
+/**
+ * Faithful round-trip: equal to within a few ULP. Exact under today's identity store;
+ * correctly-rounded (not necessarily bit-identical) under the normalized long-double
+ * transfer to come (§2.1) -- so this assertion is durable across the transition.
+ */
 bool faithful(double a, double b) {
     const double tol =
         8. * std::numeric_limits<double>::epsilon() * std::max({1.0, std::abs(a), std::abs(b)});

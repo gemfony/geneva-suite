@@ -75,14 +75,18 @@ public:
     [[nodiscard]] bool determinesRoleAtRuntime() const override {
         return true;
     }
-    /** @brief The role of this process in the MPI environment; --client plays no part
-     *  @return The role of this process */
+    /**
+     * @brief The role of this process in the MPI environment; --client plays no part
+     * @return The role of this process
+     */
     [[nodiscard]] processRole role(const ConsumerSpec &, bool) const override {
         return mpiProcessRole();
     }
 
-    /** @brief Builds the consumer and starts it; on the submitter only
-     *  @param spec Mnemonic and configuration @return It */
+    /**
+     * @brief Builds the consumer and starts it; on the submitter only
+     * @param spec Mnemonic and configuration @return It
+     */
     base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
         requireRole_(processRole::SUBMITTER, "setup");
         auto consumer = std::make_shared<GMPIConsumerT<processable_type>>(
@@ -92,8 +96,10 @@ public:
         consumer->startServer();
         return consumer;
     }
-    /** @brief Builds the MPI client; on a client only @param spec Mnemonic and configuration
-     *  @return It */
+    /**
+     * @brief Builds the MPI client; on a client only @param spec Mnemonic and configuration
+     * @return It
+     */
     [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &spec) const override {
         requireRole_(processRole::CLIENT, "buildClient");
         return std::make_shared<Consumers::GMPIConsumerWorkerNodeT<processable_type>>(
@@ -104,8 +110,10 @@ public:
 
 protected:
 private:
-    /** @brief Throws unless this process has the role @p wanted
-     *  @param wanted The role the caller is for @param caller The calling function */
+    /**
+     * @brief Throws unless this process has the role @p wanted
+     * @param wanted The role the caller is for @param caller The calling function
+     */
     static void requireRole_(processRole wanted, const char *caller) {
         const processRole actual = mpiProcessRole();
         if(actual != wanted) {

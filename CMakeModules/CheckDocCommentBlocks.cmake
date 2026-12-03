@@ -28,14 +28,16 @@
 ################################################################################
 #
 # Driver for the test MultiLineDocCommentsAreBlocks: a Doxygen comment of more
-# than one line is a /** ... */ block (CODING-STYLE.md, section 3).
+# than one line is a /** ... */ block with "/**" and "*/" on lines of their own
+# (CODING-STYLE.md, section 3).
 #
-# A comment of one line may be written "/// ..." above an entity or "///< ..."
-# after it. The driver reads the C++ sources under SOURCE_DIR and fails with
-# every file in which such a comment goes on over a second line: a line that
-# begins with "///" right after another one, or a "///<" line that continues
-# the "///<" comment of the line before. It names the first line of the first
-# such comment of each file.
+# A comment of one line may be written "/// ..." above an entity, "///< ..."
+# after it, or "/** ... */" on one line. The driver reads the C++ sources under
+# SOURCE_DIR and fails with every file that holds a doc comment of several lines
+# written otherwise: a line that begins with "///" right after another one, a
+# "///<" line that continues the "///<" comment of the line before, a "/**" line
+# whose text goes on over the next line, or a block whose "*/" follows text on
+# its line. It names the first line of the first such comment of each file.
 #
 # Input (passed via -D):
 #   SOURCE_DIR   the directory to search (the libs/ tree)
@@ -54,6 +56,14 @@ FILE(GLOB_RECURSE _sources
 SET(_doc_line "[ \t]*///([^/\n][^\n]*)?")
 SET(_run "(^|\n)${_doc_line}\n[ \t]*///([^/]|\n|$)")
 SET(_continued "\n[^\n]*///<[^\n]*\n[ \t]*///<")
+# The rest of a line that holds no "*/"
+SET(_open_rest "([^*\n]|[*]+[^*/\n])*[*]*\n")
+# A "/**" line with text that the line does not close ("/***..." banners and "/**/" are no doc
+# comments); the opener stands at the start of its line, so "/**" in a string is not taken for one
+SET(_text_after_open "(^|\n)[ \t]*/[*][*][ \t]*[^ \t\n*/]${_open_rest}")
+# A block opened on a line of its own whose "*/" follows text on its line
+SET(_text_before_close
+	"(^|\n)[ \t]*/[*][*][ \t]*\n(${_open_rest})*[ \t]*([*][ \t]*)?[^ \t\n*/]([^*\n]|[*]+[^*/\n])*[*]+/")
 
 SET(_n_files 0)
 SET(_offenders "")
@@ -61,7 +71,7 @@ FOREACH(_file IN LISTS _sources)
 	MATH(EXPR _n_files "${_n_files} + 1")
 	FILE(READ "${_file}" _content)
 	SET(_first "")
-	FOREACH(_pattern _run _continued)
+	FOREACH(_pattern _run _continued _text_after_open _text_before_close)
 		STRING(REGEX MATCH "${${_pattern}}" _match "${_content}")
 		IF(NOT _match STREQUAL "")
 			STRING(FIND "${_content}" "${_match}" _pos)
@@ -88,6 +98,7 @@ ENDFOREACH()
 
 IF(NOT "${_offenders}" STREQUAL "")
 	MESSAGE(FATAL_ERROR "CheckDocCommentBlocks: a doc comment of several lines written with /// "
-		"(it belongs in a /** ... */ block):${_offenders}")
+		"or with text on its /** or */ line (it belongs in a /** ... */ block with /** and */ on "
+		"lines of their own):${_offenders}")
 ENDIF()
-MESSAGE(STATUS "CheckDocCommentBlocks: ${_n_files} file(s), no doc comment of several /// lines")
+MESSAGE(STATUS "CheckDocCommentBlocks: ${_n_files} file(s), every doc comment of several lines a block")

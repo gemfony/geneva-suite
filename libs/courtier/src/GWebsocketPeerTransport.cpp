@@ -281,8 +281,10 @@ void GWebsocketListener::whenAccepted_(const error_code &ec, GWebsocketPeer::soc
 }
 
 /******************************************************************************/
-/** Closes the acceptor and cancels a pending retry. On the accept strand, or when no I/O thread
- *  runs. */
+/**
+ * Closes the acceptor and cancels a pending retry. On the accept strand, or when no I/O thread
+ * runs.
+ */
 void GWebsocketListener::closeAcceptor_() {
     error_code ignored;
     std::ignore = acceptor_.close(ignored);
@@ -363,8 +365,10 @@ unsigned short GWebsocketListener::getPort() const noexcept {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 
-/** One attempt to reach the server. Its pending operations own it; the connector refers to it
- *  weakly, to give it up. */
+/**
+ * One attempt to reach the server. Its pending operations own it; the connector refers to it
+ * weakly, to give it up.
+ */
 struct GWebsocketConnector::GAttempt {
     GAttempt(const boost::asio::any_io_executor &executor, done_type callback)
       : resolver(executor)

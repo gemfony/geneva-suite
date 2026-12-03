@@ -1711,8 +1711,10 @@ std::shared_ptr<GGraph2D> decadesGraph(bool log_x, bool log_y) {
     return g;
 }
 
-/** @brief Whether everything of a ROOT script is drawn before its (one) legend is built: after
- *  `new TLegend(` the only drawing is the legend's own. */
+/**
+ * @brief Whether everything of a ROOT script is drawn before its (one) legend is built: after
+ * `new TLegend(` the only drawing is the legend's own.
+ */
 bool drawnBeforeLegend(const std::string &s) {
     const auto at = s.find("new TLegend(");
     if(at == std::string::npos) {

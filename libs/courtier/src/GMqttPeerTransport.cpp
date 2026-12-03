@@ -181,8 +181,10 @@ private:
 using stream_type = boost::asio::ip::tcp::socket;
 using client_type = Mqtt::mqtt_client<stream_type, std::monostate, GLinkWatch>;
 
-/** @brief An MQTT client with its broker, keep-alive and largest packet set (before it runs)
- *  @param client The client @param options Broker and keep-alive */
+/**
+ * @brief An MQTT client with its broker, keep-alive and largest packet set (before it runs)
+ * @param client The client @param options Broker and keep-alive
+ */
 void configure(client_type &client, const GMqttOptions &options) {
     client.brokers(options.host, options.port)
         .keep_alive(
@@ -202,8 +204,10 @@ std::vector<Mqtt::subscribe_topic> subscription(std::string topic) {
     }};
 }
 
-/** @brief @param ec The outcome of a subscription or an unsubscription @param codes Its reason
- *  codes @return Why it failed; empty if it did not */
+/**
+ * @brief @param ec The outcome of a subscription or an unsubscription @param codes Its reason
+ * codes @return Why it failed; empty if it did not
+ */
 std::string subscriptionError(const error_code &ec, const std::vector<Mqtt::reason_code> &codes) {
     if(ec) {
         return ec.message();
@@ -220,8 +224,10 @@ std::chrono::milliseconds limitFor(std::chrono::seconds keep_alive) {
                                   : std::chrono::milliseconds(GMQTTHANDSHAKETIMEOUT);
 }
 
-/** @brief @param options What a user asked for @return The same, if its topic prefix can be
- *  used @throws gem_exception if it is empty or holds a wildcard */
+/**
+ * @brief @param options What a user asked for @return The same, if its topic prefix can be
+ * used @throws gem_exception if it is empty or holds a wildcard
+ */
 GMqttOptions checked(GMqttOptions options) {
     if(options.topic.empty() || options.topic.find_first_of("+#") != std::string::npos) {
         throw Gem::Common::gem_exception(
@@ -356,9 +362,11 @@ void GMqttPeer::begin_(ready_type ready) {
 }
 
 /******************************************************************************/
-/** Gives the end up before it was handed out, or after it was not taken: its MQTT client stops
- *  (its will tells a client's server, a server's end its client). On the I/O executor, or when
- *  nothing runs it any more (a connector that is destroyed). */
+/**
+ * Gives the end up before it was handed out, or after it was not taken: its MQTT client stops
+ * (its will tells a client's server, a server's end its client). On the I/O executor, or when
+ * nothing runs it any more (a connector that is destroyed).
+ */
 void GMqttPeer::drop_() {
     boost::asio::dispatch(io_, [self = this->shared_from_this()] {
         self->on_ready_ = nullptr;
@@ -417,8 +425,10 @@ void GMqttPeer::subscribed_(const std::string &error) {
 }
 
 /******************************************************************************/
-/** The end may be handed out. A client's end waits, from now on, at most the handshake limit for
- *  the first message of a server. */
+/**
+ * The end may be handed out. A client's end waits, from now on, at most the handshake limit for
+ * the first message of a server.
+ */
 void GMqttPeer::becomeReady_() {
     is_ready_ = true;
     if(side_ == GSide::CLIENT) {
@@ -435,8 +445,10 @@ void GMqttPeer::becomeReady_() {
 }
 
 /******************************************************************************/
-/** The end cannot be handed out: it is over, without a report (no role has started it), and its
- *  MQTT client stops. @param why Why */
+/**
+ * The end cannot be handed out: it is over, without a report (no role has started it), and its
+ * MQTT client stops. @param why Why
+ */
 void GMqttPeer::notReady_(const std::string &why) {
     finished_ = true;
     ended_.store(true);
@@ -474,8 +486,10 @@ void GMqttPeer::linkBroken_(const std::string &what, bool silent) {
 }
 
 /******************************************************************************/
-/** Arms the limit of what the end waits for now: the broker's answers before it is ready, a
- *  server's first message on a client, the close's way out once it closes. */
+/**
+ * Arms the limit of what the end waits for now: the broker's answers before it is ready, a
+ * server's first message on a client, the close's way out once it closes.
+ */
 void GMqttPeer::armLimit_() {
     limit_timer_.expires_after(limit_);
     limit_timer_.async_wait([self = this->shared_from_this()](const error_code &ec) {
@@ -486,9 +500,11 @@ void GMqttPeer::armLimit_() {
 }
 
 /******************************************************************************/
-/** The limit armed last has run out: what the end waited for has not happened. A close that has
- *  not been confirmed within it ends FAILED: what was handed to send() before it may not have
- *  arrived (GPeerI.hpp, rule 6). */
+/**
+ * The limit armed last has run out: what the end waited for has not happened. A close that has
+ * not been confirmed within it ends FAILED: what was handed to send() before it may not have
+ * arrived (GPeerI.hpp, rule 6).
+ */
 void GMqttPeer::limitExpired_() {
     if(finished_) {
         return;
@@ -694,8 +710,10 @@ void GMqttPeer::send(GMessage message) {
 }
 
 /******************************************************************************/
-/** Publishes the next queued message unless a publish is outstanding; when the queue has run
- *  empty during a close, the close goes out. */
+/**
+ * Publishes the next queued message unless a publish is outstanding; when the queue has run
+ * empty during a close, the close goes out.
+ */
 void GMqttPeer::pump_() {
     if(publishing_ || finished_ || close_sent_) {
         return;
@@ -759,8 +777,10 @@ void GMqttPeer::close(GPeerClose how) {
 }
 
 /******************************************************************************/
-/** Nothing is queued any more; the close goes out when the queue is empty, within the handshake
- *  limit. @param how What the close says */
+/**
+ * Nothing is queued any more; the close goes out when the queue is empty, within the handshake
+ * limit. @param how What the close says
+ */
 void GMqttPeer::beginClose_(GPeerClose how) {
     if(closing_ || finished_) {
         return;
@@ -857,8 +877,10 @@ boost::asio::any_io_executor GMqttPeer::executor() {
 }
 
 /******************************************************************************/
-/** @return The longest message of the role that fits into a packet the broker and the other end
- *  accept */
+/**
+ * @return The longest message of the role that fits into a packet the broker and the other end
+ * accept
+ */
 std::size_t GMqttPeer::maxMessageBytes() const {
     return max_message_bytes_;
 }
@@ -939,8 +961,10 @@ void GMqttPeer::finish_(
 }
 
 /******************************************************************************/
-/** Lets the MQTT client go: a regular DISCONNECT (no will), a close first and then one, or a stop
- *  without one (the broker publishes the will). @param let_go How */
+/**
+ * Lets the MQTT client go: a regular DISCONNECT (no will), a close first and then one, or a stop
+ * without one (the broker publishes the will). @param let_go How
+ */
 void GMqttPeer::letGo_(GLetGo let_go) {
     if(not link_) {
         return;
@@ -1105,10 +1129,12 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
 }
 
 /******************************************************************************/
-/** On the strand: a new MQTT client of the listener (a new number, and a new client id from the
- *  broker) connects and subscribes to P/join, and the joins are read from then on. The first one
- *  tells start() the outcome; a later one, made after the broker was lost, resets the pause and
- *  says once in the log that clients can join again. */
+/**
+ * On the strand: a new MQTT client of the listener (a new number, and a new client id from the
+ * broker) connects and subscribes to P/join, and the joins are read from then on. The first one
+ * tells start() the outcome; a later one, made after the broker was lost, resets the pause and
+ * says once in the log that clients can join again.
+ */
 void GMqttListener::connect_() {
     const std::uint64_t generation = ++joins_->generation;
     joins_->client = std::make_unique<client_type>(
@@ -1162,12 +1188,14 @@ void GMqttListener::connect_() {
 }
 
 /******************************************************************************/
-/** On the strand: the listener's client has lost the broker (GLinkWatch), or the broker refused it
- *  the subscription. The client stops. Before the first subscription start() is told why;
- *  afterwards the log says once that no client can join, and a new client is made after a pause
- *  that doubles from GCLIENTRECONNECTPAUSEMIN to GCLIENTRECONNECTPAUSEMAX, as a client's does
- *  (without its random spread: there is one listener), until the broker answers or the listener
- *  stops. @param generation The number of the client @param what What happened */
+/**
+ * On the strand: the listener's client has lost the broker (GLinkWatch), or the broker refused it
+ * the subscription. The client stops. Before the first subscription start() is told why;
+ * afterwards the log says once that no client can join, and a new client is made after a pause
+ * that doubles from GCLIENTRECONNECTPAUSEMIN to GCLIENTRECONNECTPAUSEMAX, as a client's does
+ * (without its random spread: there is one listener), until the broker answers or the listener
+ * stops. @param generation The number of the client @param what What happened
+ */
 void GMqttListener::joinsBroken_(std::uint64_t generation, const std::string &what) {
     if(generation != joins_->generation) {
         return; // a hook of a client given up before
@@ -1198,8 +1226,10 @@ void GMqttListener::joinsBroken_(std::uint64_t generation, const std::string &wh
 }
 
 /******************************************************************************/
-/** Waits for the next join; on the strand. The wait ends with the listener's client, and a wait of
- *  a client that has been replaced reads nothing more. */
+/**
+ * Waits for the next join; on the strand. The wait ends with the listener's client, and a wait of
+ * a client that has been replaced reads nothing more.
+ */
 void GMqttListener::receiveJoin_() {
     joins_->client->async_receive([this, generation = joins_->generation](
                                       error_code ec,
@@ -1445,8 +1475,10 @@ void GMqttConnector::connect(boost::asio::any_io_executor executor, done_type do
 }
 
 /******************************************************************************/
-/** Gives up the attempt in progress, if there is one: its end is dropped, its callback is not
- *  called. */
+/**
+ * Gives up the attempt in progress, if there is one: its end is dropped, its callback is not
+ * called.
+ */
 void GMqttConnector::cancel() {
     if(const auto attempt = attempt_.lock()) {
         attempt->cancelled = true;

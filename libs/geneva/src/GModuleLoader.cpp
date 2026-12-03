@@ -60,14 +60,16 @@ using Gem::Common::GContributionContext;
 using Gem::Common::GContributionHandler;
 using Gem::Common::takeContribution;
 
-/** @brief The handler of a store kind (Gem::Common::storeContributionHandler()) that counts
- *  what it took.
- *  @tparam ptr_type The pointer the kind's factory allocates
- *  @param kind The kind
- *  @param noun What a contribution of the kind is
- *  @param store The kind's store
- *  @param count Where the contributions taken are counted
- *  @return The handler */
+/**
+ * @brief The handler of a store kind (Gem::Common::storeContributionHandler()) that counts
+ * what it took.
+ * @tparam ptr_type The pointer the kind's factory allocates
+ * @param kind The kind
+ * @param noun What a contribution of the kind is
+ * @param store The kind's store
+ * @param count Where the contributions taken are counted
+ * @return The handler
+ */
 template <typename ptr_type, typename store_type>
 GContributionHandler countingStoreHandler(
     const char *kind,

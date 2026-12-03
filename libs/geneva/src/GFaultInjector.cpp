@@ -37,9 +37,11 @@
 namespace Gem::Geneva {
 
 namespace {
-/** @brief The single process-global injector. Owned here and by the callers of get().
- *  Process-wide, because an individual's process() consults it on whatever thread evaluates the
- *  individual, where nothing can be handed in. */
+/**
+ * @brief The single process-global injector. Owned here and by the callers of get().
+ * Process-wide, because an individual's process() consults it on whatever thread evaluates the
+ * individual, where nothing can be handed in.
+ */
 Gem::Common::Concurrency::GMutableCellT<std::shared_ptr<GFaultInjector>>
     g_fault_injector; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace

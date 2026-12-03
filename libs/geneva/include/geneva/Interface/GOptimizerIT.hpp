@@ -266,8 +266,10 @@ private:
     /** @brief Retrieves a list of the best individuals found globally*/
     [[nodiscard]] virtual std::vector<std::unique_ptr<Genome::GGenome>>
     getBestGlobalIndividuals_() const = 0;
-    /** @brief Retrieves the best individual found in the current iteration, or an empty pointer if
-     *  none was recorded */
+    /**
+     * @brief Retrieves the best individual found in the current iteration, or an empty pointer if
+     * none was recorded
+     */
     [[nodiscard]] virtual std::unique_ptr<Genome::GGenome> getBestIterationIndividual_() const = 0;
     /** @brief Retrieves a list of the best individuals found in the current iteration */
     [[nodiscard]] virtual std::vector<std::unique_ptr<Genome::GGenome>>

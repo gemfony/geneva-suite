@@ -90,8 +90,10 @@ std::string lineWidthArgument(const GBasePlotter &p) {
     return p.lineWidth() > 0 ? ", linewidth=" + std::to_string(p.lineWidth()) : std::string{};
 }
 
-/** @brief matplotlib's line style of a gLineStyle, as a Python literal: a named style, or an
- *  (offset, (on, off, ...)) dash pattern for those it has no name for */
+/**
+ * @brief matplotlib's line style of a gLineStyle, as a Python literal: a named style, or an
+ * (offset, (on, off, ...)) dash pattern for those it has no name for
+ */
 std::string_view mplLineStyle(gLineStyle line_style) {
     // In the order of gLineStyle's values, straight (1) to longdashed (7)
     static constexpr std::array<std::string_view, 7> STYLES{
@@ -106,8 +108,10 @@ std::string_view mplLineStyle(gLineStyle line_style) {
     return STYLES.at(static_cast<std::size_t>(line_style) - 1);
 }
 
-/** @brief The keyword arguments of a line plot drawn as a style says: a line in its style,
- *  markers, or both */
+/**
+ * @brief The keyword arguments of a line plot drawn as a style says: a line in its style,
+ * markers, or both
+ */
 std::string mplLineAndMarker(const GDrawStyle &style) {
     std::string args = std::string(", marker=\"") + (style.markers ? "o" : "none") + "\"";
     if(not style.line) {
@@ -150,10 +154,12 @@ std::string_view matplotlibLegendLocation(legendPosition position) {
     return {};
 }
 
-/** @brief Emit the matplotlib plotting call(s) for ONE plotter into the named Axes `ax`. The data are
- *  written as inline Python list literals; `ax` is a 2-d Axes for G2D/G2ED/HIST*, a 3-d Axes for
- *  G3D/G4D. `fig` is the figure name (used for the G4D/HIST2D colourbar). All statements are emitted at
- *  column 0 -- Python is whitespace-sensitive, so no indentation is applied. */
+/**
+ * @brief Emit the matplotlib plotting call(s) for ONE plotter into the named Axes `ax`. The data are
+ * written as inline Python list literals; `ax` is a 2-d Axes for G2D/G2ED/HIST*, a 3-d Axes for
+ * G3D/G4D. `fig` is the figure name (used for the G4D/HIST2D colourbar). All statements are emitted at
+ * column 0 -- Python is whitespace-sensitive, so no indentation is applied.
+ */
 std::string
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
 mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const std::string &fig) {

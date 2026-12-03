@@ -87,8 +87,10 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
     /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
     double cooling_timescale = DEFAULTGSACOOLING;
 
-    /** @brief The description of the settings: the base's and this struct's
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings: the base's and this struct's
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GGeneralizedSimulatedAnnealingSettings;
         using Gem::Common::setting;
@@ -297,18 +299,22 @@ public:
     static constexpr std::string_view class_name = "GGeneralizedSimulatedAnnealing";
     static constexpr std::string_view oa_algorithm_name = "Generalized Simulated Annealing";
     static constexpr std::string_view oa_mnemonic = "gsa";
-    /** @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
-     *  know its position in the population. */
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
+     * know its position in the population.
+     */
     using personality_traits_type = GPositionPersonalityTraits;
 
 private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class'es local data members (drives serialize/load/compare).
-     *  The configuration and the per-chain run state (cooling clocks, best energies, stall counters)
-     *  are persisted, so a run resumed from a checkpoint goes on with them; the chains' points are the
-     *  population. */
+    /**
+     * @brief Single declaration of this class'es local data members (drives serialize/load/compare).
+     * The configuration and the per-chain run state (cooling clocks, best energies, stall counters)
+     * are persisted, so a run resumed from a checkpoint goes on with them; the chains' points are the
+     * population.
+     */
     // The member list is written ONCE, in the static template helper below; the two localMembers()
     // overloads are trivial forwarders. self_type is deduced as the (const) class type.
     template <typename self_type>
@@ -335,8 +341,10 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GGeneralizedSimulatedAnnealingSettings;
-    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
-     *  which checks them @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
@@ -344,15 +352,19 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /** @brief Checks settings (settings_type::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (settings_type::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const settings_type &settings) {
         settings.check();
         settings_ = settings;
     }
 
-    /** @brief Changes this algorithm for the standard tests: the base's change and its visiting parameter q_v.
-     *  @return Whether the algorithm was changed (always true) */
+    /**
+     * @brief Changes this algorithm for the standard tests: the base's change and its visiting parameter q_v.
+     * @return Whether the algorithm was changed (always true)
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest();
 
@@ -395,10 +407,12 @@ private:
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
-    /** @brief The evaluations of the next iteration: in the first one both slots of every chain
-     *  (an upper bound: a current point handed over evaluated is not evaluated again), afterwards
-     *  the proposal of every chain (exact; a current point is unchanged)
-     *  @return The population size in the first iteration, the number of chains afterwards */
+    /**
+     * @brief The evaluations of the next iteration: in the first one both slots of every chain
+     * (an upper bound: a current point handed over evaluated is not evaluated again), afterwards
+     * the proposal of every chain (exact; a current point is unchanged)
+     * @return The population size in the first iteration, the number of chains afterwards
+     */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
         return static_cast<std::uint64_t>(
             this->afterFirstIteration() ? settings_.n_chains : this->size()

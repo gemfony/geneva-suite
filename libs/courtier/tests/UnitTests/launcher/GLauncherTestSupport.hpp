@@ -88,8 +88,10 @@ inline bool &needySupplied() {
     return supplied;
 }
 
-/** @brief Whether "needy" says it has clients (needsClient()), so that the launcher accepts
- *  --wait_for_clients for it @return The flag */
+/**
+ * @brief Whether "needy" says it has clients (needsClient()), so that the launcher accepts
+ * --wait_for_clients for it @return The flag
+ */
 inline bool &needyHasClients() {
     static bool has_clients = false;
     return has_clients;

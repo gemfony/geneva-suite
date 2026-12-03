@@ -161,8 +161,10 @@ private:
     std::atomic<std::size_t> n_failed_{0};
 };
 
-/** @brief An injector that fails nothing and counts, per iteration, the evaluated individuals and
- *  those that may not be replaced by a substitute. */
+/**
+ * @brief An injector that fails nothing and counts, per iteration, the evaluated individuals and
+ * those that may not be replaced by a substitute.
+ */
 class SubstitutableCounter : public GFaultInjector {
 public:
     Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {

@@ -172,18 +172,22 @@ public:
     GInProcessPeer &operator=(const GInProcessPeer &) = delete;
     GInProcessPeer &operator=(GInProcessPeer &&) = delete;
 
-    /** @brief For a test: @p hook runs on this end's strand each time it hands something to the
-     *  other end, before it reaches for it, and is shown what is handed over (a message's bytes; a
-     *  close's word as one byte). A hook may sever() the connection: what it was shown is then not
-     *  delivered. Before start(). @param hook What runs */
+    /**
+     * @brief For a test: @p hook runs on this end's strand each time it hands something to the
+     * other end, before it reaches for it, and is shown what is handed over (a message's bytes; a
+     * close's word as one byte). A hook may sever() the connection: what it was shown is then not
+     * delivered. Before start(). @param hook What runs
+     */
     void setTransmitHook(std::move_only_function<void(std::string_view)> hook) {
         transmit_hook_ = std::move(hook);
     }
 
-    /** @brief Cuts the connection as a reset would. From any thread. Both ends end with
-     *  onClosed (GPeerEnd::FAILED), each on its strand; from now on nothing is delivered to either
-     *  end, also what was handed over before and has not been delivered yet, and no close
-     *  travels. */
+    /**
+     * @brief Cuts the connection as a reset would. From any thread. Both ends end with
+     * onClosed (GPeerEnd::FAILED), each on its strand; from now on nothing is delivered to either
+     * end, also what was handed over before and has not been delivered yet, and no close
+     * travels.
+     */
     void sever() {
         link_->severed.store(true);
         const std::scoped_lock lock(link_->mutex);
@@ -219,8 +223,10 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief Installs the handlers on the strand and opens this end there (or fails, if the
-     *  test said so). @param handlers What the role wants to be told */
+    /**
+     * @brief Installs the handlers on the strand and opens this end there (or fails, if the
+     * test said so). @param handlers What the role wants to be told
+     */
     void start(Gem::Courtier::Consumers::GPeerHandlers handlers) override {
         boost::asio::post(
             strand_,
@@ -249,9 +255,11 @@ public:
         );
     }
 
-    /** @brief Hands a message to the other end; dropped before onOpen and after close(). The
-     *  other end gets a copy of its own, as from a wire.
-     *  @param message The complete message */
+    /**
+     * @brief Hands a message to the other end; dropped before onOpen and after close(). The
+     * other end gets a copy of its own, as from a wire.
+     * @param message The complete message
+     */
     void send(Gem::Courtier::Consumers::GMessage message) override {
         if(state_ != state::OPEN || close_requested_.load() || not message ||
            link_->severed.load()) {
@@ -281,8 +289,10 @@ public:
         return faults_.maxMessageBytes;
     }
 
-    /** @brief Closes after what was handed to send() before. Any thread; idempotent.
-     *  @param how What the other end is told */
+    /**
+     * @brief Closes after what was handed to send() before. Any thread; idempotent.
+     * @param how What the other end is told
+     */
     void close(GPeerClose how) override {
         if(close_requested_.exchange(true)) {
             return;
@@ -292,9 +302,11 @@ public:
         });
     }
 
-    /** @brief Tells the other end and ends at once, reporting onClosed inline: CLOSED_HERE,
-     *  whatever was called before (GPeerI::abort()). Beyond GPeerI's teardown, this test pair also
-     *  allows it on its strand: the tests lose a connection so. */
+    /**
+     * @brief Tells the other end and ends at once, reporting onClosed inline: CLOSED_HERE,
+     * whatever was called before (GPeerI::abort()). Beyond GPeerI's teardown, this test pair also
+     * allows it on its strand: the tests lose a connection so.
+     */
     void abort() override {
         if(state_ == state::ENDED) {
             return;
@@ -311,8 +323,10 @@ public:
         return executor_;
     }
 
-    /** @brief Records the interval the role handed over, for the test to read
-     *  @param interval The keep-alive interval */
+    /**
+     * @brief Records the interval the role handed over, for the test to read
+     * @param interval The keep-alive interval
+     */
     void setKeepAlive(std::chrono::milliseconds interval) override {
         keep_alive_ms_.store(interval.count());
     }
@@ -362,11 +376,13 @@ private:
         return payload.empty() ? GPeerClose::NORMAL : static_cast<GPeerClose>(payload.front());
     }
 
-    /** @brief Posts one thing to the other end's strand. On this end's strand, so that what one
-     *  end hands over arrives in order. Lost if the other end is gone. The post is made under the
-     *  link's mutex while the other end exists, and the handler holds it weakly (see the class
-     *  comment): this end never owns the other one.
-     *  @param kind What it is @param payload Its bytes */
+    /**
+     * @brief Posts one thing to the other end's strand. On this end's strand, so that what one
+     * end hands over arrives in order. Lost if the other end is gone. The post is made under the
+     * link's mutex while the other end exists, and the handler holds it weakly (see the class
+     * comment): this end never owns the other one.
+     * @param kind What it is @param payload Its bytes
+     */
     void transmit_(wire kind, std::string payload) {
         if(transmit_hook_) {
             transmit_hook_(payload);
@@ -389,10 +405,12 @@ private:
         );
     }
 
-    /** @brief Runs on the strand after start(): the end is open. The pending wait that owns it
-     *  is armed, the role is told (unless it has closed meanwhile: the end opens on its strand,
-     *  so a close() before onOpen is a close before the open, GPeerI.hpp rule 1), and what arrived
-     *  before is delivered (also after close(): this end's close has not gone out yet, rule 6). */
+    /**
+     * @brief Runs on the strand after start(): the end is open. The pending wait that owns it
+     * is armed, the role is told (unless it has closed meanwhile: the end opens on its strand,
+     * so a close() before onOpen is a close before the open, GPeerI.hpp rule 1), and what arrived
+     * before is delivered (also after close(): this end's close has not gone out yet, rule 6).
+     */
     void opened_() {
         state_ = state::OPEN;
         pending_.expires_at(boost::asio::steady_timer::time_point::max());
@@ -418,8 +436,10 @@ private:
         }
     }
 
-    /** @brief Something from the other end, on this end's strand.
-     *  @param kind What it is @param payload Its bytes */
+    /**
+     * @brief Something from the other end, on this end's strand.
+     * @param kind What it is @param payload Its bytes
+     */
     void received_(wire kind, std::string &&payload) {
         if(link_->severed.load()) {
             return; // cut: what was on its way is lost (sever() ends this end)
@@ -456,9 +476,11 @@ private:
         }
     }
 
-    /** @brief The close on the strand: tells the other end (after everything sent before) and
-     *  ends at once; what arrived for a role that closed before it was told of the open is dropped.
-     *  @param how What the other end is told */
+    /**
+     * @brief The close on the strand: tells the other end (after everything sent before) and
+     * ends at once; what arrived for a role that closed before it was told of the open is dropped.
+     * @param how What the other end is told
+     */
     void beginClose_(GPeerClose how) {
         if(state_ != state::OPEN) {
             return; // never opened (start() failed), or ended
@@ -467,10 +489,12 @@ private:
         this->finish_(GPeerEnd::CLOSED_HERE, GPeerClose::NORMAL, "closed");
     }
 
-    /** @brief The end, whatever led to it; runs its body once. Tells the role and drops the
-     *  handlers, and with them this end's hold on the role.
-     *  @param end Why it ended @param how What the other end's close said
-     *  @param detail Words about it */
+    /**
+     * @brief The end, whatever led to it; runs its body once. Tells the role and drops the
+     * handlers, and with them this end's hold on the role.
+     * @param end Why it ended @param how What the other end's close said
+     * @param detail Words about it
+     */
     void finish_(GPeerEnd end, GPeerClose how, std::string_view detail) {
         if(state_ == state::ENDED) {
             return;
@@ -554,9 +578,11 @@ public:
     GInProcessListener &operator=(const GInProcessListener &) = delete;
     GInProcessListener &operator=(GInProcessListener &&) = delete;
 
-    /** @brief Starts the accept thread and accepting connections.
-     *  @param executor Where the server ends' handlers run
-     *  @param on_peer What is called for every connection, on the accept thread */
+    /**
+     * @brief Starts the accept thread and accepting connections.
+     * @param executor Where the server ends' handlers run
+     * @param on_peer What is called for every connection, on the accept thread
+     */
     void start(boost::asio::any_io_executor executor, on_peer_type on_peer) override {
         if(options_.startThrows) {
             // As GListenerI::start() demands: nothing is kept of a start that failed.
@@ -569,8 +595,10 @@ public:
         accepting_ = true;
     }
 
-    /** @brief No new connections, and no call of on_peer under way: waits for those posted, at
-     *  most Options::stopBound (GListenerI::stop()) */
+    /**
+     * @brief No new connections, and no call of on_peer under way: waits for those posted, at
+     * most Options::stopBound (GListenerI::stop())
+     */
     void stop() override {
         {
             const std::scoped_lock lock(mutex_);
@@ -585,9 +613,11 @@ public:
         }
     }
 
-    /** @brief Joins the accept thread and drops the calls of on_peer it has not run (with the
-     *  server ends they hold); lets go of on_peer and of everything that refers to the executor's
-     *  context, which is destroyed before this listener (GPeerI.hpp, rule 7) */
+    /**
+     * @brief Joins the accept thread and drops the calls of on_peer it has not run (with the
+     * server ends they hold); lets go of on_peer and of everything that refers to the executor's
+     * context, which is destroyed before this listener (GPeerI.hpp, rule 7)
+     */
     void endWork() override {
         {
             const std::scoped_lock lock(mutex_);
@@ -657,14 +687,18 @@ public:
         return client_end;
     }
 
-    /** @brief Runs @p hold on the accept thread, where the calls of on_peer run: a call posted
-     *  while it runs waits for it. After start(). @param hold What occupies the thread */
+    /**
+     * @brief Runs @p hold on the accept thread, where the calls of on_peer run: a call posted
+     * while it runs waits for it. After start(). @param hold What occupies the thread
+     */
     void holdAcceptThread(std::move_only_function<void()> hold) {
         boost::asio::post(accept_context_, std::move(hold));
     }
 
-    /** @brief @return The server end of the last connection made, if it still exists (a test
-     *  may hold its strand, or close it as its session would) */
+    /**
+     * @brief @return The server end of the last connection made, if it still exists (a test
+     * may hold its strand, or close it as its session would)
+     */
     [[nodiscard]] std::shared_ptr<GInProcessPeer> lastServerEnd() {
         const std::scoped_lock lock(mutex_);
         return last_server_end_.lock();
@@ -769,12 +803,16 @@ private:
 };
 
 /******************************************************************************/
-/** @brief Where a test sees the client ends a GInProcessConnector has made (the connector itself
- *  is owned by the client under test). */
+/**
+ * @brief Where a test sees the client ends a GInProcessConnector has made (the connector itself
+ * is owned by the client under test).
+ */
 class GInProcessPeerWatch {
 public:
-    /** @brief Records a client end, and shows it to what setOnMade() installed (before the end
-     *  is started) @param peer The end the connector has made */
+    /**
+     * @brief Records a client end, and shows it to what setOnMade() installed (before the end
+     * is started) @param peer The end the connector has made
+     */
     void made(const std::shared_ptr<GInProcessPeer> &peer) {
         const std::scoped_lock lock(mutex_);
         last_ = peer;
@@ -782,8 +820,10 @@ public:
             on_made_(*peer);
         }
     }
-    /** @brief @p on_made is shown every client end made from now on, before it is started (on
-     *  the connector's executor) @param on_made What is called */
+    /**
+     * @brief @p on_made is shown every client end made from now on, before it is started (on
+     * the connector's executor) @param on_made What is called
+     */
     void setOnMade(std::function<void(GInProcessPeer &)> on_made) {
         const std::scoped_lock lock(mutex_);
         on_made_ = std::move(on_made);
@@ -845,8 +885,10 @@ private:
  */
 class GInProcessConnector final : public Gem::Courtier::Consumers::GConnectorI {
 public:
-    /** @brief @param route Where the server is @param reconnectable What reconnectable() answers
-     *  @param watch Where the client ends made are recorded (may be empty) */
+    /**
+     * @brief @param route Where the server is @param reconnectable What reconnectable() answers
+     * @param watch Where the client ends made are recorded (may be empty)
+     */
     explicit GInProcessConnector(
         std::shared_ptr<GInProcessRoute> route,
         bool reconnectable = true,
@@ -867,9 +909,11 @@ public:
     GInProcessConnector &operator=(const GInProcessConnector &) = delete;
     GInProcessConnector &operator=(GInProcessConnector &&) = delete;
 
-    /** @brief Asks the listener for a connection; done is posted to @p executor.
-     *  @param executor Where the client end and done run
-     *  @param done What is told the outcome */
+    /**
+     * @brief Asks the listener for a connection; done is posted to @p executor.
+     * @param executor Where the client end and done run
+     * @param done What is told the outcome
+     */
     void connect(boost::asio::any_io_executor executor, done_type done) override {
         auto cancelled = std::make_shared<std::atomic<bool>>(false);
         cancelled_ = cancelled;

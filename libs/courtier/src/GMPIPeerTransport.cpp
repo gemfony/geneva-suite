@@ -67,8 +67,10 @@ std::string encodeClose(GPeerClose how) {
     return payload;
 }
 
-/** @brief @param payload The payload of a close @return What it says; NORMAL if it says nothing
- *  this end knows */
+/**
+ * @brief @param payload The payload of a close @return What it says; NORMAL if it says nothing
+ * this end knows
+ */
 GPeerClose decodeClose(const std::string &payload) {
     if(payload.empty()) {
         return GPeerClose::NORMAL;
@@ -231,8 +233,10 @@ void GMPIPeer::received(int tag, std::string &&bytes) {
 }
 
 /******************************************************************************/
-/** The poll lets go of this end (its work has ended, GPeerI.hpp rule 7): the handlers, and with
- *  them the role, are dropped without onClosed. When no handler runs any more. */
+/**
+ * The poll lets go of this end (its work has ended, GPeerI.hpp rule 7): the handlers, and with
+ * them the role, are dropped without onClosed. When no handler runs any more.
+ */
 void GMPIPeer::discard() {
     state_ = GState::ENDED;
     close_requested_.store(true);
@@ -250,8 +254,10 @@ void GMPIPeer::pollFailed(const std::string &reason) {
 }
 
 /******************************************************************************/
-/** The other rank has fallen silent (the poll's keep-alive): it is told with a close, in case it
- *  still receives, and this end ends as SILENT. On the strand. */
+/**
+ * The other rank has fallen silent (the poll's keep-alive): it is told with a close, in case it
+ * still receives, and this end ends as SILENT. On the strand.
+ */
 void GMPIPeer::silent() {
     if(state_ == GState::ENDED) {
         return;
@@ -719,8 +725,10 @@ void GMPIListener::endWork() {
 }
 
 /******************************************************************************/
-/** @return How long the shell waits for its clients at the end of a run: STOP_GRACE (an end
- *  finishes when its close has been handed to the poll) */
+/**
+ * @return How long the shell waits for its clients at the end of a run: STOP_GRACE (an end
+ * finishes when its close has been handed to the poll)
+ */
 std::chrono::milliseconds GMPIListener::stopGrace() const {
     return STOP_GRACE;
 }
@@ -774,8 +782,10 @@ void GMPIListener::announceEndWithoutStart() {
 }
 
 /******************************************************************************/
-/** Every end that has not ended tells its client rank that the run has ended, if that rank does not
- *  know yet (GMPIPeer::endOfWork()). When no handler runs, before the poll's shutdown(). */
+/**
+ * Every end that has not ended tells its client rank that the run has ended, if that rank does not
+ * know yet (GMPIPeer::endOfWork()). When no handler runs, before the poll's shutdown().
+ */
 void GMPIListener::tellEnds_() {
     for(const auto &weak_peer : peers_) {
         if(const auto peer = weak_peer.lock()) {
@@ -820,8 +830,10 @@ GMPIConnector::GMPIConnector(std::shared_ptr<GMPICallsI> calls, GMPIPeerOptions 
 }
 
 /******************************************************************************/
-/** Gives up an attempt in progress and ends the poll: after the client's io context has stopped
- *  running, before it is destroyed (GConnectorI). */
+/**
+ * Gives up an attempt in progress and ends the poll: after the client's io context has stopped
+ * running, before it is destroyed (GConnectorI).
+ */
 GMPIConnector::~GMPIConnector() {
     cancelled_->store(true);
     try {

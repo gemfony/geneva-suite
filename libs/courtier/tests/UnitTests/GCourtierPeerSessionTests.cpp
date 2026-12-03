@@ -103,8 +103,10 @@ bool eventually(condition_type condition) {
  */
 class FakeConsumer {
 public:
-    /** @brief Makes items available and wakes the parked sessions for them
-     *  @param numbers The numbers of the items */
+    /**
+     * @brief Makes items available and wakes the parked sessions for them
+     * @param numbers The numbers of the items
+     */
     void offer(const std::vector<std::size_t> &numbers) {
         {
             const std::scoped_lock lock(mutex_);
@@ -115,8 +117,10 @@ public:
         this->wake_(numbers.size());
     }
 
-    /** @brief The next checkout finds the consumer stopped, as one does that runs at the moment
-     *  requestStop() sets the flag: after the session has looked at the stop */
+    /**
+     * @brief The next checkout finds the consumer stopped, as one does that runs at the moment
+     * requestStop() sets the flag: after the session has looked at the stop
+     */
     void stopAtNextCheckout() {
         const std::scoped_lock lock(mutex_);
         stop_at_checkout_ = true;
@@ -300,14 +304,18 @@ public:
         );
     }
 
-    /** @brief The wire format of what this end sends and reads; before start()
-     *  @param mode The format */
+    /**
+     * @brief The wire format of what this end sends and reads; before start()
+     * @param mode The format
+     */
     void setMode(Gem::Common::serializationMode mode) {
         mode_ = mode;
     }
 
-    /** @brief @param kind A frame kind @param id The item a RESULT names @return A frame of it,
-     *  encoded (a RESULT carries the item @p id) */
+    /**
+     * @brief @param kind A frame kind @param id The item a RESULT names @return A frame of it,
+     * encoded (a RESULT carries the item @p id)
+     */
     [[nodiscard]] std::string encode(GFrameKind kind, std::size_t id = 0) const {
         GCommandContainerT<GFaultyContainer> frame{kind};
         if(kind == GFrameKind::RESULT) {

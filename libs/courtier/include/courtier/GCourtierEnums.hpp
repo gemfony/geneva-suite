@@ -102,8 +102,10 @@ enum class GFrameKind : Gem::Common::ENUMBASETYPE {
 };
 //! [courtier-frame-kind]
 
-/** @brief Whether @p kind is one of the values of GFrameKind (a message from the network may carry
- *  any number) @param kind A frame kind, as read @return Whether GFrameKind has it */
+/**
+ * @brief Whether @p kind is one of the values of GFrameKind (a message from the network may carry
+ * any number) @param kind A frame kind, as read @return Whether GFrameKind has it
+ */
 [[nodiscard]] constexpr bool isFrameKind(GFrameKind kind) noexcept {
     switch(kind) {
     case GFrameKind::NONE:
