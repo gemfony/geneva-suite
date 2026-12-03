@@ -67,8 +67,7 @@ missing and how to fix it.
 * **A single GCC-built Boost serves both the GCC and Clang Geneva builds.** On
   Linux, GCC and Clang share the same `libstdc++` C++ standard library, so a
   Boost compiled with GCC links cleanly against Geneva object code produced by
-  Clang. This is confirmed by actually building Geneva with both compilers
-  against the one image (see "Recorded results"). Only if a future Clang
+  Clang. Only if a future Clang
   genuinely failed to link against the GCC-built Boost would a per-compiler
   Boost be warranted.
 * The build **inside the container always uses `scripts/build.sh`** with
@@ -267,11 +266,3 @@ drivers). A driver/library version mismatch is treated as *usable-with-warning*
 * **A build job fails** — per-check logs are written under
   `<workdir>/logs/<job-slug>.<check>.log`; the report (`<workdir>/reports/`)
   links each result to its log.
-
----
-
-## Recorded results
-
-The base-mode run (Debug, both gcc and clang) was executed live with Podman
-against the from-source Boost 1.91 images. See `RESULTS.md` for the captured
-build + `ctest` outcomes for Ubuntu 24.04 and 26.04.
