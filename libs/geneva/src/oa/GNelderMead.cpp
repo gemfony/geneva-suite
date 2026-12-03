@@ -288,9 +288,6 @@ void GNelderMead::applyNelderMeadDecision() {
         const auto accept_trial_into_worst = [&](std::size_t trial_slot) {
             this->at(vertexPos(s, w))->load(this->at(trialPos(s, trial_slot)));
             markVertexBorn(s, w);
-            this->at(vertexPos(s, w))
-                ->getPersonalityTraits<GPositionPersonalityTraits>()
-                ->setPopulationPosition(vertexPos(s, w));
         };
 
         if(f_r < f_best) {
@@ -459,7 +456,6 @@ void GNelderMead::init() {
         ", found ",
         vertex_births_.size()
     );
-    markIndividualPositions();
 }
 
 /******************************************************************************/

@@ -34,8 +34,8 @@
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
-#include "geneva/GPersonalityTraits.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <cstddef>
 #include <memory>
@@ -60,7 +60,8 @@ using Gem::Common::checkThat;
 GSwarmAlgorithm_PersonalityTraits::GSwarmAlgorithm_PersonalityTraits(
     const GSwarmAlgorithm_PersonalityTraits &cp
 )
-  : Gem::Common::GReflectiveInterfaceT<GSwarmAlgorithm_PersonalityTraits, GPersonalityTraits>(cp) {
+  : Gem::Common::
+        GReflectiveInterfaceT<GSwarmAlgorithm_PersonalityTraits, GPositionPersonalityTraits>(cp) {
     // The members are copied through localMembers_(); the personal best is deep-cloned. It is a bare
     // individual carrying no personality (registerPersonalBest() clears it), so there is no chain to break.
     Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
@@ -240,11 +241,12 @@ std::size_t GSwarmAlgorithm_PersonalityTraits::getNeighborhood() const {
 
 /******************************************************************************/
 /**
- * @brief Changes these traits for the standard tests: the neighborhood.
+ * @brief Changes these traits for the standard tests: the base's change and the neighborhood.
  *
  * @return Whether the traits were changed (always true)
  */
 bool GSwarmAlgorithm_PersonalityTraits::modifyForTest() {
+    GPositionPersonalityTraits::modifyForTest();
     this->setNeighborhood(this->getNeighborhood() + 1);
     return true;
 }

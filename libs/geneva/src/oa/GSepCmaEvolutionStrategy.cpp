@@ -524,14 +524,7 @@ std::tuple<double, double> GSepCmaEvolutionStrategy::cycleLogic_() {
     std::vector<std::size_t> ranked = rankPopulation();
     updateDistribution(ranked);
 
-    // 4) Record the rank in each individual's personality traits (informational).
-    for(std::size_t r = 0; r < ranked.size(); ++r) {
-        this->at(ranked[r])
-            ->getPersonalityTraits<GSepCmaEvolutionStrategy_PersonalityTraits>()
-            ->setRank(r);
-    }
-
-    // 5) Report the best fitness of this iteration by the first criterion.
+    // 4) Report the best fitness of this iteration by the first criterion.
     return bestFitness(*this);
 }
 //! [algo-ea:sepcma-cycle]

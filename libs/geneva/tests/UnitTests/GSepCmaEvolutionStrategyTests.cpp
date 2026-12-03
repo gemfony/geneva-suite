@@ -37,7 +37,6 @@
 #include <cmath>
 
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
-#include "geneva/oa/GSepCmaEvolutionStrategy_PersonalityTraits.hpp"
 
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -66,20 +65,6 @@ TEST_CASE("GSepCmaEvolutionStrategy: an invalid initial sigma is refused", "[gen
     s.initial_sigma = -1.;
     CHECK_THROWS(p_test.setSettings(s));
     CHECK(p_test.settings().initial_sigma == 0.3);
-}
-
-/******************************************************************************/
-
-TEST_CASE("GSepCmaEvolutionStrategy_PersonalityTraits: rank and pareto tag", "[geneva][sepcma]") {
-    OA::GSepCmaEvolutionStrategy_PersonalityTraits p_test;
-
-    CHECK_NOTHROW(p_test.setRank(42));
-    CHECK(p_test.getRank() == 42);
-
-    p_test.resetParetoTag();
-    CHECK(p_test.isOnParetoFront());
-    p_test.setIsNotOnParetoFront();
-    CHECK(not p_test.isOnParetoFront());
 }
 
 /******************************************************************************/

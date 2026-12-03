@@ -180,7 +180,6 @@ void GGeneralizedSimulatedAnnealing::init() {
         " chains, found ",
         chain_step_.size()
     );
-    markIndividualPositions();
 }
 
 /******************************************************************************/
@@ -393,9 +392,6 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
         if(accepted) {
             // Loading also transfers the proposal's already known fitness.
             this->at(currentPos(c))->load((*this->at(proposalPos(c))));
-            this->at(currentPos(c))
-                ->getPersonalityTraits<GPositionPersonalityTraits>()
-                ->setPopulationPosition(currentPos(c));
         }
 
         // Track per-chain improvement for reannealing.

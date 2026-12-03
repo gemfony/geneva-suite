@@ -159,11 +159,6 @@ void GStandardPSO2011::init() {
     informs_.assign(settings_.swarm_size, std::vector<bool>(settings_.swarm_size, false));
     global_best_improved_ = false;
 
-    // Particle index bookkeeping.
-    for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
-        this->at(i)->getPersonalityTraits<GPositionPersonalityTraits>()->setPopulationPosition(i);
-    }
-
     auto const fits = [this](std::vector<std::vector<double>> const &rows) {
         return rows.size() == settings_.swarm_size &&
                std::ranges::all_of(rows, [this](auto const &row) {

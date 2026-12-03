@@ -625,6 +625,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // in individuals. Optimization algorithms need to re-implement this function to add
     // the required functionality.)
     setIndividualPersonalities();
+    markIndividualPositions();
 
     // Emit the info header, unless we do not want any info (parameter 0).
     // Note that this call needs to come after the initialization, so we have the
@@ -703,6 +704,10 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
                 << ", so the limit max_evaluations cannot be kept." << '\n'
             );
         }
+
+        // Let all individuals know their position, before the archives, the checkpoint and the
+        // monitors see them
+        markIndividualPositions();
 
         // Add the best individuals to the best_global_individuals_pq_
         // and best_iteration_individuals_pq_ vectors
@@ -1566,8 +1571,9 @@ void GOptimizationAlgorithmBase::markIteration() {
 /**
  * @brief Lets all individuals know about their position in the population.
  *
- * The position is stamped into the shared GPositionPersonalityTraits base of the algorithm's
- * personality traits, so this one implementation serves every algorithm.
+ * Called by optimize() when the personalities are set and after every iteration, before the monitors
+ * run, so no algorithm stamps a position itself. The position is stamped into the
+ * GPositionPersonalityTraits base that the personality traits of every algorithm derive from.
  */
 void GOptimizationAlgorithmBase::markIndividualPositions() {
     for(auto const &[pos, individual] : data_cnt_ | std::views::enumerate) {

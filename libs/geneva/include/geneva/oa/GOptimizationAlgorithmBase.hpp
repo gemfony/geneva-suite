@@ -761,15 +761,6 @@ protected:
     // Overridden or virtual protected functions
 
     /**
-     * @brief Lets all individuals know about their position in the population.
-     *
-     * The position is stamped into the shared GPositionPersonalityTraits base of the
-     * algorithm's personality traits, so one implementation serves every algorithm
-     * (the per-algorithm copies this replaces differed only in the concrete traits type).
-     */
-    void markIndividualPositions();
-
-    /**
      * @brief The shared population precondition of the floating-point-only algorithms (CGD, Nelder-
      * Mead): requires a non-empty population whose first individual carries at least one active
      * floating-point parameter (throws otherwise), and logs a note when integer/boolean parameters
@@ -1181,6 +1172,13 @@ private:
      * @brief Indicates whether the stall counter has reached stall_counter_threshold.
      */
     bool stallCounterThresholdReached() const;
+
+    /**
+     * @brief Lets all individuals know about their position in the population, once when the
+     * personalities are set and after every iteration, before the monitors run. The personality
+     * traits of every algorithm derive from GPositionPersonalityTraits, which holds the position.
+     */
+    void markIndividualPositions();
 
     /***************************************************************************/
     // Data

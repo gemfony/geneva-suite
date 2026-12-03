@@ -65,7 +65,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  *
  * The personality traits carry per-individual scratch only, not the algorithm's identity: an algorithm
  * whose individuals need nothing beyond their position in the population names
- * GPositionPersonalityTraits, one with more state names a traits class of its own.
+ * GPositionPersonalityTraits, one with more state names a traits class of its own, derived from
+ * GPositionPersonalityTraits: the base stamps every individual's position after each iteration.
  *
  * The mixin holds NO data of its own; clone_() returns a GOptimizationAlgorithmBase pointer (the
  * hierarchy root, the default GReflectiveInterfaceT clone-return). An algorithm that adds settings

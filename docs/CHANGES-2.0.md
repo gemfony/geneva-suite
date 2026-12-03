@@ -1094,6 +1094,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   was lost after the first iteration is replaced by a copy of its neighborhood's best, a particle of
   its own with that point as personal best; the swarm no longer copies every particle in every
   iteration to refill from the last iteration's positions.
+- **The base stamps every individual's position before the monitors run** (behaviour change,
+  source-breaking): `GOptimizationAlgorithmBase` stamps the population position when the
+  personalities are set and after every iteration, so a monitor reads each individual's slot (after
+  the selection of the evolutionary algorithm and simulated annealing it read the slot before it);
+  the algorithms stamp nothing themselves and `markIndividualPositions()` is private. The traits of
+  the swarm and of sep-CMA-ES derive from `GPositionPersonalityTraits`, as a user's traits class
+  must. Removed, as written but never read: sep-CMA-ES's `setRank()` / `getRank()`, the
+  `GParetoTag` mixin of the EA's and sep-CMA-ES's traits (`isOnParetoFront()`,
+  `setIsNotOnParetoFront()`, `resetParetoTag()`), and the parent counter of
+  `GBaseParChildPersonalityTraits` (`getParentCounter()`; `isParent()` stays). Checkpoints written
+  before this change do not load.
 - **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and
   geneva's `isBetter()` / `isWorse()` (all overloads) are removed. Use `isStrictlyBetter()`,
   `isStrictlyWorse()`, `isBetterOrEqual()` or `isWorseOrEqual()`, each for two values under a

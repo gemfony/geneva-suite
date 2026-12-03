@@ -171,7 +171,6 @@ void GAntColonyOptimization::init() {
         archive_.size(),
         " solutions."
     );
-    markIndividualPositions();
 }
 
 /******************************************************************************/

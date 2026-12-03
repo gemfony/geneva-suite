@@ -73,6 +73,7 @@
 #include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
@@ -905,9 +906,72 @@ std::shared_ptr<algorithm_type> shortRun(std::uint32_t iterations) {
     alg->settings().emit_termination_reason = false;
     return alg;
 }
+
+/** Counts, in every report of a run, the individuals whose stamped position is not their slot */
+class PositionMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<PositionMonitor, OA::GBasePluggableOM> {
+    friend struct Gem::Weft::access;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "PopulationToolsPositionMonitor";
+
+    std::size_t n_reports = 0;   ///< The reports seen
+    std::size_t n_misplaced = 0; ///< The individuals whose position was not their slot
+
+private:
+    void informationFunction_(
+        Gem::Geneva::infoMode im,
+        OA::GOptimizationAlgorithmBase const *const goa
+    ) override {
+        if(im == Gem::Geneva::infoMode::INFOEND) {
+            return; // the hand-over has reordered the population and cleared the personalities
+        }
+        ++n_reports;
+        for(std::size_t i = 0; i < goa->size(); ++i) {
+            if(goa->at(i)
+                   ->getPersonalityTraits<OA::GPositionPersonalityTraits>()
+                   ->getPopulationPosition() != i) {
+                ++n_misplaced;
+            }
+        }
+    }
+};
 } // namespace
 
 GEM_REGISTER_ARCHIVABLE(HandOverMonitor) // NOLINT
+GEM_REGISTER_ARCHIVABLE(PositionMonitor) // NOLINT
+
+/******************************************************************************/
+
+TEST_CASE(
+    "every algorithm's individuals know their position when the monitors run",
+    "[oa][population]"
+) {
+    // Guards against a position stamped before a selection reordered the population, and against
+    // algorithms whose personality carried no position at all
+    auto const check = [](auto alg) {
+        INFO(alg->getAlgorithmMnemonic());
+        auto monitor = std::make_shared<PositionMonitor>();
+        alg->settings().report_interval = 1;
+        alg->push_back(std::make_unique<HandOverSphere>());
+        alg->registerMonitor(monitor);
+        alg->optimize();
+        CHECK(monitor->n_reports == 4); // the start and three iterations
+        CHECK(monitor->n_misplaced == 0);
+    };
+    check(shortRun<OA::GEvolutionaryAlgorithm>(3));
+    check(shortRun<OA::GSimulatedAnnealing>(3));
+    check(shortRun<OA::GSwarmAlgorithm>(3));
+    check(shortRun<OA::GSepCmaEvolutionStrategy>(3));
+    check(shortRun<OA::GNelderMead>(3));
+    check(shortRun<OA::GGeneralizedSimulatedAnnealing>(3));
+}
 
 /******************************************************************************/
 

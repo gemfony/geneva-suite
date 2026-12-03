@@ -585,9 +585,6 @@ void GParChild::recombine() {
 
     // Let children know they are children
     markChildren();
-
-    // Tell individuals about their ids
-    markIndividualPositions();
 }
 
 /******************************************************************************/

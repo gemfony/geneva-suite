@@ -35,8 +35,8 @@
 #include "geneva/GPersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <cstddef>
-#include <cstdint>
 #include <memory>
+#include <utility>
 
 GEM_REGISTER_ARCHIVABLE(
     Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits
@@ -51,25 +51,10 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 /**
  * @brief Checks whether this is a parent individual
  *
- * @return true if this object is currently a parent (parent_counter_ > 0), false otherwise
+ * @return true if this object is currently a parent, false otherwise
  */
 bool GBaseParChildPersonalityTraits::isParent() const {
-    return parent_counter_ > 0;
-}
-
-/* ----------------------------------------------------------------------------------
- * Tested in GPersonalityTraitsTests.cpp (geneva's unit tests)
- * ----------------------------------------------------------------------------------
- */
-
-/******************************************************************************/
-/**
- * @brief Retrieves the current value of the parent_counter_ variable
- *
- * @return The number of consecutive generations this individual has been re-elected as parent (0 if it is a child)
- */
-std::uint32_t GBaseParChildPersonalityTraits::getParentCounter() const {
-    return parent_counter_;
+    return is_parent_;
 }
 
 /* ----------------------------------------------------------------------------------
@@ -81,14 +66,10 @@ std::uint32_t GBaseParChildPersonalityTraits::getParentCounter() const {
 /**
  * @brief Marks an individual as a parent
  *
- * Increments the parent counter, so repeated calls track how long the individual has been a parent.
- *
  * @return true if this individual was already a parent before the call, false if it was a child
  */
 bool GBaseParChildPersonalityTraits::setIsParent() {
-    bool const previous = parent_counter_ > 0;
-    parent_counter_++;
-    return previous;
+    return std::exchange(is_parent_, true);
 }
 
 /* ----------------------------------------------------------------------------------
@@ -100,14 +81,10 @@ bool GBaseParChildPersonalityTraits::setIsParent() {
 /**
  * @brief Marks an individual as a child
  *
- * Resets the parent counter to zero.
- *
  * @return true if this individual was previously a parent, false if it was already a child
  */
 bool GBaseParChildPersonalityTraits::setIsChild() {
-    bool const previous = parent_counter_ > 0;
-    parent_counter_ = 0;
-    return previous;
+    return std::exchange(is_parent_, false);
 }
 
 /* ----------------------------------------------------------------------------------
@@ -181,13 +158,13 @@ void GBaseParChildPersonalityTraits::unsetParentId() {
 
 /******************************************************************************/
 /**
- * @brief Changes these traits for the standard tests: the base's change and the parent counter.
+ * @brief Changes these traits for the standard tests: the base's change and the parent flag.
  *
  * @return Whether the traits were changed (always true)
  */
 bool GBaseParChildPersonalityTraits::modifyForTest() {
     GPositionPersonalityTraits::modifyForTest();
-    parent_counter_++;
+    is_parent_ = not is_parent_;
     return true;
 }
 

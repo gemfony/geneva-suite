@@ -198,11 +198,6 @@ void GConjugateGradientDescent::updateChildParameters() {
                 // Load the current "parent" into the "child"
                 this->at(child_pos)->load(this->at(i));
 
-                // Update the child's position in the population
-                this->at(child_pos)
-                    ->getPersonalityTraits<GPositionPersonalityTraits>()
-                    ->setPopulationPosition(child_pos);
-
                 // probe 0 = forward (+h); probe 1 (central only) = backward (-h)
                 const double sign = (probe == 0) ? 1. : -1.;
                 parm_vec[j] = orig_parm_val + (sign * adjusted_finite_step_);
@@ -765,7 +760,6 @@ void GConjugateGradientDescent::init() {
         " individuals, found ",
         this->size()
     );
-    markIndividualPositions();
 }
 
 /******************************************************************************/
