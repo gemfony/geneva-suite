@@ -70,6 +70,7 @@
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMetaOptimizationMonitor.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
+#include "geneva/testing/GIndividualTests.hpp"
 
 using namespace Gem::Geneva;
 using Catch::Matchers::ContainsSubstring;
@@ -370,6 +371,14 @@ sleep 0.05
 echo end >> ../../runs.log
 )";
 
+/** @brief Records the knob of the run (config/T.json) as its best fitness: a result that depends on
+ *  the candidate's parameters alone */
+constexpr std::string_view KNOB_AS_FITNESS =
+    R"(k=$(tr -d ' \n' < config/T.json | sed -n 's/.*"knob":{"value":\([-+.0-9eE]*\)}.*/\1/p')
+mkdir -p records
+printf 'rank,global_best\n0,%s\n' "$k" > records/best_fitness.csv
+)";
+
 /** @brief The knob of programFactory() unless a test names another: a double in [0, 1) */
 constexpr std::string_view LINEAR_KNOB =
     R"({ "file": "T.json", "key": "knob", "type": "double", "lower": 0, "upper": 1, "init": 0.5 })";
@@ -431,6 +440,20 @@ programMetaEA(Individuals::GMetaOptimizerProgramIndividualFactory &factory) {
 }
 
 } // namespace
+
+/******************************************************************************/
+
+// Every evaluation runs the program, whose result is the candidate's knob: the copies of a candidate
+// must give the same result as the candidate itself.
+TEST_CASE("checkIndividual — GMetaOptimizerProgramIndividual", "[geneva][meta][individual-kit]") {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-individual-kit");
+    auto factory = programFactory(dir.path(), KNOB_AS_FITNESS);
+    Gem::Geneva::Testing::checkIndividual<Individuals::GMetaOptimizerProgramIndividual>(
+        {.make_individual = [&] {
+            return factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+        }}
+    );
+}
 
 /******************************************************************************/
 

@@ -53,6 +53,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GParetoTools.hpp"
+#include "geneva/testing/GIndividualTests.hpp"
 
 namespace Individuals = Gem::Geneva::Individuals;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -342,6 +343,19 @@ TEST_CASE("a benchmark problem refuses a number of criteria it does not have", "
         Gem::Common::gem_exception
     );
     CHECK(GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 5, 5).numberOfResults() == 5);
+}
+
+/******************************************************************************/
+
+TEST_CASE("checkIndividual — GParetoBenchmarkIndividual", "[pareto][individual-kit]") {
+    for(auto const &[problem, n_criteria] :
+        {std::pair{paretoBenchmark::ZDT1, std::size_t{2}},
+         std::pair{paretoBenchmark::ZDT2, std::size_t{2}},
+         std::pair{paretoBenchmark::DTLZ2, std::size_t{3}}}) {
+        Gem::Geneva::Testing::checkIndividual<GParetoBenchmarkIndividual>({.make_individual = [&] {
+            return std::make_shared<GParetoBenchmarkIndividual>(problem, 10, n_criteria);
+        }});
+    }
 }
 
 /******************************************************************************/

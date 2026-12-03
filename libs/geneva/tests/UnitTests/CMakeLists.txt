@@ -64,6 +64,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GExternalEvaluatorIndividualTests.cpp
 	GMetaOptimizerTests.cpp
 	GSelfRegistrationTests.cpp
+	GIndividualKitTests.cpp
 	GParetoTests.cpp
 	GPopulationToolsTests.cpp
 )
