@@ -703,6 +703,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   device evaluation as a third argument, and each item reports it as its processing time; an item
   whose processing fails fails alone. `process(results)` refuses an item whose processing was
   begun so. `GBaseGPUMarshallerT` does all this for geneva's individuals.
+- **`GBaseGPUMarshallerT::flatten()` gathers a large batch on several threads** (a pool of the
+  marshaller); the pre-processors of distinct items may run concurrently, as under a multi-threaded
+  CPU consumer.
 - **A batch may hold up to 2^24 items** (`GNetworkedConsumerT::maxBatchSize()`); a larger span
   is refused with a fatal error. Submit it in several batches.
 - **The EA post-optimizer always refines inline.** `GEvolutionaryAlgorithmPostOptimizer`
