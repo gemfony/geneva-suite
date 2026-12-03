@@ -365,7 +365,11 @@ TEST_CASE(
     REQUIRE(::waitpid(child, &status, 0) == child);
     REQUIRE(WIFSIGNALED(status));
     CHECK(WTERMSIG(status) == SIGABRT);
-    CHECK(contentOf("stderr.txt") == "the last words\n");
+    // The error comes first, once. What the terminate handler prints after it is the standard
+    // library's (libstdc++: "terminate called without an active exception"), and whether it reaches
+    // the file depends on whether stderr is flushed before the abort, which differs between builds.
+    CHECK(contentOf("stderr.txt").starts_with("the last words\n"));
+    CHECK(occurrences(contentOf("stderr.txt"), "the last words") == 1);
 }
 
 namespace {
