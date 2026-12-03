@@ -47,9 +47,11 @@
 #include "weft/GJsonArchive.hpp"
 #include "weft/GPolymorphicRegistry.hpp"
 #include "weft/GWeftError.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using Gem::Weft::GPolymorphicRegistry;
 using Gem::Weft::weft_exception; // the registry throws Weft's own dependency-free exception type
+using Gem::Weft::Testing::allocationControl;
 
 // ---------------------------------------------------------------------------
 // Toy hierarchies.
@@ -358,38 +360,6 @@ TEST_CASE(
 // allocations are counted by replacing the global allocation functions in this executable.
 
 namespace {
-/// The allocations of this thread so far (counted while countingAllocations() is true)
-std::size_t &allocationsCounted() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-/// Whether this thread counts its allocations
-bool &countingAllocations() {
-    thread_local bool on = false;
-    return on;
-}
-} // namespace
-
-// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
-// operator new with operator delete and warns of a mismatched pair.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    if(countingAllocations()) {
-        ++allocationsCounted();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-
-namespace {
 
 struct ArchivedShapeRoot {
     using gemfony_common_root_t = ArchivedShapeRoot;
@@ -482,20 +452,20 @@ ShapeAllocations allocationsForShapes(std::size_t n) {
     ShapeAllocations made;
 
     oarchive_type oa;
-    std::size_t before = allocationsCounted();
-    countingAllocations() = true;
+    std::size_t before = allocationControl().counted;
+    allocationControl().counting = true;
     oa & written;
-    countingAllocations() = false;
-    made.save = allocationsCounted() - before;
+    allocationControl().counting = false;
+    made.save = allocationControl().counted - before;
 
     const std::string text = oa.str();
     iarchive_type ia(text);
     shapes_t read;
-    before = allocationsCounted();
-    countingAllocations() = true;
+    before = allocationControl().counted;
+    allocationControl().counting = true;
     ia & read;
-    countingAllocations() = false;
-    made.load = allocationsCounted() - before;
+    allocationControl().counting = false;
+    made.load = allocationControl().counted - before;
 
     REQUIRE(sameShapes(read, written));
     return made;

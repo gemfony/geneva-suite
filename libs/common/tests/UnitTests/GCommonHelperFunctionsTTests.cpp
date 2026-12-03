@@ -54,8 +54,10 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GMemberReflectionT.hpp" // the load policies
+#include "weft/testing/GAllocationHook.hpp"
 
 using Catch::Approx;
+using Gem::Weft::Testing::allocationControl;
 
 // Minimal class hierarchy used across pointer-related tests.
 
@@ -241,38 +243,6 @@ TEST_CASE(
 // it fails: before, both were demangled into std::strings on every call. The allocations are
 // counted by replacing the global allocation functions in this executable.
 
-namespace {
-/// The allocations of this thread so far (counted while countingAllocations() is true)
-std::size_t &allocationsCounted() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-/// Whether this thread counts its allocations
-bool &countingAllocations() {
-    thread_local bool on = false;
-    return on;
-}
-} // namespace
-
-// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
-// operator new with operator delete and warns of a mismatched pair.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    if(countingAllocations()) {
-        ++allocationsCounted();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-
 TEST_CASE(
     "g_ptr_conversion: a conversion that holds allocates nothing",
     "[common][helper][g_ptr_conversion]"
@@ -284,15 +254,15 @@ TEST_CASE(
     TBase *base_ptr = &d;
     const TBase *const_base_ptr = &d;
 
-    const std::size_t before = allocationsCounted();
-    countingAllocations() = true;
+    const std::size_t before = allocationControl().counted;
+    allocationControl().counting = true;
     TDerived *raw = Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr);
     const TDerived *const_raw = Gem::Common::g_ptr_conversion<TBase, TDerived>(const_base_ptr);
     auto shared_derived = Gem::Common::g_ptr_conversion<TBase, TDerived>(shared_base);
     auto unique_derived = Gem::Common::g_ptr_conversion<TBase, TDerived>(std::move(unique_base));
-    countingAllocations() = false;
+    allocationControl().counting = false;
 
-    CHECK(allocationsCounted() - before == 0);
+    CHECK(allocationControl().counted - before == 0);
     CHECK(raw == &d);
     CHECK(const_raw == &d);
     CHECK(shared_derived.get() == shared.get());

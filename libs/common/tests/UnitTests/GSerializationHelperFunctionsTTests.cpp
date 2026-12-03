@@ -48,8 +48,11 @@
 #include "common/GExceptions.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using namespace Gem::Common;
+using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::GAllocationControl;
 
 // ---------------------------------------------------------------------------
 // Tiny GArchive-serializable payload type used to exercise the
@@ -239,38 +242,6 @@ TEST_CASE(
 // least as large as the result are counted by replacing the global allocation functions in this
 // executable: the buffer the archive grows into is one, a copy of it would be a second.
 
-namespace {
-/// The allocations of this thread of at least largeAllocationSize() bytes (while counting)
-std::size_t &largeAllocationsCounted() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-/// The size from which this thread counts an allocation; 0 counts none
-std::size_t &largeAllocationSize() {
-    thread_local std::size_t size = 0;
-    return size;
-}
-} // namespace
-
-// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
-// operator new with operator delete and warns of a mismatched pair.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    if(largeAllocationSize() != 0 && size >= largeAllocationSize()) {
-        ++largeAllocationsCounted();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-
 TEST_CASE(
     "GSerializationHelperFunctionsT: a binary archive's text is not copied out of the archive",
     "[common][serialization-helpers]"
@@ -280,13 +251,13 @@ TEST_CASE(
         archiveToString("payload", large, serializationMode::GEM_BINARY).size();
     REQUIRE(size > 100000 * sizeof(double));
 
-    const std::size_t before = largeAllocationsCounted();
-    largeAllocationSize() = size;
+    allocationControl() = GAllocationControl{.counting = true, .min_size = size};
     const std::string text = archiveToString("payload", large, serializationMode::GEM_BINARY);
-    largeAllocationSize() = 0;
+    const std::size_t counted = allocationControl().counted;
+    allocationControl() = GAllocationControl{};
 
     CHECK(text.size() == size);
-    CHECK(largeAllocationsCounted() - before == 1);
+    CHECK(counted == 1);
 }
 
 TEST_CASE(
