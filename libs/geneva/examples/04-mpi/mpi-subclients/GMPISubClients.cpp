@@ -42,7 +42,9 @@
 //   mpirun -np <1 + clients x group size> ./GMPISubClients --consumer mpi
 
 // Standard header files go here
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <print>
@@ -65,6 +67,7 @@
 
 #include "GParaboloidGroup.hpp"
 #include "GParaboloidGroupIndividual.hpp"
+#include "GParaboloidPart.hpp"
 
 using namespace Gem::Geneva;
 using Gem::Courtier::GMPICascade;
@@ -90,6 +93,20 @@ int optimize(GOptimizer &go) {
         "Optimization finished in {} milliseconds",
         std::chrono::duration_cast<std::chrono::milliseconds>(stopwatch.elapsed()).count()
     );
+
+    // The best result, which a group computed in parts, against the same sum in this process alone
+    const double by_group = best->raw_fitness(0);
+    const double by_one =
+        sumOfSquares(best->parameterValues<double>(), std::chrono::milliseconds{0});
+    if(std::abs(by_group - by_one) > 1e-9 * std::max(1., std::abs(by_one))) {
+        std::println(
+            "The best result {} of a group differs from {} on one process",
+            by_group,
+            by_one
+        );
+        return 1;
+    }
+    std::println("Best result {}, the same as on one process", by_group);
     return 0;
 }
 
