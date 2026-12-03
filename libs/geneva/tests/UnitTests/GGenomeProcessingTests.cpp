@@ -40,10 +40,13 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <ranges>
+#include <set>
 #include <span>
 #include <sstream>
 #include <stdexcept>
@@ -1250,6 +1253,157 @@ TEST_CASE(
         CHECK_NOTHROW(item.completeProcessing(res));
         CHECK(item.getProcessingStatus() == processingStatus::PROCESSED);
     }
+}
+
+/******************************************************************************/
+// The gather of a large batch is split over the threads of the marshaller's gather pool. Every
+// item has its own row of the buffer, so the parallel gather must write what a serial one writes.
+
+namespace Gem::Tests {
+
+/** @brief A flat individual with @p n bounded double and @p n + 1 bounded float parameters, whose
+ *  external values are range-folded when they are gathered. */
+class MixedGenome : public GGenomeT<MixedGenome> {
+public:
+    using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "MixedGenome";
+
+    MixedGenome()
+      : MixedGenome(1) {
+    }
+    explicit MixedGenome(const std::size_t n) {
+        GGenomeBuilder b;
+        b.addDoubles(n, Genome::Bounds{-10., 10.});
+        b.addFloats(n + 1, Genome::Bounds{-5.f, 5.f});
+        this->setGenome(b.build());
+    }
+    MixedGenome(const MixedGenome &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
+/** @brief The threads on which pre-processors ran (shared by a pre-processor and its clones). */
+struct PreProcessingThreads {
+    std::mutex mutex;
+    std::set<std::thread::id> ids;
+};
+
+/** @brief A pre-processor that records the thread it runs on and changes nothing. */
+class ThreadRecordingPreProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
+public:
+    explicit ThreadRecordingPreProcessor(std::shared_ptr<PreProcessingThreads> threads)
+      : threads_(std::move(threads)) {
+    }
+
+protected:
+    bool process_(GGenome & /*p*/) override {
+        const std::scoped_lock lock(threads_->mutex);
+        threads_->ids.insert(std::this_thread::get_id());
+        return true;
+    }
+
+private:
+    [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GGenome> *clone_() const override {
+        // The raw return is the clone_() contract.
+        return new ThreadRecordingPreProcessor(*this);
+    }
+
+    std::shared_ptr<PreProcessingThreads> threads_;
+};
+
+/** @brief A due batch of @p n_items randomly initialized MixedGenome items with @p n doubles each */
+inline std::vector<std::unique_ptr<GGenome>> mixedBatch(std::size_t n_items, std::size_t n) {
+    std::vector<std::unique_ptr<GGenome>> batch;
+    for(std::size_t i = 0; i < n_items; ++i) {
+        auto item = std::make_unique<MixedGenome>(n);
+        item->randomInit(activityMode::ALLPARAMETERS);
+        item->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
+        batch.push_back(std::move(item));
+    }
+    return batch;
+}
+
+/**
+ * @brief Checks that flatten() of a batch writes, bit for bit, what flattening its items one at a
+ * time (always serial) writes, for batches small enough to stay serial and large enough to be
+ * split into parts, one of them of a size that the number of parts does not divide.
+ */
+template <typename scalar_type>
+void checkParallelGatherEqualsSerialGather() {
+    const GBaseGPUMarshallerT<scalar_type> marshaller;
+    constexpr std::size_t n = 1000;
+    for(const std::size_t n_items : {1UZ, 7UZ, 100UZ, 333UZ}) {
+        CAPTURE(n_items);
+        auto batch = mixedBatch(n_items, n);
+        const auto threads = std::make_shared<PreProcessingThreads>();
+        for(auto &item : batch) {
+            item->registerPreProcessor(std::make_shared<ThreadRecordingPreProcessor>(threads));
+        }
+        std::vector<std::unique_ptr<GGenome>> singles;
+        for(const auto &item : batch) {
+            singles.push_back(item->clone());
+        }
+
+        std::vector<scalar_type> params;
+        marshaller.flatten(batch, params);
+
+        std::vector<scalar_type> serial;
+        for(const auto &single : singles) {
+            std::vector<scalar_type> row;
+            marshaller.flatten(std::span(&single, 1), row);
+            serial.insert(serial.end(), row.begin(), row.end());
+        }
+
+        REQUIRE(params.size() == serial.size());
+        REQUIRE(params.size() == n_items * batch.front()->countParameters<scalar_type>());
+        CHECK(std::memcmp(params.data(), serial.data(), params.size() * sizeof(scalar_type)) == 0);
+        // The batches of 100 and 333 items are large enough to be gathered by several threads
+        if(n_items >= 100) {
+            CHECK(threads->ids.size() > 1);
+        }
+        else {
+            CHECK(threads->ids == std::set<std::thread::id>{std::this_thread::get_id()});
+        }
+    }
+}
+
+} // namespace Gem::Tests
+
+TEST_CASE(
+    "GBaseGPUMarshallerT: a parallel gather writes the buffer of a serial gather",
+    "[candidate][gpu]"
+) {
+    SECTION("double marshaller") {
+        Gem::Tests::checkParallelGatherEqualsSerialGather<double>();
+    }
+    SECTION("float marshaller") {
+        Gem::Tests::checkParallelGatherEqualsSerialGather<float>();
+    }
+}
+
+TEST_CASE(
+    "GBaseGPUMarshallerT: an exception thrown in a parallel gather reaches the caller",
+    "[candidate][gpu]"
+) {
+    // Two items in different parts of the batch change their dimension in their pre-processors.
+    // The flatten() call returns (no part is left running) and throws the failure of the first.
+    auto batch = Gem::Tests::mixedBatch(333, 1000);
+    batch[50]->registerPreProcessor(std::make_shared<Gem::Tests::GrowingPreProcessor>());
+    batch[300]->registerPreProcessor(std::make_shared<Gem::Tests::GrowingPreProcessor>());
+    const GBaseGPUMarshallerT<double> marshaller;
+    std::vector<double> params;
+    CHECK_THROWS_WITH(
+        marshaller.flatten(batch, params),
+        Catch::Matchers::ContainsSubstring("Work item 50 has 1001 parameters") &&
+            Catch::Matchers::ContainsSubstring("must not change the number of parameters")
+    );
+    // The marshaller stays usable after the failure
+    auto fresh = Gem::Tests::mixedBatch(333, 1000);
+    CHECK_NOTHROW(marshaller.flatten(fresh, params));
+    CHECK(params.size() == 333UZ * 1000UZ);
 }
 
 TEST_CASE(
