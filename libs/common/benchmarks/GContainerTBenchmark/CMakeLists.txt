@@ -45,9 +45,12 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-# NOTE: This benchmark is deliberately NOT registered via ADD_TEST() so that
-# ctest does not run it during normal test runs. Run it manually instead:
+# The run with its defaults is the registered one: about 60 s on the development host, in Release and
+# in Debug alike (its phases run for a fixed time), an XL. By hand, a short run:
 #   ./GContainerTBenchmark --mode all --container all --quick
+ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "common;benchmark" TIMEOUT 300 )
+GEM_TEST_SIZE ( ${EXECUTABLENAME} XL )
 
 INSTALL ( TARGETS ${EXECUTABLENAME}
 	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/common/GContainerTBenchmark )
