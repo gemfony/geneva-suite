@@ -470,27 +470,24 @@ trimReference(std::vector<std::vector<double>> const &points, std::size_t n_keep
 }
 
 /**
- * @brief The hypervolume that @p points[i] alone dominates, and the points whose own share may change
- * when it goes. The share is the volume of the box between the point and the reference minus the
- * hypervolume of the other points moved into that box (each criterion raised to at least the
- * point's). A moved point that another moved point weakly dominates adds nothing to that hypervolume
- * and is left out; the region its original shares with @p points[i] alone is empty then, so its own
- * share does not change when @p points[i] goes. The points left in are therefore the only ones whose
- * share can change.
+ * @brief The hypervolume that @p points[i] alone dominates (its exclusive hypervolume, as in the WFG
+ * algorithm): the volume of the box between the point and the reference minus the hypervolume of the
+ * other points moved into that box (each criterion raised to at least the point's). A moved point that
+ * another moved point weakly dominates adds nothing to that hypervolume and is left out. Removing
+ * another point never makes the share smaller, and neither does a reference point that moves outward.
  *
  * @param points The points, all minimized and below the reference
  * @param i The point whose share is computed
  * @param reference The reference point
- * @return The share of @p points[i] and the indices of the points whose share can change without it
+ * @return The share of @p points[i]
  */
-inline std::pair<double, std::vector<std::size_t>> exclusiveHypervolume(
+inline double exclusiveHypervolume(
     std::vector<std::vector<double>> const &points,
     std::size_t i,
     std::vector<double> const &reference
 ) {
     auto const &p = points[i];
     std::vector<std::vector<double>> moved;
-    std::vector<std::size_t> others;
     for(std::size_t j = 0; j < points.size(); ++j) {
         if(j != i) {
             std::vector<double> q(p.size());
@@ -498,111 +495,146 @@ inline std::pair<double, std::vector<std::size_t>> exclusiveHypervolume(
                 q[c] = std::max(points[j][c], p[c]);
             }
             moved.push_back(std::move(q));
-            others.push_back(j);
         }
     }
     std::vector<std::vector<double>> kept;
-    std::vector<std::size_t> neighbours;
     for(std::size_t const k : weaklyNonDominated(moved)) {
         kept.push_back(std::move(moved[k]));
-        neighbours.push_back(others[k]);
     }
     double box = 1.;
     for(std::size_t c = 0; c < p.size(); ++c) {
         box *= reference[c] - p[c];
     }
-    return {box - hypervolume(std::move(kept), reference), std::move(neighbours)};
+    return box - hypervolume(std::move(kept), reference);
 }
-} /* namespace Detail */
 
-namespace Detail {
 /**
- * @brief trimByHypervolume() of members whose criteria are all finite numbers.
+ * @brief The order in which points are removed one at a time until @p n_keep stay, each time the one
+ * with the smallest exclusiveHypervolume() among those left, of equal ones the first. Before each
+ * removal @p reference_of gives the reference point for the points left.
  *
- * @param members The members
- * @param points Their minimized criteria (minimizedCriteria())
- * @param n_keep The number of members that stay
- * @return The members that stay, in their order in @p members
+ * Only shares that can decide a removal are computed anew. A share computed earlier is a lower bound of
+ * the share now, as long as the reference point has moved outward or not at all (a reference that
+ * moves inward on a criterion voids all bounds). Before each removal the smallest bound is computed
+ * anew, together with every bound within a rounding tolerance of it, until the smallest bound is a
+ * share computed against the points left: then no other share can be smaller or equal and come before
+ * it, and the removal is the one that computing every share anew would make.
+ *
+ * @param points The points, all minimized and with finite criteria
+ * @param n_keep The number of points that stay
+ * @param reference_of Gives the reference point for the points left (all below it)
+ * @return Positions in @p points, in the order of their removal
  */
-inline std::vector<const Gem::Geneva::Genome::GGenome *> trimFiniteByHypervolume(
-    std::vector<const Gem::Geneva::Genome::GGenome *> members,
+template <typename reference_of_type>
+std::vector<std::size_t> hypervolumeRemovalOrder(
     std::vector<std::vector<double>> points,
-    std::size_t n_keep
+    std::size_t n_keep,
+    reference_of_type const &reference_of
 ) {
-    if(members.size() <= n_keep) {
-        return members;
-    }
-    std::vector<double> const reference = trimReference(points, n_keep);
-    std::vector<double> share(points.size());
-    for(std::size_t i = 0; i < points.size(); ++i) {
-        share[i] = exclusiveHypervolume(points, i, reference).first;
-    }
-    while(members.size() > n_keep) {
-        auto const gone = static_cast<std::size_t>(std::ranges::min_element(share) - share.begin());
-        std::vector<std::size_t> const neighbours =
-            exclusiveHypervolume(points, gone, reference).second;
-        auto const at = static_cast<std::ptrdiff_t>(gone);
-        members.erase(members.begin() + at);
-        points.erase(points.begin() + at);
-        share.erase(share.begin() + at);
-        for(std::size_t const j : neighbours) {
-            std::size_t const now = j > gone ? j - 1 : j;
-            share[now] = exclusiveHypervolume(points, now, reference).first;
+    std::vector<std::size_t> left(points.size());
+    std::ranges::iota(left, 0);
+    std::vector<double> bound(points.size(), -std::numeric_limits<double>::infinity());
+    std::vector<double> reference;
+    std::vector<std::size_t> order;
+    while(points.size() > n_keep) {
+        std::vector<double> now = reference_of(points);
+        if(not std::ranges::equal(now, reference, std::ranges::greater_equal{})) {
+            std::ranges::fill(bound, -std::numeric_limits<double>::infinity());
         }
+        reference = std::move(now);
+        // Far above the rounding of a share: a millionth of a millionth of the box all shares lie in
+        double tolerance = 1e-12;
+        for(std::size_t c = 0; c < reference.size(); ++c) {
+            tolerance *=
+                reference[c] - std::ranges::min(points | std::views::transform([c](auto const &p) {
+                                                    return p[c];
+                                                }));
+        }
+        std::vector<bool> fresh(points.size(), false);
+        std::size_t gone = 0;
+        for(bool computed = true; computed;) {
+            gone = static_cast<std::size_t>(std::ranges::min_element(bound) - bound.begin());
+            computed = false;
+            for(std::size_t j = 0; j < points.size(); ++j) {
+                if(not fresh[j] && bound[j] <= bound[gone] + tolerance) {
+                    bound[j] = exclusiveHypervolume(points, j, reference);
+                    fresh[j] = computed = true;
+                }
+            }
+        }
+        order.push_back(left[gone]);
+        auto const at = static_cast<std::ptrdiff_t>(gone);
+        left.erase(left.begin() + at);
+        points.erase(points.begin() + at);
+        bound.erase(bound.begin() + at);
     }
-    return members;
+    return order;
 }
 
 /**
- * @brief Trims a set whose criteria may not all be finite numbers: the members with a criterion of
- * +infinity (or NaN) go before every finite member, the members with -infinity (and neither of those)
- * stay before every finite member, and within each of these two groups the first goes first. The
- * finite members are trimmed by trimFiniteByHypervolume(), which sees only them, to the room the
- * others leave.
+ * @brief The order in which a trim by hypervolume contribution removes the members of a set; the last
+ * @p n_keep members of it are those that stay. A criterion that is not a finite number gives no defined
+ * share: the members with a criterion of +infinity (or NaN) go first, then the finite members in
+ * hypervolumeRemovalOrder(), which sees only them, then the members with -infinity (and neither of
+ * those); within each of the two non-finite groups the first goes first.
  *
  * @param members The set (non-owning pointers; all with the same number of results)
- * @param n_keep The number of members that stay
- * @return The members that stay, in their order in @p members
+ * @param n_keep The number of members that are to stay
+ * @param reference_per_removal false: the reference point is trimReference() of the finite members for
+ *   the room the members with -infinity leave them, fixed before the first removal (a trim to
+ *   @p n_keep); true: before each removal, trimReference() of the finite members left for one fewer,
+ *   as a trim by one member would choose it (the order of a whole set, @p n_keep is not read)
+ * @return Positions in @p members, every one of them
  */
-inline std::vector<const Gem::Geneva::Genome::GGenome *>
-trimNonFiniteApart(std::vector<const Gem::Geneva::Genome::GGenome *> members, std::size_t n_keep) {
-    using member_list = std::vector<const Gem::Geneva::Genome::GGenome *>;
-    // Sorted into the members that go first, the finite ones, and those that stay first
-    member_list worst;
-    member_list finite;
-    member_list best;
+inline std::vector<std::size_t> hypervolumeRemovalOrder(
+    std::vector<const Gem::Geneva::Genome::GGenome *> const &members,
+    std::size_t n_keep,
+    bool reference_per_removal
+) {
+    std::vector<std::size_t> worst;
+    std::vector<std::size_t> finite;
+    std::vector<std::size_t> best;
     std::vector<std::vector<double>> finite_points;
-    for(auto const &[member, p] : std::views::zip(members, minimizedCriteria(members))) {
+    for(auto const &[i, p] : std::views::enumerate(minimizedCriteria(members))) {
+        auto const pos = static_cast<std::size_t>(i);
         if(std::ranges::any_of(p, [](double f) {
                return not(f <= std::numeric_limits<double>::max());
            })) {
-            worst.push_back(member);
+            worst.push_back(pos);
         }
         else if(std::ranges::contains(p, -std::numeric_limits<double>::infinity())) {
-            best.push_back(member);
+            best.push_back(pos);
         }
         else {
-            finite.push_back(member);
+            finite.push_back(pos);
             finite_points.push_back(p);
         }
     }
-    // The last ones of a group that does not fit entirely stay
-    auto const last = [](member_list const &group, std::size_t n) {
-        return member_list(
-            group.end() - static_cast<std::ptrdiff_t>(std::min(n, group.size())),
-            group.end()
+    std::vector<std::size_t> finite_order;
+    if(reference_per_removal) {
+        finite_order = hypervolumeRemovalOrder(finite_points, 0, [](auto const &left) {
+            return trimReference(left, left.size() - 1);
+        });
+    }
+    else if(std::size_t const room = n_keep - std::min(n_keep, best.size()); room < finite.size()) {
+        finite_order = hypervolumeRemovalOrder(
+            finite_points,
+            room,
+            [reference = trimReference(finite_points, room)](auto const &) { return reference; }
         );
-    };
-    member_list kept = last(best, n_keep);
-    std::size_t room = n_keep - kept.size();
-    std::ranges::copy(
-        trimFiniteByHypervolume(std::move(finite), std::move(finite_points), room),
-        std::back_inserter(kept)
-    );
-    room = n_keep - kept.size();
-    std::ranges::copy(last(worst, room), std::back_inserter(kept));
-    std::erase_if(members, [&kept](auto const *m) { return not std::ranges::contains(kept, m); });
-    return members;
+    }
+    // The finite members that stay follow in their order
+    for(std::size_t i = 0; i < finite.size(); ++i) {
+        if(not std::ranges::contains(finite_order, i)) {
+            finite_order.push_back(i);
+        }
+    }
+    std::vector<std::size_t> order = std::move(worst);
+    std::ranges::transform(finite_order, std::back_inserter(order), [&finite](std::size_t i) {
+        return finite[i];
+    });
+    std::ranges::copy(best, std::back_inserter(order));
+    return order;
 }
 } /* namespace Detail */
 
@@ -614,11 +646,12 @@ trimNonFiniteApart(std::vector<const Gem::Geneva::Genome::GGenome *> members, st
  * "SMS-EMOA: Multiobjective selection based on dominated hypervolume", European Journal of Operational
  * Research 181(3), 2007). The reference point is fixed before the first removal (Detail::trimReference():
  * the worst value per criterion plus a margin that lets the ends of the front stay). Of members with
- * equal shares the first goes. Exact for every number of criteria (hypervolume()).
+ * equal shares the first goes. Exact for every number of criteria (hypervolume()); only the shares that
+ * can decide a removal are computed anew (Detail::hypervolumeRemovalOrder()).
  *
  * A criterion that is not a finite number gives no defined share; the shares and the reference point
- * are computed from the finite members only, and the others are placed as Detail::trimNonFiniteApart()
- * says.
+ * are computed from the finite members only, and the others are placed as
+ * Detail::hypervolumeRemovalOrder() says.
  *
  * @param members The set (non-owning pointers; all with the same number of results)
  * @param n_keep The number of members that stay
@@ -629,7 +662,18 @@ trimByHypervolume(std::vector<const Gem::Geneva::Genome::GGenome *> members, std
     if(members.size() <= n_keep) {
         return members;
     }
-    return Detail::trimNonFiniteApart(std::move(members), n_keep);
+    std::vector<bool> stays(members.size(), false);
+    for(std::size_t const i : Detail::hypervolumeRemovalOrder(members, n_keep, false) |
+                                  std::views::drop(members.size() - n_keep)) {
+        stays[i] = true;
+    }
+    std::vector<const Gem::Geneva::Genome::GGenome *> kept;
+    for(std::size_t i = 0; i < members.size(); ++i) {
+        if(stays[i]) {
+            kept.push_back(members[i]);
+        }
+    }
+    return kept;
 }
 
 /******************************************************************************/

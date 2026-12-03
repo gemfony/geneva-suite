@@ -130,12 +130,13 @@ inline std::vector<std::size_t> handOverRank(const std::vector<const Genome::GGe
         return order;
     }
 
-    // The fronts best first. A front is trimmed by hypervolume contribution one member at a time;
-    // the member that goes first stands last, so the first k of a front are what such a trim leaves
-    // of it at k members. The trim sees the front in an order of its own -- by criteria, members
-    // with equal criteria last to first -- so that the result depends on the set alone (also in the
-    // rounding of the contributions), members with equal criteria keep their order, and ordering an
-    // ordered population changes nothing.
+    // The fronts best first. A front is trimmed by hypervolume contribution one member at a time,
+    // each removal a trim by one member (hypervolumeRemovalOrder() with the reference point chosen
+    // anew before each removal); the member that goes first stands last, so the first k of a front
+    // are what such a trim leaves of it at k members. The trim sees the front in an order of its own
+    // -- by criteria, members with equal criteria last to first -- so that the result depends on the
+    // set alone (also in the rounding of the contributions), members with equal criteria keep their
+    // order, and ordering an ordered population changes nothing.
     auto const by_criteria = [&members](std::size_t a, std::size_t b) {
         return std::ranges::lexicographical_compare(
             members[a]->transformed_fitness_vec(),
@@ -145,25 +146,15 @@ inline std::vector<std::size_t> handOverRank(const std::vector<const Genome::GGe
     };
     order.clear();
     for(const auto &front : paretoFronts(members)) {
-        std::vector<std::size_t> left = front;
-        std::ranges::stable_sort(left, by_criteria);
-        std::vector<std::size_t> front_order(front.size());
-        for(std::size_t k = front.size(); k > 1; --k) {
-            std::vector<const Genome::GGenome *> left_members;
-            std::ranges::transform(
-                left | std::views::reverse,
-                std::back_inserter(left_members),
-                member
-            );
-            auto const kept = trimByHypervolume(left_members, k - 1);
-            auto const gone = std::ranges::find_if(left, [&](std::size_t i) {
-                return not std::ranges::contains(kept, members[i]);
-            });
-            front_order[k - 1] = *gone;
-            left.erase(gone);
+        std::vector<std::size_t> seen = front;
+        std::ranges::stable_sort(seen, by_criteria);
+        std::ranges::reverse(seen);
+        std::vector<const Genome::GGenome *> front_members;
+        std::ranges::transform(seen, std::back_inserter(front_members), member);
+        for(std::size_t const i :
+            hypervolumeRemovalOrder(front_members, 0, true) | std::views::reverse) {
+            order.push_back(seen[i]);
         }
-        front_order.front() = left.front();
-        std::ranges::copy(front_order, std::back_inserter(order));
     }
 
     // The best in the main criterion first
