@@ -155,7 +155,7 @@ namespace {
 /// Sets the identity of this program before main(); an empty one leaves the program unchecked
 const struct GemProgramStamp {
     GemProgramStamp() { Gem::Common::setProgramIdentity("@ID@"); }
-} gemProgramStamp;
+} g_program_stamp;
 } // namespace
 ]=])
 	STRING(REPLACE "@ID@" "${_literal}" _source "${_source}")
