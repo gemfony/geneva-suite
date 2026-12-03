@@ -47,8 +47,10 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using namespace Gem::Geneva::Genome;
+using Gem::Weft::Testing::allocationControl;
 
 namespace {
 
@@ -218,17 +220,6 @@ TEST_CASE(
 // allocation functions in this executable.
 
 namespace {
-/// The allocations of this thread so far (counted while countingAllocations() is true)
-std::size_t &allocationsCounted() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-/// Whether this thread counts its allocations
-bool &countingAllocations() {
-    thread_local bool on = false;
-    return on;
-}
-
 /** @brief A second POD record type, of another stride than AuxGaussRecord. */
 struct AuxWideRecord {
     double a = 0.;
@@ -301,39 +292,6 @@ void checkSameScratch(
 }
 } // namespace
 
-// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
-// operator new with operator delete and warns of a mismatched pair.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    if(countingAllocations()) {
-        ++allocationsCounted();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-// The nothrow forms belong to the same set: their memory is released by the operator delete above.
-// The standard library allocates through them (std::stable_partition's temporary buffer), and a
-// sanitizer's own nothrow operator new paired with the free() above is an alloc-dealloc mismatch.
-[[gnu::noinline]] void *
-operator new(std::size_t size, [[maybe_unused]] const std::nothrow_t &tag) noexcept {
-    if(countingAllocations()) {
-        ++allocationsCounted();
-    }
-    return std::malloc(size == 0 ? 1 : size); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void
-operator delete(void *p, [[maybe_unused]] const std::nothrow_t &tag) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-
 TEST_CASE(
     "Individual scratch: a load into an existing store equals the source for any shapes",
     "[aux]"
@@ -399,10 +357,10 @@ TEST_CASE("Individual scratch: a load into a same-shaped store keeps its storage
         const auto *const store_before = &dst.scratch();
         const auto *const personality_before = dst.scratch().personalityRef().get();
 
-        allocationsCounted() = 0;
-        countingAllocations() = true;
+        allocationControl().counted = 0;
+        allocationControl().counting = true;
         dst.load(src);
-        countingAllocations() = false;
+        allocationControl().counting = false;
 
         CHECK(&dst.scratch() == store_before);                             // the store stays
         CHECK(dst.scratch().personalityRef().get() == personality_before); // the personality stays
@@ -411,7 +369,7 @@ TEST_CASE("Individual scratch: a load into a same-shaped store keeps its storage
             dst.scratch(),
             std::vector<AuxKey>{KEY, KEY + 1, KEY + 2, KEY + 3}
         );
-        return allocationsCounted();
+        return allocationControl().counted;
     };
 
     // The reload allocates nothing for the scratch (not the store, a POD block or the personality
@@ -436,11 +394,11 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     const auto *const stored = traits->getPersonalBest().get();
 
     const auto allocationsOf = [](auto &&f) {
-        allocationsCounted() = 0;
-        countingAllocations() = true;
+        allocationControl().counted = 0;
+        allocationControl().counting = true;
         f();
-        countingAllocations() = false;
-        return allocationsCounted();
+        allocationControl().counting = false;
+        return allocationControl().counted;
     };
     const std::size_t clone = allocationsOf([&particle] {
         std::ignore = particle.clone<Gem::Geneva::Genome::GGenome>();

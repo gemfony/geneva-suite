@@ -48,10 +48,12 @@
 #include <vector>
 
 #include "weft/GJsonArchive.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using Gem::Weft::base_object;
 using Gem::Weft::GJsonIArchive;
 using Gem::Weft::GJsonOArchive;
+using Gem::Weft::Testing::allocationControl;
 
 // ---------------------------------------------------------------------------
 // Round-trip helper: save through serialized JSON *text* (the real checkpoint
@@ -527,38 +529,6 @@ TEST_CASE(
 // The allocations are counted by replacing the global allocation functions in this executable.
 
 namespace {
-/// The allocations of this thread so far (counted while countingAllocations() is true)
-std::size_t &allocationsCounted() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-/// Whether this thread counts its allocations
-bool &countingAllocations() {
-    thread_local bool on = false;
-    return on;
-}
-} // namespace
-
-// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
-// operator new with operator delete and warns of a mismatched pair.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    if(countingAllocations()) {
-        ++allocationsCounted();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-
-namespace {
 /**
  * @brief The allocations made while reading @p n floating-point values from a JSON archive
  * @param n The number of values @return The number of allocations
@@ -571,11 +541,11 @@ std::size_t allocationsToRead(std::size_t n) {
     GJsonIArchive ia(oa.str());
     std::vector<fp_type> values;
 
-    const std::size_t before = allocationsCounted();
-    countingAllocations() = true;
+    const std::size_t before = allocationControl().counted;
+    allocationControl().counting = true;
     ia & values;
-    countingAllocations() = false;
-    const std::size_t made = allocationsCounted() - before;
+    allocationControl().counting = false;
+    const std::size_t made = allocationControl().counted - before;
 
     REQUIRE(values == written);
     return made;
@@ -643,11 +613,11 @@ template <typename values_type>
 std::size_t allocationsToWrite(const values_type &values) {
     GJsonOArchive oa;
 
-    const std::size_t before = allocationsCounted();
-    countingAllocations() = true;
+    const std::size_t before = allocationControl().counted;
+    allocationControl().counting = true;
     oa & values;
-    countingAllocations() = false;
-    return allocationsCounted() - before;
+    allocationControl().counting = false;
+    return allocationControl().counted - before;
 }
 
 } // namespace

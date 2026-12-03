@@ -76,6 +76,7 @@
 #include "courtier/consumers/GPeerConsumerT.hpp"
 #include "courtier/transport/GPeerClientT.hpp"
 #include "courtier/transport/GPeerI.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using Gem::Courtier::GCommandContainerT;
 using Gem::Courtier::GFaultyContainer;
@@ -2823,8 +2824,8 @@ TEST_CASE(
 // --- a result is sent in the buffer it was encoded in -------------------------------------------
 // A client encodes a RESULT on a compute thread and hands the bytes to its io thread, which sends
 // them as a shared message. The message is the buffer the encoder filled: no copy is made on the
-// io thread. The global allocation functions of this executable are replaced so that a test can
-// see which buffers threads that evaluate items allocated and still hold.
+// io thread. The allocation hook of this executable lets a test see which buffers threads that
+// evaluate items allocated and still hold.
 
 namespace {
 /// Whether this thread evaluates items (set by the item processor of the test below)
@@ -2837,7 +2838,7 @@ bool &evaluatesItems() {
  * The buffers of at least MIN_SIZE bytes that threads evaluating items allocated and have not
  * freed yet, while armed. Plain storage under a mutex: nothing here allocates.
  */
-class EvaluatorBuffers {
+class EvaluatorBuffers final : public Gem::Weft::Testing::GAllocationObserver {
 public:
     static constexpr std::size_t MIN_SIZE = 64; ///< Smaller allocations are not recorded
     static constexpr std::size_t SLOTS = 4096;  ///< Buffers recorded at most at the same time
@@ -2849,8 +2850,8 @@ public:
      * const as a read of the memory, which is fresh from malloc() here, and warns of it
      * (-Wmaybe-uninitialized).
      */
-    void allocated(void *p, std::size_t size) {
-        if(not armed_.load() || size < MIN_SIZE || not evaluatesItems()) {
+    void allocated(void *p, std::size_t size) noexcept override {
+        if(size < MIN_SIZE || not evaluatesItems()) {
             return;
         }
         const std::scoped_lock lock(mutex_);
@@ -2863,10 +2864,7 @@ public:
         overflowed_ = true;
     }
     /** @brief Forgets @p p, if it was recorded */
-    void freed(const void *p) {
-        if(not armed_.load() || p == nullptr) {
-            return;
-        }
+    void released(void *p) noexcept override {
         const std::scoped_lock lock(mutex_);
         for(auto &slot : slots_) {
             if(slot == p) {
@@ -2885,12 +2883,11 @@ public:
         return overflowed_;
     }
     /** @brief Starts (true) or stops recording @param on Which */
-    void arm(bool on) {
-        armed_.store(on);
+    void arm(bool on) noexcept {
+        Gem::Weft::Testing::setAllocationObserver(on ? this : nullptr);
     }
 
 private:
-    std::atomic<bool> armed_{false};
     mutable std::mutex mutex_;
     std::array<const void *, SLOTS> slots_{};
     bool overflowed_ = false;
@@ -2899,25 +2896,6 @@ private:
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the allocation functions record here
 constinit EvaluatorBuffers evaluatorBuffers{};
 } // namespace
-
-// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
-// operator new with operator delete and warns of a mismatched pair.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        evaluatorBuffers.allocated(p, size);
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    evaluatorBuffers.freed(p);
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    evaluatorBuffers.freed(p);
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
 
 namespace {
 /** @brief What a client end sent as RESULTs: how many, and how many were the encoder's buffer */

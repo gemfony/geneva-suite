@@ -51,8 +51,10 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using namespace Gem::Common;
+using Gem::Weft::Testing::allocationControl;
 
 // ---------------------------------------------------------------------------
 // Concrete Geneva-style class. Inherits from GCommonInterfaceT<Self> (CRTP)
@@ -161,55 +163,23 @@ TEST_CASE(
 // before, it was demangled into a std::string on every call. The allocations are counted by
 // replacing the global allocation functions in this executable.
 
-namespace {
-/// The allocations of this thread so far (counted while countingAllocations() is true)
-std::size_t &allocationsCounted() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-/// Whether this thread counts its allocations
-bool &countingAllocations() {
-    thread_local bool on = false;
-    return on;
-}
-} // namespace
-
-// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
-// operator new with operator delete and warns of a mismatched pair.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    if(countingAllocations()) {
-        ++allocationsCounted();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-
 TEST_CASE(
     "GCommonInterfaceT::clone<T>: a conversion that succeeds allocates no more than the clone",
     "[common][interface][clone]"
 ) {
     TestObj const src(5);
 
-    std::size_t before = allocationsCounted();
-    countingAllocations() = true;
+    std::size_t before = allocationControl().counted;
+    allocationControl().counting = true;
     auto plain = src.clone();
-    countingAllocations() = false;
-    const std::size_t of_clone = allocationsCounted() - before;
+    allocationControl().counting = false;
+    const std::size_t of_clone = allocationControl().counted - before;
 
-    before = allocationsCounted();
-    countingAllocations() = true;
+    before = allocationControl().counted;
+    allocationControl().counting = true;
     auto converted = src.clone<TestObj>();
-    countingAllocations() = false;
-    const std::size_t of_converting_clone = allocationsCounted() - before;
+    allocationControl().counting = false;
+    const std::size_t of_converting_clone = allocationControl().counted - before;
 
     REQUIRE(plain);
     REQUIRE(converted);
