@@ -33,6 +33,7 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace Gem::Courtier::GPU {
@@ -103,6 +104,19 @@ public:
     /** @brief Optional opaque constants the kernel needs. Default: none.
      *  @return The problem-constant byte blob handed to the kernel (empty by default) */
     [[nodiscard]] virtual std::vector<std::byte> problemConstants() const {
+        return {};
+    }
+
+    /**
+     * @brief The preprocessor definitions the kernel source is compiled with, one "NAME" or
+     * "NAME=VALUE" each (NVRTC's -D), for a choice the problem makes once per run and the kernel
+     * should know at compile time (e.g. which of several measures it computes), so that the other
+     * choices cost the kernel nothing. Asked once, when the consumer acquires the kernel on its
+     * first dispatch. Default: none. A prebuilt module (.ptx/.cubin) cannot take definitions; the
+     * backend refuses it when there are any.
+     * @return The definitions (empty by default)
+     */
+    [[nodiscard]] virtual std::vector<std::string> kernelDefinitions() const {
         return {};
     }
 

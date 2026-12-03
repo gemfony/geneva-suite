@@ -523,7 +523,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   via `Gem::Geneva::registerGPUMarshaller<...>(...)`; the launcher builds the consumer like any
   other, after checking that a marshaller is there. A marshaller sizes the kernel's dynamic shared
   memory for the batch (`sharedMemoryPerBlock()`, default none), which a device backend receives
-  with the launch (the last argument of `GGPUDeviceBackendI::evaluate()`).
+  with the launch (the last argument of `GGPUDeviceBackendI::evaluate()`), and may name
+  preprocessor definitions the kernel source is compiled with (`kernelDefinitions()`, NVRTC's -D).
 - **The networked protocol is two-layered: courtier frames, Geneva messages.** Courtier owns
   a closed frame vocabulary (`GFrameKind`: hello / pull / work / result) plus the per-slot
   `GProcessingOutcome` it reconciles on, and nothing else. The end of a run is said by the transport's close, not by a frame: the

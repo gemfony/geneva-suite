@@ -875,3 +875,92 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
         CHECK(backend->itemsPerWave(threads, shared) == other->itemsPerWave(threads, shared));
     }
 }
+
+/** @brief Marshals a GFaultyContainer as its stored number, asks for two preprocessor definitions
+ *  of the kernel and records the results it is given, in batch order. */
+class DefinitionsMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+public:
+    [[nodiscard]] std::size_t itemDimension(const item_ptr & /*item*/) const override {
+        return 1;
+    }
+
+    void flatten(std::span<const item_ptr> items, std::vector<double> &params_out) const override {
+        params_out.resize(items.size());
+        for(std::size_t i = 0; i < items.size(); ++i) {
+            items[i]->beginProcessing();
+            params_out[i] = static_cast<double>(items[i]->get_stored_number());
+        }
+    }
+
+    void scatter(
+        std::span<const item_ptr> items,
+        const std::vector<double> &results,
+        double evaluation_time
+    ) const override {
+        received.assign(results.begin(), results.end());
+        for(const auto &item : items) {
+            item->completeProcessing({true}, evaluation_time);
+        }
+    }
+
+    [[nodiscard]] std::vector<std::string> kernelDefinitions() const override {
+        return {"GEM_TEST_FACTOR=3", "GEM_TEST_FLAG"};
+    }
+
+    mutable std::vector<double> received; ///< The results of the last batch
+};
+
+// The CUDA backend on a device: the definitions the marshaller asks for reach the compilation of
+// the kernel source, a name with a value and a name alone; a prebuilt module cannot take them and
+// is refused. Registered only where this host has a CUDA device.
+TEST_CASE(
+    "courtier(gpu): the marshaller's kernel definitions reach the compiled kernel",
+    "[courtier][gpu][cuda]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    const std::filesystem::path kernel =
+        std::filesystem::current_path() / "GCourtierDefinitionsKernel.cu";
+    std::ofstream(kernel) << R"(
+#ifndef GEM_TEST_FACTOR
+#define GEM_TEST_FACTOR 1
+#endif
+extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
+    const unsigned char *pconst, int pconst_size, double *results, int threads_per_item) {
+    const int item = blockIdx.x * blockDim.x + threadIdx.x;
+    if(item < n_items) {
+        double r = params[item * dim] * GEM_TEST_FACTOR;
+#ifdef GEM_TEST_FLAG
+        r += 0.5;
+#endif
+        results[item] = r;
+    }
+}
+)";
+    const std::filesystem::path config =
+        std::filesystem::current_path() / "GCourtierDefinitionsConsumer.json";
+    std::ofstream(config) << R"({ "kernel_path": { "value": ")" << kernel.string()
+                          << R"(" }, "block_x": { "value": 32 } })";
+
+    auto marshaller = std::make_shared<DefinitionsMarshaller>();
+    GGPUConsumerT<GFaultyContainer, double> consumer(config.string(), marshaller);
+    std::vector<item_ptr> batch = makeBatch(4, 1);
+    consumer.processBatch(
+        std::span<item_ptr>(batch.data(), batch.size()),
+        GSubmissionPolicy::full_success_or_fatal()
+    );
+    REQUIRE(marshaller->received.size() == batch.size());
+    for(std::size_t i = 0; i < batch.size(); ++i) {
+        CHECK(
+            marshaller->received[i] == static_cast<double>(batch[i]->get_stored_number()) * 3 + 0.5
+        );
+    }
+
+    auto backend = Gem::Courtier::GPU::makeBackend<double>(Gem::Courtier::GPU::BackendKind::CUDA);
+    KernelSpec prebuilt;
+    prebuilt.path = (std::filesystem::current_path() / "GCourtierDefinitionsKernel.ptx").string();
+    prebuilt.definitions = {"GEM_TEST_FLAG"};
+    CHECK_THROWS_WITH(
+        backend->initialize(prebuilt),
+        ContainsSubstring("cannot take the 1 preprocessor definition(s)")
+    );
+}

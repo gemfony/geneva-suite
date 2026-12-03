@@ -99,9 +99,15 @@ struct NvrtcProgramDeleter {
  * @param drv The CUDA driver
  * @param device The device
  * @param path The path of the source
+ * @param definitions The preprocessor definitions ("NAME" or "NAME=VALUE"), each passed as -D
  * @return The PTX
  */
-std::string compiledPtx(const GCUDADriver &drv, CUdevice device, const std::string &path) {
+std::string compiledPtx(
+    const GCUDADriver &drv,
+    CUdevice device,
+    const std::string &path,
+    const std::vector<std::string> &definitions
+) {
     const std::string src = Gem::Common::loadTextDataFromFile(path);
 
     int major = 0;
@@ -127,8 +133,15 @@ std::string compiledPtx(const GCUDADriver &drv, CUdevice device, const std::stri
     const std::unique_ptr<std::remove_pointer_t<nvrtcProgram>, NvrtcProgramDeleter> program_owner(
         prog
     );
-    const char *const opts[] = {arch.c_str(), "--std=c++17"};
-    const nvrtcResult cr = nvrtcCompileProgram(prog, 2, opts);
+    std::vector<std::string> options{arch, "--std=c++17"};
+    for(const std::string &definition : definitions) {
+        options.push_back("-D" + definition);
+    }
+    std::vector<const char *> opts;
+    for(const std::string &option : options) {
+        opts.push_back(option.c_str());
+    }
+    const nvrtcResult cr = nvrtcCompileProgram(prog, static_cast<int>(opts.size()), opts.data());
     std::size_t log_size = 0;
     nvrtcGetProgramLogSize(prog, &log_size);
     std::string log(log_size, '\0');
@@ -314,11 +327,20 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
     std::string ptx;
     const std::string &path = spec.path;
     if(path.ends_with(".ptx") || path.ends_with(".cubin")) {
+        if(not spec.definitions.empty()) {
+            throw Gem::Common::gem_exception(
+                Gem::Common::g_error_streamer()
+                << "GCUDABackend: the prebuilt module " << path << " cannot take the "
+                << spec.definitions.size()
+                << " preprocessor definition(s) the marshaller asks for; give the kernel source"
+                << " (.cu) instead" << '\n'
+            );
+        }
         ptx = Gem::Common::loadTextDataFromFile(path);
         cuCheck(drv.moduleLoadData(&p_->module, ptx.c_str()), "cuModuleLoadData(prebuilt)");
     }
     else {
-        ptx = compiledPtx(drv, p_->device, path);
+        ptx = compiledPtx(drv, p_->device, path, spec.definitions);
         cuCheck(drv.moduleLoadData(&p_->module, ptx.c_str()), "cuModuleLoadData(nvrtc)");
     }
 
