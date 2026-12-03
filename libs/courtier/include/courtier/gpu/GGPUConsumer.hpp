@@ -353,7 +353,7 @@ private:
 
     /***************************************************************************/
     /// The dynamic shared memory a block of a launch gets at most (without an opt-in to more)
-    static constexpr std::size_t MAX_SHARED_MEMORY_PER_BLOCK = 48 * 1024;
+    static constexpr std::size_t MAX_SHARED_MEMORY_PER_BLOCK = std::size_t{48} * 1024;
 
     std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>>
         marshaller_;                                           ///< Problem-specific flatten/scatter
