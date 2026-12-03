@@ -2,8 +2,8 @@
 
 Per-library documentation directory for the **Courtier** library
 (consumer-based parallelisation framework: one consumer per process held
-in the `GConsumerRegistry` -- local thread-pool / Beast-websocket / MPI /
-optional GPU consumers -- command-container protocol,
+in the `GConsumerRegistry` -- local thread-pool / websocket / MQTT / MPI /
+optional GPU consumers -- the launcher, command-container protocol,
 processing-container CRTP).
 
 ## Building the docs
@@ -43,4 +43,6 @@ security considerations).
 
 The Doxyfile is intentionally minimal: only keys that genuinely differ
 from Doxygen's defaults are set. `WARN_AS_ERROR=NO` and
-`WARN_IF_UNDOCUMENTED=NO` because Geneva is not fully Doxygenised yet.
+`WARN_IF_UNDOCUMENTED=NO`; doc-error warnings (`WARN_IF_DOC_ERROR=YES`)
+still fire, and the test `DoxygenWarningsOnlyAllowed` fails on any that is
+not on its allowed list.
