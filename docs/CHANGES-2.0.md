@@ -1082,6 +1082,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `MUNU1PRETAIN_SINGLEEVAL` a child as good as the best parent replaces it, as in `MUPLUSNU_SINGLEEVAL`;
   the stall action (`stall_counter_threshold`) fires when the counter reaches the setting, as
   `max_stall_iterations` does (it fired one iteration later).
+- **Nelder-Mead breaks ties by the age of a vertex; the NSGA-II order within a front is stable**
+  (behaviour change): of vertices of equal fitness the one that took its point later ranks worse, so
+  the newest of tied worst vertices is reflected next and an old best stays the best (Lagarias et al.
+  1998); the lower index decided before. The crowding distance and the order by it keep members of
+  equal value in their order, so the ranking no longer depends on the library's sort.
 - **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and
   geneva's `isBetter()` / `isWorse()` (all overloads) are removed. Use `isStrictlyBetter()`,
   `isStrictlyWorse()`, `isBetterOrEqual()` or `isWorseOrEqual()`, each for two values under a

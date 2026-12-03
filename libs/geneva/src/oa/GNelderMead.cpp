@@ -118,6 +118,7 @@ std::size_t GNelderMead::trialPos(std::size_t s, std::size_t t) const {
  */
 void GNelderMead::resetToOptimizationStart_() {
     trials_pending_.clear();
+    vertex_births_.clear();
 
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
 }
@@ -202,13 +203,7 @@ void GNelderMead::proposeTrials() {
         }
         trials_pending_[s] = true;
 
-        // Worst vertex = largest minimization fitness
-        std::size_t w = 0;
-        for(std::size_t v = 1; v < n_vert; v++) {
-            if(vfit[v] > vfit[w]) {
-                w = v;
-            }
-        }
+        const std::size_t w = rankVertices(s, vfit).worst;
 
         // Centroid of all vertices except the worst
         std::vector<double> centroid(n_fp_parms_first_, 0.);
@@ -260,7 +255,7 @@ void GNelderMead::proposeTrials() {
  * (around the then-worst vertex) and have just been evaluated. Only a simplex
  * with pending trials is decided: its trials were built from evaluated vertices,
  * which were not modified since, so the worst vertex recomputed here (the same
- * values, the same strict comparison) is the one the trials were built for.
+ * values and ages, the same rankVertices()) is the one the trials were built for.
  *
  * Accepting a trial is done via load(): the vertex thereby also
  * inherits the trial's already-known fitness, so proposeTrials() in the same
@@ -279,26 +274,7 @@ void GNelderMead::applyNelderMeadDecision() {
             vfit[v] = minOnly_transformed_fitness((*this->at(vertexPos(s, v))));
         }
 
-        // Best, worst and second-worst vertices (minimization fitness)
-        std::size_t b = 0;
-        std::size_t w = 0;
-        for(std::size_t v = 1; v < n_vert; v++) {
-            if(vfit[v] < vfit[b]) {
-                b = v;
-            }
-            if(vfit[v] > vfit[w]) {
-                w = v;
-            }
-        }
-        std::size_t sw = (w == 0) ? 1 : 0;
-        for(std::size_t v = 0; v < n_vert; v++) {
-            if(v == w) {
-                continue;
-            }
-            if(vfit[v] > vfit[sw]) {
-                sw = v;
-            }
-        }
+        const auto [b, w, sw] = rankVertices(s, vfit);
 
         const double f_best = vfit[b];
         const double f_worst = vfit[w];
@@ -311,6 +287,7 @@ void GNelderMead::applyNelderMeadDecision() {
 
         const auto accept_trial_into_worst = [&](std::size_t trial_slot) {
             this->at(vertexPos(s, w))->load(this->at(trialPos(s, trial_slot)));
+            markVertexBorn(s, w);
             this->at(vertexPos(s, w))
                 ->getPersonalityTraits<GPositionPersonalityTraits>()
                 ->setPopulationPosition(vertexPos(s, w));
@@ -376,7 +353,65 @@ void GNelderMead::shrinkTowardsBest(std::size_t s, std::size_t b) {
             xv[k] = xb[k] + (settings_.sigma * (xv[k] - xb[k]));
         }
         this->at(vertexPos(s, v))->assignFPValueVectorInternal(xv, activityMode::ACTIVEONLY);
+        markVertexBorn(s, v);
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief Ranks the vertices of a simplex: the best, the worst and the second-worst.
+ *
+ * A vertex ranks worse than another if its min-only fitness is strictly worse (NaN is worse than every
+ * number), or, at equal fitness, if it took its point in a later iteration: of tied vertices the newest
+ * counts as worst and is the next to be reflected, and an old best stays the best when new points tie
+ * with it -- the ordering rules of Lagarias, Reeds, Wright and Wright, "Convergence properties of the
+ * Nelder-Mead simplex method in low dimensions", SIAM J. Optim. 9(1), 1998. Of vertices equal in
+ * fitness and age the one with the lower index ranks better.
+ *
+ * @param s The index of the simplex
+ * @param vfit The min-only fitness of each of its vertices
+ * @return The indices (within the simplex) of the best, the worst and the second-worst vertex
+ */
+GNelderMead::VertexRanks
+GNelderMead::rankVertices(std::size_t s, std::span<const double> vfit) const {
+    const std::span<const std::uint32_t> born =
+        std::span(vertex_births_).subspan(s * vfit.size(), vfit.size());
+    const auto ranks_worse = [&](std::size_t a, std::size_t b) {
+        using Gem::Common::sortOrder;
+        if(Gem::Common::isStrictlyBetter(vfit[a], vfit[b], sortOrder::LOWERISBETTER)) {
+            return false;
+        }
+        return Gem::Common::isStrictlyWorse(vfit[a], vfit[b], sortOrder::LOWERISBETTER) ||
+               born[a] > born[b] || (born[a] == born[b] && a > b);
+    };
+
+    VertexRanks r;
+    for(std::size_t v = 1; v < vfit.size(); v++) {
+        if(ranks_worse(r.best, v)) {
+            r.best = v;
+        }
+        if(ranks_worse(v, r.worst)) {
+            r.worst = v;
+        }
+    }
+    r.second_worst = r.worst == 0 ? 1 : 0;
+    for(std::size_t v = 0; v < vfit.size(); v++) {
+        if(v != r.worst && ranks_worse(v, r.second_worst)) {
+            r.second_worst = v;
+        }
+    }
+    return r;
+}
+
+/******************************************************************************/
+/**
+ * @brief Records that a vertex took a new point in the current iteration.
+ *
+ * @param s The index of the simplex
+ * @param v The index of the vertex within the simplex
+ */
+void GNelderMead::markVertexBorn(std::size_t s, std::size_t v) {
+    vertex_births_.at((s * (n_fp_parms_first_ + 1)) + v) = this->getIteration();
 }
 
 /******************************************************************************/
@@ -417,6 +452,13 @@ void GNelderMead::init() {
         " individuals (the simplices and their trial slots), found ",
         this->size()
     );
+    checkThat(
+        vertex_births_.size() == settings_.n_simplices * (n_fp_parms_first_ + 1),
+        "The ages of the vertices do not fit the simplices: expected ",
+        settings_.n_simplices * (n_fp_parms_first_ + 1),
+        ", found ",
+        vertex_births_.size()
+    );
     markIndividualPositions();
 }
 
@@ -455,6 +497,7 @@ void GNelderMead::initRunState_() {
     }
 
     trials_pending_.clear();
+    vertex_births_.assign(settings_.n_simplices * (n_fp_parms_first_ + 1), 0);
     buildInitialSimplices();
 }
 
@@ -526,12 +569,7 @@ bool GNelderMead::restartSimplices() {
             vparm[v] = ind->internalFPValues(activityMode::ACTIVEONLY);
             vfit[v] = minOnly_transformed_fitness((*ind));
         }
-        std::size_t b = 0;
-        for(std::size_t v = 1; v < n_vert; v++) {
-            if(vfit[v] < vfit[b]) {
-                b = v;
-            }
-        }
+        const std::size_t b = rankVertices(s, vfit).best;
 
         std::vector<double> centroid(n_fp_parms_first_, 0.);
         for(std::size_t v = 0; v < n_vert; v++) {
@@ -568,6 +606,7 @@ bool GNelderMead::restartSimplices() {
             p[k] += sign * edge;
 
             this->at(vertexPos(s, v))->assignFPValueVectorInternal(p, activityMode::ACTIVEONLY);
+            markVertexBorn(s, v);
             k++;
         }
     }

@@ -113,11 +113,11 @@ crowdingDistances(const std::vector<const Gem::Geneva::Genome::GGenome *> &membe
     }
     const std::size_t n_crit = members.front()->numberOfResults();
     for(std::size_t c = 0; c < n_crit; ++c) {
-        // The members sorted by criterion c
+        // The members sorted by criterion c; equal values keep their order
         std::vector<std::size_t> by_c(n);
         std::ranges::iota(by_c, 0);
         const auto val = [&](std::size_t i) { return members[i]->transformed_fitness(c); };
-        std::ranges::sort(by_c, Gem::Common::ascendingNaNLast, val);
+        std::ranges::stable_sort(by_c, Gem::Common::ascendingNaNLast, val);
         crowd[by_c.front()] = std::numeric_limits<double>::infinity();
         crowd[by_c.back()] = std::numeric_limits<double>::infinity();
         // An infinite (or NaN) value leaves no finite span: its criterion adds nothing in between
@@ -191,7 +191,8 @@ paretoFronts(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
 }
 
 /** @brief nonDominatedRank() step 2: append one front's indices to @p order, by decreasing crowding
- *  distance (crowdingDistances(); its boundary points come first). */
+ *  distance (crowdingDistances(); its boundary points come first); members of equal distance keep
+ *  their order in the front. */
 inline void appendFrontByCrowding(
     const std::vector<const Gem::Geneva::Genome::GGenome *> &pop,
     const std::vector<std::size_t> &front,
@@ -205,7 +206,9 @@ inline void appendFrontByCrowding(
     const std::vector<double> crowd = crowdingDistances(members);
     std::vector<std::size_t> local_order(front.size());
     std::ranges::iota(local_order, 0);
-    std::ranges::sort(local_order, std::ranges::greater{}, [&](std::size_t i) { return crowd[i]; });
+    std::ranges::stable_sort(local_order, std::ranges::greater{}, [&](std::size_t i) {
+        return crowd[i];
+    });
     for(std::size_t const local : local_order) {
         order.push_back(front[local]);
     }

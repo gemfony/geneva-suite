@@ -36,6 +36,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -191,6 +192,19 @@ struct GEvolutionaryAlgorithmTestAccess {
     static double offspringSuccess(GEvolutionaryAlgorithm &ea) {
         ea.measureOffspringSuccess_();
         return ea.last_p_success_;
+    }
+};
+
+/** Ranks the vertices of one simplex of Nelder-Mead with the given fitness and ages */
+struct GNelderMeadTestAccess {
+    /** @return The best, the worst and the second-worst vertex */
+    static std::array<std::size_t, 3>
+    rank(std::vector<double> const &vfit, std::vector<std::uint32_t> const &births) {
+        GNelderMead nm;
+        nm.n_fp_parms_first_ = vfit.size() - 1;
+        nm.vertex_births_ = births;
+        auto const r = nm.rankVertices(0, vfit);
+        return {r.best, r.worst, r.second_worst};
     }
 };
 
@@ -447,6 +461,63 @@ TEST_CASE(
     OA::GEvolutionaryAlgorithmTestAccess::sortMuNu1Retain(retaining);
     CHECK(tagsOf(retaining, 0, 1) == std::vector<double>{0.});
     CHECK(tagsOf(retaining, 1, 3) == std::vector<double>(expected.begin(), expected.begin() + 2));
+}
+
+TEST_CASE("Nelder-Mead ranks the newest of tied vertices worse", "[oa][population]") {
+    // Guards against the index deciding a tie: of tied worst vertices the newest is reflected next,
+    // and an old best stays the best when new points tie with it (Lagarias et al. 1998)
+    using NM = OA::GNelderMeadTestAccess;
+    using Ranks = std::array<std::size_t, 3>; // best, worst, second worst
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+
+    CHECK(NM::rank({1., 1., 1.}, {0, 2, 1}) == Ranks{0, 1, 2});  // all tied: by age
+    CHECK(NM::rank({2., 1., 2.}, {3, 0, 1}) == Ranks{1, 0, 2});  // tied worst: the newer
+    CHECK(NM::rank({1., 1., 3.}, {5, 0, 0}) == Ranks{1, 2, 0});  // tied best: the older
+    CHECK(NM::rank({1., 1., 1.}, {0, 0, 0}) == Ranks{0, 2, 1});  // equal age: by index
+    CHECK(NM::rank({nan, 1., 1.}, {0, 0, 0}) == Ranks{1, 0, 2}); // NaN is the worst
+}
+
+TEST_CASE(
+    "the NSGA-II ranking keeps members of equal crowding distance in their order",
+    "[oa][population]"
+) {
+    // Guards against the order within a front depending on the library's sort: of 36 copies of one
+    // point between two others, all but the outer two copies have a crowding distance of 0
+    Population pop;
+    auto const add = [&pop](double x) {
+        pop.push_back(
+            std::make_unique<FitnessPoint>(
+                std::vector<double>{x, 2. - x},
+                static_cast<double>(pop.size())
+            )
+        );
+    };
+    add(0.);
+    for(std::size_t copy = 0; copy < 36; ++copy) {
+        add(1.);
+    }
+    add(2.);
+    std::vector<Genome::GGenome const *> members;
+    for(auto const &p : pop) {
+        members.push_back(p.get());
+    }
+
+    auto const crowd = OA::crowdingDistances(members);
+    for(std::size_t i = 2; i < 36; ++i) {
+        CHECK(crowd[i] == 0.);
+    }
+
+    // The two ends first, then the outer copies, then the inner copies in their order
+    auto const ranked = OA::nonDominatedRank(members);
+    REQUIRE(ranked.size() == 38);
+    CHECK(std::set<std::size_t>{ranked[0], ranked[1]} == std::set<std::size_t>{0, 37});
+    CHECK(std::set<std::size_t>{ranked[2], ranked[3]} == std::set<std::size_t>{1, 36});
+    std::vector<std::size_t> inner(ranked.begin() + 4, ranked.end());
+    std::vector<std::size_t> expected;
+    for(std::size_t i = 2; i < 36; ++i) {
+        expected.push_back(i);
+    }
+    CHECK(inner == expected);
 }
 
 TEST_CASE(
