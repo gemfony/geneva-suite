@@ -275,77 +275,37 @@ bool writeRGBtoPNG(
 }
 
 /**
-     * Transfers an image to a local data structure in RGB format. This
-     * function also extracts the image dimensions. It may be called concurrently from
-     * different threads. Calling it with a different name from previous calls will not have
-     * an effect.
-     *
-     * @param fileName The name of the image on disc from where the image shall be loaded
-     * @param imageData_vec The vector into which the RGB data shall be stored
-     * @param width The width of the disc image
-     * @param height The height of the disc image
-     * @return A boolean indicating whether loading of the image was successful
-     */
+ * Loads the image @p fileName (PNG, the only format supported) into an RGB array and extracts its
+ * dimensions. Every call reads the file it names.
+ *
+ * @param fileName The name of the image on disc from where the image shall be loaded
+ * @param imageData_vec The vector into which the RGB data shall be stored
+ * @param width The width of the disc image
+ * @param height The height of the disc image
+ * @return A boolean indicating whether loading of the image was successful
+ */
 bool loadImageToRGB(
     const std::string &fileName,
     std::vector<unsigned char> &imageData_vec,
     int &width,
     int &height
 ) {
-    static std::mutex image_mutex;
-    static std::vector<unsigned char> l_imageData_vec;
-    static std::string l_fileName{};
-    static bool first{true};
-    static int l_width{0};
-    static int l_height{0};
-
-    // Serialize the loading and transfer of images
-    std::lock_guard<std::mutex> const lock(image_mutex);
-
-    // Loading from disc shall be done but once
-    if(first) {
-        first = false;
-        l_fileName = fileName;
-
-        // The extension of the file name decides the format (only PNG is supported)
-        auto const suffix = std::filesystem::path(l_fileName).extension();
-        if(suffix == ".PNG" || suffix == ".png") {
-            // Do the actual loading
-            if(not Common::loadPngToRGB(l_fileName, l_imageData_vec, l_width, l_height)) {
-                std::cout << "Loading PNG image " << l_fileName << " from disc into RGB failed"
-                          << '\n';
-                return false;
-            }
-            std::cout << "Successfully loaded PNG image " << l_fileName << " from disc into RGB"
-                      << '\n';
-        }
+    auto const suffix = std::filesystem::path(fileName).extension();
+    if(suffix != ".PNG" && suffix != ".png") {
+        std::cout << "Common::loadImageToRGB: " << fileName << " is not a PNG file" << '\n';
+        return false;
     }
-    else {
-        // Complain if the function was called with a different filename from the first time
-        if(l_fileName != fileName) {
-            std::cout << "Common::loadImageToRGB: Error. fileName (" << fileName
-                      << ") and l_fileName (" << l_fileName << ") differ" << '\n';
-            return false;
-        }
+    if(not Common::loadPngToRGB(fileName, imageData_vec, width, height)) {
+        std::cout << "Loading PNG image " << fileName << " from disc into RGB failed" << '\n';
+        return false;
     }
-
-    // Now we know that we already have a valid data vector and
-    // can transfer image data. This way we prevent repeated loading
-    // of the same file from disc
-    imageData_vec = l_imageData_vec;
-
-    // Also transfer width and height
-    width = l_width;
-    height = l_height;
-
+    std::cout << "Successfully loaded PNG image " << fileName << " from disc into RGB" << '\n';
     return true;
 }
 
 /**
      * Transfers an image to a local data structure in float format. This
-     * function also extracts the image dimensions. It may be called concurrently from
-     * different threads. Calling it with a different name from previous calls will not have
-     * an effect.
+     * function also extracts the image dimensions (see loadImageToRGB()).
      *
      * @param fileName The name of the image on disc from where the image shall be loaded
      * @param imageData_f_vec The vector into which the RGB data shall be stored in float format

@@ -1017,6 +1017,30 @@ TEST_CASE("The fitness measures have names; ms_ssim is refused", "[examples][mon
         MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::ms_ssim),
         ContainsSubstring("the fitness measure 'ms_ssim' is not built yet")
     );
+    // ssim needs a whole window: a target of 10 x 11 pixels is refused, one of 11 x 11 loaded. The
+    // targets are other files than the one loaded above: each load reads the file it names (guards
+    // against a loader that keeps the first file of the process and refuses every other one)
+    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-ssim";
+    std::filesystem::create_directories(dir);
+    for(auto const &[w, h] : std::vector<std::pair<int, int>>{{10, 11}, {11, 11}}) {
+        auto const png = (dir / (std::to_string(w) + "x" + std::to_string(h) + ".png")).string();
+        Gem::Common::writeRGBtoPNG(
+            png,
+            std::vector<unsigned char>(std::size_t(w * h * 3), 128),
+            w,
+            h
+        );
+        if(w < MonaLisa::SSIM_EDGE) {
+            CHECK_THROWS_WITH(
+                MonaLisa::loadTarget(png, FitnessMeasure::ssim),
+                ContainsSubstring("needs a target of at least 11 x 11 pixels")
+            );
+        }
+        else {
+            CHECK_NOTHROW(MonaLisa::loadTarget(png, FitnessMeasure::ssim));
+            CHECK(MonaLisa::target().ssim.target.size() == 6);
+        }
+    }
     // Loading the target with ssim builds the target's window statistics
     MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::ssim);
     {
