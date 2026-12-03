@@ -27,9 +27,11 @@ The kernel is pixel-parallel: one block of 256 threads per candidate, one pixel 
 16 x 16 pixels, so even a modest population fills the GPU. Per tile it first lists the triangles that
 can touch the tile, so a pixel tests only those. Each candidate's triangles are cached in shared
 memory sized for the triangles it has (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()): the fewer
-triangles, the more candidates are evaluated at once. At 300 triangles the kernel evaluates six
-candidates at once on each multiprocessor (768 on an RTX 4090, the size of one "wave"), at 500
-triangles (the most an individual may have) five. The GPU consumer launches one block of 256 threads
+triangles, the more candidates are evaluated at once. With the fitness measures pixel and
+multi_resolution, at 300 triangles the kernel evaluates six candidates at once on each
+multiprocessor (768 on an RTX 4090, the size of one "wave"), at 500 triangles (the most an
+individual may have) five. ssim also keeps the 26 x 26 pixels around a tile and their row sums in
+shared memory: four candidates at 300 triangles (512 on an RTX 4090), three at 500. The GPU consumer launches one block of 256 threads
 per candidate whatever block size (block_x) its configuration sets, and refuses triangles whose
 shared memory a block cannot get.
 
@@ -163,6 +165,6 @@ Files
   GImagePOM.hpp                the monitor that writes the best image of each iteration
   GImageHelperFunctions.{hpp,cpp}  reading and writing RGB images (PNG)
   GImageScalar.hpp             the scalar of the whole example (float)
-  kernels/                     the CUDA kernels, compiled at run time (NVRTC)
+  kernels/                     the CUDA kernel, compiled at run time (NVRTC)
   meta-optimization/           the meta-optimization of the example's settings (see above)
 

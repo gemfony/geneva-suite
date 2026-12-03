@@ -114,7 +114,7 @@ public:
     }
 
     /**
-     * @brief The kernel's shared memory (kernels/monalisa_eval_*.cu), for an individual of
+     * @brief The kernel's shared memory (kernels/monalisa_eval_float.cu), for an individual of
      * @p dim scalars; see kernelSharedBytes(). The GPU consumer refuses more than a block gets.
      */
     [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {

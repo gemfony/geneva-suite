@@ -94,7 +94,7 @@ void GImageIndividual::Config::check() const {
         checkValueRange(value, lower, upper, lower_open, upper_open, GFNOWARNING, name);
     };
 
-    // [1,500]: the GPU kernels cache the triangles in the 48 KB of shared memory a block gets
+    // [1,500]: the GPU kernel caches the triangles in the 48 KB of shared memory a block gets
     // (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()); 500 triangles fit with every fitness measure
     // in the kernel, and fewer triangles leave room for more blocks on a multiprocessor.
     checkValueRange<std::size_t>(n_triangles, 1, 500, false, false, GFNOWARNING, "n_triangles");

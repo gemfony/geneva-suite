@@ -370,10 +370,9 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The renderer (GMonaLisaProblem.hpp) and the kernels (kernels/monalisa_eval_*.cu) take the same
+// The renderer (GMonaLisaProblem.hpp) and the kernel (kernels/monalisa_eval_float.cu) take the same
 // steps: per tile the list of the triangles whose circumcircle can touch it, per pixel the circle
-// test, the edge test and the blend, and the sum in fixed parts joined in a fixed tree. Both
-// scalars are checked whatever the example is built with.
+// test, the edge test and the blend, and the sum in fixed parts joined in a fixed tree.
 
 namespace {
 
@@ -645,7 +644,7 @@ TEST_CASE("The parts of the sum are joined in a fixed tree", "[examples][monalis
 }
 
 /******************************************************************************/
-// The kernels on the device. Registered only where this host has a CUDA device.
+// The kernel on the device. Registered only where this host has a CUDA device.
 
 namespace {
 
@@ -832,7 +831,7 @@ std::vector<T> unambiguous(std::vector<T> g, int width, int height) {
     return g;
 }
 
-/** @brief The fitness measures the kernels compute */
+/** @brief The fitness measures the kernel computes */
 const std::vector<MonaLisa::FitnessMeasure> BUILT_MEASURES{
     MonaLisa::FitnessMeasure::pixel,
     MonaLisa::FitnessMeasure::multi_resolution,

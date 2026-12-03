@@ -169,7 +169,7 @@ IF ( GEM_BUILD_TESTS )
 	ADD_EXECUTABLE ( GImageIndividualTests GImageIndividualTests.cpp GImageIndividual.cpp
 		GImageHelperFunctions.cpp )
 	TARGET_INCLUDE_DIRECTORIES ( GImageIndividualTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
-	# The target image the problem-class tests evaluate against, the tuning description and the kernels
+	# The target image the problem-class tests evaluate against, the tuning description and the kernel
 	TARGET_COMPILE_DEFINITIONS ( GImageIndividualTests PRIVATE
 		"GIMAGE_TEST_TARGET=\"${CMAKE_CURRENT_SOURCE_DIR}/pictures/ml-small.png\""
 		"GIMAGE_TEST_TUNING=\"${META_CONFIG}/GMetaOptimizerTuning.json\""

@@ -53,8 +53,8 @@
  * is the deviation of the alpha-blended triangle superimposition from a TARGET image, summed per
  * pixel and channel through a rational saturation function.
  *
- * These pure host functions back the individual's evaluate() (CPU); the runtime CUDA kernels
- * (kernels/monalisa_eval_*.cu) take the SAME steps in the same order, so a CPU run (via a CPU
+ * These pure host functions back the individual's evaluate() (CPU); the runtime CUDA kernel
+ * (kernels/monalisa_eval_float.cu) takes the SAME steps in the same order, so a CPU run (via a CPU
  * consumer such as --consumer stc) and a GPU run stay comparable and the GPU can be cross-checked
  * against the CPU:
  *
@@ -73,7 +73,7 @@
  * The fitness measure (FitnessMeasure, one per run) decides what step 4 adds: `pixel` the
  * deviations of the pixels (score()), `multi_resolution` also those of the 2x2 and 4x4 block means
  * (scoreMultiResolution(), Pyramid), `ssim` the structural dissimilarity of the windows around the
- * pixels instead (scoreSsim(), SsimStatistics). The kernels are compiled for the measure of the run.
+ * pixels instead (scoreSsim(), SsimStatistics). The kernel is compiled for the measure of the run.
  *
  * What remains different between the two sides is the rounding of single operations: nvcc
  * contracts a multiply and an add into one fused operation, and the device sine and cosine may
@@ -299,7 +299,7 @@ void rowMomentsOf(int W, int H, const T *a, const T *b, const T *g, std::vector<
 /**
  * @brief The weighted moments of channel @p c in the window whose top left pixel is (@p x, @p y),
  * from the row moments @p rows (rowMomentsOf(), @p CW window columns): per moment the sum of g
- * times the row's moment, running over the window's rows from top to bottom -- the kernels' order.
+ * times the row's moment, running over the window's rows from top to bottom -- the kernel's order.
  */
 template <typename T>
 std::array<T, SSIM_MOMENTS> windowMoments(const T *rows, int CW, int x, int y, int c, const T *g) {

@@ -219,6 +219,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Example cuda-worker builds in float only.** The option `GIMAGE_USE_FLOAT` and the double
   kernel are gone: a consumer GPU runs FP64 at a fraction of its FP32 rate, and an 8-bit image
   needs no more than float. Its GPU consumer reads `config/GGPUConsumer.json`.
+- **Example cuda-worker's `n_triangles` is at most 500** (it was 1000), so that the kernel holds
+  the triangles of an individual in the shared memory of a block with every fitness measure. A
+  configuration with 501 to 1000 triangles is refused when it is loaded.
 
 ## 4. Configuration files
 

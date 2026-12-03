@@ -220,21 +220,26 @@ public:
                 setting(
                     "min_size",
                     &Config::min_size,
-                    "The minimum size of the triangle in percent of the canvas\n"
-                    "The allowed value range is [0,maxSize["
+                    "The smallest radius of a triangle's circumcircle,\n"
+                    "as a fraction of the shorter canvas side\n"
+                    "(a triangle spans at most twice its radius)\n"
+                    "The allowed value range is [0,max_size["
                 ),
                 setting(
                     "max_size",
                     &Config::max_size,
-                    "The maximum size of the triangle in percent of the canvas\n"
-                    "The allowed value range is ]minSize,1]"
+                    "The largest radius of a triangle's circumcircle,\n"
+                    "as a fraction of the shorter canvas side\n"
+                    "(a triangle spans at most twice its radius)\n"
+                    "The allowed value range is ]min_size,1]"
                 ),
                 setting(
                     "start_size",
                     &Config::start_size,
-                    "The size every triangle starts with, in percent of the canvas\n"
+                    "The radius of its circumcircle every triangle starts with,\n"
+                    "as a fraction of the shorter canvas side\n"
                     "The allowed value range is [min_size,max_size[\n"
-                    "A value < 0 (the default) draws each size at random in [min_size,max_size["
+                    "A value < 0 (the default) draws each radius at random in [min_size,max_size["
                 ),
                 setting(
                     "min_opaqueness",
