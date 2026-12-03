@@ -89,18 +89,17 @@ public:
             // would instead go on with an uninitialized value
             seed_type lastSeed = randomFactory()->getSeed();
 
-            // Regression guard: seeds must stay distinct ACROSS batch refills, not merely
-            // between neighbours. The seed collection is (re)generated in batches of
-            // DEFAULTSEEDVECTORSIZE; when a batch was generated from a std::seed_seq that
-            // is not re-entropied, every batch reproduces the previous one verbatim, so the
-            // seeds repeat with a period of DEFAULTSEEDVECTORSIZE while every ADJACENT pair
-            // still differs -- which a neighbour-only comparison cannot see. Collect the
-            // whole run and count distinct values instead.
+            // Seeds must stay distinct ACROSS batch refills, not merely between neighbours. The
+            // seed collection is (re)generated in batches of DEFAULTSEEDVECTORSIZE; a batch
+            // generated from a std::seed_seq that is not re-entropied reproduces the previous one
+            // verbatim, so the seeds would repeat with a period of DEFAULTSEEDVECTORSIZE while
+            // every ADJACENT pair still differs -- which a neighbour-only comparison cannot see.
+            // Collect the whole run and count distinct values instead.
             //
             // Inv 18: this is a behavioural band, not a reproduced sequence. Seeds are drawn
             // from a 2^32 space, so for n_seeds_ = 1e5 the expected number of birthday
             // collisions is n^2/2^33 ~ 1.2; the bound below leaves ample room for chance
-            // repeats while the defect (>= 90% duplicates) misses it by orders of magnitude.
+            // repeats while repeating batches (>= 90% duplicates) miss it by orders of magnitude.
             std::set<seed_type> distinct_seeds;
             distinct_seeds.insert(lastSeed);
             for(std::size_t s = 0; s < n_seeds_ - 1; s++) {

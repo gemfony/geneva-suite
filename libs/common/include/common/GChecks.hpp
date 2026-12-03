@@ -115,9 +115,9 @@ namespace Detail {
  *
  * It is a function of its own, marked [[noreturn]], so that checkThat() stays small enough to be
  * inlined everywhere and an optimizer sees that the code after a failed check is never reached.
- * When the throw sat in the body of checkThat(), gcc did not always inline it and then analysed the
+ * With the throw in the body of checkThat(), gcc does not always inline it and then analyses the
  * code behind a failed check as reachable (e.g. erasing the front of an empty vector after a check
- * for emptiness gave -Warray-bounds).
+ * for emptiness gives -Warray-bounds).
  *
  * @tparam part_type The types of the message parts (anything that can be streamed)
  * @param place The place of the failed check

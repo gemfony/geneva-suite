@@ -44,6 +44,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GLogger.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "weft/GBinaryArchive.hpp"
 
 using namespace Gem::Common;
@@ -113,7 +114,7 @@ public:
 // Creates and returns a path to a config file with the given content. The
 // content does not need to be parseable for tests of write/path behaviour.
 std::filesystem::path make_config(std::string const &tag, std::string const &content = "{}") {
-    auto base = std::filesystem::temp_directory_path() / "gem_factory_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_factory_tests");
     std::filesystem::create_directories(base);
     auto p = base / (tag + ".json"); // GParserBuilder enforces .json
     {
@@ -260,8 +261,8 @@ TEST_CASE("GFactoryT::clone() in the base throws (intentional trap)", "[common][
     TestFactory const f(p);
     CHECK_THROWS_AS(f.clone(), gem_exception);
 
-    // Regression: the message said only "Function was called when it shouldn't be". It must name
-    // the factory whose clone() was called and say what a derived factory has to do.
+    // The message names the factory whose clone() was called and says what a derived factory has to
+    // do.
     try {
         (void)f.clone();
         FAIL("clone() of a factory without its own clone() must throw");
@@ -304,7 +305,7 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
 }
 
 TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
-    // Regression: load() dereferenced the pointer it was handed without looking at it.
+    // load() checks the pointer it is handed before it dereferences it.
     TestFactory f(make_config("load_empty"));
     CHECK_THROWS_AS(f.load(nullptr), gem_exception);
     CHECK(f.getConfigFilePath() == make_config("load_empty")); // unchanged
@@ -427,9 +428,8 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
         CHECK(target.last_value == 2);
     }
 
-    // Regression: setConfigFile() promises to take effect for the next produced object. With a warm
-    // parse cache keyed to the OLD path it used to have no effect at all -- the document parsed from
-    // the previous file kept being re-applied.
+    // setConfigFile() takes effect for the next produced object, also with a warm parse cache: the
+    // document parsed from the previous file is not re-applied.
     SECTION("setConfigFile") {
         ValueReadingFactory f(p_a);
         (void)f.get();
@@ -440,9 +440,8 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
         CHECK(f.last_value == 2);
     }
 
-    // Regression (R138-7): load() took the path of the other factory but kept the document parsed
-    // from its own, so the next product was configured from the old file while
-    // getConfigFileName() named the new one.
+    // load() takes the path of the other factory and the document parsed from it, so the next
+    // product is configured from the file getConfigFileName() names.
     SECTION("load()") {
         ValueReadingFactory target(p_a);
         (void)target.get();
@@ -576,12 +575,12 @@ TEST_CASE(
     "GFactoryT: get() and writeConfigFile() refuse an empty product before postProcess_()",
     "[common][factory]"
 ) {
-    // Regression: the empty product reached postProcess_(), which dereferenced it (a crash).
+    // An empty product is refused before postProcess_(), which would dereference it.
     EmptyProductFactory f(make_config("empty_product"));
     CHECK_THROWS_AS(f.get(), gem_exception);
 
     auto const out =
-        std::filesystem::temp_directory_path() / "gem_factory_tests" / "empty_product_out.json";
+        Gem::Common::Testing::processScratchPath("gem_factory_tests") / "empty_product_out.json";
     std::filesystem::remove(out);
     f.setConfigFile(out.string());
     CHECK_THROWS_AS(f.writeConfigFile("header"), gem_exception);
@@ -606,7 +605,8 @@ struct CapturingLogTarget : GBaseLogTarget {
 
 /** @brief The path of an output file in the test directory that does not exist yet */
 std::filesystem::path fresh_output(std::string const &tag) {
-    auto const out = std::filesystem::temp_directory_path() / "gem_factory_tests" / (tag + ".json");
+    auto const out =
+        Gem::Common::Testing::processScratchPath("gem_factory_tests") / (tag + ".json");
     std::filesystem::create_directories(out.parent_path());
     std::filesystem::remove(out);
     return out;
@@ -634,7 +634,7 @@ TEST_CASE(
     "GFactoryT::writeConfigFile without options writes nothing and warns through the logger",
     "[common][factory]"
 ) {
-    // Regression (R138-62): the warning went to std::cout, past the program's log targets.
+    // The warning goes to the program's log targets, not to std::cout.
     auto const out = fresh_output("write_no_options");
     TestFactory f(out);
 

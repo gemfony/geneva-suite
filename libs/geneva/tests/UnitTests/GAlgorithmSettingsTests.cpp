@@ -49,6 +49,7 @@
 
 #include "common/GCommandLineParser.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
@@ -72,7 +73,7 @@ namespace {
 
 /** A fresh path below the temporary directory, removed first */
 std::filesystem::path scratch(const std::string &tag) {
-    auto base = std::filesystem::temp_directory_path() / "gem_algorithm_settings_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_algorithm_settings_tests");
     std::filesystem::create_directories(base);
     auto path = base / (tag + ".json");
     std::filesystem::remove(path);
@@ -360,8 +361,8 @@ TEST_CASE(
     "Simulated annealing starts a run at the start temperature of its settings",
     "[oa][settings][sa]"
 ) {
-    // Regression: the temperature of a new run was the default start temperature; the setting t0 (a
-    // configuration file's or one set in code) took effect only after resetToOptimizationStart()
+    // The setting t0 (a configuration file's or one set in code) is the temperature of a new run,
+    // not only after resetToOptimizationStart()
     const std::vector<std::tuple<double, double>> points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Gem::Geneva::Individuals::GLineFitIndividual src(points);
     OA::GSimulatedAnnealing sa;

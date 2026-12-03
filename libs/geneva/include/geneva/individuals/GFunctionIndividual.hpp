@@ -112,7 +112,6 @@ enum class solverFunction : Gem::Common::ENUMBASETYPE {
 	 * Requires n ≥ 2. Non-separable, multimodal.
 	 * NOTE: This is NOT the canonical Ackley function. It accumulates n-1 pairwise
 	 * terms and has a different, numerically approximated global minimum location.
-	 * Retained for backward compatibility with existing configurations.
 	 * For the standard formulation (a basic function of the CEC suites), use ACKLEY_CANONICAL (8).
 	 */
     ACKLEY = 3,

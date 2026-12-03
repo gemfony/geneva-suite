@@ -73,8 +73,8 @@ using namespace Gem::Common;
 
 /******************************************************************************/
 // Default settings
-// The parallelization mode selected on the command line (a plain code, not an enum: the
-// per-algorithm execution-mode enum is gone): 0 = serial, 1 = multi-threaded, 2 = networked
+// The parallelization mode selected on the command line, a plain code: 0 = serial,
+// 1 = multi-threaded, 2 = networked
 constexpr std::uint16_t PM_SERIAL = 0;
 constexpr std::uint16_t PM_MULTITHREADED = 1;
 constexpr std::uint16_t PM_NETWORKED = 2;

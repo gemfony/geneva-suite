@@ -17,8 +17,7 @@ image definition in containers/geneva/ builds Boost and Geneva inside Ubuntu
 containers/geneva/README.md explains how to build and use it.
 
 Geneva has also been built experimentally on macOS using the bundled Clang
-compiler, and much older versions were known to compile under Windows with the
-Microsoft Visual C++ compiler. Neither is covered by regular testing today, so
+compiler. It is not covered by regular testing today, so
 your mileage may vary: a configure on macOS warns, one on any system other than
 Linux and macOS stops. Broader, regularly tested platform support is planned for
 the future.

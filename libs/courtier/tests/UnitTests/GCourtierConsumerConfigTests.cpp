@@ -69,9 +69,8 @@
 #include <type_traits>
 #include <vector>
 
-#include <unistd.h>
-
 #include "common/GExceptions.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GConsumerSpec.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessingContainerT.hpp"
@@ -306,8 +305,7 @@ namespace {
 /** @brief A directory of its own for one test, empty, below the system's temporary directory
  *  @param name The test's part of the directory's name @return The directory */
 std::filesystem::path scratchDirectory(const std::string &name) {
-    const auto dir = std::filesystem::temp_directory_path() /
-                     ("gem_cascade_config_" + name + "_" + std::to_string(::getpid()));
+    const auto dir = Gem::Common::Testing::processScratchPath("gem_cascade_config_" + name);
     std::error_code ignored;
     std::filesystem::remove_all(dir, ignored);
     std::filesystem::create_directories(dir);

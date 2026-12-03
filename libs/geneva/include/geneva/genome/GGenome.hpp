@@ -304,7 +304,7 @@ public:
     /** @brief The destructor */
     ~GGenome() override = default;
 
-    /** @brief Un-hide the inherited public load(shared_ptr/unique_ptr/ref) overloads, which the boost
+    /** @brief Un-hide the inherited public load(shared_ptr/unique_ptr/ref) overloads, which the
      *  split-member load(archive_type&, unsigned) below would otherwise hide by name. */
     using Gem::Common::GCommonInterfaceT<GGenome>::load;
 

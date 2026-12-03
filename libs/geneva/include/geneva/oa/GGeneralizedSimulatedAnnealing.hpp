@@ -274,7 +274,7 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * process consumer via workOnPopulation(), mirroring the other from-scratch
  * flat-genome optimizers (e.g. GSepCmaEvolutionStrategy, GStandardPSO2011,
  * GAntColonyOptimization). Ranking uses the min-only transformed fitness helper
- * (Gem::Geneva::minOnly_transformed_fitness) together with isBetter()/settings().max_mode
+ * (Gem::Geneva::minOnly_transformed_fitness) together with isStrictlyBetter()/settings().max_mode
  * so that maximisation problems are handled transparently. All randomness is drawn
  * from the algorithm's inherited generator (gr_) and inherited
  * uniform_real_distribution_, exactly as the sibling strategies draw theirs.

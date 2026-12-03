@@ -49,7 +49,7 @@ namespace Gem::Courtier::GPU {
  * per-item results. All backends share this API; they differ only in how they acquire and run the
  * kernel.
  *
- * scalar_type (default double, for backward compatibility) is the parameter/result flat-buffer
+ * scalar_type (default double) is the parameter/result flat-buffer
  * element type and thus the device ABI element type: float for the FP32 device speedup, double for
  * parity.
  *

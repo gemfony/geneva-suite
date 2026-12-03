@@ -603,8 +603,8 @@ TEST_CASE("splitStringT two-sep: identical separators throw", "[common][helper][
     );
 }
 
-// A fragment without its second sub-field was indexed past the end in a release build (the check
-// was compiled only in Debug builds); it now throws in every build.
+// A fragment without its second sub-field throws in every build, not only in Debug builds;
+// guards against indexing past the end in a release build.
 TEST_CASE(
     "splitStringT two-sep: a fragment without two sub-fields throws",
     "[common][helper][splitStringT2]"
@@ -697,8 +697,8 @@ TEST_CASE(
 }
 
 // A program may make a decimal-comma locale its global C++ locale. The text forms of numbers that
-// go to files (CSV rows, configuration values) must not follow it (a defect: the string streams
-// took the global locale and wrote "1,5" or "1.234.567,5").
+// go to files (CSV rows, configuration values) must not follow it: string streams that take the
+// global locale write "1,5" or "1.234.567,5".
 TEST_CASE(
     "to_string / from_string: numbers do not follow the global locale",
     "[common][helper][to_string]"
@@ -758,10 +758,9 @@ TEST_CASE(
     CHECK(parseWhole<std::string>(" a b ") == " a b ");
 }
 
-// from_string() replaced boost::lexical_cast, which threw on text that is no value of the type; it
-// returned whatever the stream had read instead (a defect: "abc" read as 0, "12abc" as 12, "1.5" as
-// the integer 1, "-1" as an unsigned 4294967295, "a b" as the string "a", "200" as the
-// std::uint8_t 50, the character '2').
+// from_string() throws on text that is no value of the type. Guards against returning whatever
+// a stream has read: "abc" read as 0, "12abc" as 12, "1.5" as the integer 1, "-1" as an
+// unsigned 4294967295, "a b" as the string "a", "200" as the std::uint8_t 50, the character '2'.
 TEST_CASE(
     "from_string: a text that is not one value of the type throws",
     "[common][helper][from_string]"
@@ -913,7 +912,7 @@ TEST_CASE(
 
 // A round trip between a signed and an unsigned type of the same width, or from a signed type to a
 // wider unsigned one, gives back the original value; the change of sign has to be checked by itself
-// (a defect: narrow<std::size_t>(-1) gave 18446744073709551615).
+// (otherwise narrow<std::size_t>(-1) gives 18446744073709551615).
 TEST_CASE("narrow: a change of sign throws at equal or larger width", "[common][helper][narrow]") {
     REQUIRE_THROWS_AS(
         Gem::Common::narrow<std::uint32_t>(std::int32_t{-1}),
@@ -933,8 +932,8 @@ TEST_CASE("narrow: a change of sign throws at equal or larger width", "[common][
     REQUIRE(Gem::Common::narrow<std::size_t>(std::int64_t{0}) == 0U);
 }
 
-// Every comparison with NaN is false, so NaN passed both range checks and reached the float->integer
-// cast, which is undefined for it (a defect).
+// Every comparison with NaN is false, so NaN passes both range checks; it is refused before it
+// reaches the float->integer cast, which is undefined for it.
 TEST_CASE("narrow: NaN to an integer throws", "[common][helper][narrow]") {
     REQUIRE_THROWS_AS(
         Gem::Common::narrow<int>(std::numeric_limits<double>::quiet_NaN()),

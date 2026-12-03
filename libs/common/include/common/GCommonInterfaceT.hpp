@@ -66,7 +66,7 @@ namespace Gem::Common {
  */
 template <typename g_class_type>
 class GCommonInterfaceT
-  // This simplifies detection of classes that implement the Gemfony interface -- see GTypeTraits.hpp
+  // Simplifies detection of classes that implement the Gemfony interface -- see GTypeTraitsT.hpp
   // The problem here is that GCommonInterfaceT<g_class_type> is usually the base class of g_class_type and thus an incomplete
   // type at the time type traits are applied. Hence we use another (trivial) base class that simplifies
   // detection.

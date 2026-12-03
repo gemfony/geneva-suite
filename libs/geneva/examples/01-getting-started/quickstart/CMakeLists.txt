@@ -59,7 +59,7 @@ SET_TESTS_PROPERTIES(GQuickStartFigureRemoved PROPERTIES LABELS "geneva;example"
 GEM_TEST_SIZE(GQuickStartFigureRemoved S)
 
 # End-to-end test on the materialized default configuration: the stall criterion halts the run after a
-# few dozen iterations, and the program fails unless it got close to the known minimum (Inv 22). About one
+# few dozen iterations, and the program fails unless it got close to the known minimum. About one
 # run in fifteen stalls early in a shallow region, so the test passes if one of three runs gets close;
 # the program's own tolerance stays as it is. GQuickStart and GenevaMpiModuleUnavailable share this
 # working directory and its config/ tree, hence the resource lock.

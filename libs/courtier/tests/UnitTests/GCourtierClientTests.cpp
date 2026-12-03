@@ -35,8 +35,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <unistd.h>
-
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -50,6 +48,7 @@
 
 #include "GCapturedLog.hpp"
 #include "GDemoProcessingContainers.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessingContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
@@ -60,9 +59,9 @@ using Gem::Courtier::GFaultyContainer;
 
 /******************************************************************************/
 // An item whose processing throws something other than a g_processing_exception -- here the
-// gem_exception the processing lifecycle throws for an item that is not due -- used to leave
+// gem_exception the processing lifecycle throws for an item that is not due -- does not leave
 // processWorkFrame() and end the worker. It is returned flagged instead; only a WORK frame without
-// an item is still an error.
+// an item is an error.
 
 TEST_CASE(
     "courtier(client): processWorkFrame returns an item that cannot be processed flagged",
@@ -241,10 +240,7 @@ class ScratchDirectory {
 public:
     explicit ScratchDirectory(std::string const &tag)
       : previous_(std::filesystem::current_path())
-      , path_(
-            std::filesystem::temp_directory_path() /
-            ("gem_courtier_error_report_" + tag + "_" + std::to_string(::getpid()))
-        ) {
+      , path_(Gem::Common::Testing::processScratchPath("gem_courtier_error_report_" + tag)) {
         std::filesystem::remove_all(path_);
         std::filesystem::create_directories(path_);
         std::filesystem::current_path(path_);

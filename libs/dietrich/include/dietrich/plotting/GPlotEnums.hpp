@@ -72,8 +72,8 @@ using Gem::Common::operator>>;
 
 // dietrich builds on a small, explicit set of common's names that participate in its
 // own API surface (enum base type, comparison tokens, member reflection). They are imported per-name here -- the public headers deliberately do NOT
-// re-export all of Gem::Common with a using-directive (that leaked every common name
-// to all consumers and has already caused a shadowing incident with to_string).
+// re-export all of Gem::Common with a using-directive (that would hand every common name to
+// all users of dietrich, where a name such as to_string can shadow their own).
 using Gem::Common::compare_t;
 using Gem::Common::ENUMBASETYPE;
 using Gem::Common::expectation;

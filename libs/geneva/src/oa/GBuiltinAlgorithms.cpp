@@ -34,9 +34,8 @@
  * Every algorithm the library ships registers its factory here, at library-load time, through
  * Gem::Geneva::registerOptimizationAlgorithm(): the registration a runtime-loaded algorithm module makes
  * as well (the factory under its mnemonic, once).
- * There is no per-algorithm registration translation unit any more -- this file is the complete list of
- * mnemonics a stock Geneva offers, and it doubles as the build's algorithm inventory: every algorithm
- * is always built.
+ * This file is the complete list of mnemonics a stock Geneva offers, and it doubles as the build's
+ * algorithm inventory: every algorithm is always built.
  *
  * Geneva is always built as a shared library, so these load-time initializers are never stripped.
  */

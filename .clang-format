@@ -3,11 +3,8 @@
 # Intended for CLion and VS Code. Place this file as `.clang-format` in the
 # repository root and use clang-format with `-style=file`.
 #
-# This is a modernized version of the original Geneva-style configuration.
-# The Geneva Coding Conventions are ~10 years old, written before C++20 was
-# available. Where the conventions are silent or refer to outdated practice
-# (e.g. boost::uint32_t instead of std::uint32_t), this config takes a
-# pragmatic modern interpretation while preserving the visual style.
+# Where the conventions are silent, this config takes a modern interpretation
+# (e.g. std::uint32_t, not boost::uint32_t) while preserving the visual style.
 #
 # Notes / known limitations:
 # - clang-format cannot enforce naming conventions, Doxygen requirements,

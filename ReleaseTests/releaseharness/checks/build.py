@@ -1,4 +1,4 @@
-"""Build checks (ReleaseTestplan.md: "Build system").
+"""Build checks.
 
 Drives an out-of-source build inside the guest. Two strategies:
 
@@ -105,14 +105,14 @@ def configure_and_build(ctx: JobContext) -> list[CheckResult]:
 
     # Step 2: make core (all libraries, no examples/tests).
     started = time.monotonic()
-    res = ctx.exec_in_guest(["bash", "-lc", "make -j$(nproc) core"],
+    res = ctx.exec_in_guest(["bash", "-lc", f"make {ctx.parallel} core"],
                             workdir=GUEST_BUILD, timeout=3600)
     results.append(_scan_build_errors(
         ctx.record("build/core", tier, res, started=started), res))
 
     # Step 3: gemfony-build-all (core + benchmarks + examples + tests).
     started = time.monotonic()
-    res = ctx.exec_in_guest(["bash", "-lc", "make -j$(nproc) gemfony-build-all"],
+    res = ctx.exec_in_guest(["bash", "-lc", f"make {ctx.parallel} gemfony-build-all"],
                             workdir=GUEST_BUILD, timeout=7200)
     results.append(_scan_build_errors(
         ctx.record("build/gemfony-build-all", tier, res, started=started), res))

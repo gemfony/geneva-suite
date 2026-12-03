@@ -180,7 +180,8 @@ int runParityCheck(
     // score by at most 3 each (GImageIndividualTests.cpp, the parity test, states the measured
     // deviations). On the example's canvas (633 x 577) one pixel is 2e-5 of a score of 150000.
     constexpr double kRelTol = 1.0e-4;
-    // At least this fraction of items must land within kRelTol for an overall PASS (best-of-N, Inv 18).
+    // At least this fraction of items must land within kRelTol for an overall PASS (the search is
+    // stochastic, so a fraction, not every item, counts).
     constexpr double kPassFraction = 0.90;
     // Floor for the relative-error denominator, so a near-zero CPU fitness cannot blow the ratio up.
     constexpr double kEps = 1.0e-12;

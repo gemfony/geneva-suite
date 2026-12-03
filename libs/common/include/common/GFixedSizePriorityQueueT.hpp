@@ -703,67 +703,6 @@ protected:
 
     /***************************************************************************/
     /**
-     * @brief Checks whether the evaluation of new_item is better than that of old_item
-     *
-     * @param new_item The candidate item whose evaluation is being judged
-     * @param old_item The reference item to compare against
-     * @return A boolean indicating whether new_item is strictly better than old_item
-     * @note Only present for the pointer policies; with value storage a stored item IS its own
-     *       evaluation type, so this overload would collide with the plain-value one below.
-     */
-    [[nodiscard]] bool isBetter(StoredType const &new_item, StoredType const &old_item) const
-        requires (not holds_values)
-    {
-        return this->isBetter(this->evaluation(new_item), this->evaluation(old_item));
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief Checks whether the evaluation of new_item is better than the value old_item_val
-     *
-     * @param new_item The candidate item whose evaluation is being judged
-     * @param old_item_val The reference evaluation value to compare against
-     * @return A boolean indicating whether new_item is strictly better than old_item_val
-     * @note Pointer policies only -- see the note above.
-     */
-    [[nodiscard]] bool isBetter(StoredType const &new_item, double old_item_val) const
-        requires (not holds_values)
-    {
-        return this->isBetter(this->evaluation(new_item), old_item_val);
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief Checks whether the value new_item_val is better than the evaluation of old_item
-     *
-     * @param new_item_val The candidate evaluation value being judged
-     * @param old_item The reference item to compare against
-     * @return A boolean indicating whether new_item_val is strictly better than old_item
-     * @note Pointer policies only -- see the note above.
-     */
-    [[nodiscard]] bool isBetter(double new_item_val, StoredType const &old_item) const
-        requires (not holds_values)
-    {
-        return this->isBetter(new_item_val, this->evaluation(old_item));
-    }
-
-    /***************************************************************************/
-    /**
-     * @brief Checks whether value new_item_val is *strictly* better than value old_item_val
-     * under the queue's sort order (Gem::Common::isBetter(): equal values are never better,
-     * and NaN is worse than every number)
-     *
-     * @param new_item_val The candidate evaluation value being judged
-     * @param old_item_val The reference evaluation value to compare against
-     * @return A boolean that is true if new_item_val is strictly better than old_item_val
-     *         under the current sort order
-     */
-    [[nodiscard]] bool isBetter(double new_item_val, double old_item_val) const {
-        return Gem::Common::isBetter(new_item_val, old_item_val, sort_order_);
-    }
-
-    /***************************************************************************/
-    /**
      * @brief Decides whether an item may enter the queue at all
      *
      * This is the queue's single admission gate: every insertion path consults it, so
@@ -877,7 +816,7 @@ private:
      * @return A boolean indicating whether x is strictly better than y
      */
     [[nodiscard]] bool precedes_(StoredType const &x, StoredType const &y) const {
-        return this->isBetter(this->evaluation(x), this->evaluation(y));
+        return Gem::Common::isStrictlyBetter(this->evaluation(x), this->evaluation(y), sort_order_);
     }
 
     /***************************************************************************/
@@ -956,7 +895,7 @@ private:
     void merge_(std::vector<Candidate<it_type>> candidates, bool replace, take_type take) {
         // The candidates best first; the sort is stable, so equal ones stay in the order offered
         std::ranges::stable_sort(candidates, [this](auto const &x, auto const &y) {
-            return this->isBetter(x.evaluation, y.evaluation);
+            return Gem::Common::isStrictlyBetter(x.evaluation, y.evaluation, sort_order_);
         });
 
         // The evaluations of the items held that stay candidates for a place (best first)
@@ -971,10 +910,10 @@ private:
         std::vector<Candidate<it_type>> kept;
         for(auto const &candidate : candidates) {
             auto const better = [this, &candidate](double x) {
-                return this->isBetter(x, candidate.evaluation);
+                return Gem::Common::isStrictlyBetter(x, candidate.evaluation, sort_order_);
             };
             auto const not_worse = [this, &candidate](double x) {
-                return not this->isBetter(candidate.evaluation, x);
+                return Gem::Common::isBetterOrEqual(x, candidate.evaluation, sort_order_);
             };
 
             // The items held that are not worse stand before the candidate, as do all kept ones
@@ -1019,7 +958,8 @@ private:
         merged.reserve(n_new);
         for(std::size_t h = 0, t = 0; merged.size() < n_new;) {
             if(t == taken.size() ||
-               (h < n_held && not this->isBetter(kept[t].evaluation, held[h]))) {
+               (h < n_held &&
+                Gem::Common::isBetterOrEqual(held[h], kept[t].evaluation, sort_order_))) {
                 merged.push_back(std::move_if_noexcept(data_cnt_[h++]));
             }
             else {

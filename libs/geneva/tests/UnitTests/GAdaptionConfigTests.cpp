@@ -102,7 +102,7 @@ using Gem::Tests::AdaptCfgIndividual;
 /**
  * Builds the OA config for AdaptCfgIndividual: a Gauss adaptor (seed 0.5) on each of the three FP groups,
  * an integer Gauss adaptor on the int group and a flip adaptor on the bool group -- the settings the
- * genome formerly baked into its layout, now authored on the (structure-derived) config.
+ * adaption needs, authored on the (structure-derived) config.
  */
 static OA::GAdaptionConfig authoredConfig(const AdaptCfgIndividual &ind) {
     OA::GAdaptionConfig cfg(ind); // structure skeleton from the genome
@@ -293,9 +293,9 @@ TEST_CASE("GAdaptionConfig: installInto seeds the per-group state", "[flat][adap
 }
 
 /******************************************************************************/
-// API-gap fix (2026-07-18): the label handle used to offer gauss/intGauss/flip/adaptionMode but
-// silently missed biGauss, so a labelled bi-Gauss group was unauthorable by name. Pin the
-// forwarding: biGauss through forLabel() must author every FP group carrying the label.
+// A labelled bi-Gauss group can be authored by name: the label handle forwards biGauss as it
+// forwards gauss/intGauss/flip/adaptionMode. biGauss through forLabel() must author every FP
+// group carrying the label.
 TEST_CASE("GAdaptionConfig: biGauss is authorable by label", "[flat][adaptcfg]") {
     AdaptCfgIndividual const ind;
     auto cfg = authoredConfig(ind);

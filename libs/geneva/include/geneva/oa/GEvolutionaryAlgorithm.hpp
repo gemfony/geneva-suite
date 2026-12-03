@@ -85,7 +85,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
                     "MUCOMMANU_SINGLEEVAL: MUCOMMANU mode with a single evaluation criterion\n"
                     "MUNU1PRETAIN_SINGLEEVAL: MUCOMMANU mode with single evaluation criterion,\n"
                     "   the best parent of the last iteration is retained\n"
-                    "   unless a better individual has been found\n"
+                    "   unless a child at least as good has been found\n"
                     "MUPLUSNU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto "
                     "selection\n"
                     "MUCOMMANU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto "
@@ -245,9 +245,9 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  *   A given rate of a group may also be set to these values with
  *   GAdaptionConfig::applyScaledSelfAdaptionRate().
  * - @b ONE_FIFTH — Rechenberg's \f$1/5\f$ success rule on a single global \f$\sigma\f$. With
- *   \f$p_{\mathrm{succ}}\f$ the fraction of the offspring that improved on THEIR OWN PARENT (the textbook
- *   per-offspring success rate, measured before selection reorders the population), and damping
- *   \f$d=0.2\f$,
+ *   \f$p_{\mathrm{succ}}\f$ the fraction of the offspring at least as good as THEIR OWN PARENT (the
+ *   per-offspring success rate, measured before selection reorders the population; an equal child
+ *   counts, as in the (1+1)-ES rule \f$f(x) \le f(m)\f$ of Kern et al. 2004), and damping \f$d=0.2\f$,
  *   \f[ \sigma \leftarrow \sigma\,\exp\!\Bigl(\tfrac{p_{\mathrm{succ}}-1/5}{1+d}\Bigr). \f]
  *   (Rechenberg 1973.) Measuring against each child's own parent — rather than a moving population-best
  *   reference — is what keeps the controller stable under comma selection (where the reference would
@@ -293,6 +293,9 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  *   self-adaptation; the \f$1/\sqrt{2n}\f$ learning rate).
  * - H.-G. Beyer, H.-P. Schwefel, "Evolution Strategies: A Comprehensive Introduction", Natural Computing
  *   1(1):3-52, 2002.
+ * - S. Kern, S. D. Mueller, N. Hansen, D. Buche, J. Ocenasek, P. Koumoutsakos, "Learning probability
+ *   distributions in continuous evolutionary algorithms -- a comparative review", Natural Computing
+ *   3(1):77-112, 2004 (success counted as \f$f(x) \le f(m)\f$).
  * - N. Hansen, A. Ostermeier, "Completely Derandomized Self-Adaptation in Evolution Strategies",
  *   Evolutionary Computation 9(2):159-195, 2001 (cumulative step-size adaptation).
  * - K. Deb, A. Pratap, S. Agarwal, T. Meyarivan, "A Fast and Elitist Multiobjective Genetic Algorithm:
@@ -314,6 +317,9 @@ public:
 private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
+    // The test-access point: the unit tests pin the tie rules of the selection modes on a hand-made
+    // population (GPopulationToolsTests.cpp); no public function runs a selection alone.
+    friend struct GEvolutionaryAlgorithmTestAccess;
 
     /** @brief Single declaration of this class'es local data members */
     // The member list is written ONCE, in the static template helper below; the two localMembers()
@@ -453,7 +459,7 @@ private:
     /** @brief Installs the step-size controller onto the OA-owned adaption config at init() (rescales /
      *  suppresses self-adaption per the chosen mode) and seeds the controller's global-sigma state. */
     void installStepController();
-    /** @brief Measures the offspring success rate (fraction of children whose fitness beats their OWN
+    /** @brief Measures the offspring success rate (fraction of children at least as good as their OWN
      *  parent) BEFORE selection reorders the population, storing it in last_p_success_ for the global
      *  step controller to consume. The Rechenberg success signal; a no-op for the self-adaptive modes
      *  and in the first generation (no meaningful parents yet). Called at the top of selectBest_. */

@@ -40,7 +40,8 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES}
-		# GDelayIndividual is no longer in the geneva library; this benchmark compiles it in via its object library.
+		# GDelayIndividual is not in the geneva library; this benchmark compiles it in via its object
+		# library.
 		GDelayIndividual-obj)
 
 

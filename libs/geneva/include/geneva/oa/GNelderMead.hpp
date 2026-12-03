@@ -36,6 +36,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <tuple>
 #include <vector>
 
@@ -185,6 +186,13 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
  * \f$ \mathbf{x}_i \leftarrow \mathbf{x}_b + \sigma(\mathbf{x}_i-\mathbf{x}_b) \f$ for all \f$ i\neq b \f$,
  * with \f$ \sigma=\tfrac{1}{2} \f$.
  *
+ * @par Ties
+ * Of vertices of equal fitness the one that took its point later ranks worse, so the newest of tied
+ * worst vertices is reflected next, and an old best vertex stays the best when new points tie with it
+ * (the ordering rules of Lagarias, Reeds, Wright and Wright, "Convergence properties of the Nelder-Mead
+ * simplex method in low dimensions", SIAM J. Optim. 9(1), 1998). The algorithm keeps the iteration in
+ * which each vertex took its point; vertices equal in fitness and age rank by their index.
+ *
  * @par Batch mapping (one-iteration lag)
  * Because Geneva evaluates a @e fixed population per iteration through the single process consumer, the
  * classically @e sequential simplex moves are mapped onto a batch scheme. The population layout per
@@ -214,6 +222,8 @@ class GNelderMead // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GNelderMead> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
+    // The test-access point: the unit tests pin the order of tied vertices on a hand-set simplex
+    friend struct GNelderMeadTestAccess;
 
 public:
     // Identifiers consumed by the GOptimizationAlgorithmT scaffold.
@@ -233,7 +243,8 @@ private:
         return std::make_tuple(
             Gem::Common::make_member("settings_", self.settings_),
             Gem::Common::make_member("n_fp_parms_first_", self.n_fp_parms_first_),
-            Gem::Common::make_member("trials_pending_", self.trials_pending_)
+            Gem::Common::make_member("trials_pending_", self.trials_pending_),
+            Gem::Common::make_member("vertex_births_", self.vertex_births_)
         );
     }
 
@@ -353,6 +364,21 @@ private:
      */
     void shrinkTowardsBest(std::size_t s, std::size_t b);
 
+    /** @brief The best, the worst and the second-worst vertex of a simplex (indices within it) */
+    struct VertexRanks {
+        std::size_t best = 0;         ///< The best vertex
+        std::size_t worst = 0;        ///< The worst vertex
+        std::size_t second_worst = 0; ///< The worst vertex but one
+    };
+    /**
+     * @brief Ranks the vertices of simplex s by their min-only fitness vfit (NaN worst); of vertices
+     * of equal fitness the one that took its point later ranks worse (Lagarias et al. 1998), and of
+     * equal fitness and age the one with the lower index ranks better.
+     */
+    [[nodiscard]] VertexRanks rankVertices(std::size_t s, std::span<const double> vfit) const;
+    /** @brief Records that vertex v of simplex s took a new point in the current iteration */
+    void markVertexBorn(std::size_t s, std::size_t v);
+
     /**
      * @brief Convenience: population index of vertex v in simplex s.
      */
@@ -375,6 +401,10 @@ private:
     /// Per simplex: whether its trial slots hold trial points proposed in the previous iteration
     /// from evaluated vertices (gates the decision); empty when no simplex has any
     std::vector<bool> trials_pending_;
+
+    /// Per vertex, simplex by simplex: the iteration in which it took its current point (0 for the
+    /// initial simplex). It decides ties in rankVertices()
+    std::vector<std::uint32_t> vertex_births_;
 
 private:
     /** @brief Checks the settings (settings_type::check()) */

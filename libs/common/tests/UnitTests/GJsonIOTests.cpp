@@ -40,13 +40,14 @@
 
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 namespace json = boost::json;
 
 namespace {
 std::filesystem::path scratch(std::string const &tag) {
-    auto base = std::filesystem::temp_directory_path() / "gem_json_io_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_json_io_tests");
     std::filesystem::create_directories(base);
     return base / tag;
 }
@@ -112,11 +113,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Inv 15 regression guard: the reason we left Boost.PropertyTree. A multi-element
-// array must round-trip as N elements. The old ptree config format serialized
-// vectors as duplicate "item" keys inside an object; a strict JSON parser collapses
-// duplicate object keys to one (silent data loss). Using a JSON array instead, all
-// elements survive.
+// A multi-element array must round-trip as N elements. Stored as duplicate "item" keys inside an
+// object, they would be collapsed to one by a strict JSON parser (silent data loss); a JSON array
+// keeps all elements.
 
 TEST_CASE(
     "multi-element array survives round-trip (no dup-key collapse)",
@@ -176,7 +175,7 @@ TEST_CASE(
     "writeJsonFile: replaces an existing file as a whole and leaves nothing beside it",
     "[common][json-io][file]"
 ) {
-    auto const dir = std::filesystem::temp_directory_path() / "gem_json_io_tests" / "replace";
+    auto const dir = Gem::Common::Testing::processScratchPath("gem_json_io_tests") / "replace";
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     auto const path = dir / "data.json";
@@ -191,8 +190,8 @@ TEST_CASE(
 }
 
 TEST_CASE("writeJsonFile: a failed write is a gem_exception", "[common][json-io][error]") {
-    // Regression: the stream was checked after it was opened, not after it was written, so a
-    // full disk left a cut file and no error. /dev/full reports every write as a full disk.
+    // The stream is checked after it is written, so a full disk is an error, not a cut file.
+    // /dev/full reports every write as a full disk.
     if(not std::filesystem::exists("/dev/full")) {
         SKIP("no /dev/full on this system");
     }

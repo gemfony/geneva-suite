@@ -50,6 +50,7 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GParetoTools.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy) // NOLINT
 
@@ -233,25 +234,13 @@ void GSepCmaEvolutionStrategy::setUpStrategyParameters() {
  * personality.
  */
 void GSepCmaEvolutionStrategy::adjustPopulation_() {
-    if(this->empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "No individuals found in the population. You need to add at least" << '\n'
-            << "one individual before the call to optimize()." << '\n'
-        );
-    }
-
-    // Determine the dimension n, then derive lambda/mu/weights/constants.
+    // Determine the dimension n from the first individual (the base refuses a run without one),
+    // then derive lambda/mu/weights/constants.
     determineDimension();
     setUpStrategyParameters();
 
     // Grow the population to lambda offspring, all clones of the prototype.
-    while(this->size() < lambda_) {
-        this->push_back(this->at(0)->clone());
-    }
-    if(this->size() > lambda_) {
-        this->resize(lambda_);
-    }
+    this->resizePopulation_(lambda_, SlotFill::CLONE);
     this->setDefaultPopulationSize(lambda_);
 }
 
@@ -394,9 +383,8 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
     std::vector<std::size_t> idx(sz);
     std::ranges::iota(idx, 0);
 
-    const maxMode m = this->at(0)->settings().max_mode;
-    std::ranges::stable_sort(idx, [this, m](std::size_t a, std::size_t b) -> bool {
-        return isBetter(this->at(a)->transformed_fitness(), this->at(b)->transformed_fitness(), m);
+    std::ranges::stable_sort(idx, GBestFirst{}, [this](std::size_t i) {
+        return this->at(i).get();
     });
 
     return idx;
@@ -536,24 +524,8 @@ std::tuple<double, double> GSepCmaEvolutionStrategy::cycleLogic_() {
     std::vector<std::size_t> ranked = rankPopulation();
     updateDistribution(ranked);
 
-    // 4) Record the rank in each individual's personality traits (informational), and
-    //    move the best individual by the first criterion to the front so the base class's
-    //    best-extraction (slot 0) picks it up. (In the Pareto mode ranked[0] is either end
-    //    of the first front: both have an infinite crowding distance.)
-    for(std::size_t r = 0; r < ranked.size(); ++r) {
-        this->at(ranked[r])
-            ->getPersonalityTraits<GSepCmaEvolutionStrategy_PersonalityTraits>()
-            ->setRank(r);
-    }
-    std::iter_swap(
-        this->data_cnt_.begin(),
-        std::ranges::min_element(this->data_cnt_, Gem::Common::ascendingNaNLast, [](const auto &p) {
-            return minOnly_transformed_fitness(*p);
-        })
-    );
-
-    // 5) Report the best fitness of this iteration.
-    return this->at(0)->getFitnessTuple();
+    // 4) Report the best fitness of this iteration by the first criterion.
+    return bestFitness(*this);
 }
 //! [algo-ea:sepcma-cycle]
 

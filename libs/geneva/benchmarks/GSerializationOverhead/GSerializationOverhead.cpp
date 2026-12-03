@@ -60,7 +60,7 @@ const Gem::Common::serializationMode DEFAULTSERMODE = Gem::Common::serialization
 // const Gem::Common::serializationMode DEFAULTSERMODE = Gem::Common::serializationMode::GEM_JSON;
 
 using namespace Gem::Common;
-using namespace Gem::Dietrich; // plotting types live here now
+using namespace Gem::Dietrich;
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Individuals;
 

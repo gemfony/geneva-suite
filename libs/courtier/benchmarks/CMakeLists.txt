@@ -27,7 +27,4 @@
 #
 ################################################################################
 
-# GBufferPortTTest and GConsumerPerformance benchmarked the legacy buffer-port / consumers and were
-# removed with the legacy stack.
-
 GEM_AGGREGATE_TARGET( "benchmarks-courtier" )

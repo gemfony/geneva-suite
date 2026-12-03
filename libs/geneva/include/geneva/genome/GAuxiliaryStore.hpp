@@ -322,6 +322,16 @@ public:
         pods_.clear();
     }
 
+    /**
+     * @brief Whether the store holds no algorithm-scoped scratch: neither personality traits nor POD
+     * blocks (the state clearScratch() leaves)
+     *
+     * @return true if no personality and no POD block is installed
+     */
+    [[nodiscard]] bool empty() const noexcept {
+        return not personality_ && pods_.empty();
+    }
+
     /***************************************************************************/
     // Diagnostic adaption counter (OA-side scratch; a transient per-individual count of how many values
     // the last adaption changed -- read by the adaption monitor). Lives here rather than on the genome so

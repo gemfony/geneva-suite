@@ -284,30 +284,9 @@ TEST_CASE("getWorstCase/getBestCase sortOrder overloads", "[common][math][worstB
 }
 
 TEST_CASE(
-    "isBetter: strict under both sort orders and NaN worse than every number",
-    "[common][math][isBetter]"
+    "ascendingNaNLast sorts in ascending order with NaN last",
+    "[common][math][comparisons]"
 ) {
-    using so = Gem::Common::sortOrder;
-    double const nan = std::numeric_limits<double>::quiet_NaN();
-    double const inf = std::numeric_limits<double>::infinity();
-
-    CHECK(Gem::Common::isBetter(1., 2., so::LOWERISBETTER));
-    CHECK_FALSE(Gem::Common::isBetter(2., 1., so::LOWERISBETTER));
-    CHECK(Gem::Common::isBetter(2., 1., so::HIGHERISBETTER));
-    CHECK_FALSE(Gem::Common::isBetter(1., 2., so::HIGHERISBETTER));
-
-    for(auto const order : {so::LOWERISBETTER, so::HIGHERISBETTER}) {
-        CHECK_FALSE(Gem::Common::isBetter(3., 3., order)); // equal is not better
-        CHECK(Gem::Common::isBetter(inf, nan, order));
-        CHECK(Gem::Common::isBetter(-inf, nan, order));
-        CHECK(Gem::Common::isBetter(0., nan, order));
-        CHECK_FALSE(Gem::Common::isBetter(nan, 0., order));
-        CHECK_FALSE(Gem::Common::isBetter(nan, inf, order));
-        CHECK_FALSE(Gem::Common::isBetter(nan, nan, order)); // two NaN are equal
-    }
-}
-
-TEST_CASE("ascendingNaNLast sorts in ascending order with NaN last", "[common][math][isBetter]") {
     double const nan = std::numeric_limits<double>::quiet_NaN();
     double const inf = std::numeric_limits<double>::infinity();
     std::vector<double> values{3., nan, -inf, 1., nan, inf, 2.};
@@ -322,7 +301,7 @@ TEST_CASE("ascendingNaNLast sorts in ascending order with NaN last", "[common][m
 
 TEST_CASE(
     "The four comparisons of two values: strict and equal and NaN under both sort orders",
-    "[common][math][isBetter]"
+    "[common][math][comparisons]"
 ) {
     using so = Gem::Common::sortOrder;
     using Gem::Common::isBetterOrEqual;
@@ -374,7 +353,7 @@ TEST_CASE(
 
 TEST_CASE(
     "isBetterOrEqual is the negation of isStrictlyBetter with swapped arguments also for NaN",
-    "[common][math][isBetter]"
+    "[common][math][comparisons]"
 ) {
     // A partition by "better or equal" splits a range exactly where a sort by "strictly better" puts
     // the boundary only if the two relations are each other's negation for every pair of values.

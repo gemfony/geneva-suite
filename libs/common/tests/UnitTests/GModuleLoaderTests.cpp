@@ -486,9 +486,8 @@ TEST_CASE("The handler of a store kind makes both checks", "[common][moduleloade
 /******************************************************************************/
 // Toolchain-compatibility gate (GemCompat). The loader validates a module's fingerprint before
 // touching any of its C++ contributions; here we exercise that gate directly (a .so is not needed)
-// via the exposed comparator. Regression guard for the silent-crash hole where a
-// same-GEM_VERSION module built with an incompatible compiler/stdlib/Boost/build-mode used to
-// pass and then corrupt the process.
+// via the exposed comparator. It guards against a same-GEM_VERSION module built with an
+// incompatible compiler/stdlib/Boost/build-mode passing and then corrupting the process.
 TEST_CASE(
     "Module compat gate accepts this host's own fingerprint",
     "[common][moduleloader][compat]"

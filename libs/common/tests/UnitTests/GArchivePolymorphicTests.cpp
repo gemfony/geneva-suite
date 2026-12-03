@@ -359,9 +359,9 @@ TEST_CASE(
     "GArchive polymorphic: a tag of another type than the pointer holds is refused",
     "[common][archive][poly]"
 ) {
-    // Regression: the object built from the archive's tag was cast to the pointer's type without a
-    // check. An archive that names a sibling type (a checkpoint of another program, a damaged file)
-    // gave undefined behaviour where an error is due.
+    // The object built from the archive's tag is checked against the pointer's type. Guards against
+    // undefined behaviour from an archive that names a sibling type (a checkpoint of another
+    // program, a damaged file), where an error is due.
     auto b = std::make_shared<PolyB>();
     b->b_str_ = "not a PolyA";
     const std::shared_ptr<PolyBase> p = b;

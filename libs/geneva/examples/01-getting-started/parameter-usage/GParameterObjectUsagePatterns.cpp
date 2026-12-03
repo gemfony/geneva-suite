@@ -137,9 +137,8 @@ void printGenome(const std::string &title, const Genome::GenomeData &g) {
 /******************************************************************************/
 /**
  * This example demonstrates how a flat genome is authored with the GGenomeBuilder
- * and how it is inspected. With the object-tree parameter hierarchy removed, all
- * parameters of an individual are declared once via the builder rather than by
- * pushing back individual parameter objects.
+ * and how it is inspected. All parameters of an individual are declared once via
+ * the builder.
  */
 // NOLINTNEXTLINE(readability-function-size) -- single demo main walking through the flat-genome usage patterns end to end (config emission, builder use, inspection)
 int main(int argc, char **argv) {
@@ -180,7 +179,7 @@ int main(int argc, char **argv) {
     //===========================================================================
     // 2) Authoring patterns: STRUCTURE with the GGenomeBuilder, ADAPTORS on the config.
     //
-    // The genome carries only structure now. The GGenomeBuilder declares the parameter groups and tunes
+    // The genome carries only structure. The GGenomeBuilder declares the parameter groups and tunes
     // the init policy (.init / .perimeter / .adaptionMode); the *adaptors* live on an OA-owned
     // GAdaptionConfig built from the finished genome and authored through a fluent API that mirrors the
     // builder one-to-one (groupDouble(i).gauss(...) / groupInt32(i).flip(...) / forLabel(...)). The

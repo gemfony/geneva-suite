@@ -40,7 +40,8 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES}
-		# GDelayIndividual is no longer in the geneva library; this benchmark compiles it in via its object library.
+		# GDelayIndividual is not in the geneva library; this benchmark compiles it in via its object
+		# library.
 		GDelayIndividual-obj)
 
 
@@ -54,9 +55,8 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/tests/geneva/
 # like every other test; what keeps it out of the development loop is its measured size (XL), not a
 # flag.
 #
-# The TIMEOUT is ~3x that measurement. The former 2500 s was only 2.2x, which is not enough margin for
-# a wall-clock measurement of PARALLEL throughput: a slower or busier machine would have tripped the
-# clock and reported a defect that is not there.
+# The TIMEOUT is ~3x that measurement: a wall-clock measurement of PARALLEL throughput needs that
+# margin, or a slower or busier machine trips the clock and reports a defect that is not there.
 # Two runs: the serial reference first (it stores its line in the working directory), then the
 # measurement, which reads it.
 ADD_TEST(NAME ${EXECUTABLENAME}Reference COMMAND ${EXECUTABLENAME} --reference)

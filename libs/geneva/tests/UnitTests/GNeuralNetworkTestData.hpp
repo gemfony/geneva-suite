@@ -42,8 +42,7 @@
 #include <string>
 #include <vector>
 
-#include <unistd.h> // getpid()
-
+#include "common/testing/GStandardTests.hpp"
 #include "dietrich/plotting/GPlotDesigner.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 
@@ -61,8 +60,7 @@ namespace Gem::Geneva::Individuals::Testing {
 inline void provideNeuralNetworkTrainingData() {
     static std::once_flag once;
     std::call_once(once, [] {
-        auto const file = std::filesystem::temp_directory_path() /
-                          ("geneva_unit_tests_nn_" + std::to_string(::getpid()) + ".dat");
+        auto const file = Gem::Common::Testing::processScratchPath("geneva_unit_tests_nn.dat");
         GNeuralNetworkIndividual::createHyperCubeNetworkData({2, 3, 1}, 20, 0.5)
             ->saveToDisk(file.string());
         Gem::Common::neuralNetworkOptions()->set("training_data_file", file.string());

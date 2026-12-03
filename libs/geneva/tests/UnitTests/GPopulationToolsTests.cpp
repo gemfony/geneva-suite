@@ -1,0 +1,1270 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+/**
+ * The operations on a population that the optimization algorithms share (GPopulationTools.hpp and
+ * the members of the base class), and the hand-over of a population from one run to the next.
+ */
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <random>
+#include <ranges>
+#include <set>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "common/GReflectiveInterfaceT.hpp"
+#include "geneva/GOptimizationEnums.hpp"
+#include "geneva/GOptimizer.hpp"
+#include "geneva/GenevaHelperFunctions.hpp"
+#include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
+#include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp" // stepControl
+#include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
+#include "geneva/oa/GBasePluggableOM.hpp"
+#include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
+#include "geneva/oa/GNelderMead.hpp"
+#include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GParetoTools.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
+#include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
+#include "geneva/oa/GSimulatedAnnealing.hpp"
+#include "geneva/oa/GStandardPSO2011.hpp"
+#include "geneva/oa/GSwarmAlgorithm.hpp"
+#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
+
+namespace Genome = Gem::Geneva::Genome;
+namespace OA = Gem::Geneva::OptimizationAlgorithms;
+using Catch::Matchers::ContainsSubstring;
+using Gem::Geneva::maxMode;
+
+namespace {
+/** A criterion value that stands for a NaN result */
+constexpr double NAN_MARK = 99.;
+
+/**
+ * A genome whose criteria are its first parameters and whose last parameter is a tag that tells
+ * individuals of equal fitness apart. A criterion of NAN_MARK evaluates to NaN.
+ */
+class FitnessPoint : public Genome::GGenomeT<FitnessPoint> {
+public:
+    using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "PopulationToolsFitnessPoint";
+
+    explicit FitnessPoint(
+        std::vector<double> const &criteria = {0.},
+        double tag = 0.,
+        maxMode mode = maxMode::MINIMIZE
+    ) {
+        Genome::GGenomeBuilder b;
+        for(double const f : criteria) {
+            b.addDoubles(1, Genome::Bounds{-100., 100.}).init(f);
+        }
+        b.addDoubles(1, Genome::Bounds{-1000., 1000.}).init(tag);
+        this->setGenome(b.build());
+        this->setNumberOfResults(criteria.size());
+        this->settings().max_mode = mode;
+        this->process();
+        // An evaluation may not return NaN, so the result is set afterwards
+        for(std::size_t c = 0; c < criteria.size(); ++c) {
+            if(criteria[c] == NAN_MARK) {
+                this->setResult(c, std::numeric_limits<double>::quiet_NaN());
+            }
+        }
+    }
+    FitnessPoint(const FitnessPoint &) = default;
+
+    /** @return The tag */
+    [[nodiscard]] double tag() const {
+        return this->parameterValues<double>().back();
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        std::vector<double> f = this->parameterValues<double>();
+        f.pop_back(); // the tag
+        return f;
+    }
+};
+
+using Population = std::vector<std::unique_ptr<Genome::GGenome>>;
+
+/** Evaluated individuals with one criterion each, tagged by their position */
+Population population(std::vector<double> const &fitness, maxMode mode = maxMode::MINIMIZE) {
+    Population pop;
+    for(std::size_t i = 0; i < fitness.size(); ++i) {
+        pop.push_back(
+            std::make_unique<FitnessPoint>(
+                std::vector<double>{fitness[i]},
+                static_cast<double>(i),
+                mode
+            )
+        );
+    }
+    return pop;
+}
+
+/** The tags of a population, in its order */
+std::vector<double> tagsOf(Population const &pop) {
+    std::vector<double> tags;
+    for(auto const &p : pop) {
+        tags.push_back(dynamic_cast<FitnessPoint const &>(*p).tag());
+    }
+    return tags;
+}
+
+/** The criteria of each individual of a population, in its order */
+std::vector<std::vector<double>> criteriaOf(Population const &pop) {
+    std::vector<std::vector<double>> points;
+    for(auto const &p : pop) {
+        std::vector<double> v = p->parameterValues<double>();
+        v.pop_back();
+        points.push_back(v);
+    }
+    return points;
+}
+
+/** An evolutionary algorithm that lets a test bring its population to a size */
+class ResizeProbe : public OA::GEvolutionaryAlgorithm {
+public:
+    using OA::GOptimizationAlgorithmBase::resizePopulation_;
+};
+} // namespace
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+/** Runs a selection mode of an evolutionary algorithm on the population it holds */
+struct GEvolutionaryAlgorithmTestAccess {
+    static void sortMuPlusNu(GEvolutionaryAlgorithm &ea) {
+        ea.sortMuPlusNuMode();
+    }
+    static void sortMuCommaNu(GEvolutionaryAlgorithm &ea) {
+        ea.sortMuCommaNuMode();
+    }
+    static void sortMuNu1Retain(GEvolutionaryAlgorithm &ea) {
+        ea.sortMunu1pretainMode();
+    }
+    /** Measures the success rate of the children against their own parents and returns it */
+    static double offspringSuccess(GEvolutionaryAlgorithm &ea) {
+        ea.measureOffspringSuccess_();
+        return ea.last_p_success_;
+    }
+};
+
+/** Ranks the vertices of one simplex of Nelder-Mead with the given fitness and ages */
+struct GNelderMeadTestAccess {
+    /** @return The best, the worst and the second-worst vertex */
+    static std::array<std::size_t, 3>
+    rank(std::vector<double> const &vfit, std::vector<std::uint32_t> const &births) {
+        GNelderMead nm;
+        nm.n_fp_parms_first_ = vfit.size() - 1;
+        nm.vertex_births_ = births;
+        auto const r = nm.rankVertices(0, vfit);
+        return {r.best, r.worst, r.second_worst};
+    }
+};
+
+/** Lets the parent choice of an algorithm with parents fill its children */
+struct GParChildTestAccess {
+    /** @return How often each parent was chosen when every child is filled by duplication, once by
+     *  the serial path (one child at a time) and once by the draws of the parallel path */
+    static std::array<std::vector<std::size_t>, 2> parentCounts(GParChild &alg) {
+        std::vector<double> const threshold = alg.buildRecombinationThresholds();
+        std::array<std::vector<std::size_t>, 2> counts;
+        counts.fill(std::vector<std::size_t>(alg.settings().n_parents, 0));
+        for(auto it = alg.begin() + alg.settings().n_parents; it != alg.end(); ++it) {
+            alg.duplicateForChild(*it, threshold);
+            ++counts[0].at(
+                (*it)->getPersonalityTraits<GBaseParChildPersonalityTraits>()->getParentId()
+            );
+        }
+        for(std::size_t const p :
+            alg.selectParentsForChildren(alg.size() - alg.settings().n_parents, threshold)) {
+            ++counts[1].at(p);
+        }
+        return counts;
+    }
+};
+
+/** Sets the run state that the halt criteria and the stall action read, and asks them */
+struct GOptimizationAlgorithmBaseTestAccess {
+    static void setIteration(GOptimizationAlgorithmBase &alg, std::uint32_t iteration) {
+        alg.iteration_ = iteration;
+    }
+    static void setStallCounter(GOptimizationAlgorithmBase &alg, std::uint32_t stalls) {
+        alg.stall_counter_ = stalls;
+    }
+    static void setBestKnown(GOptimizationAlgorithmBase &alg, double fitness) {
+        alg.best_known_primary_fitness_ = {fitness, fitness};
+    }
+    static bool qualityHalt(GOptimizationAlgorithmBase const &alg) {
+        return alg.qualityHalt();
+    }
+    static bool stallHalt(GOptimizationAlgorithmBase const &alg) {
+        return alg.stallHalt();
+    }
+    static bool stallActionDue(GOptimizationAlgorithmBase const &alg) {
+        return alg.stallCounterThresholdReached();
+    }
+};
+
+/** Runs the selection of a simulated annealing on the population it holds */
+struct GSimulatedAnnealingTestAccess {
+    static void sortSA(GSimulatedAnnealing &sa) {
+        sa.sortSAMode();
+    }
+};
+
+/** Ranks the population a sep-CMA-ES holds, best first */
+struct GSepCmaEvolutionStrategyTestAccess {
+    static std::vector<std::size_t> rank(GSepCmaEvolutionStrategy const &cma) {
+        return cma.rankPopulation();
+    }
+};
+
+/** Runs the sort of the neighborhoods of a swarm with one neighborhood that holds its population */
+struct GSwarmAlgorithmTestAccess {
+    static void sortOneNeighborhood(GSwarmAlgorithm &swarm) {
+        swarm.settings_.n_neighborhoods = 1;
+        swarm.n_neighborhood_members_cnt_ = {swarm.size()};
+        swarm.neighborhood_bests_cnt_.resize(1);
+        swarm.sortNeighborhoodsAndUpdateBests(maxMode::MINIMIZE);
+    }
+};
+} // namespace Gem::Geneva::OptimizationAlgorithms
+
+/******************************************************************************/
+
+TEST_CASE("bestFitness returns the fitness of the best individual of a range", "[oa][population]") {
+    SECTION("minimization, with handles, raw pointers and the individuals themselves") {
+        auto const pop = population({3., 1., 2.});
+        CHECK(OA::bestFitness(pop) == std::tuple<double, double>{1., 1.});
+        std::vector<Genome::GGenome const *> pointers;
+        for(auto const &p : pop) {
+            pointers.push_back(p.get());
+        }
+        CHECK(std::get<0>(OA::bestFitness(pointers)) == 1.);
+        std::vector<FitnessPoint> const values{FitnessPoint({5.}), FitnessPoint({4.})};
+        CHECK(std::get<0>(OA::bestFitness(values)) == 4.);
+    }
+
+    SECTION("maximization") {
+        CHECK(std::get<0>(OA::bestFitness(population({1., 3., 2.}, maxMode::MAXIMIZE))) == 3.);
+    }
+
+    SECTION("a NaN fitness is worse than every number; it is the best only when all have one") {
+        CHECK(std::get<0>(OA::bestFitness(population({NAN_MARK, 2., 1.}))) == 1.);
+        CHECK(std::get<0>(OA::bestFitness(population({NAN_MARK, 2.}, maxMode::MAXIMIZE))) == 2.);
+        CHECK(std::isnan(std::get<0>(OA::bestFitness(population({NAN_MARK, NAN_MARK})))));
+    }
+
+    SECTION("an empty range is refused") {
+        CHECK_THROWS_WITH(OA::bestFitness(Population{}), ContainsSubstring("empty"));
+    }
+
+    SECTION("an individual that is not evaluated is refused") {
+        auto pop = population({1., 2.});
+        pop[1]->mark_as_due_for_processing();
+        CHECK_THROWS_WITH(OA::bestFitness(pop), ContainsSubstring("not evaluated"));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "resizePopulation_ cuts from the end or appends clones of the first individual",
+    "[oa][population]"
+) {
+    ResizeProbe probe;
+    for(auto &p : population({2., 1., 3.})) {
+        probe.push_back(std::move(p));
+    }
+    auto const *first = probe.front().get();
+
+    SECTION("grow with clones") {
+        probe.resizePopulation_(5, OA::SlotFill::CLONE);
+        REQUIRE(probe.size() == 5);
+        CHECK(probe.front().get() == first); // slot 0 untouched
+        CHECK(probe.at(0)->is_processed());
+        CHECK(probe.at(1)->is_processed()); // the slots that were there keep their results
+        for(std::size_t i = 3; i < 5; ++i) {
+            CHECK(probe.at(i)->is_due_for_processing()); // new slots are due
+            CHECK(probe.at(i)->parameterValues<double>() == first->parameterValues<double>());
+        }
+    }
+
+    SECTION("grow with random individuals") {
+        probe.resizePopulation_(6, OA::SlotFill::RANDOM);
+        REQUIRE(probe.size() == 6);
+        CHECK(probe.front().get() == first);
+        std::size_t n_differ = 0;
+        for(std::size_t i = 3; i < 6; ++i) {
+            CHECK(probe.at(i)->is_due_for_processing());
+            if(probe.at(i)->parameterValues<double>() != first->parameterValues<double>()) {
+                ++n_differ;
+            }
+        }
+        CHECK(n_differ > 0); // a random draw equal to the first in every value is not expected
+    }
+
+    SECTION("cut") {
+        probe.resizePopulation_(2, OA::SlotFill::CLONE);
+        REQUIRE(probe.size() == 2);
+        CHECK(probe.front().get() == first);
+        CHECK(probe.at(1)->is_processed());
+    }
+
+    SECTION("a population of size 0 and an empty population are refused") {
+        CHECK_THROWS_WITH(
+            probe.resizePopulation_(0, OA::SlotFill::CLONE),
+            ContainsSubstring("size 0")
+        );
+        probe.clear();
+        CHECK_THROWS_WITH(
+            probe.resizePopulation_(3, OA::SlotFill::CLONE),
+            ContainsSubstring("no individual to start from")
+        );
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("the (mu+nu) selection keeps a child that ties with a parent", "[oa][population]") {
+    // Guards against a parent surviving in place of an equally good child
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().n_parents = 2;
+    for(auto &p : population({1., 4., 1., 5., 4.})) { // parents: tags 0, 1; children: tags 2, 3, 4
+        ea.push_back(std::move(p));
+    }
+    OA::GEvolutionaryAlgorithmTestAccess::sortMuPlusNu(ea);
+    std::vector<double> tags;
+    for(auto const &p : ea) {
+        tags.push_back(dynamic_cast<FitnessPoint const &>(*p).tag());
+    }
+    // Best first; of equal ones the children first, then the parents
+    CHECK(tags == std::vector<double>{2., 0., 4., 1., 3.});
+}
+
+/******************************************************************************/
+
+namespace {
+/** Fitness values with many ties (0 to 3), so that an unstable sort would reorder tied ones */
+std::vector<double> manyTies(std::size_t n) {
+    std::vector<double> fitness;
+    for(std::size_t i = 0; i < n; ++i) {
+        fitness.push_back(static_cast<double>((i * 7) % 4));
+    }
+    return fitness;
+}
+
+/** The tags of a population sorted best first, tied ones in the order of their tags */
+std::vector<double> stableOrder(std::vector<double> const &fitness) {
+    std::vector<std::pair<double, double>> sorted; // (fitness, tag)
+    for(std::size_t i = 0; i < fitness.size(); ++i) {
+        sorted.emplace_back(fitness[i], static_cast<double>(i));
+    }
+    std::ranges::sort(sorted);
+    std::vector<double> tags;
+    for(auto const &p : sorted) {
+        tags.push_back(p.second);
+    }
+    return tags;
+}
+
+/** An algorithm holding parents of the given fitness, followed by children of the given fitness;
+ *  the children's tags count on from the parents' */
+template <typename algorithm_type>
+void fill(
+    algorithm_type &alg,
+    std::vector<double> const &parents,
+    std::vector<double> const &children
+) {
+    alg.settings().n_parents = parents.size();
+    std::vector<double> all = parents;
+    all.insert(all.end(), children.begin(), children.end());
+    for(auto &p : population(all)) {
+        alg.push_back(std::move(p));
+    }
+}
+
+/** The tags of a part of an algorithm's population */
+template <typename algorithm_type>
+std::vector<double> tagsOf(algorithm_type const &alg, std::size_t first, std::size_t last) {
+    std::vector<double> tags;
+    for(std::size_t i = first; i < last; ++i) {
+        tags.push_back(dynamic_cast<FitnessPoint const &>(*alg.at(i)).tag());
+    }
+    return tags;
+}
+} // namespace
+
+TEST_CASE("the comma selection keeps tied children in their order", "[oa][population]") {
+    // Guards against tied children exchanging places, which decides which of them become parents
+    OA::GEvolutionaryAlgorithm ea;
+    auto const children = manyTies(64);
+    fill(ea, {9., 9., 9.}, children);
+    OA::GEvolutionaryAlgorithmTestAccess::sortMuCommaNu(ea);
+
+    auto expected = stableOrder(children);
+    for(auto &tag : expected) {
+        tag += 3.; // the children's tags follow the three parents'
+    }
+    // The three best children are the parents, the parents went behind them
+    CHECK(tagsOf(ea, 0, 3) == std::vector<double>(expected.begin(), expected.begin() + 3));
+    CHECK(tagsOf(ea, 3, 6) == std::vector<double>{0., 1., 2.});
+    CHECK(tagsOf(ea, 6, ea.size()) == std::vector<double>(expected.begin() + 3, expected.end()));
+}
+
+TEST_CASE(
+    "the comma selection that retains the best parent keeps tied children in their order and "
+    "lets a tied child replace the best parent",
+    "[oa][population]"
+) {
+    // Guards against tied children exchanging places, and against the best parent surviving in place
+    // of a child that is as good
+    OA::GEvolutionaryAlgorithm ea;
+    auto const children = manyTies(64);
+    fill(ea, {0., 9., 9.}, children);
+    OA::GEvolutionaryAlgorithmTestAccess::sortMuNu1Retain(ea);
+
+    auto expected = stableOrder(children);
+    for(auto &tag : expected) {
+        tag += 3.;
+    }
+    CHECK(tagsOf(ea, 0, 3) == std::vector<double>(expected.begin(), expected.begin() + 3));
+
+    // A strictly better best parent is retained
+    OA::GEvolutionaryAlgorithm retaining;
+    fill(retaining, {-1., 9., 9.}, children);
+    OA::GEvolutionaryAlgorithmTestAccess::sortMuNu1Retain(retaining);
+    CHECK(tagsOf(retaining, 0, 1) == std::vector<double>{0.});
+    CHECK(tagsOf(retaining, 1, 3) == std::vector<double>(expected.begin(), expected.begin() + 2));
+}
+
+TEST_CASE(
+    "both paths of an algorithm with parents choose a parent by the recombination scheme",
+    "[oa][population]"
+) {
+    // Guards against the serial and the parallel path choosing parents by different rules. The
+    // shares are checked within a band (about four standard deviations), as every draw is random.
+    using Gem::Geneva::duplicationScheme;
+    std::size_t const n_children = 900;
+    std::size_t const n_rounds = 8;
+    double const w = 1. / 2. + 1. / 3. + 1. / 4.;
+    std::vector<double> const by_value{(1. / 2.) / w, (1. / 3.) / w, (1. / 4.) / w};
+    std::vector<double> const uniform(3, 1. / 3.);
+
+    for(auto const scheme :
+        {duplicationScheme::VALUEDUPLICATIONSCHEME, duplicationScheme::RANDOMDUPLICATIONSCHEME}) {
+        for(std::uint32_t const iteration : {0U, 1U}) {
+            OA::GEvolutionaryAlgorithm ea;
+            ea.settings().recombination_method = scheme;
+            fill(ea, {1., 2., 3.}, std::vector<double>(n_children, 9.));
+            for(auto const &ind : ea) {
+                ind->setPersonality(
+                    std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>()
+                );
+            }
+            OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, iteration);
+
+            std::array<std::vector<std::size_t>, 2> counts;
+            counts.fill(std::vector<std::size_t>(3, 0));
+            for(std::size_t round = 0; round < n_rounds; ++round) {
+                auto const add = OA::GParChildTestAccess::parentCounts(ea);
+                for(std::size_t path = 0; path < 2; ++path) {
+                    for(std::size_t p = 0; p < 3; ++p) {
+                        counts[path][p] += add[path][p];
+                    }
+                }
+            }
+
+            // The value scheme favours the best parents, except in the first iteration
+            auto const &want = scheme == duplicationScheme::VALUEDUPLICATIONSCHEME && iteration > 0
+                                 ? by_value
+                                 : uniform;
+            for(std::size_t path = 0; path < 2; ++path) {
+                for(std::size_t p = 0; p < 3; ++p) {
+                    double const share = static_cast<double>(counts[path][p]) /
+                                         static_cast<double>(n_children * n_rounds);
+                    INFO("path " << path << ", parent " << p << ": " << share);
+                    CHECK(std::abs(share - want[p]) < 0.025);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("Nelder-Mead ranks the newest of tied vertices worse", "[oa][population]") {
+    // Guards against the index deciding a tie: of tied worst vertices the newest is reflected next,
+    // and an old best stays the best when new points tie with it (Lagarias et al. 1998)
+    using NM = OA::GNelderMeadTestAccess;
+    using Ranks = std::array<std::size_t, 3>; // best, worst, second worst
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+
+    CHECK(NM::rank({1., 1., 1.}, {0, 2, 1}) == Ranks{0, 1, 2});  // all tied: by age
+    CHECK(NM::rank({2., 1., 2.}, {3, 0, 1}) == Ranks{1, 0, 2});  // tied worst: the newer
+    CHECK(NM::rank({1., 1., 3.}, {5, 0, 0}) == Ranks{1, 2, 0});  // tied best: the older
+    CHECK(NM::rank({1., 1., 1.}, {0, 0, 0}) == Ranks{0, 2, 1});  // equal age: by index
+    CHECK(NM::rank({nan, 1., 1.}, {0, 0, 0}) == Ranks{1, 0, 2}); // NaN is the worst
+}
+
+TEST_CASE(
+    "the NSGA-II ranking keeps members of equal crowding distance in their order",
+    "[oa][population]"
+) {
+    // Guards against the order within a front depending on the library's sort: of 36 copies of one
+    // point between two others, all but the outer two copies have a crowding distance of 0
+    Population pop;
+    auto const add = [&pop](double x) {
+        pop.push_back(
+            std::make_unique<FitnessPoint>(
+                std::vector<double>{x, 2. - x},
+                static_cast<double>(pop.size())
+            )
+        );
+    };
+    add(0.);
+    for(std::size_t copy = 0; copy < 36; ++copy) {
+        add(1.);
+    }
+    add(2.);
+    std::vector<Genome::GGenome const *> members;
+    for(auto const &p : pop) {
+        members.push_back(p.get());
+    }
+
+    auto const crowd = OA::crowdingDistances(members);
+    for(std::size_t i = 2; i < 36; ++i) {
+        CHECK(crowd[i] == 0.);
+    }
+
+    // The two ends first, then the outer copies, then the inner copies in their order
+    auto const ranked = OA::nonDominatedRank(members);
+    REQUIRE(ranked.size() == 38);
+    CHECK(std::set<std::size_t>{ranked[0], ranked[1]} == std::set<std::size_t>{0, 37});
+    CHECK(std::set<std::size_t>{ranked[2], ranked[3]} == std::set<std::size_t>{1, 36});
+    std::vector<std::size_t> inner(ranked.begin() + 4, ranked.end());
+    std::vector<std::size_t> expected;
+    for(std::size_t i = 2; i < 36; ++i) {
+        expected.push_back(i);
+    }
+    CHECK(inner == expected);
+}
+
+TEST_CASE(
+    "the one-fifth rule counts a child as good as its parent as a success",
+    "[oa][population]"
+) {
+    // Guards against a plateau counting as failure, which shrinks the step width to its lower clamp
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().step_control = OA::stepControl::ONE_FIFTH;
+    // Parents of fitness 1 and 2; children (fitness, parent): (1, 0) equal, (3, 1) worse, (2, 1) equal,
+    // (0, 0) better
+    fill(ea, {1., 2.}, {1., 3., 2., 0.});
+    std::vector<std::size_t> const parent_of{0, 1, 1, 0};
+    for(std::size_t c = 0; c < parent_of.size(); ++c) {
+        auto traits = std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>();
+        traits->setParentId(parent_of[c]);
+        ea.at(2 + c)->setPersonality(traits);
+    }
+    OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
+    CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.75);
+}
+
+TEST_CASE("the quality threshold ends a run when the best fitness reaches it", "[oa][population]") {
+    // Guards against a threshold set to a known optimum that a run finds exactly but never ends on
+    for(auto const mode : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        OA::GEvolutionaryAlgorithm ea;
+        ea.push_back(std::make_unique<FitnessPoint>(std::vector<double>{0.}, 0., mode));
+        ea.settings().emit_termination_reason = false;
+        ea.settings().quality_threshold = 2.;
+        double const worse = mode == maxMode::MINIMIZE ? 3. : 1.;
+        double const better = mode == maxMode::MINIMIZE ? 1. : 3.;
+
+        OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, worse);
+        CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
+        OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, 2.);
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
+        OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, better);
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
+    }
+}
+
+TEST_CASE(
+    "the stall halt and the stall action both fire when the stall counter reaches their setting",
+    "[oa][population]"
+) {
+    // Guards against the two stall settings meaning different counts: the action came one iteration
+    // after the halt would have come for the same number
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().emit_termination_reason = false;
+    ea.settings().max_stall_iterations = 3;
+    ea.settings().stall_counter_threshold = 3;
+
+    OA::GOptimizationAlgorithmBaseTestAccess::setStallCounter(ea, 2);
+    CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::stallHalt(ea));
+    CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::stallActionDue(ea));
+    OA::GOptimizationAlgorithmBaseTestAccess::setStallCounter(ea, 3);
+    CHECK(OA::GOptimizationAlgorithmBaseTestAccess::stallHalt(ea));
+    CHECK(OA::GOptimizationAlgorithmBaseTestAccess::stallActionDue(ea));
+}
+
+TEST_CASE(
+    "the selection of simulated annealing orders the new parents with ties in their order",
+    "[oa][population]"
+) {
+    // Every child is better than every parent, so each parent slot takes the child behind it: the
+    // new parents are the best children, best first, tied ones in their order
+    OA::GSimulatedAnnealing sa;
+    auto const children = manyTies(64);
+    fill(sa, std::vector<double>(32, 9.), children);
+    OA::GSimulatedAnnealingTestAccess::sortSA(sa);
+
+    auto expected = stableOrder(children);
+    for(auto &tag : expected) {
+        tag += 32.;
+    }
+    CHECK(tagsOf(sa, 0, 32) == std::vector<double>(expected.begin(), expected.begin() + 32));
+}
+
+TEST_CASE(
+    "the ranking of sep-CMA-ES is best first with ties by position in both directions",
+    "[oa][population]"
+) {
+    for(auto const mode : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        OA::GSepCmaEvolutionStrategy cma;
+        for(auto &p : population({2., 1., 3., 1., 2.}, mode)) {
+            cma.push_back(std::move(p));
+        }
+        auto const ranked = OA::GSepCmaEvolutionStrategyTestAccess::rank(cma);
+        if(mode == maxMode::MINIMIZE) {
+            CHECK(ranked == std::vector<std::size_t>{1, 3, 0, 4, 2});
+        }
+        else {
+            CHECK(ranked == std::vector<std::size_t>{2, 0, 4, 1, 3});
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the sort of a swarm's neighborhood keeps tied particles in their order",
+    "[oa][population]"
+) {
+    // Guards against tied particles exchanging places, which decides which one is the neighborhood's
+    // best and which one is cut first. Many ties, so that an unstable sort would reorder them.
+    OA::GSwarmAlgorithm swarm;
+    std::vector<double> fitness;
+    for(std::size_t i = 0; i < 64; ++i) {
+        fitness.push_back(static_cast<double>((i * 7) % 4));
+    }
+    for(auto &p : population(fitness)) {
+        swarm.push_back(std::move(p));
+    }
+    OA::GSwarmAlgorithmTestAccess::sortOneNeighborhood(swarm);
+
+    std::vector<std::pair<double, double>> sorted; // (fitness, tag)
+    for(auto const &p : swarm) {
+        sorted.emplace_back(p->raw_fitness(0), dynamic_cast<FitnessPoint const &>(*p).tag());
+    }
+    CHECK(std::ranges::is_sorted(sorted)); // by fitness, and the tags of equal ones ascending
+}
+
+/******************************************************************************/
+
+TEST_CASE("orderForHandOver orders a population with one criterion", "[oa][population][handover]") {
+    SECTION("best first, ties in their order, NaN and then the unevaluated last") {
+        auto pop = population({3., 1., NAN_MARK, 1., 5., 2.});
+        pop[4]->mark_as_due_for_processing();
+        OA::orderForHandOver(pop);
+        CHECK(tagsOf(pop) == std::vector<double>{1., 3., 5., 0., 2., 4.});
+    }
+
+    SECTION("maximization") {
+        auto pop = population({1., 3., 2.}, maxMode::MAXIMIZE);
+        OA::orderForHandOver(pop);
+        CHECK(tagsOf(pop) == std::vector<double>{1., 2., 0.});
+    }
+
+    SECTION("a population in hand-over order stays as it is") {
+        auto pop = population({2., 1., 2., 0.});
+        OA::orderForHandOver(pop);
+        std::vector<Genome::GGenome const *> before;
+        for(auto const &p : pop) {
+            before.push_back(p.get());
+        }
+        OA::orderForHandOver(pop);
+        for(std::size_t i = 0; i < pop.size(); ++i) {
+            CHECK(pop[i].get() == before[i]);
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "orderForHandOver orders a population with several criteria",
+    "[oa][population][handover]"
+) {
+    // Two criteria, minimized. Front 1: five points on x + y = 4; front 2: (3, 3); front 3: (5, 5).
+    std::vector<std::vector<double>> const points{
+        {5., 5.},
+        {3., 1.},
+        {2., 2.},
+        {3., 3.},
+        {4., 0.},
+        {1., 3.},
+        {0., 4.},
+    };
+    Population pop;
+    for(auto const &p : points) {
+        pop.push_back(std::make_unique<FitnessPoint>(p));
+    }
+    OA::orderForHandOver(pop);
+    auto const ordered = criteriaOf(pop);
+
+    // The best in the first criterion first
+    CHECK(ordered[0] == std::vector<double>{0., 4.});
+    // The fronts in rank order
+    std::set<std::vector<double>> const first_front(ordered.begin(), ordered.begin() + 5);
+    CHECK(
+        first_front ==
+        std::set<std::vector<double>>{{0., 4.}, {1., 3.}, {2., 2.}, {3., 1.}, {4., 0.}}
+    );
+    CHECK(ordered[5] == std::vector<double>{3., 3.});
+    CHECK(ordered[6] == std::vector<double>{5., 5.});
+
+    // A receiver that takes three gets a spread front: both ends and the middle. The trim removes
+    // (3, 1) first (at four members the ends contribute more than the three inner points, which tie,
+    // and of a tie the first goes), then (1, 3), whose contribution is now the smallest.
+    std::set<std::vector<double>> const first_three(ordered.begin(), ordered.begin() + 3);
+    CHECK(first_three == std::set<std::vector<double>>{{0., 4.}, {2., 2.}, {4., 0.}});
+    CHECK(ordered[3] == std::vector<double>{1., 3.});
+    CHECK(ordered[4] == std::vector<double>{3., 1.});
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "orderForHandOver leaves a population with several criteria in hand-over order as it is",
+    "[oa][population][handover]"
+) {
+    // Guards against an order that depends on the order it is given: of members with equal
+    // criteria (here two pairs) the trim removes the first, which flipped them on every call, and
+    // the rounding of the contributions followed the order of the members
+    std::vector<std::vector<double>> const points{
+        {2., 2.},
+        {1., 3.},
+        {3., 1.},
+        {1., 3.},
+        {0.5, 3.5},
+        {3., 1.},
+        {4., 4.},
+        {2.5, 1.5},
+    };
+    Population pop;
+    for(auto const &[i, p] : points | std::views::enumerate) {
+        pop.push_back(std::make_unique<FitnessPoint>(p, static_cast<double>(i)));
+    }
+    OA::orderForHandOver(pop);
+    auto const once = tagsOf(pop);
+    OA::orderForHandOver(pop);
+    CHECK(tagsOf(pop) == once);
+    // Members with equal criteria keep their order
+    auto const before = [&once](double a, double b) {
+        return std::ranges::find(once, a) < std::ranges::find(once, b);
+    };
+    CHECK(before(1., 3.));
+    CHECK(before(2., 5.));
+}
+
+/******************************************************************************/
+
+namespace {
+/** The sphere in three dimensions, all parameters at the given value */
+class HandOverSphere : public Genome::GGenomeT<HandOverSphere> {
+public:
+    using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "PopulationToolsHandOverSphere";
+
+    explicit HandOverSphere(double value = 3.) {
+        Genome::GGenomeBuilder b;
+        b.addDoubles(3, Genome::Bounds{-5., 5.}).init(value);
+        this->setGenome(b.build());
+    }
+    HandOverSphere(const HandOverSphere &) = default;
+
+protected:
+    std::vector<double> evaluate() override {
+        double s = 0.;
+        for(double const x : this->parameterValues<double>()) {
+            s += x * x;
+        }
+        return {s};
+    }
+};
+
+/**
+ * Records, for each algorithm of a run, the parameters of its population when it starts and the
+ * parameters of its evaluated individuals when it ends, the latter in hand-over order.
+ */
+class HandOverMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<HandOverMonitor, OA::GBasePluggableOM> {
+    friend struct Gem::Weft::access;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "PopulationToolsHandOverMonitor";
+
+    std::vector<std::vector<std::vector<double>>> starts;
+    std::vector<std::vector<std::vector<double>>> ends;
+
+private:
+    void informationFunction_(
+        Gem::Geneva::infoMode im,
+        OA::GOptimizationAlgorithmBase const *const goa
+    ) override {
+        if(im == Gem::Geneva::infoMode::INFOINIT) {
+            starts.emplace_back();
+            for(auto const &ind : *goa) {
+                starts.back().push_back(ind->parameterValues<double>());
+            }
+        }
+        else if(im == Gem::Geneva::infoMode::INFOEND) {
+            Population copies;
+            for(auto const &ind : *goa) {
+                copies.push_back(ind->clone());
+            }
+            OA::orderForHandOver(copies);
+            ends.emplace_back();
+            for(auto const &c :
+                copies | std::views::filter([](auto const &p) { return p->is_processed(); })) {
+                ends.back().push_back(c->parameterValues<double>());
+            }
+        }
+    }
+};
+
+/** Settings every algorithm of these runs shares: short, reporting only at start and end */
+template <typename algorithm_type>
+std::shared_ptr<algorithm_type> shortRun(std::uint32_t iterations) {
+    auto alg = std::make_shared<algorithm_type>();
+    alg->settings().max_iterations = iterations;
+    alg->settings().report_interval = 1000;
+    alg->settings().emit_termination_reason = false;
+    return alg;
+}
+
+/** Counts, in every report of a run, the individuals whose stamped position is not their slot */
+class PositionMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<PositionMonitor, OA::GBasePluggableOM> {
+    friend struct Gem::Weft::access;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "PopulationToolsPositionMonitor";
+
+    std::size_t n_reports = 0;   ///< The reports seen
+    std::size_t n_misplaced = 0; ///< The individuals whose position was not their slot
+
+private:
+    void informationFunction_(
+        Gem::Geneva::infoMode im,
+        OA::GOptimizationAlgorithmBase const *const goa
+    ) override {
+        if(im == Gem::Geneva::infoMode::INFOEND) {
+            return; // the hand-over has reordered the population and cleared the personalities
+        }
+        ++n_reports;
+        for(std::size_t i = 0; i < goa->size(); ++i) {
+            if(goa->at(i)
+                   ->getPersonalityTraits<OA::GPositionPersonalityTraits>()
+                   ->getPopulationPosition() != i) {
+                ++n_misplaced;
+            }
+        }
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(HandOverMonitor) // NOLINT
+GEM_REGISTER_ARCHIVABLE(PositionMonitor) // NOLINT
+
+/******************************************************************************/
+
+TEST_CASE(
+    "every algorithm's individuals know their position when the monitors run",
+    "[oa][population]"
+) {
+    // Guards against a position stamped before a selection reordered the population, and against
+    // algorithms whose personality carried no position at all
+    auto const check = [](auto alg) {
+        INFO(alg->getAlgorithmMnemonic());
+        auto monitor = std::make_shared<PositionMonitor>();
+        alg->settings().report_interval = 1;
+        alg->push_back(std::make_unique<HandOverSphere>());
+        alg->registerMonitor(monitor);
+        alg->optimize();
+        CHECK(monitor->n_reports == 4); // the start and three iterations
+        CHECK(monitor->n_misplaced == 0);
+    };
+    check(shortRun<OA::GEvolutionaryAlgorithm>(3));
+    check(shortRun<OA::GSimulatedAnnealing>(3));
+    check(shortRun<OA::GSwarmAlgorithm>(3));
+    check(shortRun<OA::GSepCmaEvolutionStrategy>(3));
+    check(shortRun<OA::GNelderMead>(3));
+    check(shortRun<OA::GGeneralizedSimulatedAnnealing>(3));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a run ends with its population best first and without an algorithm's roles",
+    "[oa][population][handover]"
+) {
+    // Guards against a population that leaves a run in the layout of its algorithm (parents before
+    // children) or with a role the algorithm gave its individuals (parents not substitutable)
+    auto ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
+    ea->settings().population_size = 6;
+    ea->settings().n_parents = 2;
+    HandOverSphere const src;
+    ea->push_back(src.clone());
+    ea->optimize();
+
+    REQUIRE(ea->size() == 6);
+    for(auto const &ind : *ea) {
+        CHECK(ind->is_processed());
+        CHECK(ind->scratch().empty());
+        CHECK(ind->isSubstitutable());
+    }
+    CHECK(std::ranges::is_sorted(*ea, Gem::Geneva::GBestFirst{}));
+
+    // The copies of the bests carry no scratch either: a chain may hand them on
+    CHECK(ea->getBestGlobalIndividual<Genome::GGenome>()->scratch().empty());
+    for(auto const &best : ea->getBestGlobalIndividuals<Genome::GGenome>()) {
+        CHECK(best->scratch().empty());
+    }
+    for(auto const &best : ea->getBestIterationIndividuals<Genome::GGenome>()) {
+        CHECK(best->scratch().empty());
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a run starts from the individuals it is given in hand-over order",
+    "[oa][population][handover]"
+) {
+    // A user's evaluated individuals may stand in any order; Nelder-Mead builds its simplex around
+    // the first one, which is the best
+    auto monitor = std::make_shared<HandOverMonitor>();
+    auto nm = shortRun<OA::GNelderMead>(1);
+    nm->settings().n_simplices = 1;
+    for(double const v : {3., 1., 2.}) {
+        auto ind = std::make_unique<HandOverSphere>(v);
+        ind->process();
+        nm->push_back(std::move(ind));
+    }
+    nm->registerMonitor(monitor);
+    nm->optimize();
+    REQUIRE(monitor->starts.size() == 1);
+    CHECK(monitor->starts[0][0] == std::vector<double>(3, 1.));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "each algorithm of a chain builds its structure from the set the one before handed over",
+    "[oa][population][handover][goptimizer]"
+) {
+    // With copy_best_individuals_only = false the whole population goes on. Guards against a
+    // receiver starting from the layout of the algorithm before it (a vertex or a trial point of a
+    // simplex at slot 0) instead of from the best individual.
+    auto monitor = std::make_shared<HandOverMonitor>();
+    Gem::Geneva::GOptimizer go;
+    go.setCopyBestIndividualsOnly(false);
+    go.registerMonitor(monitor);
+    go.push_back(HandOverSphere().clone());
+
+    SECTION("ea, nm") {
+        auto ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
+        ea->settings().population_size = 6;
+        ea->settings().n_parents = 2;
+        go.addAlgorithm(ea);
+        go.addAlgorithm(shortRun<OA::GNelderMead>(2));
+        go.optimize();
+        REQUIRE(monitor->starts.size() == 2);
+        REQUIRE(monitor->ends.size() == 2);
+        CHECK(monitor->starts[1][0] == monitor->ends[0][0]);
+    }
+
+    SECTION("nm, nm, cgd") {
+        go.addAlgorithm(shortRun<OA::GNelderMead>(3));
+        auto nm = shortRun<OA::GNelderMead>(3);
+        nm->settings().n_simplices = 2;
+        go.addAlgorithm(nm);
+        auto cgd = shortRun<OA::GConjugateGradientDescent>(2);
+        cgd->settings().n_starting_points = 1;
+        go.addAlgorithm(cgd);
+        go.optimize();
+        REQUIRE(monitor->starts.size() == 3);
+        REQUIRE(monitor->ends.size() == 3);
+        // The second Nelder-Mead seeds its two simplices with the two best of the first one
+        CHECK(monitor->starts[1][0] == monitor->ends[0][0]);
+        CHECK(std::ranges::contains(monitor->starts[1], monitor->ends[0][1]));
+        // The descent starts from the best of the second Nelder-Mead
+        CHECK(monitor->starts[2][0] == monitor->ends[1][0]);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a receiver that takes fewer than a Pareto run hands over gets the first of its order",
+    "[oa][population][handover][goptimizer][pareto]"
+) {
+    auto monitor = std::make_shared<HandOverMonitor>();
+    Gem::Geneva::GOptimizer go;
+    go.setCopyBestIndividualsOnly(false);
+    go.registerMonitor(monitor);
+    go.push_back(
+        std::make_shared<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
+            Gem::Geneva::Individuals::paretoBenchmark::ZDT1,
+            3
+        )
+    );
+    auto ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
+    ea->settings().population_size = 12;
+    ea->settings().n_parents = 4;
+    ea->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_PARETO;
+    go.addAlgorithm(ea);
+    auto cgd = shortRun<OA::GConjugateGradientDescent>(1);
+    cgd->settings().n_starting_points = 3;
+    go.addAlgorithm(cgd);
+    go.optimize();
+
+    REQUIRE(monitor->starts.size() == 2);
+    REQUIRE(monitor->ends.size() == 2);
+    REQUIRE(monitor->ends[0].size() >= 3);
+    for(std::size_t i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        CHECK(monitor->starts[1][i] == monitor->ends[0][i]);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "every algorithm refuses a run without an individual with one message that names it",
+    "[oa][population][handover]"
+) {
+    auto const refuses = []<typename algorithm_type>() {
+        auto alg = shortRun<algorithm_type>(1);
+        CAPTURE(alg->getAlgorithmName());
+        CHECK_THROWS_WITH(
+            alg->optimize(),
+            ContainsSubstring("\"" + alg->getAlgorithmName() + "\" got no individual to start from")
+        );
+    };
+    refuses.template operator()<OA::GEvolutionaryAlgorithm>();
+    refuses.template operator()<OA::GSimulatedAnnealing>();
+    refuses.template operator()<OA::GNelderMead>();
+    refuses.template operator()<OA::GConjugateGradientDescent>();
+    refuses.template operator()<OA::GStandardPSO2011>();
+    refuses.template operator()<OA::GSepCmaEvolutionStrategy>();
+    refuses.template operator()<OA::GGeneralizedSimulatedAnnealing>();
+    refuses.template operator()<OA::GParameterScan>();
+    refuses.template operator()<OA::GSwarmAlgorithm>();
+    refuses.template operator()<OA::GAntColonyOptimization>();
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "an algorithm sizes its population alike from one or several individuals and keeps the best "
+    "first",
+    "[oa][population][handover]"
+) {
+    // Guards against a setup that depends on how many individuals were given, or that loses the
+    // best of them: each starts from a population of its own size with the best given one at slot 0
+    auto const starts = []<typename algorithm_type>(std::vector<double> const &values) {
+        auto monitor = std::make_shared<HandOverMonitor>();
+        auto alg = shortRun<algorithm_type>(1);
+        for(double const v : values) {
+            auto ind = std::make_unique<HandOverSphere>(v);
+            ind->process();
+            alg->push_back(std::move(ind));
+        }
+        alg->registerMonitor(monitor);
+        alg->optimize();
+        REQUIRE(monitor->starts.size() == 1);
+        return monitor->starts[0];
+    };
+    auto const check = [&starts]<typename algorithm_type>() {
+        auto const from_one = starts.template operator()<algorithm_type>({1.});
+        auto const from_several =
+            starts.template operator()<algorithm_type>({3., 2., 1., 2.5, 1.5});
+        CHECK(from_one.size() == from_several.size());
+        CHECK(from_one.front() == std::vector<double>(3, 1.));
+        CHECK(from_several.front() == std::vector<double>(3, 1.));
+    };
+    check.template operator()<OA::GEvolutionaryAlgorithm>();
+    check.template operator()<OA::GSimulatedAnnealing>();
+    check.template operator()<OA::GNelderMead>();
+    check.template operator()<OA::GConjugateGradientDescent>();
+    check.template operator()<OA::GStandardPSO2011>();
+    check.template operator()<OA::GSepCmaEvolutionStrategy>();
+    check.template operator()<OA::GGeneralizedSimulatedAnnealing>();
+    check.template operator()<OA::GSwarmAlgorithm>();
+    check.template operator()<OA::GAntColonyOptimization>();
+}
+
+/******************************************************************************/
+
+TEST_CASE("SPSO-2011 and sep-CMA-ES end a run in hand-over order", "[oa][population][handover]") {
+    // Neither keeps its best at slot 0 during the run; the base orders the population at its end
+    SECTION("SPSO-2011") {
+        auto pso = shortRun<OA::GStandardPSO2011>(3);
+        pso->push_back(HandOverSphere().clone());
+        pso->optimize();
+        REQUIRE(pso->size() > 1);
+        CHECK(std::ranges::is_sorted(*pso, Gem::Geneva::GBestFirst{}));
+        CHECK(
+            pso->front()->raw_fitness(0) ==
+            pso->getBestIterationIndividual<Genome::GGenome>()->raw_fitness(0)
+        );
+    }
+    SECTION("sep-CMA-ES") {
+        auto cma = shortRun<OA::GSepCmaEvolutionStrategy>(3);
+        cma->push_back(HandOverSphere().clone());
+        cma->optimize();
+        REQUIRE(cma->size() > 1);
+        CHECK(std::ranges::is_sorted(*cma, Gem::Geneva::GBestFirst{}));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a run refuses an individual that carries an algorithm's scratch",
+    "[oa][population][handover]"
+) {
+    // Guards against a run that builds its structure on another algorithm's roles: the check holds
+    // in every build, not only with debug checks
+    auto nm = shortRun<OA::GNelderMead>(1);
+    nm->push_back(HandOverSphere(1.).clone());
+    auto marked = HandOverSphere(2.).clone();
+    marked->setPersonality(std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>());
+    nm->push_back(std::move(marked));
+    CHECK_THROWS_WITH(
+        nm->optimize(),
+        ContainsSubstring("\"Nelder-Mead Simplex\" was given an individual at position 1")
+    );
+}
+
+/******************************************************************************/
+
+namespace {
+/** A front of points on the unit sphere's positive part (minimized), drawn by a standard engine */
+Population sphereFront(std::size_t n_members, std::size_t n_criteria) {
+    std::mt19937 engine(4711);
+    std::normal_distribution<double> normal;
+    Population pop;
+    for(std::size_t i = 0; i < n_members; ++i) {
+        std::vector<double> p(n_criteria);
+        for(auto &x : p) {
+            x = std::abs(normal(engine));
+        }
+        double const norm =
+            std::sqrt(std::ranges::fold_left(p, 0., [](double s, double x) { return s + x * x; }));
+        for(auto &x : p) {
+            x = 10. * x / norm;
+        }
+        pop.push_back(std::make_unique<FitnessPoint>(p, static_cast<double>(i)));
+    }
+    return pop;
+}
+} // namespace
+
+TEST_CASE("the cost of the hand-over order and of the scratch check", "[.handover-cost]") {
+    // Not part of a test run: it measures. Invoke by hand with "[handover-cost]".
+    for(std::size_t const n_members : {100, 500}) {
+        for(std::size_t const n_criteria : {2, 3, 5}) {
+            auto pop = sphereFront(n_members, n_criteria);
+            auto const start = std::chrono::steady_clock::now();
+            OA::orderForHandOver(pop);
+            std::chrono::duration<double> const took = std::chrono::steady_clock::now() - start;
+            std::cout << "orderForHandOver: one front of " << n_members << " members, "
+                      << n_criteria << " criteria: " << took.count() << " s" << std::endl;
+            CHECK(pop.size() == n_members);
+        }
+    }
+
+    Population pop;
+    for(std::size_t i = 0; i < 10000; ++i) {
+        pop.push_back(std::make_unique<FitnessPoint>());
+    }
+    auto const start = std::chrono::steady_clock::now();
+    auto const with_scratch =
+        std::ranges::find_if(pop, [](auto const &ind) { return not ind->scratch().empty(); });
+    std::chrono::duration<double> const took = std::chrono::steady_clock::now() - start;
+    std::cout << "scratch check over 10000 individuals: " << took.count() << " s" << std::endl;
+    CHECK(with_scratch == pop.end());
+}

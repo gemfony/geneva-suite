@@ -987,8 +987,8 @@ TEST_CASE(
     }
 
     SECTION("insertNoclone — count == 0 is a no-op") {
-        // Regression guard for the previous `count - 1` unsigned underflow:
-        // before the fix, this would loop indefinitely / exhaust memory.
+        // A count of 0 must not underflow `count - 1`, which would loop indefinitely / exhaust
+        // memory.
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(2));
@@ -1915,7 +1915,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// A populated GUniquePtrContainerT: the pointer API now works for unique_ptr
+// A populated GUniquePtrContainerT: the pointer API works for unique_ptr
 // storage -- clone-based ops clone via clone(), move-based ops move the sole-owned handle.
 
 TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT][ptr][unique]") {
@@ -1998,9 +1998,9 @@ TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT
 }
 
 /******************************************************************************/
-// Regression: when the target was shorter than the source, the container deep copy cloned the extra
-// source slots without asking whether they were empty, so an empty slot (a swarm's neighborhood best
-// before its first iteration) was dereferenced.
+// When the target is shorter than the source, the container deep copy copies an empty source slot
+// as empty: an empty slot (a swarm's neighborhood best before its first iteration) is not
+// dereferenced.
 TEST_CASE(
     "copyCloneableSmartPointerContainer copies empty slots as empty when it grows the target",
     "[GContainerT][ptr]"
@@ -2067,8 +2067,8 @@ struct UniquePolicyCase {
 
 } // namespace
 
-// Regression (R138-21): count() and find() by value did not compile for UniquePtrStorage -- their
-// bodies took the stored handle as a std::shared_ptr.
+// count() and find() by value compile for every storage policy, UniquePtrStorage included (a body
+// that takes the stored handle as a std::shared_ptr does not).
 TEMPLATE_TEST_CASE(
     "GContainerT: count() and find() by value for the three storage policies",
     "[GContainerT][search]",
@@ -2103,8 +2103,8 @@ TEMPLATE_TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression: the deep copy of a smart-pointer container advanced the source iterator with `+` when it
-// grew the target, so a container without random access (std::list) did not compile.
+// The deep copy of a smart-pointer container compiles for a container without random access
+// (std::list): it does not advance the source iterator with `+` when it grows the target.
 TEST_CASE(
     "copyCloneableSmartPointerContainer copies containers without random access",
     "[GContainerT][ptr]"
@@ -2159,7 +2159,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The public functions the catalogues above do not call (F5: each public function has a test).
+// The public functions the catalogues above do not call.
 TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
     SECTION("ValueStorage: assignment from the underlying container, by copy and by move") {
         ConcreteValueVec c;

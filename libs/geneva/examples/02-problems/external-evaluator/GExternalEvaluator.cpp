@@ -82,8 +82,8 @@ int main(int argc, char **argv) {
         auto const bestInds =
             go.getBestGlobalIndividuals<Individuals::GExternalEvaluatorIndividual>();
 
-        // Note that the "archive" call is specific to the GExternalEvaluatorIndividual (it is now a static
-        // helper on the individual, reading the program/run-id off the archived individuals themselves)
+        // archive() is a static function of GExternalEvaluatorIndividual; it reads the program and
+        // the run id from the archived individuals themselves
         Individuals::GExternalEvaluatorIndividual::archive(bestInds);
 
         // The factory will, upon its deletion at the end of this function, call the external evaluator with

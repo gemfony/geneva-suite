@@ -38,7 +38,7 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 )
 
 SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is no longer in the geneva library; compiled in via its object library (before the
+		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
 		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
 		GFunctionIndividual-obj
 		${GENEVA_LIBRARIES}
@@ -54,9 +54,11 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
 # End-to-end test on the materialized default configuration: the stall criterion halts the run after a
-# few dozen iterations, well inside a second (Inv 22).
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+# few dozen iterations, well inside a second. The result is checked: one of 3 runs ends with a best
+# result of at most 1e-2 (a parabola with its minimum 0).
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	COMMAND ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
@@ -117,7 +119,7 @@ ENDFOREACH ()
 # A run of every algorithm is resumed from its checkpoint, as a batch job is started again: job 1
 # ends by its iteration limit, job 2 starts with --cp_file from job 1's final checkpoint and goes on
 # (checkpointRestart.sh says what it requires), once with checkpoints in the format json and once in
-# binary; about 1.5 to 3.5 s per algorithm on an idle host, so size M. Each entry of the list is
+# binary; about 0.3 s per algorithm in a Debug build, so size S. Each entry of the list is
 # <mnemonic>:<class_name> -- the algorithm's configuration file is config/<class_name>.json;
 # GSimpleOptimizerCheckpointResumeCoversAll fails if the program offers an algorithm the list
 # leaves out.
@@ -146,7 +148,7 @@ FOREACH ( _entry IN LISTS CHECKPOINT_RESUME_ALGORITHMS )
 		WORKING_DIRECTORY ${CHECKPOINT_RESUME_WORKDIR} )
 	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}CheckpointResume-${_mnemonic} PROPERTIES
 		LABELS "geneva;example" TIMEOUT 120 )
-	GEM_TEST_SIZE ( ${EXECUTABLENAME}CheckpointResume-${_mnemonic} M )
+	GEM_TEST_SIZE ( ${EXECUTABLENAME}CheckpointResume-${_mnemonic} S )
 ENDFOREACH ()
 ADD_TEST ( NAME ${EXECUTABLENAME}CheckpointResumeCoversAll
 	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}>

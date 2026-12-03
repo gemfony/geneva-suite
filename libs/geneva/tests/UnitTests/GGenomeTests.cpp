@@ -55,6 +55,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/GWireSerializationContext.hpp" // layout send-once: wire context + registry
@@ -105,12 +106,12 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 namespace Gem::Tests {
 
 /******************************************************************************/
-// b2 guard (compile-time regression): GGenomeT's generated empty localMembers_() is gated on the
+// A compile-time guard: GGenomeT's generated empty localMembers_() is gated on the
 // public `genome_only` marker. A tagged genome-only leaf resolves a viable localMembers_();
 // an UNtagged leaf that also declares no own localMembers_() has NONE -- GGenomeT's default is
 // constrained out and the GReflectiveInterfaceBaseT fallback is =deleted -- so GReflectiveInterfaceAccess::members()
 // is ill-formed and the class cannot compile. This pins the guard so a stateful leaf can never silently
-// drop its state (Inv 15). The unmarked probe is only ever named in an unevaluated context, so its
+// drop its state. The unmarked probe is only ever named in an unevaluated context, so its
 // virtuals / vtable are never instantiated and it never hard-errors here.
 namespace {
 struct FlatTaggedProbe : public GGenomeT<FlatTaggedProbe> {
@@ -181,7 +182,7 @@ private:
 /******************************************************************************/
 /**
  * The same minimal sphere, but its serialize is ARCHIVE-GENERIC: it routes the GGenomeT base slice
- * through Gem::Common::archive_named_base, so the individual (de)serializes through a Boost archive OR a
+ * through Gem::Common::archive_named_base, so the individual (de)serializes through either
  * GArchive codec identically. Exercises the whole ported individual serialization tree (GGenome +
  * GGenomeLayout + GGenome + GProcessable + the result store + the null-by-default polymorphic
  * owned members) through a GArchive codec end to end.
@@ -315,8 +316,7 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
     CHECK(grp.label_id == -1);
     CHECK(ngScale(ch, 0) == 20.); // upper - lower, computed from the bounds
 
-    // The adaptor itself is authored on the OA-owned config (built from the genome's structure). It
-    // mirrors the builder's old gaussAdaptor(...) one-to-one.
+    // The adaptor itself is authored on the OA-owned config (built from the genome's structure).
     Sphere ind;
     ind.setGenome(g);
     auto cfg = OA::makeAdaptionConfig(ind);
@@ -409,12 +409,12 @@ TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]
 
 /******************************************************************************/
 /**
- * Regression: a layout that has already answered layoutId() and is then REPLACED wholesale -- by
- * assignment or by a deserialize-into -- used to keep reporting the id of the structure it no longer
- * has. The id cache was left untouched by the assignment operators and by the non-intrusive
- * gem_archive_serialize load path (only the CONSTRUCTORS started a copy with a cold cache). The layout
- * assignment operators and that serializer are public API, and the transport's send-once machinery keys
- * a cached layout blob on this id, so a stale id references the wrong layout on the wire.
+ * A layout that has already answered layoutId() and is then REPLACED wholesale -- by assignment or
+ * by a deserialize-into -- reports the id of its new structure: the id cache is reset by the
+ * assignment operators and by the non-intrusive gem_archive_serialize load path, as by the
+ * CONSTRUCTORS. The layout assignment operators and that serializer are public API, and the
+ * transport's send-once machinery keys a cached layout blob on this id, so a stale id references
+ * the wrong layout on the wire.
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one property (a wholesale structural replacement invalidates the cached id) checked over the three replacement paths against the SAME pair of layouts; splitting would only duplicate the fixture
 TEST_CASE(
@@ -900,11 +900,11 @@ TEST_CASE("GGenomeBuilder: interned group labels", "[flat]") {
 }
 
 /******************************************************************************/
-// (The former "personality is OA scratch" / "OA-identity mnemonic" individual test was retired: the
-// individual's GENOME payload is OA-agnostic -- the OA scratch (the personality object + per-group
-// adaption POD state) rides in the individual's own GAuxiliaryStore, excluded from the compared identity
-// and omitted on the wire (see the [aux] tests), and post-processing eligibility is decided by the
-// algorithm and vetoed on the work item's processing metadata, leaving no OA-identity mnemonic on the genome.)
+// The individual's GENOME payload is OA-agnostic: the OA scratch (the personality object +
+// per-group adaption POD state) rides in the individual's own GAuxiliaryStore, excluded from the
+// compared identity and omitted on the wire (see the [aux] tests), and post-processing eligibility
+// is decided by the algorithm and vetoed on the work item's processing metadata, leaving no
+// OA-identity mnemonic on the genome.
 
 /******************************************************************************/
 TEST_CASE("GGenome: layout interning round-trips losslessly (compact + escape route)", "[flat]") {
@@ -988,8 +988,8 @@ TEST_CASE("GGenome: value round-trip (parameterValues / assignValueVector)", "[f
 }
 
 /******************************************************************************/
-// A channel the genome does not have was read as an empty vector, which a user's evaluate() then
-// indexed (U166 F3: a crash). It is refused with the counts of the channels the genome has.
+// A channel the genome does not have is not read as an empty vector, which a user's evaluate()
+// would index (a crash). It is refused with the counts of the channels the genome has.
 TEST_CASE("GGenome: parameterValues refuses a channel the genome does not have", "[flat]") {
     Sphere ind(4);
     CHECK_THROWS_WITH(
@@ -1020,7 +1020,7 @@ TEST_CASE("GGenome: parameters<T N>() reads a genome of fixed size", "[flat]") {
 }
 
 /******************************************************************************/
-// The size check was compiled only in Debug builds; it now runs in every build.
+// The size check runs in every build, not only in Debug builds.
 TEST_CASE("GGenome: assignValueVector with the wrong number of values throws", "[flat]") {
     Sphere ind(4);
     CHECK_THROWS_AS(
@@ -1136,15 +1136,9 @@ TEST_CASE("GGenome: serialization round-trip", "[flat]") {
 }
 
 /******************************************************************************/
-// CHARACTERIZATION NET (2026-06-28): outcome pins written before the individual architecture
-// was rebuilt around GProcessable and GGenome. They assert behaviour that had to survive the
-// rebuild, independent of the mechanisms it retired (the old degenerate return encoding and
-// the population slot).
-
-// External-result acceptance (D14): a precomputed evaluation injected via process(res_vec) is taken
+// External-result acceptance: a precomputed evaluation injected via process(res_vec) is taken
 // VERBATIM and marks the item PROCESSED, WITHOUT invoking the local evaluate(). This is the
-// GPU / external-marshaller path; pinned so the contract survives the swap (and a prospective
-// acceptEvaluationResults rename of the injection entry point).
+// GPU / external-marshaller path.
 TEST_CASE(
     "GGenome: external evaluation result is accepted verbatim (no local evaluate())",
     "[flat][external]"
@@ -1305,8 +1299,7 @@ TEST_CASE(
 // The GCommonInterfaceT toString/fromString choke point drives the GArchive codec through its full
 // public path: it serializes the individual through a GGenome ROOT pointer (the polymorphic
 // dispatch, not a by-value member), reconstructs the dynamic type from the registry on load, and yields
-// a compare()-equal individual -- for both the flat binary and the human-readable JSON codec. The Boost
-// modes remain the default and are exercised by the existing standard tests.
+// a compare()-equal individual -- for both the flat binary and the human-readable JSON codec.
 TEST_CASE(
     "GCommonInterfaceT: an individual round-trips through toString/fromString with the GArchive "
     "codecs",
@@ -1793,7 +1786,7 @@ TEST_CASE(
     // A temporary config file. writeConfigFile() generates it from the Config's settings()
     // defaults; get_as<>() then reads it back and produces individuals.
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva_flat_factory_tests";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
     fs::create_directories(base);
     const fs::path cfg = base / "FactorySphere.json";
 
@@ -1842,7 +1835,7 @@ TEST_CASE(
     // The factory's getAdaptionConfig() forwards to the individual's optional buildAdaptionConfig hook
     // and returns the OA-owned config matching the produced genome (used with registerAdaptionConfig).
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva_flat_factory_tests";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
     fs::create_directories(base);
     const fs::path cfg = base / "FactorySphereAdaption.json";
 
@@ -2082,9 +2075,9 @@ TEST_CASE(
 TEST_CASE("An evaluation return is small and does not scale with the individual", "[flat][wire]") {
     // The point of the `evaluation` message: a worker that only evaluated has two outputs to report, and
     // the frame it sends back is the size of those two outputs -- NOT the size of the individual, and in
-    // particular NOT growing with whatever problem data the leaf class carries. The old encoding (an
-    // individual with its genome branch omitted) shipped the whole entity half, including every derived
-    // leaf member and the pre-/post-processors and shared policy the server already held.
+    // particular NOT growing with whatever problem data the leaf class carries (an individual with
+    // its genome branch omitted would ship every derived leaf member and the pre-/post-processors
+    // and shared policy the server already holds).
     namespace c2 = Gem::Courtier;
     using mode = Gem::Common::serializationMode;
 
@@ -2317,7 +2310,7 @@ TEST_CASE(
     "A late evaluation return is applied to the retained original",
     "[flat][wire][latereturn]"
 ) {
-    // Ruling R3(i): clone retention stays, and a LATE `evaluation` -- one whose batch has already been
+    // A LATE `evaluation` -- one whose batch has already been
     // reconciled, so the live element is gone -- is applied to the clone the consumer retained for
     // exactly this case. The result is a complete individual (the retained genome plus the worker's
     // computed results) that the algorithm can reap, instead of a dropped evaluation.
@@ -2595,7 +2588,7 @@ TEST_CASE(
     "Networked reconciliation keeps population elements at stable addresses",
     "[flat][wire][net][identity]"
 ) {
-    // Regression guard (Inv 15) for the in-place return reconciliation: a networked return must be
+    // The in-place return reconciliation: a networked return must be
     // absorbed INTO the originally-submitted population element, keeping its heap address, rather than
     // swapping the deserialized return in (which would free the original and relocate it). Address
     // stability is what lets a per-individual prefetch hold a snapshot of population addresses across a
@@ -3419,7 +3412,7 @@ TEST_CASE(
     "[flat][module][goptimizer]"
 ) {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva_claimonce_tests";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva_claimonce_tests");
     fs::create_directories(base);
 
     GOptimizer go;
@@ -3440,18 +3433,16 @@ TEST_CASE(
     "destroying a GenevaInitializer keeps the process RNG alive",
     "[goptimizer][rng][regression]"
 ) {
-    // Regression guard for the ctest hang. GenevaInitializer -- embedded in every GOptimizer as
+    // GenevaInitializer -- embedded in every GOptimizer as
     // GOptimizer::gi_ -- must NOT finalize the process-global Hap random-number factory on
     // destruction. If it does, the factory's producer threads are joined and its buffers are
     // terminally closed, and the very next random-number consumer spins forever in
-    // GRandomT::getNewRandomContainer() (a 100%-CPU livelock that hung the whole
-    // GenevaStandardTests binary right after the "GOptimizer enforces exactly one individual" case
-    // destroyed its GOptimizer). We destroy a GenevaInitializer in a nested scope and then exercise
+    // GRandomT::getNewRandomContainer() (a 100%-CPU livelock that hangs the test binary). We
+    // destroy a GenevaInitializer in a nested scope and then exercise
     // the RNG: constructing a GRandom already pulls a fresh container from the factory, and a run
-    // of draws forces at least one buffer refill. This must COMPLETE -- not hang, not throw. It
-    // fails on the unfixed code (the factory reports finalized(), so the draw throws) and passes
-    // once ~GenevaInitializer() no longer finalizes the shared singleton (hap's lifecycle guard
-    // finalizes it at the end of the process; GenevaInitializer's class comment states the order).
+    // of draws forces at least one buffer refill. This must COMPLETE -- not hang, not throw (a
+    // finalized factory makes the draw throw). hap's lifecycle guard finalizes the factory at the
+    // end of the process; GenevaInitializer's class comment states the order.
     {
         Gem::Geneva::GenevaInitializer const gi;
     } // came online here; must NOT tear the factory down at scope exit
@@ -3471,12 +3462,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression guard for the GGenomeFactory copy-constructor defect: it deep-cloned the
-// POST-processor twice and never copied the PRE-processor, so any factory copy (GIndividualFactory
-// ::clone(), the GOAFactoryT content-creator copy, the meta-optimizer's factory->clone()) silently
-// dropped a registered pre-processor. This exercises the copy ctor directly and asserts both processors
-// survive as independent deep clones. It fails on the unfixed code (copy.pre() is null) and passes once
-// the ctor copies pre_processor_.
+// The GGenomeFactory copy constructor copies the PRE-processor and the POST-processor, each once
+// (deep-cloned), so no factory copy (GIndividualFactory::clone(), the GOAFactoryT content-creator
+// copy, the meta-optimizer's factory->clone()) silently drops a registered pre-processor. This
+// exercises the copy ctor directly and asserts both processors survive as independent deep clones.
 namespace Gem::Tests {
 
 /** @brief A trivial, cloneable pre/post-processor used only to witness factory-copy behaviour. */
@@ -3541,15 +3530,9 @@ TEST_CASE(
     "GGenomeFixedSizePriorityQueue: the archive owns its individuals outright",
     "[flat][pq][regression]"
 ) {
-    // AMENDED (Inv 7, deliberate contract change): this case was written when the archive held
-    // shared_ptr clones while the population owned unique_ptrs, and three "boundary" overloads
-    // cloned across that mismatch -- the single-item one recursed into itself (clone<>() returns a
-    // unique_ptr, an EXACT match for its own parameter) until the stack was exhausted, and
-    // GAlgorithmChaining segfaulted on every run. The mismatch is gone: the archive is a
-    // GUniquePtrFixedSizePriorityQueueT<GGenome>, so no handle crosses an ownership boundary and
-    // there is no adapter left to recurse. The case now drives the unique_ptr-native API and pins
-    // what actually matters -- addClone() copies, add() takes over, and the archive admits only
-    // processed individuals.
+    // The archive is a GUniquePtrFixedSizePriorityQueueT<GGenome>, so no handle crosses an
+    // ownership boundary. The case pins that addClone() copies, add() takes over, and the archive
+    // admits only processed individuals.
     auto make_processed = [] {
         std::unique_ptr<GGenome> ind = std::make_unique<Gem::Tests::Sphere>(3);
         ind->randomInit(activityMode::ALLPARAMETERS);
@@ -3626,11 +3609,6 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// NOTE: the former "GGridArchitecture reads a TREE genome identically" case was removed when the
-// tree hierarchy was deleted. The "[flat][architecture]" case above already proves the
-// architecture is layout-agnostic by reading the genome purely through the §2 fpParameterValues() seam.
-
-/******************************************************************************/
 
 TEST_CASE(
     "GGenome: the maximization mode and the assigned iteration can be set and read",
@@ -3662,7 +3640,8 @@ TEST_CASE(
 
     SECTION("through the configuration file") {
         namespace fs = std::filesystem;
-        const fs::path base = fs::temp_directory_path() / "geneva_flat_settings_tests";
+        const fs::path base =
+            Gem::Common::Testing::processScratchPath("geneva_flat_settings_tests");
         fs::create_directories(base);
         const fs::path path = base / "GGenomeSettings.json";
         fs::remove(path);
@@ -3720,7 +3699,7 @@ TEST_CASE(
 
 TEST_CASE("GIndividualFactory: a genome setting that does not fit is refused", "[flat][factory]") {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "geneva_flat_factory_tests";
+    const fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
     fs::create_directories(base);
     const fs::path cfg = base / "FactorySphereBadSteepness.json";
     {

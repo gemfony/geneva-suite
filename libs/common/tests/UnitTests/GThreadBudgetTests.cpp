@@ -110,8 +110,8 @@ TEST_CASE(
 // What can throw, and the move assignment of a reservation
 
 /**
- * Regression: reserved() (it locks a mutex) and ceiling() (it may log a warning on its first call)
- * were noexcept, so an exception from either ended the program through std::terminate().
+ * reserved() (it locks a mutex) and ceiling() (it may log a warning on its first call) are not
+ * noexcept, so an exception from either reaches the caller instead of std::terminate().
  */
 TEST_CASE(
     "GThreadBudget: the queries that lock or log may throw",

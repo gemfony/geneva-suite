@@ -142,7 +142,7 @@ struct GOptimizationAlgorithmSettings {
     bool cp_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
     Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE;
-    /// A quality beyond which the run stops (has_quality_threshold)
+    /// A quality at or beyond which the run stops (has_quality_threshold)
     double quality_threshold = DEFAULTQUALITYTHRESHOLD;
     bool has_quality_threshold = false;       ///< Whether quality_threshold ends the run
     Gem::Common::GHmsDuration max_duration{}; ///< The maximum duration of the run (0: none)
@@ -271,7 +271,7 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "quality_threshold",
                     &S::quality_threshold,
-                    "A threshold beyond which optimization is expected to stop;\n"
+                    "A threshold; the run stops once the best fitness equals it or is better;\n"
                     "it is used only when has_quality_threshold is true"
                 ),
                 setting(
@@ -320,6 +320,16 @@ protected:
 };
 
 /******************************************************************************/
+/**
+ * @brief How GOptimizationAlgorithmBase::resizePopulation_() fills the slots it appends: with clones of
+ * the first individual (CLONE), or with such clones randomly initialised (RANDOM)
+ */
+enum class SlotFill : Gem::Common::ENUMBASETYPE {
+    CLONE,
+    RANDOM
+};
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
@@ -327,6 +337,16 @@ protected:
  * E.g., one might want to stop the optimization after a given number of cycles, or after
  * a given amount of time. The class also defines the interface functions common to these
  * algorithms, such as a general call to "optimize()".
+ *
+ * The hand-over: a run ends with the population in one form, whatever the algorithm did with it --
+ * no individual carries the algorithm's scratch (its personality and its data blocks) or a submission
+ * role, and the individuals stand in the order of orderForHandOver(): by fitness, best first. A new run
+ * takes the individuals it is given in that form, whether another run or the user supplied them
+ * (a run resumed from a checkpoint goes on with the state the checkpoint holds instead); it refuses
+ * an empty population and an individual that carries an algorithm's scratch. So an
+ * algorithm builds its own structure (parents, simplices, starting points, neighbourhoods) from a
+ * set ordered by fitness and assumes no other algorithm's layout; one that needs fewer individuals
+ * than it is given keeps the first ones.
  */
 class GOptimizationAlgorithmBase // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceBaseT<
@@ -338,6 +358,9 @@ private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
+    // The test-access point: the unit tests pin the boundaries of the halt criteria and of the stall
+    // action on a hand-set run state; no public function sets that state.
+    friend struct GOptimizationAlgorithmBaseTestAccess;
 
     /***************************************************************************/
     /**
@@ -408,12 +431,11 @@ private:
      * best-so-far records, the stall counter, the worst known valid evaluations, and the search
      * state and search parameters of the derived algorithms. What the job that resumes it is to do
      * with that state comes from that job's own configuration: these halt criteria, checkpoint
-     * settings, threads, report interval and termination messages (maintainer
-     * decision, 2026-11-20). Kept from the checkpoint instead, a resumed run could not be given a
-     * higher iteration limit, nor write its checkpoints elsewhere. The pluggable optimization
-     * monitors belong to the job as well (maintainer decision, 2026-11-21): those registered before
-     * the load stay, those of the checkpoint are dropped -- else GOptimizer, which registers the
-     * job's monitors after the load, would run each monitor twice.
+     * settings, threads, report interval and termination messages. Kept from the checkpoint
+     * instead, a resumed run could not be given a higher iteration limit, nor write its checkpoints
+     * elsewhere. The pluggable optimization monitors belong to the job as well: those registered
+     * before the load stay, those of the checkpoint are dropped -- else GOptimizer, which registers
+     * the job's monitors after the load, would run each monitor twice.
      *
      * @tparam self_type The (deduced) class type
      * @param self The algorithm
@@ -738,21 +760,22 @@ protected:
     // Overridden or virtual protected functions
 
     /**
-     * @brief Lets all individuals know about their position in the population.
-     *
-     * The position is stamped into the shared GPositionPersonalityTraits base of the
-     * algorithm's personality traits, so one implementation serves every algorithm
-     * (the per-algorithm copies this replaces differed only in the concrete traits type).
-     */
-    void markIndividualPositions();
-
-    /**
      * @brief The shared population precondition of the floating-point-only algorithms (CGD, Nelder-
      * Mead): requires a non-empty population whose first individual carries at least one active
      * floating-point parameter (throws otherwise), and logs a note when integer/boolean parameters
      * ride along (they are left unchanged by such an algorithm).
      */
     std::size_t requireFloatingPointGenome_(const std::string &algorithm_name) const;
+
+    /**
+     * @brief Brings the population to @p n_slots individuals: cuts slots from the end, or appends
+     * clones of the first individual, due for evaluation, and with SlotFill::RANDOM randomly
+     * initialised. The slots that stay are not touched.
+     *
+     * @param n_slots The number of individuals the population holds afterwards (at least one)
+     * @param fill How the appended slots are filled
+     */
+    void resizePopulation_(std::size_t n_slots, SlotFill fill);
 
     // load_(), compare_() and name_() are generated by the Gem::Common::GReflectiveInterfaceBaseT base from
     // class_name and the single localMembers_() declaration (which ties in the container base'es
@@ -1145,9 +1168,16 @@ private:
     bool qualityThresholdHaltSet() const;
 
     /**
-     * @brief Indicates whether the stall_counter_threshold_ has been exceeded.
+     * @brief Indicates whether the stall counter has reached stall_counter_threshold.
      */
-    bool stallCounterThresholdExceeded() const;
+    bool stallCounterThresholdReached() const;
+
+    /**
+     * @brief Lets all individuals know about their position in the population, once when the
+     * personalities are set and after every iteration, before the monitors run. The personality
+     * traits of every algorithm derive from GPositionPersonalityTraits, which holds the position.
+     */
+    void markIndividualPositions();
 
     /***************************************************************************/
     // Data
@@ -1207,6 +1237,24 @@ private:
     /** @brief Returns the one process-wide consumer (the default one, from Geneva's module, if the
      *  process was never given one) with this algorithm's late-return budget applied. */
     std::shared_ptr<Gem::Courtier::GBaseConsumerT<Genome::GGenome>> consumerForSubmission_();
+
+    /** @brief Refuses a population without an individual, or with an empty handle, with one message
+     *  that names the algorithm */
+    void requireIndividuals_() const;
+
+    /**
+     * @brief Takes over the individuals a new run starts from (the hand-over, see optimize()): refuses
+     * an empty population and an individual that carries an algorithm's scratch, and brings them into
+     * hand-over order (orderForHandOver()), which a set handed over by another run already has.
+     */
+    void acceptHandOver_();
+
+    /**
+     * @brief Hands the population over at the end of a run (see optimize()): clears every
+     * individual's algorithm scratch and its submission role, and brings the population into
+     * hand-over order (orderForHandOver()).
+     */
+    void handOver_();
 };
 
 /*******************************************************************************/

@@ -83,7 +83,7 @@ option(GEM_SKIP_CUDA "Disable all CUDA compilation" OFF)
 # requirement is NOT bypassed. (gcfg: FORCECUDA.)
 option(GEM_FORCE_CUDA "Enable CUDA code on a new-enough toolkit even if the build host's driver cannot be confirmed to support it" OFF)
 
-# Tri-state opt-in for the Hap CUDA RNG backend: auto|on|off (legacy 0/1 still accepted).
+# Tri-state opt-in for the Hap CUDA RNG backend: auto|on|off (0/1 are accepted as well).
 #   auto -> use CUDA when a toolkit is present (and GEM_SKIP_CUDA is OFF), else the SIMD/CPU engine
 #   on   -> require CUDA (FATAL_ERROR if no toolkit / SKIPALLCUDA)
 #   off  -> never use CUDA for the RNG
@@ -92,7 +92,7 @@ set(GEM_USE_CUDA_RNG "auto" CACHE STRING "Use CUDA for RNG in Hap: auto|on|off")
 set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 
 # Tri-state opt-in for the GPU consumer (GGPUConsumerT) built INTO the courtier library, exposing
-# the "gpu" consumer mnemonic: auto|on|off (legacy 0/1 still accepted). Like the MPI consumer this
+# the "gpu" consumer mnemonic: auto|on|off (0/1 are accepted as well). Like the MPI consumer this
 # is an opt-in add-on: when enabled the courtier library carries the CUDA (NVRTC + driver API)
 # device backend, its only backend; when disabled no GPU code is compiled and "gpu" is not a
 # selectable consumer (example cuda-worker and the GPU benchmark are skipped too). Independent of
@@ -350,9 +350,9 @@ endif()
 # features stay independent yet share a single source of truth (the detection + SKIPALLCUDA).
 #
 #   _gem_cuda_available -> a usable CUDA toolkit was detected and not skipped
-#   value -> ON  (legacy 1/TRUE/YES/ON) : require CUDA, FATAL_ERROR if unavailable
+#   value -> ON  (also 1/TRUE/YES/ON)   : require CUDA, FATAL_ERROR if unavailable
 #   value -> AUTO                       : enable iff a toolkit is available, else fall back
-#   value -> OFF (legacy 0/FALSE/NO/empty) : disabled
+#   value -> OFF (also 0/FALSE/NO/empty) : disabled
 #   anything else                       : FATAL_ERROR (must be auto|on|off)
 set(_gem_cuda_available FALSE)
 if((NOT GEM_SKIP_CUDA) AND CMAKE_CUDA_COMPILER)
@@ -360,7 +360,7 @@ if((NOT GEM_SKIP_CUDA) AND CMAKE_CUDA_COMPILER)
 endif()
 
 # gem_resolve_tristate(<in_var> <out_var> <label> <available> <why_not>): resolves the auto|on|off
-# cache STRING <in_var> (legacy 1/TRUE/YES/ON and 0/FALSE/NO/OFF/empty are taken as on and off)
+# cache STRING <in_var> (1/TRUE/YES/ON and 0/FALSE/NO/OFF/empty are taken as on and off as well)
 # into the normal boolean <out_var>. <available> says whether the feature can be built; <why_not>
 # says why not, for the messages: on without it stops the configure, auto without it says so in a
 # STATUS line, any other value stops the configure.
@@ -637,8 +637,7 @@ ELSE ()
 	MESSAGE (STATUS "Doxygen not found; the per-library doc targets and 'make doc' are disabled.")
 ENDIF ()
 
-# Self-contained per-library subtrees under libs/; the legacy split-by-kind
-# include/, src/, tests/, examples/, benchmarks/ trees no longer exist. The
+# Self-contained per-library subtrees under libs/. The
 # layers: weft (the standalone serialization engine) at the bottom, common on
 # weft, dietrich, hap and courtier each on common and so on weft (three peers),
 # geneva on all of them; a library may include everything below it, also
@@ -877,7 +876,7 @@ IF (GEM_BUILD_TESTS)
 	#   MpiWithoutLauncher  the MPI consumer required (on) with tests, but no MPI launcher
 	#   OtherSystem         a system other than Linux (or, with a warning, macOS)
 	#   MqttNotOnOrOff      GEM_BUILD_WITH_MQTT_CONSUMER other than on or off
-	#   GemBuildType        the former second name of the build type
+	#   GemBuildType        GEM_BUILD_TYPE given instead of CMAKE_BUILD_TYPE
 	#   MpiOnWithoutMpi     the MPI consumer required (on), but no MPI found
 	#   MpiNotAutoOnOff     GEM_BUILD_WITH_MPI_CONSUMER other than auto, on or off
 	#   CxxStandard98       a C++ standard below 23 whose number is larger (98)
@@ -1133,14 +1132,20 @@ IF (GEM_BUILD_TESTS)
 	# Every installed header compiles on its own (Inv 19: the installed header set is
 	# self-contained), so a user may include any one of them first. One translation unit per
 	# header, which includes only that header, in a target outside "all" that the test builds in
-	# parallel. The MPI headers need the MPI library, which only an MPI build has.
+	# parallel. The headers that need mpi.h, directly or through another header, need the MPI
+	# library, which only an MPI build has.
+	INCLUDE(GemHeadersNeedingMpi)
 	SET(_alone_dir ${CMAKE_BINARY_DIR}/HeadersCompileAlone)
 	SET(_alone_sources)
 	FOREACH(_lib IN ITEMS weft common hap dietrich courtier geneva)
 		FILE(GLOB_RECURSE _headers CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR}/libs/${_lib}/include
 			${PROJECT_SOURCE_DIR}/libs/${_lib}/include/*.hpp)
+		SET(_needing_mpi)
+		IF(NOT TARGET ${COURTIER_MPI_LIBNAME})
+			gem_headers_needing_mpi(${PROJECT_SOURCE_DIR}/libs/${_lib}/include _needing_mpi)
+		ENDIF()
 		FOREACH(_header IN LISTS _headers)
-			IF(_header MATCHES "^courtier/mpi/" AND NOT TARGET ${COURTIER_MPI_LIBNAME})
+			IF(_header IN_LIST _needing_mpi)
 				CONTINUE()
 			ENDIF()
 			STRING(REGEX REPLACE "\\.hpp$" ".cpp" _tu ${_alone_dir}/${_header})
@@ -1153,7 +1158,7 @@ IF (GEM_BUILD_TESTS)
 	IF(TARGET ${COURTIER_MPI_LIBNAME})
 		TARGET_LINK_LIBRARIES(HeadersCompileAlone PRIVATE $<COMPILE_ONLY:${COURTIER_MPI_LIBNAME}>)
 	ELSE()
-		MESSAGE(STATUS "HeadersCompileAlone leaves out courtier/mpi/: no MPI in this build")
+		MESSAGE(STATUS "HeadersCompileAlone leaves out the headers that need mpi.h: no MPI in this build")
 	ENDIF()
 	ADD_TEST(
 		NAME HeadersCompileAlone
@@ -1161,6 +1166,16 @@ IF (GEM_BUILD_TESTS)
 	)
 	SET_TESTS_PROPERTIES(HeadersCompileAlone PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(HeadersCompileAlone L)
+	# The headers a build without MPI leaves out include those that need mpi.h only through another
+	# header (the MPI consumer's), not only those of courtier/mpi/.
+	ADD_TEST(
+		NAME HeadersNeedingMpiFound
+		COMMAND ${CMAKE_COMMAND} -DINCLUDE_DIR=${PROJECT_SOURCE_DIR}/libs/courtier/include
+			"-DEXPECT=courtier/mpi/GMPICalls.hpp;courtier/consumers/GMPIConsumerT.hpp;courtier/consumers/GMPIConsumerProviderT.hpp"
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/GemHeadersNeedingMpi.cmake
+	)
+	SET_TESTS_PROPERTIES(HeadersNeedingMpiFound PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(HeadersNeedingMpiFound S)
 
 	# The rule of CheckFigureTitles.cmake on two figures of one pad with a canvas label: a series
 	# with a blank title (the plotting library's " " for an unlabelled series) shows no second
@@ -1262,8 +1277,7 @@ IF (GEM_BUILD_TESTS)
 ENDIF ()
 
 # Tests / examples / benchmarks are gated and dispatched inside each library's
-# own CMakeLists.txt (common/, hap/, courtier/, geneva/) now that the legacy
-# top-level tests/ examples/ benchmarks/ trees have been removed. CTest was
+# own CMakeLists.txt (common/, hap/, courtier/, geneva/). CTest is
 # enabled earlier (above ADD_SUBDIRECTORY (common)) so per-library add_test()
 # calls register.
 

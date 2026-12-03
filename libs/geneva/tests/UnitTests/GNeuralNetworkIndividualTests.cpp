@@ -50,10 +50,9 @@
 #include <string>
 #include <vector>
 
-#include <unistd.h> // getpid()
-
 #include "GNeuralNetworkTestData.hpp"
 #include "common/GExceptions.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "dietrich/plotting/GPlotDesigner.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 
@@ -94,8 +93,7 @@ TEST_CASE(
     CHECK_THROWS_AS(ind.writeTrainedNetwork(""), Gem::Common::gem_exception);
 
     // A file name that can be written is accepted.
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() /
-                                      ("geneva-nn-writers-" + std::to_string(::getpid()));
+    const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("geneva-nn-writers");
     std::filesystem::create_directories(dir);
     ind.writeTrainedNetwork((dir / "trainedNetwork.hpp").string());
     CHECK(std::filesystem::exists(dir / "trainedNetwork.hpp"));
@@ -103,11 +101,9 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// writeVisualizationFile() wrote a C++ program, which in turn wrote a ROOT macro; the program did
-// not compile as written (a Boost generator without its header), sampled y over the range of x,
-// and its ROOT macro drew no axes when the lowest band of the output was empty. The figure is now
-// drawn through dietrich: its data description -- the one every backend draws from -- holds one
-// colour-mapped surface on a regular grid over the whole range of the training data.
+// The figure of the network's output is drawn through dietrich: its data description -- the one
+// every backend draws from -- holds one colour-mapped surface on a regular grid over the whole
+// range of the training data.
 TEST_CASE(
     "The figure of the network's output covers the range of its training data",
     "[individuals][nn]"
@@ -154,8 +150,7 @@ TEST_CASE(
     "[individuals][nn]"
 ) {
     const GNeuralNetworkIndividual ind = makeIndividual();
-    const std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / ("geneva-nn-figure-" + std::to_string(::getpid()));
+    const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("geneva-nn-figure");
     std::filesystem::create_directories(dir);
 
     const auto text_of = [](const std::filesystem::path &file) {
@@ -184,14 +179,12 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The C++ header writeTrainedNetwork() writes declared its loop counters `register`, a storage
-// class removed in C++17: clang refused the header, gcc warned. The header is compiled here as a
-// user's program would compile it, with the compiler of this build, as C++17 and with warnings as
-// errors.
+// The C++ header writeTrainedNetwork() writes compiles as a user's program would compile it, with
+// the compiler of this build, as C++17 and with warnings as errors (no `register`, a storage class
+// removed in C++17).
 TEST_CASE("The header of the trained network compiles as C++17", "[individuals][nn]") {
     GNeuralNetworkIndividual ind = makeIndividual();
-    const std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / ("geneva-nn-header-" + std::to_string(::getpid()));
+    const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("geneva-nn-header");
     std::filesystem::create_directories(dir);
     const std::filesystem::path header = dir / "trainedNetwork.hpp";
     const std::filesystem::path log = dir / "compile.log";

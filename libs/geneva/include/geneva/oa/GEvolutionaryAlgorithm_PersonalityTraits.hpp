@@ -39,7 +39,6 @@
 
 // Geneva headers go here
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
-#include "geneva/oa/GParetoTag.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -47,28 +46,23 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * This class adds variables and functions to GPersonalityTraits that are specific to the dimension-aware
- * adaptive evolutionary algorithm ("ea"). It is a near-twin of GSepCmaEvolutionStrategy_PersonalityTraits
- * (same pareto-front tag), but derives from the parent/child traits.
+ * The personality traits of the dimension-aware adaptive evolutionary algorithm ("ea"): the parent/child
+ * traits, with no state of its own; the type names the algorithm's personality.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class GEvolutionaryAlgorithm_PersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<
         GEvolutionaryAlgorithm_PersonalityTraits,
-        GBaseParChildPersonalityTraits>
-  , public GParetoTag {
+        GBaseParChildPersonalityTraits> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
-    // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_(). GParetoTag
-    // is a plain mixin (no quartet); its is_on_pareto_front_ rides in localMembers_.
+    // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class'es local data members */
+    /** @brief This class adds no data members; the explicit empty list is required */
     template <typename self_type>
-    auto localMembers_(this self_type &self) {
-        return std::make_tuple(
-            Gem::Common::make_member("is_on_pareto_front_", self.is_on_pareto_front_)
-        );
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -83,10 +77,6 @@ public:
         default;
     /** @brief The standard destructor */
     ~GEvolutionaryAlgorithm_PersonalityTraits() override = default;
-
-    // The pareto-front tag (isOnParetoFront / resetParetoTag / setIsNotOnParetoFront)
-    // is inherited from the GParetoTag mixin; the member is serialized below under
-    // the NVP name the checkpoints of these traits carry.
 
 protected:
     /***************************************************************************/

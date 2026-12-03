@@ -714,10 +714,10 @@ inline double readRepresentativeMaxSigma(const GAdaptionConfig &cfg, double fall
  * so the data-oriented adaption can be driven outside an optimization algorithm (test individuals'
  * modify hooks, standalone perturbation loops, serialization benchmarks). Construct once with the
  * individual's authored OA-owned config and call adapt() repeatedly to preserve sigma self-adaptation
- * across iterations, exactly as the individual's former adapt() did via its own per-individual aux state.
- * The config is validated against the genome's structure, must give every active group an adaptor
- * (as an adapting algorithm demands) and is copied (its base data is all the data-oriented adaption
- * needs). An automatic self-adaption rate is DEFAULTSIGMASIGMA here, as in simulated annealing.
+ * across iterations. The config is validated against the genome's structure, must give every active
+ * group an adaptor (as an adapting algorithm demands) and is copied (its base data is all the
+ * data-oriented adaption needs). An automatic self-adaption rate is DEFAULTSIGMASIGMA here, as in
+ * simulated annealing.
  */
 // clang-format off
 //! [adaptors-standalone]

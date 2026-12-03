@@ -46,7 +46,7 @@
 #include "geneva/oa/GAdaption.hpp"
 
 using namespace Gem::Common;
-using namespace Gem::Dietrich; // plotting types live here now
+using namespace Gem::Dietrich;
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Individuals;
 

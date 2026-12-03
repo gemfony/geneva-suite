@@ -131,7 +131,7 @@ concept TakesNumbersWithoutName = requires(builder_type b) { b.addDoubles(2, {-5
 /******************************************************************************/
 TEST_CASE("GGenomeBuilder: every type has every form", "[flat][builder]") {
     GGenomeBuilder b;
-    // The forms the old interface had for double only: unbounded groups, and a start value each
+    // The forms for every type, not only double: unbounded groups, and a start value each
     b.addFloats(2, Genome::Unbounded{.init_range = {-1.f, 1.f}}).separateGroups();
     b.addInt32s(3, Genome::Unbounded{.init_range = {-4, 4}})
         .init(std::vector<std::int32_t>{1, 2, 3});
@@ -243,11 +243,10 @@ TEST_CASE(
     "GGenomeBuilder: randomInit() never draws the excluded upper end of a range",
     "[flat][builder]"
 ) {
-    // Regression: std::uniform_real_distribution may return its upper end (lower + (upper - lower)
-    // * u rounds up), and randomInit() then refused the value as outside the half-open range
-    // ("External value 0.6 is outside the half-open range [0.3, 0.6)", once in a while in the
-    // Mona Lisa example's tests). A range one unit of the last place wide rounds up for about half
-    // of the draws, so 200 draws of each type find it with certainty.
+    // std::uniform_real_distribution may return its upper end (lower + (upper - lower) * u rounds
+    // up); randomInit() must not refuse that value as outside the half-open range ("External value
+    // 0.6 is outside the half-open range [0.3, 0.6)"). A range one unit of the last place wide
+    // rounds up for about half of the draws, so 200 draws of each type find it with certainty.
     const float f_lower = 1.F;
     const float f_upper = std::nextafter(f_lower, 2.F);
     const double d_lower = 1.;
@@ -359,8 +358,8 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * Regression: the random start of a bounded int32 parameter was drawn from its bounds, whatever its
- * perimeter said, while double and float parameters were drawn from the perimeter.
+ * The random start of a bounded int32 parameter is drawn from its perimeter, as for double and
+ * float parameters, not from its bounds.
  */
 TEST_CASE(
     "GGenomeBuilder: perimeter narrows the random start of bounded int32 parameters",

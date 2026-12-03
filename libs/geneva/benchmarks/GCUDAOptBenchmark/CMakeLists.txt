@@ -31,7 +31,7 @@
 # consumer (folded into gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON) that example
 # cuda-worker uses -- a whole population scored in one bulk,
 # runtime-compiled kernel launch. The kernel (kernels/benchmark_eval.cu via NVRTC)
-# is loaded at run time, so this target no longer enables the CUDA language at build time: it builds
+# is loaded at run time, so this target does not enable the CUDA language at build time: it builds
 # with an ordinary C++ toolchain.
 
 SET ( EXECUTABLENAME GCUDAOptBenchmark )
@@ -50,7 +50,7 @@ TARGET_INCLUDE_DIRECTORIES ( ${EXECUTABLENAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 SET ( LIBRARIES_TO_LINK
 	${GENEVA_LIBRARIES}
 	${Boost_LIBRARIES}
-	# GFunctionIndividual is no longer in the geneva library; compiled in via its object library.
+	# GFunctionIndividual is not in the geneva library; compiled in via its object library.
 	GFunctionIndividual-obj
 )
 
@@ -82,9 +82,9 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/benchmarks/${
 # configure-time-detected dependency); what keeps it out of the development loop is its measured size
 # (XL), not a flag.
 #
-# The TIMEOUT is ~3x that measurement. The former 2500 s was only 1.8x, which is not enough margin for
-# a wall-clock comparison of BACKENDS: a slower or busier machine, or one whose GPU is shared, would
-# have tripped the clock and reported a defect that is not there.
+# The TIMEOUT is ~3x that measurement: a wall-clock comparison of BACKENDS needs that margin, or a
+# slower or busier machine, or one whose GPU is shared, trips the clock and reports a defect that
+# is not there.
 ADD_TEST ( ${EXECUTABLENAME} ${EXECUTABLENAME} )
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 4500 )
 GEM_TEST_SIZE(${EXECUTABLENAME} XL)

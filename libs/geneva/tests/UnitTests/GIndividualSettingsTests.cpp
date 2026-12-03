@@ -42,6 +42,7 @@
 
 #include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "geneva/individuals/GDelayIndividual.hpp"
 #include "geneva/individuals/GExternalEvaluatorIndividual.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -56,7 +57,7 @@ namespace {
 
 /** A fresh path below the temporary directory */
 std::filesystem::path scratch(const std::string &tag) {
-    auto base = std::filesystem::temp_directory_path() / "gem_individual_settings_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_individual_settings_tests");
     std::filesystem::create_directories(base);
     auto path = base / (tag + ".json");
     std::filesystem::remove(path);

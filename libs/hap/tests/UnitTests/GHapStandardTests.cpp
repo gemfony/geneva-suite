@@ -51,7 +51,7 @@ TEST_CASE_METHOD(GHap_tests, "GHap failures_expected", "[hap][standard][failures
     failures_expected();
 }
 
-// PRE-2: a request of 0 producer threads must auto-size to the hardware (not fall back to a fixed 2).
+// A request of 0 producer threads must auto-size to the hardware (not fall back to a fixed 2).
 TEST_CASE("GHap autoProducerThreadCount is hardware-derived and clamped", "[hap][standard]") {
     const std::uint16_t n = Gem::Hap::autoProducerThreadCount();
 
@@ -72,13 +72,11 @@ TEST_CASE("GHap autoProducerThreadCount is hardware-derived and clamped", "[hap]
     REQUIRE(n == expected);
 }
 
-// PRE-1: the factory exposes supply-health counters so RNG production/starvation is observable.
 TEST_CASE("GHap seeds carry more than 32 bits", "[hap][standard]") {
-    // Regression: every seed was one 32-bit word of a std::seed_seq, so each engine -- a producer's
-    // or the private one of a LOCAL proxy -- started in one of only 2^32 states, although the seed
-    // type and the engine's seed both hold 64 bits. With many engines two then share a stream. A
-    // 64-bit seed has a high half of zero with probability 2^-32; among 64 seeds that does not
-    // happen for all of them.
+    // Every seed carries 64 bits, so that each engine -- a producer's or the private one of a LOCAL
+    // proxy -- can start in more than 2^32 states (with only 2^32, two of many engines share a
+    // stream). A 64-bit seed has a high half of zero with probability 2^-32; among 64 seeds that
+    // does not happen for all of them.
     if(sizeof(Gem::Hap::seed_type) < 8) {
         SKIP("the seed type of this platform holds 32 bits");
     }
@@ -114,10 +112,9 @@ TEST_CASE("GHap factory exposes supply-health counters", "[hap][standard]") {
     REQUIRE(t2 >= t1);
 }
 
-// Regression (2026-07-18): setNProducerThreads() must record the new count even when the producer
-// threads are already running. On the unfixed code the started-threads branch launched the missing
-// threads but never stored the new count, so the getter kept the stale value and every subsequent
-// grow request re-computed its delta from that stale count, silently spawning duplicate producers.
+// setNProducerThreads() must record the new count even when the producer threads are already
+// running. Guards against a getter that keeps the stale value, from which every subsequent grow
+// request re-computes its delta, silently spawning duplicate producers.
 TEST_CASE(
     "GHap setNProducerThreads keeps its count in step with the running pool",
     "[hap][standard]"
@@ -154,10 +151,10 @@ TEST_CASE(
     "bi_normal_distribution: reset() forgets cached values and restoreParams() restores",
     "[hap][standard]"
 ) {
-    // Regression: reset() restored the construction parameters and kept the cached second value of
-    // the embedded normal distribution -- the opposite of what reset() means for the standard
-    // distributions -- and the class was not assignable. A standard engine with a fixed seed is used
-    // here (not hap), so that two draws can be compared.
+    // reset() restores the construction parameters and drops the cached second value of the
+    // embedded normal distribution, as reset() does for the standard distributions, and the class
+    // is assignable. A standard engine with a fixed seed is used here (not hap), so that two draws
+    // can be compared.
     using Gem::Hap::bi_normal_distribution;
     bi_normal_distribution<double> used(1., 2., 1., 3.);
     std::mt19937_64 engine(42);

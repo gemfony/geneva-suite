@@ -191,7 +191,7 @@ G_CALLABLE inline double rosenbrock(const double *x, int n) {
 /**
  * @brief Ackley pairwise variant (Geneva-specific): f = Σ[e⁻⁰·²√(xᵢ²+xᵢ₊₁²)+3(cos2xᵢ+sin2xᵢ₊₁)], n≥2
  *
- * Non-canonical form retained for backward compatibility.
+ * Non-canonical form (Geneva's pairwise variant).
  * For the standard formulation (a basic function of the CEC suites), use ackleyCanonical().
  *
  * @param x Pointer to the array of n parameter values (n≥2 expected)

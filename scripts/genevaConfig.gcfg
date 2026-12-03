@@ -101,7 +101,7 @@ BUILDMPICONSUMER="auto"
 # optimisation benchmark are built only when this is enabled. Independent of USECUDARNG (a
 # separate Hap feature). SKIPALLCUDA still forces the whole consumer off.
 # Tri-state: "auto" (use a found CUDA toolkit, else off) | "on" (require CUDA, fail if absent)
-# | "off" (never build it). Legacy "0"/"1" are still accepted.
+# | "off" (never build it). "0"/"1" are accepted as well.
 BUILDGPUCONSUMER="auto"
 
 # Whether to build the MQTT transport into the courtier library and expose the "mqtt" consumer
@@ -161,12 +161,6 @@ FORCECUDA="0"
 #
 # It configures and compiles the whole tree cleanly, including the Boost.Asio-using
 # CUDA examples/benchmark (GCUDAWorker, GCUDAOptBenchmark).
-#
-# Historic note (Ubuntu 24.04 + glibc 2.39 only): an older 13.1's
-# check_language(CUDA) failed because glibc 2.39 re-declared rsqrt with
-# noexcept(true) (__THROW) after CUDA's crt/math_functions.h declared it
-# without, and cudafe++ treated this as a hard error.  That glibc/rsqrt
-# interaction does not occur on glibc 2.43+.
 CUDA_NVCC=""
 CUDA_ROOT=""
 
@@ -181,7 +175,7 @@ CLANG_FORMAT=""
 # CUDA examples and benchmarks are built automatically when nvcc is found,
 # independently of this setting.
 # Tri-state: "auto" (use a found CUDA toolkit, else the SIMD/CPU RNG engine) | "on"
-# (require CUDA, fail if absent) | "off" (never use CUDA). Legacy "0"/"1" still accepted.
+# (require CUDA, fail if absent) | "off" (never use CUDA). "0"/"1" are accepted as well.
 USECUDARNG="auto"
 
 # Build example cuda-worker (GCUDAWorker) with float parameters + a float GPU kernel instead of

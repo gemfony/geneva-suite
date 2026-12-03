@@ -74,7 +74,7 @@ TEST_CASE(
 
 /******************************************************************************/
 // GTestIndividual1: adaption, processing status and personality through the individual's public
-// interface (formerly its own self-test functions).
+// interface.
 
 namespace {
 

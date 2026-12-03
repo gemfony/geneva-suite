@@ -178,7 +178,7 @@ TEST_CASE(
 }
 
 TEST_CASE("GCompletionLatch: a count_down beyond the armed count is refused", "[common][latch]") {
-    // Regression: the count wrapped below zero, and wait() would never have returned
+    // The count does not wrap below zero, where wait() would never return
     GCompletionLatch latch(1);
     CHECK(latch.count_down());
     CHECK_THROWS_AS(latch.count_down(), Gem::Common::gem_exception);

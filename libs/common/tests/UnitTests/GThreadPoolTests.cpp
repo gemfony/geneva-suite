@@ -108,8 +108,7 @@ std::size_t &failingAllocation() {
 TEST_CASE("GThreadPool construction and getNThreads", "[common][thread-pool]") {
     GThreadPool const pool(4);
     // Workers start eagerly in the constructor, so getNThreads() reports the live
-    // count right away (this is the modernised behaviour: the old Boost.Asio-based pool
-    // created threads lazily on the first submission and reported 0 until then).
+    // count right away, not 0 until the first submission.
     REQUIRE(pool.getNThreads() == 4);
 
     GThreadPool const zero(0); // 0: the hardware threads assigned to the process
@@ -120,8 +119,8 @@ TEST_CASE(
     "GThreadPool asked for 0 threads starts the assigned hardware threads",
     "[common][thread-pool]"
 ) {
-    // Regression: both constructors and setNThreads() started 2 threads for a request of 0
-    // (DEFAULTNHARDWARETHREADS), while their comments promised the hardware default.
+    // Both constructors and setNThreads() start the hardware default for a request of 0, not
+    // DEFAULTNHARDWARETHREADS (2).
     GThreadPool const budgeted("test:zero", 0, Gem::Common::Concurrency::ThreadElasticity::Elastic);
     CHECK(budgeted.getNThreads() == Gem::Common::getNHardwareThreads());
 
@@ -284,8 +283,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// setNThreads: grows and shrinks while staying functional. Mirrors the old
-// behaviour the manual GThreadPoolTest exercised, but as a fast unit test.
+// setNThreads: grows and shrinks while staying functional.
 
 TEST_CASE(
     "GThreadPool setNThreads grows and shrinks and stays functional",
@@ -422,12 +420,12 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * Regression guard: a budgeted pool's reservation must follow setNThreads().
+ * A budgeted pool's reservation must follow setNThreads().
  *
- * budget_reservation_ is taken once in the budgeted constructor. setNThreads() used to resize
- * the worker set without touching it, so after pool.setNThreads(6) on a pool built with 2 the
- * process-wide ledger still counted 2 while 6 workers ran -- making reserved() and the
- * oversubscription warning derived from it provably wrong for the rest of the pool's life.
+ * budget_reservation_ is taken in the budgeted constructor and resized with the worker set. Guards
+ * against a pool that, after pool.setNThreads(6) on a pool built with 2, leaves the process-wide
+ * ledger at 2 while 6 workers run -- making reserved() and the oversubscription warning derived
+ * from it wrong for the rest of the pool's life.
  *
  * The budget is a process-global shared by every other pool in the test binary, so this asserts
  * DELTAS against a baseline taken at entry, never absolute totals.
@@ -498,9 +496,9 @@ TEST_CASE(
 // Calls from a task of the same pool, and the pool's own-worker mark.
 
 /**
- * Regression: blocking_for_each() from a task of the same pool waited for tasks that only the
- * pool's own workers can run. With both workers of a pool of 2 inside such a call, no worker was
- * left and both calls hung for good. They are refused now. The futures are waited for with a time
+ * blocking_for_each() from a task of the same pool is refused: it would wait for tasks that only
+ * the pool's own workers can run, and with both workers of a pool of 2 inside such a call, no
+ * worker would be left and both calls would hang for good. The futures are waited for with a time
  * limit; on a hang the pool is leaked, since its stuck workers could never be joined.
  */
 TEST_CASE(
@@ -537,8 +535,8 @@ TEST_CASE(
 }
 
 /**
- * Regression: wait() and setNThreads() from a task of the same pool waited for the task that
- * called them to end. Both are refused now (time limit and leak on a hang as above).
+ * wait() and setNThreads() from a task of the same pool are refused: they would wait for the task
+ * that called them to end (time limit and leak on a hang as above).
  */
 TEST_CASE(
     "GThreadPool wait() and setNThreads() from a task of the same pool are refused",
@@ -611,9 +609,9 @@ TEST_CASE(
 // Submissions to a closing pool.
 
 /**
- * Regression: when the pool was closing, blocking_for_each() dropped the refused tasks without
- * counting its latch down, and then waited for them for good. Now it waits for the queued ones
- * and throws. The pool is destroyed in a second thread while one worker is held in a task, so the
+ * When the pool is closing, blocking_for_each() waits for the tasks it has queued and throws; it
+ * does not drop the refused tasks without counting its latch down and then wait for them for
+ * good. The pool is destroyed in a second thread while one worker is held in a task, so the
  * queue is closed while the pool still exists; the call runs in a thread of its own with a time
  * limit (detached on a hang, it owns all it uses).
  */
@@ -716,8 +714,8 @@ TEST_CASE(
 }
 
 /**
- * Regression: getNThreads() read n_threads_ without a lock while setNThreads() wrote it, a data
- * race by the rules of the language (seen by ThreadSanitizer). The atomics of the test are
+ * getNThreads() may be read while setNThreads() writes the thread count, without a data race by
+ * the rules of the language (ThreadSanitizer checks it). The atomics of the test are
  * relaxed, so that they order nothing a race detector could rely on.
  */
 TEST_CASE("GThreadPool getNThreads may be read while setNThreads runs", "[common][thread-pool]") {
@@ -758,9 +756,9 @@ TEST_CASE(
 }
 
 /**
- * Regression: when a submission of blocking_for_each() threw (out of memory), the exception left
- * the call while the tasks already queued still ran on pointers into the caller's items and on
- * its per_item. Now they are waited for first. One allocation of the calling thread during the
+ * When a submission of blocking_for_each() throws (out of memory), the tasks already queued, which
+ * run on pointers into the caller's items and on its per_item, are waited for before the exception
+ * leaves the call. One allocation of the calling thread during the
  * submissions fails (the seam above); the number of the first allocation of the second element's
  * submission is taken from a run with one element.
  */

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Geneva release-test harness — command-line entry point.
 
-Drives the checks in ReleaseTestplan.md across a matrix of guest operating
-systems, compilers and build types, inside containers (or VMs), and produces a
-pass/fail report.
+Runs the release checks of ``releaseharness.checks`` (README.md lists what each
+checks) across a matrix of guest operating systems, compilers and build types,
+inside containers, and produces a pass/fail report.
 
 Sub-commands:
   plan       expand and print the matrix (use --dry-run to also print commands)
@@ -142,7 +142,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         marker = {
             "WORKING": "[ ok ]",
             "VERSION_MISMATCH": "[warn]",
-            "PERMISSION_DENIED": "[FAIL]",
             "UNREACHABLE": "[FAIL]",
             "ABSENT": "[ -- ]",
         }.get(d.state, "[ ?? ]")
@@ -161,7 +160,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         print("No working container backend. Follow the recommendations above "
               "(Podman is preferred: rootless, no daemon, no group needed).")
     print(f"\nGPU usable for CUDA matrix entries: "
-          f"{'yes' if gpu_available() else 'no (CUDA skipped)'}")
+          f"{'yes' if gpu_available() else 'no (the CUDA cells are refused)'}")
     return 0 if any_backend_ok else 1
 
 
@@ -193,8 +192,7 @@ def _expand(cfg, args) -> list:
     full = _resolve_tier(args)
     medium = _resolve_medium(args)
     only = _parse_build_types(getattr(args, "build_type", None))
-    jobs = matrix_mod.expand(cfg, full=full, gpu_available=gpu_available(),
-                             only_build_types=only, medium=medium)
+    jobs = matrix_mod.expand(cfg, full=full, only_build_types=only, medium=medium)
     return matrix_mod.apply_filter(jobs, getattr(args, "filter", None))
 
 
@@ -208,7 +206,7 @@ def cmd_plan(cfg, args) -> int:
     print(f"  source_dir: {cfg.source_dir}")
     print(f"  workdir:    {cfg.workdir}")
     print(f"  backend:    {cfg.backend}")
-    print(f"  GPU:        {'available' if gpu_available() else 'absent (CUDA skipped)'}")
+    print(f"  GPU:        {'available' if gpu_available() else 'absent (the CUDA cells are refused)'}")
     print()
     for j in jobs:
         print(f"  {j.slug:<48} [{j.label}]")
@@ -242,8 +240,7 @@ def cmd_provision(cfg, args) -> int:
         log.error("backend %s not available; cannot provision. Try `doctor`.",
                   backend.name)
         return 2
-    return orchestrator.provision(backend, jobs, layout,
-                                  boost_root=cfg.boost_root, verbose=verbose)
+    return orchestrator.provision(backend, jobs, layout, verbose=verbose)
 
 
 def cmd_run(cfg, args) -> int:
@@ -262,7 +259,8 @@ def cmd_run(cfg, args) -> int:
 
     rep = orchestrator.run_matrix(
         backend, jobs, layout, cfg.source_dir,
-        quick=not full, dry_run=dry, max_parallel=cfg.jobs, verbose=verbose,
+        quick=not full, dry_run=dry, max_parallel=cfg.jobs, cores=cfg.cores_per_cell,
+        verbose=verbose,
     )
     text = report.render_text(rep)
     print("\n" + text)

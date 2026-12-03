@@ -53,6 +53,7 @@
 #include "common/record/GJsonLinesSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 
@@ -80,7 +81,7 @@ public:
 
 // Build a unique scratch path for file-based tests.
 std::filesystem::path scratch(std::string const &tag) {
-    auto base = std::filesystem::temp_directory_path() / "gem_logger_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_logger_tests");
     std::filesystem::create_directories(base);
     return base / tag;
 }
@@ -177,7 +178,7 @@ TEST_CASE("GConsoleLogger::log: callable", "[common][logger]") {
 }
 
 // The severity overloads of GBaseLogTarget are callable through the concrete type. GConsoleLogger
-// overrides only the forms without severity, which hid them: these calls did not compile.
+// overrides only the forms without severity; a using-declaration keeps the severity forms callable.
 static_assert(requires(GConsoleLogger const &l) {
     l.log(std::string(), logType::WARNING);
     l.logWithSource(std::string(), std::string(), logType::WARNING);
@@ -568,7 +569,7 @@ TEST_CASE(
 }
 
 // A string literal names a source with withSource(), a character string a file with toFile(): the
-// former call operator took a std::string or a std::filesystem::path, and a literal fitted both.
+// literal must not be ambiguous between a std::string and a std::filesystem::path.
 TEST_CASE("GLogger: withSource() and toFile() take a string literal", "[common][logger]") {
     auto target = std::make_shared<SeverityTarget>();
     GEM_LOGGER.addLogTarget(target);

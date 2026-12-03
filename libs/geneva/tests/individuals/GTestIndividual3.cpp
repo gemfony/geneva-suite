@@ -55,8 +55,8 @@ constexpr double GTI_DEF_ADPROB = 0.05;
 /**
  * @brief The default constructor
  *
- * Builds a flat genome that reproduces the historical nested structure (GTI_DEF_NITEMS records of ten
- * constrained doubles each) and random-initialises all parameters within their bounds.
+ * Builds a flat genome of GTI_DEF_NITEMS records of ten
+ * constrained doubles each and random-initialises all parameters within their bounds.
  */
 GTestIndividual3::GTestIndividual3() {
     using namespace Gem::Geneva;
@@ -125,7 +125,7 @@ std::vector<double> GTestIndividual3::evaluate() {
  * @brief Get all data members of this class as a plain array
  *
  * Streamlines the genome's doubles and copies them, narrowed to float, into a freshly allocated array
- * (with an array deleter) in the same positional order the historical nested structure produced.
+ * (with an array deleter), record by record.
  *
  * @return A shared pointer to a float array of size 10 * GTI_DEF_NITEMS holding all parameter values
  */

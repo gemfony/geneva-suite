@@ -160,8 +160,8 @@ ELSEIF ( HAP_HAS_NEON AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64" )
 ELSE ()
 	# No SIMD backend for this host: either a pre-AVX2 x86-64 CPU (NEON is baseline-mandatory on
 	# AArch64, so it is not that), or an architecture other than x86-64 / AArch64 (only those two
-	# have a SIMD backend). Warn and fall back to the scalar engine -- decided policy, do not
-	# hard-fail -- so a non-SIMD build is never silent.
+	# have a SIMD backend). Warn and fall back to the scalar engine (not an error: it is a full
+	# replacement, only slower), so a non-SIMD build is never silent.
 	MESSAGE ( WARNING
 		"Hap: no SIMD bulk-refill backend available on this host -- falling back to the slower "
 		"scalar xoshiro256++ refill. On x86-64 this means a pre-AVX2 CPU (AVX2 / Haswell 2013+ is "

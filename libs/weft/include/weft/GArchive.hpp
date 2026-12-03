@@ -171,7 +171,7 @@ named_base_object_t<base_type, derived_type> named_base(const char *name, derive
 
 /**
  * @brief Empty marker base of every @c GArchive codec, so generic serialization
- * code can branch on "is this a GArchive?" (vs a Boost archive) at compile time
+ * code can branch on "is this a GArchive?" (vs any other archive type) at compile time
  * via @ref is_gem_archive_v.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)

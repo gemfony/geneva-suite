@@ -64,7 +64,7 @@ namespace Gem::Common::Record {
  * wall clock (a time stamp, std::chrono::system_clock); or the steady clock (the seconds since
  * the stream was declared, as a floating-point value).
  */
-enum class withTime { // NOLINT(readability-identifier-naming) -- the names the maintainer chose
+enum class withTime { // NOLINT(readability-identifier-naming) -- names of the public record API
     none,             // NOLINT(readability-identifier-naming)
     wall,             // NOLINT(readability-identifier-naming)
     steady            // NOLINT(readability-identifier-naming)

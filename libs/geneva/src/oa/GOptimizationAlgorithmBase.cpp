@@ -48,6 +48,7 @@
 #include "geneva/GOptimizationDescription.hpp" // consumerModules() -- where the default consumer lies
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
+#include "geneva/oa/GPopulationTools.hpp" // orderForHandOver()
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GPostProcessorT.hpp"
 #include "weft/GArchive.hpp" // make_nvp()
@@ -420,13 +421,7 @@ bool GOptimizationAlgorithmBase::halted() const {
  */
 std::size_t
 GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algorithm_name) const {
-    if(this->empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "In " << algorithm_name << "::adjustPopulation():" << '\n'
-            << "You didn't add any individuals to the collection. We need at least one." << '\n'
-        );
-    }
+    requireIndividuals_();
 
     const std::size_t n_fp_parms = this->at(0)->countFPParameters(activityMode::ACTIVEONLY);
 
@@ -454,6 +449,57 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
     }
 
     return n_fp_parms;
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses a population without an individual, or with an empty handle, with one message that
+ * names the algorithm: every algorithm builds its population from the individuals it is given.
+ */
+void GOptimizationAlgorithmBase::requireIndividuals_() const {
+    Gem::Common::checkThat(
+        not this->empty(),
+        "The algorithm \"",
+        this->getAlgorithmName(),
+        "\" got no individual to start from. Add at least one before the call to optimize()."
+    );
+    auto const empty_handle =
+        std::ranges::find_if(data_cnt_, [](auto const &p) { return p == nullptr; });
+    Gem::Common::checkThat(
+        empty_handle == data_cnt_.end(),
+        "The algorithm \"",
+        this->getAlgorithmName(),
+        "\" got an empty handle in place of an individual at position ",
+        std::distance(data_cnt_.begin(), empty_handle)
+    );
+}
+
+/******************************************************************************/
+/**
+ * @brief Brings the population to @p n_slots individuals: cuts slots from the end, or appends clones
+ * of the first individual, due for evaluation, and with SlotFill::RANDOM randomly initialised. The
+ * slots that stay are not touched.
+ *
+ * @param n_slots The number of individuals the population holds afterwards (at least one)
+ * @param fill How the appended slots are filled
+ */
+void GOptimizationAlgorithmBase::resizePopulation_(std::size_t n_slots, SlotFill fill) {
+    requireIndividuals_();
+    Gem::Common::checkThat(
+        n_slots > 0,
+        "The algorithm \"",
+        this->getAlgorithmName(),
+        "\" was asked for a population of size 0."
+    );
+
+    std::size_t const n_before = this->size();
+    this->resize_clone(n_slots, this->front());
+    for(auto const &slot : data_cnt_ | std::views::drop(n_before)) {
+        if(fill == SlotFill::RANDOM) {
+            slot->randomInit(activityMode::ACTIVEONLY);
+        }
+        slot->mark_as_due_for_processing();
+    }
 }
 
 /******************************************************************************/
@@ -530,6 +576,11 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // A job resumed from a checkpoint goes on with a run that is past its first iteration
     continues_run_ = resumed_from_checkpoint_;
 
+    // A new run takes over the individuals it is given in the form of the hand-over
+    if(not resumed_from_checkpoint_) {
+        acceptHandOver_();
+    }
+
     // Store any *clean* individuals that have been added to this algorithm
     // in the priority queue. This happens so that best individuals from a
     // previous "chained" optimization run aren't lost. A run resumed from a checkpoint goes on
@@ -574,6 +625,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // in individuals. Optimization algorithms need to re-implement this function to add
     // the required functionality.)
     setIndividualPersonalities();
+    markIndividualPositions();
 
     // Emit the info header, unless we do not want any info (parameter 0).
     // Note that this call needs to come after the initialization, so we have the
@@ -613,10 +665,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // Initialize a file-clock start time for the touchHalt feature, which compares it against a
     // termination file's last_write_time() (both are std::filesystem::file_time_type). C++20's
     // std::chrono::file_clock::now() reads the filesystem clock directly -- no need to create, stat and
-    // remove a marker file. The former touch-a-file approach used a single fixed name in the working
-    // directory, which raced fatally when several algorithms started concurrently (one removed the marker
-    // between another's create and its last_write_time() read, throwing std::filesystem_error and
-    // aborting the process).
+    // remove a marker file, which, with one fixed name in the working directory, would race when
+    // several algorithms start concurrently.
     file_start_time_ = std::chrono::file_clock::now();
 
     // With a limit on evaluations the first iteration must fit into it (the others are checked by
@@ -653,6 +703,10 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
             );
         }
 
+        // Let all individuals know their position, before the archives, the checkpoint and the
+        // monitors see them
+        markIndividualPositions();
+
         // Add the best individuals to the best_global_individuals_pq_
         // and best_iteration_individuals_pq_ vectors
         updateGlobalBestsPQ_(best_global_individuals_pq_);
@@ -663,7 +717,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
         // Give derived classes an opportunity to act on stalls. NOTE that no action
         // may be taken that affects the "dirty" state of individuals
-        if(this->settings().stall_counter_threshold && stallCounterThresholdExceeded()) {
+        if(this->settings().stall_counter_threshold && stallCounterThresholdReached()) {
             actOnStalls_();
         }
 
@@ -708,10 +762,48 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     }
     //! [monitors:info-cycle#3]
 
-    // Remove information particular to the optimization algorithms from the individuals
-    resetIndividualPersonalities();
+    // The population leaves the run in the form of the hand-over
+    handOver_();
 
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief Takes over the individuals a new run starts from: refuses an empty population and an
+ * individual that carries an algorithm's scratch (a giver must clear it, see handOver_() and the
+ * accessors of the bests), and brings them into hand-over order. A set handed over by another run is in that order already; the
+ * individuals a user adds may stand in any order.
+ */
+void GOptimizationAlgorithmBase::acceptHandOver_() {
+    requireIndividuals_();
+    auto const with_scratch =
+        std::ranges::find_if(data_cnt_, [](auto const &ind) { return not ind->scratch().empty(); });
+    Gem::Common::checkThat(
+        with_scratch == data_cnt_.end(),
+        "The algorithm \"",
+        this->getAlgorithmName(),
+        "\" was given an individual at position ",
+        std::distance(data_cnt_.begin(), with_scratch),
+        " that carries the scratch of an optimization algorithm. A run hands its individuals on "
+        "without it; an individual taken from a running algorithm is cleared with "
+        "resetPersonality()."
+    );
+    orderForHandOver(data_cnt_);
+}
+
+/******************************************************************************/
+/**
+ * @brief Hands the population over at the end of a run: clears every individual's algorithm scratch
+ * (its personality and data blocks) and the submission role the algorithm gave it, and brings the
+ * population into hand-over order.
+ */
+void GOptimizationAlgorithmBase::handOver_() {
+    resetIndividualPersonalities();
+    for(auto const &ind : *this) {
+        ind->setSubstitutable(true);
+    }
+    orderForHandOver(data_cnt_);
 }
 
 /******************************************************************************/
@@ -1302,7 +1394,9 @@ std::unique_ptr<Genome::GGenome> GOptimizationAlgorithmBase::getBestGlobalIndivi
     if(best_global_individuals_pq_.empty()) {
         return nullptr; // nothing recorded: GOptimizerIT says so
     }
-    return best_global_individuals_pq_.best().clone<Genome::GGenome>();
+    auto best = best_global_individuals_pq_.best().clone<Genome::GGenome>();
+    best->resetPersonality(); // a copy handed out carries no algorithm scratch
+    return best;
 }
 
 /******************************************************************************/
@@ -1319,6 +1413,7 @@ GOptimizationAlgorithmBase::getBestGlobalIndividuals_() const {
 
     for(const auto &ind : best_global_individuals_pq_) {
         best_individuals_vec.push_back(ind.clone<Genome::GGenome>());
+        best_individuals_vec.back()->resetPersonality(); // no algorithm scratch leaves with a copy
     }
 
     return best_individuals_vec;
@@ -1337,7 +1432,9 @@ std::unique_ptr<Genome::GGenome> GOptimizationAlgorithmBase::getBestIterationInd
     if(best_iteration_individuals_pq_.empty()) {
         return nullptr;
     }
-    return best_iteration_individuals_pq_.best().clone<Genome::GGenome>();
+    auto best = best_iteration_individuals_pq_.best().clone<Genome::GGenome>();
+    best->resetPersonality(); // a copy handed out carries no algorithm scratch
+    return best;
 }
 
 /******************************************************************************/
@@ -1356,6 +1453,7 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
     // and the archive owns its individuals outright.
     for(const auto &ind : best_iteration_individuals_pq_) {
         best_individuals_vec.push_back(ind.clone<Genome::GGenome>());
+        best_individuals_vec.back()->resetPersonality(); // no algorithm scratch leaves with a copy
     }
 
     return best_individuals_vec;
@@ -1471,8 +1569,9 @@ void GOptimizationAlgorithmBase::markIteration() {
 /**
  * @brief Lets all individuals know about their position in the population.
  *
- * The position is stamped into the shared GPositionPersonalityTraits base of the algorithm's
- * personality traits, so this one implementation serves every algorithm.
+ * Called by optimize() when the personalities are set and after every iteration, before the monitors
+ * run, so no algorithm stamps a position itself. The position is stamped into the
+ * GPositionPersonalityTraits base that the personality traits of every algorithm derive from.
  */
 void GOptimizationAlgorithmBase::markIndividualPositions() {
     for(auto const &[pos, individual] : data_cnt_ | std::views::enumerate) {
@@ -1493,7 +1592,7 @@ void GOptimizationAlgorithmBase::markIndividualPositions() {
 void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, double> &best_eval) {
     // We assume the same maxMode for all individuals
     const auto m = this->at(0)->settings().max_mode;
-    if(isBetter(
+    if(isStrictlyBetter(
            std::get<G_TRANSFORMED_FITNESS>(best_eval),
            std::get<G_TRANSFORMED_FITNESS>(best_known_primary_fitness_),
            m
@@ -1540,17 +1639,17 @@ bool GOptimizationAlgorithmBase::minTimePassed() const {
 
 /******************************************************************************/
 /**
- * This function returns true once the quality is below or above a given threshold
- * (depending on whether we maximize or minimize). This function uses user-visible
- * (i.e. untransformed) fitness values, as a quality threshold will usually be
- * set using a true "physical" value.
+ * This function returns true once the best quality found reaches a given threshold: it is equal to
+ * the threshold or better (below it when minimizing, above it when maximizing), so a threshold set to
+ * a known optimum can be reached. This function uses user-visible (i.e. untransformed) fitness
+ * values, as a quality threshold will usually be set using a true "physical" value.
  *
- * @return A boolean indicating whether the quality is above or below a given threshold
+ * @return A boolean indicating whether the best quality found has reached the threshold
  */
 bool GOptimizationAlgorithmBase::qualityHalt() const {
     // We assume the same maxMode for all individuals
     const auto m = this->at(0)->settings().max_mode;
-    if(isBetter(
+    if(isBetterOrEqual(
            std::get<G_RAW_FITNESS>(
                best_known_primary_fitness_
            ) // note: we use the raw fitness so users do not have to specify "transformed" thresholds
@@ -1561,7 +1660,7 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
                        << "quality threshold " << this->settings().quality_threshold
-                       << " has been exceeded." << '\n'
+                       << " has been reached." << '\n'
                        << "Best untransformed quality found was "
                        << std::get<G_RAW_FITNESS>(best_known_primary_fitness_) << '\n'
                        << "with termination in iteration " << iteration_ << '\n'
@@ -1902,12 +2001,13 @@ bool GOptimizationAlgorithmBase::qualityThresholdHaltSet() const {
 
 /******************************************************************************/
 /**
- * @brief Indicates whether the setting stall_counter_threshold has been exceeded
+ * @brief Indicates whether the stall counter has reached the setting stall_counter_threshold, the
+ * same boundary at which max_stall_iterations ends a run (stallHalt())
  *
- * @return A boolean indicating whether the current stall counter exceeds the configured threshold
+ * @return A boolean indicating whether the current stall counter is at least the configured threshold
  */
-bool GOptimizationAlgorithmBase::stallCounterThresholdExceeded() const {
-    return (stall_counter_ > this->settings().stall_counter_threshold);
+bool GOptimizationAlgorithmBase::stallCounterThresholdReached() const {
+    return stall_counter_ >= this->settings().stall_counter_threshold;
 }
 
 /******************************************************************************/

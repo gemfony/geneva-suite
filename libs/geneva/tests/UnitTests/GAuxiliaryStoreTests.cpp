@@ -97,8 +97,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The lookup of a POD block was checked only in Debug builds; a release build dereferenced the end
-// iterator for a missing key. Both checks now run in every build.
+// The lookup of a POD block is checked in every build, not only in Debug builds: a release build
+// would dereference the end iterator for a missing key.
 TEST_CASE("GAuxiliaryStore POD blocks: a missing key or another POD type throws", "[aux]") {
     GAuxiliaryStore s;
     CHECK_THROWS_AS(s.metaRecords<AuxGaussRecord>(KEY), Gem::Common::gem_exception);
@@ -400,15 +400,15 @@ TEST_CASE("Individual scratch: a load into a same-shaped store keeps its storage
         return allocationsCounted();
     };
 
-    // Before, the store, every POD block (map node and bytes) and the personality were allocated anew;
-    // now the reload allocates nothing for the scratch, so its count does not depend on its size
+    // The reload allocates nothing for the scratch (not the store, a POD block or the personality
+    // anew), so its count does not depend on its size
     CHECK(reloadAllocations(4) == reloadAllocations(1));
 }
 
 TEST_CASE("Swarm: a personal best is registered for less than a clone of the particle", "[aux]") {
-    // Regression: the swarm cloned the particle to register it, and the registration copied the clone
-    // again -- with the particle's personality, which deep-cloned the previous personal best -- and threw
-    // the clone away. The best is now loaded from the particle in place, without the previous best.
+    // The best is loaded from the particle in place, without the previous best: no clone of the
+    // particle is made to register it, and no copy with the particle's personality, which would
+    // deep-clone the previous personal best.
     using Gem::Geneva::Individuals::GTestIndividual3;
     using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits;
 

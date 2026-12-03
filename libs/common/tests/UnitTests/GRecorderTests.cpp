@@ -55,6 +55,7 @@
 #include "common/record/GJsonLinesSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common::Record;
 
@@ -66,7 +67,7 @@ class ScratchDirectory {
 public:
     explicit ScratchDirectory(std::string const &tag)
       : dir_(
-            std::filesystem::temp_directory_path() / "gem_record_tests" /
+            Gem::Common::Testing::processScratchPath("gem_record_tests") /
             (tag + "_" +
              std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))
         ) {
@@ -817,8 +818,8 @@ TEST_CASE(
     "a stream whose close fails ends no program when its report fails as well",
     "[common][record]"
 ) {
-    // Regression: the report of a failed close went to the log from a function that does not throw
-    // (the handle's move assignment and destructor); a log target that threw ended the program
+    // The report of a failed close from a function that does not throw (the handle's move
+    // assignment and destructor) survives a log target that throws: it does not end the program
     // through std::terminate()
     struct ThrowingTarget final : Gem::Common::GBaseLogTarget {
         void log(std::string const &) const override {

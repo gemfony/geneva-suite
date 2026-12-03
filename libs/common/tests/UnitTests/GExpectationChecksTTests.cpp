@@ -1192,7 +1192,7 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// The public parts of the comparison that had no test of their own
+// The remaining public parts of the comparison
 
 TEST_CASE("GToken: an empty error message is refused", "[common][expectations][GToken]") {
     GToken t("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);

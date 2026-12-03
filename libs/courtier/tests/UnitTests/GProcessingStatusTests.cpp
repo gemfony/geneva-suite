@@ -34,9 +34,8 @@
  * Pins the error-status lifecycle: an error flagged from inside the user's process_()
  * implementation (via GProcessable::force_set_error) must survive as ERROR_FLAGGED and
  * cause process() to raise a g_processing_exception -- it must NOT be clobbered by the
- * terminal PROCESSED assignment (a defect fixed 2026-07-18: an unconditional
- * `processing_status_ = PROCESSED` after the timing block silently converted
- * error-flagged items into successfully processed ones). Post-processing must be
+ * terminal PROCESSED assignment: an unconditional `processing_status_ = PROCESSED` would
+ * silently convert error-flagged items into successfully processed ones. Post-processing must be
  * skipped for an error-flagged item (a post-processor refines an already-evaluated,
  * CLEAN item).
  */
@@ -206,8 +205,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The size check of markAsProcessedWith() was compiled only in Debug builds; it now runs in every
-// build, so a result vector of the wrong size can no longer be stored unnoticed.
+// The size check of markAsProcessedWith() runs in every build, not only in Debug builds, so a
+// result vector of the wrong size cannot be stored unnoticed.
 TEST_CASE(
     "GProcessingContainerT::markAsProcessedWith(): a result vector of the wrong size throws",
     "[proc][status]"
@@ -277,7 +276,7 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
 
 TEST_CASE("The GPU consumer's configuration names its backend", "[courtier][gpu]") {
     using Gem::Courtier::GPU::BackendKind;
-    const auto file = std::filesystem::temp_directory_path() / "GGPUConsumerBackend.json";
+    const auto file = Gem::Common::Testing::processScratchPath("GGPUConsumerBackend.json");
     auto read = [&file](std::string const &backend) {
         {
             std::ofstream out(file);

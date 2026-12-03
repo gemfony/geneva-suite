@@ -90,8 +90,7 @@ ENDFUNCTION()
 #     [MODULE <glue.cpp>]
 #     [CONFIG <path>])
 #
-# The packaging declaration for a Geneva optimization individual. It encodes the maintainer's DA1b model:
-# the SAME individual source can be packaged two ways at once, and the author states the intent at the
+# The packaging declaration for a Geneva optimization individual. The SAME individual source can be packaged two ways at once, and the author states the intent at the
 # definition site. It ONLY packages -- it never modifies or generates any C++ (an individual derived from
 # GGenomeT registers itself for archives under its class_name).
 #
@@ -155,12 +154,9 @@ FUNCTION(GENEVA_DECLARE_INDIVIDUAL _name)
 		TARGET_COMPILE_OPTIONS(${_name}-obj PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
 		TARGET_LINK_LIBRARIES(${_name}-obj PUBLIC $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
 		TARGET_INCLUDE_DIRECTORIES(${_name}-obj PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-		# NOTE on link order: every in-tree consumer lists <name>-obj BEFORE the Geneva and Boost libraries.
-		# The reason this NOTE originally gave no longer holds -- it was about --as-needed dropping the
-		# shared libboost_serialization, and Geneva links no Boost.Serialization at all since the move to
-		# Gem::Weft. The convention is kept because it costs nothing and because CMake deduplicates a
-		# shared library to its FIRST position, so a usage requirement declared here could not reorder one
-		# anyway.
+		# NOTE on link order: every in-tree consumer lists <name>-obj BEFORE the Geneva and Boost libraries,
+		# by convention. A usage requirement declared here could not enforce it: CMake deduplicates a shared
+		# library to its FIRST position.
 	ENDIF()
 
 	# (B) load/both: the shared MODULE lib<name>.so. It reuses the object library's objects where they

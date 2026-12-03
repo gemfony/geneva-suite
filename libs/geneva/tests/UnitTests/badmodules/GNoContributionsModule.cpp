@@ -32,8 +32,9 @@
  * @brief A deliberately broken module: a valid manifest that advertises nothing.
  *
  * Part of the loader's negative-path coverage (see GGenomeTests.cpp, "[module][reject]"). This is what a
- * manifest whose contribution list was never filled in looks like -- a build accident that used to load
- * cleanly and then leave the caller wondering why its problem or algorithm was missing.
+ * manifest whose contribution list was never filled in looks like -- a build accident that must be
+ * refused, not load cleanly and leave the caller wondering why its problem or algorithm was
+ * missing.
  */
 
 // Boost headers go here

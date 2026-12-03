@@ -38,7 +38,7 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 )
 
 SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is no longer in the geneva library; compiled in via its object library (before the
+		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
 		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
 		GFunctionIndividual-obj
 		${GENEVA_LIBRARIES}

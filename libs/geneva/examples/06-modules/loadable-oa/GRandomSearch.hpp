@@ -184,7 +184,7 @@ private:
     /** @brief Retrieves the number of processable items for the current iteration (the whole population).
      *  @return The number of items that can be processed in the current iteration */
     std::size_t getNProcessableItems_() const override;
-    /** @brief Resizes the population to the configured size by cloning the single seed individual. */
+    /** @brief Brings the population to the configured size (resizePopulation_()). */
     void adjustPopulation_() override;
     /** @brief Retrieves a fresh personality-traits object for this algorithm.
      *  @return A shared pointer to a new GPositionPersonalityTraits object */

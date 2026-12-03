@@ -137,7 +137,7 @@ const boost::json::object *findObjectUnder(const boost::json::value &v, std::str
 
 /******************************************************************************/
 /**
- * B0 pin for the D11 stable lineage id (GProcessable::submission_uuid_). The id is a stable, per-individual
+ * The stable lineage id (GProcessable::submission_uuid_). The id is a stable, per-individual
  * identity used by the networked consumer to reunite / de-duplicate late returns; the per-dispatch
  * correlation id keeps routing. The contract is the deliberate asymmetry across the three copy paths
  * (encoded once in Detail::LineageId): a copy is a NEW individual (fresh id), an assignment / load KEEPS the

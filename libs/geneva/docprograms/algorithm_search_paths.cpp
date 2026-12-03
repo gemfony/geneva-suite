@@ -97,7 +97,7 @@ namespace {
 /** Grid nodes per axis of the landscape map. 101 x 101 evaluations per figure. */
 constexpr std::size_t MAP_NODES = 101;
 
-/** Iterations per run: enough to show the character of a search, short by default (Invariant 22). */
+/** Iterations per run: enough to show the character of a search, and no more. */
 constexpr std::uint32_t ITERATIONS = 40;
 
 /** Where the landscape's colour map is shown; the search is drawn onto it. */

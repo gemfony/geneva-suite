@@ -184,6 +184,9 @@ class GParChild // NOLINT(cppcoreguidelines-special-member-functions)
     }
     /////////////////////////////////////////////////////////////////////////////
 
+    // The test-access point: the unit tests count the parents the one parent choice draws
+    friend struct GParChildTestAccess;
+
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_()/compare token. */
     static constexpr std::string_view class_name = "GParChild";
@@ -354,14 +357,6 @@ protected:
      *  @return true if the population grows */
     [[nodiscard]] bool populationGrowthDue_() const;
 
-    /** @brief This function implements the RANDOMDUPLICATIONSCHEME scheme */
-    void randomRecombine(const std::unique_ptr<Genome::GGenome> &child);
-    /** @brief This function implements the VALUEDUPLICATIONSCHEME scheme */
-    void valueRecombine(
-        const std::unique_ptr<Genome::GGenome> &child,
-        const std::vector<double> &threshold
-    );
-
     /***************************************************************************/
 
     /***************************************************************************/
@@ -441,14 +436,11 @@ private:
     /** @brief doRecombine() fast path: sequential parent selection + parallel deep-copy (no cross-over). */
     void recombineParallel(const std::vector<double> &threshold);
     /** @brief recombineParallel() phase 1: pick each child's parent slot sequentially (on the orchestration thread). */
-    [[nodiscard]] std::vector<std::size_t> selectParentsForChildren(
-        std::size_t n_children,
-        bool value_scheme,
-        const std::vector<double> &threshold
-    );
-    /** @brief selectParentsForChildren() per-child draw: the parent-slot index for one child. */
-    [[nodiscard]] std::size_t
-    selectParentForChild(bool value_scheme, const std::vector<double> &threshold);
+    [[nodiscard]] std::vector<std::size_t>
+    selectParentsForChildren(std::size_t n_children, const std::vector<double> &threshold);
+    /** @brief The one choice of a parent for a child, by the recombination scheme: the parent-slot
+     *  index (both paths, the parallel and the serial one, draw through it). */
+    [[nodiscard]] std::size_t selectParentForChild(const std::vector<double> &threshold);
     /** @brief recombineParallel() phase 2: deep-copy each selected parent into its child slot in parallel. */
     void copyParentsIntoChildrenParallel(const std::vector<std::size_t> &parent_pos);
     /** @brief doRecombine() serial path: per-child cross-over / duplication (original behaviour). */
@@ -459,7 +451,8 @@ private:
         const std::vector<double> &threshold,
         std::bernoulli_distribution &amalgamation_wanted
     );
-    /** @brief recombineOneSerial() duplication path: apply the recombination scheme to one child slot. */
+    /** @brief recombineOneSerial() duplication path: load the parent selectParentForChild() chooses
+     *  into one child slot. */
     void duplicateForChild(
         const std::unique_ptr<Genome::GGenome> &child,
         const std::vector<double> &threshold

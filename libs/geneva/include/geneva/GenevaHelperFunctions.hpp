@@ -35,7 +35,6 @@
 
 // Standard headers go here
 #include <concepts>
-#include <memory>
 #include <sstream>
 #include <tuple>
 #include <type_traits>
@@ -121,42 +120,6 @@ private:
         }
     }
 };
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first individual is strictly better than the second (main fitness).
- *
- * The same relation as isStrictlyBetter() on two individuals, which replaces it.
- */
-bool isBetter(
-    const std::shared_ptr<Genome::GGenome> &x_ptr,
-    const std::shared_ptr<Genome::GGenome> &y_ptr
-);
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first individual is strictly worse than the second (main fitness).
- *
- * The same relation as isStrictlyWorse() on two individuals, which replaces it.
- */
-bool isWorse(
-    const std::shared_ptr<Genome::GGenome> &x_ptr,
-    const std::shared_ptr<Genome::GGenome> &y_ptr
-);
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first value is strictly better than the second under the given optimization
- * mode: the same relation as isStrictlyBetter(x, y, m), which replaces it.
- */
-bool isBetter(double x, double y, maxMode m);
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first value is strictly worse than the second under the given optimization
- * mode: the same relation as isStrictlyWorse(x, y, m), which replaces it.
- */
-bool isWorse(double x, double y, maxMode m);
 
 /******************************************************************************/
 

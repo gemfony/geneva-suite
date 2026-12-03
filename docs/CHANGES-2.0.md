@@ -1038,6 +1038,32 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `size()`, `empty()` and `clear()` remain. After a run `go[0]` or an iteration over `go` looked like
   a result but was the last algorithm's individuals, not the bests of the run; *migration*: read the
   results with `getBestGlobalIndividual(s)()` (or another `getBest...()` call).
+- **A run hands its population on in one form** (behaviour change): every optimization algorithm ends
+  a run with its population ordered by fitness and without its own roles, and a new run takes the
+  individuals it is given in that form; the base class does both, not each algorithm. What a run hands
+  over: no individual carries the algorithm's scratch (personality, data blocks) or a submission role;
+  the evaluated individuals stand first, with one criterion best first (ties in their order), with
+  several in non-domination fronts by rank, within a front by hypervolume contribution, largest first,
+  the best in the main criterion first of all (`orderForHandOver()` in `GPopulationTools.hpp`); the
+  unevaluated stand behind. What a run receives: individuals in that order -- a set another run handed
+  over has it, a user's own individuals are brought into it -- so Nelder-Mead builds its simplices, the
+  conjugate gradient descent its starting points around the best, and an algorithm that needs fewer
+  individuals than it is given keeps the first ones (with several criteria a spread front). An
+  individual that carries an algorithm's scratch is refused with a message naming the algorithm and
+  the position; so is an empty population, in one message for every algorithm. The copies of the bests
+  carry no scratch either. Before, five of eleven algorithms kept their best at slot 0 by means of
+  their own, and a chain with `copy_best_individuals_only = false` handed the next algorithm the last
+  layout of the one before (ant colony optimization: the first ant of the last iteration). A run
+  resumed from a checkpoint goes on with the state the checkpoint holds.
+- **An algorithm reports the fitness of its iteration's best individual** (behaviour change): ant colony
+  optimization, the conjugate gradient descent, generalized simulated annealing, Nelder-Mead, the
+  parameter scan, SPSO-2011, sep-CMA-ES and the swarm report through `bestFitness()` (`GPopulationTools.hpp`).
+  When no individual was better than the worst case (every one invalid, say), they reported the
+  worst case as raw and transformed fitness; they report the best individual's own fitness now, so a
+  monitor that prints the raw best shows a real value. Ties go to the first individual, a NaN fitness
+  counts as worst. The sorts of the population that remain in the evolutionary algorithm, simulated
+  annealing and sep-CMA-ES are stable: tied individuals keep their order, and of a tied parent and child
+  in (mu+nu) selection the child survives.
 - **The EA's iteration accessors describe the last iteration** (behaviour change): in the
   single-criterion sorting modes `getBestIterationIndividual(s)()` returned the best of all
   iterations so far, as the global accessors do; the iteration archive is now replaced in every
@@ -1049,8 +1075,44 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Pareto dominance counts a tie on a criterion as neutral** (behaviour change, a defect):
   `paretoDominates()` took equal values for "worse", so (1, 2) did not dominate (1, 3). The current
   front, the NSGA-II ranking of the EA and sep-CMA-ES and the EA's archive kept such individuals.
-- **`isWorse()` means strictly worse** (behaviour change): both overloads were "not better", so equal
-  values counted as worse; `isWorse(x, y)` is now `isBetter(y, x)` and a tie is neither.
+- **Ties count for the newer candidate and for reaching a limit** (behaviour change): the quality
+  threshold ends a run when the best fitness equals it (it had to be better, so a threshold set to a
+  known optimum was never reached); the one-fifth rule counts a child as good as its parent as a
+  success (the (1+1)-ES rule f(child) <= f(parent); sigma no longer shrinks on a plateau); in
+  `MUNU1PRETAIN_SINGLEEVAL` a child as good as the best parent replaces it, as in `MUPLUSNU_SINGLEEVAL`;
+  the stall action (`stall_counter_threshold`) fires when the counter reaches the setting, as
+  `max_stall_iterations` does (it fired one iteration later).
+- **Nelder-Mead breaks ties by the age of a vertex; the NSGA-II order within a front is stable**
+  (behaviour change): of vertices of equal fitness the one that took its point later ranks worse, so
+  the newest of tied worst vertices is reflected next and an old best stays the best (Lagarias et al.
+  1998); the lower index decided before. The crowding distance and the order by it keep members of
+  equal value in their order, so the ranking no longer depends on the library's sort.
+- **One choice of a parent in `GParChild`** (source-breaking for derived classes): the protected
+  `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
+  draw every child's parent through the one private choice by the recombination scheme.
+- **The swarm refills a neighborhood from its best** (behaviour change): a particle whose evaluation
+  was lost after the first iteration is replaced by a copy of its neighborhood's best, a particle of
+  its own with that point as personal best; the swarm no longer copies every particle in every
+  iteration to refill from the last iteration's positions.
+- **The base stamps every individual's position before the monitors run** (behaviour change,
+  source-breaking): `GOptimizationAlgorithmBase` stamps the population position when the
+  personalities are set and after every iteration, so a monitor reads each individual's slot (after
+  the selection of the evolutionary algorithm and simulated annealing it read the slot before it);
+  the algorithms stamp nothing themselves and `markIndividualPositions()` is private. The traits of
+  the swarm and of sep-CMA-ES derive from `GPositionPersonalityTraits`, as a user's traits class
+  must. Removed, as written but never read: sep-CMA-ES's `setRank()` / `getRank()`, the
+  `GParetoTag` mixin of the EA's and sep-CMA-ES's traits (`isOnParetoFront()`,
+  `setIsNotOnParetoFront()`, `resetParetoTag()`), and the parent counter of
+  `GBaseParChildPersonalityTraits` (`getParentCounter()`; `isParent()` stays). Checkpoints written
+  before this change do not load.
+- **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and
+  geneva's `isBetter()` / `isWorse()` (all overloads) are removed. Use `isStrictlyBetter()`,
+  `isStrictlyWorse()`, `isBetterOrEqual()` or `isWorseOrEqual()`, each for two values under a
+  `sortOrder` (common) or a `maxMode` (geneva), and in geneva also for two individuals by reference
+  (their main criterion); `GBestFirst` sorts individuals best first. A tie is neither strictly better
+  nor strictly worse (`isWorse()` was "not better", so a tie counted as worse); NaN is worse than every
+  number and equal to NaN. The protected `isBetter()` overloads of `GFixedSizePriorityQueueT` are
+  removed as well.
 - **The EA's Pareto archive is trimmed by hypervolume contribution** (behaviour change): beyond
   `n_record_best_individuals` it kept the best by the first criterion, so it held one end of the front.
   Now the member with the smallest exclusive share of the hypervolume goes, one at a time (as the
@@ -1076,7 +1138,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   dropped), a bulk insertion fills free places with the best items offered, and a replacing bulk
   insertion of which nothing is admissible throws with the queue left as it was (it was emptied).
   `setSortOrder()` orders the items held at once. A NaN evaluation is worse than every number,
-  through `Gem::Common::isBetter(x, y, sortOrder)`, which geneva's `isBetter()` / `isWorse()` use too.
+  through `Gem::Common::isStrictlyBetter(x, y, sortOrder)`, which geneva's comparisons use too.
   An insertion is all or nothing: an item that fails to be taken (a clone that throws) leaves the
   queue as it was, and the queue's own items may be offered to it.
 - **`GFixedSizePriorityQueueT::best()` / `worst()` / `at()` and its iteration hand out the item

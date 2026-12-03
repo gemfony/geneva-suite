@@ -60,13 +60,14 @@ FILE ( WRITE ${_test_ea}
 # Run under the detected mpirun with 9 processes: the submitter and two groups of four (a lead and
 # three members; sub_client_group_size is 4 in config/GMPICascade.json). One iteration of a small
 # population; every evaluation sleeps 50 ms per parameter, shared out over the group. Every member
-# must serve rounds (../../../courtier/tests/CheckJobEnds.cmake: exit code 0, the members' lines,
-# none with 0 rounds, a time limit).
+# must serve rounds, and the best result a group computed must equal the same sum computed on one
+# process (../../../courtier/tests/CheckJobEnds.cmake: exit code 0, the members' lines and the
+# program's line on the result, none with 0 rounds, a time limit).
 GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME} TIMEOUT 180
 	COMMAND ${CMAKE_COMMAND}
 		"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};9;${MPIEXEC_PREFLAGS};$<TARGET_FILE:${EXECUTABLENAME}>;${MPIEXEC_POSTFLAGS};--consumer;mpi;-a;ea(${_test_ea})"
 		-DEXPECT_EXIT=zero
-		"-DEXPECT=Optimization finished;member 1 served;member 2 served;member 3 served"
+		"-DEXPECT=Optimization finished;the same as on one process;member 1 served;member 2 served;member 3 served"
 		"-DREFUSE=served 0 rounds"
 		-DLIMIT=150
 		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake

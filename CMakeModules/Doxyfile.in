@@ -2,8 +2,8 @@
 #
 # Minimal template -- only the keys that genuinely differ from Doxygen's
 # defaults are set here. New Doxygen versions add and rename tags; by NOT
-# enumerating every key we avoid the "obsolete tag" warnings that plagued
-# the legacy top-level Doxyfile.in.
+# enumerating every key we avoid "obsolete tag" warnings in a newer
+# Doxygen.
 #
 # The one template for all six libraries: each libs/<lib>/doc/CMakeLists.txt
 # configures it (configure_file) with its own values (GEM_DOC_LIB_NAME,

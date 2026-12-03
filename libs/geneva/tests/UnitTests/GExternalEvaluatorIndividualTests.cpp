@@ -214,7 +214,7 @@ std::string processingError(Individuals::GExternalEvaluatorIndividual &ind) {
 } // namespace
 
 /******************************************************************************/
-// Regression (E1): a program that hung blocked its consumer thread for ever. With a time limit the
+// A program that hangs does not block its consumer thread for ever: with a time limit the
 // evaluation ends as an error that names the limit, and the program is ended and reaped.
 TEST_CASE(
     "GExternalEvaluatorIndividual ends an evaluation at its time limit",
@@ -250,8 +250,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression (E2): a program with more than one result failed every evaluation, because the
-// individual stored only one result.
+// A program with more than one result: the individual stores every result.
 TEST_CASE(
     "GExternalEvaluatorIndividual stores every result of the program",
     "[geneva][individuals][external]"
@@ -272,9 +271,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression (E3): "init_values random" had no effect, every individual started at the values of the
-// setup. A random start now gives each produced individual values of its own within the bounds; a
-// start at the lower bound stays there.
+// "init_values random" gives each produced individual values of its own within the bounds, not the
+// values of the setup; a start at the lower bound stays there.
 TEST_CASE(
     "GExternalEvaluatorIndividual starts at random values when the setup asks for it",
     "[geneva][individuals][external]"
@@ -312,8 +310,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression (E4): the setup file stayed behind when the setup failed after writing it, and the
-// archive's input file when --archive failed. Both now live in a run directory that is removed.
+// Neither the setup file (when the setup fails after writing it) nor the archive's input file (when
+// --archive fails) stays behind: both live in a run directory that is removed.
 TEST_CASE(
     "GExternalEvaluatorIndividual leaves no files behind when the setup or the archive fails",
     "[geneva][individuals][external]"
@@ -377,8 +375,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression (E5): a failing --finalize ended the whole process from the factory's destructor. It
-// is now reported, and the program goes on.
+// A failing --finalize is reported, and the program goes on; it does not end the whole process from
+// the factory's destructor.
 TEST_CASE(
     "GExternalEvaluatorIndividual reports a failing finalize step and goes on",
     "[geneva][individuals][external]"
@@ -402,7 +400,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression (E6): a setup whose nVars and vars disagree was truncated silently.
+// A setup whose nVars and vars disagree is refused, not truncated silently.
 TEST_CASE(
     "GExternalEvaluatorIndividual refuses a setup whose number of variables disagrees",
     "[geneva][individuals][external]"
@@ -426,8 +424,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression: a setup document that lacked an entry was refused as "Caught unknown exception!",
-// without the reason the JSON reader gave.
+// A setup document that lacks an entry is refused with the reason the JSON reader gave, not as
+// "Caught unknown exception!".
 TEST_CASE(
     "GExternalEvaluatorIndividual names the reason when its setup cannot be read",
     "[geneva][individuals][external]"
@@ -450,8 +448,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression (E7, E8): a missing result named neither the command nor the program's output; a
-// failed program copied its whole output into the error; a signal was reported as an error code.
+// A missing result names the command and the program's output; a failed program's error holds an
+// excerpt of its output, not all of it; a signal is reported as a signal, not as an error code.
 TEST_CASE(
     "GExternalEvaluatorIndividual says how the program failed",
     "[geneva][individuals][external]"

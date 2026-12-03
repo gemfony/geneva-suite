@@ -1,5 +1,4 @@
-"""Documentation / release-metadata checks (ReleaseTestplan.md: "Documentation
-and release metadata").
+"""Release-metadata checks.
 
 These are static, host-side checks (no container needed): the version the
 build uses is parsed from GGlobalDefines.hpp.in, where it is written, and the CHANGES

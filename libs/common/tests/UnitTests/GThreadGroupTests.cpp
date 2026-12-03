@@ -331,7 +331,8 @@ TEST_CASE(
     "GThreadGroup::join_all from a thread of the group is refused",
     "[common][thread-group]"
 ) {
-    // Regression: the thread tried to join itself, which ended in a std::system_error
+    // A thread of the group that calls join_all() is refused, instead of joining itself (a
+    // std::system_error)
     GThreadGroup group;
     std::latch go{1};
     std::atomic<int> outcome{0}; // 1: refused with gem_exception, 2: another exception, 3: returned

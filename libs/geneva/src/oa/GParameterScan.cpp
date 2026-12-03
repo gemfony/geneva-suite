@@ -41,6 +41,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GParameterPropertyParser.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <algorithm>
@@ -282,9 +283,6 @@ void GParameterScan::resetToOptimizationStart_() {
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
 std::tuple<double, double> GParameterScan::cycleLogic_() {
-    std::tuple<double, double> best_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-
     // Apply all necessary modifications to individuals
     if(0 == simple_scan_items_) { // We have been asked to deal with specific parameters
         updateSelectedParameters();
@@ -298,26 +296,8 @@ std::tuple<double, double> GParameterScan::cycleLogic_() {
     // re-implemented in derived classes
     evaluatePopulation_();
 
-    // Retrieve information about the best fitness found and disallow re-evaluation
-    GParameterScan::iterator it;
-    std::tuple<double, double> new_eval = std::make_tuple(0., 0.);
-    // We assume that the maxMode is the same for all individuals
-    const auto m = this->at(0)->settings().max_mode;
-    for(it = this->begin(); it != this->end(); ++it) {
-        checkThat((*it)->is_processed(), "individual ", it - this->begin(), " is not processed");
-
-        new_eval = (*it)->getFitnessTuple();
-        if(isBetter(
-               std::get<G_TRANSFORMED_FITNESS>(new_eval),
-               std::get<G_TRANSFORMED_FITNESS>(best_fitness),
-               m
-           )) {
-            best_fitness = new_eval;
-        }
-    }
-
-    // Let the audience know
-    return best_fitness;
+    // The best fitness found in this iteration (an individual that is not evaluated is refused)
+    return bestFitness(*this);
 }
 
 /******************************************************************************/
@@ -847,36 +827,10 @@ std::shared_ptr<GPersonalityTraits> GParameterScan::getPersonalityTraits_() cons
  * @brief Resizes the population to the desired level and does some error checks.
  */
 void GParameterScan::adjustPopulation_() {
-    // Check how many individuals we already have
-    const std::size_t n_start = this->size();
-
-    // Do some error checking ...
-
-    // An empty population is an error
-    if(n_start == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "You didn't add any individuals to the collection. We need at least one." << '\n'
-        );
-    }
-
-    // We want exactly one individual in the beginning. All other registered
-    // individuals will be discarded.
-    if(n_start > 1) {
-        this->resize(1);
-    }
-
-    // Check that we have a valid default population size
-    if(0 == this->getDefaultPopulationSize()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Default-size of the population is 0" << '\n'
-        );
-    }
-
-    // Create the desired number of (identical) individuals in the population.
-    for(std::size_t ind = 1; ind < this->getDefaultPopulationSize(); ind++) {
-        this->push_back(this->at(0)->clone());
-    }
+    // Every slot starts as a copy of the first individual, so that the scan changes only the
+    // parameters it scans; all other individuals given are discarded.
+    this->resizePopulation_(1, SlotFill::CLONE);
+    this->resizePopulation_(this->getDefaultPopulationSize(), SlotFill::CLONE);
 }
 
 /******************************************************************************/

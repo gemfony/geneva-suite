@@ -327,7 +327,8 @@ enum class infoMode : Gem::Common::ENUMBASETYPE {
  * The selection mode in EA populations. MUPLUSNU_SINGLEEVAL means that new parents are selected from old
  * parents and their children. MUCOMMNU means that new parents are selected from children only.
  * MUNU1PRETAIN_SINGLEEVAL means that the best parent of the last generation will also become a new parent
- * (unless a better child was found). All other parents are selected from children only.
+ * (unless a child at least as good was found). All other parents are selected from children only.
+ * Of a parent and a child of equal fitness the child survives, in this mode and in MUPLUSNU_SINGLEEVAL.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class sortingMode : Gem::Common::ENUMBASETYPE {

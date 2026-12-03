@@ -59,23 +59,17 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GBaseParChildPersonalityTraits: the parent counter is incremented and reset",
+    "GBaseParChildPersonalityTraits: setIsParent and setIsChild return the role before the call",
     "[geneva][traits]"
 ) {
     OA::GBaseParChildPersonalityTraits p_test;
 
-    CHECK_NOTHROW(p_test.setIsChild());
-    CHECK(p_test.isParent() == false);
-    CHECK(p_test.getParentCounter() == 0);
-
-    for(std::uint32_t i = 1; i <= 10; i++) {
-        CHECK_NOTHROW(p_test.setIsParent());
-        CHECK(p_test.getParentCounter() == i);
-    }
-
-    CHECK_NOTHROW(p_test.setIsChild());
-    CHECK(p_test.isParent() == false);
-    CHECK(p_test.getParentCounter() == 0);
+    CHECK_FALSE(p_test.setIsChild()); // a new individual is a child
+    CHECK_FALSE(p_test.setIsParent());
+    CHECK(p_test.setIsParent()); // a parent re-elected stays a parent
+    CHECK(p_test.isParent());
+    CHECK(p_test.setIsChild());
+    CHECK_FALSE(p_test.isParent());
 }
 
 TEST_CASE(

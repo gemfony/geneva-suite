@@ -42,7 +42,7 @@ class GPlotDesigner; // forward declaration
 
 /******************************************************************************/
 /**
- * The set of backends a GPlotDesigner can emit through. ROOT (the historical default)
+ * The set of backends a GPlotDesigner can emit through. ROOT (the default)
  * generates a ROOT macro; GNUPLOT generates a gnuplot script for the graph plotters;
  * MATPLOTLIB generates a Python/matplotlib script and OCTAVE an Octave/MATLAB (.m) script,
  * both covering graph plotters and histograms; DATA exports the raw series data (CSV text

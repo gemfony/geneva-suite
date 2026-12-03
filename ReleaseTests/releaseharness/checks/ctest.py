@@ -1,4 +1,4 @@
-"""Test checks (ReleaseTestplan.md: "Unit and integration tests").
+"""Test-suite checks.
 
 Runs the CTest suite (everything but the XL size class -- see run_ctest) and
 the GenevaStandardTests executable directly, and scans for unexpected skips. The
@@ -14,9 +14,10 @@ from ..model import BuildType, CheckResult, Status, Tier
 from ..runner import GUEST_BUILD, JobContext
 
 _CTEST_SUMMARY = re.compile(r"(\d+)% tests passed,\s*(\d+)\s+tests failed out of\s*(\d+)")
-# Catch2 prints "All tests passed (N assertions in M test cases)" on success;
-# used to assert that tests actually ran (>0), not just exited 0.
-_CATCH_COUNT = re.compile(r"(\d+)\s+assertion")
+# Catch2 prints "All tests passed (N assertions in M test cases)" when every assertion passed, and
+# "assertions: N | ..." when some failed as expected (the [!shouldfail] cases); either says how many
+# ran, so that an exit code of 0 with nothing run is caught.
+_CATCH_COUNT = re.compile(r"(\d+)\s+assertions?\b|assertions:\s*(\d+)")
 
 
 def run_ctest(ctx: JobContext) -> CheckResult:
@@ -36,7 +37,7 @@ def run_ctest(ctx: JobContext) -> CheckResult:
     # cell. Selecting by SIZE rather than by the `benchmark` label is deliberate:
     # the size is what says a test is expensive, and a test that becomes expensive
     # without living in benchmarks/ must drop out of this run too.
-    res = ctx.exec_in_guest(["bash", "-lc", "ctest --output-on-failure -j$(nproc) -LE XL"],
+    res = ctx.exec_in_guest(["bash", "-lc", f"ctest --output-on-failure {ctx.parallel} -LE XL"],
                             workdir=GUEST_BUILD, timeout=7200)
     result = ctx.record("test/ctest", tier, res, started=started)
     if not ctx.dry_run:
@@ -74,7 +75,7 @@ def run_standard_tests(ctx: JobContext) -> CheckResult:
     if result.status is Status.PASS and not ctx.dry_run:
         blob = res.stdout + res.stderr
         m = _CATCH_COUNT.search(blob)
-        ran = int(m.group(1)) if m else 0
+        ran = int(m.group(1) or m.group(2)) if m else 0
         if ran == 0:
             # Exit 0 but nothing actually ran (no tests matched / no-op binary).
             result.status = Status.FAIL

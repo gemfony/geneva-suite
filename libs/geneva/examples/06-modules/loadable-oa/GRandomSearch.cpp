@@ -35,14 +35,13 @@
 #include <tuple>
 
 // Geneva headers go here
-#include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaHelperFunctions.hpp" // isBetter
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -85,20 +84,7 @@ std::tuple<double, double> GRandomSearch::cycleLogic_() {
     this->evaluatePopulation_();
 
     // Report this iteration's best; the base class tracks the best-ever across iterations.
-    std::tuple<double, double> best_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-    const maxMode m = this->at(0)->settings().max_mode; // uniform across the population
-    for(auto it = this->begin(); it != this->end(); ++it) {
-        const std::tuple<double, double> new_eval = (*it)->getFitnessTuple();
-        if(isBetter(
-               std::get<G_TRANSFORMED_FITNESS>(new_eval),
-               std::get<G_TRANSFORMED_FITNESS>(best_fitness),
-               m
-           )) {
-            best_fitness = new_eval;
-        }
-    }
-    return best_fitness;
+    return bestFitness(*this);
 }
 
 /******************************************************************************/
@@ -123,30 +109,11 @@ std::size_t GRandomSearch::getNProcessableItems_() const {
 
 /******************************************************************************/
 /**
- * @brief Resizes the population to the configured size by cloning the single seed individual.
+ * @brief Brings the population to the configured size: keeps the first individuals, or adds clones
+ * of the first one (each iteration draws every individual anew).
  */
 void GRandomSearch::adjustPopulation_() {
-    const std::size_t n_start = this->size();
-
-    if(n_start == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "You didn't add any individuals to the collection. We need at least one." << '\n'
-        );
-    }
-    if(this->getDefaultPopulationSize() == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "The default population size is 0." << '\n'
-        );
-    }
-
-    // Keep a single seed, then clone it up to the configured population size.
-    if(n_start > 1) {
-        this->resize(1);
-    }
-    for(std::size_t i = 1; i < this->getDefaultPopulationSize(); ++i) {
-        this->push_back(this->at(0)->clone());
-    }
+    this->resizePopulation_(this->getDefaultPopulationSize(), SlotFill::CLONE);
 }
 
 /******************************************************************************/

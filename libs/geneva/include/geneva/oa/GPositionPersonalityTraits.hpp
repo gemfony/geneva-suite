@@ -45,8 +45,9 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 /******************************************************************************/
 /**
  * The personality traits of every algorithm whose only per-individual state is the individual's
- * POSITION in the population (its slot / vertex / particle / ant index), and the shared base of the
- * traits classes that add more. It owns the position member, its accessors, the serialization, the
+ * POSITION in the population (its slot / vertex / particle / ant index), and the base of every traits
+ * class that adds more: GOptimizationAlgorithmBase stamps the position into it once per iteration,
+ * before the monitors run, so no algorithm stamps it. It owns the position member, its accessors, the serialization, the
  * load_()/compare_() machinery and the change for the standard tests -- stated ONCE.
  *
  * The class is concrete: an algorithm that needs nothing beyond the position installs it directly

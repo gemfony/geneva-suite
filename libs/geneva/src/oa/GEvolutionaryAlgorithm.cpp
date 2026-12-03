@@ -658,7 +658,7 @@ void GType::installStepController() {
  * parents have been selected. A no-op for the self-adaptive modes (their sigma lives in the per-group
  * state and is recombined / log-normally self-adapted by the kernels).
  *
- * - ONE_FIFTH: estimate the success rate as the fraction of children that beat the previous best parent
+ * - ONE_FIFTH: estimate the success rate as the fraction of children at least as good as their own parent
  *   and apply the Rechenberg rule (sigma *= exp((p_success - 1/5) / d) with a damping d ~ 1/3). Since the
  *   number of trials per generation is large, this is a stable, well-behaved global step controller.
  * - CSA: a scalar evolution-path proxy accumulates the SIGN of the generation's improvement; sigma is
@@ -681,8 +681,10 @@ void GType::measureOffspringSuccess_() {
     }
 
     // At this point selection has NOT yet run: the parents that produced this generation's children sit
-    // at [0, n_parents) and the children at [n_parents, size()). Rechenberg's success signal is the
-    // fraction of children that IMPROVED ON THEIR OWN PARENT -- measured per offspring, pre-selection.
+    // at [0, n_parents) and the children at [n_parents, size()). The success signal is the fraction of
+    // children AT LEAST AS GOOD AS THEIR OWN PARENT -- measured per offspring, pre-selection. A child equal
+    // to its parent counts as a success (the (1+1)-ES rule f(child) <= f(parent), Kern et al. 2004), so
+    // sigma grows on a plateau instead of shrinking to its lower clamp.
     // Each child records the population position of the parent it descended from (set during
     // recombination), so we compare the child's fitness against exactly that parent's fitness. This is a
     // monotone, well-posed signal in every sorting mode (unlike "survivors vs. last generation's best",
@@ -701,8 +703,7 @@ void GType::measureOffspringSuccess_() {
             continue; // defensive: a stale/out-of-range id cannot be scored against a current parent
         }
         ++n_children;
-        if(minOnly_transformed_fitness(*this->at(ci)) <
-           minOnly_transformed_fitness(*this->at(parent_id))) {
+        if(isBetterOrEqual(*this->at(ci), *this->at(parent_id))) {
             ++n_success;
         }
     }
@@ -724,7 +725,7 @@ void GType::driveGlobalSigmaController() {
     }
 
     // The success rate was measured before selection reordered the population (measureOffspringSuccess_):
-    // the fraction of children that beat their own parent -- the textbook Rechenberg signal.
+    // the fraction of children at least as good as their own parent -- the Rechenberg signal.
     const double p_success = last_p_success_;
 
     // Skip the first generation of a run (warm-up): measureOffspringSuccess_ leaves last_p_success_ at
@@ -732,8 +733,8 @@ void GType::driveGlobalSigmaController() {
     // resumed from a checkpoint has a parent-child lineage in its first generation and measures it.
     if(this->afterFirstIteration()) {
         if(settings_.step_control == stepControl::ONE_FIFTH) {
-            // Rechenberg 1/5 success rule: grow sigma while more than 1/5 of the offspring improve on
-            // their parent, shrink it otherwise. A responsive damping lets sigma track the success rate.
+            // Rechenberg 1/5 success rule: grow sigma while more than 1/5 of the offspring are at least
+            // as good as their parent, shrink it otherwise. A responsive damping lets sigma track the success rate.
             constexpr double TARGET = 1. / 5.;
             constexpr double DAMPING = 0.2;
             global_sigma_ *= std::exp((p_success - TARGET) / (1. + DAMPING));
@@ -811,25 +812,22 @@ void GType::recombine() {
 /******************************************************************************/
 
 void GType::sortMuPlusNuMode() {
-    std::ranges::partial_sort(
-        GOptimizationAlgorithmBase::data_cnt_.begin(),
-        GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-        GOptimizationAlgorithmBase::data_cnt_.end(),
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
-    );
+    // Best first over parents and children; of a tied parent and child the child wins, because the
+    // children are moved in front of the parents before the stable sort
+    auto &population = GOptimizationAlgorithmBase::data_cnt_;
+    std::ranges::rotate(population, population.begin() + settings_.n_parents);
+    std::ranges::stable_sort(population, GBestFirst{});
 }
 
 /******************************************************************************/
 
 void GType::sortMuCommaNuMode() {
     //! [algo-ea:comma-selection]
-    std::ranges::partial_sort(
+    // The children best first; tied children keep their order
+    std::ranges::stable_sort(
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-        GOptimizationAlgorithmBase::data_cnt_.begin() + 2 * settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
+        GBestFirst{}
     );
 
     std::swap_ranges(
@@ -843,21 +841,18 @@ void GType::sortMuCommaNuMode() {
 /******************************************************************************/
 
 void GType::sortMunu1pretainMode() {
-    std::ranges::partial_sort(
+    // The children best first; tied children keep their order
+    std::ranges::stable_sort(
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-        GOptimizationAlgorithmBase::data_cnt_.begin() + 2 * settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
+        GBestFirst{}
     );
 
-    double const best_child = minOnly_transformed_fitness(
-        (*(*(GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents)))
-    );
-    double const best_parent =
-        minOnly_transformed_fitness((*(*GOptimizationAlgorithmBase::data_cnt_.begin())));
-
-    if(best_child < best_parent) {
+    // The best child replaces the best parent also when the two are equal
+    if(isBetterOrEqual(
+           *this->at(settings_.n_parents),
+           *GOptimizationAlgorithmBase::data_cnt_.front()
+       )) {
         std::swap_ranges(
             GOptimizationAlgorithmBase::data_cnt_.begin(),
             GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
@@ -909,12 +904,7 @@ void GType::selectParetoParents(bool include_parents) {
     // Order the surviving parent block by the min-only scalar fitness -- the EA convention (parent[0] is
     // the single-objective best for reporting, and the rank drives the recombination weighting). The
     // NSGA-II step already decided WHICH mu survive; this only orders that block.
-    std::ranges::sort(
-        this->begin(),
-        this->begin() + settings_.n_parents,
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
-    );
+    std::ranges::stable_sort(this->begin(), this->begin() + settings_.n_parents, GBestFirst{});
 }
 
 /******************************************************************************/

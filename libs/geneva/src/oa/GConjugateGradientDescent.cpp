@@ -48,6 +48,7 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -157,27 +158,8 @@ std::tuple<double, double> GConjugateGradientDescent::cycleLogic_() {
     // Trigger value calculation for all individuals (parents + children)
     evaluatePopulation_();
 
-    std::tuple<double, double> best_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-    std::tuple<double, double> fitness_candidate =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-
-    GConjugateGradientDescent::iterator it;
-    const auto m = this->at(0)->settings().max_mode; // All individuals share the same max mode
-    for(it = this->begin(); it != this->begin() + this->settings().n_starting_points; ++it) {
-        std::get<G_RAW_FITNESS>(fitness_candidate) = (*it)->raw_fitness(0);
-        std::get<G_TRANSFORMED_FITNESS>(fitness_candidate) = (*it)->transformed_fitness(0);
-
-        if(isBetter(
-               std::get<G_TRANSFORMED_FITNESS>(fitness_candidate),
-               std::get<G_TRANSFORMED_FITNESS>(best_fitness),
-               m
-           )) {
-            best_fitness = fitness_candidate;
-        }
-    }
-
-    return best_fitness;
+    // The best of the starting points; their difference-quotient children are not reported
+    return bestFitness(std::span(this->data_cnt_).first(this->settings().n_starting_points));
 }
 
 /******************************************************************************/
@@ -198,7 +180,7 @@ std::tuple<double, double> GConjugateGradientDescent::cycleLogic_() {
 void GConjugateGradientDescent::updateChildParameters() {
     // One probe per direction (forward) by default, two (forward + backward) for central differences.
     // child_pos = settings_.n_starting_points + i*children_per_sp + j*n_probes + probe; with n_probes == 1 this
-    // collapses to the historical layout settings_.n_starting_points + i*n_fp + j (the default path is unchanged).
+    // is settings_.n_starting_points + i*n_fp + j.
     const std::size_t n_probes = settings_.central_differences ? 2 : 1;
     const std::size_t children_per_sp = n_fp_parms_first_ * n_probes;
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
@@ -215,11 +197,6 @@ void GConjugateGradientDescent::updateChildParameters() {
 
                 // Load the current "parent" into the "child"
                 this->at(child_pos)->load(this->at(i));
-
-                // Update the child's position in the population
-                this->at(child_pos)
-                    ->getPersonalityTraits<GPositionPersonalityTraits>()
-                    ->setPopulationPosition(child_pos);
 
                 // probe 0 = forward (+h); probe 1 (central only) = backward (-h)
                 const double sign = (probe == 0) ? 1. : -1.;
@@ -258,9 +235,9 @@ void GConjugateGradientDescent::updateChildParameters() {
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel implementing the documented 6-step nonlinear-CG/line-search algorithm per starting point; the steps share loop-carried gradient/direction/scratch state and splitting them would scatter one tightly coupled numeric procedure
 void GConjugateGradientDescent::updateParentIndividuals() {
-    // The line search's first trial step reproduces the former fixed step (settings_.step_size/settings_.finite_step) and
-    // backtracks from there, so the method is never worse than the old fixed step and -- by the Armijo
-    // sufficient-decrease test -- never moves a starting point uphill.
+    // The line search's first trial step is settings_.step_size/settings_.finite_step; it
+    // backtracks from there and -- by the Armijo sufficient-decrease test -- never moves a starting
+    // point uphill.
     const double step_ratio = settings_.step_size / settings_.finite_step;
 
     // A representative parameter-space scale for the initial trial step. The gradient below is
@@ -783,7 +760,6 @@ void GConjugateGradientDescent::init() {
         " individuals, found ",
         this->size()
     );
-    markIndividualPositions();
 }
 
 /******************************************************************************/
@@ -795,20 +771,11 @@ void GConjugateGradientDescent::init() {
 void GConjugateGradientDescent::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
-    const std::size_t n_start = this->size();
     const std::size_t children_per_sp =
         this->getDefaultPopulationSize() / settings_.n_starting_points - 1;
 
     // Create the requested number of (randomized) starting points
-    if(n_start < settings_.n_starting_points) {
-        for(std::size_t i = 0; i < (settings_.n_starting_points - n_start); i++) {
-            this->push_back(this->at(0)->clone());
-            this->back()->randomInit(activityMode::ACTIVEONLY);
-        }
-    }
-    else {
-        this->resize(settings_.n_starting_points);
-    }
+    this->resizePopulation_(settings_.n_starting_points, SlotFill::RANDOM);
 
     // Add the difference-quotient children for every starting point
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {

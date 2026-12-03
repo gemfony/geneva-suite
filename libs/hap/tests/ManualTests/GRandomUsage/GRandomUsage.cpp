@@ -62,7 +62,7 @@
 
 using namespace Gem::Hap;
 using namespace Gem::Common;
-using namespace Gem::Dietrich; // plotting types live here now
+using namespace Gem::Dietrich;
 using namespace boost;
 
 /************************************************************************************************/

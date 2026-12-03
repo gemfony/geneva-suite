@@ -137,8 +137,7 @@ std::size_t adaptGaussGroupImpl(
         );
     }
 
-    // Self-adapts sigma (log-normal step + one-ULP guarantee + range clamp), mirroring
-    // GNumGaussAdaptorT::customAdaptAdaption.
+    // Self-adapts sigma (log-normal step + one-ULP guarantee + range clamp).
     auto self_adapt_sigma = [&] {
         const T sigma_before = st.sigma;
         const T sigma_mult = std::exp(normal(gr, n_param(T(0.), std::abs(cfg.sigma_sigma))));
@@ -172,8 +171,7 @@ std::size_t adaptGaussGroupImpl(
         }
     };
 
-    // The value step (N(0, sigma) in the normalized internal coordinate + one-ULP guarantee), mirroring
-    // GFPGaussAdaptorT::customAdaptions.
+    // The value step (N(0, sigma) in the normalized internal coordinate + one-ULP guarantee).
     const auto gauss_step = [&](T &v) {
         const T before = v;
         const T delta = vs_delta(normal, gr, st.sigma);
@@ -572,7 +570,7 @@ struct BiGaussState {
  * @return The number of values that were actually adapted.
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: the bi-gaussian mutation math (ad_prob self-adaption, sigma1/sigma2/delta self-adaption + trigger, bi-modal value step), mirroring GNumBiGaussAdaptorT/GFPBiGaussAdaptorT; splitting would scatter tightly coupled mutation math
+// NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: the bi-gaussian mutation math (ad_prob self-adaption, sigma1/sigma2/delta self-adaption + trigger, bi-modal value step); splitting would scatter tightly coupled mutation math
 std::size_t adaptBiGaussGroup(
     const BiGaussConfig<T> &cfg,
     BiGaussState<T> &st,

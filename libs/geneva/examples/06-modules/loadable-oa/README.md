@@ -28,6 +28,7 @@ analogue of example loadable-individual (a loadable problem) and has two artifac
    mnemonic users will type. Its individuals need nothing beyond their position in the population, so it
    names the library's traits with `using personality_traits_type = GPositionPersonalityTraits;`. An
    algorithm whose individuals carry more per-individual state names a traits class of its own there,
+   derived from `GPositionPersonalityTraits` (the library stamps each individual's position into it),
    and registers that class next to the algorithm.
 
    If the algorithm carries a state from one iteration to the next (velocities, an archive, a step

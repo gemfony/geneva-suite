@@ -69,6 +69,7 @@
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
@@ -724,8 +725,8 @@ TEST_CASE("The io thread option of the websocket consumer takes effect", "[launc
     );
 }
 
-// The serialization option names the modes there are (its help text used to offer the removed
-// Boost archives TEXTMODE, XMLMODE and BINARYMODE), and the parser refuses a value that names none.
+// The serialization option names the modes there are, and the parser refuses a value that names
+// none.
 TEST_CASE(
     "The serialization option names the modes there are and refuses others",
     "[launcher][options]"
@@ -842,9 +843,8 @@ TEST_CASE("The option --beast_listen_address sets listenAddress", "[launcher][op
     CHECK(beast.ip == Gem::Courtier::GWebsocketConsumerConfig{}.ip);
 }
 
-// The thread consumer once registered an option "stcCapableOfFullReturn" that nothing read. An
-// option that is offered must have an effect, so it is gone (the neighbouring stc option is there,
-// so the parse itself works).
+// The thread consumer does not offer the option "stcCapableOfFullReturn": an option that is
+// offered must have an effect (the neighbouring stc option is there, so the parse itself works).
 TEST_CASE("The thread consumer does not offer stcCapableOfFullReturn", "[launcher][options]") {
     GStdThreadProvider provider;
     CHECK(parsedConfig<GStdThreadConfig>(provider, {"--n_worker_threads", "3"}).nThreads == 3);
@@ -861,7 +861,7 @@ class RecordDirectory {
 public:
     explicit RecordDirectory(const std::string &tag)
       : dir_(
-            std::filesystem::temp_directory_path() / "gem_launcher_record_tests" /
+            Gem::Common::Testing::processScratchPath("gem_launcher_record_tests") /
             (tag + "_" +
              std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))
         ) {
@@ -931,8 +931,8 @@ TEST_CASE(
     // closeAll() at the end of run()
     CHECK(not stream.isOpen());
     CHECK(linesOf(dir.path() / "launcher_records.csv") == std::vector<std::string>{"n", "1"});
-    // Regression: a local consumer counts nothing, and wrote a report all the same ("stc,0"), in
-    // every run, backing the previous one up with a warning. It writes none.
+    // A local consumer counts nothing and writes no report (not even "stc,0", which would back up
+    // the previous one with a warning in every run).
     CHECK_FALSE(std::filesystem::exists(dir.path() / "courtier.csv"));
 }
 
@@ -1098,7 +1098,7 @@ TEST_CASE(
     "--ignore_unknown_keys is given",
     "[launcher]"
 ) {
-    const auto config = std::filesystem::temp_directory_path() / "GLauncherUnknownKey.json";
+    const auto config = Gem::Common::Testing::processScratchPath("GLauncherUnknownKey.json");
     {
         std::ofstream out(config);
         out << R"({ "consumr": { "value": "stc" } })" << '\n';

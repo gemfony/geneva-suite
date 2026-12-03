@@ -269,7 +269,7 @@ private:
 /**
  * @brief The process-global producer/consumer factory that backs the QUEUE source.
  *
- * Rather than seed a generator per consumer (the historical bottleneck), a single factory runs a
+ * Rather than seed a generator per consumer (a bottleneck), a single factory runs a
  * pool of producer threads that bulk-fill @c random_container packages and publish them on a
  * bounded "fresh" buffer; QUEUE proxies pop full packages and push the empty shells back on a
  * "return" buffer for recycling. Producers thus run ahead of demand and -- crucially for the

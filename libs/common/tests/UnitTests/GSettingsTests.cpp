@@ -51,6 +51,7 @@
 #include "common/GParserBuilder.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 using namespace std::chrono_literals;
@@ -60,7 +61,7 @@ namespace {
 
 /** A fresh path below the temporary directory, removed first */
 std::filesystem::path scratch(const std::string &tag) {
-    auto base = std::filesystem::temp_directory_path() / "gem_settings_tests";
+    auto base = Gem::Common::Testing::processScratchPath("gem_settings_tests");
     std::filesystem::create_directories(base);
     auto path = base / (tag + ".json");
     std::filesystem::remove(path);
@@ -365,7 +366,7 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     const auto none = parse({});
     CHECK_FALSE(none.max_iterations.has_value());
     CHECK_FALSE(none.max_seconds.has_value());
-    // -1 is a value like any other of a signed type, no longer "not given"
+    // -1 is a value like any other of a signed type, not "not given"
     const auto given = parse({"--max_iterations", "0", "--max_seconds", "30"});
     CHECK(given.max_iterations == 0U);
     CHECK(given.max_seconds == 30s);

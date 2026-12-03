@@ -29,7 +29,7 @@
 #
 # Orchestrator for the self-contained Courtier library subtree.
 #
-# Layout (per the 2026-05-28 repo-layout reorganisation):
+# Layout:
 #   courtier/include/courtier/             public headers (install layout 1:1),
 #       *.hpp + consumers/*.hpp            including the consumers/ subgroup
 #   courtier/src/*.cpp                     implementation + the gemfony-courtier

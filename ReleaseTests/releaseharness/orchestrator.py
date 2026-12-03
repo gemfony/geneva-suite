@@ -1,7 +1,7 @@
 """Top-level orchestration: provision, run the job matrix, collect results.
 
-Sequences the checks for each job in the order of ReleaseTestplan.md and
-aggregates everything into a RunReport.
+Runs the checks of each job in a fixed order (build first; nothing else runs
+when it fails) and aggregates everything into a RunReport.
 """
 
 from __future__ import annotations
@@ -25,6 +25,14 @@ def _run_job(ctx: JobContext, log) -> list[CheckResult]:
     """Run the full check sequence for one job, in test-plan order."""
     results: list[CheckResult] = []
 
+    # A CUDA cell needs a GPU in its container; without one it is refused, not passed.
+    if ctx.job.spec.with_cuda:
+        gpu = examples.gpu_visible(ctx)
+        results.append(gpu)
+        if gpu.status is not Status.PASS and not ctx.dry_run:
+            log.warning("  %s: %s", ctx.job.slug, gpu.message)
+            return results
+
     # Build system
     build_results = build.configure_and_build(ctx)
     results.extend(build_results)
@@ -47,6 +55,7 @@ def _run_job(ctx: JobContext, log) -> list[CheckResult]:
     # Parallelization consumers
     results.extend(consumers.threaded(ctx))
     results.append(consumers.websocket(ctx))
+    results.append(consumers.mqtt(ctx))
     results.append(consumers.mpi(ctx))
 
     # Optimization algorithms
@@ -56,7 +65,6 @@ def _run_job(ctx: JobContext, log) -> list[CheckResult]:
 
     # Examples
     results.append(examples.simple_optimizer(ctx))
-    results.append(examples.networked(ctx))
     results.append(examples.cuda(ctx))
 
     # Benchmarks (medium/full tiers: start each one once; aborting is fine)
@@ -72,7 +80,7 @@ def _run_job(ctx: JobContext, log) -> list[CheckResult]:
 
 
 def provision(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Path],
-              *, boost_root: str | None = None, verbose: bool = False) -> int:
+              *, verbose: bool = False) -> int:
     """Build the base images/instances for the distinct (OS, compiler) pairs."""
     log = get_console_logger(verbose)
     seen: set[str] = set()
@@ -83,8 +91,7 @@ def provision(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Path
             continue
         seen.add(tag)
         log.info("provisioning %s (%s)", tag, backend.name)
-        res = backend.build_image(job.guest, job.spec, images_dir=layout["images"],
-                                  boost_root=boost_root)
+        res = backend.build_image(job.guest, job.spec, images_dir=layout["images"])
         if not res.ok:
             log.error("  failed: %s", (res.stderr or res.stdout).strip()[:300])
             rc = 1
@@ -97,7 +104,7 @@ def provision(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Path
 
 def run_matrix(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Path],
                source_dir: Path, *, quick: bool, dry_run: bool,
-               max_parallel: int = 1, verbose: bool = False) -> RunReport:
+               max_parallel: int = 1, cores: int = 0, verbose: bool = False) -> RunReport:
     """Execute every job and return an aggregate report."""
     log = get_console_logger(verbose)
     report = RunReport(started_at=_now(), quick=quick, backend=backend.name)
@@ -128,7 +135,7 @@ def run_matrix(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Pat
             ctx = JobContext(
                 job=job, backend=backend, source_dir=source_dir,
                 builds_dir=layout["builds"], logs_dir=layout["logs"],
-                quick=quick, dry_run=dry_run,
+                quick=quick, dry_run=dry_run, cores=cores,
             )
             return _run_job(ctx, log)
         except Exception as exc:  # noqa: BLE001 - deliberate matrix-level guard

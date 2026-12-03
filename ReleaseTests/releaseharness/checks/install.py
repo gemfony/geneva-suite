@@ -1,5 +1,4 @@
-"""Install / runtime-linking checks (ReleaseTestplan.md: "Installation and
-runtime linking").
+"""Install and runtime-linking checks.
 
 ``make_install`` performs a real ``make install`` into the configured prefix
 inside the (ephemeral, ``--rm``) guest and verifies that the headers, the four
@@ -26,7 +25,7 @@ def make_install(ctx: JobContext) -> CheckResult:
     started = time.monotonic()
     script = (
         "set -e\n"
-        "make -j$(nproc) install\n"
+        f"make {ctx.parallel} install\n"
         f"PREFIX='{prefix}'\n"
         'test -d "$PREFIX/include/geneva" '
         '|| { echo "MISSING $PREFIX/include/geneva"; exit 1; }\n'

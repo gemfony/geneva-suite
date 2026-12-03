@@ -2,14 +2,14 @@
 
 Podman runs rootless here (no daemon, no docker group needed). It builds ONE
 image per guest OS, each carrying BOTH toolchains (a recent GCC and a recent
-Clang) plus CMake, Doxygen and, optionally, OpenMPI, and builds Boost 1.91.0
-from source in C++23 mode (see ``containerfile.py``). Build/test commands then
+Clang) plus CMake, Doxygen, Boost from the distribution's packages and,
+optionally, OpenMPI (see ``containerfile.py``). Build/test commands then
 run in ephemeral containers (``podman run --rm``) with the Geneva source tree
 bind-mounted read-only and a writable per-job build directory mounted from the
 work area.
 
-The image is keyed on (guest OS, MPI on/off) only — NOT on the compiler —
-because the single GCC-built Boost serves both GCC and Clang builds of Geneva.
+The image is keyed on (guest OS, MPI or CUDA variant) only — NOT on the compiler —
+because the distribution's Boost serves both the GCC and the Clang builds of Geneva.
 """
 
 from __future__ import annotations
@@ -34,9 +34,13 @@ class PodmanBackend(ContainerBackend):
         res = self._exec([self.executable, "info"], timeout=20)
         return res.ok
 
+    @staticmethod
+    def _variant(spec: BuildSpec) -> str:
+        return f"{'-mpi' if spec.with_mpi else ''}{'-cuda' if spec.with_cuda else ''}"
+
     def image_tag(self, guest: GuestOS, spec: BuildSpec) -> str:
-        # One image per OS (and MPI variant); shared across compilers.
-        return f"geneva-rt/{guest.slug}{'-mpi' if spec.with_mpi else ''}"
+        # One image per OS (and MPI or CUDA variant); shared across compilers.
+        return f"geneva-rt/{guest.slug}{self._variant(spec)}"
 
     def build_image(
         self,
@@ -44,11 +48,10 @@ class PodmanBackend(ContainerBackend):
         spec: BuildSpec,
         *,
         images_dir: Path,
-        boost_root: str | None = None,
     ) -> CommandResult:
         tag = self.image_tag(guest, spec)
-        body = containerfile(guest, with_mpi=spec.with_mpi, boost_root=boost_root)
-        df_path = images_dir / f"Containerfile.{guest.slug}{'-mpi' if spec.with_mpi else ''}"
+        body = containerfile(guest, with_mpi=spec.with_mpi, with_cuda=spec.with_cuda)
+        df_path = images_dir / f"Containerfile.{guest.slug}{self._variant(spec)}"
         if not self.dry_run:
             df_path.write_text(body, encoding="utf-8")
         argv = [self.executable, "build", "-t", tag, "-f", str(df_path), str(images_dir)]
@@ -56,7 +59,7 @@ class PodmanBackend(ContainerBackend):
             res = self._exec(argv)
             res.stdout = f"[dry-run] would write {df_path} and build {tag}\n{body}"
             return res
-        # Building Boost from source can take a while; allow up to an hour.
+        # Mostly the download of the packages; allow up to an hour on a slow mirror.
         return self._exec(argv, timeout=3600)
 
     def _gpu_flags(self, use_gpu: bool) -> list[str]:
@@ -78,7 +81,11 @@ class PodmanBackend(ContainerBackend):
         timeout: int | None = None,
     ) -> CommandResult:
         tag = self.image_tag(guest, spec)
-        cmd: list[str] = [self.executable, "run", "--rm", "-w", workdir]
+        # --init: a minimal init is the container's first process and reaps the orphans of what
+        # runs in it. Without it the command is the first process, ctest for instance, which reaps
+        # none: a process whose parent was killed stays a zombie, and the tests that check that a
+        # killed job leaves no process behind find it still there.
+        cmd: list[str] = [self.executable, "run", "--rm", "--init", "-w", workdir]
         # Sanitize cells run their test binaries under `setarch -R` (ASLR off,
         # required by the TSan/ASan runtime); the personality() syscall that needs
         # is blocked by the default seccomp profile, so relax it for these cells.

@@ -47,6 +47,7 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 
@@ -144,7 +145,7 @@ TEST_CASE(
     "GSerializationHelperFunctionsT: a serialization mode that is not one of the two is refused",
     "[common][serialization-helpers]"
 ) {
-    // sharedPtrFromString() returned an empty pointer for it; both functions now throw alike
+    // Both functions throw alike; sharedPtrFromString() does not return an empty pointer for it
     auto const unknown = static_cast<serializationMode>(99);
     CHECK_THROWS_AS(
         sharedPtrToString(std::make_shared<TestPayload>(1, 2.0, "x"), unknown),
@@ -197,7 +198,7 @@ TEST_CASE(
     "[common][serialization-helpers]"
 ) {
     auto const path =
-        std::filesystem::temp_directory_path() / "GSerializationHelperFunctionsT-archive.txt";
+        Gem::Common::Testing::processScratchPath("GSerializationHelperFunctionsT-archive.txt");
     TestPayload const in(11, 2.5, "delta");
     for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         INFO("mode " << static_cast<int>(mode));

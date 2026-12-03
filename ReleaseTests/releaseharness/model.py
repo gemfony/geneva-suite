@@ -10,6 +10,11 @@ import enum
 from dataclasses import dataclass, field, replace
 
 
+# Where the CUDA image's toolkit puts nvcc (INSTALL: /usr/local/cuda-<version>, reachable as
+# /usr/local/cuda), which is not on the PATH.
+CUDA_NVCC = "/usr/local/cuda/bin/nvcc"
+
+
 class Tier(enum.Enum):
     """How expensive a check is.
 
@@ -53,9 +58,6 @@ class GuestOS:
 
     slug: str
     image: str
-    # NOTE: Boost is built from source (1.91, C++23) inside the image, not from
-    # distro packages — see backends/containerfile.py, so that every guest OS has
-    # the same Boost; older distributions ship one below the required 1.90.
 
 
 @dataclass(frozen=True)
@@ -73,9 +75,7 @@ class BuildSpec:
     build_examples: bool = True
     build_benchmarks: bool = False
     with_mpi: bool = False
-    with_cuda_rng: bool = False
-    skip_all_cuda: bool = True
-    boost_root: str = "/opt/boost"
+    with_cuda: bool = False
     install_dir: str = "/opt/geneva"
 
     @property
@@ -93,7 +93,7 @@ class BuildSpec:
         return (
             'CMAKE="/usr/bin/cmake"\n'
             f'COMPILER="{self.compiler.value}"\n'
-            f'BOOSTROOT="{self.boost_root}"\n'
+            'BOOSTROOT=""\n'
             'MPIROOT=""\n'
             f'BUILDMODE="{self.cmake_build_type}"\n'
             f'BUILDTESTCODE="{int(self.build_tests)}"\n'
@@ -105,10 +105,11 @@ class BuildSpec:
             f'BUILDMPICONSUMER="{"on" if self.with_mpi else "off"}"\n'
             'WITHCOVERAGE="0"\n'
             f'SANITIZER="{self.sanitizer}"\n'
-            f'SKIPALLCUDA="{int(self.skip_all_cuda)}"\n'
-            'CUDA_NVCC=""\n'
+            f'BUILDGPUCONSUMER="{"on" if self.with_cuda else "off"}"\n'
+            f'SKIPALLCUDA="{int(not self.with_cuda)}"\n'
+            f'CUDA_NVCC="{CUDA_NVCC if self.with_cuda else ""}"\n'
             'CUDA_ROOT=""\n'
-            f'USECUDARNG="{int(self.with_cuda_rng)}"\n'
+            f'USECUDARNG="{"on" if self.with_cuda else "off"}"\n'
             'CMAKEEXTRAFLAGS=""\n'
             'CXXEXTRAFLAGS=""\n'
         )
@@ -130,7 +131,7 @@ class Job:
         feats = []
         if self.spec.with_mpi:
             feats.append("mpi")
-        if self.spec.with_cuda_rng:
+        if self.spec.with_cuda:
             feats.append("cuda")
         if not (self.spec.build_tests or self.spec.build_examples or self.spec.build_benchmarks):
             feats.append("minimal")

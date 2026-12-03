@@ -38,20 +38,20 @@
 // Boost headers go here
 
 // Geneva headers go here
-#include "geneva/GPersonalityTraits.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * This class adds variables and functions to GPersonalityTraits that are specific
+ * This class adds variables and functions to GPositionPersonalityTraits that are specific
  * to swarm optimization.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 class GSwarmAlgorithm_PersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::
-        GReflectiveInterfaceT<GSwarmAlgorithm_PersonalityTraits, GPersonalityTraits> {
+        GReflectiveInterfaceT<GSwarmAlgorithm_PersonalityTraits, GPositionPersonalityTraits> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the base reach localMembers_() for the generated
@@ -136,8 +136,9 @@ public:
      */
     [[nodiscard]] std::tuple<double, double> getPersonalBestQuality() const;
 
-    /** @brief Changes these traits for the standard tests: the neighborhood.
+    /** @brief Changes these traits for the standard tests: the base's change and the neighborhood.
      *  @return Whether the traits were changed (always true) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest();
 
 protected:

@@ -74,9 +74,7 @@ FUNCTION(gem_courtier_test_entry entry exe size spec)
 	GEM_TEST_SIZE(${entry} ${size})
 ENDFUNCTION()
 
-# Submission-path unit tests (formerly courtier2/tests/UnitTests, merged in at Stage E). The test
-# executable / file names still carry the "2" until the Stage-E identifier rename (E2); the CTest
-# labels and install paths are already "courtier".
+# Submission-path unit tests.
 #
 # None of these needs a RESOURCE_LOCK under `ctest -j`, including those that really put a server on
 # the loopback interface: GCourtierWebsocketTests and its siblings construct their consumer with
@@ -96,7 +94,7 @@ gem_courtier_test(GCourtierWebsocketTests   M  GCourtierWebsocketTests.cpp GTcpR
 # L: one case waits out the handshake limit of 30 s that bounds a close without keep-alive
 gem_courtier_test(GCourtierWebsocketPeerTests L  GCourtierWebsocketPeerTests.cpp)
 gem_courtier_test(GCourtierWebsocketTransportTests S  GCourtierWebsocketTransportTests.cpp)
-# The end of a run on the websocket transport (T7.1 to T7.4): every client is told, within a bound
+# The end of a run on the websocket transport: every client is told, within a bound
 gem_courtier_test(GCourtierWebsocketStopTests M  GCourtierWebsocketStopTests.cpp)
 # The rules of GPeerI.hpp on the in-process pair of GInProcessPeer.hpp (a header of this
 # directory, used by later tests of the roles as their transport), on the MPI transport's ends
@@ -478,8 +476,8 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 		GEM_TEST_SIZE(GCourtierMpiPeer_${scenario} M)
 	ENDFOREACH()
 
-	# Large-payload variant: each work item far exceeds the former fixed 20 KB MPI message cap,
-	# so this covers the dynamically-sized (MPI_Iprobe + MPI_Get_count) receive path.
+	# Large-payload variant: each work item far exceeds 20 KB, so this covers the
+	# dynamically-sized (MPI_Iprobe + MPI_Get_count) receive path.
 	ADD_EXECUTABLE(GCourtierMpiLargePayloadExerciser GCourtierMpiLargePayloadExerciser.cpp)
 	TARGET_LINK_LIBRARIES(GCourtierMpiLargePayloadExerciser ${LIBRARIES_TO_LINK} ${COURTIER_MPI_LIBNAME}
 			MPI::MPI_CXX)

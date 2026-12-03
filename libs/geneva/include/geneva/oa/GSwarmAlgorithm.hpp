@@ -208,6 +208,9 @@ public:
 private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
+    // The test-access point: the unit tests pin the order of tied particles in the sort of a
+    // neighborhood on a hand-made population (GPopulationToolsTests.cpp); no public function runs it alone.
+    friend struct GSwarmAlgorithmTestAccess;
 
     /** @brief Single declaration of ALL this class's local data members, driving the
      * GReflectiveInterfaceBaseT-generated serialize(), load_(), compare_() and name_() from one source.
@@ -340,8 +343,6 @@ protected:
     void sortNeighborhoodsAndUpdateBests(maxMode mode);
     /** @brief findBests() phase 3: picks the best neighborhood best and updates the global best. */
     void updateGlobalBest(maxMode mode);
-    /** @brief findBests() phase 4: returns the best fitness tuple seen in the current iteration. */
-    [[nodiscard]] std::tuple<double, double> bestIterationFitness(maxMode mode) const;
     /** @brief Triggers an update of all individual's positions */
     virtual void updatePositions();
 
@@ -418,9 +419,6 @@ protected:
     double vel_max_ = 0.;
     /// transient: the number of active floating point parameters, recomputed in init()
     std::size_t n_fp_parms_ = 0;
-
-    /// transient: a copy of the last iteration's individuals, alive within one iteration
-    std::vector<std::shared_ptr<Genome::GGenome>> last_iteration_individuals_cnt_;
 
 private:
     /***************************************************************************/

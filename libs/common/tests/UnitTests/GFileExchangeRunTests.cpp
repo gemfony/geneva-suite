@@ -48,6 +48,7 @@
 #include "common/GStopRequest.hpp"
 
 #include "GChildProcess.hpp"
+#include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 using namespace Gem::Common::Tests;
@@ -56,7 +57,7 @@ namespace {
 
 /** @brief A fresh, empty parent directory for the runs of one test case */
 std::filesystem::path freshParent(std::string const &tag) {
-    auto const dir = std::filesystem::temp_directory_path() / "gem_file_exchange_tests" / tag;
+    auto const dir = Gem::Common::Testing::processScratchPath("gem_file_exchange_tests") / tag;
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     return dir;

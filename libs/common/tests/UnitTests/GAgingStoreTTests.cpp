@@ -198,8 +198,7 @@ TEST_CASE(
     "GAgingStoreT: cap 0 and ttl_rounds 0 keep nothing in either face",
     "[common][aging-store]"
 ) {
-    // Regression: retain() kept its value until the next advance, against the stated contract
-    // that cap 0 disables retention
+    // Cap 0 disables retention: retain() keeps nothing, not even until the next advance
     const std::pair<std::size_t, std::uint64_t> bounds[] = {{0, 8}, {8, 0}};
     for(auto const &[cap, ttl] : bounds) {
         MoStore s;

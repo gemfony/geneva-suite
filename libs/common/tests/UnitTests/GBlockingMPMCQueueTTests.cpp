@@ -71,9 +71,8 @@ struct MoveOnly {
 };
 
 // A copyable AND movable payload that records, per object, whether it has ever
-// been copy- or move-constructed/assigned. The history travels with the object
-// (like GBoundedBufferTTests' copy_move_struct), so after a round-trip we can tell
-// whether the queue copied or moved it.
+// been copy- or move-constructed/assigned. The record travels with the object,
+// so after a round-trip we can tell whether the queue copied or moved it.
 struct Tracked {
     Tracked() = default;
     explicit Tracked(int v)
@@ -115,13 +114,9 @@ struct Tracked {
 
 } // namespace
 
-// NOTE on coverage vs. the older GBoundedBufferT tests: GBlockingMPMCQueueT requires its
-// element type to be move-constructible (static_assert), so the artificial
-// "copyable but move-deleted" type that GBoundedBufferTTests exercised is
-// intentionally NOT supported — pop() moves elements out (into std::optional), which
-// such a type forbids. Every other aspect the old tests covered (multi-capacity
-// construction + observers, high-volume per-element FIFO integrity, copy-vs-move
-// semantics, moved-from sources, bounded/unbounded) is covered below.
+// GBlockingMPMCQueueT requires its element type to be move-constructible (static_assert):
+// pop() moves elements out (into std::optional), so a "copyable but move-deleted" type is
+// not supported and not tested.
 
 /******************************************************************************/
 // Compile-time observers
@@ -199,7 +194,7 @@ TEST_CASE("GBlockingMPMCQueueT bounded fullness", "[GBlockingMPMCQueueT]") {
 TEST_CASE("GBlockingMPMCQueueT unbounded behaviour", "[GBlockingMPMCQueueT]") {
     GBlockingMPMCQueueT<int, 0> q;
 
-    // The old GBoundedBufferT underflowed here; it must report SIZE_MAX.
+    // An unbounded queue reports SIZE_MAX, not an underflowed difference.
     REQUIRE(q.remaining_space() == (std::numeric_limits<std::size_t>::max)());
 
     for(int i = 0; i < 1000; ++i) {
@@ -461,7 +456,7 @@ TEST_CASE("GBlockingMPMCQueueT MPMC conservation", "[GBlockingMPMCQueueT]") {
 }
 
 /******************************************************************************/
-// Construction at several capacities + observers (mirrors GBoundedBufferTTests)
+// Construction at several capacities + observers
 
 TEST_CASE(
     "GBlockingMPMCQueueT construction and observers across capacities",
@@ -489,10 +484,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// High-volume single-thread FIFO integrity (matches the old tests' loop volume)
+// High-volume single-thread FIFO integrity
 
 TEST_CASE("GBlockingMPMCQueueT high-volume FIFO integrity", "[GBlockingMPMCQueueT]") {
-    constexpr std::size_t N = 2 * DEFAULTBUFFERSIZE; // same volume as GBoundedBufferTTests
+    constexpr std::size_t N = 2 * DEFAULTBUFFERSIZE;
 
     SECTION("unbounded") {
         GBlockingMPMCQueueT<std::size_t, 0> q;

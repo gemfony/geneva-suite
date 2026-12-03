@@ -48,6 +48,7 @@
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 
 GEM_REGISTER_ARCHIVABLE(
     Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing
@@ -134,22 +135,7 @@ void GGeneralizedSimulatedAnnealing::resetToOptimizationStart_() {
  * clone of its chain's current slot.
  */
 void GGeneralizedSimulatedAnnealing::adjustPopulation_() {
-    if(this->empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "No individuals found in the population. You need to add at least" << '\n'
-            << "one individual before the call to optimize()." << '\n'
-        );
-    }
-
-    const std::size_t total_size = settings_.n_chains * GSA_SLOTS_PER_CHAIN;
-
-    while(this->size() < total_size) {
-        this->push_back(this->at(0)->clone());
-    }
-    if(this->size() > total_size) {
-        this->resize(total_size);
-    }
+    this->resizePopulation_(settings_.n_chains * GSA_SLOTS_PER_CHAIN, SlotFill::CLONE);
 }
 
 /******************************************************************************/
@@ -194,7 +180,6 @@ void GGeneralizedSimulatedAnnealing::init() {
         " chains, found ",
         chain_step_.size()
     );
-    markIndividualPositions();
 }
 
 /******************************************************************************/
@@ -407,9 +392,6 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
         if(accepted) {
             // Loading also transfers the proposal's already known fitness.
             this->at(currentPos(c))->load((*this->at(proposalPos(c))));
-            this->at(currentPos(c))
-                ->getPersonalityTraits<GPositionPersonalityTraits>()
-                ->setPopulationPosition(currentPos(c));
         }
 
         // Track per-chain improvement for reannealing.
@@ -472,27 +454,8 @@ std::tuple<double, double> GGeneralizedSimulatedAnnealing::cycleLogic_() {
 
     evaluatePopulation_();
 
-    // Report the best (raw, transformed) fitness among all evaluated individuals this
-    // iteration, using the standard EA/ES ranking helpers (isBetter / settings().max_mode).
-    const auto m = this->at(0)->settings().max_mode;
-
-    std::tuple<double, double> best_fitness = std::make_tuple(
-        this->at(0)->getWorstCase(),
-        this->at(0)->getWorstCase()
-    );
-
-    for(const auto & pos : *this) {
-        const auto &ind = (*pos);
-        if(isBetter(
-               ind.transformed_fitness(0),
-               std::get<G_TRANSFORMED_FITNESS>(best_fitness),
-               m
-           )) {
-            best_fitness = ind.getFitnessTuple();
-        }
-    }
-
-    return best_fitness;
+    // Report the best (raw, transformed) fitness among all individuals of this iteration
+    return bestFitness(*this);
 }
 //! [gsa-cycle-logic]
 // clang-format on

@@ -29,7 +29,7 @@
 #
 # Orchestrator for the self-contained Common library subtree.
 #
-# Layout (per the 2026-05-28 repo-layout reorganisation):
+# Layout:
 #   common/include/common/*.hpp   public headers (install layout 1:1)
 #   common/src/*.cpp              implementation + the gemfony-common target
 #   common/tests/                 unit + manual tests

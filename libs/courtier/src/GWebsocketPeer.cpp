@@ -421,11 +421,10 @@ void GWebsocketPeer::beginClose_(GPeerClose how) {
     if(close_received_) {
         // The other end's close has been read (Beast answers it within the read in progress), and
         // that read ends the connection as CLOSED_THERE, with what that close said: the first
-        // close decides, and this one adds nothing. Without this a close() that arrived between
-        // Beast's answer and the read's end reported CLOSED_HERE and lost the other end's word
-        // (GCourtierWebsocketPeerTests, "the other end's close is answered before the role is told
-        // of the open", red under ThreadSanitizer once in many runs; the order of the posted close
-        // and of Beast's completion cannot be forced from outside, so no test pins it every time).
+        // close decides, and this one adds nothing. Without this a close() that arrives between
+        // Beast's answer and the read's end reports CLOSED_HERE and loses the other end's word. The
+        // order of the posted close and of Beast's completion cannot be forced from outside, so no
+        // test pins it every time.
         return;
     }
     closing_ = true;

@@ -40,7 +40,7 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES}
-		# The meta-optimizer and its umbrella individual are no longer in the geneva library; compiled in via
+		# The meta-optimizer and its umbrella individual are not in the geneva library; compiled in via
 		# their object libraries (the meta individual's instantiation needs GFunctionIndividual's symbols too).
 		GMetaOptimizerIndividualT-obj
 		GMetaOptimizerProgramIndividual-obj

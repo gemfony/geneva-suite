@@ -51,9 +51,8 @@
 # module loader's "--individual <module.so>"); if such an argument references another target via a
 # $<TARGET_FILE:...> genex, make <target> depend on it so it is built first.
 #
-# This replaces the former per-directory FILE(COPY config) + INSTALL(FILES ...). It MUST be called from
-# the same CMakeLists.txt that defines <target>, because a POST_BUILD command may only be attached to a
-# target in the current directory -- i.e. in place of the former ADD_SUBDIRECTORY(config).
+# It MUST be called from the same CMakeLists.txt that defines <target>, because a POST_BUILD command may
+# only be attached to a target in the current directory.
 #
 # The binaries run here emit their normal runtime output (GLogger notes about created config files
 # etc.); to keep that from interleaving with the build output, each run is routed through the

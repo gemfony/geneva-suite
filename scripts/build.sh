@@ -275,7 +275,7 @@ _check_bool() {
 
 # The two CUDA opt-ins (USECUDARNG, BUILDGPUCONSUMER) and the MPI consumer (BUILDMPICONSUMER) are tri-state:
 # auto|on|off.
-# Legacy 0|1 values are still accepted (and forwarded as-is; CMake maps them).
+# 0|1 are accepted as well (and forwarded as-is; CMake maps them).
 _check_tristate() {
 	case "${2}" in
 		auto|on|off|0|1) ;;

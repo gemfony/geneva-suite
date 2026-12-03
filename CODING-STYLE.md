@@ -1,7 +1,7 @@
 # Coding style — the single source of truth
 
 This document is the **single source of truth** for how Geneva source code is written. It consolidates the
-three artifacts that previously held the style piecemeal:
+three artifacts that hold the style:
 
 - [`.clang-format`](.clang-format) — mechanical layout (indentation, line length, brace placement, alignment).
 - [`.clang-tidy`](.clang-tidy) — the semantic rules a formatter cannot see (naming, modern-C++ usage, and a
@@ -102,7 +102,7 @@ files may carry a different license, and points at the top-level `NOTICE` file f
 ### 2.2 Include protection and include order
 
 Headers protect against multiple inclusion with `#pragma once`, placed immediately after the license banner.
-The older include-guard idiom (`#ifndef`/`#define`/`#endif`) is no longer used anywhere. Includes then follow
+The include-guard idiom (`#ifndef`/`#define`/`#endif`) is not used. Includes then follow
 in clearly labelled groups — the global Geneva defines first, then standard-library headers, then Boost, then
 Geneva's own headers — so a file's dependencies read at a glance:
 
@@ -123,11 +123,11 @@ Geneva's own headers — so a file's dependencies read at a glance:
 #include "common/GLogger.hpp"
 ```
 
-**Carve-out — Catch2 test drivers (maintainer ruling 2026-07-26).** Files under a library's `tests/`
+**Carve-out — Catch2 test drivers.** Files under a library's `tests/`
 tree follow the test-suite convention instead: the Catch2 headers may come first and
 `common/GGlobalDefines.hpp` may be omitted — a test driver consumes the already-built library interface
-rather than participating in it. This blesses the existing, uniform pattern across the test suites; do
-not "normalize" test drivers to the library layout, and do not flag them for it in reviews.
+rather than participating in it. The pattern is uniform across the test suites; do not "normalize" test
+drivers to the library layout, and do not flag them for it in reviews.
 
 ### 2.3 File names and extensions
 
@@ -182,7 +182,7 @@ std::unique_ptr<GThreadPool> pool_; ///< transient: a run-time resource, built o
 ```
 
 A library's comments say what it offers. Who uses it, and how, is said in the comments of the using library,
-so a comment does not go stale when a library above changes (the maintainer's decision of 2026-11-26). The
+so a comment does not go stale when a library above changes. The
 layers are: weft at the bottom, common on weft; hap, dietrich and courtier on common; geneva on all of them.
 An example that names a library above is written in the form "a user such as Geneva's ...":
 
@@ -192,6 +192,13 @@ An example that names a library above is written in the form "a user such as Gen
 ```
 
 A statement about the collection as a whole (its build, its version, its commit) is not such an example.
+
+Comments explain the code as it is: what it does and why it must be so. They do not tell how the code
+came about -- the review, package or plan step it came from, who decided it and when, what the code did
+before or why it was changed. That history goes in the commit message of the change. A test's comment
+says what behaviour the case pins, and may add one sentence on the failure it guards against, phrased as
+behaviour ("a resumed run keeps its adaption configuration"), not as the story of a defect. An
+invariant cited in a comment comes with its reason in words; its number alone explains nothing.
 
 An empty body — common for an intentionally empty constructor — is marked as such rather than left blank, so
 the emptiness reads as deliberate:
@@ -223,11 +230,11 @@ Each kind of identifier has a fixed case:
 | Macro; a global / static / class constant or `constexpr` variable that holds a value | `UPPER_CASE` | `CONFIG_EMISSION_FLAG` |
 | Type alias, typedef | unconstrained | `value_type` |
 
-Template parameters follow their own rule (maintainer decision of 2026-11-15). A type parameter -- also a
+Template parameters follow their own rule. A type parameter -- also a
 constrained one, `template <std::integral int_type>`, and a template template parameter -- is `snake_case`
 and ends in `_type`, so a reader sees at once that the name stands for a type: `archive_type`,
-`processable_type`, `args_type` for a pack. A trailing `T` or `Type` of the old form is not kept
-(`ConfigT` became `config_type`, not `config_t_type`). A parameter without a specific role may stay a single
+`processable_type`, `args_type` for a pack. The name carries no further `T` or `Type` (`config_type`,
+not `config_t_type`). A parameter without a specific role may stay a single
 capital letter, with an `s` for a pack (`T`, `U`, `R`, `F`, `Ts`); nothing else is exempt (`Args` is
 `args_type`, `URBG` is `urbg_type`). A non-type parameter is `UPPER_CASE`, as the other constants: `N`,
 `N_DIM`, `CAP`, `N_POOLS`. Where the natural name is already a member alias of the template
@@ -245,10 +252,9 @@ template <typename... args_type>
 void emplace_back(args_type &&...args);
 ```
 
-Two points deserve emphasis, because they changed when the conventions were modernized. First, **local
-variables and function parameters are `snake_case`**, not the camel case the older manual used. Second,
-**private and protected data members are `snake_case` with a trailing underscore**; the trailing underscore is
-retained from the original style, but the body of the name is now lower-case. Public data members, found in
+Two points deserve emphasis. First, **local variables and function parameters are `snake_case`**, not
+camel case. Second, **private and protected data members are `snake_case` with a trailing underscore**: the
+body of the name is lower-case. Public data members, found in
 plain settings, spec and C-ABI structs, are `snake_case` without the trailing underscore
 (`probes_per_round`); a member that backs a configuration key does not change the key (§4.4).
 
@@ -311,11 +317,10 @@ break the contract that lets the containers be used as drop-in replacements.
 
 ### 4.3 The `G` / `T` / `I` conventions (not machine-enforced)
 
-Three older habits survive as conventions but are **not** machine-enforced, because the original rules hedge
-them with "usually" / "where appropriate" and enforcing them trips over code that interfaces with external
-libraries: core-framework classes begin with an upper-case `G` (`GParserBuilder`); template classes end with
-an upper-case `T` (`GSingletonT`); and the rare interface class ends with an upper-case `I` (`GGPUEvaluableI`).
-New code follows these where it sensibly can.
+Three conventions are **not** machine-enforced, because they hold "usually" / "where appropriate" and
+enforcing them trips over code that interfaces with external libraries: core-framework classes begin with an
+upper-case `G` (`GParserBuilder`); template classes end with an upper-case `T` (`GSingletonT`); and the rare
+interface class ends with an upper-case `I` (`GGPUEvaluableI`). New code follows these where it sensibly can.
 
 ### 4.4 Stability: config keys and public API names are frozen (from the invariants, not the linter)
 
@@ -332,8 +337,7 @@ satisfy a naming rule, and never mass-renamed by a lint sweep:
 Consequently there is **no standalone identifier-rename sweep**: the naming rules govern new and modified code;
 the existing tree converges only as files are touched for other reasons, and never across a config key or a
 public signature. The one exception is the collection-neutral `gem` naming of the libraries below geneva
-and of the build system (`geneva_exception` → `gem_exception`, the `GENEVA_*` build options → `GEM_*`, and
-so on), the maintainer's decision of 2026-11-17/19.
+and of the build system (`gem_exception`, the `GEM_*` build options, and so on).
 
 ### 4.5 Short, telling names
 
@@ -462,9 +466,9 @@ comments note the same gaps.
 - **Leading commas apply to constructor-initializer and inheritance lists, but not to parameter lists.**
   clang-format emits comma-first for the former and trailing-comma for the latter (§5); there is no setting
   that makes parameter lists comma-first.
-- **The class opening brace is always attached.** The older habit of giving a *derived* class its own brace
-  line while a plain class keeps `class Base {` cannot be made conditional; clang-format attaches the brace in
-  both cases, so all class heads read `… {` on their final line.
+- **The class opening brace is always attached**, for a derived class as for a plain one: a brace line of
+  its own for a derived class only cannot be made conditional, so all class heads read `… {` on their final
+  line.
 - **The namespace-closing comment** (`} /* namespace X */`) is written and maintained by hand (above).
 
 The remaining human-only conventions (Doxygen completeness, the license banner, header parameter-name
@@ -474,16 +478,16 @@ omission, `typename` over `class`, the `G`/`T`/`I` affixes, one-class-per-file) 
 
 The code targets **C++23** throughout (the active standard is set centrally by `CMAKE_CXX_STANDARD` in
 `CMakeModules/CommonGemBuild.cmake`, driven by `genevaConfig.gcfg`; write to whatever standard that names —
-Inv 16). A number of older idioms have been retired, most of it enforced by the `modernize`,
-`cppcoreguidelines` and `google` check families.
+Inv 16). The rules below are mostly enforced by the `modernize`, `cppcoreguidelines` and `google` check
+families.
 
-- **Sized integers from the standard library.** Use `std::uint32_t` and friends from `<cstdint>` rather than
-  the old `boost::uint32_t`. The intent — explicit, portable widths instead of a bare `int` — is unchanged.
-- **`noexcept` instead of `throw()`.** Exception specifications use `noexcept`; the obsolete dynamic `throw()`
-  form is gone.
+- **Sized integers from the standard library.** Use `std::uint32_t` and friends from `<cstdint>`, not
+  `boost::uint32_t`: explicit, portable widths instead of a bare `int`.
+- **`noexcept`, never `throw()`.** Exception specifications use `noexcept`; the dynamic `throw()` form is
+  not used.
 - **No `using namespace` at file or namespace scope of a header**: there it would reach into every file that
-  includes the header. Inside a function body, and at file scope of a source file, it is acceptable (maintainer
-  decision, 2026-11-21). `using namespace std;` is not used; `std::vector` is written with its scope. The check
+  includes the header. Inside a function body, and at file scope of a source file, it is acceptable.
+  `using namespace std;` is not used; `std::vector` is written with its scope. The check
   `google-build-using-namespace` is switched off, because it would also flag the allowed uses, so the rule is
   kept in review.
 - **No `#define` for constants, and no function-like macros.** A named constant is an `inline constexpr`

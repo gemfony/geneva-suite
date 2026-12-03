@@ -52,8 +52,8 @@ class GHistogram1D;
  * 3T,4T} collectors (see the alias declarations below). The data is stored in
  * columnar (struct-of-arrays) form: one std::vector per axis, i.e.
  * std::tuple<std::vector<Ts>...>. This matches the per-axis C arrays the emitter
- * builds and removes the std::get<>() churn of the previous array-of-tuples
- * layout. A logical data item is the cross-section of all columns at one index;
+ * builds, without the std::get<>() churn of an array of tuples. A logical data item is the
+ * cross-section of all columns at one index;
  * the per-axis machinery (the narrowing operator& overloads, the projections,
  * sorting and min/max extraction) is generated from the parameter pack via fold
  * expressions / std::index_sequence.

@@ -54,7 +54,7 @@ cd "$run" || exit 2
 fail() { echo "FAIL: $*"; echo "FAIL: the files of the run are in $run"; exit 1; }
 
 [ -z "$config_dir" ] || cp -r "$config_dir" config || exit 2
-# A small population, where the algorithm has one (Invariant 22); the others keep their defaults
+# A small population, where the algorithm has one (a short run); the others keep their defaults
 case $mnemonic in
 ea|sa) population='"population": { "size": { "value": 8 }, "n_parents": { "value": 2 } },' ;;
 swarm) population='"neighborhoods": { "count": { "value": 2 }, "members": { "value": 4 } },' ;;

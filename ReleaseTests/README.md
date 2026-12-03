@@ -2,7 +2,9 @@
 
 A Python harness that builds Geneva and runs its test suite reproducibly across
 a matrix of guest operating systems and compilers, inside containers, and
-produces a pass/fail report. It drives the checks in `../ReleaseTestplan.md`.
+produces a pass/fail report. The checks it runs are listed, with what each
+checks, under "The checks" below; the code of each is in
+`releaseharness/checks/`.
 
 Everything lives under `ReleaseTests/`. The harness does not modify any Geneva
 source or build file.
@@ -17,10 +19,10 @@ cd ReleaseTests
 # 1. Diagnose the environment (backends + GPU) and get actionable advice:
 python3 release_test.py doctor
 
-# 2. Build the per-OS container images (Boost 1.91 from source, ~10-20 min each):
+# 2. Build the container images (distribution packages only; a minute each, the CUDA one ~7):
 python3 release_test.py provision
 
-# 3. Base mode: build Geneva (Debug, gcc + clang) and run ctest, both OSes:
+# 3. Base mode: build Geneva (Debug, gcc + clang) and run the SHORT checks:
 python3 release_test.py run --quick --filter buildtype=Debug
 
 # 4. Full release run (adds Release/Sanitize, benchmarks, MPI, long checks):
@@ -34,15 +36,12 @@ the config file). No other host dependencies beyond a container backend.
 
 ## Prerequisites
 
-* **Podman** (default backend) — rootless, no daemon, no group membership
+* **Podman** (the only backend) — rootless, no daemon, no group membership
   needed. `sudo apt install -y podman`. Rootless requires subuid/subgid ranges
   for your user (usually configured automatically; `doctor` flags it if not).
-* OR **Docker** — works too, but the invoking user must be in the `docker`
-  group. Podman is preferred precisely because it avoids that.
 * **Python 3.11+** and, optionally, **PyYAML** (`python3 -m pip install pyyaml`)
   to read `config.yaml`; without it the built-in defaults apply.
-* Network access from the image build to `archives.boost.io` (Boost download)
-  and the Ubuntu apt mirrors.
+* Network access from the image build to the Ubuntu apt mirrors.
 * For the **CUDA** matrix entries only: an NVIDIA GPU plus the container GPU
   toolkit (see "GPU / CUDA passthrough" below). Absent or mismatched GPUs are
   handled gracefully.
@@ -52,29 +51,25 @@ missing and how to fix it.
 
 ---
 
-## How the container / Boost approach works
+## How the container images are made
 
-* **One image per guest OS** (not per compiler). Each image installs BOTH a
-  recent GCC and a recent Clang, plus CMake, Doxygen and (optionally) OpenMPI.
-* **Boost 1.91.0 is built from source inside the image in C++23 mode**
-  (`./b2 cxxflags="-std=c++23" ... install`) for the components Geneva needs:
-  `json, process, program_options` (process with
-  `boost.process.fs=std`, see INSTALL). It is
-  installed to `/opt/boost` in the image.
-* The **distro `libboost` packages are deliberately not used**, so that every
-  guest OS has the same Boost: older Ubuntu releases ship Boost 1.83 / 1.88 /
-  1.89, all older than the required **1.90**.
-* **A single GCC-built Boost serves both the GCC and Clang Geneva builds.** On
-  Linux, GCC and Clang share the same `libstdc++` C++ standard library, so a
-  Boost compiled with GCC links cleanly against Geneva object code produced by
-  Clang. This is confirmed by actually building Geneva with both compilers
-  against the one image (see "Recorded results"). Only if a future Clang
-  genuinely failed to link against the GCC-built Boost would a per-compiler
-  Boost be warranted.
+* **One image per guest OS** (not per compiler), with an MPI variant. Each image
+  installs, from the distribution's packages, what INSTALL names for building
+  Geneva on Debian/Ubuntu: BOTH GCC and Clang, CMake, Catch2 and Boost (JSON,
+  ProgramOptions, Process; Ubuntu 26.10 ships 1.90.0), plus Doxygen and Graphviz
+  for `make doc` and mosquitto for the MQTT tests, OpenMPI in the MPI variant, and
+  the CUDA toolkit and libpng in the CUDA variant. Nothing is built from source:
+  an image takes about a minute (1.2 GB), the CUDA one about seven (8.8 GB).
+* **Boost must be 1.90 or newer.** The image build reads `BOOST_VERSION` from the
+  installed headers and stops with a message on an older one; the floor is read
+  from `CMakeModules/GemRequirements.cmake`, where the build states it.
+* **One Boost serves both the GCC and the Clang builds.** On Linux, GCC and Clang
+  share the same `libstdc++`, so the distribution's Boost links with Geneva
+  object code from either compiler.
 * The build **inside the container always uses `scripts/build.sh`** with
   a generated `release.gcfg` (the same path real releases are built through),
-  not a bare `cmake` call. `BOOSTROOT` in that `.gcfg` points at the in-image
-  `/opt/boost`.
+  not a bare `cmake` call. `BOOSTROOT` in that `.gcfg` is empty, so CMake finds
+  the distribution's Boost.
 * The Geneva **source tree is bind-mounted read-only** at `/work/src`; a
   **writable per-job build dir** is mounted at `/work/build` from the work area
   (`$HOME/Testplan` by default). The image stays read-only and
@@ -94,17 +89,24 @@ benchmarks/MPI/CUDA OFF):
 |-------------|------------------------------|--------|-----------------|
 | Ubuntu 26.10| gcc 15.3, clang 22.1         | 4.3.4  | gcc + clang     |
 
+Boost 1.90.0, Catch2 3.7.1, OpenMPI (MPI image), mosquitto 2.1 and CUDA 13.3
+(CUDA image) come from the same archive.
+
 Ubuntu 26.10 is the recommended platform (INSTALL), and its GCC 15 and Clang 22
 are Geneva's compiler floor. Older Ubuntu releases are not in the matrix: 26.04
 ships Clang 21 and 24.04 GCC 13.
 
 `--quick` expands to OS x compiler x {Debug, Release}, i.e. **both Debug and
-Release are built for every supported compiler on every guest OS** (8 base
-cells: 2 OS x 2 compilers x 2 build types). `--full` additionally exercises
-RelWithDebInfo and Sanitize build types, a minimal (all-options-off) build, and
-a full-feature build (benchmarks + MPI, CUDA when a GPU is present), plus the
-LONG-tier functional checks (consumers, all algorithms, networked example,
-install / out-of-tree, etc.).
+Release are built for every supported compiler on every guest OS** (4 base
+cells: 1 OS x 2 compilers x 2 build types). Every cell installs Geneva, builds
+the quickstart out of the tree against the installation, and runs the threaded,
+websocket and MQTT consumers. `--full` adds per compiler: the RelWithDebInfo and
+Sanitize build types, a minimal (all-options-off) build, the `full` cell
+(Release with benchmarks and MPI: the MPI consumer under `mpirun` and the
+installed MPI module), and the `cuda` cell (Release with the GPU consumer and
+CUDA random numbers: the test suite and the CUDA example on the GPU). A `cuda`
+cell runs only where its container sees a GPU; otherwise it is refused, and the
+report says why (see "GPU / CUDA passthrough").
 
 **Every build is a clean build.** `build.sh --clean` is always invoked
 (in both `--quick` and `--full`), so each matrix cell compiles from a pristine
@@ -142,6 +144,40 @@ Every in-image toolchain meets them.
 
 ---
 
+## The checks
+
+Each matrix cell runs these checks in this order (`releaseharness/orchestrator.py`);
+when the build fails, nothing after it runs. SHORT checks run in every mode, LONG
+checks only under `--full`. A check that does not apply to a cell (examples not
+built, MPI off, no GPU) is reported as `skip` with the reason.
+
+| Check | Tier | What it checks |
+|---|---|---|
+| `metadata/version`, `metadata/changes` | host, once | the version in `GGlobalDefines.hpp.in` and an entry for it near the top of `CHANGES` |
+| `cuda/gpu-visible` | CUDA cells, first | `nvidia-smi -L` in the container lists a GPU; else the cell is refused (skip, with the reason) and nothing else of it runs |
+| `build/configure` | SHORT (LONG for RelWithDebInfo, Sanitize) | `scripts/build.sh --clean` with a `.gcfg` generated for the cell configures without a CMake error |
+| `build/core`, `build/gemfony-build-all` | as configure | the libraries, then everything (tests, examples, benchmarks where enabled) build without a compiler or linker error in the output |
+| `build/doc` | SHORT | `make doc` (Doxygen) ends with 0 |
+| `test/ctest` | SHORT (LONG for Sanitize) | `ctest -LE XL`: every test passes and at least one ran |
+| `test/standard` | SHORT | `GenevaStandardTests` passes and runs at least one assertion |
+| `consumer/threaded` | SHORT | the simple optimizer runs to its end with the threaded consumer |
+| `consumer/websocket` | SHORT | the simple optimizer as a websocket server and two clients on localhost (`scripts/startLocalJobs.sh`): the server ends with 0 after an iteration, each client processed at least one item |
+| `consumer/mqtt` | SHORT | the same through MQTT: the check starts a mosquitto broker of its own in the container (configured as INSTALL describes), then a server and two clients |
+| `consumer/mpi` | LONG, MPI cells | the MPI example runs under `mpirun -np 3` to its end |
+| `algorithm/list` | SHORT | the simple optimizer's `--help` lists at least one algorithm (read with `CMakeModules/GemAlgorithmMnemonics.cmake`, as the ctest entries read it) |
+| `algorithm/<mnemonic>` | SHORT | every listed algorithm runs once, minimizing, for three iterations, ends with 0 and reports an iteration |
+| `algorithm/goptimizer-config-roundtrip` | SHORT | with no configuration files the program writes its defaults, and a second run reads them |
+| `algorithm/checkpoint-identity` | SHORT | an EA run writes checkpoints, and a second run started from one accepts it |
+| `example/simple-optimizer` | SHORT | the simple optimizer runs with its defaults |
+| `example/cuda` | CUDA cells | the CUDA example evaluates on the GPU (`--consumer gpu`) for two EA iterations |
+| `benchmark/smoke-start` | SHORT, cells with benchmarks | every benchmark starts and runs for up to 60 s (a timeout counts as a start) |
+| `install/make-install` | SHORT | `make install` puts the headers, the libraries and `GenevaConfig.cmake` into the prefix |
+| `install/ldd` | SHORT | every installed library resolves all its dependencies without `LD_LIBRARY_PATH` |
+| `outoftree/quickstart` | SHORT | the quickstart, configured on its own with `find_package(Geneva)` against the installation, builds and runs |
+| `outoftree/mpi-module` | SHORT, MPI cells | a program built against the installation loads the installed MPI consumer module |
+
+---
+
 ## Commands
 
 ```bash
@@ -171,24 +207,26 @@ python3 release_test.py run --full
 python3 release_test.py report
 ```
 
-Useful flags: `--backend {podman,docker,multipass,auto}`, `--workdir PATH`,
+Useful flags: `--backend {podman,auto}`, `--workdir PATH`,
 `--config PATH`, `--build-type TYPE[,TYPE...]` (restrict to e.g. only `Release`
 or only `Debug`), `--filter key=value[,...]` (keys: `os`, `compiler`,
 `buildtype`, `label`), `--verbose`.
 
 Configuration lives in `config.yaml`; every key has a built-in default, so the
-file is optional.
+file is optional. On a shared host, `jobs` (cells at once) times
+`cores_per_cell` (the `-j` of make and ctest in a cell) bounds the load of a run.
+The sources may be a git worktree: its repository is mounted read-only into the
+containers, so that the build finds its commit.
 
 ---
 
 ## doctor — environment diagnostics
 
-`doctor` classifies each backend and the GPU into an actionable state and
-prints a recommendation:
+`doctor` classifies the backend (Podman) and the GPU into an actionable state
+and prints a recommendation:
 
-* Backends: `ABSENT` (recommends the apt package) / `UNREACHABLE` (daemon down
-  or rootless runtime broken) / `PERMISSION_DENIED` (Docker: not in the
-  `docker` group) / `WORKING`.
+* Backend: `ABSENT` (recommends the apt package) / `UNREACHABLE` (rootless
+  runtime broken) / `WORKING`.
 * GPU: `ABSENT` / `UNREACHABLE` / `VERSION_MISMATCH` (NVML stale but CUDA
   compute may still work — recommends a reboot / kernel-module reload) /
   `WORKING`.
@@ -199,10 +237,6 @@ Example output on the reference host:
 [ ok ] podman   : WORKING
         podman version 5.7.0
         -> Ready (rootless). This is the harness default backend.
-
-[FAIL] docker   : PERMISSION_DENIED
-        user not in the 'docker' group (daemon socket access denied)
-        -> Grant access:  sudo usermod -aG docker $USER && newgrp docker  ...
 
 [warn] gpu      : VERSION_MISMATCH
         NVML driver/library version mismatch (nvidia-smi fails, but CUDA
@@ -216,11 +250,20 @@ Example output on the reference host:
 
 ## GPU / CUDA passthrough
 
-CUDA matrix entries run only on `--full` and only when a GPU is usable: when
+The `cuda` cells (`--full` only) build from an image with the CUDA toolkit
+(`cuda-toolkit-13-3` from the Ubuntu archive, as INSTALL says) and pass the GPU
+to every command of the cell, the configure included, which checks the CUDA
+version of the driver. The cell's first check, `cuda/gpu-visible`, runs
+`nvidia-smi -L` in the container; when that lists no GPU, the cell is
+**refused**: the check is reported as skipped with the reason, and nothing else
+of the cell runs, so a CUDA cell never passes without a GPU.
+
+On the host, the GPU counts as usable when
 `nvidia-smi --query-gpu=driver_version --format=csv,noheader` succeeds and names a
 driver (the table `nvidia-smi` prints is not read; its wording changes between
 drivers). A driver/library version mismatch is treated as *usable-with-warning*
-(CUDA compute still works), not absent. The detection has unit tests with a fake
+(CUDA compute still works), not absent. Only then is the device passed to the
+container. The detection has unit tests with a fake
 `nvidia-smi` (`ReleaseTests/tests`; ctest entry `ReleaseHarnessUnitTests`, or
 `python3 -B -m unittest discover -s ReleaseTests/tests`).
 
@@ -230,8 +273,6 @@ drivers). A driver/library version mismatch is treated as *usable-with-warning*
   sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
   # harness runs:  podman run --device nvidia.com/gpu=all ...
   ```
-* **Docker**: install `nvidia-container-toolkit`; the harness passes
-  `--gpus all`.
 * If `nvidia-smi` shows a version mismatch, clear the stale NVML by rebooting,
   or reload the kernel modules:
   ```bash
@@ -254,24 +295,11 @@ drivers). A driver/library version mismatch is treated as *usable-with-warning*
   sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 $USER
   podman system migrate
   ```
-* **Docker: permission denied on the socket** — add yourself to the group:
-  ```bash
-  sudo usermod -aG docker $USER && newgrp docker
-  ```
-  or just use Podman (the default), which needs no group.
-* **Boost download fails during `provision`** — the image build pulls
-  `boost_1_91_0.tar.bz2` from `archives.boost.io`; ensure outbound HTTPS works,
-  then re-run `provision`.
+* **`provision` stops with "Geneva needs Boost ... or newer"** — the guest's
+  distribution ships an older Boost than the build accepts; use a newer guest
+  OS (INSTALL names the recommended one).
 * **GPU shows a driver/library version mismatch** — see "GPU / CUDA
   passthrough"; reboot or reload the kernel modules.
 * **A build job fails** — per-check logs are written under
   `<workdir>/logs/<job-slug>.<check>.log`; the report (`<workdir>/reports/`)
   links each result to its log.
-
----
-
-## Recorded results
-
-The base-mode run (Debug, both gcc and clang) was executed live with Podman
-against the from-source Boost 1.91 images. See `RESULTS.md` for the captured
-build + `ctest` outcomes for Ubuntu 24.04 and 26.04.

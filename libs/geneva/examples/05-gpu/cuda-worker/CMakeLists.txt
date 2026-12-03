@@ -29,11 +29,10 @@
 
 # Example cuda-worker -- the Mona-Lisa problem, evaluated through the unified courtier GPU consumer
 # (folded into gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON, which gates this whole
-# example -- see geneva/examples/CMakeLists.txt). Unlike its predecessor it does NOT enable the CUDA
-# language: the kernel is runtime-compiled by NVRTC at run time, so the example builds with an
-# ordinary C++ toolchain. It only
-# needs libpng to load the target image and write result pictures; if libpng is missing the example
-# is skipped.
+# example -- see geneva/examples/CMakeLists.txt). It does NOT enable the CUDA language: the kernel
+# is runtime-compiled by NVRTC at run time, so the example builds with an ordinary C++ toolchain. It
+# only needs libpng to load the target image and write result pictures; if libpng is missing the
+# example is skipped.
 
 # GIMAGE_USE_FLOAT (float or double parameters and GPU kernel) is an option of the top-level
 # CMakeLists.txt.
@@ -139,17 +138,18 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUD
 # run takes minutes. Two generations still cover the whole path -- module load, adapt, evaluate,
 # select -- which is what this test is for (Inv 22). The budget lives in a file of the test rather
 # than in config-overrides.json so the SHIPPED example keeps producing a picture; the shipped EA
-# configuration has the defaults, which the keys the file leaves out take.
+# configuration has the defaults, which the keys the file leaves out take. Two generations come
+# nowhere near a known optimum, so the result is checked against the run's start: one of 3 runs
+# must end with a best result below that of its first iteration (a working run improves it by some
+# per cent in the second).
 SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings )
 FOREACH ( _n 1 2 )
 	FILE ( WRITE ${_test_settings}/ea-${_n}-iterations.json "{ \"max_iterations\": { \"value\": ${_n} } }\n" )
 ENDFOREACH ()
-ADD_TEST (
-	NAME GCUDAWorker_CPU
-	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer stc
-		-a "ea(${_test_settings}/ea-2-iterations.json)"
+GEM_ADD_BEST_OF_TEST ( NAME GCUDAWorker_CPU ATTEMPTS 3 IMPROVES
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-)
+	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer stc
+		-a "ea(${_test_settings}/ea-2-iterations.json)" )
 SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
 GEM_TEST_SIZE(GCUDAWorker_CPU L)
 

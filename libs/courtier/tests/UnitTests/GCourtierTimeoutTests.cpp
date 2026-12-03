@@ -60,6 +60,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GStandardTests.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GNetworkedConsumerT.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
@@ -459,7 +460,7 @@ TEST_CASE(
 
 /******************************************************************************/
 // Late-return buffer mechanism: a result that arrives after its batch finished/timed out is
-// no longer silently dropped -- with the buffer enabled it is parked (bounded + TTL'd), and every
+// not silently dropped -- with the buffer enabled it is parked (bounded + TTL'd), and every
 // drop (disabled buffer, capacity overflow, TTL expiry) is counted observably. Only the return of a
 // slot that had not returned when its batch ended is parked, so these tests let a batch retire with
 // slots abandoned by a slow worker (run_abandoning_forever) and check in that worker's copies late.
@@ -628,8 +629,7 @@ TEST_CASE(
 /******************************************************************************/
 // The retained-originals store is itself TTL-bounded: a clone kept so a slow worker's later payload-only
 // return can be applied must not be held forever if that worker never returns. The late_returns_ FIFO
-// aging is pinned above; this is its retained-store counterpart (evictRetainedOriginals_locked), so the
-// Phase-6 aging-store consolidation has the retention aging characterized directly, not just indirectly.
+// aging is pinned above; this is its retained-store counterpart (evictRetainedOriginals_locked).
 /******************************************************************************/
 
 TEST_CASE(
@@ -785,7 +785,7 @@ TEST_CASE(
     "[courtier][timeout][config]"
 ) {
     SECTION("an absent config file materializes the two limits, both 0") {
-        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_defaults.json";
+        const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_defaults.json");
         std::filesystem::remove(path);
         // absent -> written with defaults, then read back
         const auto cfg = Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
@@ -795,7 +795,7 @@ TEST_CASE(
     }
 
     SECTION("non-default values round-trip through the JSON config file") {
-        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_roundtrip.json";
+        const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_roundtrip.json");
         std::filesystem::remove(path);
         // absent -> writes THESE values, reads them back
         (void)Gem::Common::readSettings(
@@ -812,7 +812,7 @@ TEST_CASE(
     SECTION("the file has the keys and the defaults it had before the description") {
         // The keys a user writes are a format contract (CODING-STYLE 4.4): the file of
         // docs/config-reference/config/GNetworkedConsumer.json, key for key, default for default
-        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_keys.json";
+        const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_keys.json");
         std::filesystem::remove(path);
         (void)Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
         const auto doc = Gem::Common::parseJsonFile(path).as_object();
@@ -827,7 +827,7 @@ TEST_CASE(
     }
 
     SECTION("a value in the file that is no time limit is refused, naming its key") {
-        const auto path = std::filesystem::temp_directory_path() / "gem_nettimeout_negative.json";
+        const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_negative.json");
         std::filesystem::remove(path);
         std::ofstream(path) << R"({ "give_up_window_ms": { "value": -5 } })";
         CHECK_THROWS_WITH(
@@ -943,7 +943,7 @@ TEST_CASE("courtier(routing): a return for a put-back slot is accepted", "[court
     p->process();
     consumer.checkin(std::move(p)); // the first holder returns after all
 
-    // The slot must be done now. Before the fix the return was dropped and the slot served again.
+    // The slot must be done now: the return is not dropped, and the slot is not served again.
     auto again = consumer.checkout();
     CHECK(again == nullptr);
     if(again) { // let the batch finish so the test ends instead of hanging
@@ -1010,9 +1010,9 @@ TEST_CASE("courtier(routing): duplicates and empty checkouts are counted", "[cou
 }
 
 /******************************************************************************/
-// A clone that throws at checkout. The slot used to be marked IN_FLIGHT and counted out of the
-// pending set before the clone was made; when the clone threw, the exception left checkout() with
-// the slot in flight and nobody holding it, and without a time limit the batch never ended.
+// A clone that throws at checkout. The slot is marked IN_FLIGHT and counted out of the pending
+// set only once the clone is made: a throwing clone must not leave checkout() with the slot in
+// flight and nobody holding it, so that without a time limit the batch would never end.
 
 namespace {
 

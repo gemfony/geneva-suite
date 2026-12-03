@@ -29,9 +29,8 @@
 
 /**
  * @file
- * @brief Characterization tests for the new candidate-solution hierarchy (GGenome /
- * GGenome / GGenomeT). The hierarchy is additive and unwired at this stage; these tests
- * exercise it in isolation: value-channel round-trips, evaluation + external-result acceptance, the
+ * @brief Characterization tests for the candidate-solution hierarchy (GGenome / GGenomeT):
+ * value-channel round-trips, evaluation + external-result acceptance, the
  * multi-format serialization round-trip, clone independence, and -- the watertight part -- the
  * layout-keyed countParameters cache and its invalidation when the genome's layout changes.
  */
@@ -227,8 +226,8 @@ TEST_CASE("GGenome: a fresh flat individual evaluates and reaches PROCESSED", "[
 }
 
 /******************************************************************************/
-// The output operator of GFunctionIndividual wrote its dump to std::cout and returned the stream it
-// was given untouched, so printing an individual into a file or a string produced nothing.
+// The output operator of GFunctionIndividual writes to the stream it is given, not to std::cout,
+// so printing an individual into a file or a string produces its dump.
 TEST_CASE(
     "GFunctionIndividual: operator<< writes to the stream it is given",
     "[candidate][print]"
@@ -405,8 +404,8 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * Path B: a concrete individual evaluates at the single call site through its virtual evaluate() -- the sole
- * evaluation hook now that evaluate() is gone. Dispatch is by the vtable: no per-instance thunk,
+ * A concrete individual evaluates at the single call site through its virtual evaluate(), the one
+ * evaluation hook. Dispatch is by the vtable: no per-instance thunk,
  * no factory install.
  */
 TEST_CASE(
@@ -444,9 +443,9 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * Path B: dispatch is by vtable, so a clone -- and, by the same mechanism, a Boost-deserialized copy on an
- * MPI worker / from a checkpoint -- evaluates correctly with NO thunk to re-install. The evaluator is
- * intrinsic to the type; this is what lets Path B drop the entire free-evaluator association machinery.
+ * Dispatch is by vtable, so a clone -- and, by the same mechanism, a deserialized copy on an MPI
+ * worker / from a checkpoint -- evaluates correctly with NO thunk to re-install. The evaluator is
+ * intrinsic to the type.
  */
 TEST_CASE("GGenome: a cloned individual evaluates via the vtable", "[candidate][evaluator]") {
     SeamSphere parent;
@@ -486,10 +485,10 @@ TEST_CASE("GProblemStoreT: loads once and reads immutably", "[candidate][store]"
 
 /******************************************************************************/
 /**
- * Regression (2026-07-18): an error flagged from INSIDE evaluate() (via GProcessable::force_set_error)
- * must survive as ERROR_FLAGGED and abort process() with a processing exception. On the unfixed code an
- * unconditional terminal `processing_status_ = PROCESSED` inside process() clobbered the flagged error,
- * silently converting a failed evaluation into a successfully processed individual.
+ * An error flagged from INSIDE evaluate() (via GProcessable::force_set_error) must survive as
+ * ERROR_FLAGGED and abort process() with a processing exception: an unconditional terminal
+ * `processing_status_ = PROCESSED` inside process() would clobber the flagged error, silently
+ * converting a failed evaluation into a successfully processed individual.
  */
 namespace Gem::Tests {
 
@@ -537,9 +536,9 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * Regression: a result that is not a number was stored as the fitness of a processed individual.
- * No comparison orders a NaN, so every sort of a population by fitness was undefined from then on.
- * It is an evaluation error, like an exception thrown by evaluate().
+ * A result that is not a number is an evaluation error, like an exception thrown by evaluate(),
+ * not the fitness of a processed individual: no comparison orders a NaN, so every sort of a
+ * population by fitness would be undefined from then on.
  */
 namespace Gem::Tests {
 
@@ -620,9 +619,9 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * Regression: cross-over asked for a position between two values in every channel that was not
- * empty, and that request throws for a channel with a single value. An individual with one boolean
- * beside its doubles ended an evolutionary algorithm with amalgamation in the first cross-over.
+ * Cross-over asks for a position between two values only in a channel that has two values or
+ * more: the request throws for a channel with a single value, so an individual with one boolean
+ * beside its doubles would end an evolutionary algorithm with amalgamation in the first cross-over.
  */
 namespace Gem::Tests {
 
@@ -1324,7 +1323,7 @@ protected:
 
 /**
  * @brief Checks that @p child holds, in the channel of type T, the values of @p head before one position
- * in [1, n) and those of @p tail from it on -- the old cross-over's result for that position.
+ * in [1, n) and those of @p tail from it on -- a one-point cross-over at that position.
  * @param exact Whether the values must be equal bit for bit (else up to rounding)
  */
 template <typename T>

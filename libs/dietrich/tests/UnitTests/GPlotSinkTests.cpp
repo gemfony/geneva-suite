@@ -57,7 +57,7 @@ class ScratchDirectory {
 public:
     explicit ScratchDirectory(std::string const &tag)
       : dir_(
-            std::filesystem::temp_directory_path() / "gem_plot_sink_tests" /
+            Gem::Common::Testing::processScratchPath("gem_plot_sink_tests") /
             (tag + "_" +
              std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))
         ) {
@@ -138,9 +138,9 @@ TEST_CASE(
     CHECK(macro.find("123.25") != std::string::npos);
     CHECK(macro.find("99.5") != std::string::npos);
     CHECK(macro.find("best") != std::string::npos);
-    // Regression: the macro named its picture with the directory of the program that wrote it
-    // ("<records dir>/progress.C.png"), so it failed when run from where it lies. It names the
-    // picture by its own file name, beside wherever ROOT runs it.
+    // The macro names the picture by its own file name, beside wherever ROOT runs it, not with the
+    // directory of the program that wrote it ("<records dir>/progress.C.png"), so it also works
+    // when run from where it lies.
     CHECK(macro.find("cc->Print(\"progress.C.png\");") != std::string::npos);
 }
 
@@ -194,9 +194,9 @@ TEST_CASE(
     const std::string macro = contentOf(dir / "adaptions.C");
     CHECK(macro.find("1234.5") != std::string::npos);
 
-    // Regression: the automatic range ended at the largest value, which ROOT's exclusive upper edge
-    // put into the overflow bin -- the last iteration and the largest count were not drawn. The
-    // range now holds every value: the upper edges lie above 3 (the last iteration) and 7.
+    // The automatic range holds every value: the upper edges lie above 3 (the last iteration) and
+    // 7. A range that ends at the largest value puts it into ROOT's overflow bin (its upper edge is
+    // exclusive), and the last iteration and the largest count are not drawn.
     std::smatch m;
     const std::regex th2d(
         R"re(new TH2D\("[^"]*", "[^"]*",(\d+), ([^,]+), ([^,]+),(\d+), ([^,]+), ([^)]+)\))re"
@@ -245,7 +245,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
     // The earlier run recorded x = 0..4; the resumed run starts after the checkpoint of x = 2 and
     // records x = 3. The stream's CSV is cut back to x <= 2 and then holds the new row; the plot
     // of the resumed stream reads that CSV and draws all of it: 0, 1, 2 of the earlier run and the
-    // new 3 -- not the earlier 3 and 4. Regression: it drew the rows after the resume only.
+    // new 3 -- not the earlier 3 and 4, and not the rows after the resume only.
     ScratchDirectory const dir("plot_resume");
     GDataLog layout("Resume", 1, 1);
     layout.declareSeries(curve("run", {"x", "y"}));

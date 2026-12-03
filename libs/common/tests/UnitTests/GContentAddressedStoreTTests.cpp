@@ -278,10 +278,10 @@ TEST_CASE(
 }
 
 /**
- * Regression: a sender that cached and acknowledged with four calls (contains, set, peerHas,
- * markPeerHas) could, with an eviction by another thread in between, leave an acknowledgement for
- * a blob the store no longer held. Capacity 1, two ids, two threads; at the end of each round
- * no acknowledgement names an id the store does not hold.
+ * A sender that caches and acknowledges with four calls (contains, set, peerHas, markPeerHas) never
+ * leaves an acknowledgement for a blob the store no longer holds, also with an eviction by another
+ * thread in between. Capacity 1, two ids, two threads; at the end of each round no acknowledgement
+ * names an id the store does not hold.
  */
 TEST_CASE(
     "GContentAddressedStoreT: internFor never leaves an acknowledgement without its blob",

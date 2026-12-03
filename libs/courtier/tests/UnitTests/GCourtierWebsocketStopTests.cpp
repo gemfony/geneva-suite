@@ -185,7 +185,7 @@ std::chrono::milliseconds timed(F f) {
 } /* anonymous namespace */
 
 /******************************************************************************/
-/** T7.1: a client that is evaluating when the server stops is told that the run has ended. */
+/** A client that is evaluating when the server stops is told that the run has ended. */
 TEST_CASE(
     "courtier(websocket): a client that evaluates at the stop is told the run has ended",
     "[courtier][websocket][stop]"
@@ -206,7 +206,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** T7.2: forty clients that wait for work, a server with one I/O thread: every client is told. */
+/** Forty clients that wait for work, a server with one I/O thread: every client is told. */
 TEST_CASE(
     "courtier(websocket): forty waiting clients are all told the run has ended",
     "[courtier][websocket][stop]"
@@ -225,7 +225,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** T7.3: forty clients that end at once: the stop takes far less than the grace. */
+/** Forty clients that end at once: the stop takes far less than the grace. */
 TEST_CASE(
     "courtier(websocket): a stop whose clients end at once takes far less than the grace",
     "[courtier][websocket][stop]"
@@ -243,7 +243,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** T7.4: a connection that never reads after its handshake costs the stop one grace, not more. */
+/** A connection that never reads after its handshake costs the stop one grace, not more. */
 TEST_CASE(
     "courtier(websocket): a client that never reads costs the stop one grace",
     "[courtier][websocket][stop]"

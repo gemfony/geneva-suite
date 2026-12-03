@@ -51,7 +51,7 @@
 
 using namespace Gem::Geneva;
 using namespace Gem::Common;
-using namespace Gem::Dietrich; // plotting types live here now
+using namespace Gem::Dietrich;
 using namespace Gem::Geneva::Benchmarks;
 
 using xyWE = std::tuple<double, double, double, double>; // xy-values with errors
@@ -81,10 +81,16 @@ int main(int argc, char **argv) {
             // the generic GIndividualFactory; this benchmark needs a different genome DIMENSION per row, so it
             // builds individuals directly through the static hooks (buildGenome / applyConfig / buildAdaptionConfig)
             // rather than through the factory (whose par_dim comes fixed from the config file).
-            Individuals::GFunctionIndividual::Config gfiCfg =
-                Gem::Common::readSettings<Individuals::GFunctionIndividual::Config>(
-                    "./config/GFunctionIndividual.json"
-                );
+            // The file also holds the base GGenome options, which buildConfigured() reads; they are
+            // bound here as well, so that they are not unknown keys of this read.
+            Individuals::GFunctionIndividual::Config gfiCfg;
+            {
+                Gem::Common::GParserBuilder gpb;
+                Gem::Common::registerFileSettings(gpb, gfiCfg);
+                Individuals::GFunctionIndividual base_options;
+                base_options.addConfigurationOptions(gpb);
+                gpb.parseConfigFile("./config/GFunctionIndividual.json");
+            }
 
             for(it = dimVec.begin(); it != dimVec.end(); ++it) {
                 // Individual test results go here

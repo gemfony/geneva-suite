@@ -70,6 +70,7 @@
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMetaOptimizationMonitor.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
+#include "geneva/testing/GIndividualTests.hpp"
 
 using namespace Gem::Geneva;
 using Catch::Matchers::ContainsSubstring;
@@ -370,6 +371,14 @@ sleep 0.05
 echo end >> ../../runs.log
 )";
 
+/** @brief Records the knob of the run (config/T.json) as its best fitness: a result that depends on
+ *  the candidate's parameters alone */
+constexpr std::string_view KNOB_AS_FITNESS =
+    R"(k=$(tr -d ' \n' < config/T.json | sed -n 's/.*"knob":{"value":\([-+.0-9eE]*\)}.*/\1/p')
+mkdir -p records
+printf 'rank,global_best\n0,%s\n' "$k" > records/best_fitness.csv
+)";
+
 /** @brief The knob of programFactory() unless a test names another: a double in [0, 1) */
 constexpr std::string_view LINEAR_KNOB =
     R"({ "file": "T.json", "key": "knob", "type": "double", "lower": 0, "upper": 1, "init": 0.5 })";
@@ -434,6 +443,20 @@ programMetaEA(Individuals::GMetaOptimizerProgramIndividualFactory &factory) {
 
 /******************************************************************************/
 
+// Every evaluation runs the program, whose result is the candidate's knob: the copies of a candidate
+// must give the same result as the candidate itself.
+TEST_CASE("checkIndividual — GMetaOptimizerProgramIndividual", "[geneva][meta][individual-kit]") {
+    Gem::Common::GRunDirectory const dir(fs::temp_directory_path(), "geneva-meta-individual-kit");
+    auto factory = programFactory(dir.path(), KNOB_AS_FITNESS);
+    Gem::Geneva::Testing::checkIndividual<Individuals::GMetaOptimizerProgramIndividual>(
+        {.make_individual = [&] {
+            return factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+        }}
+    );
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "Meta-optimizer process mode: a knob the file does not hold is refused",
     "[geneva][meta]"
@@ -472,9 +495,14 @@ TEST_CASE(
     }
     CHECK(Gem::Common::loadTextLinesFromFile(dir.path() / "runs.log") == expected);
     CHECK(fs::is_empty(dir.path() / "runs"));
-    // The parents are the best candidates of the last meta-iteration (comma selection)
-    CHECK(meta->at(0)->raw_fitness(0) == 4.);
-    CHECK(meta->at(1)->raw_fitness(0) == 4.);
+    // The parents are the candidates of the last meta-iteration (comma selection, budget 4); the
+    // parents they replaced (budget 2) stay in the children's slots. The run hands its population
+    // over ordered by fitness, so these stand first.
+    std::vector<double> fitness;
+    for(auto const &ind : *meta) {
+        fitness.push_back(ind->raw_fitness(0));
+    }
+    CHECK(fitness == std::vector<double>{2., 2., 4., 4.});
 }
 
 /******************************************************************************/

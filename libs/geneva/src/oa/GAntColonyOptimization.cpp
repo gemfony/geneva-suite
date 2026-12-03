@@ -36,6 +36,7 @@
 #include <limits>
 #include <random>
 #include <ranges>
+#include <span>
 #include <tuple>
 #include <vector>
 
@@ -47,6 +48,7 @@
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization) // NOLINT
 
@@ -118,14 +120,6 @@ void GAntColonyOptimization::resetToOptimizationStart_() {
  * thereafter, the m ants in its first m slots).
  */
 void GAntColonyOptimization::adjustPopulation_() {
-    if(this->empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "No individuals found in the population. You need to add at least" << '\n'
-            << "one individual before the call to optimize()." << '\n'
-        );
-    }
-
     if(settings_.n_ants > settings_.archive_size) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
@@ -134,12 +128,7 @@ void GAntColonyOptimization::adjustPopulation_() {
         );
     }
 
-    while(this->size() < settings_.archive_size) {
-        this->push_back(this->at(0)->clone());
-    }
-    if(this->size() > settings_.archive_size) {
-        this->resize(settings_.archive_size);
-    }
+    this->resizePopulation_(settings_.archive_size, SlotFill::CLONE);
 }
 
 /******************************************************************************/
@@ -182,7 +171,6 @@ void GAntColonyOptimization::init() {
         archive_.size(),
         " solutions."
     );
-    markIndividualPositions();
 }
 
 /******************************************************************************/
@@ -441,21 +429,8 @@ std::tuple<double, double> GAntColonyOptimization::cycleLogic_() {
         archive_.add(std::move(seeds), /* replace = */ true);
     }
 
-    // Report the best (raw, transformed) fitness among the individuals actually evaluated this iteration,
-    // using the standard EA/ES ranking helpers (isBetter / settings().max_mode).
-    const auto m = this->at(0)->settings().max_mode;
-
-    std::tuple<double, double> best_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-
-    for(std::size_t pos = 0; pos < n_eval; ++pos) {
-        const auto &ind = (*this->at(pos));
-        if(isBetter(ind.transformed_fitness(0), std::get<G_TRANSFORMED_FITNESS>(best_fitness), m)) {
-            best_fitness = ind.getFitnessTuple();
-        }
-    }
-
-    return best_fitness;
+    // Report the best (raw, transformed) fitness among the individuals evaluated in this iteration
+    return bestFitness(std::span(this->data_cnt_).first(n_eval));
 }
 
 /******************************************************************************/

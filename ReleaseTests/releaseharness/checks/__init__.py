@@ -1,4 +1,4 @@
-"""Individual release checks, grouped by the sections of ReleaseTestplan.md.
+"""The release checks, one module per area (build, tests, consumers, algorithms, ...).
 
 Each module exposes functions that take a :class:`~releaseharness.runner.JobContext`
 and return one or more :class:`~releaseharness.model.CheckResult` objects.

@@ -32,8 +32,9 @@
  * its mnemonic through GOptimizer, with the settings a user gets by default and no adaption
  * configuration in the program (an adapting algorithm derives the default), it minimizes and
  * maximizes a small bowl and returns a well-formed result. A newly registered algorithm enters the
- * test by being registered. Runs are short (Invariant 22); where a result is checked against the
- * known optimum, the best of a few runs counts (Invariant 18).
+ * test by being registered. Runs are short: they show that the machinery runs, not that it
+ * converges; where a result is checked against the known optimum, the best of a few runs counts,
+ * because every search is stochastic.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -46,6 +47,7 @@
 #include <string_view>
 #include <vector>
 
+#include "common/testing/GStandardTests.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -100,7 +102,8 @@ struct ContractResult {
 ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode mode) {
     namespace fs = std::filesystem;
     const fs::path settings =
-        fs::temp_directory_path() / "geneva-algorithm-contract" / (mnemonic + ".json");
+        Gem::Common::Testing::processScratchPath("geneva-algorithm-contract") /
+        (mnemonic + ".json");
     fs::create_directories(settings.parent_path());
     fs::remove(settings); // written anew: a file of an earlier run may hold keys of another version
 

@@ -37,7 +37,6 @@
 #include "geneva/genome/GGenome.hpp"
 #include <cstddef>
 #include <limits>
-#include <memory>
 #include <tuple>
 #include <vector>
 
@@ -182,62 +181,6 @@ bool isBetterOrEqual(const Genome::GGenome &x, const Genome::GGenome &y) {
  */
 bool isWorseOrEqual(const Genome::GGenome &x, const Genome::GGenome &y) {
     return not isStrictlyBetter(x, y);
-}
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first individual is strictly better than the second (main fitness).
- *
- * @param x_ptr The work item tested for being the better one
- * @param y_ptr The work item it is compared against
- * @return isStrictlyBetter(*x_ptr, *y_ptr)
- */
-bool isBetter(
-    const std::shared_ptr<Genome::GGenome> &x_ptr,
-    const std::shared_ptr<Genome::GGenome> &y_ptr
-) {
-    return isStrictlyBetter(*x_ptr, *y_ptr);
-}
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first individual is strictly worse than the second (main fitness).
- *
- * @param x_ptr The work item tested for being the worse one
- * @param y_ptr The work item it is compared against
- * @return isStrictlyWorse(*x_ptr, *y_ptr)
- */
-bool isWorse(
-    const std::shared_ptr<Genome::GGenome> &x_ptr,
-    const std::shared_ptr<Genome::GGenome> &y_ptr
-) {
-    return isStrictlyWorse(*x_ptr, *y_ptr);
-}
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first value is strictly better than the second for a direction.
- *
- * @param x The value tested for being the better one
- * @param y The value it is compared against
- * @param m The optimization direction
- * @return isStrictlyBetter(x, y, m)
- */
-bool isBetter(const double x, const double y, const maxMode m) {
-    return isStrictlyBetter(x, y, m);
-}
-
-/******************************************************************************/
-/**
- * @brief Checks whether the first value is strictly worse than the second for a direction.
- *
- * @param x The value tested for being the worse one
- * @param y The value it is compared against
- * @param m The optimization direction
- * @return isStrictlyWorse(x, y, m)
- */
-bool isWorse(const double x, const double y, const maxMode m) {
-    return isStrictlyWorse(x, y, m);
 }
 
 /******************************************************************************/
