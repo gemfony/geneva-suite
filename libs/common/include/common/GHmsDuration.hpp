@@ -102,7 +102,9 @@ inline std::istream &operator>>(std::istream &stream, GHmsDuration &duration) {
             return stream;
         }
     }
-    catch(const std::exception &) { // not a text of whole numbers between colons
+    catch(const std::exception &) {
+        stream.setstate(std::ios::failbit); // not a text of whole numbers between colons
+        return stream;
     }
     stream.setstate(std::ios::failbit);
     return stream;

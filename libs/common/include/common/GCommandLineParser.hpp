@@ -200,7 +200,7 @@ private:
     /***************************************************************************/
     /** @brief Whether the value is shown through valueText(): Boost.ProgramOptions would show an
      *  enumeration as its number, a duration not at all and an 8-bit integer as a character */
-    static constexpr bool has_value_text =
+    static constexpr bool HAS_VALUE_TEXT =
         named_enum<parameter_type> || IntegralDuration<parameter_type> ||
         std::is_same_v<parameter_type, std::int8_t> || std::is_same_v<parameter_type, std::uint8_t>;
 
@@ -233,7 +233,7 @@ private:
     void save_to(boost::program_options::options_description &desc) const override {
         namespace ProgramOptions = boost::program_options;
         auto *value = ProgramOptions::value<parameter_type>(&stored_reference_);
-        if constexpr(has_value_text) {
+        if constexpr(HAS_VALUE_TEXT) {
             // An enumeration is read by its name (or its number), a duration as its count and an
             // 8-bit integer as a number (see validate() below); the help text shows the default so
             value->default_value(def_val_, valueText(def_val_));
@@ -258,7 +258,7 @@ private:
 	  */
     [[nodiscard]] std::string content() const override {
         std::ostringstream result;
-        if constexpr(has_value_text) {
+        if constexpr(HAS_VALUE_TEXT) {
             result << this->optionName() << " :\t" << valueText(stored_reference_) << "\t"
                    << ((stored_reference_ != def_val_) ? "default: " + valueText(def_val_)
                                                        : std::string());
@@ -347,6 +347,16 @@ std::string clValueText(value_type const &value) {
     else {
         return Gem::Common::to_string(value);
     }
+}
+
+/** @brief The error for a command-line value that cannot be read, its %value% filled in
+ *  @param message The message, with Boost.ProgramOptions' placeholders @param value The text given
+ *  @return The error, to be thrown */
+inline boost::program_options::error_with_option_name
+clValueError(std::string const &message, std::string const &value) {
+    boost::program_options::error_with_option_name error(message);
+    error.set_substitute("value", value);
+    return error;
 }
 } /* namespace Detail */
 
@@ -544,17 +554,18 @@ void validate(
         }
     }
     std::vector<std::string> names;
+    names.reserve(std::size(Gem::Common::enum_names_v<enum_type>));
     for(auto const &entry : Gem::Common::enum_names_v<enum_type>) {
         names.emplace_back(entry.second);
     }
     const std::optional<std::string> nearest = Gem::Common::nearestName(text, names);
-    ProgramOptions::error_with_option_name error(
+    // NOLINTNEXTLINE(bugprone-exception-copy-constructor-throws): a Boost.ProgramOptions type
+    throw Gem::Common::Detail::clValueError(
         "the argument ('%value%') for option '%canonical_option%' is not one of the names " +
-        Gem::Common::enumNameList<enum_type>() + " (or the number of one)" +
-        (nearest ? "; did you mean " + *nearest + "?" : std::string())
+            Gem::Common::enumNameList<enum_type>() + " (or the number of one)" +
+            (nearest ? "; did you mean " + *nearest + "?" : std::string()),
+        text
     );
-    error.set_substitute("value", text);
-    throw error;
 }
 
 /******************************************************************************/
@@ -587,13 +598,13 @@ void validate(
             return;
         }
     }
-    ProgramOptions::error_with_option_name error(
+    // NOLINTNEXTLINE(bugprone-exception-copy-constructor-throws): a Boost.ProgramOptions type
+    throw Gem::Common::Detail::clValueError(
         "the argument ('%value%') for option '%canonical_option%' is not a time limit: it must "
         "be " +
-        Gem::Common::Detail::durationRule<duration_type>()
+            Gem::Common::Detail::durationRule<duration_type>(),
+        text
     );
-    error.set_substitute("value", text);
-    throw error;
 }
 /******************************************************************************/
 /**
@@ -625,12 +636,12 @@ void validate(
         v = boost::any(*number);
         return;
     }
-    ProgramOptions::error_with_option_name error(
+    // NOLINTNEXTLINE(bugprone-exception-copy-constructor-throws): a Boost.ProgramOptions type
+    throw Gem::Common::Detail::clValueError(
         "the argument ('%value%') for option '%canonical_option%' is not a whole number from " +
-        std::to_string(+std::numeric_limits<integral_type>::min()) + " to " +
-        std::to_string(+std::numeric_limits<integral_type>::max())
+            std::to_string(+std::numeric_limits<integral_type>::min()) + " to " +
+            std::to_string(+std::numeric_limits<integral_type>::max()),
+        text
     );
-    error.set_substitute("value", text);
-    throw error;
 }
 } /* namespace boost */
