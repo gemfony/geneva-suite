@@ -42,40 +42,13 @@
 
 #include "common/GExceptions.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using namespace Gem::Common;
 using namespace Gem::Common::Concurrency;
 using namespace std::chrono_literals;
-
-// ---------------------------------------------------------------------------
-// A seam for one test, outside the class: this executable replaces the global allocation
-// functions, and a thread can ask that its next allocation of one exact size fails.
-
-namespace {
-/// @return The size of the next allocation of this thread that fails; 0: none
-std::size_t &failAllocationOfSize() {
-    thread_local std::size_t size = 0;
-    return size;
-}
-} // namespace
-
-void *operator new(std::size_t size) {
-    if(failAllocationOfSize() != 0 && size == failAllocationOfSize()) {
-        failAllocationOfSize() = 0;
-        throw std::bad_alloc();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
+using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::GAllocationControl;
 
 // ---------------------------------------------------------------------------
 // Empty group
@@ -253,7 +226,8 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // The room for a thread is made before it is started: a group that cannot grow starts no thread
 // (it would otherwise be started and then joined by the destructor of its handle, inside
-// create_thread()).
+// create_thread()). This executable replaces the global allocation functions (the allocation hook),
+// so that the growth of the group can be made to fail.
 
 TEST_CASE(
     "GThreadGroup::create_thread starts no thread when the group cannot make room for it",
@@ -269,12 +243,14 @@ TEST_CASE(
     // own state is larger than eight handles, so only the growth of the group has this size.
     std::atomic<bool> started{false};
     const std::array<char, 512> ballast{};
-    failAllocationOfSize() = 8 * sizeof(std::shared_ptr<std::jthread>);
+    constexpr std::size_t GROWTH = 8 * sizeof(std::shared_ptr<std::jthread>);
+    allocationControl() =
+        GAllocationControl{.counting = true, .min_size = GROWTH, .max_size = GROWTH, .failing = 1};
     CHECK_THROWS_AS(
         g.create_thread([&started, ballast] { started.store(not ballast.empty()); }),
         std::bad_alloc
     );
-    failAllocationOfSize() = 0;
+    allocationControl() = GAllocationControl{};
 
     std::this_thread::sleep_for(50ms);
     CHECK_FALSE(started.load());

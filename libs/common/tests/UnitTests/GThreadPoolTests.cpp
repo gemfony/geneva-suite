@@ -50,53 +50,14 @@
 #include "common/GExceptions.hpp"
 #include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadPool.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using Gem::Common::Concurrency::GThreadPool;
 using namespace std::chrono_literals;
+using Gem::Weft::Testing::allocationControl;
 
-// ---------------------------------------------------------------------------
-// A seam for one test: this executable replaces the global allocation functions, so that a
-// thread can count its allocations and make one of them fail.
-
-namespace {
-/// The allocations of this thread so far (counted while counting() is true)
-std::size_t &allocationsCounted() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-/// Whether this thread counts its allocations
-bool &counting() {
-    thread_local bool on = false;
-    return on;
-}
-/// The number of the counted allocation that fails; 0: none
-std::size_t &failingAllocation() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-} // namespace
-
-// The three replacements are kept out of line (gnu::noinline). Inlined into a caller in an optimized
-// build, they let gcc look through them: it pairs `operator new` with the std::free() in operator
-// delete, or the std::malloc() in operator new with `operator delete`, and warns of a mismatched
-// pair (-Wmismatched-new-delete), although malloc/free and new/delete each match. Out of line, gcc
-// sees only new and delete.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    if(counting() && ++allocationsCounted() == failingAllocation()) {
-        throw std::bad_alloc();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
+// A seam for one test: this executable replaces the global allocation functions (the allocation
+// hook), so that a thread can count its allocations and make one of them fail.
 
 // NOTE: Catch2 assertion macros are NOT thread-safe, so callables running inside
 // the pool never call REQUIRE/CHECK; they return values (checked via futures on
@@ -777,16 +738,16 @@ TEST_CASE(
     };
 
     std::vector<int> one(1, 0);
-    allocationsCounted() = 0;
-    counting() = true;
+    allocationControl().counted = 0;
+    allocationControl().counting = true;
     pool.blocking_for_each(std::span<int>(one), per_item);
-    counting() = false;
-    const std::size_t for_one = allocationsCounted();
+    allocationControl().counting = false;
+    const std::size_t for_one = allocationControl().counted;
 
     std::vector<int> data(64, 0);
-    allocationsCounted() = 0;
-    failingAllocation() = for_one + 1;
-    counting() = true;
+    allocationControl().counted = 0;
+    allocationControl().failing = for_one + 1;
+    allocationControl().counting = true;
     bool threw = false;
     int running_at_exit = -1;
     try {
@@ -796,8 +757,8 @@ TEST_CASE(
         threw = true;
         running_at_exit = started.load() - finished.load();
     }
-    counting() = false;
-    failingAllocation() = 0;
+    allocationControl().counting = false;
+    allocationControl().failing = 0;
     CHECK(threw);
     CHECK(running_at_exit == 0); // no task of the call ran on after it had left
     pool.wait();

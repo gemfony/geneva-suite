@@ -42,8 +42,11 @@
 #include "common/GCommonEnums.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GCourtierEnums.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using namespace Gem::Courtier;
+using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::GAllocationControl;
 
 namespace {
 
@@ -346,38 +349,6 @@ TEST_CASE("The binary layout of a HELLO is fixed", "[courtier][serialization]") 
 // before, it was copied out of its archive and then into the message. The allocations at least as
 // large as the payload are counted by replacing the global allocation functions in this executable.
 
-namespace {
-/// The allocations of this thread of at least largeAllocationSize() bytes (while counting)
-std::size_t &largeAllocationsCounted() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-/// The size from which this thread counts an allocation; 0 counts none
-std::size_t &largeAllocationSize() {
-    thread_local std::size_t size = 0;
-    return size;
-}
-} // namespace
-
-// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
-// operator new with operator delete and warns of a mismatched pair.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    if(largeAllocationSize() != 0 && size >= largeAllocationSize()) {
-        ++largeAllocationsCounted();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-
 TEST_CASE("A binary message is built without copying its payload", "[courtier][serialization]") {
     using large_container_type = GCommandContainerT<GRandomNumberContainer>;
     constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
@@ -388,12 +359,12 @@ TEST_CASE("A binary message is built without copying its payload", "[courtier][s
     const std::size_t payload_size = sent.payloadToString(BIN).size();
     REQUIRE(payload_size > 100000 * sizeof(double));
 
-    const std::size_t before = largeAllocationsCounted();
-    largeAllocationSize() = payload_size;
+    allocationControl() = GAllocationControl{.counting = true, .min_size = payload_size};
     const std::string message = container_to_string(sent, BIN);
-    largeAllocationSize() = 0;
+    const std::size_t counted = allocationControl().counted;
+    allocationControl() = GAllocationControl{};
 
-    CHECK(largeAllocationsCounted() - before == 1);
+    CHECK(counted == 1);
     const std::size_t head_size = sent.headToString(BIN).size();
     REQUIRE(message.size() == 4 + head_size + payload_size);
     CHECK(message.substr(4 + head_size) == sent.payloadToString(BIN));

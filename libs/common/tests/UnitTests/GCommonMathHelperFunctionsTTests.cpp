@@ -43,8 +43,10 @@
 
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using Catch::Approx;
+using Gem::Weft::Testing::allocationControl;
 
 // --- grational_sigmoid ---------------------------------------------------
 
@@ -554,38 +556,6 @@ TEST_CASE("Range checks: infinities are ordinary values", "[common][math][rangeN
 // per call (the std::string parameter), and another for the "[caller] " prefix. The allocations are
 // counted by replacing the global allocation functions in this executable.
 
-namespace {
-/// The allocations of this thread so far (counted while countingAllocations() is true)
-std::size_t &allocationsCounted() {
-    thread_local std::size_t n = 0;
-    return n;
-}
-/// Whether this thread counts its allocations
-bool &countingAllocations() {
-    thread_local bool on = false;
-    return on;
-}
-} // namespace
-
-// Kept out of line (gnu::noinline), as in the thread-pool tests: inlined, gcc pairs the malloc of
-// operator new with operator delete and warns of a mismatched pair.
-[[gnu::noinline]] void *operator new(std::size_t size) {
-    if(countingAllocations()) {
-        ++allocationsCounted();
-    }
-    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
-    if(void *p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-[[gnu::noinline]] void operator delete(void *p) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-[[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
-}
-
 TEST_CASE(
     "Range checks: a check that passes allocates nothing even with a long caller name",
     "[common][math][rangeCaller]"
@@ -595,15 +565,15 @@ TEST_CASE(
     float f = 0.5F;
     bool complies = false;
 
-    const std::size_t before = allocationsCounted();
-    countingAllocations() = true;
+    const std::size_t before = allocationControl().counted;
+    allocationControl().counting = true;
     Gem::Common::enforceRangeConstraint(d, 0., 1., caller);
     Gem::Common::enforceRangeConstraint(f, 0.F, 1.F, caller, true);
     complies = Gem::Common::checkRangeCompliance(0.5, 0., 1., caller);
     Gem::Common::checkValueRange(5, 0, 10, false, false, false, caller);
-    countingAllocations() = false;
+    allocationControl().counting = false;
 
-    CHECK(allocationsCounted() - before == 0);
+    CHECK(allocationControl().counted - before == 0);
     CHECK(complies);
     CHECK(d == 0.5);
     CHECK(f == 0.5F);
