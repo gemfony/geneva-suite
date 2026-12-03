@@ -1132,14 +1132,20 @@ IF (GEM_BUILD_TESTS)
 	# Every installed header compiles on its own (Inv 19: the installed header set is
 	# self-contained), so a user may include any one of them first. One translation unit per
 	# header, which includes only that header, in a target outside "all" that the test builds in
-	# parallel. The MPI headers need the MPI library, which only an MPI build has.
+	# parallel. The headers that need mpi.h, directly or through another header, need the MPI
+	# library, which only an MPI build has.
+	INCLUDE(GemHeadersNeedingMpi)
 	SET(_alone_dir ${CMAKE_BINARY_DIR}/HeadersCompileAlone)
 	SET(_alone_sources)
 	FOREACH(_lib IN ITEMS weft common hap dietrich courtier geneva)
 		FILE(GLOB_RECURSE _headers CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR}/libs/${_lib}/include
 			${PROJECT_SOURCE_DIR}/libs/${_lib}/include/*.hpp)
+		SET(_needing_mpi)
+		IF(NOT TARGET ${COURTIER_MPI_LIBNAME})
+			gem_headers_needing_mpi(${PROJECT_SOURCE_DIR}/libs/${_lib}/include _needing_mpi)
+		ENDIF()
 		FOREACH(_header IN LISTS _headers)
-			IF(_header MATCHES "^courtier/mpi/" AND NOT TARGET ${COURTIER_MPI_LIBNAME})
+			IF(_header IN_LIST _needing_mpi)
 				CONTINUE()
 			ENDIF()
 			STRING(REGEX REPLACE "\\.hpp$" ".cpp" _tu ${_alone_dir}/${_header})
@@ -1152,7 +1158,7 @@ IF (GEM_BUILD_TESTS)
 	IF(TARGET ${COURTIER_MPI_LIBNAME})
 		TARGET_LINK_LIBRARIES(HeadersCompileAlone PRIVATE $<COMPILE_ONLY:${COURTIER_MPI_LIBNAME}>)
 	ELSE()
-		MESSAGE(STATUS "HeadersCompileAlone leaves out courtier/mpi/: no MPI in this build")
+		MESSAGE(STATUS "HeadersCompileAlone leaves out the headers that need mpi.h: no MPI in this build")
 	ENDIF()
 	ADD_TEST(
 		NAME HeadersCompileAlone
@@ -1160,6 +1166,16 @@ IF (GEM_BUILD_TESTS)
 	)
 	SET_TESTS_PROPERTIES(HeadersCompileAlone PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(HeadersCompileAlone L)
+	# The headers a build without MPI leaves out include those that need mpi.h only through another
+	# header (the MPI consumer's), not only those of courtier/mpi/.
+	ADD_TEST(
+		NAME HeadersNeedingMpiFound
+		COMMAND ${CMAKE_COMMAND} -DINCLUDE_DIR=${PROJECT_SOURCE_DIR}/libs/courtier/include
+			"-DEXPECT=courtier/mpi/GMPICalls.hpp;courtier/consumers/GMPIConsumerT.hpp;courtier/consumers/GMPIConsumerProviderT.hpp"
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/GemHeadersNeedingMpi.cmake
+	)
+	SET_TESTS_PROPERTIES(HeadersNeedingMpiFound PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(HeadersNeedingMpiFound S)
 
 	# The rule of CheckFigureTitles.cmake on two figures of one pad with a canvas label: a series
 	# with a blank title (the plotting library's " " for an unlabelled series) shows no second
