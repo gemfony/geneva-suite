@@ -572,7 +572,7 @@ def launch_same_job_id(state, command):
     code of the job."""
     host = socket.gethostname().split('.')[0]
     try:
-        first = os.open(state + '.first', os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        first = os.open(state + '.first', os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
     except FileExistsError:
         first = None
     placed = True
@@ -727,6 +727,8 @@ def check_same_job_id(program, workdir, reference_dir):
     finally:
         shutil.rmtree(session, ignore_errors=True)
     jobs = open(state, encoding='ascii').read().split('\n')[:-1]
+    if os.stat(state + '.first').st_mode & 0o111:
+        fail(f'{state}.first, a data file, is executable')
     if len(jobs) != 2 or len({j.split()[0] for j in jobs}) != 1 or \
             any(not j.endswith(' seen') for j in jobs):
         fail(f'the two client jobs did not run with one Open MPI job id: {jobs} ("unplaced": '
