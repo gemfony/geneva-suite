@@ -39,10 +39,13 @@ SET ( LIBRARIES_TO_LINK
 
 TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME} ${LIBRARIES_TO_LINK} )
 
-# NOTE: deliberately NOT registered via ADD_TEST() -- this is a long-running
-# benchmark, not a unit test. Run it by hand:
+# The full run (1, 4 and 16 proxies) is the registered one: about 8 s on the development host in
+# Release, about 65 s in Debug, an XL. By hand:
 #   ./GHapBenchmark --quick
 #   ./GHapBenchmark --proxies 32 --producers 8 --total 2000000000
+ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "hap;benchmark" TIMEOUT 300 PROCESSORS 16 )
+GEM_TEST_SIZE ( ${EXECUTABLENAME} XL )
 
 INSTALL ( TARGETS ${EXECUTABLENAME}
 	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/hap/GHapBenchmark )

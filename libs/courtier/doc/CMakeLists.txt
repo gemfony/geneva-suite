@@ -36,13 +36,14 @@ ENDIF ()
 
 SET (GEM_DOC_LIB_NAME "courtier")
 STRING (CONCAT GEM_DOC_LIB_DESC "Consumer-based parallelisation framework: "
-		"the process-global GConsumerRegistry, thread-pool / "
-		"Beast-websocket / MPI consumers, command-container protocol, "
+		"the process-global GConsumerRegistry, thread-pool / websocket / "
+		"MQTT / MPI / GPU consumers, the launcher, command-container protocol, "
 		"processing-container CRTP")
-# Upstream: common. Single space-separated string (multi-arg SET would
+# Upstream: weft and common. Single space-separated string (multi-arg SET would
 # create a semicolon-separated CMake list, which Doxygen does NOT parse as a
 # TAGFILES separator).
-SET (GEM_DOC_TAGFILES
+STRING (JOIN " " GEM_DOC_TAGFILES
+		"${CMAKE_BINARY_DIR}/libs/weft/doc/weft.tag=../../../weft/doc/html"
 		"${CMAKE_BINARY_DIR}/libs/common/doc/common.tag=../../../common/doc/html")
 
 CONFIGURE_FILE (
@@ -58,4 +59,4 @@ ADD_CUSTOM_TARGET (doc-courtier
 	VERBATIM
 )
 
-ADD_DEPENDENCIES (doc-courtier doc-common)
+ADD_DEPENDENCIES (doc-courtier doc-weft doc-common)

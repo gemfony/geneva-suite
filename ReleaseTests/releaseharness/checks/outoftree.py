@@ -4,9 +4,10 @@
 and builds the shipped quickstart as a standalone CMake project that
 locates the *installed* Geneva via ``find_package(Geneva)`` (the installed
 CONFIG package) and links the
-``Geneva::geneva`` imported target, then runs the resulting binary. It depends
-on install/make-install having populated the prefix, so it runs in the SHORT
-tier (i.e. also under ``--medium``).
+``Geneva::geneva`` imported target, then runs the resulting binary and the
+project's own unit test through its ctest. It depends on install/make-install
+having populated the prefix, so it runs in the SHORT tier (i.e. also under
+``--medium``).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ _OOT_BUILD = f"{GUEST_BUILD}/oot-gstarter"
 
 
 def build_against_install(ctx: JobContext) -> CheckResult:
-    """Configure+build+run the quickstart standalone via find_package(Geneva)."""
+    """Configure+build+run the quickstart standalone via find_package(Geneva), and run its ctest."""
     tier = Tier.SHORT
     if not ctx.should_run(tier):
         return ctx.skipped("outoftree/quickstart", tier, "skipped")
@@ -53,9 +54,13 @@ def build_against_install(ctx: JobContext) -> CheckResult:
         f"-DCMAKE_BUILD_TYPE='{spec.cmake_build_type}' "
         f"-DCMAKE_C_COMPILER='{cc}' -DCMAKE_CXX_COMPILER='{cxx}' "
         f"'{_OOT_SRC}'\n"
-        # Build only the GStarter executable (skip the optional Catch2 test).
-        f"make {ctx.parallel} GStarter\n"
+        # Build everything the project has: GStarter, its module and its unit test (the test
+        # needs Catch2, which the release images carry).
+        f"make {ctx.parallel}\n"
         "test -x ./GStarter || { echo 'MISSING GStarter binary'; exit 1; }\n"
+        # The project's own test, as its user runs it; a configure that found no Catch2 has
+        # registered none, and that is an error here, not a pass.
+        "env -u LD_LIBRARY_PATH ctest --output-on-failure --no-tests=error\n"
         # Run it against the installed shared libraries, found through the run
         # paths alone: no LD_LIBRARY_PATH, which would hide a missing run path.
         # The quickstart runs a full optimization and exits on its own; cap the

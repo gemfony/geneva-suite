@@ -158,7 +158,7 @@ public:
         params_out.resize(items.size() * dim);
 
         const std::size_t n_items = items.size();
-        const std::size_t n_parts = std::min<std::size_t>(
+        const auto n_parts = std::min<std::size_t>(
             {gather_pool_.getNThreads(), n_items, n_items * dim / MIN_SCALARS_PER_PART}
         );
         if(n_parts <= 1) {
@@ -169,22 +169,25 @@ public:
         // Part k gathers the items [k * n_items / n_parts, (k + 1) * n_items / n_parts). Each part
         // records its exception in its own slot, so none is lost and the join never hangs.
         std::vector<std::size_t> parts(n_parts);
-        std::iota(parts.begin(), parts.end(), std::size_t{0});
+        std::ranges::iota(parts, std::size_t{0});
         std::vector<std::exception_ptr> failures(n_parts);
-        gather_pool_.blocking_for_each(std::span<std::size_t>(parts), [&](const std::size_t k) {
-            try {
-                flattenItems_(
-                    items,
-                    k * n_items / n_parts,
-                    (k + 1) * n_items / n_parts,
-                    dim,
-                    params_out.data()
-                );
+        gather_pool_.blocking_for_each(
+            std::span<const std::size_t>(parts),
+            [&](const std::size_t k) {
+                try {
+                    flattenItems_(
+                        items,
+                        k * n_items / n_parts,
+                        (k + 1) * n_items / n_parts,
+                        dim,
+                        params_out.data()
+                    );
+                }
+                catch(...) {
+                    failures[k] = std::current_exception();
+                }
             }
-            catch(...) {
-                failures[k] = std::current_exception();
-            }
-        });
+        );
         for(const std::exception_ptr &failure : failures) {
             if(failure) {
                 std::rethrow_exception(failure);

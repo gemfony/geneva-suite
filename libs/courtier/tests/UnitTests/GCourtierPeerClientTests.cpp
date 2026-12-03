@@ -2842,8 +2842,14 @@ public:
     static constexpr std::size_t MIN_SIZE = 64; ///< Smaller allocations are not recorded
     static constexpr std::size_t SLOTS = 4096;  ///< Buffers recorded at most at the same time
 
-    /** @brief Records @p p, if armed and allocated by an evaluating thread @param size Its size */
-    void allocated(const void *p, std::size_t size) {
+    /**
+     * @brief Records @p p, if armed and allocated by an evaluating thread @param size Its size
+     *
+     * @p p is not a pointer to const although only its address is kept: gcc takes a pointer to
+     * const as a read of the memory, which is fresh from malloc() here, and warns of it
+     * (-Wmaybe-uninitialized).
+     */
+    void allocated(void *p, std::size_t size) {
         if(not armed_.load() || size < MIN_SIZE || not evaluatesItems()) {
             return;
         }

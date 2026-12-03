@@ -1,8 +1,8 @@
 # common/doc
 
 Per-library documentation directory for the **Common** library
-(utilities: logging, thread pool, formula parser, plot designer,
-serialization helpers, bounded buffers, exception types).
+(logging and recording, the concurrency building blocks, configuration
+parsing, serialization helpers, helper functions, exception types).
 
 ## Building the docs
 
@@ -29,7 +29,8 @@ source tree:
     xml/              XML for downstream tooling (Sphinx + Exhale, etc.)
 ```
 
-No upstream tag files for Common -- it is the foundation library.
+Common reads the tag file of Weft, the one library below it, so that its
+documentation links to Weft's.
 
 ## What lives here
 

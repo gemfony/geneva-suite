@@ -50,11 +50,13 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
-# End-to-end test on the materialized default configuration: the stall criterion halts the run in well
-# under a second, exercising the constraint machinery on the way.
-# The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
-# minimum 0 inside the constraints).
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
+# End-to-end test on the materialized configuration, whose evaluation policy (config/config-overrides.json)
+# lets the constraints act: the stall criterion halts the run in well under a second. The result is
+# checked: one of 3 runs ends with a valid best result (the program fails otherwise) of at most 0.5. The
+# two-dimensional parabola has its minimum 0 outside the constraints; inside them (x + y in
+# [0.95, 1)) its smallest value is 0.45125, at x = y = 0.475. Most runs end below 0.475, about one in
+# eight above 0.5.
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 0.5
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)

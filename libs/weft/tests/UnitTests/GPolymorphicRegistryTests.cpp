@@ -30,13 +30,16 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdlib>
 #include <memory>
 #include <new>
 #include <string>
+#include <thread>
 #include <typeindex>
 #include <typeinfo>
+#include <utility>
 #include <vector>
 
 #include "weft/GArchivePolymorphic.hpp"
@@ -525,4 +528,139 @@ TEST_CASE(
 
     // JSON builds a tree with allocations of its own per value, so only its round trip is checked
     static_cast<void>(allocationsForShapes<GJsonOArchive, GJsonIArchive>(10));
+}
+
+// ---------------------------------------------------------------------------
+// The registries are written while they are read: a loadable module registers its types on the
+// thread that loads it, while other threads serialize. Several threads register here while
+// others round-trip pointers and run the completeness check. Under ThreadSanitizer a missing lock
+// is reported; in every build no registration may be lost.
+
+namespace {
+
+struct ConcurrentRoot {
+    using gemfony_common_root_t = ConcurrentRoot;
+    virtual ~ConcurrentRoot() = default;
+    [[nodiscard]] virtual int kind() const = 0;
+};
+
+/// A second hierarchy, whose dispatch table is first touched while other threads read
+struct ConcurrentLateRoot {
+    using gemfony_common_root_t = ConcurrentLateRoot;
+    virtual ~ConcurrentLateRoot() = default;
+};
+
+struct ConcurrentLateLeaf : ConcurrentLateRoot {
+    int value = 0; ///< The one member
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned /*version*/) {
+        ar &Gem::Weft::make_nvp("value", value);
+    }
+};
+
+template <int KIND>
+struct ConcurrentLeaf : ConcurrentRoot {
+    int value = KIND; ///< The one member, set to the leaf's kind
+    [[nodiscard]] int kind() const override {
+        return value;
+    }
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned /*version*/) {
+        ar &Gem::Weft::make_nvp("value", value);
+    }
+};
+
+/// The number of threads that register leaves, and of leaves each of them registers
+constexpr int N_WRITERS = 4;
+constexpr int LEAVES_PER_WRITER = 8;
+
+/// The tag of the leaf of kind @p kind @param kind The kind @return The tag
+std::string leafTag(int kind) {
+    return "leaf-" + std::to_string(kind);
+}
+
+/**
+ * @brief Registers the leaves of the kinds FIRST + OFFSETS, for identity and archive dispatch
+ * @tparam FIRST The first kind @tparam OFFSETS The offsets of the kinds from FIRST
+ */
+template <int FIRST, int... OFFSETS>
+void registerLeaves(std::integer_sequence<int, OFFSETS...> /*offsets*/) {
+    (Gem::Weft::register_archivable<ConcurrentLeaf<FIRST + OFFSETS>>(leafTag(FIRST + OFFSETS)),
+     ...);
+}
+
+/// Registers the leaves of writer @p WRITER (kinds 1 + WRITER * LEAVES_PER_WRITER on)
+template <int WRITER>
+void registerWriterLeaves() {
+    registerLeaves<1 + WRITER * LEAVES_PER_WRITER>(
+        std::make_integer_sequence<int, LEAVES_PER_WRITER>{}
+    );
+}
+
+/// Writes @p written to a binary archive, reads it back @param written The pointer @return The copy
+std::shared_ptr<ConcurrentRoot> binaryRoundTrip(const std::shared_ptr<ConcurrentRoot> &written) {
+    Gem::Weft::GBinaryOArchive oa;
+    oa & written;
+    const std::string bytes = oa.str();
+    std::shared_ptr<ConcurrentRoot> loaded;
+    Gem::Weft::GBinaryIArchive ia(bytes);
+    ia & loaded;
+    return loaded;
+}
+
+} // namespace
+
+TEST_CASE(
+    "GPolymorphicRegistry: types register on several threads while others serialize",
+    "[weft][polyregistry][concurrency]"
+) {
+    using Registry = GPolymorphicRegistry<ConcurrentRoot>;
+    Gem::Weft::register_archivable<ConcurrentLeaf<0>>(leafTag(0));
+
+    std::atomic<int> writers_running{N_WRITERS};
+    std::atomic<bool> reader_failed{false};
+    const auto read = [&] {
+        // At least a few rounds, and on until every writer has ended
+        for(int round = 0; round < 20 || writers_running.load() > 0; ++round) {
+            const auto loaded = binaryRoundTrip(std::make_shared<ConcurrentLeaf<0>>());
+            if(!loaded || loaded->kind() != 0 || Registry::tagOf(*loaded) != leafTag(0) ||
+               !Registry::contains(leafTag(0)) || Registry::tags().empty()) {
+                reader_failed = true;
+            }
+            static_cast<void>(Gem::Weft::archiveRegistrationGaps());
+        }
+    };
+    const auto write = [&](auto register_leaves) {
+        register_leaves();
+        --writers_running;
+    };
+
+    std::vector<std::thread> threads;
+    threads.emplace_back(read);
+    threads.emplace_back(read);
+    threads.emplace_back(write, [] { registerWriterLeaves<0>(); });
+    threads.emplace_back(write, [] { registerWriterLeaves<1>(); });
+    threads.emplace_back(write, [] {
+        registerWriterLeaves<2>();
+        Gem::Weft::register_archivable<ConcurrentLateLeaf>("late-leaf");
+    });
+    threads.emplace_back(write, [] { registerWriterLeaves<3>(); });
+    for(auto &t : threads) {
+        t.join();
+    }
+
+    CHECK_FALSE(reader_failed.load());
+    CHECK(Registry::size() == 1 + N_WRITERS * LEAVES_PER_WRITER);
+    for(int kind = 0; kind <= N_WRITERS * LEAVES_PER_WRITER; ++kind) {
+        INFO("kind " << kind);
+        REQUIRE(Gem::Weft::GArchivePointerDispatch<ConcurrentRoot>::contains(leafTag(kind)));
+        const auto made = Registry::create(leafTag(kind));
+        REQUIRE(made);
+        CHECK(made->kind() == kind);
+    }
+    std::vector<std::string> gaps;
+    Gem::Weft::GArchivePointerDispatch<ConcurrentRoot>::collectGaps(gaps);
+    Gem::Weft::GArchivePointerDispatch<ConcurrentLateRoot>::collectGaps(gaps);
+    CHECK(gaps.empty());
+    CHECK(GPolymorphicRegistry<ConcurrentLateRoot>::contains("late-leaf"));
 }

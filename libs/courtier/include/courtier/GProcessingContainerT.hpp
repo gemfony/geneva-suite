@@ -114,7 +114,7 @@ public:
     /***************************************************************************/
     /**
      * Perform the actual processing steps. Post-processing may refine the
-     * processed item further (e.g. by a short sub-optimization). The amount of time
+     * processed item further (e.g. by a short refinement). The amount of time
      * needed for processing is measured for logging purposes. Where one of the
      * processing functions throws an exception, the function will store the
      * necessary exception information locally and rethrow the exception.

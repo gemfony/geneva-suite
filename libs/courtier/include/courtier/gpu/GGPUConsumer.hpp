@@ -313,7 +313,7 @@ private:
     /**
      * @brief Warns, once in the life of the consumer, when a batch is larger than the items the
      * device evaluates at once with this kernel (GGPUDeviceBackendI::itemsPerWave()): such a batch
-     * takes several waves, so a smaller population would cost proportionally less time. Runs on
+     * takes several waves, so a smaller batch would cost proportionally less time. Runs on
      * the device thread.
      *
      * @param n_items The items of the batch

@@ -106,8 +106,12 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
         );
     }
 
-    // Clone the individual for post-processing
+    // Clone the individual for post-processing. The clone starts the inner algorithm's run without
+    // the scratch of the algorithm that evaluated p (its adaption state and personality): a run takes
+    // over only individuals without one. p keeps its own scratch -- only the parameter values and the
+    // fitness are loaded back below.
     auto p_unopt_ptr = p.template clone<Genome::GGenome>();
+    p_unopt_ptr->resetPersonality();
 
     // Make sure the post-optimization does not trigger post-optimization recursively: the sub-EA's
     // population must carry NO post-processor (the optimization algorithm decides post-processing

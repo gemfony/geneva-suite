@@ -1,8 +1,9 @@
 # hap/doc
 
 Per-library documentation directory for the **Hap** library
-(random-number factory, `GRandomT` generators, distribution wrappers,
-optional CUDA-based RNG `GCUDARng` under `USECUDARNG`).
+(random-number factory, `GRandomT` proxies, distribution wrappers, the
+xoshiro256++ engine with its SIMD bulk refill, and the optional cuRAND
+bulk refill `GCudaRNG`, built when the build setting `USECUDARNG` allows it).
 
 ## Building the docs
 
@@ -11,9 +12,9 @@ cd /your/build && make doc-hap         # this library only
 cd /your/build && make doc             # all libraries (aggregator)
 ```
 
-`doc-hap` automatically depends on `doc-common` so the Common tag file
-exists when Doxygen processes Hap (enables cross-references into Common's
-HTML).
+`doc-hap` automatically depends on `doc-weft` and `doc-common` so their tag
+files exist when Doxygen processes Hap (enables cross-references into Weft's
+and Common's HTML).
 
 ## Output location
 
@@ -29,8 +30,8 @@ Generated HTML / XML / tag files land in the **build tree**:
 
 ## What lives here
 
-- `CMakeLists.txt`  -- registers the `doc-hap` target and its `doc-common`
-                       dependency
+- `CMakeLists.txt`  -- registers the `doc-hap` target and its `doc-weft`
+                       and `doc-common` dependencies
 - `README.md`       -- this file
 
 Reserved for future Hap-library manuals (e.g. an overview of the RNG

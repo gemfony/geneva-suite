@@ -27,8 +27,13 @@
 #
 ################################################################################
 
-# A standalone multi-process exerciser (its own main(), no Catch2), launched by
-# scripts/startCourtierJobs.sh as separate server + client processes.
+# A standalone multi-process exerciser of the websocket consumer (its own main(), no Catch2): one
+# server and its clients as separate processes on the local host, started with
+# scripts/startLocalJobs.sh, e.g.
+#   startLocalJobs.sh ./GCourtierNetworkedExerciser 2 10000 beast -- --fault_every 3
+# It is not registered: the registered tests cover the same ground (courtier_grid_minimum_beast and
+# its variants run a server and clients as processes; the unit tests run the faulty items under
+# clone_on_partial_return over the websocket consumer).
 SET(LIBRARIES_TO_LINK courtier-test-support ${COURTIER_LIBNAME} ${Boost_LIBRARIES})
 
 ADD_EXECUTABLE(GCourtierNetworkedExerciser GCourtierNetworkedExerciser.cpp)

@@ -49,3 +49,27 @@ FOREACH ( _ex ${_DIETRICH_EXAMPLES} )
 	INSTALL ( TARGETS dietrich_${_ex}
 		DESTINATION ${INSTALL_PREFIX_DATA}/examples/dietrich )
 ENDFOREACH ()
+
+# Each example runs as a test (RunExample.cmake): it must end with status 0 and write every file the
+# examples README names for it, each holding the name of one of its plots. Every run takes well under
+# a second.
+FUNCTION ( DIETRICH_EXAMPLE_TEST _ex _files _label )
+	ADD_TEST (
+		NAME dietrich_${_ex}
+		COMMAND ${CMAKE_COMMAND}
+			-DEXE=$<TARGET_FILE:dietrich_${_ex}>
+			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/run/${_ex}
+			-DFILES=${_files}
+			-DLABEL=${_label}
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/RunExample.cmake
+	)
+	SET_TESTS_PROPERTIES ( dietrich_${_ex} PROPERTIES LABELS "dietrich;example" TIMEOUT 120 )
+	GEM_TEST_SIZE ( dietrich_${_ex} S )
+ENDFUNCTION ()
+
+DIETRICH_EXAMPLE_TEST ( quickstart
+	"quickstart.C,quickstart.gp,quickstart.py,quickstart.m,quickstart.csv" "sin(x)" )
+DIETRICH_EXAMPLE_TEST ( gallery "gallery.C,gallery.py,gallery.m" "2-d Gaussian" )
+DIETRICH_EXAMPLE_TEST ( overlays "overlays.C,overlays.gp" "fit: 2 sin(x)" )
+DIETRICH_EXAMPLE_TEST ( functions "functions.C" "cos(x)*sin(y)" )
+DIETRICH_EXAMPLE_TEST ( external_render "exported.csv,exported.npz" "y = x^2" )

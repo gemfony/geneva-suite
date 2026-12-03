@@ -120,7 +120,9 @@ ENDIF()
 # the producer uses to refill containers. PRIVATE: the flag/definition apply
 # only to the gemfony-hap TUs, never to consumers (the public header's engine
 # type stays scalar). On unsupported ISAs only the scalar path is built --
-# this is by design, not an error.
+# this is by design, not an error. The probes test what the COMPILER can
+# generate, not the CPU of the build host: a hap built with -mavx2 needs a CPU
+# with AVX2 at run time, and there is no run-time check that would fall back.
 
 # Architecture policy: x86-64 and AArch64 are the ACCELERATED, TESTED targets -- only they have a
 # SIMD bulk-refill backend (AVX2 / NEON). Other 64-bit architectures are NOT excluded: they build
@@ -158,14 +160,14 @@ ELSEIF ( HAP_HAS_NEON AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64" )
 	TARGET_COMPILE_DEFINITIONS ( ${HAP_LIBNAME} PRIVATE HAP_NEON_BACKEND=1 )
 	MESSAGE ( STATUS "Hap: NEON SIMD bulk-refill backend enabled (AArch64)" )
 ELSE ()
-	# No SIMD backend for this host: either a pre-AVX2 x86-64 CPU (NEON is baseline-mandatory on
-	# AArch64, so it is not that), or an architecture other than x86-64 / AArch64 (only those two
-	# have a SIMD backend). Warn and fall back to the scalar engine (not an error: it is a full
-	# replacement, only slower), so a non-SIMD build is never silent.
+	# No SIMD backend for this build: either an x86-64 compiler that cannot generate AVX2 code
+	# (NEON is baseline-mandatory on AArch64, so it is not that), or an architecture other than
+	# x86-64 / AArch64 (only those two have a SIMD backend). Warn and fall back to the scalar engine
+	# (not an error: it is a full replacement, only slower), so a non-SIMD build is never silent.
 	MESSAGE ( WARNING
-		"Hap: no SIMD bulk-refill backend available on this host -- falling back to the slower "
-		"scalar xoshiro256++ refill. On x86-64 this means a pre-AVX2 CPU (AVX2 / Haswell 2013+ is "
-		"the x86-64 SIMD floor); on other architectures it is expected." )
+		"Hap: no SIMD bulk-refill backend for this build -- falling back to the slower scalar "
+		"xoshiro256++ refill. On x86-64 this means the compiler cannot generate AVX2 code; on "
+		"other architectures it is expected." )
 ENDIF ()
 
 ################################################################################
