@@ -954,7 +954,10 @@ TEST_CASE("the cost of the hand-over order and of the scratch check", "[.handove
         }
     }
 
-    Population pop = population(std::vector<double>(10000, 1.));
+    Population pop;
+    for(std::size_t i = 0; i < 10000; ++i) {
+        pop.push_back(std::make_unique<FitnessPoint>());
+    }
     auto const start = std::chrono::steady_clock::now();
     auto const with_scratch =
         std::ranges::find_if(pop, [](auto const &ind) { return not ind->scratch().empty(); });
