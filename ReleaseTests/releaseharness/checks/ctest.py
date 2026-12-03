@@ -31,8 +31,9 @@ def run_ctest(ctx: JobContext) -> CheckResult:
 
     started = time.monotonic()
     # Everything except the XL size class (over a minute per test): those are
-    # convergence- and throughput-scale runs of many minutes each, and this harness
-    # already starts every one of them once through benchmarks.smoke_start().
+    # convergence- and throughput-scale runs of many minutes each: the standard tests
+    # among them run in run_standard_tests(), the benchmarks start once, with a time
+    # limit, in benchmarks.smoke_start().
     # Running them here would pay that cost a second time, at full length, in every
     # cell. Selecting by SIZE rather than by the `benchmark` label is deliberate:
     # the size is what says a test is expensive, and a test that becomes expensive

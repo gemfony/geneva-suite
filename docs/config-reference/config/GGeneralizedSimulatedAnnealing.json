@@ -153,8 +153,8 @@
     "quality_termination": {
         "quality_threshold": {
             "comment": [
-                "A threshold",
-                "the run stops once the best fitness equals it or is better",
+                "A threshold;",
+                "the run stops once the best fitness equals it or is better;",
                 "it is used only when has_quality_threshold is true"
             ],
             "default": 0E0,
@@ -229,7 +229,7 @@
     },
     "cooling_timescale": {
         "comment": [
-            "Cooling timescale stretching the schedule (1 = strict Tsallis",
+            "Cooling timescale stretching the schedule (1 = strict Tsallis;",
             "larger = slower cooling, better for long high-dimensional runs)"
         ],
         "default": 1E0,

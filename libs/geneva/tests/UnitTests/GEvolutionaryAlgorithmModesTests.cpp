@@ -79,7 +79,6 @@
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
-#include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "geneva/oa/GParetoTools.hpp"

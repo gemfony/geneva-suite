@@ -1098,13 +1098,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   source-breaking): `GOptimizationAlgorithmBase` stamps the population position when the
   personalities are set and after every iteration, so a monitor reads each individual's slot (after
   the selection of the evolutionary algorithm and simulated annealing it read the slot before it);
-  the algorithms stamp nothing themselves and `markIndividualPositions()` is private. The traits of
-  the swarm and of sep-CMA-ES derive from `GPositionPersonalityTraits`, as a user's traits class
-  must. Removed, as written but never read: sep-CMA-ES's `setRank()` / `getRank()`, the
-  `GParetoTag` mixin of the EA's and sep-CMA-ES's traits (`isOnParetoFront()`,
-  `setIsNotOnParetoFront()`, `resetParetoTag()`), and the parent counter of
-  `GBaseParChildPersonalityTraits` (`getParentCounter()`; `isParent()` stays). Checkpoints written
-  before this change do not load.
+  the algorithms stamp nothing themselves and `markIndividualPositions()` is private. The swarm's
+  traits derive from `GPositionPersonalityTraits`, as a user's traits class must. Removed, as
+  written but never read: sep-CMA-ES's `setRank()` / `getRank()`, the `GParetoTag` mixin of the
+  EA's and sep-CMA-ES's traits (`isOnParetoFront()`, `setIsNotOnParetoFront()`,
+  `resetParetoTag()`), and the parent counter of `GBaseParChildPersonalityTraits`
+  (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
+- **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
+  nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
+  `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary
+  algorithm installs `GBaseParChildPersonalityTraits`, as simulated annealing does, sep-CMA-ES
+  `GPositionPersonalityTraits`; code that named the removed classes names these. Checkpoints of the
+  two algorithms written before this change do not load.
 - **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and
   geneva's `isBetter()` / `isWorse()` (all overloads) are removed. Use `isStrictlyBetter()`,
   `isStrictlyWorse()`, `isBetterOrEqual()` or `isWorseOrEqual()`, each for two values under a

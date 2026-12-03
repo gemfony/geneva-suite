@@ -49,7 +49,7 @@
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GParChild.hpp"
 #include "geneva/oa/GParetoTools.hpp"

@@ -46,7 +46,6 @@
 // The single facility for meta-optimization: it runs the umbrella-individuals on its own orchestration
 // thread pool, while their sub-optimizations submit to the one process-wide work consumer.
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
-#include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMetaOptimizationMonitor.hpp"

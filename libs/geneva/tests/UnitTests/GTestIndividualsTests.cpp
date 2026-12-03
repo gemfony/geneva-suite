@@ -42,7 +42,7 @@
 #include "common/GExceptions.hpp"
 #include "geneva/genome/GAuxiliaryStore.hpp"
 #include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 #include "hap/GRandomLeasePool.hpp"
@@ -219,11 +219,9 @@ TEST_CASE("GTestIndividual1: the personality can be set read and reset", "[genev
     CHECK_NOTHROW(ind.resetPersonality());
     CHECK(ind.getPersonality() == "PERSONALITY_NONE");
 
-    CHECK_NOTHROW(
-        ind.setPersonality(std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>())
-    );
-    CHECK(ind.getPersonality() == "GEvolutionaryAlgorithm_PersonalityTraits");
-    CHECK(ind.getPersonalityTraits<OA::GEvolutionaryAlgorithm_PersonalityTraits>());
+    CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>()));
+    CHECK(ind.getPersonality() == "GBaseParChildPersonalityTraits");
+    CHECK(ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>());
     CHECK(ind.getPersonalityTraits());
 
     CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GPositionPersonalityTraits>()));
@@ -257,7 +255,7 @@ TEST_CASE(
 
     CHECK_NOTHROW(ind.resetPersonality());
     CHECK_THROWS_AS(
-        ind.getPersonalityTraits<OA::GEvolutionaryAlgorithm_PersonalityTraits>(),
+        ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>(),
         Gem::Common::gem_exception
     );
     CHECK_THROWS_AS(ind.getPersonalityTraits(), Gem::Common::gem_exception);
@@ -265,7 +263,7 @@ TEST_CASE(
 #ifndef NDEBUG // a personality of another type is found by GEM_DEBUG_CHECK (g_ptr_conversion)
     CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GSwarmAlgorithm_PersonalityTraits>()));
     CHECK_THROWS_AS(
-        ind.getPersonalityTraits<OA::GEvolutionaryAlgorithm_PersonalityTraits>(),
+        ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>(),
         Gem::Common::gem_exception
     );
 #endif

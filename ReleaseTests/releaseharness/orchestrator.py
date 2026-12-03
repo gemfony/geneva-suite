@@ -67,8 +67,8 @@ def _run_job(ctx: JobContext, log) -> list[CheckResult]:
     results.append(examples.simple_optimizer(ctx))
     results.append(examples.cuda(ctx))
 
-    # Benchmarks (medium/full tiers: start each one once; aborting is fine)
-    results.append(benchmarks.smoke_start(ctx))
+    # Benchmarks (cells that build them: start each one once, as its ctest entry does)
+    results.extend(benchmarks.smoke_start(ctx))
 
     # Install / out-of-tree / linking
     results.append(install.make_install(ctx))

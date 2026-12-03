@@ -296,23 +296,28 @@ GParsableI &GParsableI::operator<<([[maybe_unused]] nextComment const &nc) {
 
 /******************************************************************************/
 /**
- * @brief Splits a comment into sub-tokens.
+ * @brief Splits a comment into the lines of a configuration file.
  *
- * The comment will be split in case of newlines and semicolons.
+ * A newline is a line break; a ';' ends its line and stays at its end, so that the lines joined with
+ * spaces give the comment back (a newline read as a space). Each line is trimmed; empty ones are left out.
  *
- * @param comment The comment string to be split (an empty string yields no tokens)
- * @return A vector of the individual sub-tokens obtained from @p comment
+ * @param comment The comment string to be split (an empty string yields no lines)
+ * @return The lines obtained from @p comment
  */
 std::vector<std::string> GParsableI::splitComment(std::string const &comment) {
     std::vector<std::string> results;
 
-    if(not comment.empty()) {
-        // Split according to newlines, then break each line into sub-tokens at semicolons
-        std::istringstream buffer(comment);
-        std::string line;
-        while(std::getline(buffer, line)) {
-            for(auto const &t : Gem::Common::splitString(line, ";")) {
-                results.push_back(t);
+    std::istringstream buffer(comment);
+    std::string line;
+    while(std::getline(buffer, line)) {
+        auto pieces = Gem::Common::splitFields(line, ";");
+        for(std::size_t i = 0; i < pieces.size(); i++) {
+            // Every piece but the last was ended by a ';'
+            if(i + 1 < pieces.size()) {
+                pieces[i] += ';';
+            }
+            if(not pieces[i].empty()) {
+                results.push_back(std::move(pieces[i]));
             }
         }
     }
@@ -651,7 +656,7 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
         // the same directory may create the file in the meantime. Both write the same defaults, each
         // replaces the file as a whole, and the last one to rename wins harmlessly.
         std::string const header =
-            "This configuration file was automatically created by GParserBuilder;";
+            "This configuration file was automatically created by GParserBuilder";
         this->createConfigFile_(
             config_path,
             header,
@@ -718,7 +723,7 @@ void GParserBuilder::reportAndRewriteConfigFile(
 
     std::string const header =
         rewrite_header.empty()
-            ? std::string("This configuration file was automatically created by GParserBuilder;")
+            ? std::string("This configuration file was automatically created by GParserBuilder")
             : rewrite_header;
     this->atomicReplaceConfigFile_(
         config_path,
@@ -919,12 +924,12 @@ void GParserBuilder::createConfigFile_(
 
 /******************************************************************************/
 /**
- * Builds the canonical configuration document: a header (the given header split on ';' into comment
- * lines, plus a creation timestamp) followed by one entry per registered file option, each carrying its
- * comment, registered default and current value. Shared by writeConfigFile() and the update-in-place
- * rewrite so both emit byte-identical structure.
+ * Builds the canonical configuration document: a header (the given header split into comment lines as
+ * GParsableI::splitComment() splits a description, plus a creation timestamp) followed by one entry per
+ * registered file option, each carrying its comment, registered default and current value. Shared by
+ * writeConfigFile() and the update-in-place rewrite so both emit byte-identical structure.
  *
- * @param header A header comment to place at the top of the file (split on ';')
+ * @param header A header comment to place at the top of the file
  * @param write_all Whether to also emit non-essential options
  * @return The assembled JSON document (a JSON object at the root)
  */
@@ -941,11 +946,8 @@ GParserBuilder::buildConfigDocument_(std::string const &header, bool write_all) 
     // Output a header comment array (one line per element). Insertion order is preserved, so the
     // header is emitted first, ahead of every parameter.
     boost::json::array header_lines;
-    if(not header.empty()) {
-        // Break the header into individual tokens
-        for(auto const &h : Gem::Common::splitString(header, ";")) {
-            header_lines.emplace_back(h);
-        }
+    for(auto const &h : GFileParsableI::splitComment(header)) {
+        header_lines.emplace_back(h);
     }
     // The creation timestamp is omitted when byte-stable output is requested (e.g. a version-controlled
     // config-reference tree, where a changing timestamp would be a spurious diff on every regeneration).

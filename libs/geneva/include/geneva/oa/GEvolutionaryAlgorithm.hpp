@@ -45,7 +45,7 @@
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GParChild.hpp"
 #include "geneva/oa/GTunableManifest.hpp"
@@ -311,7 +311,7 @@ public:
     static constexpr std::string_view oa_mnemonic = "ea";
     /** @brief The personality traits getPersonalityTraits_() hands out, the
      *  per-individual scratch of this algorithm. */
-    using personality_traits_type = GEvolutionaryAlgorithm_PersonalityTraits;
+    using personality_traits_type = GBaseParChildPersonalityTraits;
     //! [geneva.oa.identifiers]
 
 private:

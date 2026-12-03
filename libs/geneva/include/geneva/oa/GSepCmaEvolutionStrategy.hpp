@@ -47,7 +47,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
-#include "geneva/oa/GSepCmaEvolutionStrategy_PersonalityTraits.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -228,7 +228,7 @@ public:
     static constexpr std::string_view oa_mnemonic = "sepcma";
     /** @brief The personality traits getPersonalityTraits_() hands out, the per-individual scratch
      *  of this algorithm. */
-    using personality_traits_type = GSepCmaEvolutionStrategy_PersonalityTraits;
+    using personality_traits_type = GPositionPersonalityTraits;
 
 private:
     ///////////////////////////////////////////////////////////////////////

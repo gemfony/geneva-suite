@@ -67,7 +67,6 @@
 #include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
-#include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
@@ -507,9 +506,7 @@ TEST_CASE(
             ea.settings().recombination_method = scheme;
             fill(ea, {1., 2., 3.}, std::vector<double>(n_children, 9.));
             for(auto const &ind : ea) {
-                ind->setPersonality(
-                    std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>()
-                );
+                ind->setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>());
             }
             OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, iteration);
 
@@ -609,7 +606,7 @@ TEST_CASE(
     fill(ea, {1., 2.}, {1., 3., 2., 0.});
     std::vector<std::size_t> const parent_of{0, 1, 1, 0};
     for(std::size_t c = 0; c < parent_of.size(); ++c) {
-        auto traits = std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>();
+        auto traits = std::make_shared<OA::GBaseParChildPersonalityTraits>();
         traits->setParentId(parent_of[c]);
         ea.at(2 + c)->setPersonality(traits);
     }
@@ -907,7 +904,8 @@ std::shared_ptr<algorithm_type> shortRun(std::uint32_t iterations) {
     return alg;
 }
 
-/** Counts, in every report of a run, the individuals whose stamped position is not their slot */
+/** Counts, in every report of a run, the individuals whose stamped position is not their slot, and
+ *  records the personality types it sees */
 class PositionMonitor final
   : public Gem::Common::GReflectiveInterfaceT<PositionMonitor, OA::GBasePluggableOM> {
     friend struct Gem::Weft::access;
@@ -921,8 +919,9 @@ class PositionMonitor final
 public:
     static constexpr std::string_view class_name = "PopulationToolsPositionMonitor";
 
-    std::size_t n_reports = 0;   ///< The reports seen
-    std::size_t n_misplaced = 0; ///< The individuals whose position was not their slot
+    std::size_t n_reports = 0;           ///< The reports seen
+    std::size_t n_misplaced = 0;         ///< The individuals whose position was not their slot
+    std::set<std::string> personalities; ///< The personality types of the individuals
 
 private:
     void informationFunction_(
@@ -934,6 +933,7 @@ private:
         }
         ++n_reports;
         for(std::size_t i = 0; i < goa->size(); ++i) {
+            personalities.insert(goa->at(i)->getPersonality());
             if(goa->at(i)
                    ->getPersonalityTraits<OA::GPositionPersonalityTraits>()
                    ->getPopulationPosition() != i) {
@@ -971,6 +971,32 @@ TEST_CASE(
     check(shortRun<OA::GSepCmaEvolutionStrategy>(3));
     check(shortRun<OA::GNelderMead>(3));
     check(shortRun<OA::GGeneralizedSimulatedAnnealing>(3));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the EA and sep-CMA-ES install the general personality traits and the hand-over clears them",
+    "[oa][population][handover]"
+) {
+    // Pins the traits type each algorithm installs on its individuals during the run (the
+    // parent/child traits for the EA, the position alone for sep-CMA-ES), and that none survives
+    // the run
+    auto const check = [](auto alg, std::string const &expected) {
+        INFO(alg->getAlgorithmMnemonic());
+        auto monitor = std::make_shared<PositionMonitor>();
+        alg->settings().report_interval = 1;
+        alg->push_back(std::make_unique<HandOverSphere>());
+        alg->registerMonitor(monitor);
+        alg->optimize();
+        CHECK(monitor->personalities == std::set<std::string>{expected});
+        REQUIRE(alg->size() > 1);
+        for(auto const &ind : *alg) {
+            CHECK(ind->getPersonality() == "PERSONALITY_NONE");
+        }
+    };
+    check(shortRun<OA::GEvolutionaryAlgorithm>(3), "GBaseParChildPersonalityTraits");
+    check(shortRun<OA::GSepCmaEvolutionStrategy>(3), "GPositionPersonalityTraits");
 }
 
 /******************************************************************************/
@@ -1211,7 +1237,7 @@ TEST_CASE(
     auto nm = shortRun<OA::GNelderMead>(1);
     nm->push_back(HandOverSphere(1.).clone());
     auto marked = HandOverSphere(2.).clone();
-    marked->setPersonality(std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>());
+    marked->setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>());
     nm->push_back(std::move(marked));
     CHECK_THROWS_WITH(
         nm->optimize(),
