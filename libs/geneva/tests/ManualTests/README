@@ -1,3 +1,8 @@
-This directory contains tests that mostly require manual inspection of the
-results. As an example, the GBooleanProbabilityTest test creates plots of
-flip ratio probabilities which can be viewed with the ROOT analysis toolkit.
+This directory contains tests whose results are partly meant to be looked at.
+Each is a registered test that runs its program; two of the programs also
+write figures for inspection, drawn with the ROOT analysis toolkit:
+GSigmaSigmaAdaptionTest plots the random distributions used to adapt the
+sigmas of the Gauss adaption (root -l multiplierDistributions.C and
+sigmaDevelopment.C), and GRandomWalk the random walk of parameters through
+their adaption (root -l result.C). The README of each directory says what its
+program checks or writes.

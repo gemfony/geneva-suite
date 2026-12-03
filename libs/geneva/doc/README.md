@@ -49,5 +49,6 @@ extension guide, JSON config-file reference, etc.
 
 The Doxyfile is intentionally minimal: only keys that genuinely differ
 from Doxygen's defaults are set. `WARN_AS_ERROR=NO` and
-`WARN_IF_UNDOCUMENTED=NO` because Geneva is not fully Doxygenised yet --
-focused doc-error warnings still fire and should be addressed.
+`WARN_IF_UNDOCUMENTED=NO`; doc-error warnings (`WARN_IF_DOC_ERROR=YES`)
+still fire, and the test `DoxygenWarningsOnlyAllowed` fails on any that is
+not on its allowed list.

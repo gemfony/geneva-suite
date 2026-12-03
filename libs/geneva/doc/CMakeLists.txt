@@ -27,8 +27,8 @@
 #
 ################################################################################
 #
-# Per-library Doxygen target for the Geneva library (the largest; includes
-# the dissolved geneva-individuals sources under individuals/).
+# Per-library Doxygen target for the Geneva library (the largest; its reusable problem definitions
+# are part of it, under individuals/).
 
 IF (NOT DOXYGEN_FOUND)
 	RETURN ()
