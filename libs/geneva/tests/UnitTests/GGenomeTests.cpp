@@ -80,7 +80,6 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
-#include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GFactoryStore.hpp" // oaFactoryStore / registerOptimizationAlgorithm -- the one OA seam
 #include "geneva/oa/GOAModule.hpp" // oaManifest -- the module half of that seam
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"

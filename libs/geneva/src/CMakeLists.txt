@@ -43,14 +43,12 @@ SET ( OPTIMIZATIONSOURCES
     oa/GLineSearch.cpp
     oa/GHesseError.cpp
     oa/GEvolutionaryAlgorithm.cpp
-    oa/GEvolutionaryAlgorithm_PersonalityTraits.cpp
     oa/GMetaEvolutionaryAlgorithm.cpp
     oa/GMetaOptimizationMonitor.cpp
     oa/GParChild.cpp
     oa/GBaseParChildPersonalityTraits.cpp
     oa/GPositionPersonalityTraits.cpp
     oa/GSepCmaEvolutionStrategy.cpp
-    oa/GSepCmaEvolutionStrategy_PersonalityTraits.cpp
     oa/GStandardPSO2011.cpp
     oa/GAntColonyOptimization.cpp
     oa/GGeneralizedSimulatedAnnealing.cpp
