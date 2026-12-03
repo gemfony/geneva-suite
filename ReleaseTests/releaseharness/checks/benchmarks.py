@@ -1,64 +1,88 @@
-"""Benchmark smoke checks.
+"""Benchmark start checks.
 
-The medium tier builds the benchmark programs and *starts each one once* with a
-per-program wall-clock limit. A benchmark that runs to completion OR is aborted
-by the limit counts as a healthy start (PASS); only a benchmark that fails to
-launch (binary missing / not executable) or dies within the first few seconds
-counts as FAIL. This honours "start every benchmark at least once; aborting is
-fine" without paying the full multi-hour benchmark runtime.
-
-CUDA benchmarks are excluded here (they need a GPU and are covered by the CUDA
-example/feature path).
+The benchmarks are the XL ctest entries labelled ``benchmark``: runs of many minutes that the
+ctest check leaves out. Each is started once as its ctest entry starts it -- command, working
+directory and environment read from the build's test list (``ctest --show-only=json-v1``), so
+that no benchmark's arguments are kept here a second time -- under a time limit. An entry that
+ends with success, or is stopped by the time limit, has started (PASS); any other end is a FAIL.
+As in ctest, an entry is not started when the entry that sets up its fixture did not end with
+success: a reference run stopped by the time limit has written no reference for its reader.
 """
 
 from __future__ import annotations
 
+import json
+import shlex
 import time
 
-from ..model import CheckResult, Tier
+from ..model import CheckResult, Status, Tier
 from ..runner import GUEST_BUILD, JobContext
 
-# Per-benchmark wall-clock limit (seconds): enough to prove a healthy start
-# before the program is aborted.
+# Per-entry wall-clock limit (seconds): enough to prove a healthy start.
 _LIMIT_S = 60
+# The exit code of timeout(1) when the limit stopped the command.
+_STOPPED_BY_LIMIT = 124
 
 
-def smoke_start(ctx: JobContext) -> CheckResult:
-    """Start every built benchmark once, aborting after _LIMIT_S; abort == PASS."""
+def benchmark_entries(test_list: str) -> list[tuple[str, dict, list[str]]]:
+    """(name, properties, command) of the XL entries labelled ``benchmark`` of a
+    ``ctest --show-only=json-v1`` listing, in ctest's order."""
+    entries = []
+    for test in json.loads(test_list)["tests"]:
+        props = {p["name"]: p["value"] for p in test.get("properties", [])}
+        if {"benchmark", "XL"} <= set(props.get("LABELS", [])) and test.get("command"):
+            entries.append((test["name"], props, test["command"]))
+    return entries
+
+
+def start_script(props: dict, command: list[str]) -> str:
+    """The shell command that starts an entry as ctest does, stopped after _LIMIT_S."""
+    env = ["env", *props["ENVIRONMENT"]] if props.get("ENVIRONMENT") else []
+    argv = ["timeout", "-k", "5", "-s", "INT", f"{_LIMIT_S}s", *env, *command]
+    return (f"cd {shlex.quote(props.get('WORKING_DIRECTORY', GUEST_BUILD))} && "
+            f"{shlex.join(argv)} </dev/null")
+
+
+def smoke_start(ctx: JobContext) -> list[CheckResult]:
+    """Starts every benchmark once as its ctest entry does (``benchmark/<entry>``); the listing
+    (``benchmark/list``) fails when the build registers none."""
     tier = Tier.SHORT
     if not ctx.job.spec.build_benchmarks:
-        return ctx.skipped("benchmark/smoke-start", tier, "benchmarks not built")
+        return [ctx.skipped("benchmark/smoke-start", tier, "benchmarks not built")]
     if not ctx.should_run(tier):
-        return ctx.skipped("benchmark/smoke-start", tier, "skipped")
+        return [ctx.skipped("benchmark/smoke-start", tier, "skipped")]
     started = time.monotonic()
-    script = (
-        # Post-Lager-A there is no top-level benchmarks/ dir; benchmark
-        # executables live under per-library trees (common/benchmarks/...,
-        # hap/benchmarks/..., courtier/..., geneva/...). Search the whole build
-        # tree restricted to */benchmarks/* paths.
-        f"cd {GUEST_BUILD}\n"
-        "mapfile -t exes < <(find . -type f -perm -u+x -path '*/benchmarks/*' "
-        "! -name '*.so*' ! -name '*.sh' ! -name '*.cmake' "
-        "! -path '*CMakeFiles*' | grep -vi cuda | sort)\n"
-        "if [ ${#exes[@]} -eq 0 ]; then "
-        "echo 'no benchmark executables found'; exit 1; fi\n"
-        "fail=0\n"
-        'for exe in "${exes[@]}"; do\n'
-        '  d=$(dirname "$exe"); b=$(basename "$exe")\n'
-        f'  echo "=== starting $exe (limit {_LIMIT_S}s) ==="\n'
-        "  t0=$SECONDS\n"
-        f'  ( cd "$d" && timeout -k 5 -s INT {_LIMIT_S}s "./$b" </dev/null )\n'
-        "  rc=$?; dt=$((SECONDS - t0))\n"
-        '  if [ "$rc" = 0 ] || [ "$rc" = 124 ]; then\n'
-        '    echo "OK    $exe rc=$rc ran=${dt}s"\n'
-        '  elif [ "$dt" -ge 5 ]; then\n'
-        '    echo "OK    $exe rc=$rc ran=${dt}s (nonzero exit after running -> started)"\n'
-        "  else\n"
-        '    echo "FAIL  $exe rc=$rc ran=${dt}s (failed to start)"; fail=1\n'
-        "  fi\n"
-        "done\n"
-        "exit $fail\n"
-    )
-    res = ctx.exec_in_guest(["bash", "-lc", script],
-                            workdir=GUEST_BUILD, timeout=_LIMIT_S * 8 + 120)
-    return ctx.record("benchmark/smoke-start", tier, res, started=started)
+    res = ctx.exec_in_guest(["bash", "-lc", "ctest -L benchmark --show-only=json-v1"],
+                            workdir=GUEST_BUILD, timeout=120)
+    listing = ctx.record("benchmark/list", tier, res, started=started)
+    if ctx.dry_run or listing.status is not Status.PASS:
+        return [listing]
+    entries = benchmark_entries(res.stdout)
+    if not entries:
+        listing.status, listing.message = Status.FAIL, "the build registers no XL benchmark entry"
+        return [listing]
+    listing.message = f"{len(entries)} entries: {', '.join(name for name, _, _ in entries)}"
+
+    results = [listing]
+    not_set_up: dict[str, str] = {}  # fixture -> the entry that did not set it up
+    for name, props, command in entries:
+        missing = [f for f in props.get("FIXTURES_REQUIRED", []) if f in not_set_up]
+        if missing:
+            results.append(ctx.skipped(f"benchmark/{name}", tier,
+                                       f"not started: {not_set_up[missing[0]]}, which sets up "
+                                       f"its fixture {missing[0]}, did not run to the end"))
+            not_set_up.update(dict.fromkeys(props.get("FIXTURES_SETUP", []), name))
+            continue
+        t0 = time.monotonic()
+        run = ctx.exec_in_guest(["bash", "-lc", start_script(props, command)],
+                                workdir=GUEST_BUILD, timeout=_LIMIT_S + 60)
+        result = ctx.record(f"benchmark/{name}", tier, run, started=t0)
+        if run.returncode == 0:
+            result.message = "ran to the end"
+        elif run.returncode == _STOPPED_BY_LIMIT:
+            result.status = Status.PASS
+            result.message = f"started, stopped by the time limit of {_LIMIT_S} s"
+        if run.returncode != 0:
+            not_set_up.update(dict.fromkeys(props.get("FIXTURES_SETUP", []), name))
+        results.append(result)
+    return results

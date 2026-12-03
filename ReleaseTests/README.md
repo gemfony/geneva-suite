@@ -173,7 +173,7 @@ built, MPI off, no GPU) is reported as `skip` with the reason.
 | `algorithm/checkpoint-identity` | SHORT | an EA run writes checkpoints, and a second run started from one accepts it |
 | `example/simple-optimizer` | SHORT | the simple optimizer runs with its defaults |
 | `example/cuda` | CUDA cells | the CUDA example evaluates on the GPU (`--consumer gpu`) for two EA iterations |
-| `benchmark/smoke-start` | SHORT, cells with benchmarks | every benchmark starts and runs for up to 60 s (a timeout counts as a start) |
+| `benchmark/list`, `benchmark/<entry>` | SHORT, cells with benchmarks | every XL ctest entry labelled `benchmark` starts as ctest starts it (command, directory, environment from `ctest --show-only=json-v1`) and ends with success or is stopped after 60 s; an entry whose fixture setup did not run to the end is not started, as in ctest |
 | `install/make-install` | SHORT | `make install` puts the headers, the libraries and `GenevaConfig.cmake` into the prefix |
 | `install/ldd` | SHORT | every installed library resolves all its dependencies without `LD_LIBRARY_PATH` |
 | `outoftree/quickstart` | SHORT | the quickstart, configured on its own with `find_package(Geneva)` against the installation, builds and runs |

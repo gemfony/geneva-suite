@@ -7,6 +7,7 @@ results, so a check's reading of the answers is tested without a container or a 
 
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -17,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from releaseharness.backends.base import CommandResult  # noqa: E402
 from releaseharness import config, matrix, orchestrator  # noqa: E402
-from releaseharness.checks import algorithms, consumers, ctest  # noqa: E402
+from releaseharness.checks import algorithms, benchmarks, consumers, ctest  # noqa: E402
 from releaseharness.model import BuildSpec, BuildType, Compiler, GuestOS, Job, Status  # noqa: E402
 from releaseharness.runner import JobContext, git_mounts  # noqa: E402
 
@@ -124,6 +125,67 @@ class ReleaseMatrix(unittest.TestCase):
         self.assertEqual(sanitize, [Compiler.CLANG])
         only = matrix.expand(cfg, full=True, only_build_types={BuildType.SANITIZE})
         self.assertEqual([j.spec.compiler for j in only], [Compiler.CLANG])
+
+
+def _entry(name: str, labels: list[str], **props) -> dict:
+    """A test of a ``ctest --show-only=json-v1`` listing."""
+    properties = [{"name": "LABELS", "value": labels},
+                  {"name": "WORKING_DIRECTORY", "value": f"/work/build/{name}"}]
+    properties += [{"name": key, "value": value} for key, value in props.items()]
+    return {"name": name, "command": [f"/work/build/{name}/{name}", "--flag"],
+            "properties": properties}
+
+
+class BenchmarksAsCtestStartsThem(unittest.TestCase):
+    """Every XL benchmark entry starts as its ctest entry does; the time limit counts as a start."""
+
+    def setUp(self) -> None:
+        self._dir = tempfile.TemporaryDirectory(prefix="geneva-harness-checks-")
+        self.logs = Path(self._dir.name)
+        self.spec = BuildSpec(build_type=BuildType.RELEASE, compiler=Compiler.GCC,
+                              build_benchmarks=True)
+
+    def tearDown(self) -> None:
+        self._dir.cleanup()
+
+    def run_check(self, tests: list[dict], answers: list[int]) -> tuple[list, FakeBackend]:
+        listing = json.dumps({"kind": "ctestInfo", "tests": tests})
+        backend = FakeBackend([(0, listing)] + [(code, "") for code in answers])
+        return benchmarks.smoke_start(context(backend, self.logs, self.spec)), backend
+
+    def test_only_xl_benchmark_entries_start_with_their_command_and_directory(self) -> None:
+        results, backend = self.run_check(
+            [_entry("Bench", ["XL", "benchmark"], ENVIRONMENT=["A=1"]),
+             _entry("Short", ["S", "benchmark"]), _entry("Slow", ["XL", "geneva"])], [124])
+        self.assertEqual([r.check for r in results], ["benchmark/list", "benchmark/Bench"])
+        script = backend.commands[1][-1]
+        self.assertIn("cd /work/build/Bench && timeout -k 5 -s INT 60s env A=1 "
+                      "/work/build/Bench/Bench --flag", script)
+
+    def test_an_end_by_the_time_limit_or_success_passes_and_any_other_fails(self) -> None:
+        results, _ = self.run_check([_entry(n, ["XL", "benchmark"]) for n in "ABC"], [124, 0, 1])
+        self.assertEqual([r.status for r in results[1:]], [Status.PASS, Status.PASS, Status.FAIL])
+
+    def test_an_entry_whose_fixture_setup_was_stopped_is_not_started(self) -> None:
+        results, backend = self.run_check(
+            [_entry("Reference", ["XL", "benchmark"], FIXTURES_SETUP=["Line"]),
+             _entry("Measure", ["XL", "benchmark"], FIXTURES_REQUIRED=["Line", "Elsewhere"])],
+            [124])
+        self.assertEqual(len(backend.commands), 2)
+        self.assertIs(results[2].status, Status.SKIP)
+        self.assertIn("Line", results[2].message)
+
+    def test_a_completed_fixture_setup_lets_its_user_start(self) -> None:
+        results, backend = self.run_check(
+            [_entry("Reference", ["XL", "benchmark"], FIXTURES_SETUP=["Line"]),
+             _entry("Measure", ["XL", "benchmark"], FIXTURES_REQUIRED=["Line"])], [0, 124])
+        self.assertEqual(len(backend.commands), 3)
+        self.assertIs(results[2].status, Status.PASS)
+
+    def test_a_build_without_benchmark_entries_fails(self) -> None:
+        results, _ = self.run_check([_entry("Short", ["S", "benchmark"])], [])
+        self.assertEqual(len(results), 1)
+        self.assertIs(results[0].status, Status.FAIL)
 
 
 class CudaCell(unittest.TestCase):
