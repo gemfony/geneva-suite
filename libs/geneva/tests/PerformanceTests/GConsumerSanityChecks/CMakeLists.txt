@@ -40,7 +40,7 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES}
-		# GDelayIndividual is not in the geneva library; this benchmark compiles it in via its object
+		# GDelayIndividual is not in the geneva library; this program compiles it in via its object
 		# library.
 		GDelayIndividual-obj)
 
@@ -51,12 +51,11 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/tests/geneva/PerformanceTests/${EXECUTABLENAME}/config )
 
 ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-# The TIMEOUT is sized to the test, not inherited from the convergence-scale programs next door: this
-# one runs in half a second, so 120 s is ample and a hang is caught in two minutes rather than in
-# forty-one.
+# The TIMEOUT is sized to the test: it runs in half a second, so 120 s is ample and a hang is caught in
+# two minutes.
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva"
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )
+INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/PerformanceTests/${EXECUTABLENAME} )

@@ -27,10 +27,10 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GSerializationOverhead )
+SET ( EXECUTABLENAME GConsumerOverhead )
 
 SET ( ${EXECUTABLENAME}_SRCS
-	GSerializationOverhead.cpp
+	GConsumerOverhead.cpp
 )
 
 ADD_EXECUTABLE(${EXECUTABLENAME}
@@ -38,9 +38,9 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 )
 
 SET(LIBRARIES_TO_LINK
-		# GTestIndividual2 is a test individual (libs/geneva/tests/individuals); compiled in via its object library (before the
+		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
 		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GTestIndividual2-obj
+		GFunctionIndividual-obj
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES})
 
@@ -48,9 +48,11 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
+GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/tests/geneva/PerformanceTests/${EXECUTABLENAME}/config )
 
 ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva")
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
+SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+GEM_TEST_SIZE(${EXECUTABLENAME} M)
 
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )
+INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/PerformanceTests/${EXECUTABLENAME} )

@@ -27,32 +27,11 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GConsumerOverhead )
+# Short programs that measure what the consumers and the serialization cost and check that they work.
+# Each runs in about a second as a test of its own; run by hand with other options, they measure (their
+# READMEs say how).
+ADD_SUBDIRECTORY ( GConsumerOverhead )
+ADD_SUBDIRECTORY ( GConsumerSanityChecks )
+ADD_SUBDIRECTORY ( GSerializationOverhead )
 
-SET ( ${EXECUTABLENAME}_SRCS
-	GConsumerOverhead.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/tests/geneva/PerformanceTests/${EXECUTABLENAME}/config )
-
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )
+GEM_AGGREGATE_TARGET( "tests-geneva-performance" )
