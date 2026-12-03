@@ -768,6 +768,68 @@ cpuScore(std::vector<T> const &g, Canvas<T> const &canvas, MonaLisa::FitnessMeas
     return MonaLisa::score(g.data(), dim, canvas.width, canvas.height, canvas.rgb.data(), scratch);
 }
 
+/**
+ * @brief The genome @p g with every triangle made transparent (alpha 0) whose circle test or edge
+ * test is close to undecided at a pixel centre of a @p width x @p height canvas.
+ *
+ * The CPU and the GPU differ in the rounding of single operations (a fused multiply-add, the last
+ * bit of a sine): enough to move a pixel centre that lies on an edge to the other side of it, but
+ * far less than the margin used here (1e-4 of the size of the terms of a test, in double). The
+ * triangles left therefore colour every pixel alike on both sides, and a transparent triangle
+ * changes no colour (it blends as (1 - 0) * colour + 0 * its colour, exactly), so the scores of the
+ * two sides differ only in the rounding of the sums.
+ */
+template <typename T>
+std::vector<T> unambiguous(std::vector<T> g, int width, int height) {
+    constexpr double MARGIN = 1e-4;
+    const int NT = static_cast<int>(g.size() - 3) / 10;
+    for(int t = 0; t < NT; ++t) {
+        std::array<double, 10> tri{};
+        std::copy_n(g.begin() + 10 * t, 10, tri.begin());
+        const auto circle = MonaLisa::circleOf(tri.data(), width, height);
+        const auto c = MonaLisa::cornersOf(tri.data(), width, height);
+        const double r = std::sqrt(circle.r2);
+        const auto close = [&](int x, int y) {
+            const double px = x + 0.5;
+            const double py = y + 0.5;
+            const double dx = px - circle.cx;
+            const double dy = py - circle.cy;
+            const double d2 = dx * dx + dy * dy;
+            if(std::abs(d2 - circle.r2) <= MARGIN * (d2 + circle.r2 + 1.)) {
+                return true;
+            }
+            if(d2 > circle.r2) {
+                return false; // the edge test is not reached
+            }
+            for(int k = 0; k < 3; ++k) {
+                const double xa = c[2 * k], ya = c[2 * k + 1];
+                const double xb = c[(2 * k + 2) % 6], yb = c[(2 * k + 3) % 6];
+                const double s =
+                    std::abs(px - xb) + std::abs(py - yb) + std::abs(xa - xb) + std::abs(ya - yb);
+                if(std::abs((px - xb) * (ya - yb) - (py - yb) * (xa - xb)) <=
+                   MARGIN * (s * s + s)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        bool ambiguous = false;
+        for(int y = std::max(0, static_cast<int>(circle.cy - r) - 1);
+            y < std::min(height, static_cast<int>(circle.cy + r) + 2) && not ambiguous;
+            ++y) {
+            for(int x = std::max(0, static_cast<int>(circle.cx - r) - 1);
+                x < std::min(width, static_cast<int>(circle.cx + r) + 2) && not ambiguous;
+                ++x) {
+                ambiguous = close(x, y);
+            }
+        }
+        if(ambiguous) {
+            g[10 * t + 9] = T(0);
+        }
+    }
+    return g;
+}
+
 /** @brief The fitness measures the kernels compute */
 const std::vector<MonaLisa::FitnessMeasure> BUILT_MEASURES{
     MonaLisa::FitnessMeasure::pixel,
@@ -792,25 +854,20 @@ void checkRepeatable(MonaLisa::FitnessMeasure measure) {
 
 /**
  * The parity of the kernel of T with the CPU, on random genomes of 1, 300 and 1000 triangles and
- * on triangles across the borders of the tiles and the image.
+ * on triangles across the borders of the tiles and the image, with every fitness measure.
  *
  * The two sides take the same steps; what remains is the rounding of single operations: nvcc
  * contracts a multiply and an add into one fused operation, and the device sine and cosine may
- * differ from the host's in the last bit. Measured on an RTX 4090: on the random genomes the
- * scores are equal or differ in the last bit of the float result (1.1e-7 relative; double 2e-16);
- * on the border genome the double kernel's fused edge test puts one pixel centre that lies on an
- * edge on the other side of it (0.51 of 19064; float 0.057). Allowed is therefore the rounding of
- * the result (@p relative) plus one pixel coloured differently, which changes the score by at
- * most 3 (three channels, each deviation in [0,1]). That the tiles lose no triangle is checked
- * bit for bit on the CPU (the tiled renderer against the loop over all triangles); a triangle the
- * kernel's tiles lost would change many pixels, not one. With multi_resolution, one pixel also
- * changes the deviation of its 2x2 and its 4x4 block, each by at most 3 times the level's weight.
- * With ssim, one pixel lies in at most 121 windows, whose 1 - SSIM lies in [0, 2] per channel, so
- * the one pixel is allowed 726 (measured: 0.12 to 0.74, on the border genome and, rarely, on a
- * random one). This bound is loose; the GPU's window statistics are checked exactly by "The GPU
- * scores ssim by its definition". The double kernel with ssim takes at most 682 triangles in its
- * shared memory, so 600 stand in for 1000.
- * @param relative The relative deviation from the CPU allowed besides the one pixel
+ * differ from the host's in the last bit. That can put a pixel centre that lies on an edge on the
+ * other side of it, and one pixel coloured differently can change the score by more than a whole
+ * lost tile of windows or block (ssim: one pixel lies in 121 windows; multi_resolution: in a 4x4
+ * block of weight 16 or more). The genomes are therefore made unambiguous() first: every pixel is
+ * coloured alike on both sides, and the scores may differ only by the rounding of the sums
+ * (@p relative; measured on an RTX 4090: equal, or apart by 1.2e-7 of the score in float and
+ * 2e-16 in double), so a tile, window or block the kernel loses or misplaces fails the test. The
+ * double kernel with ssim takes at most 682 triangles in its shared memory, so 600 stand in for
+ * 1000.
+ * @param relative The relative deviation from the CPU allowed
  * @param measure The fitness measure
  */
 template <typename T>
@@ -818,17 +875,16 @@ void checkParity(double relative, MonaLisa::FitnessMeasure measure) {
     Kernel<T> kernel(measure);
     for(auto const &[width, height] : std::vector<std::pair<int, int>>{{120, 90}, {37, 23}}) {
         auto const canvas = canvasOf<T>(width, height);
-        auto const pyramid = MonaLisa::pyramidOf(width, height, canvas.rgb.data());
-        const double ONE_PIXEL = measure == MonaLisa::FitnessMeasure::multi_resolution
-                                   ? 3. * (1. + pyramid.weight1 + pyramid.weight2)
-                               : measure == MonaLisa::FitnessMeasure::ssim
-                                   ? 3. * 2. * MonaLisa::SSIM_WEIGHTS
-                                   : 3.;
         const bool doubleSsim =
             std::is_same_v<T, double> && measure == MonaLisa::FitnessMeasure::ssim;
-        std::vector<std::vector<std::vector<T>>> batches{{borderGenome<T>(width, height)}};
+        std::vector<std::vector<std::vector<T>>> batches{
+            {unambiguous(borderGenome<T>(width, height), width, height)}
+        };
         for(std::size_t const n_triangles : {1UL, 300UL, doubleSsim ? 600UL : 1000UL}) {
-            batches.push_back(randomGenomes<T>(n_triangles, 4));
+            auto &batch = batches.emplace_back();
+            for(auto const &g : randomGenomes<T>(n_triangles, 4)) {
+                batch.push_back(unambiguous(g, width, height));
+            }
         }
         for(auto const &genomes : batches) {
             const std::size_t dim = genomes.front().size();
@@ -840,11 +896,10 @@ void checkParity(double relative, MonaLisa::FitnessMeasure measure) {
             for(std::size_t i = 0; i < genomes.size(); ++i) {
                 INFO(
                     width << " x " << height << ", " << (dim - 3) / 10 << " triangles, item " << i
-                          << ": gpu " << main[i] << ", cpu " << cpu[i]
+                          << ": gpu " << main[i] << ", cpu " << cpu[i] << ", relative "
+                          << std::abs(static_cast<double>(main[i]) - cpu[i]) / cpu[i]
                 );
-                CHECK(
-                    std::abs(static_cast<double>(main[i]) - cpu[i]) <= relative * cpu[i] + ONE_PIXEL
-                );
+                CHECK(std::abs(static_cast<double>(main[i]) - cpu[i]) <= relative * cpu[i]);
             }
         }
     }
@@ -1222,6 +1277,190 @@ TEST_CASE("The GPU scores ssim by its definition", "[examples][monalisa][gpu]") 
                 .evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor<float>(3, SSIM))
                 .front() == 0.f
         );
+    }
+}
+
+/******************************************************************************/
+// The measures against their definitions on images of several tiles
+
+namespace {
+
+/**
+ * @brief multi_resolution by its definition, in double, for the image @p x against the target
+ * @p y (both @p width x @p height, three channels): the deviations of the pixels, plus for the 2x2
+ * and the 4x4 blocks wholly inside the image the deviations of their means, each level weighted by
+ * the pixel count over its block count. A plain loop over the blocks, without tiles.
+ */
+double multiResolutionByDefinition(
+    int width,
+    int height,
+    std::vector<double> const &x,
+    std::vector<double> const &y
+) {
+    double total = 0.;
+    for(std::size_t i = 0; i < x.size(); ++i) {
+        total += deviationOf(y[i] - x[i]);
+    }
+    for(int const edge : {2, 4}) {
+        const int bw = width / edge, bh = height / edge;
+        if(bw * bh == 0) {
+            continue;
+        }
+        const double weight = double(width) * height / (double(bw) * bh);
+        for(int by = 0; by < bh; ++by) {
+            for(int bx = 0; bx < bw; ++bx) {
+                for(int c = 0; c < 3; ++c) {
+                    double mx = 0., my = 0.;
+                    for(int j = 0; j < edge; ++j) {
+                        for(int i = 0; i < edge; ++i) {
+                            const std::size_t at =
+                                (std::size_t(by * edge + j) * std::size_t(width) +
+                                 std::size_t(bx * edge + i)) *
+                                    3 +
+                                std::size_t(c);
+                            mx += x[at];
+                            my += y[at];
+                        }
+                    }
+                    total += weight * deviationOf((my - mx) / (edge * edge));
+                }
+            }
+        }
+    }
+    return total;
+}
+
+/**
+ * @brief ssim by its definition (Wang et al. 2004, eq. (13)-(16)), in double, for the image @p x
+ * against the target @p y (both @p width x @p height, three channels): the sum of 1 - SSIM over
+ * the 11 x 11 windows wholly inside the image and the three channels, with the Gaussian window of
+ * standard deviation 1.5 normalized to unit sum, C1 = 0.01^2 and C2 = 0.03^2. A plain loop over
+ * the window centres, without tiles.
+ */
+double ssimByDefinition(
+    int width,
+    int height,
+    std::vector<double> const &x,
+    std::vector<double> const &y
+) {
+    std::array<double, 11> g{};
+    double sum = 0.;
+    for(int k = 0; k < 11; ++k) {
+        g[std::size_t(k)] = std::exp(-(k - 5) * (k - 5) / 4.5);
+        sum += g[std::size_t(k)];
+    }
+    const double C1 = 1e-4, C2 = 9e-4;
+    double total = 0.;
+    for(int cy = 5; cy < height - 5; ++cy) {
+        for(int cx = 5; cx < width - 5; ++cx) {
+            for(int c = 0; c < 3; ++c) {
+                const auto at = [&](std::vector<double> const &img, int i, int j) {
+                    return img
+                        [(std::size_t(cy + j) * std::size_t(width) + std::size_t(cx + i)) * 3 +
+                         std::size_t(c)];
+                };
+                const auto weight = [&](int i, int j) {
+                    return g[std::size_t(i + 5)] * g[std::size_t(j + 5)] / (sum * sum);
+                };
+                double mx = 0., my = 0.;
+                for(int j = -5; j <= 5; ++j) {
+                    for(int i = -5; i <= 5; ++i) {
+                        mx += weight(i, j) * at(x, i, j);
+                        my += weight(i, j) * at(y, i, j);
+                    }
+                }
+                double vx = 0., vy = 0., sxy = 0.;
+                for(int j = -5; j <= 5; ++j) {
+                    for(int i = -5; i <= 5; ++i) {
+                        const double dx = at(x, i, j) - mx, dy = at(y, i, j) - my;
+                        vx += weight(i, j) * dx * dx;
+                        vy += weight(i, j) * dy * dy;
+                        sxy += weight(i, j) * dx * dy;
+                    }
+                }
+                total += 1. - (2. * mx * my + C1) * (2. * sxy + C2) /
+                                  ((mx * mx + my * my + C1) * (vx + vy + C2));
+            }
+        }
+    }
+    return total;
+}
+
+/**
+ * @brief The CPU score and, with @p kernel, the GPU score of @p measure against its definition on
+ * non-uniform canvases of several tiles: unambiguous() random genomes rendered over the canvas
+ * pattern (referenceColours(), no tiles). Every window and block of the image counts and differs
+ * from its neighbours, so a tile, window or block that is lost, counted twice or read at the wrong
+ * index changes the score by far more than @p relative.
+ */
+template <typename T>
+void checkAgainstDefinition(MonaLisa::FitnessMeasure measure, double relative, Kernel<T> *kernel) {
+    for(auto const &[width, height] : std::vector<std::pair<int, int>>{{37, 23}, {120, 90}}) {
+        auto const canvas = canvasOf<T>(width, height);
+        std::vector<double> const target(canvas.rgb.begin(), canvas.rgb.end());
+        for(auto const &random : randomGenomes<T>(300, 2)) {
+            auto const g = unambiguous(random, width, height);
+            std::size_t transparent = 0; // about half of them on 120 x 90, fewer on 37 x 23
+            for(std::size_t t = 9; t + 3 < g.size(); t += 10) {
+                transparent += g[t] == T(0) && random[t] != T(0) ? 1 : 0;
+            }
+            INFO(transparent << " triangles made transparent");
+            CHECK(transparent < 300 * 2 / 3);
+            auto const colours = referenceColours(g, width, height);
+            std::vector<double> const rendered(colours.begin(), colours.end());
+            const double expected =
+                measure == MonaLisa::FitnessMeasure::ssim
+                    ? ssimByDefinition(width, height, rendered, target)
+                    : multiResolutionByDefinition(width, height, rendered, target);
+            const double cpu = cpuScore(g, canvas, measure);
+            INFO(
+                width << " x " << height << ": definition " << expected << ", cpu relative "
+                      << (cpu - expected) / expected
+            );
+            CHECK(std::abs(cpu - expected) <= relative * expected);
+            if(kernel != nullptr) {
+                const double gpu =
+                    kernel->evaluate({g}, canvas, sharedFor<T>(g.size(), measure)).front();
+                INFO("gpu relative " << (gpu - expected) / expected);
+                CHECK(std::abs(gpu - expected) <= relative * expected);
+            }
+        }
+    }
+}
+
+} // namespace
+
+/**
+ * The relative deviation from the definition (summed in double) allowed for the sums in float and
+ * double: measured on an RTX 4090 and the host up to 1.1e-7 and 1.3e-14. One lost 4x4 block of
+ * 120 x 90 changes the score by about 1e-3 of it, one lost tile of windows by about 3e-2.
+ */
+constexpr double DEFINITION_FLOAT = 1e-6;
+constexpr double DEFINITION_DOUBLE = 1e-12;
+
+TEST_CASE(
+    "multi_resolution and ssim score images of several tiles by their definitions",
+    "[examples][monalisa]"
+) {
+    for(auto const measure :
+        {MonaLisa::FitnessMeasure::multi_resolution, MonaLisa::FitnessMeasure::ssim}) {
+        INFO(Gem::Common::enumName(measure));
+        checkAgainstDefinition<float>(measure, DEFINITION_FLOAT, nullptr);
+        checkAgainstDefinition<double>(measure, DEFINITION_DOUBLE, nullptr);
+    }
+}
+
+TEST_CASE(
+    "The GPU scores multi_resolution and ssim on images of several tiles by their definitions",
+    "[examples][monalisa][gpu]"
+) {
+    for(auto const measure :
+        {MonaLisa::FitnessMeasure::multi_resolution, MonaLisa::FitnessMeasure::ssim}) {
+        INFO(Gem::Common::enumName(measure));
+        Kernel<float> float_kernel(measure);
+        checkAgainstDefinition<float>(measure, DEFINITION_FLOAT, &float_kernel);
+        Kernel<double> double_kernel(measure);
+        checkAgainstDefinition<double>(measure, DEFINITION_DOUBLE, &double_kernel);
     }
 }
 
