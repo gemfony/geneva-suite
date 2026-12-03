@@ -1075,6 +1075,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Pareto dominance counts a tie on a criterion as neutral** (behaviour change, a defect):
   `paretoDominates()` took equal values for "worse", so (1, 2) did not dominate (1, 3). The current
   front, the NSGA-II ranking of the EA and sep-CMA-ES and the EA's archive kept such individuals.
+- **Ties count for the newer candidate and for reaching a limit** (behaviour change): the quality
+  threshold ends a run when the best fitness equals it (it had to be better, so a threshold set to a
+  known optimum was never reached); the one-fifth rule counts a child as good as its parent as a
+  success (the (1+1)-ES rule f(child) <= f(parent); sigma no longer shrinks on a plateau); in
+  `MUNU1PRETAIN_SINGLEEVAL` a child as good as the best parent replaces it, as in `MUPLUSNU_SINGLEEVAL`;
+  the stall action (`stall_counter_threshold`) fires when the counter reaches the setting, as
+  `max_stall_iterations` does (it fired one iteration later).
 - **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and
   geneva's `isBetter()` / `isWorse()` (all overloads) are removed. Use `isStrictlyBetter()`,
   `isStrictlyWorse()`, `isBetterOrEqual()` or `isWorseOrEqual()`, each for two values under a

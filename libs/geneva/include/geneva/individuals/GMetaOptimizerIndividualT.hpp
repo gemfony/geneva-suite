@@ -149,7 +149,7 @@ struct GMetaOptimizerSettings {
             setting(
                 "fitness_target",
                 &S::fitness_target,
-                "The fitness below which optimization should stop"
+                "The fitness at or below which optimization should stop"
             ),
             setting(
                 "meta_optimization_target",

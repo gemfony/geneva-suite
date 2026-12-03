@@ -60,6 +60,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp" // stepControl
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
@@ -185,6 +186,33 @@ struct GEvolutionaryAlgorithmTestAccess {
     }
     static void sortMuNu1Retain(GEvolutionaryAlgorithm &ea) {
         ea.sortMunu1pretainMode();
+    }
+    /** Measures the success rate of the children against their own parents and returns it */
+    static double offspringSuccess(GEvolutionaryAlgorithm &ea) {
+        ea.measureOffspringSuccess_();
+        return ea.last_p_success_;
+    }
+};
+
+/** Sets the run state that the halt criteria and the stall action read, and asks them */
+struct GOptimizationAlgorithmBaseTestAccess {
+    static void setIteration(GOptimizationAlgorithmBase &alg, std::uint32_t iteration) {
+        alg.iteration_ = iteration;
+    }
+    static void setStallCounter(GOptimizationAlgorithmBase &alg, std::uint32_t stalls) {
+        alg.stall_counter_ = stalls;
+    }
+    static void setBestKnown(GOptimizationAlgorithmBase &alg, double fitness) {
+        alg.best_known_primary_fitness_ = {fitness, fitness};
+    }
+    static bool qualityHalt(GOptimizationAlgorithmBase const &alg) {
+        return alg.qualityHalt();
+    }
+    static bool stallHalt(GOptimizationAlgorithmBase const &alg) {
+        return alg.stallHalt();
+    }
+    static bool stallActionDue(GOptimizationAlgorithmBase const &alg) {
+        return alg.stallCounterThresholdReached();
     }
 };
 
@@ -396,12 +424,12 @@ TEST_CASE("the comma selection keeps tied children in their order", "[oa][popula
 }
 
 TEST_CASE(
-    "the comma selection that retains the best parent keeps tied children in their order and a "
-    "tied best parent",
+    "the comma selection that retains the best parent keeps tied children in their order and "
+    "lets a tied child replace the best parent",
     "[oa][population]"
 ) {
-    // Guards against tied children exchanging places, and against the best parent giving way to a
-    // child that is only as good
+    // Guards against tied children exchanging places, and against the best parent surviving in place
+    // of a child that is as good
     OA::GEvolutionaryAlgorithm ea;
     auto const children = manyTies(64);
     fill(ea, {0., 9., 9.}, children);
@@ -411,8 +439,72 @@ TEST_CASE(
     for(auto &tag : expected) {
         tag += 3.;
     }
-    CHECK(tagsOf(ea, 0, 1) == std::vector<double>{0.});
-    CHECK(tagsOf(ea, 1, 3) == std::vector<double>(expected.begin(), expected.begin() + 2));
+    CHECK(tagsOf(ea, 0, 3) == std::vector<double>(expected.begin(), expected.begin() + 3));
+
+    // A strictly better best parent is retained
+    OA::GEvolutionaryAlgorithm retaining;
+    fill(retaining, {-1., 9., 9.}, children);
+    OA::GEvolutionaryAlgorithmTestAccess::sortMuNu1Retain(retaining);
+    CHECK(tagsOf(retaining, 0, 1) == std::vector<double>{0.});
+    CHECK(tagsOf(retaining, 1, 3) == std::vector<double>(expected.begin(), expected.begin() + 2));
+}
+
+TEST_CASE(
+    "the one-fifth rule counts a child as good as its parent as a success",
+    "[oa][population]"
+) {
+    // Guards against a plateau counting as failure, which shrinks the step width to its lower clamp
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().step_control = OA::stepControl::ONE_FIFTH;
+    // Parents of fitness 1 and 2; children (fitness, parent): (1, 0) equal, (3, 1) worse, (2, 1) equal,
+    // (0, 0) better
+    fill(ea, {1., 2.}, {1., 3., 2., 0.});
+    std::vector<std::size_t> const parent_of{0, 1, 1, 0};
+    for(std::size_t c = 0; c < parent_of.size(); ++c) {
+        auto traits = std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>();
+        traits->setParentId(parent_of[c]);
+        ea.at(2 + c)->setPersonality(traits);
+    }
+    OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
+    CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.75);
+}
+
+TEST_CASE("the quality threshold ends a run when the best fitness reaches it", "[oa][population]") {
+    // Guards against a threshold set to a known optimum that a run finds exactly but never ends on
+    for(auto const mode : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        OA::GEvolutionaryAlgorithm ea;
+        ea.push_back(std::make_unique<FitnessPoint>(std::vector<double>{0.}, 0., mode));
+        ea.settings().emit_termination_reason = false;
+        ea.settings().quality_threshold = 2.;
+        double const worse = mode == maxMode::MINIMIZE ? 3. : 1.;
+        double const better = mode == maxMode::MINIMIZE ? 1. : 3.;
+
+        OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, worse);
+        CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
+        OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, 2.);
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
+        OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, better);
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
+    }
+}
+
+TEST_CASE(
+    "the stall halt and the stall action both fire when the stall counter reaches their setting",
+    "[oa][population]"
+) {
+    // Guards against the two stall settings meaning different counts: the action came one iteration
+    // after the halt would have come for the same number
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().emit_termination_reason = false;
+    ea.settings().max_stall_iterations = 3;
+    ea.settings().stall_counter_threshold = 3;
+
+    OA::GOptimizationAlgorithmBaseTestAccess::setStallCounter(ea, 2);
+    CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::stallHalt(ea));
+    CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::stallActionDue(ea));
+    OA::GOptimizationAlgorithmBaseTestAccess::setStallCounter(ea, 3);
+    CHECK(OA::GOptimizationAlgorithmBaseTestAccess::stallHalt(ea));
+    CHECK(OA::GOptimizationAlgorithmBaseTestAccess::stallActionDue(ea));
 }
 
 TEST_CASE(

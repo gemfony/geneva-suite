@@ -714,7 +714,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
         // Give derived classes an opportunity to act on stalls. NOTE that no action
         // may be taken that affects the "dirty" state of individuals
-        if(this->settings().stall_counter_threshold && stallCounterThresholdExceeded()) {
+        if(this->settings().stall_counter_threshold && stallCounterThresholdReached()) {
             actOnStalls_();
         }
 
@@ -1635,17 +1635,17 @@ bool GOptimizationAlgorithmBase::minTimePassed() const {
 
 /******************************************************************************/
 /**
- * This function returns true once the quality is below or above a given threshold
- * (depending on whether we maximize or minimize). This function uses user-visible
- * (i.e. untransformed) fitness values, as a quality threshold will usually be
- * set using a true "physical" value.
+ * This function returns true once the best quality found reaches a given threshold: it is equal to
+ * the threshold or better (below it when minimizing, above it when maximizing), so a threshold set to
+ * a known optimum can be reached. This function uses user-visible (i.e. untransformed) fitness
+ * values, as a quality threshold will usually be set using a true "physical" value.
  *
- * @return A boolean indicating whether the quality is above or below a given threshold
+ * @return A boolean indicating whether the best quality found has reached the threshold
  */
 bool GOptimizationAlgorithmBase::qualityHalt() const {
     // We assume the same maxMode for all individuals
     const auto m = this->at(0)->settings().max_mode;
-    if(isStrictlyBetter(
+    if(isBetterOrEqual(
            std::get<G_RAW_FITNESS>(
                best_known_primary_fitness_
            ) // note: we use the raw fitness so users do not have to specify "transformed" thresholds
@@ -1656,7 +1656,7 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
                        << "quality threshold " << this->settings().quality_threshold
-                       << " has been exceeded." << '\n'
+                       << " has been reached." << '\n'
                        << "Best untransformed quality found was "
                        << std::get<G_RAW_FITNESS>(best_known_primary_fitness_) << '\n'
                        << "with termination in iteration " << iteration_ << '\n'
@@ -1997,12 +1997,13 @@ bool GOptimizationAlgorithmBase::qualityThresholdHaltSet() const {
 
 /******************************************************************************/
 /**
- * @brief Indicates whether the setting stall_counter_threshold has been exceeded
+ * @brief Indicates whether the stall counter has reached the setting stall_counter_threshold, the
+ * same boundary at which max_stall_iterations ends a run (stallHalt())
  *
- * @return A boolean indicating whether the current stall counter exceeds the configured threshold
+ * @return A boolean indicating whether the current stall counter is at least the configured threshold
  */
-bool GOptimizationAlgorithmBase::stallCounterThresholdExceeded() const {
-    return (stall_counter_ > this->settings().stall_counter_threshold);
+bool GOptimizationAlgorithmBase::stallCounterThresholdReached() const {
+    return stall_counter_ >= this->settings().stall_counter_threshold;
 }
 
 /******************************************************************************/

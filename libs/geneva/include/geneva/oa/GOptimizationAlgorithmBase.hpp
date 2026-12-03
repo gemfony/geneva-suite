@@ -142,7 +142,7 @@ struct GOptimizationAlgorithmSettings {
     bool cp_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
     Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE;
-    /// A quality beyond which the run stops (has_quality_threshold)
+    /// A quality at or beyond which the run stops (has_quality_threshold)
     double quality_threshold = DEFAULTQUALITYTHRESHOLD;
     bool has_quality_threshold = false;       ///< Whether quality_threshold ends the run
     Gem::Common::GHmsDuration max_duration{}; ///< The maximum duration of the run (0: none)
@@ -271,7 +271,7 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "quality_threshold",
                     &S::quality_threshold,
-                    "A threshold beyond which optimization is expected to stop;\n"
+                    "A threshold; the run stops once the best fitness equals it or is better;\n"
                     "it is used only when has_quality_threshold is true"
                 ),
                 setting(
@@ -358,6 +358,9 @@ private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
+    // The test-access point: the unit tests pin the boundaries of the halt criteria and of the stall
+    // action on a hand-set run state; no public function sets that state.
+    friend struct GOptimizationAlgorithmBaseTestAccess;
 
     /***************************************************************************/
     /**
@@ -1175,9 +1178,9 @@ private:
     bool qualityThresholdHaltSet() const;
 
     /**
-     * @brief Indicates whether the stall_counter_threshold_ has been exceeded.
+     * @brief Indicates whether the stall counter has reached stall_counter_threshold.
      */
-    bool stallCounterThresholdExceeded() const;
+    bool stallCounterThresholdReached() const;
 
     /***************************************************************************/
     // Data
