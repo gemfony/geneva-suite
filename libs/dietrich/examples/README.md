@@ -6,7 +6,10 @@ data files to the current working directory. They use only the C++ standard libr
 for any sample data, so they depend on nothing but `dietrich` + `common`.
 
 Build with `-DGEM_BUILD_EXAMPLES=TRUE` (the executables are named
-`dietrich_<name>`); run each from a scratch directory.
+`dietrich_<name>`); run each from a scratch directory. They are also registered
+as tests (labels `dietrich` and `example`): each test runs one demo in an empty
+directory and checks that it ends with status 0 and writes the files listed
+below, each holding the name of one of its plots.
 
 | Demo | Shows | Writes |
 |---|---|---|

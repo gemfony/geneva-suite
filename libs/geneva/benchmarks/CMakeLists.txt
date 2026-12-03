@@ -27,12 +27,9 @@
 #
 ################################################################################
 
-ADD_SUBDIRECTORY ( GConsumerOverhead )
-ADD_SUBDIRECTORY ( GConsumerSanityChecks )
 ADD_SUBDIRECTORY ( GOptimizationBenchmark )
 ADD_SUBDIRECTORY ( GParallelisationOverhead )
 ADD_SUBDIRECTORY ( GParetoArchiveTrim )
-ADD_SUBDIRECTORY ( GSerializationOverhead )
 
 # Clients with MPI sub-clients need MPI, so this benchmark is built only with the MPI consumer.
 IF ( GEM_MPI_CONSUMER_ENABLED )

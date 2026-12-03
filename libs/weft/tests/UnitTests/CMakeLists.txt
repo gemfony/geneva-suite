@@ -74,6 +74,10 @@ gem_weft_test(GArchiveCoverageTests        S  GArchiveCoverageTests.cpp)
 gem_weft_test(GJsonArchiveTests            S  GJsonArchiveTests.cpp)
 gem_weft_test(GPolymorphicRegistryTests    S  GPolymorphicRegistryTests.cpp)
 
+# One case of the registry tests registers and reads types on several threads
+FIND_PACKAGE ( Threads REQUIRED )
+TARGET_LINK_LIBRARIES ( GPolymorphicRegistryTests Threads::Threads )
+
 ################################################################################
 # Aggregate `tests-weft-unit` target builds every Weft test exe at once.
 

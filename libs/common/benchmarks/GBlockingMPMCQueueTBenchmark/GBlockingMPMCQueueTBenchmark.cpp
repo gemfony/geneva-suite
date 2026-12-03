@@ -31,8 +31,8 @@
  * @file
  * Load / throughput benchmark for Gem::Common::Concurrency::GBlockingMPMCQueueT.
  *
- * This is deliberately NOT a unit test and is NOT registered with CTest: it runs
- * for a while and is meant to be invoked by hand, e.g.
+ * It is a benchmark, not a unit test: its full sweep is registered with CTest as a
+ * benchmark of size XL, and other runs are made by hand, e.g.
  *
  *   ./GBlockingMPMCQueueTBenchmark            # full sweep
  *   ./GBlockingMPMCQueueTBenchmark --quick    # short sweep

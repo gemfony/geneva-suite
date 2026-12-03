@@ -170,8 +170,10 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * jumps remain possible for many more steps. The acceptance temperature is
  * coupled to it by
  * \f[
- *   T_{q_a}(t) \;=\; \frac{T_{q_v}(t)}{t}.
+ *   T_{q_a}(t) \;=\; \frac{T_{q_v}(t)}{t}
  * \f]
+ * With a cooling timescale (below) both use the stretched clock:
+ * \f$T_{q_a}=T_{q_v}(t_{\mathrm{eff}})/t_{\mathrm{eff}}\f$.
  *
  * \par Cooling timescale (long, high-dimensional runs)
  * The strict schedule above advances its clock by one per step, so the visiting

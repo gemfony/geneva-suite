@@ -458,9 +458,9 @@ public:
      * @brief Says whether a consumer may replace this item by a substitute when its evaluation fails or
      * goes missing. An item that may not be replaced follows the strict rule whatever the policy: it is
      * evaluated again within the policy's budgets (max_failed_retries, max_resubmissions), and the
-     * program ends if it still has no result. Set by the submitter before the submission (an
-     * evolutionary algorithm forbids it for its parents); kept until it is set again. A copy of the
-     * item does not carry it, and it is not serialized.
+     * program ends if it still has no result. Set by the submitter before the submission (a user
+     * such as Geneva's evolutionary algorithm forbids it for its parents); kept until it is set
+     * again. A copy of the item does not carry it, and it is not serialized.
      * @param substitutable false if a failed evaluation of this item may not be replaced by a substitute
      */
     void setSubstitutable(bool substitutable) noexcept {
@@ -616,7 +616,7 @@ protected:
      * (beginProcessing() on this class needs it); the other two class-specific steps arrive as
      * callables: @p core the actual evaluation/processing, @p post the post-processing step. The
      * item is marked PROCESSED BEFORE post-processing runs -- a post-processor refines an
-     * ALREADY-EVALUATED item (e.g. by a short sub-optimization) and rejects a dirty one -- and an
+     * ALREADY-EVALUATED item (e.g. by a short refinement) and rejects a dirty one -- and an
      * item that flagged an error (ERROR_FLAGGED) keeps its error status: PROCESSED is never
      * assigned and post-processing is skipped.
      *

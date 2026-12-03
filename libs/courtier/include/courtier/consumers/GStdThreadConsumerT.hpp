@@ -86,9 +86,10 @@ public:
     /**
      * @brief Process-wide count of how many thread-pool consumers (of this work-item type) have ever
      * been constructed. Each instance owns its own GThreadPool, so this also counts the worker pools
-     * built. The single-shared-consumer goal is that every un-injected algorithm needing this KIND
-     * converges on ONE shared instance, so a whole process (even a nested EA-in-EA) builds exactly one;
-     * the count is the observable for that invariant. Lightweight (one relaxed atomic add per ctor).
+     * built. The single-shared-consumer goal is that every submitter needing this KIND and given no
+     * consumer converges on ONE shared instance, so a whole process (even with nested submitters,
+     * as in a user such as Geneva's EA-in-EA) builds exactly one; the count is the observable for
+     * that invariant. Lightweight (one relaxed atomic add per ctor).
      * @return A reference to the process-wide construction counter.
      */
     static std::atomic<std::size_t> &instances_constructed() {

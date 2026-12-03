@@ -1240,7 +1240,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   submission entry point `workOn` and was named for the removed `GExecutorT` wrapper.
 - **Two benchmark directories were renamed** for the same reason: `GBrokerOverhead` →
   `GConsumerOverhead` and `GBrokerSanityChecks` → `GConsumerSanityChecks` (the
-  executable names change accordingly).
+  executable names change accordingly). Both, and `GSerializationOverhead`, are short tests
+  that run in about a second, and moved from `libs/geneva/benchmarks` to
+  `libs/geneva/tests/PerformanceTests`; they are installed below `tests/geneva/PerformanceTests`.
 - **common: `GLogger` is no longer a class template.** The single streamer type it ever
   produced (`GLogStreamer`) is now fixed; code naming `GLogger<GLogStreamer>` drops the
   template arguments. The logger singleton (`GEM_LOGGER`) and all streaming behavior are unchanged.

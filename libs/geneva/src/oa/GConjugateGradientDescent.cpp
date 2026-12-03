@@ -228,10 +228,11 @@ void GConjugateGradientDescent::updateChildParameters() {
  *   beta = max(0, g . (g - g_prev) / (g_prev . g_prev))
  *   d    = -g + beta * d_prev          (with d = -g on the first step or on a restart)
  *
- * and the parameter vector is moved by step_ratio * d, with
- * step_ratio = settings_.step_size / settings_.finite_step. A
- * non-positive / numerically unstable denominator triggers an automatic
- * restart (beta = 0), which keeps the method globally convergent.
+ * and the parameter vector is moved along d by the step length an Armijo backtracking line search
+ * accepts (GLineSearch), starting from step_ratio * h with
+ * step_ratio = settings_.step_size / settings_.finite_step; a starting point for which no trial step
+ * is accepted stays in place. A non-positive / numerically unstable denominator triggers an
+ * automatic restart (beta = 0), which keeps the method globally convergent.
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel implementing the documented 6-step nonlinear-CG/line-search algorithm per starting point; the steps share loop-carried gradient/direction/scratch state and splitting them would scatter one tightly coupled numeric procedure
 void GConjugateGradientDescent::updateParentIndividuals() {

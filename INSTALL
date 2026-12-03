@@ -43,13 +43,16 @@ Both are first-class, regularly tested targets. Two hardware features are used
 when present but are never required:
 
  - SIMD: the random-number engine has a vectorised bulk-refill path (AVX2 on
-   x86-64, NEON on AArch64), detected automatically at compile time, with a
-   scalar fallback otherwise.
+   x86-64, NEON on AArch64), switched on at configure time when the compiler
+   can generate it, with a scalar fallback otherwise. The CPU is not checked at
+   run time: a hap built with AVX2 needs a CPU with AVX2 (Intel and AMD since
+   2013 and 2015).
  - A CUDA-capable NVIDIA GPU: enables the optional GPU consumer and an optional
    CUDA random-number backend. Without a usable CUDA toolkit the random numbers
    come from the CPU (SIMD where available) and the GPU consumer is not built, so
    evaluations run on the CPU consumers. Even with the backend, random numbers
-   come from the CPU unless a program chooses the GPU (gpu_random_numbers).
+   come from the CPU unless a program chooses the GPU (hap's
+   setUseGpuRandomNumbers(); in a Geneva program the option gpu_random_numbers).
 
 
 Prerequisites
@@ -335,7 +338,8 @@ test TestsCarryOwner checks it --, "example" for the end-to-end runs of libs/*/e
 and "benchmark" for the runs of the programs whose whole purpose is a
 convergence- or throughput-scale measurement and for the checks of their tools.
 The longest of them (GOptimizationBenchmark, GParallelisationOverhead with its
-reference run and, in a GPU-consumer build, GCUDAOptBenchmark) are XL, but it
+reference run, the benchmarks of common and hap and, in a GPU-consumer build,
+GCUDAOptBenchmark) are XL, but it
 is their size that keeps them out of a commit gate, not their name -- a
 benchmark turned down to ten seconds would be an L and would gate like any
 other L. The exception are the three convergence shards of GenevaStandardTests

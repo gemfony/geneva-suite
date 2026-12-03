@@ -27,8 +27,8 @@
 #
 ################################################################################
 #
-# Per-library Doxygen target for the Geneva library (the largest; includes
-# the dissolved geneva-individuals sources under individuals/).
+# Per-library Doxygen target for the Geneva library (the largest; its reusable problem definitions
+# are part of it, under individuals/).
 
 IF (NOT DOXYGEN_FOUND)
 	RETURN ()
@@ -37,11 +37,12 @@ ENDIF ()
 SET (GEM_DOC_LIB_NAME "geneva")
 STRING (CONCAT GEM_DOC_LIB_DESC "Core optimisation: GOptimizer driver, the flat genome "
 		"(GGenome), the optimisation algorithms, individuals, pluggable monitors")
-# Upstream: common, hap, dietrich, courtier, each built in libs/<lib>/doc of the build tree; the
+# Upstream: weft, common, hap, dietrich, courtier, each built in libs/<lib>/doc of the build tree; the
 # html paths are relative to libs/geneva/doc/html. Joined into one space-separated string (see the
 # courtier counterpart for why it is not a CMake list).
 SET (_tag_dir "${CMAKE_BINARY_DIR}/libs")
 STRING (JOIN " " GEM_DOC_TAGFILES
+		"${_tag_dir}/weft/doc/weft.tag=../../../weft/doc/html"
 		"${_tag_dir}/common/doc/common.tag=../../../common/doc/html"
 		"${_tag_dir}/hap/doc/hap.tag=../../../hap/doc/html"
 		"${_tag_dir}/dietrich/doc/dietrich.tag=../../../dietrich/doc/html"
@@ -60,4 +61,4 @@ ADD_CUSTOM_TARGET (doc-geneva
 	VERBATIM
 )
 
-ADD_DEPENDENCIES (doc-geneva doc-common doc-hap doc-dietrich doc-courtier)
+ADD_DEPENDENCIES (doc-geneva doc-weft doc-common doc-hap doc-dietrich doc-courtier)

@@ -45,10 +45,15 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-# NOTE: This benchmark is deliberately NOT registered via ADD_TEST() so that
-# ctest does not run it during normal test runs. Run it manually instead:
+# The full sweep (up to 8 producers and 8 consumers) is the registered run: about 45 s on the
+# development host in Release, about 130 s in Debug, an XL. Every run checks that no item is lost; a
+# lost one prints "*** FAIL ***", which fails the test. By hand:
 #   ./GBlockingMPMCQueueTBenchmark --quick
 #   ./GBlockingMPMCQueueTBenchmark --producers 8 --consumers 8 --items 50000000
+ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "common;benchmark" TIMEOUT 600 PROCESSORS 16
+	FAIL_REGULAR_EXPRESSION "\\*\\*\\* FAIL \\*\\*\\*" )
+GEM_TEST_SIZE ( ${EXECUTABLENAME} XL )
 
 INSTALL ( TARGETS ${EXECUTABLENAME}
 	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/common/GBlockingMPMCQueueTBenchmark )

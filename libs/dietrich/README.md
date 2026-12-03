@@ -59,16 +59,18 @@ Everything lives in the **`Gem::Dietrich`** namespace. The umbrella header
 ```
 dietrich/include/dietrich/GPlotDesigner.hpp   umbrella header
 dietrich/include/dietrich/plotting/*.hpp      focused public headers
-dietrich/src/GPlotDesigner.cpp                implementation (gemfony-dietrich)
+dietrich/src/*.cpp                            implementation (gemfony-dietrich)
 dietrich/tests/UnitTests/                     Catch2 unit tests
-dietrich/tests/ManualTests/GPlotDesignerTest/ byte-exact + backend validity gates
-dietrich/scripts/gem_plot_render.py        the bundled external renderer
+dietrich/tests/ManualTests/GPlotDesignerTest/ every backend's output + validity tests
+dietrich/examples/                            five demos, also run as tests
+dietrich/scripts/gem_plot_render.py           the bundled external renderer
+dietrich/doc/                                 the doc-dietrich (Doxygen) target
 ```
 
 ## Building and testing
 
 `dietrich` builds as part of the normal Geneva build (`make` / `make gemfony-dietrich`). Its
 tests run under CTest with the `dietrich` label, and the manual test additionally
-runs optional validity gates that feed the generated artifacts to the real
-`root` / `gnuplot` / `python3 + matplotlib` / `numpy` tools when those are present
-(and skip gracefully otherwise).
+has validity tests that feed the generated artifacts to the real
+`root` / `gnuplot` / `python3 + matplotlib` / `numpy` / `octave` tools; each is
+registered only when configure finds its tool.

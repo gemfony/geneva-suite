@@ -176,7 +176,7 @@ built, MPI off, no GPU) is reported as `skip` with the reason.
 | `benchmark/list`, `benchmark/<entry>` | SHORT, cells with benchmarks | every XL ctest entry labelled `benchmark` starts as ctest starts it (command, directory, environment from `ctest --show-only=json-v1`) and ends with success or is stopped after 60 s; an entry whose fixture setup did not run to the end is not started, as in ctest |
 | `install/make-install` | SHORT | `make install` puts the headers, the libraries and `GenevaConfig.cmake` into the prefix |
 | `install/ldd` | SHORT | every installed library resolves all its dependencies without `LD_LIBRARY_PATH` |
-| `outoftree/quickstart` | SHORT | the quickstart, configured on its own with `find_package(Geneva)` against the installation, builds and runs |
+| `outoftree/quickstart` | SHORT | the quickstart, configured on its own with `find_package(Geneva)` against the installation, builds whole, passes its own unit test (its ctest) and runs |
 | `outoftree/mpi-module` | SHORT, MPI cells | a program built against the installation loads the installed MPI consumer module |
 
 ---

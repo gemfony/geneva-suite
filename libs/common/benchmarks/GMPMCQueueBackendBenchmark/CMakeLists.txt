@@ -45,10 +45,15 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-# NOTE: This benchmark is deliberately NOT registered via ADD_TEST() so that
-# ctest does not run it during normal test runs. Run it manually instead:
+# The full sweep (1 to 16 producers and as many consumers) is the registered run: about 3 minutes on
+# the development host in Release, about 4 in Debug, an XL. Every run checks that no item is lost; a
+# lost one prints "*** FAIL ***", which fails the test. By hand:
 #   ./GMPMCQueueBackendBenchmark --quick
 #   ./GMPMCQueueBackendBenchmark --items 20000000 --max 16
+ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "common;benchmark" TIMEOUT 1200 PROCESSORS 32
+	FAIL_REGULAR_EXPRESSION "\\*\\*\\* FAIL \\*\\*\\*" )
+GEM_TEST_SIZE ( ${EXECUTABLENAME} XL )
 
 INSTALL ( TARGETS ${EXECUTABLENAME}
 	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/common/GMPMCQueueBackendBenchmark )

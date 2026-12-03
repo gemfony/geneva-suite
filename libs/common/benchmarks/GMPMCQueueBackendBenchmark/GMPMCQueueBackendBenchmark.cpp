@@ -38,7 +38,8 @@
  * (Mitems/s) for each backend side by side, with the ratio. Item conservation is verified in every
  * run, so it doubles as a heavy correctness soak.
  *
- * This is NOT a unit test and is NOT registered with CTest. Run it by hand:
+ * It is a benchmark, not a unit test: its full sweep is registered with CTest as a benchmark of size
+ * XL, and other runs are made by hand:
  *
  *   ./GMPMCQueueBackendBenchmark             # full sweep (1..16 readers/writers)
  *   ./GMPMCQueueBackendBenchmark --quick     # shorter sweep

@@ -29,8 +29,9 @@
 #
 # Orchestrator for Weft, the standalone serialization engine and foundation layer
 # of the Geneva library collection. Weft depends on nothing from Geneva (common
-# depends on Weft, not the other way round) and only on Boost.JSON externally, so
-# it can be reused in other projects.
+# depends on Weft, not the other way round); externally it links only Boost.JSON
+# (Boost.Core and Boost.System it uses header-only), so it can be reused in other
+# projects.
 #
 # Layout:
 #   weft/include/weft/                 public headers (install layout 1:1)
@@ -43,8 +44,8 @@
 #     GArchivePolymorphic.hpp            polymorphic-pointer registry-thunk dispatch
 #     GWeftError.hpp                     dependency-free error facility
 #   weft/src/GWeft.cpp                 identity/version anchor for the shared object
-#   weft/tests/                        UnitTests (Catch2)
-#   weft/examples/                     standalone usage examples
+#   weft/tests/                        UnitTests (Catch2) and CompileFail checks
+#   weft/examples/                     standalone usage examples, each also a test
 #
 # Tests / examples gated on the top-level options. The "weft-all" aggregate is
 # picked up by gemfony-build-all at top level.

@@ -1,4 +1,22 @@
-This example demonstrates how to add (serializable) post-processing workers to individuals.
-In the given example work items are post-processed using an evolutionary algorithm, i.e. each
-work item undergoes a sub-optimization. A single pluggable optimization monitor allows to
-monitor processing times.
+This example shows how a post-processor is attached to the individuals of a
+run: work that is done to an individual right after it has been evaluated,
+where it is evaluated (on the server, or on a client in a networked run).
+
+The program minimizes the library's GFunctionIndividual (a parabola by
+default, config/GFunctionIndividual.json) with an evolutionary algorithm.
+With --use_post_processor it registers a GEvolutionaryAlgorithmPostOptimizer
+with the individuals' factory: every individual the main algorithm has
+evaluated then undergoes a short optimization of its own, an evolutionary
+algorithm configured in config/GPostEvolutionaryAlgorithm.json (10
+iterations, in the configuration shipped with this example), which may
+improve it before it returns. allowPostProcessingFor("ea") restricts the
+post-processing to runs of the evolutionary algorithm. The post-processor is
+serializable, so it travels with its individual to a client.
+
+  ./GPostProcessing                        without post-processing
+  ./GPostProcessing --use_post_processor   every evaluated individual is refined
+
+--monitor_timings [name] records the times of the processing steps into a
+stream of that name (a CSV file and a plot in the record directory,
+./records or --record_dir), so the cost of the post-processing can be seen.
+The example monitors shows the other monitors.

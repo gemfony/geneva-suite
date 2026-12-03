@@ -1,4 +1,31 @@
-This example shows how to deal with boundary conditions of the type x+y+z < C in Geneva, 
-where x,y and z are parameters to be optimized. Note that Geneva assumes that functions
-describing such boundary conditions never return values < 0. Values > 1 indicate invalid 
-parameter sets. Values between 0 and 1 are always valid.
+This example shows how constraints between parameters -- conditions such as
+x + y + z < C, which a range per parameter cannot express -- are given to an
+individual and how they act on the search. It minimizes the library's
+GFunctionIndividual (a parabola in two dimensions by default,
+config/GFunctionIndividual.json) and registers with each of its ten start
+individuals three constraint objects of the library
+(geneva/individuals/GFunctionIndividual.hpp), combined by a GCheckCombinerT
+with the policy MULTIPLYINVALID:
+
+  GDoubleSumConstraint(1.)           the sum of the parameters is below 1
+  GSphereConstraint(3.)              the parameters lie within a distance of 3
+                                     from the origin
+  GDoubleSumGapConstraint(1., 0.05)  the sum of the parameters is 1 +/- 0.05
+
+A constraint returns the validity level of a parameter set: 0 when it is
+fulfilled, above 1 when it is violated (the larger, the further from valid);
+a level never is below 0, and every level up to 1 counts as valid. A
+constraint of your own is a class derived from GGenomeConstraint.
+
+How the constraints act on the search is set by eval_policy in
+config/GFunctionIndividual.json. This example ships USESIGMOID (its
+config/config-overrides.json): an invalid individual gets a fitness that grows
+with its validity level and is worse than that of every valid one, so the
+search is led towards the valid region. USEWORSTCASEFORINVALID gives every
+invalid individual the worst fitness, which leaves the search no direction
+while no valid individual is known; with the library's default, USESIMPLEEVALUATION, invalid individuals are evaluated
+like valid ones and the constraints do not influence the search.
+
+The minimum of the parabola, 0 at the origin, violates the constraints; the
+best valid result is 0.45125 at x = y = 0.475. The program prints the best
+individual it found and ends with 1 if that one violates the constraints.

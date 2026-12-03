@@ -14,8 +14,10 @@ other Geneva library — so they double as proof that Weft is reusable on its ow
 
 The examples are built as part of the normal Geneva build when
 `GEM_BUILD_EXAMPLES=TRUE`. The resulting binaries are `weft_quickstart`,
-`weft_nonintrusive` and `weft_polymorphic`; each prints what it round-tripped and
-asserts that the reconstructed value matches the original.
+`weft_nonintrusive` and `weft_polymorphic`; each prints what it round-tripped,
+checks that the reconstructed value matches the original and ends with a
+non-zero exit status if it does not. They are also registered as tests (labels
+`weft` and `example`).
 
 ```console
 $ ./weft_quickstart

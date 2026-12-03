@@ -132,7 +132,7 @@ public:
      * (0) by default; see the class comment.
      *
      * This is the SERVER-side "when is an item handed out again, or given up" concern; it is
-     * orthogonal to the algorithm's GSubmissionPolicy (what to do about an item that was given up).
+     * orthogonal to the submitter's GSubmissionPolicy (what to do about an item that was given up).
      *
      * @param cfg The parsed configuration to apply
      * @throws gem_exception if a value is negative or too large for the clock (the exception
@@ -182,7 +182,7 @@ public:
      * A late return with NO matching retained original is DROPPED and counted in
      * lateReturnDroppedCount(), whether or not it carries its item: either its slot was completed
      * in time, so the frame duplicates a result the batch already used, or its original has
-     * outlived the ttl. Parking it would hand the algorithm a result it already has, or one that
+     * outlived the ttl. Parking it would hand the submitter a result it already has, or one that
      * no longer belongs to a live round.
      *
      * @param cap Maximum number of late items held; 0 disables buffering (the default)
@@ -852,7 +852,7 @@ private:
         // Without a retained original there is nothing to apply the return to: a payload-only
         // return names a work item it does not carry, and a return that carries its item belongs
         // to a slot that was completed in time (or whose original has outlived the buffer) -- the
-        // frame is a duplicate, and parking it would hand the algorithm a result it already has.
+        // frame is a duplicate, and parking it would hand the submitter a result it already has.
         auto orig = late_store_.takeRetained(id);
         if(not orig) {
             recordLateDrop_locked(1);

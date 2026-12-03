@@ -38,7 +38,9 @@
 #     collection's CMake modules outside the config package (not CommonGemBuild.cmake,
 #     which builds the collection itself);
 #     every installed library, module and program must then resolve all its
-#     dependencies through its own run path (ldd, without LD_LIBRARY_PATH);
+#     dependencies through its own run path (ldd, without LD_LIBRARY_PATH), and
+#     every installed configuration directory must lie beside the program or module
+#     that reads it, which finds it as ./config when started in its directory;
 #  3. the quickstart (libs/geneva/quickstart), copied into a git work tree of its
 #     own, is configured standalone with find_package(Geneva CONFIG) against the
 #     moved installation and GStarter is built, which also runs it once in the build
@@ -181,8 +183,50 @@ FUNCTION(gip_common_args _out)
 	SET(${_out} "${_args}" PARENT_SCOPE)
 ENDFUNCTION()
 
+# 2. Every installed configuration directory ("config") lies beside the program or module that reads
+#    it: its directory holds an ELF file. A meta-optimization/ directory inside a program's directory
+#    holds the configuration of a meta-run over that program (example cuda-worker) and is the one
+#    other place.
+FUNCTION(gip_check_configs_beside_programs)
+	FILE(GLOB_RECURSE _dirs LIST_DIRECTORIES TRUE "${GIP_DATADIR}/*")
+	SET(_n 0)
+	SET(_stray "")
+	FOREACH(_dir IN LISTS _dirs)
+		GET_FILENAME_COMPONENT(_name "${_dir}" NAME)
+		IF(NOT IS_DIRECTORY "${_dir}" OR NOT _name STREQUAL "config")
+			CONTINUE()
+		ENDIF()
+		MATH(EXPR _n "${_n} + 1")
+		GET_FILENAME_COMPONENT(_owner "${_dir}" DIRECTORY)
+		GET_FILENAME_COMPONENT(_owner_name "${_owner}" NAME)
+		IF(_owner_name STREQUAL "meta-optimization")
+			GET_FILENAME_COMPONENT(_owner "${_owner}" DIRECTORY)
+		ENDIF()
+		FILE(GLOB _beside LIST_DIRECTORIES FALSE "${_owner}/*")
+		SET(_has_elf FALSE)
+		FOREACH(_file IN LISTS _beside)
+			FILE(READ "${_file}" _magic LIMIT 4 HEX)
+			IF(_magic STREQUAL "7f454c46")
+				SET(_has_elf TRUE)
+				BREAK()
+			ENDIF()
+		ENDFOREACH()
+		IF(NOT _has_elf)
+			STRING(REPLACE "${ROOT}/" "" _rel "${_dir}")
+			STRING(APPEND _stray "${_rel}\n")
+		ENDIF()
+	ENDFOREACH()
+	IF(NOT _stray STREQUAL "")
+		MESSAGE(FATAL_ERROR
+			"Installed configuration directories with no program or module beside them (a program "
+			"started in its own directory would not find them):\n${_stray}")
+	ENDIF()
+	MESSAGE(STATUS "configs: ${_n} installed configuration directories lie beside their programs")
+ENDFUNCTION()
+
 # 2. Every library, module and program of the moved installation finds what it needs on its own.
 FUNCTION(gip_lane_ldd)
+	gip_check_configs_beside_programs()
 	FIND_PROGRAM(_ldd ldd)
 	IF(NOT _ldd)
 		MESSAGE(STATUS "ldd: not found, the run paths are checked by the probes' runs only")
