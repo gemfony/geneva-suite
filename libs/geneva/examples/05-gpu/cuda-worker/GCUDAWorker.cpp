@@ -79,6 +79,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <iostream>
 #include <memory>
@@ -269,6 +270,7 @@ int main(int argc, char **argv) {
     bool logImages = false;
     bool emitBestOnly = false;
     int parityCheckN = 0;
+    std::string startPopulation;
     auto fitnessMeasure = MonaLisa::FitnessMeasure::pixel;
 
     Gem::Common::GParserBuilder gpb;
@@ -323,6 +325,15 @@ int main(int argc, char **argv) {
         "If > 0: run a GPU/CPU parity check over this many random individuals (CPU evaluate() vs "
         "the"
         " CUDA kernel) and exit, instead of optimizing; 0 == off (normal optimization run)"
+    );
+    gpb.registerFileParameter<std::string>(
+        "start_population",
+        startPopulation,
+        std::string(),
+        Gem::Common::VAR_IS_SECONDARY,
+        "A file of start individuals, one per line with its parameter values (empty: none).\n"
+        "If the file exists, the run starts from its individuals, unevaluated; if not, the run\n"
+        "writes its own start population there (with log_images), so further runs start alike"
     );
     gpb.parseConfigFile("./config/GImageGeneral.json");
 
@@ -384,8 +395,25 @@ int main(int argc, char **argv) {
              }
 
              // ---- register the image-emitting pluggable optimization monitor --------------------------
+             // ---- the start individuals of start_population, if its file exists ----------------
+             if(not startPopulation.empty() && std::filesystem::exists(startPopulation)) {
+                 std::string const text = Gem::Common::loadTextDataFromFile(startPopulation);
+                 auto const individuals = MonaLisa::readStartPopulation(text);
+                 for(auto const &values : individuals) {
+                     std::shared_ptr<Genome::GGenome> seed = (*factory)();
+                     seed->assignValueVector<gimage_fp_t>(values, activityMode::ALLPARAMETERS);
+                     go.push_back(seed);
+                 }
+                 GEM_LOGGER << "cuda-worker: " << individuals.size()
+                            << " start individuals read from " << startPopulation << ", id "
+                            << MonaLisa::textId(text) << '\n'
+                            << GEM_LOGGING;
+             }
+
              if(logImages) {
-                 go.registerMonitor(std::make_shared<GImagePOM>("./results/", emitBestOnly));
+                 go.registerMonitor(
+                     std::make_shared<GImagePOM>("./results/", emitBestOnly, startPopulation)
+                 );
              }
 
              // The evolutionary algorithm (ea) takes the main + location Gauss adaptors the loaded factory

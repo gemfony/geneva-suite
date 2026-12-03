@@ -37,6 +37,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <random>
@@ -60,6 +61,7 @@
 
 // The class to be tested
 #include "GImageIndividual.hpp"
+#include "GImagePOM.hpp" // the start population
 #include "GMonaLisaGPUMarshaller.hpp"
 #include "GMonaLisaProblem.hpp" // loadTarget()
 #include "geneva/testing/GIndividualTests.hpp"
@@ -1173,4 +1175,23 @@ TEST_CASE("A kernel compiled without a fitness measure is refused", "[examples][
         backend->initialize(spec),
         ContainsSubstring("pixel (0), multi_resolution (1) and ssim (2) only")
     );
+}
+
+TEST_CASE("A start population reads back as it was written", "[examples][monalisa]") {
+    std::vector<std::vector<gimage_fp_t>> individuals{
+        {gimage_fp_t(0),
+         gimage_fp_t(1),
+         gimage_fp_t(0.1),
+         std::nextafter(gimage_fp_t(1), gimage_fp_t(0))},
+        {std::numeric_limits<gimage_fp_t>::denorm_min(), gimage_fp_t(1) / gimage_fp_t(3)}
+    };
+    for(auto const &g : randomGenomes<gimage_fp_t>(30, 2)) {
+        individuals.push_back(g);
+    }
+    std::string const text = MonaLisa::startPopulationText(individuals);
+    CHECK(MonaLisa::readStartPopulation(text) == individuals);
+    CHECK(MonaLisa::textId(text) == MonaLisa::textId(MonaLisa::startPopulationText(individuals)));
+    CHECK(MonaLisa::textId(text) != MonaLisa::textId(text + "0"));
+    CHECK(MonaLisa::textId(text).size() == 32);
+    CHECK_THROWS(MonaLisa::readStartPopulation("0.5 x\n"));
 }
