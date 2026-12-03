@@ -1072,6 +1072,32 @@ TEST_CASE("The fitness measures have names; ms_ssim is refused", "[examples][mon
     CHECK(t.ssim.target.empty());
 }
 
+TEST_CASE("A refused target leaves the loaded target as it was", "[examples][monalisa]") {
+    using Catch::Matchers::ContainsSubstring;
+    using MonaLisa::FitnessMeasure;
+    // A process that has loaded a target and survives a refused load (it catches the exception)
+    // scores against the target it had: a target that took the new image's size but kept the old
+    // block means would be read past their end
+    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-refused";
+    std::filesystem::create_directories(dir);
+    auto const png = (dir / "10x5.png").string();
+    Gem::Common::writeRGBtoPNG(png, std::vector<unsigned char>(10 * 5 * 3, 128), 10, 5);
+    MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::multi_resolution);
+    MonaLisa::Target const before = MonaLisa::target();
+    CHECK_THROWS_WITH(
+        MonaLisa::loadTarget(png, FitnessMeasure::ssim),
+        ContainsSubstring("needs a target of at least 11 x 11 pixels")
+    );
+    auto const &t = MonaLisa::target();
+    CHECK(t.width == before.width);
+    CHECK(t.height == before.height);
+    CHECK(t.rgb == before.rgb);
+    CHECK(t.measure == before.measure);
+    CHECK(t.pyramid.level1 == before.pyramid.level1);
+    CHECK(t.pyramid.level2 == before.pyramid.level2);
+    CHECK(t.ssim.target == before.ssim.target);
+}
+
 TEST_CASE("multi_resolution gives what its definition says", "[examples][monalisa]") {
     checkHandComputed<float>();
     checkHandComputed<double>();

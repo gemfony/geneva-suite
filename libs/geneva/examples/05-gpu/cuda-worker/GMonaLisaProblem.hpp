@@ -391,33 +391,32 @@ inline void refuseUnbuiltMeasure(FitnessMeasure measure) {
  * @brief Loads @p path (PNG) into the process-wide target, with the fitness measure @p measure
  * of the run (for multi_resolution with the target's block means, for ssim with its
  * SsimStatistics). Throws on failure, for a measure not built yet, and for ssim on an image
- * without a whole window (smaller than 11 x 11 pixels).
+ * without a whole window (smaller than 11 x 11 pixels); a refused load leaves the target as it was.
  */
 inline void loadTarget(const std::string &path, FitnessMeasure measure = FitnessMeasure::pixel) {
     refuseUnbuiltMeasure(measure);
     std::vector<float> rgbf;
-    int w = 0;
-    int h = 0;
-    if(not Gem::Common::loadImageToFloat(path, rgbf, w, h)) {
+    Target t;
+    if(not Gem::Common::loadImageToFloat(path, rgbf, t.width, t.height)) {
         throw std::runtime_error("GMonaLisaProblem: could not load target image '" + path + "'");
     }
-    Target &t = mutableTarget();
-    t.width = w;
-    t.height = h;
-    // loadImageToFloat always yields float; assign into the (possibly double) target buffer.
-    t.rgb.assign(rgbf.begin(), rgbf.end());
-    if(measure == FitnessMeasure::ssim && (w < SSIM_EDGE || h < SSIM_EDGE)) {
+    if(measure == FitnessMeasure::ssim && (t.width < SSIM_EDGE || t.height < SSIM_EDGE)) {
         throw std::runtime_error(
             "GMonaLisaProblem: the fitness measure 'ssim' needs a target of at least 11 x 11 "
             "pixels; '" +
-            path + "' has " + std::to_string(w) + " x " + std::to_string(h)
+            path + "' has " + std::to_string(t.width) + " x " + std::to_string(t.height)
         );
     }
+    // loadImageToFloat always yields float; assign into the (possibly double) target buffer.
+    t.rgb.assign(rgbf.begin(), rgbf.end());
     t.measure = measure;
-    t.pyramid = measure == FitnessMeasure::multi_resolution ? pyramidOf(w, h, t.rgb.data())
-                                                            : Pyramid<gimage_fp_t>{};
-    t.ssim = measure == FitnessMeasure::ssim ? ssimStatisticsOf(w, h, t.rgb.data())
-                                             : SsimStatistics<gimage_fp_t>{};
+    if(measure == FitnessMeasure::multi_resolution) {
+        t.pyramid = pyramidOf(t.width, t.height, t.rgb.data());
+    }
+    if(measure == FitnessMeasure::ssim) {
+        t.ssim = ssimStatisticsOf(t.width, t.height, t.rgb.data());
+    }
+    mutableTarget() = std::move(t);
 }
 
 /** @brief The circumcircle of a triangle, in pixels: centre and squared radius. */
