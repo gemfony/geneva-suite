@@ -152,16 +152,22 @@ struct GPlotSpec {
 
     std::vector<std::string> columns; ///< axis/column names, e.g. {"x","y"} or {"x","ex","y","ey"}
 
-    std::optional<std::size_t>
-        n_bins_x; ///< histograms: the number of x-bins; functions: the number of points sampled along
-                  ///< x; 3-d graphs: the x-nodes of the interpolated surface
-    std::optional<std::size_t>
-        n_bins_y; ///< 2-d histograms: the number of y-bins; 2-d functions: the points sampled along
-                  ///< y; 3-d graphs: the y-nodes of the interpolated surface
+    /**
+     * histograms: the number of x-bins; functions: the number of points sampled along x; 3-d
+     * graphs: the x-nodes of the interpolated surface
+     */
+    std::optional<std::size_t> n_bins_x;
+    /**
+     * 2-d histograms: the number of y-bins; 2-d functions: the points sampled along y; 3-d graphs:
+     * the y-nodes of the interpolated surface
+     */
+    std::optional<std::size_t> n_bins_y;
 
-    std::optional<std::tuple<double, double>> range_x; ///< histograms: a fixed (min,max) x range
-                                                       ///< (absent: from the data); functions: the
-                                                       ///< x range they are drawn over
+    /**
+     * histograms: a fixed (min,max) x range (absent: from the data); functions: the x range they
+     * are drawn over
+     */
+    std::optional<std::tuple<double, double>> range_x;
     std::optional<std::tuple<double, double>>
         range_y; ///< 2-d histograms: a fixed (min,max) y range; 2-d functions: the y range drawn
 
@@ -169,10 +175,10 @@ struct GPlotSpec {
 
     std::optional<std::tuple<double, double>>
         marker_size; ///< 4-d graphs: the smallest and the largest marker (absent: the defaults)
-    std::optional<bool> small_w_large_marker; ///< 4-d graphs: false gives a large w a large marker
-                                              ///< (absent: a small w gets a large one)
-    std::optional<std::size_t> n_best;        ///< 4-d graphs: only the n points of best w are drawn
-                                              ///< (absent or 0: all)
+    /// 4-d graphs: false gives a large w a large marker (absent: a small w gets a large one)
+    std::optional<bool> small_w_large_marker;
+    /// 4-d graphs: only the n points of best w are drawn (absent or 0: all)
+    std::optional<std::size_t> n_best;
 
     std::optional<graphPlotMode>
         plot_mode; ///< scatter vs. curve (2-d graphs; for a 3-d graph CURVE adds a line)
@@ -194,8 +200,8 @@ struct GPlotSpec {
     std::optional<std::uint32_t>
         line_width; ///< 2-d graphs: the width of the line (absent: default)
 
-    std::optional<gLineStyle> line_style; ///< 2-d graphs and 1-d functions: the style of the line
-                                          ///< (absent: straight, a solid line)
+    /// 2-d graphs and 1-d functions: the style of the line (absent: straight, a solid line)
+    std::optional<gLineStyle> line_style;
 
     std::optional<bool>
         arrows; ///< 2-d graphs: true joins consecutive points by arrows (ROOT alone draws them)

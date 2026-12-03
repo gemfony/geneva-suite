@@ -779,6 +779,8 @@ private:
             return *item;
         }
     }
+    /** @brief No item of a temporary handle: the reference would outlive it */
+    static ValueType const &itemOf_(StoredType &&) = delete;
 
     /***************************************************************************/
     /**

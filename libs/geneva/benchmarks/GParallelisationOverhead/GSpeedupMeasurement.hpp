@@ -68,12 +68,16 @@
 namespace Gem::Geneva::SpeedupMeasurement {
 
 /******************************************************************************/
-/// The slope of the reference line must reach this fraction of the number of evaluations of a
-/// run; below it the reference is rejected as not serial.
+/**
+ * The slope of the reference line must reach this fraction of the number of evaluations of a
+ * run; below it the reference is rejected as not serial.
+ */
 inline constexpr double MINSERIALSLOPEFRACTION = 0.8;
 
-/// The serial reference fits a line with errors through its measurements; that takes at least
-/// three of them.
+/**
+ * The serial reference fits a line with errors through its measurements; that takes at least
+ * three of them.
+ */
 inline constexpr std::size_t MINREFERENCEPOINTS = 3;
 
 /// A line f(x) = a + b*x: a, the error of a, b, the error of b

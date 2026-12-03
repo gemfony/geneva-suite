@@ -126,8 +126,10 @@ struct Bounds {
  */
 template <RangedParameter T>
 struct Unbounded {
-    /// The range of the random start, lower end first. A built-in array on purpose: from it the compiler
-    /// deduces T in `{.init_range = {lo, hi}}`, which it cannot do from std::array or a nested struct.
+    /**
+     * The range of the random start, lower end first. A built-in array on purpose: from it the compiler
+     * deduces T in `{.init_range = {lo, hi}}`, which it cannot do from std::array or a nested struct.
+     */
     T init_range[2];
 };
 

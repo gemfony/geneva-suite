@@ -115,8 +115,8 @@ protected:
                 try {
                     it->process();
                 }
-                // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure and its message;
                 // processBatch() reports equal messages of a batch once, with their count
+                // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure and its message
                 catch(const Gem::Courtier::g_processing_exception &) {
                 }
             }

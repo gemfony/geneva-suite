@@ -262,10 +262,11 @@ void GMPICalls::giveUp(GMPIRequest handle, std::shared_ptr<const std::string> by
         MPI_Cancel(&request);
         MPI_Request_free(&request);
     }
-    // NOLINTNEXTLINE(bugprone-unused-return-value) -- kept on purpose, see above
+    // NOLINTBEGIN(bugprone-unused-return-value): the bytes are kept on purpose (function comment)
     static_cast<void>(
         std::make_unique<std::shared_ptr<const std::string>>(std::move(bytes)).release()
     );
+    // NOLINTEND(bugprone-unused-return-value)
 }
 
 /******************************************************************************/

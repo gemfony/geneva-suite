@@ -1003,7 +1003,7 @@ std::string durationUnit() {
  *  std::chrono::steady_clock, so that a deadline (a time point plus the limit) cannot overflow
  *  @tparam duration_type The duration @return The count */
 template <IntegralDuration duration_type>
-constexpr typename duration_type::rep maxDurationCount() {
+constexpr duration_type::rep maxDurationCount() {
     return std::chrono::duration_cast<duration_type>(std::chrono::steady_clock::duration::max())
                .count() /
            2;

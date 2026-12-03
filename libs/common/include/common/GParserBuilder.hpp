@@ -177,7 +177,7 @@ std::string cfgExpectedValue() {
         return Detail::durationRule<T>();
     }
     else if constexpr(std::is_same_v<T, GHmsDuration>) {
-        return "a time limit \"hh:mm:ss\" (or \"mm:ss\" or \"ss\", whole numbers)";
+        return R"(a time limit "hh:mm:ss" (or "mm:ss" or "ss", whole numbers))";
     }
     else if constexpr(std::is_same_v<T, GNumberOrAuto>) {
         return "a number or \"auto\"";
@@ -254,7 +254,7 @@ boost::json::value cfgScalarToJson(T const &v) {
     }
     else if constexpr(std::is_same_v<T, GNumberOrAuto>) {
         return v.isAutomatic() ? boost::json::value(GNumberOrAuto::AUTO_TEXT)
-                               : boost::json::value(*v.number());
+                               : boost::json::value(v.number().value());
     }
     else {
         return boost::json::value(cfgScalarToString(v));
@@ -331,10 +331,9 @@ inline boost::json::value const *cfgEntryValue(
     }
 
     auto const *v = entry->is_object() ? entry->get_object().if_contains("value") : nullptr;
-    bool const well_formed =
-        v != nullptr &&
-        (is_list ? v->is_array()
-                 : not(v->is_object() || v->is_array() || (v->is_null() && not nullable)));
+    bool const well_formed = v != nullptr && (is_list ? v->is_array()
+                                                      : not v->is_object() && not v->is_array() &&
+                                                            (not v->is_null() || nullable));
     if(not well_formed) {
         cfgRefuseEntry(
             group.empty() ? key : std::format("{}/{}", group, key),
@@ -379,6 +378,7 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
             return *value;
         }
         std::vector<std::string> names;
+        names.reserve(enum_names_v<T>.size());
         for(auto const &entry : enum_names_v<T>) {
             names.emplace_back(entry.second);
         }
@@ -435,8 +435,8 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
         if(v.is_null()) {
             return std::nullopt;
         }
-        using value_type = typename T::value_type;
-        value_type value = cfgScalarFromJson<value_type>(v, key);
+        using value_type = T::value_type;
+        auto value = cfgScalarFromJson<value_type>(v, key);
         if constexpr(std::is_same_v<value_type, std::string>) {
             checkThat(
                 not value.empty(),
@@ -444,7 +444,7 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
                 key,
                 "\" is the empty string. A value that is not set is written null, e.g. \"",
                 key,
-                "\": { \"value\": null }"
+                R"(": { "value": null })"
             );
         }
         return T(std::move(value));
@@ -465,7 +465,7 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
             cfgExpectedValue<T>(),
             v.is_string() ? ": a number is written without quotes" : ""
         );
-        return checkedDuration<T>(key, *count);
+        return checkedDuration<T>(key, count.value()); // checked above
     }
     else if constexpr(std::is_same_v<T, GNumberOrAuto>) {
         // A JSON number, or the string "auto"; a number in quotes is refused as for every number
@@ -694,7 +694,8 @@ public:
 
 protected:
     /***************************************************************************/
-    /** @brief Splits a comment into sub-tokens */
+    /** @brief Splits a comment into the lines of a configuration file: a newline breaks a line, a ';'
+     *  is punctuation */
     static std::vector<std::string> splitComment(std::string const &comment);
 
 private:
@@ -2246,6 +2247,12 @@ private:
         bool do_rewrite,
         std::string const &rewrite_header = ""
     );
+    /** @brief The unknown-key diagnostic of loadFromDocument(): warns about (or refuses) each key of
+     *  @p obj that no registered parameter consumes, naming the nearest known key */
+    void checkUnknownKeys_(
+        boost::json::object const &obj,
+        std::filesystem::path const &config_path
+    ) const;
     /** @brief Resolves @p config_file against the configured base directory (creating the directory if
      *  absent), creates the file from defaults if it does not yet exist, and validates an existing file
      *  (regular file, ".json" extension). Sets @p file_existed and returns the resolved path. */

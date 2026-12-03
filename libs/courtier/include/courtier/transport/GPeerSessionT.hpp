@@ -123,18 +123,24 @@ public:
         std::move_only_function<GCheckoutResult<processable_type>(GWakeFn)> getPayloadItem;
         /// Checks a returned frame in
         std::move_only_function<void(GCommandContainerT<processable_type> &&)> putPayloadItem;
-        /// Ends an item that getPayloadItem handed out as failed (its answer could not be encoded,
-        /// or its RESULT could not be read): its correlation id, and why
+        /**
+         * Ends an item that getPayloadItem handed out as failed (its answer could not be encoded,
+         * or its RESULT could not be read): its correlation id, and why
+         */
         std::move_only_function<void(Gem::Courtier::CORRELATION_ID_TYPE, const std::string &)>
             failPayloadItem;
         /// Whether the server has been stopped
         std::move_only_function<bool()> checkServerStopped;
-        /// Called with true by start(), after the peer has been started, and with false by the
-        /// destructor of a session that signed on
+        /**
+         * Called with true by start(), after the peer has been started, and with false by the
+         * destructor of a session that signed on
+         */
         std::move_only_function<void(bool)> serverSignOn;
-        /// Called once, when the first message of the client has been read (may be empty): the
-        /// shell counts the clients that are connected, until the session signs off (on the
-        /// session's executor)
+        /**
+         * Called once, when the first message of the client has been read (may be empty): the
+         * shell counts the clients that are connected, until the session signs off (on the
+         * session's executor)
+         */
         std::move_only_function<void()> clientSpoke;
         // NOLINTEND(readability-identifier-naming)
     };
@@ -494,16 +500,20 @@ private:
 
     std::size_t owed_replies_ = 0; ///< PULLs of the client that have no answer yet
     bool parked_ = false; ///< The consumer holds this session's wake function; nothing is served
-    /// The session closes its connection (an error, or the end of the run), or its client ends (it
-    /// is another build): nothing is answered or served any more
+    /**
+     * The session closes its connection (an error, or the end of the run), or its client ends (it
+     * is another build): nothing is answered or served any more
+     */
     bool stopping_ = false;
     bool signed_on_ = false; ///< start() has signed the session on (the destructor signs it off)
     bool spoke_ = false;     ///< A message of the client has been read (clientSpoke was called)
     bool closed_with_error_ = false; ///< The session has closed its connection with ERROR
 
-    /// The shared (consumer-owned) blob registry and this session's peer id, plus the wire scope
-    /// installed around (de)serialisation (blob send-once). wire_registry_ is null when the
-    /// feature is disabled.
+    /**
+     * The shared (consumer-owned) blob registry and this session's peer id, plus the wire scope
+     * installed around (de)serialisation (blob send-once). wire_registry_ is null when the
+     * feature is disabled.
+     */
     Gem::Courtier::GWireBlobRegistry *wire_registry_ = nullptr;
     Gem::Courtier::GWirePeerId peer_id_ = 0;
     std::chrono::milliseconds keep_alive_; ///< Named in the HELLO

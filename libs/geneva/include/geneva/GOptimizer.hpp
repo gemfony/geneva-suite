@@ -143,7 +143,7 @@ public:
      * @brief Checks whether only the best individuals are copied.
      */
     //! [coding-naming-example#1]
-    bool onlyBestIndividualsAreCopied() const;
+    [[nodiscard]] bool onlyBestIndividualsAreCopied() const;
     //! [coding-naming-example#1]
 
     /**
@@ -174,7 +174,7 @@ public:
     /**
      * @brief Retrieves the currently registered number of algorithms.
      */
-    std::size_t getNAlgorithms() const;
+    [[nodiscard]] std::size_t getNAlgorithms() const;
 
     /**
      * @brief Allows to register a content creator (a factory producing the individuals to be
@@ -190,7 +190,8 @@ public:
      *  empty pointer if none. A generic optimizer program uses it to learn whether a problem was loaded at
      *  all; the adapting algorithms take the problem's adaption configuration from it by themselves.
      */
-    std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> getContentCreator() const {
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>>
+    getContentCreator() const {
         return content_creator_ptr_;
     }
 
@@ -215,7 +216,7 @@ public:
     /**
      * @brief Allows to check whether pluggable optimization monitors were registered.
      */
-    bool hasMonitors() const;
+    [[nodiscard]] bool hasMonitors() const;
 
     /**
      * @brief Retrieves the algorithms that were registered with this class.
@@ -267,24 +268,26 @@ private:
     /**
      * @brief Retrieves the best individual found globally across the whole run.
      */
-    std::unique_ptr<Genome::GGenome> getBestGlobalIndividual_() const final;
+    [[nodiscard]] std::unique_ptr<Genome::GGenome> getBestGlobalIndividual_() const final;
     /**
      * @brief Retrieves a list of the globally best individuals found.
      */
-    std::vector<std::unique_ptr<Genome::GGenome>> getBestGlobalIndividuals_() const final;
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
+    getBestGlobalIndividuals_() const final;
     /**
      * @brief Retrieves the best individual of the last iteration of the chain's last algorithm.
      */
-    std::unique_ptr<Genome::GGenome> getBestIterationIndividual_() const final;
+    [[nodiscard]] std::unique_ptr<Genome::GGenome> getBestIterationIndividual_() const final;
     /**
      * @brief Retrieves the best individuals of the last iteration of the chain's last algorithm.
      */
-    std::vector<std::unique_ptr<Genome::GGenome>> getBestIterationIndividuals_() const final;
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
+    getBestIterationIndividuals_() const final;
 
     /**
      * @brief Returns the name of this optimization algorithm.
      */
-    std::string getAlgorithmName_() const final;
+    [[nodiscard]] std::string getAlgorithmName_() const final;
 
     /** @brief Satisfies a requirement of GOptimizerIT */
     void evaluatePopulation_() final;
@@ -292,7 +295,7 @@ private:
     /**
      * @brief Retrieval of the current iteration.
      */
-    uint32_t getIteration_() const final;
+    [[nodiscard]] uint32_t getIteration_() const final;
 
     /**
      * @brief Performs the actual optimization cycle.
@@ -331,9 +334,9 @@ private:
      */
     void runAlgorithmChain(std::uint32_t first_algorithm_offset);
     /** @brief The bests of the whole run, best first, from the archives of the chain's algorithms */
-    std::vector<std::unique_ptr<Genome::GGenome>> bestsOfRun_() const;
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> bestsOfRun_() const;
     /** @brief The last algorithm of the chain; throws if the chain has not run */
-    GOABase const &lastAlgorithm_() const;
+    [[nodiscard]] GOABase const &lastAlgorithm_() const;
 
     /** @brief Refuses an algorithm object that carries individuals (they belong to GOptimizer) */
     static void refuseIndividualsIn_(GOABase const &alg);
@@ -343,13 +346,13 @@ private:
     void checkAdaptionConfigMnemonics_() const;
     /** @brief The adaption configuration GOptimizer hands to an algorithm without one of its own,
      *  or null (the algorithm then derives the default) */
-    std::shared_ptr<OA::GAdaptionConfig> adaptionConfigFor_(
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> adaptionConfigFor_(
         GOABase const &alg,
         std::shared_ptr<OA::GAdaptionConfig> const &problem_config
     ) const;
     /** @brief The problem's own adaption configuration (the content creator's
      *  getAdaptionConfig() for the population's genome), or null */
-    std::shared_ptr<OA::GAdaptionConfig> problemAdaptionConfig_() const;
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> problemAdaptionConfig_() const;
 
     /**
      * @brief Makes the chain of -a (or the key algorithms) the chain of the run: the algorithms

@@ -125,6 +125,7 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
     }
 
     /** @brief Refuses settings that do not fit (the base's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -446,7 +447,6 @@ private:
     /// Per chain: the steps since the last improvement
     std::vector<std::uint32_t> chain_stall_;
 
-private:
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {
         settings_.check();

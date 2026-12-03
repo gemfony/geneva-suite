@@ -68,14 +68,18 @@ constexpr char DATA = 0;  ///< A message of the role follows
 constexpr char CLOSE = 1; ///< One byte follows: the GPeerClose
 constexpr char GONE = 2;  ///< The will: the other end's broker connection was lost
 
-/// The largest packet every MQTT client of the transport accepts (its maximum_packet_size), which
-/// bounds what it sends too: mosquitto 2.1's default limit of a broker. Boost.MQTT5 (1.92) gives
-/// every client a read buffer of this size and fills it when it connects (impl/assemble_op.hpp), so
-/// MQTT's own maximum (268,435,455 bytes) would cost every client 256 MiB and 0.1 s.
+/**
+ * The largest packet every MQTT client of the transport accepts (its maximum_packet_size), which
+ * bounds what it sends too: mosquitto 2.1's default limit of a broker. Boost.MQTT5 (1.92) gives
+ * every client a read buffer of this size and fills it when it connects (impl/assemble_op.hpp), so
+ * MQTT's own maximum (268,435,455 bytes) would cost every client 256 MiB and 0.1 s.
+ */
 constexpr std::uint32_t MQTT_MAX_PACKET = 2'000'000;
-/// What a PUBLISH of QoS 0 adds to its topic and to the role's message: the fixed header (1), the
-/// remaining length (at most 4), the topic's length (2), the properties' length (1) and the first
-/// byte of the payload (1)
+/**
+ * What a PUBLISH of QoS 0 adds to its topic and to the role's message: the fixed header (1), the
+ * remaining length (at most 4), the topic's length (2), the properties' length (1) and the first
+ * byte of the payload (1)
+ */
 constexpr std::size_t PUBLISH_OVERHEAD = 9;
 /// How long stop() waits for the listener's strand, after the call of on_peer under way
 constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
@@ -169,9 +173,11 @@ private:
     bool connected_ = false;      ///< A CONNACK has arrived
 };
 
-/// The stream of an MQTT client's broker connection: TCP. The one place where the transport names
-/// it: an encrypted connection would put a TLS stream here (and a TLS context in place of
-/// std::monostate below, with its settings in GMqttOptions).
+/**
+ * The stream of an MQTT client's broker connection: TCP. The one place where the transport names
+ * it: an encrypted connection would put a TLS stream here (and a TLS context in place of
+ * std::monostate below, with its settings in GMqttOptions).
+ */
 using stream_type = boost::asio::ip::tcp::socket;
 using client_type = Mqtt::mqtt_client<stream_type, std::monostate, GLinkWatch>;
 

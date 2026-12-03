@@ -291,13 +291,17 @@ private:
     std::vector<std::vector<word_type>> pools_; ///< N_POOLS rotating pools
     std::atomic<std::uint64_t> chunk_seq_{0};   ///< monotonic claim cursor (chunk index)
     std::atomic<std::uint64_t> filled_seq_{0};  ///< highest pool generation filled
-    /// This ring's one background refill producer, accounted in the process-wide thread
-    /// budget for the ring's lifetime (Fixed: the design needs exactly one producer).
+    /**
+     * This ring's one background refill producer, accounted in the process-wide thread
+     * budget for the ring's lifetime (Fixed: the design needs exactly one producer).
+     */
     GThreadBudget::Reservation producer_budget_{
         threadBudget().reserve("staging-ring", 1, ThreadElasticity::Fixed)
     };
-    /// The single refill thread (never waits on readers). The last member, so that it is stopped
-    /// and joined before the pools it fills are destroyed.
+    /**
+     * The single refill thread (never waits on readers). The last member, so that it is stopped
+     * and joined before the pools it fills are destroyed.
+     */
     std::jthread producer_;
 };
 

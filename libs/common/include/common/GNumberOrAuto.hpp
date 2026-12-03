@@ -96,6 +96,7 @@ private:
 };
 
 /** @brief The automatic value, written in place of a number ("auto" in a file) */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline constexpr GNumberOrAuto automatic{};
 
 /******************************************************************************/
@@ -106,10 +107,10 @@ inline constexpr GNumberOrAuto automatic{};
  * @return The stream
  */
 inline std::ostream &operator<<(std::ostream &stream, const GNumberOrAuto &value) {
-    if(value.isAutomatic()) {
-        return stream << GNumberOrAuto::AUTO_TEXT;
+    if(const auto &number = value.number()) {
+        return stream << Gem::Common::to_string(*number);
     }
-    return stream << Gem::Common::to_string(*value.number());
+    return stream << GNumberOrAuto::AUTO_TEXT;
 }
 
 /******************************************************************************/

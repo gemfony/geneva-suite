@@ -247,6 +247,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     }
 
     /** @brief Refuses settings that do not fit (the base's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -510,9 +511,11 @@ private:
     /// transient: the most recent error estimate, a result of the run for the caller
     GHesseErrorResult last_error_estimate_;
 
-    /// transient: the dimensionless difference-quotient step (settings_.finite_step/1000, a fraction of the
-    /// normalized parameter range), recomputed in init(). Uniform across parameters, since the
-    /// step is taken in the normalized internal coordinate, so no per-parameter boundary vectors.
+    /**
+     * transient: the dimensionless difference-quotient step (settings_.finite_step/1000, a fraction of the
+     * normalized parameter range), recomputed in init(). Uniform across parameters, since the
+     * step is taken in the normalized internal coordinate, so no per-parameter boundary vectors.
+     */
     double adjusted_finite_step_ = 0.;
 
     // The per-starting-point conjugate-gradient memory (g_{k-1} / d_{k-1} / history-valid flag)
@@ -520,7 +523,6 @@ private:
     // AUXKEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _HISTORY_VALID (see GConjugateGradientDescent.cpp).
     // It remains transient (recomputed during optimization, neither serialized nor restored).
 
-private:
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {
         settings_.check();

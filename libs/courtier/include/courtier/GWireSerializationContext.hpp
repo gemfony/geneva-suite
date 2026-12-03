@@ -146,17 +146,19 @@ struct GWireSerializationContext {
     GWirePeerId peer = 0; ///< server: the destination session; worker: 0 (single upstream)
     GWireBlobRegistry *registry = nullptr; ///< the shared blob store + ack tracker (not owned)
 
-    /// Whether this endpoint may reference a blob BY ID instead of inlining it.
-    ///
-    /// Interning is a SOURCE-side optimization: only the endpoint that owns the registry the receiver
-    /// resolves against -- and that observes its own evictions -- may send an id in place of the
-    /// content. A peer that merely echoes content back to that source must always inline it: its ack
-    /// bookkeeping is its own, so it cannot see the source evict the id, and referencing an evicted
-    /// id would leave the source with an unresolvable reference. True on the server/source, false
-    /// on a worker.
-    ///
-    /// A receiver that meets an id it does not hold cannot load the item (the load throws); a client
-    /// returns that item as failed, and the server then sends it every blob in full again.
+    /**
+     * Whether this endpoint may reference a blob BY ID instead of inlining it.
+     *
+     * Interning is a SOURCE-side optimization: only the endpoint that owns the registry the receiver
+     * resolves against -- and that observes its own evictions -- may send an id in place of the
+     * content. A peer that merely echoes content back to that source must always inline it: its ack
+     * bookkeeping is its own, so it cannot see the source evict the id, and referencing an evicted
+     * id would leave the source with an unresolvable reference. True on the server/source, false
+     * on a worker.
+     *
+     * A receiver that meets an id it does not hold cannot load the item (the load throws); a client
+     * returns that item as failed, and the server then sends it every blob in full again.
+     */
     bool may_intern_blobs = true;
 };
 

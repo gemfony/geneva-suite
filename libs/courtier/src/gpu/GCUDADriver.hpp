@@ -49,6 +49,7 @@ namespace Gem::Courtier::GPU {
  * Private to courtier; not installed.
  */
 struct GCUDADriver {
+    // NOLINTBEGIN(readability-identifier-naming): each member is named after the driver function it holds
     decltype(&::cuGetErrorName) getErrorName = nullptr;
     decltype(&::cuGetErrorString) getErrorString = nullptr;
     decltype(&::cuInit) init = nullptr;
@@ -72,6 +73,7 @@ struct GCUDADriver {
     decltype(&::cuLaunchKernel) launchKernel = nullptr;
     decltype(&::cuOccupancyMaxActiveBlocksPerMultiprocessor)
         occupancyMaxActiveBlocksPerMultiprocessor = nullptr;
+    // NOLINTEND(readability-identifier-naming)
 };
 
 /**

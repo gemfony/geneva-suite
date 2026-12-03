@@ -521,7 +521,7 @@ std::tuple<double, double> GSepCmaEvolutionStrategy::cycleLogic_() {
     );
 
     // 3) Rank and select; update the search distribution.
-    std::vector<std::size_t> ranked = rankPopulation();
+    const std::vector<std::size_t> ranked = rankPopulation();
     updateDistribution(ranked);
 
     // 4) Report the best fitness of this iteration by the first criterion.

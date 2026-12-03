@@ -97,8 +97,10 @@ struct GMPICascadeConfig {
     std::uint16_t groupSize = GMPICASCADEDEFAULTGROUPSIZE;
     /// How the base communicator is laid out; set by the program, no key
     GMPICascadeLayout layout = GMPICascadeLayout::SUBMITTER_AND_GROUPS;
-    /// The first pause of a polled wait of the cascade after a look that found nothing; the key
-    /// sub_client_poll_pause_min_us of the file
+    /**
+     * The first pause of a polled wait of the cascade after a look that found nothing; the key
+     * sub_client_poll_pause_min_us of the file
+     */
     std::chrono::microseconds pauseMin = GMPIPEERPOLLPAUSEMIN;
     /// The longest pause of a polled wait of the cascade; the key sub_client_poll_pause_max_us
     std::chrono::microseconds pauseMax = GMPIPEERPOLLPAUSEMAX;

@@ -29,7 +29,9 @@
 
 // Standard headers
 #include <algorithm>
+#include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 // CUDA driver API + NVRTC (runtime kernel compilation). No CUDA runtime (cudart) is needed: the
@@ -82,6 +84,63 @@ void nvrtcCheck(nvrtcResult r, const char *what, const std::string &log = {}) {
             << (log.empty() ? std::string{} : ("NVRTC build log:\n" + log + "\n"))
         );
     }
+}
+
+/** @brief Destroys an NVRTC program: the deleter of the program's owner */
+struct NvrtcProgramDeleter {
+    /** @brief Destroys @p program @param program The program */
+    void operator()(nvrtcProgram program) const {
+        nvrtcDestroyProgram(&program);
+    }
+};
+
+/**
+ * @brief Compiles a .cu source with NVRTC for the compute capability of a device.
+ * @param drv The CUDA driver
+ * @param device The device
+ * @param path The path of the source
+ * @return The PTX
+ */
+std::string compiledPtx(const GCUDADriver &drv, CUdevice device, const std::string &path) {
+    const std::string src = Gem::Common::loadTextDataFromFile(path);
+
+    int major = 0;
+    int minor = 0;
+    cuCheck(
+        drv.deviceGetAttribute(&major, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, device),
+        "cuDeviceGetAttribute(major)"
+    );
+    cuCheck(
+        drv.deviceGetAttribute(&minor, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR, device),
+        "cuDeviceGetAttribute(minor)"
+    );
+    const std::string arch =
+        "--gpu-architecture=compute_" + std::to_string(major) + std::to_string(minor);
+
+    nvrtcProgram prog = nullptr;
+    nvrtcCheck(
+        nvrtcCreateProgram(&prog, src.c_str(), path.c_str(), 0, nullptr, nullptr),
+        "nvrtcCreateProgram"
+    );
+    // Owns the program: it is destroyed on every way out, an NVRTC call that fails after the
+    // compilation included
+    const std::unique_ptr<std::remove_pointer_t<nvrtcProgram>, NvrtcProgramDeleter> program_owner(
+        prog
+    );
+    const char *const opts[] = {arch.c_str(), "--std=c++17"};
+    const nvrtcResult cr = nvrtcCompileProgram(prog, 2, opts);
+    std::size_t log_size = 0;
+    nvrtcGetProgramLogSize(prog, &log_size);
+    std::string log(log_size, '\0');
+    if(log_size > 1) {
+        nvrtcGetProgramLog(prog, log.data());
+    }
+    nvrtcCheck(cr, "nvrtcCompileProgram", log);
+    std::size_t ptx_size = 0;
+    nvrtcCheck(nvrtcGetPTXSize(prog, &ptx_size), "nvrtcGetPTXSize");
+    std::string ptx(ptx_size, '\0');
+    nvrtcCheck(nvrtcGetPTX(prog, ptx.data()), "nvrtcGetPTX");
+    return ptx;
 }
 
 } // namespace
@@ -259,51 +318,7 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
         cuCheck(drv.moduleLoadData(&p_->module, ptx.c_str()), "cuModuleLoadData(prebuilt)");
     }
     else {
-        const std::string src = Gem::Common::loadTextDataFromFile(path);
-
-        int major = 0;
-        int minor = 0;
-        cuCheck(
-            drv.deviceGetAttribute(
-                &major,
-                CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR,
-                p_->device
-            ),
-            "cuDeviceGetAttribute(major)"
-        );
-        cuCheck(
-            drv.deviceGetAttribute(
-                &minor,
-                CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR,
-                p_->device
-            ),
-            "cuDeviceGetAttribute(minor)"
-        );
-        const std::string arch =
-            "--gpu-architecture=compute_" + std::to_string(major) + std::to_string(minor);
-
-        nvrtcProgram prog = nullptr;
-        nvrtcCheck(
-            nvrtcCreateProgram(&prog, src.c_str(), path.c_str(), 0, nullptr, nullptr),
-            "nvrtcCreateProgram"
-        );
-        const char *const opts[] = {arch.c_str(), "--std=c++17"};
-        const nvrtcResult cr = nvrtcCompileProgram(prog, 2, opts);
-        std::size_t log_size = 0;
-        nvrtcGetProgramLogSize(prog, &log_size);
-        std::string log(log_size, '\0');
-        if(log_size > 1) {
-            nvrtcGetProgramLog(prog, log.data());
-        }
-        if(cr != NVRTC_SUCCESS) {
-            nvrtcDestroyProgram(&prog);
-            nvrtcCheck(cr, "nvrtcCompileProgram", log);
-        }
-        std::size_t ptx_size = 0;
-        nvrtcCheck(nvrtcGetPTXSize(prog, &ptx_size), "nvrtcGetPTXSize");
-        ptx.resize(ptx_size);
-        nvrtcCheck(nvrtcGetPTX(prog, ptx.data()), "nvrtcGetPTX");
-        nvrtcDestroyProgram(&prog);
+        ptx = compiledPtx(drv, p_->device, path);
         cuCheck(drv.moduleLoadData(&p_->module, ptx.c_str()), "cuModuleLoadData(nvrtc)");
     }
 

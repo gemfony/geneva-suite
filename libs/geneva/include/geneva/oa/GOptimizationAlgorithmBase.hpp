@@ -105,33 +105,45 @@ class GAdaptionConfig;
  * member's current value). check() refuses values that do not fit; it never corrects them.
  */
 struct GOptimizationAlgorithmSettings {
-    /// The number of threads used for parallel organizational work (adaption, recombination, ...);
-    /// 0: one per hardware thread assigned to the process
+    /**
+     * The number of threads used for parallel organizational work (adaption, recombination, ...);
+     * 0: one per hardware thread assigned to the process
+     */
     std::uint16_t n_adaption_threads = Gem::Common::DEFAULTNHARDWARETHREADS;
     std::uint32_t max_iterations = DEFAULTMAXIT; ///< The maximum number of iterations (0: none)
     std::uint32_t min_iterations = DEFAULTMINIT; ///< The minimum number of iterations
     /// The maximum number of iterations without improvement, after which the run stops (0: none)
     std::uint32_t max_stall_iterations = DEFAULTMAXSTALLIT;
-    /// The maximum number of evaluations of the run (0: no limit). A run uses at most this many,
-    /// often fewer: it ends before an iteration that would exceed it, never within one
+    /**
+     * The maximum number of evaluations of the run (0: no limit). A run uses at most this many,
+     * often fewer: it ends before an iteration that would exceed it, never within one
+     */
     std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
-    /// A file which, when modified after the start of the run, ends it (terminate_on_file_modification);
-    /// not set: none
+    /**
+     * A file which, when modified after the start of the run, ends it (terminate_on_file_modification);
+     * not set: none
+     */
     std::optional<std::string> termination_file;
     bool terminate_on_file_modification =
         false; ///< Whether a change of termination_file ends the run
-    /// The number of iterations without improvement after which the individuals are asked to update
-    /// their internal data structures (0: never)
+    /**
+     * The number of iterations without improvement after which the individuals are asked to update
+     * their internal data structures (0: never)
+     */
     std::uint32_t stall_counter_threshold = DEFAULTSTALLCOUNTERTHRESHOLD;
     /// The time-to-live (in dispatch rounds) of an entry of a networked consumer's late-return buffer
     std::uint64_t late_return_ttl = DEFAULTLATERETURNTTL;
-    /// The capacity of a networked consumer's late-return buffer, as a multiple of the population
-    /// size (0: no late-return buffering)
+    /**
+     * The capacity of a networked consumer's late-return buffer, as a multiple of the population
+     * size (0: no late-return buffering)
+     */
     double late_return_cap_factor = DEFAULTLATERETURNCAPFACTOR;
     /// The number of iterations after which a report is issued (0: none)
     std::uint32_t report_interval = DEFAULTREPORTITER;
-    /// The number of best individuals recorded: the capacity of the global and of the iteration archive
-    /// (0: no limit; the global archive then keeps every distinct individual offered to it)
+    /**
+     * The number of best individuals recorded: the capacity of the global and of the iteration archive
+     * (0: no limit; the global archive then keeps every distinct individual offered to it)
+     */
     std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS;
     /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
     std::int32_t cp_interval = DEFAULTCHECKPOINTIT;
@@ -152,6 +164,7 @@ struct GOptimizationAlgorithmSettings {
 
     /** @brief The description of the settings (the keys of the configuration file)
      *  @return A tuple of the entries */
+    // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
     static auto settings() {
         using S = GOptimizationAlgorithmSettings;
         using Gem::Common::setting;
@@ -271,7 +284,7 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "quality_threshold",
                     &S::quality_threshold,
-                    "A threshold; the run stops once the best fitness equals it or is better;\n"
+                    "A threshold; the run stops once the best fitness equals it or is better; "
                     "it is used only when has_quality_threshold is true"
                 ),
                 setting(
@@ -750,8 +763,10 @@ protected:
     /***************************************************************************/
     // Some data
 
-    /// transient: a random number generator (follows the HAP_RANDOM_SOURCE-selected backend); the
-    /// numbers come from a proxy of the process-wide factory
+    /**
+     * transient: a random number generator (follows the HAP_RANDOM_SOURCE-selected backend); the
+     * numbers come from a proxy of the process-wide factory
+     */
     Gem::Hap::GRandom gr_;
     /// transient: access to uniformly distributed double random values, stateless between draws
     std::uniform_real_distribution<double> uniform_real_distribution_;
@@ -955,8 +970,10 @@ public:
 private:
     bool resumed_from_checkpoint_ =
         false; ///< transient: set by the loading of a checkpoint (see resumedFromCheckpoint())
-    /// transient: whether this job goes on with a run resumed from a checkpoint; set at the setup of
-    /// the job from resumed_from_checkpoint_ and kept for the whole job (inFirstIteration())
+    /**
+     * transient: whether this job goes on with a run resumed from a checkpoint; set at the setup of
+     * the job from resumed_from_checkpoint_ and kept for the whole job (inFirstIteration())
+     */
     bool continues_run_ = false;
 
     /***************************************************************************/
@@ -1188,15 +1205,21 @@ private:
     std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (getChainOffset())
     std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far
 
-    /// A priority queue with the best individuals found so far; a run sizes it to the setting
-    /// n_record_best_individuals at its start
+    /**
+     * A priority queue with the best individuals found so far; a run sizes it to the setting
+     * n_record_best_individuals at its start
+     */
     Genome::GGenomeFixedSizePriorityQueue best_global_individuals_pq_{DEFNRECORDBESTINDIVIDUALS};
-    /// A priority queue with the best individuals of a given iteration, of the same capacity as the
-    /// global one
+    /**
+     * A priority queue with the best individuals of a given iteration, of the same capacity as the
+     * global one
+     */
     Genome::GGenomeFixedSizePriorityQueue best_iteration_individuals_pq_{DEFNRECORDBESTINDIVIDUALS};
 
-    /// The nominal size of the population of an algorithm whose size follows from the genome, set
-    /// by its run (see defaultPopulationSize_())
+    /**
+     * The nominal size of the population of an algorithm whose size follows from the genome, set
+     * by its run (see defaultPopulationSize_())
+     */
     std::size_t default_population_size_ = DEFAULTPOPULATIONSIZE;
     std::tuple<double, double> best_known_primary_fitness_ =
         std::tuple<double, double>(0., 0.); ///< Records the best primary fitness found so far
@@ -1208,19 +1231,25 @@ private:
     std::uint32_t stall_counter_ = 0; ///< Counts the number of iterations without improvement
 
     mutable std::string cp_last_; ///< The name of the last saved checkpoint (empty: none yet)
-    /// transient: the time limit of this run (max_duration from the start of optimize()), on the
-    /// steady clock, which a step of the system time does not move; not checkpointed, so a resumed
-    /// run measures from its own start
+    /**
+     * transient: the time limit of this run (max_duration from the start of optimize()), on the
+     * steady clock, which a step of the system time does not move; not checkpointed, so a resumed
+     * run measures from its own start
+     */
     Gem::Common::GTimeLimit run_time_limit_;
-    /// transient: the start time of this run for the touchHalt feature, on the clock of the
-    /// file system, against which the termination file's modification time is compared
+    /**
+     * transient: the start time of this run for the touchHalt feature, on the clock of the
+     * file system, against which the termination file's modification time is compared
+     */
     mutable std::filesystem::file_time_type file_start_time_;
     std::atomic<bool> halted_{true}; ///< Set to true when halt() has returned "true"
-    /// A collection of monitors. Shared, not owned: a monitor registered through GOptimizer is
-    /// co-owned by GOptimizer and by every algorithm of a chain, so that it observes the whole run
-    /// (see GOptimizer::pluggable_monitors_cnt_). Deep-cloned only when one algorithm is loaded
-    /// from another, which is a different object and must not share the original's monitors. Not
-    /// taken from a checkpoint: the monitors belong to the job (jobSettings_()).
+    /**
+     * A collection of monitors. Shared, not owned: a monitor registered through GOptimizer is
+     * co-owned by GOptimizer and by every algorithm of a chain, so that it observes the whole run
+     * (see GOptimizer::pluggable_monitors_cnt_). Deep-cloned only when one algorithm is loaded
+     * from another, which is a different object and must not share the original's monitors. Not
+     * taken from a checkpoint: the monitors belong to the job (jobSettings_()).
+     */
     std::vector<std::shared_ptr<GBasePluggableOM>> pluggable_monitors_cnt_;
 
     /**

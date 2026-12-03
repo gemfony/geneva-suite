@@ -540,6 +540,35 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
 
 /******************************************************************************/
 /**
+ * @brief Whether the variables of a setup start from random values: as the setup says per variable
+ * (initRandom), else as configured. All variables start alike, as randomInit() draws every active
+ * one.
+ *
+ * @param vars The variables of the setup document
+ * @param init_values The configured start ("random" for a random one)
+ * @return Whether the start is random
+ * @throws gem_exception if only some of the variables ask for a random start
+ */
+static bool randomStartOf(const boost::json::array &vars, const std::string &init_values) {
+    std::size_t n_random = 0;
+    for(boost::json::value const &var : vars) {
+        auto const *init_random = var.as_object().if_contains("initRandom");
+        if(init_random ? init_random->as_bool() : init_values == "random") {
+            ++n_random;
+        }
+    }
+    if(n_random != 0 and n_random != vars.size()) {
+        throw Gem::Common::gem_exception(
+            Gem::Common::g_error_streamer()
+            << "The setup asks for a random start of " << n_random << " of its " << vars.size()
+            << " variables; only all or none are supported" << '\n'
+        );
+    }
+    return n_random != 0;
+}
+
+/******************************************************************************/
+/**
  * @brief Builds the flat genome from the external evaluator's setup document, recording the discovered
  * run-id and expected result count back into @p c. Extracted from buildGenome() (the authoring phase).
  *
@@ -588,24 +617,7 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
             );
         }
 
-        // A random start: as the setup says per variable (initRandom), else as configured. All
-        // variables start alike, as randomInit() draws every active one.
-        std::size_t n_random = 0;
-        for(Json::value const &var : var_set_node) {
-            Json::object const &var_subtree = var.as_object();
-            auto const *init_random = var_subtree.if_contains("initRandom");
-            if(init_random ? init_random->as_bool() : c.init_values == "random") {
-                ++n_random;
-            }
-        }
-        if(n_random != 0 and n_random != n_var) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "The setup asks for a random start of " << n_random << " of its " << n_var
-                << " variables; only all or none are supported" << '\n'
-            );
-        }
-        c.random_start = n_random != 0;
+        c.random_start = randomStartOf(var_set_node, c.init_values);
 
         for(Json::value const &var : var_set_node) {
             Json::object const &var_subtree = var.as_object();
@@ -619,14 +631,15 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
                     // Take this as a sign that the parameter should not be modified.
                     gb.addDouble(
                           Genome::Bounds{
-                              init_value,
-                              std::max(1.0001 * init_value, init_value + 0.0001)
+                              .lower = init_value,
+                              .upper = std::max(1.0001 * init_value, init_value + 0.0001)
                           }
                     )
                         .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
                 }
                 else {
-                    gb.addDouble(Genome::Bounds{min_var, max_var}).init(init_value);
+                    gb.addDouble(Genome::Bounds{.lower = min_var, .upper = max_var})
+                        .init(init_value);
                 }
             }
             else {

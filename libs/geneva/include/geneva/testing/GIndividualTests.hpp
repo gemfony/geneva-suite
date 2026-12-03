@@ -111,8 +111,10 @@ namespace Gem::Geneva::Testing {
  */
 template <typename T>
 struct GIndividualCheckSettings {
-    /// Whether evaluate() is a function of the parameters alone; false for a class whose evaluate()
-    /// is stochastic on purpose, so that no two evaluations are compared
+    /**
+     * Whether evaluate() is a function of the parameters alone; false for a class whose evaluate()
+     * is stochastic on purpose, so that no two evaluations are compared
+     */
     bool repeatable_evaluation = true;
     /// How many random initializations are checked against the bounds
     std::size_t n_random_inits = 100;

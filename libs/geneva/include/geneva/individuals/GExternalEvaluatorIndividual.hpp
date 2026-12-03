@@ -267,6 +267,7 @@ public:
 
         /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          *  @return The description */
+        // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
@@ -356,8 +357,8 @@ public:
                     "custom_options",
                     &Config::custom_options,
                     "Any custom options you wish to pass to the external evaluator,\n"
-                    "split at whitespace into separate arguments (no shell, no quoting);\n"
-                    "null for none"
+                    "split at whitespace into separate arguments (no shell, no quoting); null for "
+                    "none"
                 ),
                 setting(
                     "parameter_file",
@@ -381,7 +382,7 @@ public:
                 setting(
                     "evaluation_time_limit",
                     &Config::evaluation_time_limit,
-                    "The time in seconds after which an evaluation is ended and counts as failed;\n"
+                    "The time in seconds after which an evaluation is ended and counts as failed; "
                     "0: none"
                 )
             );

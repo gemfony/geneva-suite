@@ -482,12 +482,16 @@ private:
     std::atomic<std::uint16_t> n_producer_threads_{
         autoProducerThreadCount()
     }; ///< The number of threads used to produce random numbers (hardware-derived by default)
-    /// The producer threads that have not ended: counted up before a thread is created, down by the
-    /// producer when it ends. A draw that times out while it is 0 throws instead of waiting for ever.
+    /**
+     * The producer threads that have not ended: counted up before a thread is created, down by the
+     * producer when it ends. A draw that times out while it is 0 throws instead of waiting for ever.
+     */
     std::atomic<std::uint32_t> n_living_producers_{0};
 
-    /// The producers' reservation in the process-wide thread budget (taken when the producer
-    /// threads are lazily started, returned after they are joined in finalize()).
+    /**
+     * The producers' reservation in the process-wide thread budget (taken when the producer
+     * threads are lazily started, returned after they are joined in finalize()).
+     */
     Gem::Common::Concurrency::GThreadBudget::Reservation producer_budget_;
 
     Gem::Common::Concurrency::GThreadGroup
@@ -507,16 +511,20 @@ private:
         FACTORYQUEUEBACKEND>
         p_ret_bfr_;
 
-    /// Orders the start of producer threads: the first getNewRandomContainer() and
-    /// setNProducerThreads(). Not held by the first draw while it waits for the start. Also guards
-    /// last_producer_error_ (a producer reports its start as finished before it takes the lock).
+    /**
+     * Orders the start of producer threads: the first getNewRandomContainer() and
+     * setNProducerThreads(). Not held by the first draw while it waits for the start. Also guards
+     * last_producer_error_ (a producer reports its start as finished before it takes the lock).
+     */
     mutable std::mutex thread_creation_mutex_;
     /// The error with which the last failing producer ended (guarded by thread_creation_mutex_)
     std::string last_producer_error_;
 
-    /// Source of non-deterministic random numbers. getSeed() draws a fresh set of entropy words
-    /// from it for every seed batch -- a std::seed_seq built once and kept would regenerate the
-    /// same batch each time (see the comment in GRandomFactory::getSeed()).
+    /**
+     * Source of non-deterministic random numbers. getSeed() draws a fresh set of entropy words
+     * from it for every seed batch -- a std::seed_seq built once and kept would regenerate the
+     * same batch each time (see the comment in GRandomFactory::getSeed()).
+     */
     std::random_device nondet_rng_;
 
     mutable std::mutex seeding_mutex_; ///< Regulates start-up of the seeding process

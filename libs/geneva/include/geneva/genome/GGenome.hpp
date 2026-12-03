@@ -121,8 +121,10 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
-    /// The wire-protocol seam (GGenomeWireProtocol.hpp) writes a returned evaluation onto a live
-    /// population element, which is exactly what the protected result/validity setters exist for.
+    /**
+     * The wire-protocol seam (GGenomeWireProtocol.hpp) writes a returned evaluation onto a live
+     * population element, which is exactly what the protected result/validity setters exist for.
+     */
     friend struct Gem::Courtier::GWireProtocolT<GGenome>;
 
     /** @brief The typed half this class derives (result store and pre-/post-processors) */
@@ -900,8 +902,10 @@ private:
 
     /// transient: the layout the cache is keyed to (re-keyed after a load, see postLoad_())
     mutable std::shared_ptr<const GGenomeLayout> counts_layout_sp_;
-    /// transient: the cached counts [channel: d/f/i/b][activity mode: ALL/ACTIVEONLY/INACTIVEONLY],
-    /// recomputed from the layout
+    /**
+     * transient: the cached counts [channel: d/f/i/b][activity mode: ALL/ACTIVEONLY/INACTIVEONLY],
+     * recomputed from the layout
+     */
     mutable std::array<std::array<std::size_t, 3>, 4> counts_cache_{};
 
     /***************************************************************************/

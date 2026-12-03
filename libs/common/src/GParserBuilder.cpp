@@ -38,6 +38,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <ios>
 #include <iostream>
 #include <map>
@@ -298,8 +299,8 @@ GParsableI &GParsableI::operator<<([[maybe_unused]] nextComment const &nc) {
 /**
  * @brief Splits a comment into the lines of a configuration file.
  *
- * A newline is a line break; a ';' ends its line and stays at its end, so that the lines joined with
- * spaces give the comment back (a newline read as a space). Each line is trimmed; empty ones are left out.
+ * A newline is the only line break: a ';' is punctuation and stays where it is. Each line is trimmed;
+ * empty ones are left out.
  *
  * @param comment The comment string to be split (an empty string yields no lines)
  * @return The lines obtained from @p comment
@@ -310,15 +311,8 @@ std::vector<std::string> GParsableI::splitComment(std::string const &comment) {
     std::istringstream buffer(comment);
     std::string line;
     while(std::getline(buffer, line)) {
-        auto pieces = Gem::Common::splitFields(line, ";");
-        for(std::size_t i = 0; i < pieces.size(); i++) {
-            // Every piece but the last was ended by a ';'
-            if(i + 1 < pieces.size()) {
-                pieces[i] += ';';
-            }
-            if(not pieces[i].empty()) {
-                results.push_back(std::move(pieces[i]));
-            }
+        if(auto trimmed = Gem::Common::trimWhitespace(line); not trimmed.empty()) {
+            results.push_back(std::move(trimmed));
         }
     }
 
@@ -455,67 +449,85 @@ void GParserBuilder::loadFromDocument(
     // cached document to every produced object, and the check must not re-run per
     // object.
     if(run_unknown_key_check && check_unknown_keys_) {
-        // Each parameter reports the top-level JSON key it occupies; combined parameters nest
-        // their sub-options under a single group label, which is then the top-level key, and
-        // name the keys of the group (groupConfigKeys()).
-        std::map<std::string, std::vector<std::string>> known_keys;
-        for(auto const &proxy_ptr : file_parameter_proxies_) {
-            known_keys.emplace(proxy_ptr->topLevelConfigKey(), proxy_ptr->groupConfigKeys());
-        }
-        std::vector<std::string> known_list;
-        for(auto const &entry : known_keys) {
-            known_list.push_back(entry.first);
-        }
-        // An unknown key, as the message shows it, and the names it is compared with
-        std::vector<std::pair<std::string, std::vector<std::string> const *>> unknown;
-        for(auto const &key_value : obj) {
-            const std::string key(key_value.key());
-            auto const known = known_keys.find(key);
-            if(key == "header") {
-                continue;
-            }
-            if(known == known_keys.end()) {
-                unknown.emplace_back(key, &known_list);
-                continue;
-            }
-            if(known->second.empty() || not key_value.value().is_object()) {
-                continue; // not a group, or a malformed one, which its parameter refuses
-            }
-            for(auto const &member : key_value.value().get_object()) {
-                const std::string sub_key(member.key());
-                if(std::ranges::find(known->second, sub_key) == known->second.end()) {
-                    unknown.emplace_back(key + "/" + sub_key, &known->second);
-                }
-            }
-        }
-        for(auto const &[key, names] : unknown) {
-            const std::string word = key.substr(key.find('/') + 1);
-            const std::optional<std::string> nearest = nearestName(word, *names);
-            const std::string proposal =
-                nearest ? "Did you mean \"" + *nearest + "\"?" : "No known key is similar.";
-            if(unknown_key_is_error_) {
-                throw gem_exception(
-                    g_error_streamer()
-                    << "Configuration file " << config_path.string() << '\n'
-                    << "contains the unknown key \"" << key
-                    << "\" that no registered parameter consumes. " << proposal << '\n'
-                    << "A program started with " << IGNORE_UNKNOWN_KEYS_FLAG
-                    << " warns about such a key and ignores it." << '\n'
-                );
-            }
-            GEM_LOGGER << "In GParserBuilder::loadFromDocument(): Warning!" << '\n'
-                       << "Configuration file " << config_path.string() << '\n'
-                       << "contains the unknown key \"" << key
-                       << "\" that no registered parameter consumes; it will be ignored. "
-                       << proposal << '\n'
-                       << GEM_LOGGING;
-        }
+        checkUnknownKeys_(obj, config_path);
     }
 
     // Load the data into our objects and execute the relevant call-back functions
     for(auto const &proxy_ptr : file_parameter_proxies_) {
         proxy_ptr->load_from(obj);
         proxy_ptr->executeCallBackFunction();
+    }
+}
+
+/******************************************************************************/
+/**
+ * The unknown-key diagnostic of loadFromDocument(): detects configuration-file keys that no
+ * registered parameter consumes (config/code drift -- a renamed or stale key), with the nearest
+ * known key as a proposal. An unknown key is an error or, if unknown keys are allowed, a warning.
+ *
+ * @param obj The root object of the configuration document
+ * @param config_path The originating file path, used only for diagnostic messages (may be empty)
+ * @throws gem_exception for an unknown key while unknown keys are errors
+ */
+void GParserBuilder::checkUnknownKeys_(
+    boost::json::object const &obj,
+    std::filesystem::path const &config_path
+) const {
+    // Each parameter reports the top-level JSON key it occupies; combined parameters nest
+    // their sub-options under a single group label, which is then the top-level key, and
+    // name the keys of the group (groupConfigKeys()).
+    std::map<std::string, std::vector<std::string>> known_keys;
+    for(auto const &proxy_ptr : file_parameter_proxies_) {
+        known_keys.emplace(proxy_ptr->topLevelConfigKey(), proxy_ptr->groupConfigKeys());
+    }
+    std::vector<std::string> known_list;
+    known_list.reserve(known_keys.size());
+    for(auto const &entry : known_keys) {
+        known_list.push_back(entry.first);
+    }
+    // An unknown key, as the message shows it, and the names it is compared with
+    std::vector<std::pair<std::string, std::vector<std::string> const *>> unknown;
+    for(auto const &key_value : obj) {
+        const std::string key(key_value.key());
+        auto const known = known_keys.find(key);
+        if(key == "header") {
+            continue;
+        }
+        if(known == known_keys.end()) {
+            unknown.emplace_back(key, &known_list);
+            continue;
+        }
+        if(known->second.empty() || not key_value.value().is_object()) {
+            continue; // not a group, or a malformed one, which its parameter refuses
+        }
+        for(auto const &member : key_value.value().get_object()) {
+            const std::string sub_key(member.key());
+            if(std::ranges::find(known->second, sub_key) == known->second.end()) {
+                unknown.emplace_back(std::format("{}/{}", key, sub_key), &known->second);
+            }
+        }
+    }
+    for(auto const &[key, names] : unknown) {
+        const std::string word = key.substr(key.find('/') + 1);
+        const std::optional<std::string> nearest = nearestName(word, *names);
+        const std::string proposal =
+            nearest ? std::format("Did you mean \"{}\"?", *nearest) : "No known key is similar.";
+        if(unknown_key_is_error_) {
+            throw gem_exception(
+                g_error_streamer()
+                << "Configuration file " << config_path.string() << '\n'
+                << "contains the unknown key \"" << key
+                << "\" that no registered parameter consumes. " << proposal << '\n'
+                << "A program started with " << IGNORE_UNKNOWN_KEYS_FLAG
+                << " warns about such a key and ignores it." << '\n'
+            );
+        }
+        GEM_LOGGER << "In GParserBuilder::loadFromDocument(): Warning!" << '\n'
+                   << "Configuration file " << config_path.string() << '\n'
+                   << "contains the unknown key \"" << key
+                   << "\" that no registered parameter consumes; it will be ignored. " << proposal
+                   << '\n'
+                   << GEM_LOGGING;
     }
 }
 

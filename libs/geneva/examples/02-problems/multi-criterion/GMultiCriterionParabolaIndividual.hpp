@@ -107,9 +107,9 @@ public:
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
-                setting("par_min", &Config::par_min, "The lower boundary of the parabola;"),
-                setting("par_max", &Config::par_max, "The upper boundary of the parabola;"),
-                setting("minima", &Config::minima, "A list of optima, encoded as a string;")
+                setting("par_min", &Config::par_min, "The lower boundary of the parabola"),
+                setting("par_max", &Config::par_max, "The upper boundary of the parabola"),
+                setting("minima", &Config::minima, "A list of optima, encoded as a string")
             );
         }
     };

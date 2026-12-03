@@ -190,6 +190,7 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
     }
 
     /** @brief Refuses settings that do not fit (the base's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -461,14 +462,15 @@ private:
     /// transient: the number of active floating point parameters, derived from the genome in init()
     std::size_t n_fp_parms_ = 0;
 
-    /// The k archived solutions (the pheromone), ranked best-first; empty until the first iteration
-    /// of a new run has evaluated its seeds
+    /**
+     * The k archived solutions (the pheromone), ranked best-first; empty until the first iteration
+     * of a new run has evaluated its seeds
+     */
     GACOSolutionArchive archive_;
 
     /// transient: the cached roulette-wheel probabilities p_l, computed from k and q in init()
     std::vector<double> selection_probabilities_;
 
-private:
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {
         settings_.check();

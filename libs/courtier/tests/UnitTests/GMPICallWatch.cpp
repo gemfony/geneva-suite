@@ -69,9 +69,11 @@ struct Watch {
     std::atomic<std::size_t> communicatorsMade{0};
     std::atomic<bool> failIbcastStart{false}; ///< The next MPI_Ibcast fails at its start
     std::atomic<bool> failTestall{false};     ///< The next MPI_Testall fails
-    /// Guards the two sets, and is held from an MPI call to the bookkeeping of its handles: MPI may
-    /// give a handle that another thread's call has just freed to a new request, and its insertion
-    /// must not come between that call and the erasure of the old one (a data guard of the watch)
+    /**
+     * Guards the two sets, and is held from an MPI call to the bookkeeping of its handles: MPI may
+     * give a handle that another thread's call has just freed to a new request, and its insertion
+     * must not come between that call and the erasure of the old one (a data guard of the watch)
+     */
     std::mutex mutex;
     std::set<std::uintptr_t> pendingCollectives; ///< Started non-blocking collectives not completed
     std::set<std::uintptr_t> aliveCommunicators; ///< Communicators made and not freed

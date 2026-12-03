@@ -236,10 +236,12 @@ public:
     }
 
     /***************************************************************************/
-    /// The warning fires when the reserved total exceeds ceiling() times this factor. A factor
-    /// above 1 is deliberate: a compute pool and an io pool legitimately overlap (io threads
-    /// mostly block), so ~2x the core count is normal -- the warning should catch pathology,
-    /// not the default configuration (~1.3x with the fixed organizational-pool default).
+    /**
+     * The warning fires when the reserved total exceeds ceiling() times this factor. A factor
+     * above 1 is deliberate: a compute pool and an io pool legitimately overlap (io threads
+     * mostly block), so ~2x the core count is normal -- the warning should catch pathology,
+     * not the default configuration (~1.3x with the fixed organizational-pool default).
+     */
     static constexpr double OVERSUBSCRIPTION_FACTOR = 2.0;
 
 private:
@@ -298,9 +300,11 @@ private:
     }
 
     /***************************************************************************/
-    /// The warning re-arms when the total drops back below the threshold, but fires at most
-    /// this often per process -- a run whose pool churn oscillates around the threshold (e.g. a
-    /// meta-optimization constructing sub-pools per generation) must not spam the log.
+    /**
+     * The warning re-arms when the total drops back below the threshold, but fires at most
+     * this often per process -- a run whose pool churn oscillates around the threshold (e.g. a
+     * meta-optimization constructing sub-pools per generation) must not spam the log.
+     */
     static constexpr unsigned int MAX_WARNINGS = 3;
 
     mutable std::mutex mutex_;             ///< Guards all bookkeeping below

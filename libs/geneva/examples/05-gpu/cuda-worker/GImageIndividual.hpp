@@ -219,177 +219,179 @@ public:
                 setting(
                     "min_size",
                     &Config::min_size,
-                    "The minimum size of the triangle in percent of the canvas;"
-                    "The allowed value range is [0,maxSize[;"
+                    "The minimum size of the triangle in percent of the canvas\n"
+                    "The allowed value range is [0,maxSize["
                 ),
                 setting(
                     "max_size",
                     &Config::max_size,
-                    "The maximum size of the triangle in percent of the canvas;"
-                    "The allowed value range is ]minSize,1];"
+                    "The maximum size of the triangle in percent of the canvas\n"
+                    "The allowed value range is ]minSize,1]"
                 ),
                 setting(
                     "start_size",
                     &Config::start_size,
-                    "The size every triangle starts with, in percent of the canvas;"
-                    "The allowed value range is [min_size,max_size[;"
-                    "A value < 0 (the default) draws each size at random in [min_size,max_size[;"
+                    "The size every triangle starts with, in percent of the canvas\n"
+                    "The allowed value range is [min_size,max_size[\n"
+                    "A value < 0 (the default) draws each size at random in [min_size,max_size["
                 ),
                 setting(
                     "min_opaqueness",
                     &Config::min_opaqueness,
-                    "The minimum allowed opaqueness of triangles;"
-                    "The allowed value range is [0,maxOpaqueness[;"
+                    "The minimum allowed opaqueness of triangles\n"
+                    "The allowed value range is [0,maxOpaqueness["
                 ),
                 setting(
                     "max_opaqueness",
                     &Config::max_opaqueness,
-                    "The maximum allowed opaqueness of triangles;"
-                    "The allowed value range is ]minOpaqueness,1];"
+                    "The maximum allowed opaqueness of triangles\n"
+                    "The allowed value range is ]minOpaqueness,1]"
                 ),
                 setting(
                     "adapt_ad_prob",
                     &Config::adapt_ad_prob,
                     "Determines the rate of adaption of adProb. Set to 0, if you do not need this "
-                    "feature;"
+                    "feature"
                 ),
                 setting(
                     "loc_adapt_ad_prob",
                     &Config::loc_adapt_ad_prob,
                     "Determines the rate of adaption of location-adProb. Set to 0, if you do not "
                     "need "
-                    "this feature;"
+                    "this feature"
                 ),
                 setting(
                     "min_ad_prob",
                     &Config::min_ad_prob,
-                    "The lower allowed boundary for adProb-variation;"
+                    "The lower allowed boundary for adProb-variation"
                 ),
                 setting(
                     "max_ad_prob",
                     &Config::max_ad_prob,
-                    "The upper allowed boundary for adProb-variation;"
+                    "The upper allowed boundary for adProb-variation"
                 ),
                 setting(
                     "loc_min_ad_prob",
                     &Config::loc_min_ad_prob,
-                    "The lower allowed boundary for loc_adProb-variation;"
+                    "The lower allowed boundary for loc_adProb-variation"
                 ),
                 setting(
                     "loc_max_ad_prob",
                     &Config::loc_max_ad_prob,
-                    "The upper allowed boundary for loc_adProb-variation;"
+                    "The upper allowed boundary for loc_adProb-variation"
                 ),
                 setting(
                     "ad_prob",
                     &Config::ad_prob,
-                    "The probability for random adaptions of values in evolutionary algorithms;"
-                    "The allowed value range is [0,1];"
+                    "The probability for random adaptions of values in evolutionary algorithms\n"
+                    "The allowed value range is [0,1]"
                 ),
                 setting(
                     "loc_ad_prob",
                     &Config::loc_ad_prob,
                     "The probability for random adaptions of location parameters of values in "
-                    "evolutionary algorithms;"
-                    "The allowed value range is [0,1];"
+                    "evolutionary algorithms\n"
+                    "The allowed value range is [0,1]"
                 ),
                 setting(
                     "sigma",
                     &Config::sigma,
-                    "The sigma for gauss-adaption in ES;"
-                    "sigma must be positive;"
-                    "Recommended value range [0,1];"
+                    "The sigma for gauss-adaption in ES\n"
+                    "sigma must be positive\n"
+                    "Recommended value range [0,1]"
                 ),
                 setting(
                     "min_sigma",
                     &Config::min_sigma,
-                    "The minimum value of sigma;"
-                    "minSigma must be positive and smaller than maxSigma;"
+                    "The minimum value of sigma\n"
+                    "minSigma must be positive and smaller than maxSigma"
                 ),
                 setting(
                     "max_sigma",
                     &Config::max_sigma,
-                    "The maximum value of sigma;"
-                    "maxSigma must be positive and larger than minSigma;"
+                    "The maximum value of sigma\n"
+                    "maxSigma must be positive and larger than minSigma"
                 ),
                 setting(
                     "sigma_sigma",
                     &Config::sigma_sigma,
                     "The self-adaption rate of sigma: a number in [0,1], used as written, or "
-                    "\"auto\";an automatic rate is chosen by the algorithm and stated at the start "
+                    "\"auto\":\nan automatic rate is chosen by the algorithm and stated at the "
+                    "start "
                     "of a run (the EA's SELF_ADAPT_SCALED: the dimension-scaled rate, otherwise "
-                    "0.2);"
+                    "0.2)"
                 ),
                 setting(
                     "loc_sigma",
                     &Config::loc_sigma,
-                    "The sigma for gauss-adaption of location parameters in ES;"
-                    "loc_sigma must be positive;"
-                    "Recommended value range [0,1];"
+                    "The sigma for gauss-adaption of location parameters in ES\n"
+                    "loc_sigma must be positive\n"
+                    "Recommended value range [0,1]"
                 ),
                 setting(
                     "loc_min_sigma",
                     &Config::loc_min_sigma,
-                    "The minimum value of sigma for location parameters;"
-                    "loc_minSigma must be positive and smaller than loc_maxSigma;"
+                    "The minimum value of sigma for location parameters\n"
+                    "loc_minSigma must be positive and smaller than loc_maxSigma"
                 ),
                 setting(
                     "loc_max_sigma",
                     &Config::loc_max_sigma,
-                    "The maximum value of sigma for location parameters;"
-                    "loc_maxSigma must be positive and larger than loc_minSigma;"
+                    "The maximum value of sigma for location parameters\n"
+                    "loc_maxSigma must be positive and larger than loc_minSigma"
                 ),
                 setting(
                     "loc_sigma_sigma",
                     &Config::loc_sigma_sigma,
                     "The self-adaption rate of loc_sigma: a number in [0,1], used as written, or "
-                    "\"auto\";an automatic rate is chosen by the algorithm and stated at the start "
+                    "\"auto\":\nan automatic rate is chosen by the algorithm and stated at the "
+                    "start "
                     "of a run (the EA's SELF_ADAPT_SCALED: the dimension-scaled rate, otherwise "
-                    "0.2);"
+                    "0.2)"
                 ),
                 setting(
                     "bg_red",
                     &Config::bg_red,
-                    "The initial background color (red channel);"
-                    "Negative values mean random initialization;"
-                    "Otherwise the allowed value range is [0.,1.];"
+                    "The initial background color (red channel)\n"
+                    "Negative values mean random initialization\n"
+                    "Otherwise the allowed value range is [0.,1.]"
                 ),
                 setting(
                     "bg_green",
                     &Config::bg_green,
-                    "The initial background color (green channel);"
-                    "Negative values mean random initialization;"
-                    "Otherwise the allowed value range is [0.,1.];"
+                    "The initial background color (green channel)\n"
+                    "Negative values mean random initialization\n"
+                    "Otherwise the allowed value range is [0.,1.]"
                 ),
                 setting(
                     "bg_blue",
                     &Config::bg_blue,
-                    "The initial background color (blue channel);"
-                    "Negative values mean random initialization;"
-                    "Otherwise the allowed value range is [0.,1.];"
+                    "The initial background color (blue channel)\n"
+                    "Negative values mean random initialization\n"
+                    "Otherwise the allowed value range is [0.,1.]"
                 ),
                 setting(
                     "n_triangles",
                     &Config::n_triangles,
-                    "The number of triangles that will constitute;"
-                    "each candidate image;"
+                    "The number of triangles that will constitute "
+                    "each candidate image\n"
                     "Allowed value range [1,1000]"
                 ),
                 setting(
                     "alpha_sort",
                     &Config::alpha_sort,
-                    "Whether triangles should be sorted according;"
-                    "to their alpha channel;"
+                    "Whether triangles should be sorted according "
+                    "to their alpha channel"
                 ),
                 setting(
                     "mutate_alpha_channel",
                     &Config::mutate_alpha_channel,
-                    "Whether the alpha channel shall be mutated;"
+                    "Whether the alpha channel shall be mutated"
                 ),
                 setting(
                     "change_bg_color",
                     &Config::change_bg_color,
-                    "Whether the background color shall be mutated;"
+                    "Whether the background color shall be mutated"
                 )
             );
         }
@@ -457,7 +459,7 @@ private:
     bool alphaSort_{GII_DEF_ALPHASORT};
     ///< Indicates whether triangles should be sorted according to their alpha channel
     bool changeBGColor_{GII_DEF_CHBGCOLOR}; ///< Whether the background color should be mutated
-    ///< Indicates whether the alpha-channel of triangle colors shall be mutated
+    /// Indicates whether the alpha-channel of triangle colors shall be mutated
     bool mutateAlphaChannel_{GII_DEF_MUTATE_ALPHA_CHANNEL};
 
 protected:

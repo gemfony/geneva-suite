@@ -172,13 +172,14 @@ private:
         catch(std::exception const &e) {
             std::cerr << e.what() << "A class derived from GGenomeT travels under its class_name \""
                       << archiveTag() << "\": give one of the two classes another class_name."
-                      << std::endl;
+                      << '\n';
             std::terminate();
         }
         return true;
     }
 
     /** @brief Set once, by the registration of derived_type for checkpoints and the network */
+    // NOLINTNEXTLINE(readability-identifier-naming): kept for what its initializer does at start-up
     static inline bool const archive_registration_ = registerForArchives_();
 };
 

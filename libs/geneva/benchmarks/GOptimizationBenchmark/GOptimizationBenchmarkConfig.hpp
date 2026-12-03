@@ -110,7 +110,7 @@ public:
             resultFile_,
             resultFile_,
             VAR_IS_ESSENTIAL,
-            "The name of a file to which results of the;benchmark should be written"
+            "The name of a file to which results of the benchmark should be written"
         );
 
         // Read in the configuration file

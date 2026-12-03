@@ -283,6 +283,15 @@ std::shared_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
  */
 void GGenome::crossOverInPlace(GGenome const &other) {
     const bool same_layout = (layout_ == other.layout_);
+    // The internal value of an external one (a floating-point value), or the value itself
+    const auto internal_of = [&]<typename T>(T x, std::size_t k) -> T {
+        if constexpr(std::is_floating_point_v<T>) {
+            return externalToInternalChecked<T>(channelLayout<T>(), x, k);
+        }
+        else {
+            return x;
+        }
+    };
     const auto splice = [&]<typename T>(std::vector<T> &mine, std::vector<T> const &theirs) {
         if(mine.size() <= 1 || mine.size() != theirs.size() || &mine == &theirs) {
             return;
@@ -292,13 +301,8 @@ void GGenome::crossOverInPlace(GGenome const &other) {
         if constexpr(CHANNEL_INDEX<T> < 3) {
             if(not same_layout) {
                 for(std::size_t k = pos; k < mine.size(); ++k) {
-                    const T x = externalValue<T>(other.channelLayout<T>(), theirs[k], k);
-                    if constexpr(std::is_floating_point_v<T>) {
-                        mine[k] = externalToInternalChecked<T>(channelLayout<T>(), x, k);
-                    }
-                    else {
-                        mine[k] = x;
-                    }
+                    mine[k] =
+                        internal_of(externalValue<T>(other.channelLayout<T>(), theirs[k], k), k);
                 }
                 return;
             }

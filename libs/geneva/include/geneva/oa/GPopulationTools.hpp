@@ -88,6 +88,7 @@ const Genome::GGenome &genomeOf(const item_type &item) {
  * @return The raw and the transformed fitness of the best individual
  */
 template <std::ranges::forward_range range_type>
+// NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): the range is only read, in place
 [[nodiscard]] std::tuple<double, double> bestFitness(range_type &&individuals) {
     Gem::Common::checkThat(
         not std::ranges::empty(individuals),

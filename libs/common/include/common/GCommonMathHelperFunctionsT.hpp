@@ -315,6 +315,7 @@ inline bool isWorseOrEqual(double x, double y, Gem::Common::sortOrder sort_order
  * LOWERISBETTER, a strict weak order for all doubles (std::ranges::less is none once a NaN is among
  * the values). On minimisation values, such as Geneva's min-only fitness, it sorts best first.
  */
+// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline constexpr auto ascendingNaNLast = [](double x, double y) static {
     return isStrictlyBetter(x, y, Gem::Common::sortOrder::LOWERISBETTER);
 };

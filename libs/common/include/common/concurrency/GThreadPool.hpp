@@ -342,15 +342,19 @@ private:
     void refuseFromOwnWorker(std::string_view caller) const;
 
     /***************************************************************************/
-    /// The pool's reservation in the process-wide thread budget (empty for the unbudgeted
-    /// constructor). Declared FIRST so it is destroyed LAST -- the reservation must only be
-    /// returned to the budget after the workers below have been joined.
+    /**
+     * The pool's reservation in the process-wide thread budget (empty for the unbudgeted
+     * constructor). Declared FIRST so it is destroyed LAST -- the reservation must only be
+     * returned to the budget after the workers below have been joined.
+     */
     GThreadBudget::Reservation budget_reservation_;
 
-    /// The reservation's source name and elasticity, retained from the budgeted constructor so
-    /// setNThreads() can re-reserve at the new worker count. Without them the budget would keep
-    /// counting the pool's ORIGINAL size for the rest of its life, and the oversubscription
-    /// warning would be computed from a stale total.
+    /**
+     * The reservation's source name and elasticity, retained from the budgeted constructor so
+     * setNThreads() can re-reserve at the new worker count. Without them the budget would keep
+     * counting the pool's ORIGINAL size for the rest of its life, and the oversubscription
+     * warning would be computed from a stale total.
+     */
     std::string budget_source_;
     ThreadElasticity budget_elasticity_ = ThreadElasticity::Fixed;
 
@@ -365,12 +369,16 @@ private:
     std::condition_variable all_done_; ///< Signalled when tasks_in_flight_ hits 0
     std::size_t tasks_in_flight_ = 0;  ///< Submitted-but-not-yet-completed tasks
 
-    /// Submitters hold this shared; wait()/setNThreads() hold it exclusively, so
-    /// the pool can be quiesced (no new submissions) while it drains.
+    /**
+     * Submitters hold this shared; wait()/setNThreads() hold it exclusively, so
+     * the pool can be quiesced (no new submissions) while it drains.
+     */
     mutable std::shared_mutex submission_mutex_;
 
-    /// The configured / live number of worker threads (atomic: read without the lock that
-    /// setNThreads() writes it under)
+    /**
+     * The configured / live number of worker threads (atomic: read without the lock that
+     * setNThreads() writes it under)
+     */
     std::atomic<unsigned int> n_threads_;
 };
 

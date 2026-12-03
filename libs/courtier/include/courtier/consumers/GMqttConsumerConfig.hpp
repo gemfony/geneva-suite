@@ -66,32 +66,42 @@ struct GMqttConsumerConfig {
     std::string ip = GMQTTDEFAULTBROKER;
     /// Both: the broker's port
     unsigned short port = GMQTTDEFAULTPORT;
-    /// Both: the prefix of the topics; a server and its clients use the same one, and servers on
-    /// one broker use different ones
+    /**
+     * Both: the prefix of the topics; a server and its clients use the same one, and servers on
+     * one broker use different ones
+     */
     std::string topic = GMQTTDEFAULTTOPIC;
     // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Both: the serialization of work items on the wire
     Gem::Common::serializationMode serializationMode = GCONSUMERSERIALIZATIONMODE;
-    /// Server: the number of threads the sessions run on (they encode and decode the messages); 0:
-    /// as many as the hardware threads assigned to the process. The transport moves the bytes on one
-    /// thread of its own.
+    /**
+     * Server: the number of threads the sessions run on (they encode and decode the messages); 0:
+     * as many as the hardware threads assigned to the process. The transport moves the bytes on one
+     * thread of its own.
+     */
     std::size_t nThreads = GCONSUMERLISTENERTHREADS;
-    /// Both: the MQTT keep-alive in seconds (0: off). The broker publishes the will of an end it
-    /// has not heard from within one and a half intervals, which ends the other end. The server
-    /// names its value to its clients; a client keeps its own (it is fixed when it connects), so
-    /// both sides set it alike. A client that waits for its server joins again after two
-    /// intervals and its reconnect pause (up to 30 s): it finds a server that has started within
-    /// at most both, about a minute at the defaults (see GMqttClientT).
+    /**
+     * Both: the MQTT keep-alive in seconds (0: off). The broker publishes the will of an end it
+     * has not heard from within one and a half intervals, which ends the other end. The server
+     * names its value to its clients; a client keeps its own (it is fixed when it connects), so
+     * both sides set it alike. A client that waits for its server joins again after two
+     * intervals and its reconnect pause (up to 30 s): it finds a server that has started within
+     * at most both, about a minute at the defaults (see GMqttClientT).
+     */
     std::chrono::seconds pingInterval = GBEASTCONSUMERPINGINTERVAL;
     /// Client: n, how many work items it holds at once (see GWebsocketConsumerConfig)
     std::size_t clientPrefetchDepth = 1;
     /// Client: m, how many of them it evaluates at the same time; from 1 to clientPrefetchDepth
     std::size_t clientParallelEvaluations = 1;
-    /// Client: seconds it tries to reach a server before its first contact with one (0: for as
-    /// long as it runs)
+    /**
+     * Client: seconds it tries to reach a server before its first contact with one (0: for as
+     * long as it runs)
+     */
     std::chrono::seconds clientFirstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
-    /// Client: seconds it tries to reach a server again after it has lost its connection (0: for
-    /// as long as it runs)
+    /**
+     * Client: seconds it tries to reach a server again after it has lost its connection (0: for
+     * as long as it runs)
+     */
     std::chrono::seconds clientReconnectLimit = GCLIENTRECONNECTLIMIT;
     // NOLINTEND(readability-identifier-naming)
 

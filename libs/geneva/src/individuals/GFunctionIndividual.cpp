@@ -325,7 +325,7 @@ Genome::GenomeData GFunctionIndividual::buildGenome(const Config &c) {
     } break;
 
     case parameterType::BOUNDED_SHARED: { // bounded, one shared group
-        b.addDoubles(n_data, Genome::Bounds{min_v, max_v});
+        b.addDoubles(n_data, Genome::Bounds{.lower = min_v, .upper = max_v});
     } break;
 
     case parameterType::UNBOUNDED_PER_PARAMETER: { // unbounded, a group per parameter
@@ -336,7 +336,7 @@ Genome::GenomeData GFunctionIndividual::buildGenome(const Config &c) {
 
     case parameterType::BOUNDED_PER_PARAMETER: { // bounded, a group per parameter
         for(std::size_t i = 0; i < n_data; i++) {
-            b.addDouble(Genome::Bounds{min_v, max_v});
+            b.addDouble(Genome::Bounds{.lower = min_v, .upper = max_v});
         }
     } break;
 

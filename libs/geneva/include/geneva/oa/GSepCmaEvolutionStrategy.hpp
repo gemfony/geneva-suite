@@ -108,6 +108,7 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
     }
 
     /** @brief Refuses settings that do not fit (the base's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -391,7 +392,6 @@ private:
     double chi_n_ = 0.;           ///< Expectation of ||N(0,I)||
     std::vector<double> weights_; ///< Positive recombination weights (length mu)
 
-private:
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {
         settings_.check();

@@ -48,13 +48,17 @@ namespace Gem::Courtier::Consumers {
 
 namespace {
 
-/// How long the listener's stop() waits for the calls of on_peer under way. Short and independent
-/// of the stop grace, so that a stop takes one grace (the shell's wait for its clients), not two.
+/**
+ * How long the listener's stop() waits for the calls of on_peer under way. Short and independent
+ * of the stop grace, so that a stop takes one grace (the shell's wait for its clients), not two.
+ */
 constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
 
-/// How long the shell waits for the ends at the end of a run (GMPIListener::stopGrace()): an end
-/// finishes as soon as its close has been handed to the poll, so this bounds no more than the
-/// handlers of the sessions that are still under way.
+/**
+ * How long the shell waits for the ends at the end of a run (GMPIListener::stopGrace()): an end
+ * finishes as soon as its close has been handed to the poll, so this bounds no more than the
+ * handlers of the sessions that are still under way.
+ */
 constexpr std::chrono::milliseconds STOP_GRACE{1000};
 
 /** @brief @param how What a close says @return It, as the payload of a close */

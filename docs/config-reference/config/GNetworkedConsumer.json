@@ -6,16 +6,14 @@
     },
     "reclaim_lease_ms": {
         "comment": [
-            "An item in flight longer than this (ms) is handed out to another client;",
-            "0 (the default): never. The one bound on a client that hangs while its process answers"
+            "An item in flight longer than this (ms) is handed out to another client; 0 (the default): never. The one bound on a client that hangs while its process answers"
         ],
         "default": 0,
         "value": 0
     },
     "give_up_window_ms": {
         "comment": [
-            "A batch without any result for longer than this (ms), counted from its start or its last result, is given up and its open items go to the submission policy;",
-            "0 (the default): never"
+            "A batch without any result for longer than this (ms), counted from its start or its last result, is given up and its open items go to the submission policy; 0 (the default): never"
         ],
         "default": 0,
         "value": 0

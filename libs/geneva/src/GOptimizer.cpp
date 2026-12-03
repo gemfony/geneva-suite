@@ -617,7 +617,7 @@ void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
  * @brief Loads the configured checkpoint into the first algorithm in the chain.
  */
 void GOptimizer::loadFirstAlgorithmCheckpoint() {
-    algorithms_cnt_[0]->loadCheckpoint(std::filesystem::path(*cp_file_));
+    algorithms_cnt_[0]->loadCheckpoint(std::filesystem::path(cp_file_.value()));
 }
 
 /******************************************************************************/
@@ -1027,6 +1027,7 @@ void GOptimizer::takeCommandLineChain_() {
                                        : e.mnemonic + "(" + e.settings_file.string() + ")";
     };
     std::vector<std::string> replaced;
+    replaced.reserve(algorithms_cnt_.size() + 1);
     for(auto const &alg : algorithms_cnt_) {
         replaced.push_back(alg->getAlgorithmMnemonic());
     }

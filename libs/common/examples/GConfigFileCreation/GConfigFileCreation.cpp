@@ -178,7 +178,7 @@ int main(int argc, char **argv) {
             "combined_label"
         ) << "A comment concerning the first option"
           << nextComment() // commentLevel(1) would be another option
-          << "A comment concerning the second option;with a second line";
+          << "A comment concerning the second option\nwith a second line";
     }
     else {
         gpb.registerFileParameter<int, double>(
@@ -191,7 +191,7 @@ int main(int argc, char **argv) {
             Gem::Common::VAR_IS_ESSENTIAL // Could also be VAR_IS_SECONDARY
             ,
             "A comment concerning the first option",
-            "A comment concerning the second option;with a second line"
+            "A comment concerning the second option\nwith a second line"
         );
     }
 
@@ -202,7 +202,7 @@ int main(int argc, char **argv) {
 
     if(useOperator) {
         gpb.registerFileParameter<int>("i_option", i, IDEFAULT)
-            << "This is a comment; This is the second line of the comment";
+            << "This is a comment\nThis is the second line of the comment";
     }
     else {
         gpb.registerFileParameter<int>(
@@ -211,7 +211,7 @@ int main(int argc, char **argv) {
             IDEFAULT,
             Gem::Common::VAR_IS_ESSENTIAL // Could also be VAR_IS_SECONDARY
             ,
-            "This is a comment; This is the second line of the comment"
+            "This is a comment\nThis is the second line of the comment"
         );
     }
 
@@ -339,7 +339,7 @@ int main(int argc, char **argv) {
         }
 
         std::string const header =
-            "This is a not so complicated header;with a second line;and a third line as well";
+            "This is a not so complicated header\nwith a second line\nand a third line as well";
         bool const writeAll =
             true; // If set to false, only essential (but no secondary variables) are written
         gpb.writeConfigFile(file_path, header, writeAll);

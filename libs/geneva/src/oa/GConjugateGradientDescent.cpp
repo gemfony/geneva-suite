@@ -492,8 +492,10 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
             // arithmetic across both loops and the gamma scaling.
             if(count ==
                settings_.lbfgs_memory) { // ring is full: drop the oldest pair (shift down by one)
+                // NOLINTBEGIN(modernize-use-ranges): libstdc++ has no std::ranges::shift_left
                 std::shift_left(s_hist.begin(), s_hist.end(), static_cast<std::ptrdiff_t>(n));
                 std::shift_left(y_hist.begin(), y_hist.end(), static_cast<std::ptrdiff_t>(n));
+                // NOLINTEND(modernize-use-ranges)
                 count = static_cast<std::uint32_t>(settings_.lbfgs_memory - 1);
             }
             const std::size_t slot = count * n;

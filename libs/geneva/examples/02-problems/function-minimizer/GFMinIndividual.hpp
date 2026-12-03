@@ -175,39 +175,39 @@ public:
                 setting(
                     "ad_prob",
                     &Config::ad_prob,
-                    "The probability for random adaptions of values in evolutionary algorithms;"
+                    "The probability for random adaptions of values in evolutionary algorithms"
                 ),
-                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES;"),
+                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES"),
                 setting(
                     "sigma_sigma",
                     &Config::sigma_sigma,
                     "The self-adaption rate of sigma: "
-                    "a number, used as written, or \"auto\";an automatic rate is chosen by the "
+                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
                     "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2);"
+                    "dimension-scaled rate, otherwise 0.2)"
                 ),
-                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma;"),
-                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma;"),
+                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma"),
+                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma"),
                 setting(
                     "par_dim",
                     &Config::par_dim,
-                    "The number of dimensions used for the demo function;"
+                    "The number of dimensions used for the demo function"
                 ),
                 setting(
                     "min_var",
                     &Config::min_var,
-                    "The lower boundary of the initialization range for parameters;"
+                    "The lower boundary of the initialization range for parameters"
                 ),
                 setting(
                     "max_var",
                     &Config::max_var,
-                    "The upper boundary of the initialization range for parameters;"
+                    "The upper boundary of the initialization range for parameters"
                 ),
                 setting(
                     "target_function",
                     &Config::target_function,
-                    "Specifies which target function should be used:;GFM_PARABOLA: a parabola;"
-                    "GFM_NOISYPARABOLA: a parabola with superimposed noise;"
+                    "Specifies which target function should be used:\nGFM_PARABOLA: a parabola\n"
+                    "GFM_NOISYPARABOLA: a parabola with superimposed noise"
                 )
             );
         }

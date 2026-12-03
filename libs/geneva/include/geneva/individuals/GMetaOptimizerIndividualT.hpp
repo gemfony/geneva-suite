@@ -420,8 +420,8 @@ public:
             if(tp.is_integer) {
                 b.addInt32(
                      Genome::Bounds{
-                         static_cast<std::int32_t>(tp.lower),
-                         static_cast<std::int32_t>(tp.upper)
+                         .lower = static_cast<std::int32_t>(tp.lower),
+                         .upper = static_cast<std::int32_t>(tp.upper)
                      }
                 )
                     .init(static_cast<std::int32_t>(tp.init))
@@ -430,7 +430,9 @@ public:
         }
         for(const auto &tp : manifest) {
             if(not tp.is_integer) {
-                b.addDouble(Genome::Bounds{tp.lower, tp.upper}).init(tp.init).label(tp.name);
+                b.addDouble(Genome::Bounds{.lower = tp.lower, .upper = tp.upper})
+                    .init(tp.init)
+                    .label(tp.name);
             }
         }
 
@@ -949,16 +951,14 @@ tunableSettings(std::vector<OA::TunableParam> const &manifest) {
             };
 
         std::string const &key = knob.configKey();
-        add("init_" + key,
-            &OA::TunableParam::init,
-            "The initial value of the " + knob.description + ";");
+        add("init_" + key, &OA::TunableParam::init, "The initial value of the " + knob.description);
         if(not knob.fixed_range) {
             add(key + "_lb",
                 &OA::TunableParam::lower,
-                "The lower boundary for the variation of the " + knob.description + ";");
+                "The lower boundary for the variation of the " + knob.description);
             add(key + "_ub",
                 &OA::TunableParam::upper,
-                "The upper boundary for the variation of the " + knob.description + ";");
+                "The upper boundary for the variation of the " + knob.description);
         }
     }
     return description;

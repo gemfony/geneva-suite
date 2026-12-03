@@ -92,6 +92,7 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
     }
 
     /** @brief Refuses settings that do not fit (the base's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -357,16 +358,19 @@ private:
     /// The globally best (minimization) fitness
     double global_best_fitness_ = 0.;
 
-    /// transient: informs_[i][j] == true iff particle i informs particle j; the first iteration of
-    /// every job (a resumed one as well) builds the random topology anew
+    /**
+     * transient: informs_[i][j] == true iff particle i informs particle j; the first iteration of
+     * every job (a resumed one as well) builds the random topology anew
+     */
     std::vector<std::vector<bool>> informs_;
 
-    /// transient: whether the global best improved in the previous iteration; it gates the topology
-    /// rebuild of the next one. init() clears it, so the first iteration of every job builds the
-    /// topology
+    /**
+     * transient: whether the global best improved in the previous iteration; it gates the topology
+     * rebuild of the next one. init() clears it, so the first iteration of every job builds the
+     * topology
+     */
     bool global_best_improved_ = true;
 
-private:
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {
         settings_.check();

@@ -92,6 +92,7 @@ std::uint32_t GMetaBudget::iterations(std::uint32_t meta_iteration) const {
  * @param settings The configured EA; its population (usually none) is taken over as well
  */
 GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &settings) {
+    // NOLINTNEXTLINE(bugprone-parent-virtual-call): only the EA's load_() fits a plain EA
     this->GEvolutionaryAlgorithm::load_(&settings);
 }
 
@@ -157,6 +158,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
                    << " candidates of meta-iteration " << this->getIteration()
                    << " have no result, so the meta-iteration is dropped" << '\n'
                    << GEM_LOGGING;
+        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal no error handler may take
         throw GIterationInterrupted{};
     }
     for(auto const &failure : failures) {

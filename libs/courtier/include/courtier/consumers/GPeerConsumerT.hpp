@@ -484,8 +484,10 @@ private:
     std::optional<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>>
         work_guard_{boost::asio::make_work_guard(io_context_)}; ///< Keeps the threads in run()
 
-    /// The session threads' reservation in the process-wide thread budget (held from
-    /// startServer() until the threads are joined in stopServer())
+    /**
+     * The session threads' reservation in the process-wide thread budget (held from
+     * startServer() until the threads are joined in stopServer())
+     */
     Gem::Common::Concurrency::GThreadBudget::Reservation budget_;
     Gem::Common::Concurrency::GThreadGroup threads_; ///< The session threads
 
@@ -497,8 +499,10 @@ private:
         STOPPED       ///< A stop has begun
     };
     GLifecycle lifecycle_ = GLifecycle::NOT_STARTED; ///< Under lifecycle_mutex_
-    /// What connectedClients() answers: sessions whose client has spoken and that have not signed
-    /// off
+    /**
+     * What connectedClients() answers: sessions whose client has spoken and that have not signed
+     * off
+     */
     std::atomic<std::size_t> n_connected_{0};
     /// startServer() and stopServer() take turns under it
     std::mutex lifecycle_mutex_;

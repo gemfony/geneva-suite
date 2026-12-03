@@ -180,7 +180,7 @@ public:
      * @throws Gem::Common::gem_exception if an item is neither due nor processed (taken out of
      *         processing, or left failed by an earlier submission); no slot is changed then
      */
-    // NOLINTNEXTLINE(readability-function-size) -- one coherent reconciliation state machine (dispatch round, per-slot pending/resolved/unresolved classification against the submission policy, then clone/fatal reconciliation) sharing the same per-slot state vectors throughout; splitting would scatter the tightly-coupled loop state
+    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent reconciliation state machine (dispatch round, per-slot pending/resolved/unresolved classification against the submission policy, then clone/fatal reconciliation) sharing the same per-slot state vectors throughout; splitting would scatter the tightly-coupled loop state
     void processBatch(
         std::span<item_ptr> items,
         const GSubmissionPolicy &policy,
@@ -280,7 +280,7 @@ public:
                     // FAILED: retry only to ride out *transient* crashes; a deterministic crash
                     // will keep failing, so the budget terminates in "unresolved".
                     const std::string message = item->getStoredErrorDescriptions();
-                    if(auto f = std::ranges::find(
+                    if(const auto f = std::ranges::find(
                            failures,
                            message,
                            &decltype(failures)::value_type::first

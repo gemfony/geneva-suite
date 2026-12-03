@@ -435,8 +435,8 @@ private:
     std::shared_ptr<std::atomic<std::size_t>> n_open_ =
         std::make_shared<std::atomic<std::size_t>>(0);                     ///< Connections open
     std::shared_ptr<byte_counts> bytes_ = std::make_shared<byte_counts>(); ///< Bytes forwarded
-    Gem::Common::Concurrency::GThreadGroup threads_; ///< The relay's thread (declared last: joined
-                                                     ///< before the rest goes)
+    /// The relay's thread (declared last: joined before the rest goes)
+    Gem::Common::Concurrency::GThreadGroup threads_;
 };
 
 /******************************************************************************/

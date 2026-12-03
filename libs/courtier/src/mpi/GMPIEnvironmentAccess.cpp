@@ -67,24 +67,30 @@ using environment_type = Consumers::GMPIEnvironment;
 /// Guards the two pointers below: the environment is created at most once while one is alive.
 std::mutex environment_mutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
-/// The environment, without keeping it: the holders (the consumer, the client, the cascade, ...)
-/// decide how long it lives, and MPI is finalized when the last of them lets go. Once it has
-/// expired, the next call builds a new one (whose constructor refuses if MPI was finalized
-/// meanwhile).
+/**
+ * The environment, without keeping it: the holders (the consumer, the client, the cascade, ...)
+ * decide how long it lives, and MPI is finalized when the last of them lets go. Once it has
+ * expired, the next call builds a new one (whose constructor refuses if MPI was finalized
+ * meanwhile).
+ */
 std::weak_ptr<environment_type>
     environment; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
-/// "The anchor": keeps the environment alive from its creation until the first call of
-/// mpiEnvironment() or mpiEnvironmentOn() has returned it to a holder. It bridges the time between
-/// "what is my role" (mpiProcessRole(), which keeps nothing) and "build the consumer"; without it,
-/// the environment built for the question would die, and MPI be finalized, before the consumer
-/// exists. If no holder ever takes it (an error path), it lasts until static destruction.
+/**
+ * "The anchor": keeps the environment alive from its creation until the first call of
+ * mpiEnvironment() or mpiEnvironmentOn() has returned it to a holder. It bridges the time between
+ * "what is my role" (mpiProcessRole(), which keeps nothing) and "build the consumer"; without it,
+ * the environment built for the question would die, and MPI be finalized, before the consumer
+ * exists. If no holder ever takes it (an error path), it lasts until static destruction.
+ */
 std::shared_ptr<environment_type>
     anchor; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
-/// Whether this thread is building the environment (obtainLocked()), and so runs make_base with
-/// environment_mutex held: a call of the three functions from there would lock it again, which
-/// std::mutex does not allow (a deadlock).
+/**
+ * Whether this thread is building the environment (obtainLocked()), and so runs make_base with
+ * environment_mutex held: a call of the three functions from there would lock it again, which
+ * std::mutex does not allow (a deadlock).
+ */
 thread_local bool building = false; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 /** @brief Refuses a call of the three functions from the callable of mpiEnvironmentOn() (or from

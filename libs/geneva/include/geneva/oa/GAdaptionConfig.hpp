@@ -1041,42 +1041,9 @@ public:
      */
     AdaptionRateCounts resolveAutomaticRates(std::optional<double> scaled_c = std::nullopt) {
         AdaptionRateCounts counts;
-        const auto resolve = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
-            for(GroupSpec<T> &g : groups) {
-                const double rate = scaled_c and std::is_floating_point_v<T>
-                                      ? scaledSelfAdaptionRate(*scaled_c, g.len)
-                                      : DEFAULTSIGMASIGMA;
-                const auto set = [&](adaption_fp_t<T> &field, bool is_automatic) {
-                    if(is_automatic) {
-                        field = static_cast<adaption_fp_t<T>>(rate);
-                    }
-                };
-                set(g.gauss.sigma_sigma, g.has_gauss and g.sigma_sigma_automatic);
-                set(g.bigauss.sigma_sigma1, g.has_bigauss and g.sigma_sigma1_automatic);
-                set(g.bigauss.sigma_sigma2, g.has_bigauss and g.sigma_sigma2_automatic);
-                set(g.bigauss.sigma_delta, g.has_bigauss and g.sigma_delta_automatic);
-                if(not g.active or not(g.has_gauss or g.has_bigauss)) {
-                    continue;
-                }
-                const bool any_automatic =
-                    (g.has_gauss and g.sigma_sigma_automatic) or
-                    (g.has_bigauss and (g.sigma_sigma1_automatic or g.sigma_sigma2_automatic or
-                                        g.sigma_delta_automatic));
-                if constexpr(std::is_floating_point_v<T>) {
-                    counts.bigauss += g.has_bigauss ? 1 : 0;
-                    counts.given_fp += (g.has_gauss and not g.sigma_sigma_automatic) ? 1 : 0;
-                    if(any_automatic) {
-                        ++(g.len == 1 ? counts.automatic_single : counts.automatic_shared);
-                    }
-                }
-                else {
-                    counts.automatic_int += any_automatic ? 1 : 0;
-                }
-            }
-        };
-        resolve(d_);
-        resolve(f_);
-        resolve(i_);
+        resolveAutomaticRatesOf_(d_, scaled_c, counts);
+        resolveAutomaticRatesOf_(f_, scaled_c, counts);
+        resolveAutomaticRatesOf_(i_, scaled_c, counts);
         return counts;
     }
 
@@ -1182,6 +1149,54 @@ protected:
     }
 
 private:
+    /***************************************************************************/
+    /**
+     * @brief resolveAutomaticRates() for the groups of one channel
+     *
+     * @tparam T The channel's parameter type
+     * @param groups The channel's group spec vector
+     * @param scaled_c The constant c of the dimension-scaled rate, or nothing for the unscaled one
+     * @param counts Receives the groups by kind
+     */
+    template <typename T>
+    void resolveAutomaticRatesOf_(
+        std::vector<GroupSpec<T>> &groups,
+        std::optional<double> scaled_c,
+        AdaptionRateCounts &counts
+    ) {
+        for(GroupSpec<T> &g : groups) {
+            const double rate = scaled_c and std::is_floating_point_v<T>
+                                  ? scaledSelfAdaptionRate(*scaled_c, g.len)
+                                  : DEFAULTSIGMASIGMA;
+            const auto set = [&](adaption_fp_t<T> &field, bool is_automatic) {
+                if(is_automatic) {
+                    field = static_cast<adaption_fp_t<T>>(rate);
+                }
+            };
+            set(g.gauss.sigma_sigma, g.has_gauss and g.sigma_sigma_automatic);
+            set(g.bigauss.sigma_sigma1, g.has_bigauss and g.sigma_sigma1_automatic);
+            set(g.bigauss.sigma_sigma2, g.has_bigauss and g.sigma_sigma2_automatic);
+            set(g.bigauss.sigma_delta, g.has_bigauss and g.sigma_delta_automatic);
+            if(not g.active or not(g.has_gauss or g.has_bigauss)) {
+                continue;
+            }
+            const bool any_automatic =
+                (g.has_gauss and g.sigma_sigma_automatic) or
+                (g.has_bigauss and
+                 (g.sigma_sigma1_automatic or g.sigma_sigma2_automatic or g.sigma_delta_automatic));
+            if constexpr(std::is_floating_point_v<T>) {
+                counts.bigauss += g.has_bigauss ? 1 : 0;
+                counts.given_fp += (g.has_gauss and not g.sigma_sigma_automatic) ? 1 : 0;
+                if(any_automatic) {
+                    ++(g.len == 1 ? counts.automatic_single : counts.automatic_shared);
+                }
+            }
+            else {
+                counts.automatic_int += any_automatic ? 1 : 0;
+            }
+        }
+    }
+
     /***************************************************************************/
     /**
      * @brief Copies the structural fields of every source group into a fresh, adaptor-off group spec vector.

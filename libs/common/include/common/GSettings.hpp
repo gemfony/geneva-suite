@@ -263,7 +263,7 @@ public:
     void registerCL(GParserBuilder &gpb, target_type &settings, const std::string &prefix) const {
         auto &member = settings.*member_;
         const std::string name = prefix + key_;
-        auto hide = [this](auto &option) {
+        const auto hide = [this](auto &option) {
             if(hidden_) {
                 option.setHidden();
             }
@@ -281,7 +281,7 @@ public:
         }
         else if constexpr(Detail::is_array_v<value_type>) {
             // Given as a repeated option (--key 1 --key 2 ...), exactly as many values as the array has
-            using element_type = typename value_type::value_type;
+            using element_type = value_type::value_type;
             const value_type def_val = cl_default_.value_or(member);
             hide(gpb.registerCLParameter<std::vector<element_type>>(
                 name,
@@ -417,8 +417,8 @@ public:
     template <typename target_type>
     void
     registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
-        using value1_type = typename first_type::member_type;
-        using value2_type = typename second_type::member_type;
+        using value1_type = first_type::member_type;
+        using value2_type = second_type::member_type;
         gpb.registerFileParameter<value1_type, value2_type>(
             first_.key(),
             second_.key(),
@@ -592,6 +592,7 @@ public:
 
     /** @brief Calls @p f with every entry @param f The function, called as f(entry) */
     template <typename function_type>
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): called per entry, not handed on
     void forEach(function_type &&f) const {
         for(const auto &entry : entries_) {
             f(entry);
@@ -647,6 +648,7 @@ private:
  */
 template <typename settings_type>
 concept DescribedSettings =
+    // NOLINTNEXTLINE(modernize-type-traits): a completeness test; tuple_size_v is a hard error
     requires { std::tuple_size<decltype(settings_type::settings())>::value; };
 
 /**
@@ -655,6 +657,7 @@ concept DescribedSettings =
  */
 template <typename description_type>
 concept SettingsDescription =
+    // NOLINTNEXTLINE(modernize-type-traits): a completeness test; tuple_size_v is a hard error
     requires { std::tuple_size<description_type>::value; } || requires(const description_type &d) {
         d.size();
         d.forEach([](const auto &) {});
@@ -665,7 +668,7 @@ namespace Detail {
 /** @brief Calls @p f with every entry of @p description (a tuple of entries or a GSettingsListT)
  *  @param description The description @param f The function, called as f(entry) */
 template <SettingsDescription description_type, typename function_type>
-void forEachSetting(const description_type &description, function_type &&f) {
+void forEachSetting(const description_type &description, const function_type &f) {
     if constexpr(requires { description.forEach(f); }) {
         description.forEach(f);
     }
@@ -899,8 +902,8 @@ void serializeSettings(archive_type &ar, settings_type &settings) {
     // The description is built once per struct type (keys and comments are strings): a struct that
     // travels with every work item must not allocate them on every send. The initialization of a
     // function-local static is thread-safe, and the description is not changed after it.
-    static const auto description = settings_type::settings();
-    Detail::forEachSetting(description, [&ar, &settings](const auto &entry) {
+    static const auto DESCRIPTION = settings_type::settings();
+    Detail::forEachSetting(DESCRIPTION, [&ar, &settings](const auto &entry) {
         entry.serialize(ar, settings);
     });
 }

@@ -108,12 +108,12 @@ public:
                 setting(
                     "par_min",
                     &Config::par_min,
-                    "The lower boundary of each parameter's value range;"
+                    "The lower boundary of each parameter's value range"
                 ),
                 setting(
                     "par_max",
                     &Config::par_max,
-                    "The upper boundary of each parameter's value range;"
+                    "The upper boundary of each parameter's value range"
                 )
             );
         }

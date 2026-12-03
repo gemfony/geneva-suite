@@ -118,8 +118,10 @@ class GWebsocketPeer final
   : public GPeerI
   , public std::enable_shared_from_this<GWebsocketPeer> {
 public:
-    /// The stream of a connection: websocket over TCP. The one place where the transport names
-    /// it: an encrypted connection would put a TLS stream here (with its settings in GOptions).
+    /**
+     * The stream of a connection: websocket over TCP. The one place where the transport names
+     * it: an encrypted connection would put a TLS stream here (with its settings in GOptions).
+     */
     using stream_type = boost::beast::websocket::stream<boost::asio::ip::tcp::socket>;
     /// What the listener accepts and the connector connects: the layer below the websocket
     using socket_type = stream_type::next_layer_type;
@@ -132,9 +134,11 @@ public:
             Gem::Common::serializationMode::GEM_BINARY; ///< Binary or text frames
         // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
         bool verboseControlFrames = false; ///< Whether every close/ping/pong frame is logged
-        /// The silence after which a ping is sent; the connection is closed after twice that time
-        /// without inbound data. Zero switches the idle limit off. On a client the value holds
-        /// until its server has named its own in the HELLO (setKeepAlive()).
+        /**
+         * The silence after which a ping is sent; the connection is closed after twice that time
+         * without inbound data. Zero switches the idle limit off. On a client the value holds
+         * until its server has named its own in the HELLO (setKeepAlive()).
+         */
         // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
         std::chrono::milliseconds pingInterval{GBEASTCONSUMERPINGINTERVAL};
     };
@@ -195,8 +199,10 @@ private:
     boost::asio::any_io_executor io_executor_;    ///< The socket's executor (where the bytes move)
     boost::asio::any_io_executor handler_strand_; ///< Where the role's handlers run
     boost::asio::any_io_executor owner_work_;     ///< Keeps the handler context busy until the end
-    /// Received messages not yet handled by the role (incremented on the socket's executor,
-    /// decremented on the handler strand)
+    /**
+     * Received messages not yet handled by the role (incremented on the socket's executor,
+     * decremented on the handler strand)
+     */
     std::atomic<std::size_t> unhandled_{0};
     bool read_paused_ = false; ///< Reading waits for the role to catch up (socket's executor)
 
@@ -221,8 +227,10 @@ private:
     std::atomic<bool> close_requested_{false}; ///< close() was called (from any thread)
     bool finished_ = false;                    ///< The end has been decided
 
-    /// When the last complete message or control frame of the other end arrived (or the handshake
-    /// completed): what the log names when the idle limit has expired
+    /**
+     * When the last complete message or control frame of the other end arrived (or the handshake
+     * completed): what the log names when the idle limit has expired
+     */
     std::chrono::steady_clock::time_point last_inbound_;
 };
 

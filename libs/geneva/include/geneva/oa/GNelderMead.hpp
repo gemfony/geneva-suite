@@ -132,6 +132,7 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
     }
 
     /** @brief Refuses settings that do not fit (the base's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -398,15 +399,18 @@ private:
     std::size_t n_fp_parms_first_ =
         0; ///< The amount of active floating point values per individual
 
-    /// Per simplex: whether its trial slots hold trial points proposed in the previous iteration
-    /// from evaluated vertices (gates the decision); empty when no simplex has any
+    /**
+     * Per simplex: whether its trial slots hold trial points proposed in the previous iteration
+     * from evaluated vertices (gates the decision); empty when no simplex has any
+     */
     std::vector<bool> trials_pending_;
 
-    /// Per vertex, simplex by simplex: the iteration in which it took its current point (0 for the
-    /// initial simplex). It decides ties in rankVertices()
+    /**
+     * Per vertex, simplex by simplex: the iteration in which it took its current point (0 for the
+     * initial simplex). It decides ties in rankVertices()
+     */
     std::vector<std::uint32_t> vertex_births_;
 
-private:
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {
         settings_.check();
