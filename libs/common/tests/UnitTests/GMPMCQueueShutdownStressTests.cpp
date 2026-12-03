@@ -115,8 +115,10 @@ struct Ticket {
     Gate *gate;
 };
 
-/** @brief An item whose construction from a Ticket waits (bounded) until the test opens its gate,
- *  so a producer can be held after the queue accepted it and before the item is stored. */
+/**
+ * @brief An item whose construction from a Ticket waits (bounded) until the test opens its gate,
+ * so a producer can be held after the queue accepted it and before the item is stored.
+ */
 struct Held {
     int v_ = 0;
     explicit Held(Ticket const &ticket)

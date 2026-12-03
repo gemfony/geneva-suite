@@ -144,8 +144,10 @@ public:
         const std::scoped_lock lock(mutex_);
         lost_.push_back(n);
     }
-    /** @brief The n-th return is kept back and reaches the server before the return numbered
-     *  @p before @param n Its number @param before The number of the return it precedes */
+    /**
+     * @brief The n-th return is kept back and reaches the server before the return numbered
+     * @p before @param n Its number @param before The number of the return it precedes
+     */
     void hold(std::size_t n, std::size_t before) {
         const std::scoped_lock lock(mutex_);
         held_ = n;
@@ -273,8 +275,10 @@ public:
             inner->abort();
         }
     }
-    /** @brief @return The wrapped end's executor, kept from the start: GPeerI::executor() always
-     *  answers */
+    /**
+     * @brief @return The wrapped end's executor, kept from the start: GPeerI::executor() always
+     * answers
+     */
     [[nodiscard]] boost::asio::any_io_executor executor() override {
         return executor_;
     }
@@ -420,8 +424,10 @@ checkpointingEA(std::uint32_t iterations, fs::path const &cp_dir) {
     return ea;
 }
 
-/** @brief @param cp_dir A checkpoint directory @param iteration An iteration @return The checkpoint
- *  of that iteration */
+/**
+ * @brief @param cp_dir A checkpoint directory @param iteration An iteration @return The checkpoint
+ * of that iteration
+ */
 fs::path checkpointOf(fs::path const &cp_dir, std::uint32_t iteration) {
     std::string const prefix = "checkpoint-ea-" + std::to_string(iteration) + "-";
     for(auto const &entry : fs::directory_iterator(cp_dir)) {

@@ -136,8 +136,10 @@ public:
      */
     [[nodiscard]] std::tuple<double, double> getPersonalBestQuality() const;
 
-    /** @brief Changes these traits for the standard tests: the base's change and the neighborhood.
-     *  @return Whether the traits were changed (always true) */
+    /**
+     * @brief Changes these traits for the standard tests: the base's change and the neighborhood.
+     * @return Whether the traits were changed (always true)
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest();
 

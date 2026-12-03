@@ -181,9 +181,11 @@ private:
  */
 class GAlgorithmBenchmarkRunner {
 public:
-    /** @brief Constructs the runner. The GPU consumer must already be registered as the process
-     *  consumer (GConsumerRegistryT::setConsumer) before run() is called; each algorithm submits
-     *  through it automatically. */
+    /**
+     * @brief Constructs the runner. The GPU consumer must already be registered as the process
+     * consumer (GConsumerRegistryT::setConsumer) before run() is called; each algorithm submits
+     * through it automatically.
+     */
     explicit GAlgorithmBenchmarkRunner(BenchmarkConfig cfg);
 
     /**

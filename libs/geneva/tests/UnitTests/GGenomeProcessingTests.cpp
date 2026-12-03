@@ -195,8 +195,10 @@ public:
     SeamMulti(const SeamMulti &) = default;
 
 protected:
-    /** @brief The evaluation hook: one distinguishable criterion per parameter (main result first), returned
-     *  as the full raw result vector. */
+    /**
+     * @brief The evaluation hook: one distinguishable criterion per parameter (main result first), returned
+     * as the full raw result vector.
+     */
     std::vector<double> evaluate() override {
         auto const v = this->parameterValues<double>();
         return std::vector<double>{
@@ -680,8 +682,10 @@ TEST_CASE("GGenome: cross-over with a single value of one type", "[candidate]") 
 
 namespace Gem::Tests {
 
-/** @brief What the cases of process(evaluation) observe: the calls of CountingSphere::evaluate()
- *  and the order in which the pre-processor and the supplied evaluation ran. */
+/**
+ * @brief What the cases of process(evaluation) observe: the calls of CountingSphere::evaluate()
+ * and the order in which the pre-processor and the supplied evaluation ran.
+ */
 struct SuppliedEvaluationLog {
     std::size_t evaluateCalls = 0;
     std::vector<std::string> order;
@@ -841,8 +845,10 @@ TEST_CASE(
 
 namespace Gem::Tests {
 
-/** @brief A host stand-in for a device backend: the fitness of an item is the sum of squares of its
- *  row. It logs "device" and stays inside evaluate() for 20 ms. */
+/**
+ * @brief A host stand-in for a device backend: the fitness of an item is the sum of squares of its
+ * row. It logs "device" and stays inside evaluate() for 20 ms.
+ */
 class SumOfSquaresBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendI<double> {
 public:
     void initialize(const Gem::Courtier::GPU::KernelSpec & /*spec*/) override { /* nothing */
@@ -977,8 +983,10 @@ private:
     }
 };
 
-/** @brief A marshaller that writes the device results back through process(result), as the GPU
- *  interface once advised. */
+/**
+ * @brief A marshaller that writes the device results back through process(result), as the GPU
+ * interface once advised.
+ */
 class ProcessWritingMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<double> {
 public:
     void scatter(
@@ -1261,8 +1269,10 @@ TEST_CASE(
 
 namespace Gem::Tests {
 
-/** @brief A flat individual with @p n bounded double and @p n + 1 bounded float parameters, whose
- *  external values are range-folded when they are gathered. */
+/**
+ * @brief A flat individual with @p n bounded double and @p n + 1 bounded float parameters, whose
+ * external values are range-folded when they are gathered.
+ */
 class MixedGenome : public GGenomeT<MixedGenome> {
 public:
     using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()

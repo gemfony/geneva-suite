@@ -94,12 +94,14 @@ class GGPUConsumerT final : public Gem::Courtier::GBaseConsumerT<processable_typ
 public:
     using item_ptr = Gem::Courtier::GBaseConsumerT<processable_type>::item_ptr;
 
-    /** @brief Builds the consumer from @p config_file (backend + kernel selection) and the
-     *  problem-specific @p marshaller. The backend is created and the kernel acquired lazily, on the
-     *  first dispatch_, so construction is cheap and device errors surface at run time.
+    /**
+     * @brief Builds the consumer from @p config_file (backend + kernel selection) and the
+     * problem-specific @p marshaller. The backend is created and the kernel acquired lazily, on the
+     * first dispatch_, so construction is cheap and device errors surface at run time.
      *
-     *  @param config_file Path to the config file selecting the backend and the kernel
-     *  @param marshaller The problem-specific flatten/scatter helper (shared ownership) */
+     * @param config_file Path to the config file selecting the backend and the kernel
+     * @param marshaller The problem-specific flatten/scatter helper (shared ownership)
+     */
     GGPUConsumerT(
         const std::string &config_file,
         std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>> marshaller
@@ -108,12 +110,14 @@ public:
         cfg_ = Gem::Common::readSettings(config_file, cfg_);
     }
 
-    /** @brief Builds the consumer around a device backend the caller supplies, instead of one
-     *  chosen from a config file: for a backend of the caller's own, and for tests that need no
-     *  device. The backend must be ready for evaluate() (initialized by the caller).
+    /**
+     * @brief Builds the consumer around a device backend the caller supplies, instead of one
+     * chosen from a config file: for a backend of the caller's own, and for tests that need no
+     * device. The backend must be ready for evaluate() (initialized by the caller).
      *
-     *  @param backend The ready device backend (ownership taken by move)
-     *  @param marshaller The problem-specific flatten/scatter helper (shared ownership) */
+     * @param backend The ready device backend (ownership taken by move)
+     * @param marshaller The problem-specific flatten/scatter helper (shared ownership)
+     */
     GGPUConsumerT(
         std::unique_ptr<GGPUDeviceBackendI<scalar_type>> backend,
         std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>> marshaller
@@ -128,8 +132,10 @@ public:
     GGPUConsumerT(const GGPUConsumerT &) = delete;
     GGPUConsumerT &operator=(const GGPUConsumerT &) = delete;
 
-    /** @brief The backend actually in use (after the first dispatch_), e.g. "cuda".
-     *  @return The backend name, or "(uninitialised)" before the first dispatch_ */
+    /**
+     * @brief The backend actually in use (after the first dispatch_), e.g. "cuda".
+     * @return The backend name, or "(uninitialised)" before the first dispatch_
+     */
     [[nodiscard]] std::string activeBackendName() const {
         // Asked on the device thread, like everything that reads the backend.
         return device_thread_
@@ -141,11 +147,13 @@ public:
 
 protected:
     /***************************************************************************/
-    /** @brief Queues the round's batch to the device thread and waits until it has been evaluated.
-     *  Safe to call from several threads at once; an exception thrown while the batch is evaluated
-     *  is rethrown here, in the submitter.
+    /**
+     * @brief Queues the round's batch to the device thread and waits until it has been evaluated.
+     * Safe to call from several threads at once; an exception thrown while the batch is evaluated
+     * is rethrown here, in the submitter.
      *
-     *  @param items The whole round's batch span of work items, evaluated in place (results written back) */
+     * @param items The whole round's batch span of work items, evaluated in place (results written back)
+     */
     void dispatch_(std::span<item_ptr> items) override {
         if(items.empty()) {
             return;
@@ -155,13 +163,15 @@ protected:
 
 private:
     /***************************************************************************/
-    /** @brief Evaluates the slots of the round's batch that are due -- non-null and DO_PROCESS --
-     *  in one bulk launch. Runs on the device thread. Null slots and slots in any other state are
-     *  left untouched. When every slot is due, the span is evaluated as it is; otherwise the due
-     *  pointers are moved into a scratch vector, evaluated there and moved back to their slots (the
-     *  items themselves stay where they are), also when the evaluation throws.
+    /**
+     * @brief Evaluates the slots of the round's batch that are due -- non-null and DO_PROCESS --
+     * in one bulk launch. Runs on the device thread. Null slots and slots in any other state are
+     * left untouched. When every slot is due, the span is evaluated as it is; otherwise the due
+     * pointers are moved into a scratch vector, evaluated there and moved back to their slots (the
+     * items themselves stay where they are), also when the evaluation throws.
      *
-     *  @param items The round's batch of work items, evaluated in place (results written back) */
+     * @param items The round's batch of work items, evaluated in place (results written back)
+     */
     void evaluateBatch_(std::span<item_ptr> items) {
         const auto is_due = [](const item_ptr &item) {
             return item &&
@@ -204,11 +214,13 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Evaluates a batch of due items in one bulk launch: flatten -> backend -> scatter.
-     *  Runs on the device thread. Requires a uniform item geometry across the batch (rejects
-     *  mixed geometries loudly).
+    /**
+     * @brief Evaluates a batch of due items in one bulk launch: flatten -> backend -> scatter.
+     * Runs on the device thread. Requires a uniform item geometry across the batch (rejects
+     * mixed geometries loudly).
      *
-     *  @param items Non-null DO_PROCESS work items, evaluated in place (results written back) */
+     * @param items Non-null DO_PROCESS work items, evaluated in place (results written back)
+     */
     void evaluateDue_(std::span<item_ptr> items) {
         ensureBackend_();
 
@@ -269,12 +281,14 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Refuses, before the launch, a launch geometry the device cannot run: more threads per
-     *  item (one block per item) than a block of the kernel may hold on the device, or more
-     *  dynamic shared memory per block than a launch gets. Runs on the device thread.
+    /**
+     * @brief Refuses, before the launch, a launch geometry the device cannot run: more threads per
+     * item (one block per item) than a block of the kernel may hold on the device, or more
+     * dynamic shared memory per block than a launch gets. Runs on the device thread.
      *
-     *  @param threads_per_item The threads of an item (GGPUEvaluableI::parallelWorkPerItem())
-     *  @param shared_memory_per_block The dynamic shared memory of each block, in bytes */
+     * @param threads_per_item The threads of an item (GGPUEvaluableI::parallelWorkPerItem())
+     * @param shared_memory_per_block The dynamic shared memory of each block, in bytes
+     */
     void checkLaunch_(int threads_per_item, std::size_t shared_memory_per_block) const {
         const int max_threads = backend_->maxThreadsPerBlock();
         if(max_threads > 0 && threads_per_item > max_threads) {
@@ -295,14 +309,16 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Warns, once in the life of the consumer, when a batch is larger than the items the
-     *  device evaluates at once with this kernel (GGPUDeviceBackendI::itemsPerWave()): such a batch
-     *  takes several waves, so a smaller population would cost proportionally less time. Runs on
-     *  the device thread.
+    /**
+     * @brief Warns, once in the life of the consumer, when a batch is larger than the items the
+     * device evaluates at once with this kernel (GGPUDeviceBackendI::itemsPerWave()): such a batch
+     * takes several waves, so a smaller population would cost proportionally less time. Runs on
+     * the device thread.
      *
-     *  @param n_items The items of the batch
-     *  @param threads_per_item The intra-item parallelism of the launch
-     *  @param shared_memory_per_block The dynamic shared memory of each block, in bytes */
+     * @param n_items The items of the batch
+     * @param threads_per_item The intra-item parallelism of the launch
+     * @param shared_memory_per_block The dynamic shared memory of each block, in bytes
+     */
     void warnIfSeveralWaves_(
         std::size_t n_items,
         int threads_per_item,
@@ -325,10 +341,12 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Lazily builds the backend and acquires the kernel, unless the caller supplied a
-     *  backend at construction. Runs on the device thread. The GPU consumer is device-only, so a
-     *  configured backend that was not compiled into this build is a hard error (there is no CPU
-     *  fallback -- a CPU run uses a CPU consumer such as --consumer stc). */
+    /**
+     * @brief Lazily builds the backend and acquires the kernel, unless the caller supplied a
+     * backend at construction. Runs on the device thread. The GPU consumer is device-only, so a
+     * configured backend that was not compiled into this build is a hard error (there is no CPU
+     * fallback -- a CPU run uses a CPU consumer such as --consumer stc).
+     */
     void ensureBackend_() {
         if(backend_) {
             return;

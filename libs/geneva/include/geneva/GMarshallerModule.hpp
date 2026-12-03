@@ -45,8 +45,10 @@
 namespace Gem::Geneva {
 
 /******************************************************************************/
-/** @brief The kind of a module contribution that carries a GPU marshaller: a name with
- *  the prefix of the library that handles it (common/GModuleManifest.hpp). */
+/**
+ * @brief The kind of a module contribution that carries a GPU marshaller: a name with
+ * the prefix of the library that handles it (common/GModuleManifest.hpp).
+ */
 inline constexpr const char *MARSHALLER_CONTRIBUTION_KIND = "geneva.marshaller";
 
 /******************************************************************************/

@@ -87,9 +87,11 @@ namespace {
 // stays inside the Octave-and-MATLAB COMMON CORE (base functions only -- no toolboxes /
 // packages), so a plain `octave` can run the script.
 
-/** @brief Escape a user string for a single-quoted Octave / MATLAB string literal: a
- *  literal apostrophe doubles to '', and embedded newlines (which cannot appear inside a
- *  single-line literal) become spaces. The result is always inserted between two `'`. */
+/**
+ * @brief Escape a user string for a single-quoted Octave / MATLAB string literal: a
+ * literal apostrophe doubles to '', and embedded newlines (which cannot appear inside a
+ * single-line literal) become spaces. The result is always inserted between two `'`.
+ */
 std::string octaveEscape(const std::string &in) {
     std::string out;
     out.reserve(in.size());
@@ -135,8 +137,10 @@ std::string_view octaveLegendLocation(legendPosition position) {
     return {};
 }
 
-/** @brief Octave's line style of a gLineStyle: "-", "--", ":" or "-.". Octave has no long dashes,
- *  so a long-dashed style is refused rather than drawn as a short one. */
+/**
+ * @brief Octave's line style of a gLineStyle: "-", "--", ":" or "-.". Octave has no long dashes,
+ * so a long-dashed style is refused rather than drawn as a short one.
+ */
 std::string_view octaveLineStyle(gLineStyle line_style) {
     // In the order of gLineStyle's values, straight (1) to longdashed (7); empty: none in Octave
     static constexpr std::array<std::string_view, 7> STYLES{"-", "--", ":", "-.", "", "", ""};
@@ -151,8 +155,10 @@ std::string_view octaveLineStyle(gLineStyle line_style) {
     );
 }
 
-/** @brief Octave's line specification of a style: its line in its style ("-", "--", ...) with "o"
- *  for markers, or "o" alone (also for a style of neither, which no plotter reports) */
+/**
+ * @brief Octave's line specification of a style: its line in its style ("-", "--", ...) with "o"
+ * for markers, or "o" alone (also for a style of neither, which no plotter reports)
+ */
 std::string octaveFormat(const GDrawStyle &style) {
     if(style.line) {
         return std::string(octaveLineStyle(style.line_style)) + (style.markers ? "o" : "");
@@ -160,12 +166,14 @@ std::string octaveFormat(const GDrawStyle &style) {
     return "o";
 }
 
-/** @brief Emit the Octave plotting call(s) for ONE plotter into the current subplot (a
- *  `hold on` is already in effect, so secondaries overlay). Data are written as inline
- *  row-vector literals; bin counts come from the plot spec. The calls end with `c_`, the colour
- *  the series is drawn in, for its legend sample. The plotted objects carry no name: the legend
- *  is built from samples of its own (with the gnuplot toolkit a named object would enter the
- *  key a second time). */
+/**
+ * @brief Emit the Octave plotting call(s) for ONE plotter into the current subplot (a
+ * `hold on` is already in effect, so secondaries overlay). Data are written as inline
+ * row-vector literals; bin counts come from the plot spec. The calls end with `c_`, the colour
+ * the series is drawn in, for its legend sample. The plotted objects carry no name: the legend
+ * is built from samples of its own (with the gnuplot toolkit a named object would enter the
+ * key a second time).
+ */
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
 std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
     GClassicStream call;

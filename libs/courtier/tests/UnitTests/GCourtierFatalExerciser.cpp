@@ -78,8 +78,10 @@ std::vector<item_ptr> make_batch(std::size_t n, fault_mode fm_for_all = fault_mo
     return v;
 }
 
-/** @brief A networked consumer without a transport, exposing dispatch_() so the size check at its
- *  entry can be reached directly. */
+/**
+ * @brief A networked consumer without a transport, exposing dispatch_() so the size check at its
+ * entry can be reached directly.
+ */
 class OversizeProbe : public GNetworkedConsumerT<GFaultyContainer> {
 public:
     using GNetworkedConsumerT<GFaultyContainer>::dispatch_;

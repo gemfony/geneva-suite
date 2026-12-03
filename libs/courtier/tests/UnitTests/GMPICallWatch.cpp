@@ -50,8 +50,10 @@
 
 namespace {
 
-/** @brief The bytes of an MPI handle as a number (an int in MPICH, a pointer in Open MPI)
- *  @param handle The handle @return Its bytes */
+/**
+ * @brief The bytes of an MPI handle as a number (an int in MPICH, a pointer in Open MPI)
+ * @param handle The handle @return Its bytes
+ */
 template <typename T>
 std::uintptr_t keyOf(const T &handle) {
     static_assert(sizeof(T) <= sizeof(std::uintptr_t));
@@ -85,8 +87,10 @@ Watch &watch() {
     return the_watch;
 }
 
-/** @brief Notes a started non-blocking collective; the caller holds the watch's mutex
- *  @param result What the start returned @param request Its request @return @p result */
+/**
+ * @brief Notes a started non-blocking collective; the caller holds the watch's mutex
+ * @param result What the start returned @param request Its request @return @p result
+ */
 int started(int result, const MPI_Request *request) {
     if(result == MPI_SUCCESS && *request != MPI_REQUEST_NULL) {
         ++watch().collectivesStarted;
@@ -95,8 +99,10 @@ int started(int result, const MPI_Request *request) {
     return result;
 }
 
-/** @brief Notes a communicator that was made; the caller holds the watch's mutex
- *  @param result What the call returned @param communicator The new communicator @return @p result */
+/**
+ * @brief Notes a communicator that was made; the caller holds the watch's mutex
+ * @param result What the call returned @param communicator The new communicator @return @p result
+ */
 int made(int result, const MPI_Comm *communicator) {
     if(result == MPI_SUCCESS && *communicator != MPI_COMM_NULL) {
         ++watch().communicatorsMade;

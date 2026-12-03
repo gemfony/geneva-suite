@@ -84,14 +84,18 @@ public:
         return {bytes.begin(), bytes.end()};
     }
 
-    /** @brief One block of TILE_PARTS (256) threads per individual, one pixel of a tile each, so a
-     *  small population still fills the GPU. */
+    /**
+     * @brief One block of TILE_PARTS (256) threads per individual, one pixel of a tile each, so a
+     * small population still fills the GPU.
+     */
     [[nodiscard]] int parallelWorkPerItem() const override {
         return TILE_PARTS;
     }
 
-    /** @brief The kernel's shared memory (kernels/monalisa_eval_*.cu), for an individual of
-     *  @p dim scalars; see kernelSharedBytes(). The GPU consumer refuses more than a block gets. */
+    /**
+     * @brief The kernel's shared memory (kernels/monalisa_eval_*.cu), for an individual of
+     * @p dim scalars; see kernelSharedBytes(). The GPU consumer refuses more than a block gets.
+     */
     [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {
         return kernelSharedBytes<gimage_fp_t>((dim - 3) / 10);
     }

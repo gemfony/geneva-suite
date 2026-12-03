@@ -120,8 +120,10 @@ public:
     void addEarlyOptions(Gem::Common::GParserBuilder &gpb) override;
     /** @brief Individuals, optimization algorithms and GPU marshallers @return The handlers */
     std::vector<Gem::Common::GContributionHandler> moduleHandlers() override;
-    /** @brief The module of the individual, if one is named (a plain name: one shipped with Geneva)
-     *  @return Its path, or nothing */
+    /**
+     * @brief The module of the individual, if one is named (a plain name: one shipped with Geneva)
+     * @return Its path, or nothing
+     */
     std::vector<std::filesystem::path> modulesToLoad() override;
     /** @brief Geneva's consumer modules @return consumerModules() */
     [[nodiscard]] std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override;
@@ -146,21 +148,29 @@ public:
      * @throws gem_exception for a malformed entry
      */
     [[nodiscard]] std::vector<GAlgorithmEntry> algorithms() const;
-    /** @brief Where the chain of algorithms() was given @return "-a", "the key algorithms", or
-     *  empty if neither names one */
+    /**
+     * @brief Where the chain of algorithms() was given @return "-a", "the key algorithms", or
+     * empty if neither names one
+     */
     [[nodiscard]] std::string algorithmsSource() const;
     /** @brief The checkpoint named with --cp_file @return Its path; not set if none is named */
     [[nodiscard]] const std::optional<std::string> &checkpointFile() const;
-    /** @brief Whether only the best individuals pass from one algorithm to the next
-     *  @return The key copy_best_individuals_only */
+    /**
+     * @brief Whether only the best individuals pass from one algorithm to the next
+     * @return The key copy_best_individuals_only
+     */
     [[nodiscard]] bool copyBestIndividualsOnly() const;
-    /** @brief Whether the run records its best fitness (GFitnessMonitor)
-     *  @return The key record_best_fitness */
+    /**
+     * @brief Whether the run records its best fitness (GFitnessMonitor)
+     * @return The key record_best_fitness
+     */
     [[nodiscard]] bool recordBestFitness() const;
     /** @brief The threads of the random number factory @return The key n_producer_threads */
     [[nodiscard]] std::uint16_t nProducerThreads() const;
-    /** @brief Whether the submitter's random numbers come from the GPU
-     *  @return The key gpu_random_numbers, or --gpu_random_numbers if it is given */
+    /**
+     * @brief Whether the submitter's random numbers come from the GPU
+     * @return The key gpu_random_numbers, or --gpu_random_numbers if it is given
+     */
     [[nodiscard]] bool gpuRandomNumbers() const;
     /** @brief The individual a module contributed @return Its factory; null if none did */
     [[nodiscard]] GIndividualFactoryPtr loadedIndividual() const;
@@ -191,8 +201,10 @@ struct GOptimizationProgram {
     std::move_only_function<void(Gem::Common::GParserBuilder &)> userOptions;
     /** Every process, once its role is known: may end the program by returning an exit code */
     std::move_only_function<std::optional<int>(Gem::Courtier::processRole)> prepare;
-    /** The submitter only: the optimization, on a GOptimizer built from the description; its value
-     *  is the exit code */
+    /**
+     * The submitter only: the optimization, on a GOptimizer built from the description; its value
+     * is the exit code
+     */
     std::move_only_function<int(GOptimizer &, const GOptimizationDescription &)> produce;
 };
 

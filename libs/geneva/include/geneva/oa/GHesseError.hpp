@@ -49,23 +49,31 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 //! [hesse-options]
 struct GHesseErrorOptions {
-    /** @brief The error definition UP: the increase of the objective that defines one
-     *  standard deviation. 1.0 for a chi^2-like objective, 0.5 for a
-     *  negative-log-likelihood (the MINUIT convention). */
+    /**
+     * @brief The error definition UP: the increase of the objective that defines one
+     * standard deviation. 1.0 for a chi^2-like objective, 0.5 for a
+     * negative-log-likelihood (the MINUIT convention).
+     */
     double up = 1.;
-    /** @brief When true and the dimension is at most max_full_dim, the full Hessian is
-     *  built and inverted to a covariance matrix, giving correlation-aware (profiled)
-     *  parameter errors. Otherwise only the cheap diagonal (parameter-fixed) estimate
-     *  is computed. */
+    /**
+     * @brief When true and the dimension is at most max_full_dim, the full Hessian is
+     * built and inverted to a covariance matrix, giving correlation-aware (profiled)
+     * parameter errors. Otherwise only the cheap diagonal (parameter-fixed) estimate
+     * is computed.
+     */
     bool full_covariance = false;
-    /** @brief The dimension above which a full Hessian is never attempted (it costs
-     *  O(n^2) evaluations), regardless of full_covariance. */
+    /**
+     * @brief The dimension above which a full Hessian is never attempted (it costs
+     * O(n^2) evaluations), regardless of full_covariance.
+     */
     std::size_t max_full_dim = 64;
-    /** @brief When true (and dimension <= max_full_dim), compute MINUIT-style MINOS
-     *  asymmetric errors: per parameter, the points where the PROFILE of the objective
-     *  (re-minimised over all other parameters) rises by UP above the minimum. Captures
-     *  non-parabolic / correlated minima. Opt-in and expensive -- each bound costs
-     *  repeated re-minimisations. */
+    /**
+     * @brief When true (and dimension <= max_full_dim), compute MINUIT-style MINOS
+     * asymmetric errors: per parameter, the points where the PROFILE of the objective
+     * (re-minimised over all other parameters) rises by UP above the minimum. Captures
+     * non-parabolic / correlated minima. Opt-in and expensive -- each bound costs
+     * repeated re-minimisations.
+     */
     bool minos = false;
 };
 //! [hesse-options]
@@ -79,28 +87,36 @@ struct GHesseErrorResult {
     bool valid = false;
     /** @brief The error definition UP used. */
     double up = 1.;
-    /** @brief Per-parameter one-sigma errors. With full_covariance these are the profiled errors
-     *  sqrt(UP * 2 * (H^-1)_jj); otherwise the parameter-fixed parabolic errors sqrt(2 * UP / H_jj),
-     *  which ignore correlations. An entry is 0 for a parameter with non-positive curvature. */
+    /**
+     * @brief Per-parameter one-sigma errors. With full_covariance these are the profiled errors
+     * sqrt(UP * 2 * (H^-1)_jj); otherwise the parameter-fixed parabolic errors sqrt(2 * UP / H_jj),
+     * which ignore correlations. An entry is 0 for a parameter with non-positive curvature.
+     */
     std::vector<double> parameter_errors;
     /** @brief The covariance matrix V = 2 * UP * H^-1 (only filled when full_covariance succeeded). */
     std::vector<std::vector<double>> covariance;
     /** @brief Whether covariance/profiled errors were produced (vs. the diagonal estimate only). */
     bool covariance_valid = false;
-    /** @brief A conditioning proxy: the ratio of the largest to the smallest diagonal Hessian entry.
-     *  A large value flags an ill-conditioned (flat-direction) minimum. */
+    /**
+     * @brief A conditioning proxy: the ratio of the largest to the smallest diagonal Hessian entry.
+     * A large value flags an ill-conditioned (flat-direction) minimum.
+     */
     double condition_number = 0.;
-    /** @brief MINOS asymmetric errors. Only meaningful when minos_valid is true: minos_low[j] /
-     *  minos_high[j] are then the POSITIVE distances from x_min[j] to where the profiled objective rises
-     *  by UP on the low / high side (both approach the symmetric parameter_errors[j] for a parabolic,
-     *  uncorrelated minimum). When minos_valid is false these are not a reliable confidence interval and
-     *  should be ignored (an entry is left 0 for any side/parameter that could not be bracketed). */
+    /**
+     * @brief MINOS asymmetric errors. Only meaningful when minos_valid is true: minos_low[j] /
+     * minos_high[j] are then the POSITIVE distances from x_min[j] to where the profiled objective rises
+     * by UP on the low / high side (both approach the symmetric parameter_errors[j] for a parabolic,
+     * uncorrelated minimum). When minos_valid is false these are not a reliable confidence interval and
+     * should be ignored (an entry is left 0 for any side/parameter that could not be bracketed).
+     */
     std::vector<double> minos_low;
     std::vector<double> minos_high;
-    /** @brief Whether usable MINOS asymmetric errors were produced -- true only if EVERY parameter was
-     *  attempted (positive curvature) AND every attempted bound bracketed the UP crossing on both sides.
-     *  A single flat/unbracketable direction sets this false; the symmetric parameter_errors then remain
-     *  the usable fallback. */
+    /**
+     * @brief Whether usable MINOS asymmetric errors were produced -- true only if EVERY parameter was
+     * attempted (positive curvature) AND every attempted bound bracketed the UP crossing on both sides.
+     * A single flat/unbracketable direction sets this false; the symmetric parameter_errors then remain
+     * the usable fallback.
+     */
     bool minos_valid = false;
     /** @brief The number of objective evaluations consumed. */
     std::size_t n_evaluations = 0;
@@ -156,8 +172,10 @@ public:
     //! [hesse-estimate#2]
 
 private:
-    /** @brief estimate() phase 1 (always): the diagonal Hessian, parameter-fixed errors, curvature
-     *  validity and condition number. Fills @p result and the diagonal curvatures @p hessian_diag. */
+    /**
+     * @brief estimate() phase 1 (always): the diagonal Hessian, parameter-fixed errors, curvature
+     * validity and condition number. Fills @p result and the diagonal curvatures @p hessian_diag.
+     */
     static void computeDiagonalHessian(
         GHesseErrorResult &result,
         eval_fn_t const &eval_fn,
@@ -167,8 +185,10 @@ private:
         GHesseErrorOptions const &opts,
         std::vector<double> &hessian_diag
     );
-    /** @brief estimate() phase 2 (opt-in, low dimension): the off-diagonal Hessian, its inverse ->
-     *  covariance, and the profiled (correlation-aware) errors. */
+    /**
+     * @brief estimate() phase 2 (opt-in, low dimension): the off-diagonal Hessian, its inverse ->
+     * covariance, and the profiled (correlation-aware) errors.
+     */
     static void computeCovariance(
         GHesseErrorResult &result,
         eval_fn_t const &eval_fn,

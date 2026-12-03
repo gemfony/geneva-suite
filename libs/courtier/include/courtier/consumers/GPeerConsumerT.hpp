@@ -175,41 +175,49 @@ public:
     GPeerConsumerT &operator=(GPeerConsumerT &&) = delete;
 
     /***************************************************************************/
-    /** @brief Number of sessions that are alive: the peers in the registry.
-     *  @return The current count of sessions. */
+    /**
+     * @brief Number of sessions that are alive: the peers in the registry.
+     * @return The current count of sessions.
+     */
     [[nodiscard]] std::size_t getNActiveSessions() const {
         return peers_.size();
     }
 
-    /** @brief How many clients are connected (GBaseConsumerT): the sessions whose client has
-     *  spoken -- its first message has been read -- and that have not signed off. A session signs
-     *  off in its destructor, which follows the end of its connection; one cut off by the stop's
-     *  grace signs off when the shell is destroyed (see the class comment). Not
-     *  counted: a connection that has not been opened yet (a websocket handshake under way, or one
-     *  that never completes) and a client that has said nothing so far (a client asks for work as
-     *  soon as its connection is open). Counted: a client that has died without its connection
-     *  ending (its host gone without a reset, its process stopped), until the transport notices
-     *  the loss -- at its keep-alive limit if it has one (GListenerI::keepAlive()), otherwise
-     *  not before the end of the run. Such a client that connects again is counted twice until then:
-     *  a client carries no identity of its own across connections, so its new session cannot
-     *  know that it replaces another. getNActiveSessions() counts all sessions, the silent ones
-     *  too.
-     *  @return The count */
+    /**
+     * @brief How many clients are connected (GBaseConsumerT): the sessions whose client has
+     * spoken -- its first message has been read -- and that have not signed off. A session signs
+     * off in its destructor, which follows the end of its connection; one cut off by the stop's
+     * grace signs off when the shell is destroyed (see the class comment). Not
+     * counted: a connection that has not been opened yet (a websocket handshake under way, or one
+     * that never completes) and a client that has said nothing so far (a client asks for work as
+     * soon as its connection is open). Counted: a client that has died without its connection
+     * ending (its host gone without a reset, its process stopped), until the transport notices
+     * the loss -- at its keep-alive limit if it has one (GListenerI::keepAlive()), otherwise
+     * not before the end of the run. Such a client that connects again is counted twice until then:
+     * a client carries no identity of its own across connections, so its new session cannot
+     * know that it replaces another. getNActiveSessions() counts all sessions, the silent ones
+     * too.
+     * @return The count
+     */
     [[nodiscard]] std::optional<std::size_t> connectedClients() const override {
         return n_connected_.load();
     }
 
-    /** @brief The number of distinct blobs the server has interned for transport (blob
-     *  send-once). One per distinct shared structure (in a user such as Geneva: a genome layout)
-     *  across all clients.
-     *  @return The count of interned blobs. */
+    /**
+     * @brief The number of distinct blobs the server has interned for transport (blob
+     * send-once). One per distinct shared structure (in a user such as Geneva: a genome layout)
+     * across all clients.
+     * @return The count of interned blobs.
+     */
     [[nodiscard]] std::size_t getInternedBlobCount() const {
         return wire_registry_.size();
     }
 
-    /** @brief Bounds the number of distinct blobs the server caches for transport; 0 (the
-     *  default) keeps them all.
-     *  @param max_blobs The maximum number of cached blobs (0 == unbounded). */
+    /**
+     * @brief Bounds the number of distinct blobs the server caches for transport; 0 (the
+     * default) keeps them all.
+     * @param max_blobs The maximum number of cached blobs (0 == unbounded).
+     */
     void setInternedBlobCapacity(std::size_t max_blobs) {
         wire_registry_.setCapacity(max_blobs);
     }
@@ -347,8 +355,10 @@ protected:
 
 private:
     /***************************************************************************/
-    /** @brief The part of stopServer() that may wait: no new peers, every peer is told that the
-     *  run has ended, and the shell waits for them, at most the listener's stopGrace(). */
+    /**
+     * @brief The part of stopServer() that may wait: no new peers, every peer is told that the
+     * run has ended, and the shell waits for them, at most the listener's stopGrace().
+     */
     void tellClients_() {
         listener_->stop();
 
@@ -369,22 +379,26 @@ private:
 
 protected:
     /***************************************************************************/
-    /** @brief The listener, for a concrete consumer that has questions about its transport (a
-     *  port, say). It lives as long as this object.
-     *  @return The listener */
+    /**
+     * @brief The listener, for a concrete consumer that has questions about its transport (a
+     * port, say). It lives as long as this object.
+     * @return The listener
+     */
     [[nodiscard]] Consumers::GListenerI &listener() const {
         return *listener_;
     }
 
 private:
     /***************************************************************************/
-    /** @brief Starts one session for a peer the listener has made, with a CheckoutLease that puts
-     *  back what the client holds when the session ends. On a thread of the listener's own, so it
-     *  is short and does not block: it allocates, starts the peer (which only posts its work),
-     *  signs the session on (the peer registry's lock, held for that one operation) and looks at
-     *  the stop; it takes no other lock. The session's work then runs on the session threads.
-     *  @param peer The connection, not started yet
-     *  @param peer_id The client's id in the blob registry */
+    /**
+     * @brief Starts one session for a peer the listener has made, with a CheckoutLease that puts
+     * back what the client holds when the session ends. On a thread of the listener's own, so it
+     * is short and does not block: it allocates, starts the peer (which only posts its work),
+     * signs the session on (the peer registry's lock, held for that one operation) and looks at
+     * the stop; it takes no other lock. The session's work then runs on the session threads.
+     * @param peer The connection, not started yet
+     * @param peer_id The client's id in the blob registry
+     */
     void startSession_(const std::shared_ptr<Consumers::GPeerI> &peer, GWirePeerId peer_id) {
         using lease_type = GNetworkedConsumerT<processable_type>::CheckoutLease;
         const auto lease = std::make_shared<lease_type>();

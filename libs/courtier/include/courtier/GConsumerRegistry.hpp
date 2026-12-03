@@ -72,15 +72,19 @@ public:
     GConsumerRegistryT() = default;
 
     /***************************************************************************/
-    /** @brief The process-global registry instance for this work-item type.
-     *  @return A reference to the single per-process GConsumerRegistryT<processable_type> */
+    /**
+     * @brief The process-global registry instance for this work-item type.
+     * @return A reference to the single per-process GConsumerRegistryT<processable_type>
+     */
     static GConsumerRegistryT &instance() {
         return *Gem::Common::GSingletonT<GConsumerRegistryT>::instance();
     }
 
     /***************************************************************************/
-    /** @brief The process's single consumer, or nullptr if none has been established yet.
-     *  @return The registered consumer, or nullptr */
+    /**
+     * @brief The process's single consumer, or nullptr if none has been established yet.
+     * @return The registered consumer, or nullptr
+     */
     consumer_ptr consumer() {
         return consumer_.get();
     }
@@ -100,16 +104,20 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief Registers (or replaces) the process consumer -- e.g. the one the launcher builds, or a custom one
-     *  (a GPU consumer) the user supplies.
-     *  @param c The consumer to register as the process's single consumer */
+    /**
+     * @brief Registers (or replaces) the process consumer -- e.g. the one the launcher builds, or a custom one
+     * (a GPU consumer) the user supplies.
+     * @param c The consumer to register as the process's single consumer
+     */
     void setConsumer(consumer_ptr c) {
         consumer_.set(std::move(c));
     }
 
     /***************************************************************************/
-    /** @brief Drops the registered consumer, returning the holder to its empty state. Primarily for
-     *  tests (start each from a known-empty state) and explicit teardown. */
+    /**
+     * @brief Drops the registered consumer, returning the holder to its empty state. Primarily for
+     * tests (start each from a known-empty state) and explicit teardown.
+     */
     void clear() {
         consumer_.clear();
     }

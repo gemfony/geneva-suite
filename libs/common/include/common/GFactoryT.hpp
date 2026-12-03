@@ -439,11 +439,13 @@ private:
     /// transient: a lock that orders concurrent first calls of globalInit()
     mutable std::mutex init_mutex_;
 
-    /** @brief transient: a parse cache -- the configuration file is read and parsed on the first
-     *  get_(), and every later call re-applies this document. It is the sanctioned load-once
-     *  cell rather than a hand-rolled mutex+value+flag triple -- unlike the neighbouring initialized_
-     *  flag, which IS serialized and therefore genuinely cannot be one (see globalInit()). Every
-     *  place that loads the member list or changes the path resets it through membersLoaded_(). */
+    /**
+     * @brief transient: a parse cache -- the configuration file is read and parsed on the first
+     * get_(), and every later call re-applies this document. It is the sanctioned load-once
+     * cell rather than a hand-rolled mutex+value+flag triple -- unlike the neighbouring initialized_
+     * flag, which IS serialized and therefore genuinely cannot be one (see globalInit()). Every
+     * place that loads the member list or changes the path resets it through membersLoaded_().
+     */
     Concurrency::GLoadOnceCellT<boost::json::value> config_document_cell_;
 };
 

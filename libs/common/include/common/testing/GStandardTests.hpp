@@ -278,8 +278,10 @@ private:
         }
     }
 
-    /** @brief Prints a violated expectation, if messages were asked for
-     *  @param g The violated expectation */
+    /**
+     * @brief Prints a violated expectation, if messages were asked for
+     * @param g The violated expectation
+     */
     void report(g_expectation_violation const &g) const {
         if(emit_messages_) {
             std::cout << "\n=========================================\n"

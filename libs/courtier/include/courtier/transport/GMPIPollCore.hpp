@@ -94,27 +94,37 @@ public:
     GMPIPollReceiverI &operator=(const GMPIPollReceiverI &) = delete;
     GMPIPollReceiverI &operator=(GMPIPollReceiverI &&) = delete;
 
-    /** @brief Where received() runs. It must run its handlers one at a time and in the order they
-     *  were posted (a strand, or a context with one thread), or the messages of a rank lose their
-     *  order. Asked once, in GMPIPollCore::addReceiver(). */
+    /**
+     * @brief Where received() runs. It must run its handlers one at a time and in the order they
+     * were posted (a strand, or a context with one thread), or the messages of a rank lose their
+     * order. Asked once, in GMPIPollCore::addReceiver().
+     */
     [[nodiscard]] virtual boost::asio::any_io_executor executor() = 0;
 
-    /** @brief One message from the receiver's rank, with its tag; on executor(), in the order the
-     *  rank sent them, whatever their tags */
+    /**
+     * @brief One message from the receiver's rank, with its tag; on executor(), in the order the
+     * rank sent them, whatever their tags
+     */
     virtual void received(int, std::string &&) = 0;
 
-    /** @brief The poll lets go of the receiver: the transport's work has ended (rule 7 of
-     *  GPeerI.hpp). Called by GMPIPollCore::shutdown(), when no handler runs any more. */
+    /**
+     * @brief The poll lets go of the receiver: the transport's work has ended (rule 7 of
+     * GPeerI.hpp). Called by GMPIPollCore::shutdown(), when no handler runs any more.
+     */
     virtual void discard() = 0;
 
-    /** @brief The poll has failed and receives nothing more; the argument is why: no
-     *  received() follows. Once, on executor(), after every message received before the failure.
-     *  The connection to the rank is lost; its peer reports GPeerEnd::FAILED. */
+    /**
+     * @brief The poll has failed and receives nothing more; the argument is why: no
+     * received() follows. Once, on executor(), after every message received before the failure.
+     * The connection to the rank is lost; its peer reports GPeerEnd::FAILED.
+     */
     virtual void pollFailed(const std::string &) = 0;
 
-    /** @brief The receiver's rank has been heard from and then not for more than two keep-alive
-     *  intervals (GMPIPollCore::setKeepAlive()): the connection to it is lost; its peer reports
-     *  GPeerEnd::SILENT. Once, on executor(), after every message received from the rank. */
+    /**
+     * @brief The receiver's rank has been heard from and then not for more than two keep-alive
+     * intervals (GMPIPollCore::setKeepAlive()): the connection to it is lost; its peer reports
+     * GPeerEnd::SILENT. Once, on executor(), after every message received from the rank.
+     */
     virtual void silent() = 0;
 };
 
@@ -204,29 +214,39 @@ public:
     /** @brief Starts the chain. Once, after the receivers have been added. From any thread. */
     void start();
 
-    /** @brief Starts the send of one message and hands it to the poll, which keeps a share of the
-     *  message until the send is over: the bytes are not copied, and the caller may let go of its
-     *  share at once. From any thread, also while shutdown() runs; the calls of one sender are
-     *  sent in the order they are made. */
+    /**
+     * @brief Starts the send of one message and hands it to the poll, which keeps a share of the
+     * message until the send is over: the bytes are not copied, and the caller may let go of its
+     * share at once. From any thread, also while shutdown() runs; the calls of one sender are
+     * sent in the order they are made.
+     */
     void startSend(int, int, std::shared_ptr<const std::string>);
 
-    /** @brief A receiver tells that it has ended and will send nothing more. Once per receiver,
-     *  after its last startSend(). From any thread. */
+    /**
+     * @brief A receiver tells that it has ended and will send nothing more. Once per receiver,
+     * after its last startSend(). From any thread.
+     */
     void receiverEnded(int);
 
-    /** @brief Starts the ticks of the signs of life with the interval (see the class comment), or
-     *  changes it; 0 stops them. From any thread; the ticks of a poll not started yet start with
-     *  start(). */
+    /**
+     * @brief Starts the ticks of the signs of life with the interval (see the class comment), or
+     * changes it; 0 stops them. From any thread; the ticks of a poll not started yet start with
+     * start().
+     */
     void setKeepAlive(std::chrono::milliseconds);
 
     /***************************************************************************/
-    /** @brief Waits, at most the given time, for the sends under way to complete -- the last closes
-     *  of the ends, say, which shutdown() would otherwise give up at once. When no handler of the
-     *  executors runs any more, before shutdown(). @return The sends still under way */
+    /**
+     * @brief Waits, at most the given time, for the sends under way to complete -- the last closes
+     * of the ends, say, which shutdown() would otherwise give up at once. When no handler of the
+     * executors runs any more, before shutdown(). @return The sends still under way
+     */
     std::size_t drainSends(std::chrono::milliseconds);
 
-    /** @brief Ends the poll's work, gives up the sends that have not completed and logs what the
-     *  poll has done. When no handler of the executors runs any more; idempotent. */
+    /**
+     * @brief Ends the poll's work, gives up the sends that have not completed and logs what the
+     * poll has done. When no handler of the executors runs any more; idempotent.
+     */
     std::size_t shutdown();
 
 private:

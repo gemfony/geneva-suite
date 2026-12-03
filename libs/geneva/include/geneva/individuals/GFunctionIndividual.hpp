@@ -290,9 +290,11 @@ inline constexpr auto enum_names_v<Gem::Geneva::Individuals::parameterType> =
           "UNBOUNDED_PER_PARAMETER"},
          {Gem::Geneva::Individuals::parameterType::BOUNDED_PER_PARAMETER, "BOUNDED_PER_PARAMETER"}}
     );
-/** @brief The names of the demo functions: their identifiers, as a benchmark configuration names
- *  them (see enum_names_v in GCommonEnums.hpp; the labels of a report come from
- *  GFunctionIndividual::getStringRepresentation()) */
+/**
+ * @brief The names of the demo functions: their identifiers, as a benchmark configuration names
+ * them (see enum_names_v in GCommonEnums.hpp; the labels of a report come from
+ * GFunctionIndividual::getStringRepresentation())
+ */
 template <>
 inline constexpr auto enum_names_v<Gem::Geneva::Individuals::solverFunction> = [] {
     using enum Gem::Geneva::Individuals::solverFunction;
@@ -590,8 +592,10 @@ public:
         parameterType p_t = GFI_DEF_PARAMETERTYPE;
         solverFunction demo_function = GO_DEF_EVALFUNCTION;
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
         static auto settings() {
             using Gem::Common::setting;

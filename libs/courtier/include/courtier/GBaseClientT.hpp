@@ -309,8 +309,10 @@ protected:
 
 private:
     //---------------------------------------------------------------------------
-    /** @brief Performs initialization work.
-     *  @return true on successful initialization; false aborts the run */
+    /**
+     * @brief Performs initialization work.
+     * @return true on successful initialization; false aborts the run
+     */
     virtual bool init() {
         return true;
     }
@@ -320,15 +322,19 @@ private:
     virtual void run_() = 0;
 
     //---------------------------------------------------------------------------
-    /** @brief Perform necessary finalization activities.
-     *  @return true on successful finalization; false signals a finalization failure */
+    /**
+     * @brief Perform necessary finalization activities.
+     * @return true on successful finalization; false signals a finalization failure
+     */
     virtual bool finally() {
         return true;
     }
 
     //---------------------------------------------------------------------------
-    /** @brief Custom halt condition for processing.
-     *  @return true to request termination (default: never) */
+    /**
+     * @brief Custom halt condition for processing.
+     * @return true to request termination (default: never)
+     */
     virtual bool customHalt() {
         return false;
     }

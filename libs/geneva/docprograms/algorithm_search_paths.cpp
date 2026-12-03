@@ -116,8 +116,10 @@ class GSearchTraceMonitor final
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief The monitor's state is run state wired to a plot, not configuration; hence the
-     *  explicit empty member list the CRTP base requires. */
+    /**
+     * @brief The monitor's state is run state wired to a plot, not configuration; hence the
+     * explicit empty member list the CRTP base requires.
+     */
     template <typename self_type>
     auto localMembers_(this self_type &) {
         return std::make_tuple();

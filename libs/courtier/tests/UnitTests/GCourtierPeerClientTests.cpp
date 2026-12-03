@@ -276,8 +276,10 @@ public:
             inner->abort();
         }
     }
-    /** @brief @return The wrapped end's executor, kept from start() on: GPeerI::executor() always
-     *  answers, also once the wrapped end has gone (a wake-up may post to it then) */
+    /**
+     * @brief @return The wrapped end's executor, kept from start() on: GPeerI::executor() always
+     * answers, also once the wrapped end has gone (a wake-up may post to it then)
+     */
     [[nodiscard]] boost::asio::any_io_executor executor() override {
         return executor_;
     }
@@ -611,8 +613,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** A client evaluates no more items at once than its parallel evaluations allow, and uses its
- *  item processor for every one. */
+/**
+ * A client evaluates no more items at once than its parallel evaluations allow, and uses its
+ * item processor for every one.
+ */
 TEST_CASE(
     "GPeerClientT: the parallel evaluations bound the evaluations and the item processor does them",
     "[courtier][peer][client]"
@@ -657,8 +661,10 @@ std::atomic<std::size_t> evaluatingMost{0}; ///< The most evaluations at the sam
 std::atomic<std::size_t> nEvaluated{0};     ///< Evaluations begun
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
-/** @brief Resets what the watched items record @param decode_ms How long a decode takes
- *  @param first_waits Whether the first evaluation waits for the second decode */
+/**
+ * @brief Resets what the watched items record @param decode_ms How long a decode takes
+ * @param first_waits Whether the first evaluation waits for the second decode
+ */
 void resetWatch(int decode_ms, bool first_waits) {
     decodesStarted.store(0);
     decodesDone.store(0);
@@ -728,8 +734,10 @@ GPeerClientOptions watchedClient() {
     };
 }
 
-/** @brief A server's shell for items of the given type, and one client
- *  @tparam item_type The work item */
+/**
+ * @brief A server's shell for items of the given type, and one client
+ * @tparam item_type The work item
+ */
 template <typename item_type>
 class WatchWorld {
 public:
@@ -761,8 +769,10 @@ public:
         return shell_;
     }
 
-    /** @brief Submits @p n items; the batch may end with the run (its slots are then filled with
-     *  clones of a template) @param n How many @return The batch, running */
+    /**
+     * @brief Submits @p n items; the batch may end with the run (its slots are then filled with
+     * clones of a template) @param n How many @return The batch, running
+     */
     std::future<void> submit(std::size_t n) {
         items_.clear();
         for(std::size_t i = 0; i < n; ++i) {
@@ -1073,8 +1083,10 @@ namespace {
 /** @brief A connector whose attempt never completes; it keeps the executor busy until cancel() */
 class NeverConnector final : public Gem::Courtier::Consumers::GConnectorI {
 public:
-    /** @brief Keeps the attempt, and work on @p executor @param executor Where it would run
-     *  @param done Never called */
+    /**
+     * @brief Keeps the attempt, and work on @p executor @param executor Where it would run
+     * @param done Never called
+     */
     void connect(boost::asio::any_io_executor executor, done_type done) override {
         done_ = std::move(done);
         work_.emplace(boost::asio::make_work_guard(executor));
@@ -1134,8 +1146,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** A client cannot evaluate more items than it holds, nor none: m above n, and m = 0, are refused
- *  when the client is built, with a message that names both. */
+/**
+ * A client cannot evaluate more items than it holds, nor none: m above n, and m = 0, are refused
+ * when the client is built, with a message that names both.
+ */
 TEST_CASE(
     "GPeerClientT: more parallel evaluations than the prefetch depth are refused",
     "[courtier][peer][client]"
@@ -1290,20 +1304,26 @@ gatedProcessor(const std::shared_ptr<Evaluations> &evaluations, const std::share
     };
 }
 
-/** @brief @param options The settings of a client @return A client that is set up with a gated
- *  processor @param evaluations Where it counts @param gate Where it waits */
+/**
+ * @brief @param options The settings of a client @return A client that is set up with a gated
+ * processor @param evaluations Where it counts @param gate Where it waits
+ */
 auto withGate(const std::shared_ptr<Evaluations> &evaluations, const std::shared_ptr<Gate> &gate) {
     return [evaluations, gate](client_type &client) {
         client.setItemProcessor(gatedProcessor(evaluations, gate));
     };
 }
 
-/** @brief A listener whose server ends close every connection as soon as it is open, and its
- *  threads. It refers to nothing else. */
+/**
+ * @brief A listener whose server ends close every connection as soon as it is open, and its
+ * threads. It refers to nothing else.
+ */
 class DroppingServer {
 public:
-    /** @brief @param how What the close says; NORMAL: closed at once (no HELLO), ERROR: greeted with
-     *  a HELLO and closed with ERROR on the client's first message */
+    /**
+     * @brief @param how What the close says; NORMAL: closed at once (no HELLO), ERROR: greeted with
+     * a HELLO and closed with ERROR on the client's first message
+     */
     explicit DroppingServer(GPeerClose how = GPeerClose::NORMAL) {
         listener_->start(io_.executor(), [how](const std::shared_ptr<GPeerI> &peer, GWirePeerId) {
             const std::weak_ptr<GPeerI> weak = peer;
@@ -1362,8 +1382,10 @@ private:
 } /* anonymous namespace */
 
 /******************************************************************************/
-/** A result that is finished while the client has no connection is delivered on the next one, once:
- *  the item is not evaluated a second time. */
+/**
+ * A result that is finished while the client has no connection is delivered on the next one, once:
+ * the item is not evaluated a second time.
+ */
 TEST_CASE(
     "GPeerClientT: a result finished while there is no connection is delivered once",
     "[courtier][peer][client]"
@@ -1398,8 +1420,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** A client at depth 1 whose request waits at the server (no work) loses its connection: on the
- *  next one it asks again and works. */
+/**
+ * A client at depth 1 whose request waits at the server (no work) loses its connection: on the
+ * next one it asks again and works.
+ */
 TEST_CASE(
     "GPeerClientT: a parked client at depth 1 works after a loss",
     "[courtier][peer][client]"
@@ -1424,8 +1448,10 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-/** A server that closes with ERROR (a message whose head it could not read) ends the connection,
- *  not the client: it connects again. */
+/**
+ * A server that closes with ERROR (a message whose head it could not read) ends the connection,
+ * not the client: it connects again.
+ */
 TEST_CASE(
     "GPeerClientT: a connection the server closes with ERROR is a loss",
     "[courtier][peer][client]"
@@ -1532,9 +1558,11 @@ std::atomic<bool> saveHeld{false};  ///< That encoding waits while this is set
 std::atomic<bool> saveWaits{false}; ///< That encoding has begun to wait
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
-/** @brief A work item whose decode on a client waits as long as the test holds it: the
- *  heldDecode-th one (0: the first) of the process; and whose heldSave-th encoding as an evaluated
- *  item (a result) waits likewise */
+/**
+ * @brief A work item whose decode on a client waits as long as the test holds it: the
+ * heldDecode-th one (0: the first) of the process; and whose heldSave-th encoding as an evaluated
+ * item (a result) waits likewise
+ */
 class GHeldDecodeItem final : public Gem::Courtier::GProcessingContainerT<GHeldDecodeItem, bool> {
     friend struct Gem::Weft::access;
 
@@ -1690,16 +1718,20 @@ TEST_CASE(
 
 namespace {
 
-/** @brief A connector whose attempts wait while it is held, then go to the in-process connector it
- *  wraps. Held from the test thread; released there. */
+/**
+ * @brief A connector whose attempts wait while it is held, then go to the in-process connector it
+ * wraps. Held from the test thread; released there.
+ */
 class GatedConnector final : public Gem::Courtier::Consumers::GConnectorI {
 public:
     /** @brief @param inner The connector the attempts go to */
     explicit GatedConnector(std::unique_ptr<GInProcessConnector> inner)
       : inner_(std::move(inner)) { /* nothing */
     }
-    /** @brief An attempt goes to the inner connector, or waits while held
-     *  @param executor Where it runs @param done What is told the outcome */
+    /**
+     * @brief An attempt goes to the inner connector, or waits while held
+     * @param executor Where it runs @param done What is told the outcome
+     */
     void connect(boost::asio::any_io_executor executor, done_type done) override {
         const std::scoped_lock lock(state_->mutex);
         if(state_->held) {
@@ -1748,8 +1780,10 @@ public:
         const std::scoped_lock lock(state->mutex);
         return state->waiting;
     }
-    /** @brief Lets a waiting attempt go on; it is refused (reported on the client's executor)
-     *  @param state The gate */
+    /**
+     * @brief Lets a waiting attempt go on; it is refused (reported on the client's executor)
+     * @param state The gate
+     */
     static void release(const std::shared_ptr<State> &state) {
         const std::scoped_lock lock(state->mutex);
         state->held = false;
@@ -1767,15 +1801,19 @@ private:
     std::shared_ptr<State> state_ = std::make_shared<State>();
 };
 
-/** @brief A server's end that replaces one message it sends -- the n-th of all ends of its
- *  listener, counted from 0 -- by a frame a client cannot accept (a RESULT, which only clients
- *  send) */
+/**
+ * @brief A server's end that replaces one message it sends -- the n-th of all ends of its
+ * listener, counted from 0 -- by a frame a client cannot accept (a RESULT, which only clients
+ * send)
+ */
 class CorruptingPeer final
   : public GPeerI
   , public std::enable_shared_from_this<CorruptingPeer> {
 public:
-    /** @brief @param inner The end it wraps @param sent The count shared by the listener's ends
-     *  @param at Which message @param corrupted Set once it has been replaced */
+    /**
+     * @brief @param inner The end it wraps @param sent The count shared by the listener's ends
+     * @param at Which message @param corrupted Set once it has been replaced
+     */
     CorruptingPeer(
         const std::shared_ptr<GPeerI> &inner,
         std::shared_ptr<std::atomic<std::size_t>> sent,
@@ -1788,8 +1826,10 @@ public:
       , at_(at)
       , corrupted_(std::move(corrupted)) { /* nothing */
     }
-    /** @brief Forwards; the handlers it installs on the wrapped end own this end (as a role is
-     *  owned, GPeerI.hpp rule 4) @param handlers See GPeerI */
+    /**
+     * @brief Forwards; the handlers it installs on the wrapped end own this end (as a role is
+     * owned, GPeerI.hpp rule 4) @param handlers See GPeerI
+     */
     void start(GPeerHandlers handlers) override {
         auto inner = inner_.lock();
         if(not inner) {
@@ -1846,8 +1886,10 @@ private:
 /** @brief A listener whose ends are CorruptingPeers; otherwise the in-process one */
 class CorruptingListener final : public GListenerI {
 public:
-    /** @brief @param listener The in-process listener @param at Which message is replaced
-     *  @param corrupted Set once it has been */
+    /**
+     * @brief @param listener The in-process listener @param at Which message is replaced
+     * @param corrupted Set once it has been
+     */
     CorruptingListener(
         std::shared_ptr<GInProcessListener> listener,
         std::size_t at,
@@ -1891,15 +1933,19 @@ private:
     std::shared_ptr<std::atomic<std::size_t>> sent_ = std::make_shared<std::atomic<std::size_t>>(0);
 };
 
-/** @brief A shell for GHeldDecodeItem and one client of it, in-process; the batches end with the
- *  run if they cannot be completed (their slots are filled with clones) */
+/**
+ * @brief A shell for GHeldDecodeItem and one client of it, in-process; the batches end with the
+ * run if they cannot be completed (their slots are filled with clones)
+ */
 class HeldWorld {
 public:
     using held_client_type = Gem::Courtier::Consumers::GPeerClientT<GHeldDecodeItem>;
 
-    /** @brief @param options The client's settings @param processor How it evaluates (empty: at
-     *  once) @param corrupt_at Which message of the server is replaced by a frame a client cannot
-     *  accept (CorruptingPeer); none by default */
+    /**
+     * @brief @param options The client's settings @param processor How it evaluates (empty: at
+     * once) @param corrupt_at Which message of the server is replaced by a frame a client cannot
+     * accept (CorruptingPeer); none by default
+     */
     explicit HeldWorld(
         GPeerClientOptions options,
         Gem::Courtier::GItemProcessorT<GHeldDecodeItem> processor = {},
@@ -2054,8 +2100,10 @@ TEST_CASE(
 
 namespace {
 
-/** @brief A batch that may end without its results: its slots are then filled with clones of a
- *  template (not fatal) @param world Where it runs @param items Its items @return It, running */
+/**
+ * @brief A batch that may end without its results: its slots are then filled with clones of a
+ * template (not fatal) @param world Where it runs @param items Its items @return It, running
+ */
 BatchRun openBatch(World &world, std::vector<std::unique_ptr<GFaultyContainer>> &items) {
     return {
         std::async(
@@ -2168,10 +2216,12 @@ struct LateWork {
     std::atomic<bool> delivered{false}; ///< ... and was handed to the client after its close()
 };
 
-/** @brief A client's end that holds the second WORK frame back and hands it to the client right
- *  after the client's close(), on the end's executor -- as a transport hands on what arrives after
- *  close() until its own close has gone out. It is owned by the handlers it installs on the end it
- *  wraps, as a role is (rule 4). */
+/**
+ * @brief A client's end that holds the second WORK frame back and hands it to the client right
+ * after the client's close(), on the end's executor -- as a transport hands on what arrives after
+ * close() until its own close has gone out. It is owned by the handlers it installs on the end it
+ * wraps, as a role is (rule 4).
+ */
 class LateWorkPeer final
   : public GPeerI
   , public std::enable_shared_from_this<LateWorkPeer> {
@@ -2214,8 +2264,10 @@ public:
             inner->send(std::move(message));
         }
     }
-    /** @brief Forwards, then hands the held WORK to the client (on the client's thread)
-     *  @param how See GPeerI */
+    /**
+     * @brief Forwards, then hands the held WORK to the client (on the client's thread)
+     * @param how See GPeerI
+     */
     void close(GPeerClose how) override {
         if(auto inner = inner_.lock()) {
             inner->close(how);
@@ -2397,8 +2449,10 @@ constexpr std::string_view OTHER_COMMIT = "0123456789abcdef0123456789abcdef01234
 /// The Geneva release the test servers name in their HELLO
 constexpr std::string_view OTHER_VERSION = "0.0.1-other";
 
-/** @brief A listener whose server ends greet with a HELLO of a given build and program, and count
- *  what their clients send, and the HELLOs of this build among it; and its threads */
+/**
+ * @brief A listener whose server ends greet with a HELLO of a given build and program, and count
+ * what their clients send, and the HELLOs of this build among it; and its threads
+ */
 class GreetingServer {
 public:
     /**
@@ -2682,8 +2736,10 @@ TEST_CASE(
 
 namespace {
 
-/** @brief A work item whose return seam (GWireProtocolT::buildReturn(), below) throws something
- *  that is not a std::exception: what follows its evaluation fails on the compute thread. */
+/**
+ * @brief A work item whose return seam (GWireProtocolT::buildReturn(), below) throws something
+ * that is not a std::exception: what follows its evaluation fails on the compute thread.
+ */
 class GReturnThrowsItem final
   : public Gem::Courtier::GProcessingContainerT<GReturnThrowsItem, bool> {
     friend struct Gem::Weft::access;
@@ -2713,8 +2769,10 @@ private:
 } /* anonymous namespace */
 
 namespace Gem::Courtier {
-/** @brief The wire seam of GReturnThrowsItem: the default one, except that building the return
- *  throws something that is not a std::exception. */
+/**
+ * @brief The wire seam of GReturnThrowsItem: the default one, except that building the return
+ * throws something that is not a std::exception.
+ */
 template <>
 struct GWireProtocolT<GReturnThrowsItem> {
     using payload_type = GNoLibraryPayload;
@@ -2952,8 +3010,10 @@ public:
       : inner_(std::move(route), true)
       , sent_(std::move(sent)) { /* nothing */
     }
-    /** @brief Connects as the in-process connector does, and wraps the end
-     *  @param executor See GConnectorI @param done See GConnectorI */
+    /**
+     * @brief Connects as the in-process connector does, and wraps the end
+     * @param executor See GConnectorI @param done See GConnectorI
+     */
     void connect(boost::asio::any_io_executor executor, done_type done) override {
         inner_.connect(
             std::move(executor),

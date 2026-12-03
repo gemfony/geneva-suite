@@ -46,8 +46,10 @@ namespace Gem::Tests::CallWatch {
 [[nodiscard]] std::size_t watchedInitThreads();
 /** @brief How often MPI_Ibcast was called in this process */
 [[nodiscard]] std::size_t watchedIbcasts();
-/** @brief How many non-blocking collectives (MPI_Ibcast, MPI_Iscatter, MPI_Igather, MPI_Iallreduce,
- *  MPI_Ibarrier) were started in this process */
+/**
+ * @brief How many non-blocking collectives (MPI_Ibcast, MPI_Iscatter, MPI_Igather, MPI_Iallreduce,
+ * MPI_Ibarrier) were started in this process
+ */
 [[nodiscard]] std::size_t watchedCollectivesStarted();
 /** @brief How many started non-blocking collectives have not been seen to complete */
 [[nodiscard]] std::size_t watchedCollectivesPending();
@@ -56,8 +58,10 @@ namespace Gem::Tests::CallWatch {
 /** @brief How many communicators made by MPI_Comm_split or MPI_Comm_dup have not been freed */
 [[nodiscard]] std::size_t watchedCommunicatorsAlive();
 
-/** @brief The next MPI_Ibcast of this process fails at its start (MPI_ERR_OTHER, nothing started):
- *  a seam for the tests of the cascade's handling of MPI errors */
+/**
+ * @brief The next MPI_Ibcast of this process fails at its start (MPI_ERR_OTHER, nothing started):
+ * a seam for the tests of the cascade's handling of MPI errors
+ */
 void failNextIbcastStart();
 /** @brief The next MPI_Testall of this process fails (MPI_ERR_OTHER; its requests stay active) */
 void failNextTestall();

@@ -53,19 +53,25 @@
  */
 namespace Gem::Courtier {
 
-/** The process's MPI environment for courtier, kept by the caller for as long as it uses MPI.
- *  Built on MPI_COMM_WORLD if none exists. */
+/**
+ * The process's MPI environment for courtier, kept by the caller for as long as it uses MPI.
+ * Built on MPI_COMM_WORLD if none exists.
+ */
 [[nodiscard]] std::shared_ptr<Consumers::GMPIEnvironment> mpiEnvironment();
 
-/** Builds the environment on the communicator @p make_base returns; it is called once MPI is
- *  initialized. For a program that brings or splits its own communicator. Must be the first of
- *  these functions to be called: it throws if an environment exists already. @p make_base must not
- *  call these functions (nor build anything that does): on its thread they throw. */
+/**
+ * Builds the environment on the communicator @p make_base returns; it is called once MPI is
+ * initialized. For a program that brings or splits its own communicator. Must be the first of
+ * these functions to be called: it throws if an environment exists already. @p make_base must not
+ * call these functions (nor build anything that does): on its thread they throw.
+ */
 [[nodiscard]] std::shared_ptr<Consumers::GMPIEnvironment>
 mpiEnvironmentOn(const std::function<MPI_Comm()> &make_base);
 
-/** The role of this process, without keeping the environment (builds it on MPI_COMM_WORLD if
- *  none exists). */
+/**
+ * The role of this process, without keeping the environment (builds it on MPI_COMM_WORLD if
+ * none exists).
+ */
 [[nodiscard]] processRole mpiProcessRole();
 
 } /* namespace Gem::Courtier */

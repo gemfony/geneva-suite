@@ -164,9 +164,11 @@ std::array<T, 6> cornersOf(const T *tri, int W, int H) {
     return c;
 }
 
-/** @brief Whether the circle @p c can touch a pixel centre of the tile whose top left pixel is
- *  (@p x0, @p y0): its squared distance from the rectangle of the tile's pixel centres, with the
- *  margin TILE_MARGIN (conservative, see there). */
+/**
+ * @brief Whether the circle @p c can touch a pixel centre of the tile whose top left pixel is
+ * (@p x0, @p y0): its squared distance from the rectangle of the tile's pixel centres, with the
+ * margin TILE_MARGIN (conservative, see there).
+ */
 template <typename T>
 bool circleTouchesTile(int x0, int y0, const Circle<T> &c) {
     const T loX = static_cast<T>(x0) + T(0.5);
@@ -186,8 +188,10 @@ bool insideCircle(T px, T py, const Circle<T> &c) {
     return dx * dx + dy * dy <= c.r2;
 }
 
-/** @brief The exact test of the pixel centre (@p px, @p py) against the triangle with the corners
- *  @p c: the three edge signs (a point on an edge is inside). */
+/**
+ * @brief The exact test of the pixel centre (@p px, @p py) against the triangle with the corners
+ * @p c: the three edge signs (a point on an edge is inside).
+ */
 template <typename T>
 bool insideTriangle(T px, T py, const T *c) {
     const T x1 = c[0], y1 = c[1], x2 = c[2], y2 = c[3], x3 = c[4], y3 = c[5];
@@ -337,9 +341,11 @@ void renderToRGB(const T *params, int dim, int W, int H, std::vector<unsigned ch
     });
 }
 
-/** @brief Convenience: score a genome against the process-wide target. Throws a std::runtime_error
- *  if no target has been loaded in this process, so that an evaluation without a target fails
- *  instead of scoring nothing. */
+/**
+ * @brief Convenience: score a genome against the process-wide target. Throws a std::runtime_error
+ * if no target has been loaded in this process, so that an evaluation without a target fails
+ * instead of scoring nothing.
+ */
 inline gimage_fp_t scoreAgainstTarget(const gimage_fp_t *params, int dim) {
     const Target &t = target();
     if(t.width <= 0 || t.height <= 0 || t.rgb.empty()) {

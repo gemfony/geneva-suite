@@ -127,8 +127,10 @@
 namespace Gem::Courtier::Consumers {
 
 /******************************************************************************/
-/** @brief How the MPI transport's peers, and the poll they run on, are set up. A test may shorten
- *  the times. */
+/**
+ * @brief How the MPI transport's peers, and the poll they run on, are set up. A test may shorten
+ * the times.
+ */
 struct GMPIPeerOptions {
     /// Who the transport works for, for the log and the thread budget
     std::string name = "GMPIPeer";
@@ -194,13 +196,17 @@ public:
     void close(GPeerClose) override;
     /** @brief Ends at once, for teardown; tells the other end if it has not been told */
     void abort() override;
-    /** @brief The longest message: GMPIPeerOptions::maxMessageBytes, at most INT_MAX (MPI counts
-     *  in int) */
+    /**
+     * @brief The longest message: GMPIPeerOptions::maxMessageBytes, at most INT_MAX (MPI counts
+     * in int)
+     */
     [[nodiscard]] std::size_t maxMessageBytes() const override;
     /** @brief The strand every handler of this end runs on (also the poll's receiver executor) */
     [[nodiscard]] boost::asio::any_io_executor executor() override;
-    /** @brief The keep-alive interval the submitter named: the poll's ticks take it
-     *  (GMPIPollCore::setKeepAlive()). On the strand. */
+    /**
+     * @brief The keep-alive interval the submitter named: the poll's ticks take it
+     * (GMPIPollCore::setKeepAlive()). On the strand.
+     */
     void setKeepAlive(std::chrono::milliseconds) override;
 
     /***************************************************************************/
@@ -220,8 +226,10 @@ public:
     [[nodiscard]] int rank() const noexcept;
     /** @brief Whether the end has ended. Any thread. @return Whether it has */
     [[nodiscard]] bool ended() const noexcept;
-    /** @brief The work of the transport ends: an end that has not ended tells the other rank, if
-     *  that rank does not know (see there). When no handler of the end runs. */
+    /**
+     * @brief The work of the transport ends: an end that has not ended tells the other rank, if
+     * that rank does not know (see there). When no handler of the end runs.
+     */
     void endOfWork(GPeerClose);
 
 private:
@@ -323,8 +331,10 @@ public:
     GMPIListener &operator=(const GMPIListener &) = delete;
     GMPIListener &operator=(GMPIListener &&) = delete;
 
-    /** @brief Makes the poll and a peer for every client rank, greets the ranks and hands the
-     *  peers to the shell; refuses a communicator without a client rank */
+    /**
+     * @brief Makes the poll and a peer for every client rank, greets the ranks and hands the
+     * peers to the shell; refuses a communicator without a client rank
+     */
     void start(boost::asio::any_io_executor, on_peer_type) override;
     /** @brief Waits for the calls of on_peer under way; bounded, idempotent */
     void stop() override;
@@ -334,8 +344,10 @@ public:
     [[nodiscard]] std::chrono::milliseconds stopGrace() const override;
     /** @brief The keep-alive interval of the poll (GMPIPollTiming::keepAlive; 0: none) */
     [[nodiscard]] std::chrono::milliseconds keepAlive() const override;
-    /** @brief For a submitter that never started: tells every client rank that the run has ended
-     *  and drains the sends; waits for no answer */
+    /**
+     * @brief For a submitter that never started: tells every client rank that the run has ended
+     * and drains the sends; waits for no answer
+     */
     void announceEndWithoutStart() override;
 
 private:

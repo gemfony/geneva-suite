@@ -127,8 +127,10 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::OptimizationAlgorithms:
         Gem::Geneva::OptimizationAlgorithms::stepControl::SELF_ADAPT,
         Gem::Geneva::OptimizationAlgorithms::stepControl::CSA>();
 
-/** @brief The names of the step-size controls, as a configuration file holds them (see
- *  enum_names_v in GCommonEnums.hpp) */
+/**
+ * @brief The names of the step-size controls, as a configuration file holds them (see
+ * enum_names_v in GCommonEnums.hpp)
+ */
 template <>
 inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::stepControl> =
     std::to_array<std::pair<Gem::Geneva::OptimizationAlgorithms::stepControl, std::string_view>>(
@@ -1005,8 +1007,10 @@ public:
     /***************************************************************************/
     // Adaption-retry policy (moved off the individual). Bounds adaptIndividual()'s retry loop.
 
-    /** @brief Sets the max consecutive unsuccessful adaptions per adaption (0 disables the check).
-     *  @param max_unsuccessful_adaptions The maximum number of consecutive unsuccessful adaptions */
+    /**
+     * @brief Sets the max consecutive unsuccessful adaptions per adaption (0 disables the check).
+     * @param max_unsuccessful_adaptions The maximum number of consecutive unsuccessful adaptions
+     */
     void setMaxUnsuccessfulAdaptions(std::size_t max_unsuccessful_adaptions) {
         max_unsuccessful_adaptions_ = max_unsuccessful_adaptions;
     }
@@ -1015,8 +1019,10 @@ public:
         return max_unsuccessful_adaptions_;
     }
 
-    /** @brief Sets the max adaption retries until a valid solution is found (0 disables the check).
-     *  @param max_retries_until_valid The maximum number of retries */
+    /**
+     * @brief Sets the max adaption retries until a valid solution is found (0 disables the check).
+     * @param max_retries_until_valid The maximum number of retries
+     */
     void setMaxRetriesUntilValid(std::size_t max_retries_until_valid) {
         max_retries_until_valid_ = max_retries_until_valid;
     }

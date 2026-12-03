@@ -98,19 +98,21 @@ class GGenomeT : public Gem::Common::GReflectiveInterfaceT<derived_type, GGenome
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief A genome-only leaf carries no data beyond its genome, so it opts into this generated empty
-     *  member list by declaring the public marker `using genome_only = void;` (which satisfies
-     *  the requires-clause below). The GReflectiveInterfaceT mixin then generates clone_ / name_ / load_ / compare_ /
-     *  serialize from it (serialize additionally emits base_object<GGenome>; clone_ returns GGenome*
-     *  covariantly). A leaf that genuinely adds non-genome members declares its OWN localMembers_() instead
-     *  (which hides this one) and MUST NOT declare the marker.
+    /**
+     * @brief A genome-only leaf carries no data beyond its genome, so it opts into this generated empty
+     * member list by declaring the public marker `using genome_only = void;` (which satisfies
+     * the requires-clause below). The GReflectiveInterfaceT mixin then generates clone_ / name_ / load_ / compare_ /
+     * serialize from it (serialize additionally emits base_object<GGenome>; clone_ returns GGenome*
+     * covariantly). A leaf that genuinely adds non-genome members declares its OWN localMembers_() instead
+     * (which hides this one) and MUST NOT declare the marker.
      *
-     *  The requires-clause is the compile-time safety net: a stateful leaf that declares NEITHER the marker
-     *  NOR its own localMembers_() finds no viable localMembers_() at all -- this one is constrained out and
-     *  the GReflectiveInterfaceBaseT fallback is =deleted -- so GReflectiveInterfaceAccess::members() is ill-formed and the
-     *  class fails to compile, rather than silently dropping that state from serialize/compare/load. The
-     *  marker must be public: this base cannot see a derived-private nested type. Until C++26 member
-     *  reflection can enumerate members automatically, this opt-in marker is the only compile-time guard. */
+     * The requires-clause is the compile-time safety net: a stateful leaf that declares NEITHER the marker
+     * NOR its own localMembers_() finds no viable localMembers_() at all -- this one is constrained out and
+     * the GReflectiveInterfaceBaseT fallback is =deleted -- so GReflectiveInterfaceAccess::members() is ill-formed and the
+     * class fails to compile, rather than silently dropping that state from serialize/compare/load. The
+     * marker must be public: this base cannot see a derived-private nested type. Until C++26 member
+     * reflection can enumerate members automatically, this opt-in marker is the only compile-time guard.
+     */
     template <typename self_type>
         requires requires { typename self_type::genome_only; }
     auto localMembers_(this self_type &) {

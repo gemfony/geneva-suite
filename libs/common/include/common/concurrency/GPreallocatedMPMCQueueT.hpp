@@ -103,8 +103,10 @@ class GPreallocatedMPMCQueueT final {
     );
 
     /*************************************************************************/
-    /** @brief One ring slot. The contained T's lifetime is managed by hand (the union member is left
-     *  uninitialised by the slot's constructor and only ever constructed/destroyed explicitly). */
+    /**
+     * @brief One ring slot. The contained T's lifetime is managed by hand (the union member is left
+     * uninitialised by the slot's constructor and only ever constructed/destroyed explicitly).
+     */
     union Slot {
         T value;
         Slot() noexcept {

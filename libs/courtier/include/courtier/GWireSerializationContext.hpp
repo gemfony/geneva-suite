@@ -78,12 +78,16 @@ namespace Gem::Courtier {
  */
 
 /******************************************************************************/
-/** @brief The 128-bit content id of an interned blob (common's content id; the using library computes
- *  it, e.g. with GContentHasher128). */
+/**
+ * @brief The 128-bit content id of an interned blob (common's content id; the using library computes
+ * it, e.g. with GContentHasher128).
+ */
 using GWireBlobId = Gem::Common::Concurrency::GContentId128;
 
-/** @brief Identifies a transport peer (a server-side session / a connected client). 0 == "no specific
- *  peer", used on the worker side where there is only the single upstream server. */
+/**
+ * @brief Identifies a transport peer (a server-side session / a connected client). 0 == "no specific
+ * peer", used on the worker side where there is only the single upstream server.
+ */
 using GWirePeerId = std::uint64_t;
 
 /******************************************************************************/
@@ -118,14 +122,18 @@ public:
     // the two domain-named per-peer aliases are added here, matching this header's "blob" vocabulary and
     // the existing call sites; everything else is inherited unchanged.
 
-    /** @brief Whether a peer is known to already hold a given blob (domain alias for base peerHas).
-     *  @param peer The peer (session) to query. @param id The blob id. @return true iff recorded. */
+    /**
+     * @brief Whether a peer is known to already hold a given blob (domain alias for base peerHas).
+     * @param peer The peer (session) to query. @param id The blob id. @return true iff recorded.
+     */
     bool peerHasBlob(GWirePeerId peer, const GWireBlobId &id) const {
         return peerHas(peer, id);
     }
 
-    /** @brief Records that a peer now holds a given blob (domain alias for base markPeerHas).
-     *  @param peer The peer (session). @param id The blob id the peer now holds. */
+    /**
+     * @brief Records that a peer now holds a given blob (domain alias for base markPeerHas).
+     * @param peer The peer (session). @param id The blob id the peer now holds.
+     */
     void markPeerHasBlob(GWirePeerId peer, const GWireBlobId &id) {
         markPeerHas(peer, id);
     }
@@ -172,8 +180,10 @@ struct GWireSerializationContext {
  */
 class GWireSerializationScope {
 public:
-    /** @brief Installs @p ctx as the active context for this thread, saving the previous one.
-     *  @param ctx The context to make current (may be nullptr to install "no context"). */
+    /**
+     * @brief Installs @p ctx as the active context for this thread, saving the previous one.
+     * @param ctx The context to make current (may be nullptr to install "no context").
+     */
     explicit GWireSerializationScope(const GWireSerializationContext *ctx) noexcept {
         t_current_ = ctx;
     }
@@ -187,8 +197,10 @@ public:
     GWireSerializationScope(GWireSerializationScope &&) = delete;
     GWireSerializationScope &operator=(GWireSerializationScope &&) = delete;
 
-    /** @brief The context active on this thread, or nullptr if none (or it is disabled, treated as none
-     *  by callers). @return The current context pointer, or nullptr. */
+    /**
+     * @brief The context active on this thread, or nullptr if none (or it is disabled, treated as none
+     * by callers). @return The current context pointer, or nullptr.
+     */
     static const GWireSerializationContext *current() noexcept {
         return t_current_;
     }

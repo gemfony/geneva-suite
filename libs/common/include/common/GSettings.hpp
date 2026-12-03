@@ -186,8 +186,10 @@ public:
         entry.hidden_ = true;
         return entry;
     }
-    /** @brief The same entry, written to a file only when all of it is written (a secondary
-     *  parameter, VAR_IS_SECONDARY) @return The entry */
+    /**
+     * @brief The same entry, written to a file only when all of it is written (a secondary
+     * parameter, VAR_IS_SECONDARY) @return The entry
+     */
     [[nodiscard]] GSettingT secondary() const {
         GSettingT entry = *this;
         entry.essential_ = false;
@@ -411,9 +413,11 @@ public:
         return label_;
     }
 
-    /** @brief Registers both members as one combined parameter of the file
-     *  @param gpb The parser @param settings The struct @param defaults The struct whose members
-     *  are the defaults */
+    /**
+     * @brief Registers both members as one combined parameter of the file
+     * @param gpb The parser @param settings The struct @param defaults The struct whose members
+     * are the defaults
+     */
     template <typename target_type>
     void
     registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
@@ -436,15 +440,19 @@ public:
             second_.comment()
         );
     }
-    /** @brief Registers both members as command-line options of their own keys
-     *  @param gpb The parser @param settings The struct @param prefix Put before the keys */
+    /**
+     * @brief Registers both members as command-line options of their own keys
+     * @param gpb The parser @param settings The struct @param prefix Put before the keys
+     */
     template <typename target_type>
     void registerCL(GParserBuilder &gpb, target_type &settings, const std::string &prefix) const {
         first_.registerCL(gpb, settings, prefix);
         second_.registerCL(gpb, settings, prefix);
     }
-    /** @brief Merges both members (see GSettingT::merge()) @param gpb The parser after its parse
-     *  @param parsed The parsed struct @param target The target @param prefix Put before the keys */
+    /**
+     * @brief Merges both members (see GSettingT::merge()) @param gpb The parser after its parse
+     * @param parsed The parsed struct @param target The target @param prefix Put before the keys
+     */
     template <typename target_type>
     void merge(
         const GParserBuilder &gpb,
@@ -455,8 +463,10 @@ public:
         first_.merge(gpb, parsed, target, prefix);
         second_.merge(gpb, parsed, target, prefix);
     }
-    /** @brief Serializes both members, each under its own key (see GSettingT::serialize())
-     *  @param ar The archive @param settings The struct */
+    /**
+     * @brief Serializes both members, each under its own key (see GSettingT::serialize())
+     * @param ar The archive @param settings The struct
+     */
     template <typename archive_type, typename target_type>
     void serialize(archive_type &ar, target_type &settings) const {
         first_.serialize(ar, settings);
@@ -621,13 +631,17 @@ private:
         void registerFile(GParserBuilder &gpb, struct_type &s, const struct_type &defaults) const {
             file(gpb, s, defaults);
         }
-        /** @brief See GSettingT::registerCL() @param gpb The parser @param s The struct
-         *  @param prefix Put before the key */
+        /**
+         * @brief See GSettingT::registerCL() @param gpb The parser @param s The struct
+         * @param prefix Put before the key
+         */
         void registerCL(GParserBuilder &gpb, struct_type &s, const std::string &prefix) const {
             command_line(gpb, s, prefix);
         }
-        /** @brief See GSettingT::merge() @param gpb The parser @param parsed The parsed struct
-         *  @param target The target @param prefix Put before the key */
+        /**
+         * @brief See GSettingT::merge() @param gpb The parser @param parsed The parsed struct
+         * @param target The target @param prefix Put before the key
+         */
         void merge(
             const GParserBuilder &gpb,
             const struct_type &parsed,
@@ -665,8 +679,10 @@ concept SettingsDescription =
 
 namespace Detail {
 
-/** @brief Calls @p f with every entry of @p description (a tuple of entries or a GSettingsListT)
- *  @param description The description @param f The function, called as f(entry) */
+/**
+ * @brief Calls @p f with every entry of @p description (a tuple of entries or a GSettingsListT)
+ * @param description The description @param f The function, called as f(entry)
+ */
 template <SettingsDescription description_type, typename function_type>
 void forEachSetting(const description_type &description, const function_type &f) {
     if constexpr(requires { description.forEach(f); }) {
@@ -711,8 +727,10 @@ void registerFileSettings(
     });
 }
 
-/** @brief See registerFileSettings(); the defaults are the members' values at this call
- *  @param gpb The parser @param settings The struct @param description The description */
+/**
+ * @brief See registerFileSettings(); the defaults are the members' values at this call
+ * @param gpb The parser @param settings The struct @param description The description
+ */
 template <typename settings_type, SettingsDescription description_type>
 void registerFileSettings(
     GParserBuilder &gpb,
@@ -723,15 +741,19 @@ void registerFileSettings(
     registerFileSettings(gpb, settings, description, defaults);
 }
 
-/** @brief See registerFileSettings(); the description is the struct's settings(), the defaults
- *  are the members' values at this call @param gpb The parser @param settings The struct */
+/**
+ * @brief See registerFileSettings(); the description is the struct's settings(), the defaults
+ * are the members' values at this call @param gpb The parser @param settings The struct
+ */
 template <DescribedSettings settings_type>
 void registerFileSettings(GParserBuilder &gpb, settings_type &settings) {
     registerFileSettings(gpb, settings, settings_type::settings());
 }
 
-/** @brief See registerFileSettings(); the description is the struct's settings()
- *  @param gpb The parser @param settings The struct @param defaults The defaults */
+/**
+ * @brief See registerFileSettings(); the description is the struct's settings()
+ * @param gpb The parser @param settings The struct @param defaults The defaults
+ */
 template <DescribedSettings settings_type>
 void registerFileSettings(
     GParserBuilder &gpb,
@@ -767,8 +789,10 @@ void registerCLSettings(
     });
 }
 
-/** @brief See registerCLSettings(); the description is the struct's settings()
- *  @param gpb The parser @param settings The struct @param prefix Put before each key */
+/**
+ * @brief See registerCLSettings(); the description is the struct's settings()
+ * @param gpb The parser @param settings The struct @param prefix Put before each key
+ */
 template <DescribedSettings settings_type>
 void registerCLSettings(
     GParserBuilder &gpb,
@@ -802,9 +826,11 @@ void mergeGivenSettings(
     });
 }
 
-/** @brief See mergeGivenSettings(); the description is the struct's settings()
- *  @param gpb The parser @param parsed The parsed struct @param target The target
- *  @param prefix The prefix the options were registered with */
+/**
+ * @brief See mergeGivenSettings(); the description is the struct's settings()
+ * @param gpb The parser @param parsed The parsed struct @param target The target
+ * @param prefix The prefix the options were registered with
+ */
 template <DescribedSettings settings_type>
 void mergeGivenSettings(
     const GParserBuilder &gpb,
@@ -840,8 +866,10 @@ template <typename settings_type, SettingsDescription description_type>
     return defaults;
 }
 
-/** @brief See readSettings(); the description is the struct's settings()
- *  @param config_file The file @param defaults The defaults @return The values read */
+/**
+ * @brief See readSettings(); the description is the struct's settings()
+ * @param config_file The file @param defaults The defaults @return The values read
+ */
 template <DescribedSettings settings_type>
 [[nodiscard]] settings_type
 readSettings(const std::filesystem::path &config_file, settings_type defaults = settings_type{}) {
@@ -870,8 +898,10 @@ void writeSettings(
     gpb.writeConfigFile(config_file, header);
 }
 
-/** @brief See writeSettings(); the description is the struct's settings()
- *  @param config_file The file @param values The values @param header The header */
+/**
+ * @brief See writeSettings(); the description is the struct's settings()
+ * @param config_file The file @param values The values @param header The header
+ */
 template <DescribedSettings settings_type>
 void writeSettings(
     const std::filesystem::path &config_file,

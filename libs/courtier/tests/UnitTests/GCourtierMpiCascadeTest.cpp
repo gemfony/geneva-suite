@@ -95,8 +95,10 @@ using Courtier::processRole;
 namespace {
 
 /******************************************************************************/
-/** @brief The rank the launcher gave this process (MPI need not be initialized; -1 without one)
- *  @return The rank */
+/**
+ * @brief The rank the launcher gave this process (MPI need not be initialized; -1 without one)
+ * @return The rank
+ */
 int launcherRank() {
     for(const char *name : {"OMPI_COMM_WORLD_RANK", "PMIX_RANK", "PMI_RANK"}) {
         if(const char *value =
@@ -188,14 +190,18 @@ private:
 };
 
 /******************************************************************************/
-/** @brief A configuration of the cascade with the default pauses
- *  @param group_size The group size @param layout The layout @return The configuration */
+/**
+ * @brief A configuration of the cascade with the default pauses
+ * @param group_size The group size @param layout The layout @return The configuration
+ */
 Courtier::GMPICascadeConfig configOf(std::uint16_t group_size, GMPICascadeLayout layout) {
     return Courtier::GMPICascadeConfig{.groupSize = group_size, .layout = layout};
 }
 
-/** @brief The role a base rank has @param base_rank The rank in the base communicator
- *  @param layout The layout @param g The group size @return The role */
+/**
+ * @brief The role a base rank has @param base_rank The rank in the base communicator
+ * @param layout The layout @param g The group size @return The role
+ */
 processRole expectedRole(int base_rank, GMPICascadeLayout layout, int g) {
     const int first = layout == GMPICascadeLayout::SUBMITTER_AND_GROUPS ? 1 : 0;
     if(base_rank < first) {
@@ -204,9 +210,11 @@ processRole expectedRole(int base_rank, GMPICascadeLayout layout, int g) {
     return (base_rank - first) % g == 0 ? processRole::CLIENT : processRole::BYSTANDER;
 }
 
-/** @brief The size of the group a base rank belongs to @param base_rank The rank
- *  @param base_size The size of the base communicator @param layout The layout @param g The group
- *  size @return The group's size; 0 for the submitter */
+/**
+ * @brief The size of the group a base rank belongs to @param base_rank The rank
+ * @param base_size The size of the base communicator @param layout The layout @param g The group
+ * size @return The group's size; 0 for the submitter
+ */
 int expectedGroupSize(int base_rank, int base_size, GMPICascadeLayout layout, int g) {
     const int first = layout == GMPICascadeLayout::SUBMITTER_AND_GROUPS ? 1 : 0;
     if(base_rank < first) {
@@ -397,9 +405,11 @@ private:
  */
 class LeadLifecycle final : public Courtier::GMPIGroupLifecycleI {
 public:
-    /** @brief A lifecycle @param collective Whether setUp()/tearDown() are collective
-     *  @param on_tear_down Called in tearDown() (may be empty)
-     *  @param on_set_up Called in setUp() (may be empty) */
+    /**
+     * @brief A lifecycle @param collective Whether setUp()/tearDown() are collective
+     * @param on_tear_down Called in tearDown() (may be empty)
+     * @param on_set_up Called in setUp() (may be empty)
+     */
     explicit LeadLifecycle(
         bool collective,
         std::function<void()> on_tear_down = {},
@@ -511,8 +521,10 @@ private:
     int rounds_ = 0;
 };
 
-/** @brief The lead's half for ProbingMember: sends @p number to every member and adds up its own
- *  share and their answers @param group The group @param number The number @return The sum */
+/**
+ * @brief The lead's half for ProbingMember: sends @p number to every member and adds up its own
+ * share and their answers @param group The group @param number The number @return The sum
+ */
 std::int64_t probingRound(MPI_Comm group, std::int64_t number) {
     const int size = sizeOf(group);
     std::vector<std::int64_t> answers(static_cast<std::size_t>(size), 0);
@@ -892,9 +904,11 @@ int baseCommScenario(Report &report) {
     return report.failures();
 }
 
-/** @brief The rounds one thread of twoThreadsScenario() leads @param report Where failures go
- *  @param cascade The cascade @param led Counts the rounds led @param t The thread's number
- *  @param rounds How many rounds */
+/**
+ * @brief The rounds one thread of twoThreadsScenario() leads @param report Where failures go
+ * @param cascade The cascade @param led Counts the rounds led @param t The thread's number
+ * @param rounds How many rounds
+ */
 void leadRoundsOfThread(
     Report &report,
     Courtier::GMPICascade &cascade,

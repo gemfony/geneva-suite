@@ -118,15 +118,17 @@ public:
     using config_type = Gem::Courtier::Consumers::MPIConsumerConfig;
 
     /***************************************************************************/
-    /** @brief Builds the consumer on the submitter.
+    /**
+     * @brief Builds the consumer on the submitter.
      *
-     *  @param environment The process's MPI environment; the consumer keeps it for as long as it
-     *         exists and notes in it that it was built. Must not be null.
-     *  @param config Reads nHandlerThreads (the session threads; 0: one per hardware thread),
-     *         pingInterval (the keep-alive interval in seconds; 0: off) and serializationMode. The
-     *         client members are ignored.
-     *  @throws gem_exception if @p environment is null or the role of this process is not
-     *          SUBMITTER */
+     * @param environment The process's MPI environment; the consumer keeps it for as long as it
+     *        exists and notes in it that it was built. Must not be null.
+     * @param config Reads nHandlerThreads (the session threads; 0: one per hardware thread),
+     *        pingInterval (the keep-alive interval in seconds; 0: off) and serializationMode. The
+     *        client members are ignored.
+     * @throws gem_exception if @p environment is null or the role of this process is not
+     *         SUBMITTER
+     */
     explicit GMPIConsumerT(
         const std::shared_ptr<Gem::Courtier::Consumers::GMPIEnvironment> &environment,
         const config_type &config = config_type{}
@@ -147,8 +149,10 @@ public:
         environment->noteConsumer();
     }
 
-    /** @brief Stops the server while this object is still complete. MPI is finalized by the
-     *  environment, when its last holder lets go of it. */
+    /**
+     * @brief Stops the server while this object is still complete. MPI is finalized by the
+     * environment, when its last holder lets go of it.
+     */
     ~GMPIConsumerT() override {
         this->stopServerNoThrow_();
     }

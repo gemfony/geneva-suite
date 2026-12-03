@@ -73,8 +73,10 @@ constexpr std::chrono::seconds BYSTANDERLIMIT{1};
 /** The longest the end of the run may take on the submitter. */
 constexpr std::chrono::seconds SHUTDOWNLIMIT{5};
 
-/** @brief The submitter's part: one iteration of a small population.
- *  @param go The GOptimizer of the run */
+/**
+ * @brief The submitter's part: one iteration of a small population.
+ * @param go The GOptimizer of the run
+ */
 void optimize(GOptimizer &go) {
     const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
         "./config/GFunctionIndividual.json"
@@ -91,11 +93,13 @@ void optimize(GOptimizer &go) {
     (void)go.optimize();
 }
 
-/** @brief Runs this rank as a Geneva program does, and checks what the test is about.
- *  @param argc The number of command line arguments
- *  @param argv The command line arguments
- *  @param world_rank The rank in MPI_COMM_WORLD
- *  @return 0 if every check passed on this rank */
+/**
+ * @brief Runs this rank as a Geneva program does, and checks what the test is about.
+ * @param argc The number of command line arguments
+ * @param argv The command line arguments
+ * @param world_rank The rank in MPI_COMM_WORLD
+ * @return 0 if every check passed on this rank
+ */
 int runAsGenevaProgram(int argc, char **argv, int world_rank) {
     int result = 0;
     std::chrono::steady_clock::time_point end_of_optimization{};
@@ -145,10 +149,12 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
     return result;
 }
 
-/** @brief The test itself; see the file comment.
- *  @param argc The number of command line arguments
- *  @param argv The command line arguments
- *  @return 0 if every check passed on this rank */
+/**
+ * @brief The test itself; see the file comment.
+ * @param argc The number of command line arguments
+ * @param argv The command line arguments
+ * @return 0 if every check passed on this rank
+ */
 int runTest(int argc, char **argv) {
     int provided = 0;
     MPI_Init_thread(&argc, &argv, MPI_THREAD_MULTIPLE, &provided);

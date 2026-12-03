@@ -99,8 +99,10 @@ std::size_t count_processed(const std::vector<item_ptr> &v) {
     return c;
 }
 
-/** @brief A GNetworkedConsumerT with no real transport: it exposes the checkout/checkin/requeue
- *  endpoints so a test driver thread can play "clients" against the dispatch_ machinery. */
+/**
+ * @brief A GNetworkedConsumerT with no real transport: it exposes the checkout/checkin/requeue
+ * endpoints so a test driver thread can play "clients" against the dispatch_ machinery.
+ */
 class SimNetConsumer : public c2::GNetworkedConsumerT<GFaultyContainer> {
 public:
     using item_type = GFaultyContainer;
@@ -160,8 +162,10 @@ void run_with_misbehaviour(std::vector<item_ptr> &batch, misbehave mode, victim_
     worker.join();
 }
 
-/** @brief A SimNetConsumer that also exposes the late-return buffer knobs/observers,
- *  so a test can enable the buffer and inspect what it holds / has dropped. */
+/**
+ * @brief A SimNetConsumer that also exposes the late-return buffer knobs/observers,
+ * so a test can enable the buffer and inspect what it holds / has dropped.
+ */
 class LateNetConsumer : public SimNetConsumer {
 public:
     using c2::GNetworkedConsumerT<GFaultyContainer>::setLateReturnBuffer;
@@ -169,9 +173,11 @@ public:
     using c2::GNetworkedConsumerT<GFaultyContainer>::lateReturnDroppedCount;
 };
 
-/** @brief Runs a fresh n-item batch fully to completion on @p consumer (every slot processed and
- *  checked in), which advances the consumer's dispatch-round epoch by one. Used to age late-buffer
- *  entries past their TTL. */
+/**
+ * @brief Runs a fresh n-item batch fully to completion on @p consumer (every slot processed and
+ * checked in), which advances the consumer's dispatch-round epoch by one. Used to age late-buffer
+ * entries past their TTL.
+ */
 void run_full_batch(LateNetConsumer &consumer, std::size_t n) {
     auto batch = make_batch(n);
     std::atomic<bool> finished{false};
@@ -194,8 +200,10 @@ void run_full_batch(LateNetConsumer &consumer, std::size_t n) {
     worker.join();
 }
 
-/** @brief Delivers a single LATE return (a result whose batch is not currently active) to @p consumer.
- *  With no batch active, any correlation id is "inactive", so this exercises the late-return path. */
+/**
+ * @brief Delivers a single LATE return (a result whose batch is not currently active) to @p consumer.
+ * With no batch active, any correlation id is "inactive", so this exercises the late-return path.
+ */
 void deliver_late(LateNetConsumer &consumer, std::size_t stored, c2::CORRELATION_ID_TYPE corr) {
     // The late-return path (checkin -> inactive batch_id -> buffer) does not inspect processing state,
     // so a bare item with the chosen correlation id is enough to exercise it.
@@ -204,8 +212,10 @@ void deliver_late(LateNetConsumer &consumer, std::size_t stored, c2::CORRELATION
     consumer.checkin(std::move(p));
 }
 
-/** @brief Delivers a single late PAYLOAD-ONLY return: a RESULT frame that names a slot by its
- *  correlation id but carries no work item, so the consumer must apply it to the retained original. */
+/**
+ * @brief Delivers a single late PAYLOAD-ONLY return: a RESULT frame that names a slot by its
+ * correlation id but carries no work item, so the consumer must apply it to the retained original.
+ */
 template <typename consumer_type>
 void deliver_late_payloadonly(consumer_type &consumer, c2::CORRELATION_ID_TYPE corr) {
     c2::GCommandContainerT<typename consumer_type::item_type> frame{c2::GFrameKind::RESULT};
@@ -219,15 +229,17 @@ void deliver_late_payloadonly(consumer_type &consumer, c2::CORRELATION_ID_TYPE c
     consumer.checkin(std::move(frame));
 }
 
-/** @brief Runs an n-item batch but ABANDONS the victim slots forever (never checks them in).
- *  The batch therefore retires with those slots still MISSING, which -- with the late-return
- *  buffer enabled -- makes the consumer retain a clone of each victim's original (keyed by its
- *  correlation id) so a later return can be applied to it. The other slots are processed normally;
- *  the user's give-up window (short) ends the batch. The copy handed out
- *  for each victim is kept, as a slow worker would keep it, and returned unprocessed in the order
- *  of @p victims; checking it in later is a late return of a slot that had not returned when its
- *  batch ended. In the first dispatch round the batch_id is 0, so a victim slot's correlation id
- *  is simply its slot index. */
+/**
+ * @brief Runs an n-item batch but ABANDONS the victim slots forever (never checks them in).
+ * The batch therefore retires with those slots still MISSING, which -- with the late-return
+ * buffer enabled -- makes the consumer retain a clone of each victim's original (keyed by its
+ * correlation id) so a later return can be applied to it. The other slots are processed normally;
+ * the user's give-up window (short) ends the batch. The copy handed out
+ * for each victim is kept, as a slow worker would keep it, and returned unprocessed in the order
+ * of @p victims; checking it in later is a late return of a slot that had not returned when its
+ * batch ended. In the first dispatch round the batch_id is 0, so a victim slot's correlation id
+ * is simply its slot index.
+ */
 template <typename consumer_type>
 std::vector<std::unique_ptr<typename consumer_type::item_type>> run_abandoning_forever(
     consumer_type &consumer,
@@ -286,9 +298,11 @@ bool consumeApplicationFault() {
     return left > 0;
 }
 
-/** @brief A work item with an id whose result can be made to fail on being applied (see
- *  applicationsToFail): the grafting of its retained state throws, and so does its wire seam's
- *  applyReturn() (below). */
+/**
+ * @brief A work item with an id whose result can be made to fail on being applied (see
+ * applicationsToFail): the grafting of its retained state throws, and so does its wire seam's
+ * applyReturn() (below).
+ */
 class GLateFaultItem final : public c2::GProcessingContainerT<GLateFaultItem, bool> {
     friend struct Gem::Weft::access;
 
@@ -335,8 +349,10 @@ private:
 } /* anonymous namespace */
 
 namespace Gem::Courtier {
-/** @brief The wire seam of GLateFaultItem: the default one, except that applying a return throws
- *  while an application fault is armed. */
+/**
+ * @brief The wire seam of GLateFaultItem: the default one, except that applying a return throws
+ * while an application fault is armed.
+ */
 template <>
 struct GWireProtocolT<GLateFaultItem> {
     using payload_type = GNoLibraryPayload;
@@ -380,9 +396,11 @@ public:
     using c2::GNetworkedConsumerT<GLateFaultItem>::lateReturnDroppedCount;
 };
 
-/** @brief Makes @p n GLateFaultItem work items with the ids 0 .. n-1.
- *  @param n The number of items
- *  @return The items */
+/**
+ * @brief Makes @p n GLateFaultItem work items with the ids 0 .. n-1.
+ * @param n The number of items
+ * @return The items
+ */
 std::vector<std::unique_ptr<GLateFaultItem>> make_late_fault_batch(std::size_t n) {
     std::vector<std::unique_ptr<GLateFaultItem>> v;
     v.reserve(n);
@@ -861,9 +879,11 @@ TEST_CASE(
 
 namespace {
 
-/** @brief A SimNetConsumer that also exposes dispatch_(), so a test can register a batch that
- *  carries slots which do not take part in it (processBatch() refuses a slot that is neither due nor
- *  processed). */
+/**
+ * @brief A SimNetConsumer that also exposes dispatch_(), so a test can register a batch that
+ * carries slots which do not take part in it (processBatch() refuses a slot that is neither due nor
+ * processed).
+ */
 class RawDispatchConsumer : public SimNetConsumer {
 public:
     using c2::GNetworkedConsumerT<GFaultyContainer>::dispatch_;
@@ -1016,15 +1036,19 @@ TEST_CASE("courtier(routing): duplicates and empty checkouts are counted", "[cou
 
 namespace {
 
-/** @brief A RawDispatchConsumer that can also be stopped, so a test whose batch does not finish can
- *  still end instead of hanging. */
+/**
+ * @brief A RawDispatchConsumer that can also be stopped, so a test whose batch does not finish can
+ * still end instead of hanging.
+ */
 class StoppableRawDispatchConsumer : public RawDispatchConsumer {
 public:
     using c2::GNetworkedConsumerT<GFaultyContainer>::requestStop;
 };
 
-/** @brief Stops @p consumer at the end of a scope, so that a batch that still waits when a test
- *  fails half-way is released and its submitter can be joined. */
+/**
+ * @brief Stops @p consumer at the end of a scope, so that a batch that still waits when a test
+ * fails half-way is released and its submitter can be joined.
+ */
 class StopAtEnd {
 public:
     explicit StopAtEnd(StoppableRawDispatchConsumer &consumer)

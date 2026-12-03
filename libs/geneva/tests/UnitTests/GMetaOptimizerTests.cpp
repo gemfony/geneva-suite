@@ -358,9 +358,11 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
 
 namespace {
 
-/** @brief Records the budget of the run (config/B.json) as its best fitness, as a Geneva program
- *  records its own; it also logs its start, with the budget and the switch log_images of
- *  config/T.json, and its end to ../../runs.log */
+/**
+ * @brief Records the budget of the run (config/B.json) as its best fitness, as a Geneva program
+ * records its own; it also logs its start, with the budget and the switch log_images of
+ * config/T.json, and its end to ../../runs.log
+ */
 constexpr std::string_view BUDGET_AS_FITNESS =
     R"(b=$(sed -n 's/.*"value": *\([0-9][0-9]*\).*/\1/p' config/B.json)
 li=$(tr -d ' \n' < config/T.json | sed -n 's/.*"log_images":{"value":\([a-z]*\)}.*/\1/p')
@@ -371,8 +373,10 @@ sleep 0.05
 echo end >> ../../runs.log
 )";
 
-/** @brief Records the knob of the run (config/T.json) as its best fitness: a result that depends on
- *  the candidate's parameters alone */
+/**
+ * @brief Records the knob of the run (config/T.json) as its best fitness: a result that depends on
+ * the candidate's parameters alone
+ */
 constexpr std::string_view KNOB_AS_FITNESS =
     R"(k=$(tr -d ' \n' < config/T.json | sed -n 's/.*"knob":{"value":\([-+.0-9eE]*\)}.*/\1/p')
 mkdir -p records

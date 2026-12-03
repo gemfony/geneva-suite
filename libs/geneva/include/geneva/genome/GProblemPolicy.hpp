@@ -72,8 +72,10 @@ struct GGenomeSettings {
     /// The optimization direction (the algorithms always see a minimization problem)
     maxMode max_mode = maxMode::MINIMIZE;
 
-    /** @brief The description of the settings (the keys of the configuration file)
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings (the keys of the configuration file)
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GGenomeSettings;
         using Gem::Common::setting;
@@ -214,8 +216,10 @@ public:
     /***************************************************************************/
     // The settings
 
-    /** @brief The settings; a change through this reference is checked when a run starts
-     *  @return The settings */
+    /**
+     * @brief The settings; a change through this reference is checked when a run starts
+     * @return The settings
+     */
     [[nodiscard]] GGenomeSettings &settings() {
         return settings_;
     }
@@ -223,21 +227,27 @@ public:
     [[nodiscard]] const GGenomeSettings &settings() const {
         return settings_;
     }
-    /** @brief Checks settings (GGenomeSettings::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (GGenomeSettings::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const GGenomeSettings &settings) {
         settings.check();
         settings_ = settings;
     }
 
-    /** @brief @return The worst-case evaluation value for the current direction
-     *  (lowest representable double in MAXIMIZE mode, highest in MINIMIZE mode) */
+    /**
+     * @brief @return The worst-case evaluation value for the current direction
+     * (lowest representable double in MAXIMIZE mode, highest in MINIMIZE mode)
+     */
     [[nodiscard]] double getWorstCase() const {
         return (maxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::lowest()
                                                          : std::numeric_limits<double>::max();
     }
-    /** @brief @return The best-case evaluation value for the current direction
-     *  (highest representable double in MAXIMIZE mode, lowest in MINIMIZE mode) */
+    /**
+     * @brief @return The best-case evaluation value for the current direction
+     * (highest representable double in MAXIMIZE mode, lowest in MINIMIZE mode)
+     */
     [[nodiscard]] double getBestCase() const {
         return (maxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::max()
                                                          : std::numeric_limits<double>::lowest();

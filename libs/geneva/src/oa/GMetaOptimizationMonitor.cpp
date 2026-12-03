@@ -57,8 +57,10 @@ namespace {
 constexpr std::uint32_t CANVAS_X = 1200;
 constexpr std::uint32_t CANVAS_Y = 1400; ///< See CANVAS_X
 
-/** @brief The umbrella interface of a candidate, refused loudly if it has none
- *  @param ind The candidate @return Its interface */
+/**
+ * @brief The umbrella interface of a candidate, refused loudly if it has none
+ * @param ind The candidate @return Its interface
+ */
 OA::GMetaUmbrellaI const &umbrellaOf(Genome::GGenome const &ind) {
     auto const *umbrella = dynamic_cast<OA::GMetaUmbrellaI const *>(&ind);
     Gem::Common::checkThat(

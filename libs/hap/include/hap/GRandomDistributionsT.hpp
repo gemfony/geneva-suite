@@ -109,8 +109,10 @@ public:
         [[nodiscard]] fp_type stddev() const {
             return stddev_;
         }
-        /** @brief Compare for equality with another param_type object (mean and standard
-         *  deviation) */
+        /**
+         * @brief Compare for equality with another param_type object (mean and standard
+         * deviation)
+         */
         friend bool operator==(const param_type &, const param_type &) = default;
 
     private:
@@ -155,8 +157,10 @@ public:
         return (*this)(g, params_);
     }
 
-    /** @tparam urbg_type The generator type. @param g The generator. @param p The distribution parameters to use.
-     *  @return A normally distributed deviate with the given mean and standard deviation. */
+    /**
+     * @tparam urbg_type The generator type. @param g The generator. @param p The distribution parameters to use.
+     * @return A normally distributed deviate with the given mean and standard deviation.
+     */
     template <class urbg_type>
     result_type operator()(urbg_type &g, const param_type &p) {
         if(have_spare_) {
@@ -251,8 +255,10 @@ public:
         return (*this)(g, params_);
     }
 
-    /** @tparam urbg_type The generator type. @param g The generator. @param p The distribution parameters to use.
-     *  @return true with probability p.p(), false otherwise. */
+    /**
+     * @tparam urbg_type The generator type. @param g The generator. @param p The distribution parameters to use.
+     * @return true with probability p.p(), false otherwise.
+     */
     template <class urbg_type>
     result_type operator()(urbg_type &g, const param_type &p) {
         return fast_uniform_01<double>(g) < p.p();

@@ -69,8 +69,10 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
     std::size_t n_informants =
         DEFAULTSPSOK; ///< The number of particles each particle informs (> 0)
 
-    /** @brief The description of the settings: the base's and this struct's
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings: the base's and this struct's
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GStandardPSO2011Settings;
         using Gem::Common::setting;
@@ -219,18 +221,22 @@ public:
     static constexpr std::string_view class_name = "GStandardPSO2011";
     static constexpr std::string_view oa_algorithm_name = "Standard PSO 2011";
     static constexpr std::string_view oa_mnemonic = "spso2011";
-    /** @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
-     *  know its position in the population. */
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
+     * know its position in the population.
+     */
     using personality_traits_type = GPositionPersonalityTraits;
 
 private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class'es local data members (drives serialize/load/compare).
-     *  The configuration and the swarm's run state (velocities, personal and global bests) are
-     *  persisted, so a run resumed from a checkpoint goes on with them; the informant topology is
-     *  transient (see below). */
+    /**
+     * @brief Single declaration of this class'es local data members (drives serialize/load/compare).
+     * The configuration and the swarm's run state (velocities, personal and global bests) are
+     * persisted, so a run resumed from a checkpoint goes on with them; the informant topology is
+     * transient (see below).
+     */
     // The member list is written ONCE, in the static template helper below; the two localMembers()
     // overloads are trivial forwarders. self_type is deduced as the (const) class type.
     template <typename self_type>
@@ -259,8 +265,10 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GStandardPSO2011Settings;
-    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
-     *  which checks them @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
@@ -268,15 +276,19 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /** @brief Checks settings (settings_type::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (settings_type::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const settings_type &settings) {
         settings.check();
         settings_ = settings;
     }
 
-    /** @brief Changes this algorithm for the standard tests: the base's change and its number of informants.
-     *  @return Whether the algorithm was changed (always true) */
+    /**
+     * @brief Changes this algorithm for the standard tests: the base's change and its number of informants.
+     * @return Whether the algorithm was changed (always true)
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest();
 
@@ -314,8 +326,10 @@ private:
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
-    /** @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
-     *  @return The population size */
+    /**
+     * @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
+     * @return The population size
+     */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
         return static_cast<std::uint64_t>(this->size());
     }

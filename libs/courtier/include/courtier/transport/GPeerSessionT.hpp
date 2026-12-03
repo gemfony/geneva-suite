@@ -115,8 +115,10 @@ template <typename processable_type>
 class GPeerSessionT final : public std::enable_shared_from_this<GPeerSessionT<processable_type>> {
 public:
     //-------------------------------------------------------------------------
-    /** @brief The session's server-side hooks: how it pulls work, returns results, fails an item,
-     *  checks for a stopped server, and signs itself on/off. */
+    /**
+     * @brief The session's server-side hooks: how it pulls work, returns results, fails an item,
+     * checks for a stopped server, and signs itself on/off.
+     */
     struct SessionHooks {
         // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
         /// Checks an item out or parks the session; the argument is how a parked session is woken
@@ -325,8 +327,10 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief The HELLO of a client of another build, which ends (see the class comment): logged
-     *  once, with both builds; nothing more is served. @param peer The connection */
+    /**
+     * @brief The HELLO of a client of another build, which ends (see the class comment): logged
+     * once, with both builds; nothing more is served. @param peer The connection
+     */
     void clientRefused_(GPeerI &peer) {
         const std::string mismatch = helloMismatch(command_container_, "client", "server");
         if(mismatch.empty()) {
@@ -341,8 +345,10 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief A message that cannot be handled ends the connection (see the class comment)
-     *  @param peer The connection @param what Why */
+    /**
+     * @brief A message that cannot be handled ends the connection (see the class comment)
+     * @param peer The connection @param what Why
+     */
     void protocolError_(GPeerI &peer, const std::string &what) {
         GEM_LOGGER << "GPeerSessionT<processable_type>: client " << peer_id_ << ": " << what << '\n'
                    << "The connection is closed." << '\n'

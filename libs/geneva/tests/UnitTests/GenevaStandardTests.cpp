@@ -110,8 +110,10 @@ makeTestObject<Individuals::GLineFitIndividual>() {
     return std::make_shared<Individuals::GLineFitIndividual>(data_points);
 }
 
-/** @brief Individuals::GNeuralNetworkIndividual -- its default constructor is private; the parameterized one
- *  is used with the default settings. */
+/**
+ * @brief Individuals::GNeuralNetworkIndividual -- its default constructor is private; the parameterized one
+ * is used with the default settings.
+ */
 template <>
 inline std::shared_ptr<Individuals::GNeuralNetworkIndividual>
 makeTestObject<Individuals::GNeuralNetworkIndividual>() {
@@ -167,8 +169,10 @@ struct unique_types<std::tuple<done_types...>, T, rest_types...> {
         rest_types...>::type;
 };
 
-/** @brief The personality traits the algorithms of a list name, each once (several algorithms share
- *  GPositionPersonalityTraits). */
+/**
+ * @brief The personality traits the algorithms of a list name, each once (several algorithms share
+ * GPositionPersonalityTraits).
+ */
 template <typename list_type>
 struct personality_traits_of;
 template <typename... algorithm_types>
@@ -178,9 +182,11 @@ struct personality_traits_of<std::tuple<algorithm_types...>> {
             type;
 };
 
-/** @brief All algorithm types under the standard tests. GMetaEvolutionaryAlgorithm is added by hand: it
- *  carries the EA's personality traits, so its mnemonic would be "ea", and it is not registered in the
- *  factory store -- the store comparison below cannot see it. */
+/**
+ * @brief All algorithm types under the standard tests. GMetaEvolutionaryAlgorithm is added by hand: it
+ * carries the EA's personality traits, so its mnemonic would be "ea", and it is not registered in the
+ * factory store -- the store comparison below cannot see it.
+ */
 using algorithm_types = decltype(std::tuple_cat(
     std::declval<registered_algorithm_types>(),
     std::declval<std::tuple<OA::GMetaEvolutionaryAlgorithm>>()
@@ -201,9 +207,11 @@ using individual_types = std::tuple<
     Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>,
     Individuals::GNeuralNetworkIndividual>;
 
-/** @brief The concrete GGenomeConstraint subclasses defined in GFunctionIndividual.hpp. Their own
- *  members (the constants) are not changed by modifyForTest(), which they inherit from their root; the
- *  focused round-trip TEST_CASEs below cover those members. */
+/**
+ * @brief The concrete GGenomeConstraint subclasses defined in GFunctionIndividual.hpp. Their own
+ * members (the constants) are not changed by modifyForTest(), which they inherit from their root; the
+ * focused round-trip TEST_CASEs below cover those members.
+ */
 using constraint_types = std::tuple<
     Individuals::GDoubleSumConstraint,
     Individuals::GSphereConstraint,
@@ -221,8 +229,10 @@ using monitor_types = std::tuple<
     GProcessingTimesLogger,
     GMetaOptimizationMonitor>;
 
-/** @brief The mnemonics of the registered algorithms, sorted.
- *  @return One mnemonic per algorithm of registered_algorithm_types */
+/**
+ * @brief The mnemonics of the registered algorithms, sorted.
+ * @return One mnemonic per algorithm of registered_algorithm_types
+ */
 template <typename... algorithm_types>
 std::vector<std::string> mnemonicsOf(std::tuple<algorithm_types...> const * /* list */) {
     std::vector<std::string> mnemonics{std::string(algorithm_types::oa_mnemonic)...};
@@ -319,9 +329,11 @@ TEMPLATE_LIST_TEST_CASE("checkRoundTrips — monitor types", "[geneva][standard]
 // The tests of what only a problem class can get wrong (geneva/testing/GIndividualTests.hpp)
 // ============================================================================
 
-/** @brief The individuals whose objects of makeTestObject() hold their parameters. The others of
- *  individual_types get them from their factory and have test cases of their own below (and
- *  GExternalEvaluatorIndividual in GExternalEvaluatorIndividualTests.cpp). */
+/**
+ * @brief The individuals whose objects of makeTestObject() hold their parameters. The others of
+ * individual_types get them from their factory and have test cases of their own below (and
+ * GExternalEvaluatorIndividual in GExternalEvaluatorIndividualTests.cpp).
+ */
 using kit_individual_types = std::tuple<
     Individuals::GTestIndividual1,
     Individuals::GTestIndividual2,

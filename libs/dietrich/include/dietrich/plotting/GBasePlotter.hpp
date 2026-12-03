@@ -364,11 +364,13 @@ public:
 
     /***************************************************************************/
 
-    /** @brief Changes this plotter for the standard tests (common/testing/GStandardTests.hpp).
-     *  Mutates this base class'es serialized members (the labels, drawing arguments, data-structure
-     *  marker and id); derived plotters call it and then mutate their own state. It is never
-     *  invoked on the rendered objects, so it does not affect emitted output.
-     *  @return Whether the plotter was changed (always true) */
+    /**
+     * @brief Changes this plotter for the standard tests (common/testing/GStandardTests.hpp).
+     * Mutates this base class'es serialized members (the labels, drawing arguments, data-structure
+     * marker and id); derived plotters call it and then mutate their own state. It is never
+     * invoked on the rendered objects, so it does not affect emitted output.
+     * @return Whether the plotter was changed (always true)
+     */
     bool modifyForTest() {
         drawing_arguments_ += "_m";
         x_axis_label_ += "_m";

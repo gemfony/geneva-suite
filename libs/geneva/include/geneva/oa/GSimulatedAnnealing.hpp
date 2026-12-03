@@ -56,8 +56,10 @@ struct GSimulatedAnnealingSettings : GParChildSettings {
     double t0 = SA_T0;       ///< The start temperature (> 0)
     double alpha = SA_ALPHA; ///< The strength of the temperature degradation, in ]0, 1[
 
-    /** @brief The description of the settings: GParChild's and this struct's
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings: GParChild's and this struct's
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GSimulatedAnnealingSettings;
         using Gem::Common::setting;
@@ -128,8 +130,10 @@ public:
     static constexpr std::string_view class_name = "GSimulatedAnnealing";
     static constexpr std::string_view oa_algorithm_name = "Simulated Annealing";
     static constexpr std::string_view oa_mnemonic = "sa";
-    /** @brief The personality traits getPersonalityTraits_() hands out: simulated annealing runs on
-     *  the parent/child framework and needs nothing beyond the parent/child traits. */
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out: simulated annealing runs on
+     * the parent/child framework and needs nothing beyond the parent/child traits.
+     */
     using personality_traits_type = GBaseParChildPersonalityTraits;
 
 private:
@@ -165,8 +169,10 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GSimulatedAnnealingSettings;
-    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
-     *  which checks them @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
@@ -174,8 +180,10 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /** @brief Checks settings (settings_type::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (settings_type::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const settings_type &settings) {
         settings.check();
         settings_ = settings;

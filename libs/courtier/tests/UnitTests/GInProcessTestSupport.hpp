@@ -91,8 +91,10 @@ private:
 };
 
 /******************************************************************************/
-/** @brief Holds the thread of an executor with one thread (a process that does not run) from its
- *  construction until release() or its destruction: a handler posted there waits. */
+/**
+ * @brief Holds the thread of an executor with one thread (a process that does not run) from its
+ * construction until release() or its destruction: a handler posted there waits.
+ */
 class ExecutorHold {
 public:
     /** @brief Returns when the thread is held @param executor The executor (one thread) */
@@ -128,9 +130,11 @@ private:
 };
 
 /******************************************************************************/
-/** @brief Polls @p condition until it holds or @p patience has passed
- *  @param condition What is waited for @param patience How long at most
- *  @return Whether the condition held in time */
+/**
+ * @brief Polls @p condition until it holds or @p patience has passed
+ * @param condition What is waited for @param patience How long at most
+ * @return Whether the condition held in time
+ */
 template <typename condition_type>
 bool eventually(condition_type condition, std::chrono::milliseconds patience) {
     const auto give_up_at = std::chrono::steady_clock::now() + patience;

@@ -229,9 +229,11 @@ protected:
     // Gem::Common::GReflectiveInterfaceT base from class_name and localMembers_().
 
 public:
-    /** @brief Changes this object for the standard tests (common/testing/GStandardTests.hpp).
-     *  Mutates the canvas configuration and registers a plotter so the plot list is non-empty.
-     *  It is never invoked on rendered objects, so it does not affect output. */
+    /**
+     * @brief Changes this object for the standard tests (common/testing/GStandardTests.hpp).
+     * Mutates the canvas configuration and registers a plotter so the plot list is non-empty.
+     * It is never invoked on rendered objects, so it does not affect output.
+     */
     bool modifyForTest() {
         canvas_label_ += "_m";
         c_x_dim_ += 1;
@@ -266,11 +268,15 @@ private:
 
     // --- Backend selection (transient; not part of the serialized / compared state) ---
 
-    /** @brief transient: the emitter plot() delegates to, a choice of the running program (lazily
-     *  defaulted to a GRootEmitter by the const plot(), hence mutable) */
+    /**
+     * @brief transient: the emitter plot() delegates to, a choice of the running program (lazily
+     * defaulted to a GRootEmitter by the const plot(), hence mutable)
+     */
     mutable std::shared_ptr<IPlotEmitter> emitter_;
-    /** @brief transient: the plot name threaded from plot() to the emitter for the print command,
-     *  valid during one plot() */
+    /**
+     * @brief transient: the plot name threaded from plot() to the emitter for the print command,
+     * valid during one plot()
+     */
     mutable std::filesystem::path pending_plot_name_;
 };
 

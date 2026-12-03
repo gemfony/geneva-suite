@@ -62,7 +62,8 @@ protected:
     void writeStart_(std::ostream &out, std::vector<GColumn> const &columns) override;
     /** @brief Writes one row as one JSON object on one line */
     void writeRow_(std::ostream &out, GRow const &row) override;
-    /** @brief Whether the members of the file's first object are the columns, in their order
+    /**
+     * @brief Whether the members of the file's first object are the columns, in their order
      */
     [[nodiscard]] bool holdsColumns_(
         std::filesystem::path const &existing,

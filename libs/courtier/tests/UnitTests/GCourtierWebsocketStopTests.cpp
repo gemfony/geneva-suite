@@ -79,8 +79,10 @@ bool eventually(condition_type condition) {
     return condition();
 }
 
-/** @brief @param n_threads I/O and session threads @param ping The ping interval
- *  @return The configuration of a server on a free port */
+/**
+ * @brief @param n_threads I/O and session threads @param ping The ping interval
+ * @return The configuration of a server on a free port
+ */
 GWebsocketConsumerConfig
 serverConfig(std::size_t n_threads, std::chrono::seconds ping = std::chrono::seconds(1)) {
     return GWebsocketConsumerConfig{
@@ -92,8 +94,10 @@ serverConfig(std::size_t n_threads, std::chrono::seconds ping = std::chrono::sec
     };
 }
 
-/** @brief A started server whose batches wait for ever (nothing is given up on time)
- *  @param config Its configuration @param stop_grace Its stop grace @return The server */
+/**
+ * @brief A started server whose batches wait for ever (nothing is given up on time)
+ * @param config Its configuration @param stop_grace Its stop grace @return The server
+ */
 std::shared_ptr<consumer_type>
 startedServer(const GWebsocketConsumerConfig &config, std::chrono::milliseconds stop_grace) {
     auto consumer = std::make_shared<consumer_type>(config, stop_grace);
@@ -104,8 +108,10 @@ startedServer(const GWebsocketConsumerConfig &config, std::chrono::milliseconds 
 /** @brief Clients that run in threads of their own, against one server */
 class Clients {
 public:
-    /** @brief Starts @p n clients of the server on @p port; each evaluation takes @p duration
-     *  @param port The server's port @param n How many @param duration An evaluation */
+    /**
+     * @brief Starts @p n clients of the server on @p port; each evaluation takes @p duration
+     * @param port The server's port @param n How many @param duration An evaluation
+     */
     Clients(unsigned short port, std::size_t n, std::chrono::milliseconds duration) {
         GWebsocketConsumerConfig config = serverConfig(1);
         config.port = port;
@@ -158,8 +164,10 @@ private:
     std::vector<std::jthread> threads_; ///< Joined first
 };
 
-/** @brief Submits @p items to @p consumer; the batch may end with the run (its slots are then
- *  filled with clones of a template) @return The batch, running */
+/**
+ * @brief Submits @p items to @p consumer; the batch may end with the run (its slots are then
+ * filled with clones of a template) @return The batch, running
+ */
 std::future<void>
 submit(consumer_type &consumer, std::vector<std::unique_ptr<GFaultyContainer>> &items) {
     return std::async(std::launch::async, [&consumer, &items] {

@@ -66,9 +66,11 @@ public:
     using config_type = GStdThreadConsumerConfig;
 
     /***************************************************************************/
-    /** @brief Initialization from the configuration of the thread-pool consumer.
-     *  @param config Reads nThreads, the number of worker threads in the pool (0: as many as the
-     *         process has hardware threads assigned, Gem::Common::getNHardwareThreads()) */
+    /**
+     * @brief Initialization from the configuration of the thread-pool consumer.
+     * @param config Reads nThreads, the number of worker threads in the pool (0: as many as the
+     *        process has hardware threads assigned, Gem::Common::getNHardwareThreads())
+     */
     explicit GStdThreadConsumerT(const config_type &config = {})
       : pool_(
             "consumer:stc",
@@ -81,12 +83,14 @@ public:
     ~GStdThreadConsumerT() override = default;
 
     /***************************************************************************/
-    /** @brief Process-wide count of how many thread-pool consumers (of this work-item type) have ever
-     *  been constructed. Each instance owns its own GThreadPool, so this also counts the worker pools
-     *  built. The single-shared-consumer goal is that every un-injected algorithm needing this KIND
-     *  converges on ONE shared instance, so a whole process (even a nested EA-in-EA) builds exactly one;
-     *  the count is the observable for that invariant. Lightweight (one relaxed atomic add per ctor).
-     *  @return A reference to the process-wide construction counter. */
+    /**
+     * @brief Process-wide count of how many thread-pool consumers (of this work-item type) have ever
+     * been constructed. Each instance owns its own GThreadPool, so this also counts the worker pools
+     * built. The single-shared-consumer goal is that every un-injected algorithm needing this KIND
+     * converges on ONE shared instance, so a whole process (even a nested EA-in-EA) builds exactly one;
+     * the count is the observable for that invariant. Lightweight (one relaxed atomic add per ctor).
+     * @return A reference to the process-wide construction counter.
+     */
     static std::atomic<std::size_t> &instances_constructed() {
         static std::atomic<std::size_t> counter{0};
         return counter;

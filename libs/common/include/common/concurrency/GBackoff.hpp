@@ -95,8 +95,10 @@ public:
         }
     }
 
-    /** @brief The next pause: the first is the shortest one, each further one twice the one
-     *  before, at most the longest one */
+    /**
+     * @brief The next pause: the first is the shortest one, each further one twice the one
+     * before, at most the longest one
+     */
     [[nodiscard]] duration next() noexcept {
         const duration pause = next_;
         next_ = next_ > max_ / 2 ? max_ : 2 * next_; // 2 * next_ cannot overflow

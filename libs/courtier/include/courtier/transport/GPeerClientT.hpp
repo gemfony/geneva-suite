@@ -197,23 +197,31 @@ public:
     GPeerClientT<processable_type> &operator=(GPeerClientT<processable_type> &&) = delete;
 
     //-------------------------------------------------------------------------
-    /** @brief How the last connection ended. To be read after run() has returned.
-     *  @return The reason given by the peer; FAILED if there was no connection */
+    /**
+     * @brief How the last connection ended. To be read after run() has returned.
+     * @return The reason given by the peer; FAILED if there was no connection
+     */
     [[nodiscard]] GPeerEnd connectionEnd() const noexcept {
         return end_;
     }
-    /** @brief How many connections have opened. To be read after run() has returned.
-     *  @return The count */
+    /**
+     * @brief How many connections have opened. To be read after run() has returned.
+     * @return The count
+     */
     [[nodiscard]] std::uint64_t connections() const noexcept {
         return n_connections_;
     }
-    /** @brief How many connections were lost (see the class comment). From any thread.
-     *  @return The count */
+    /**
+     * @brief How many connections were lost (see the class comment). From any thread.
+     * @return The count
+     */
     [[nodiscard]] std::uint64_t losses() const noexcept {
         return n_losses_.load();
     }
-    /** @brief How often a RESULT was sent once more on a new connection. From any thread.
-     *  @return The count */
+    /**
+     * @brief How often a RESULT was sent once more on a new connection. From any thread.
+     * @return The count
+     */
     [[nodiscard]] std::uint64_t resultsResent() const noexcept {
         return n_results_resent_.load();
     }
@@ -265,8 +273,10 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Asks the connector for a connection (io thread, or run_() before the io context
-     *  runs). */
+    /**
+     * @brief Asks the connector for a connection (io thread, or run_() before the io context
+     * runs).
+     */
     void attempt_() {
         state_ = LinkState::CONNECTING;
         attempting_ = true;
@@ -281,9 +291,11 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief The connector is done: starts the peer, which owns this client through its handlers
-     *  for as long as the connection lasts. @param peer The connection, not started yet; empty if
-     *  none could be made @param error Why there is no connection */
+    /**
+     * @brief The connector is done: starts the peer, which owns this client through its handlers
+     * for as long as the connection lasts. @param peer The connection, not started yet; empty if
+     * none could be made @param error Why there is no connection
+     */
     void whenConnected_(const std::shared_ptr<GPeerI> &peer, std::string_view error) {
         if(not attempting_) {
             return; // the attempt was given up (the connector does not call then)
@@ -319,10 +331,12 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief The connection has ended (see the class comment): the end of the run ends the
-     *  client; any other end is a loss (if the peer had opened) or a failed attempt, and the client
-     *  tries again after a pause. @param end Why it ended @param how What the server said
-     *  @param detail The transport's own words */
+    /**
+     * @brief The connection has ended (see the class comment): the end of the run ends the
+     * client; any other end is a loss (if the peer had opened) or a failed attempt, and the client
+     * tries again after a pause. @param end Why it ended @param how What the server said
+     * @param detail The transport's own words
+     */
     void whenClosed_(GPeerEnd end, GPeerClose how, std::string_view detail) {
         end_ = end;
         peer_live_ = false;
@@ -350,9 +364,11 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief A connection is over without the end of the run, or none could be made: the client
-     *  tries again after a pause, or ends (see the class comment). @param opened Whether the peer
-     *  had opened (a loss) @param reason Why */
+    /**
+     * @brief A connection is over without the end of the run, or none could be made: the client
+     * tries again after a pause, or ends (see the class comment). @param opened Whether the peer
+     * had opened (a loss) @param reason Why
+     */
     void connectionOver_(bool opened, std::string_view reason) {
         if(opened) {
             n_losses_.fetch_add(1);
@@ -448,10 +464,12 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Decodes a message off the io thread, on the strand of the compute pool, and hands
-     *  it back to the io thread (decoded_()). A WORK whose payload cannot be read is turned into
-     *  its failed RESULT there. @param message One complete message from the server
-     *  @param connection The connection it came on */
+    /**
+     * @brief Decodes a message off the io thread, on the strand of the compute pool, and hands
+     * it back to the io thread (decoded_()). A WORK whose payload cannot be read is turned into
+     * its failed RESULT there. @param message One complete message from the server
+     * @param connection The connection it came on
+     */
     void dispatchMessage_(std::string message, std::uint64_t connection) {
         auto self = this->shared_from_this();
         auto guard = boost::asio::make_work_guard(io_context_);
@@ -502,11 +520,13 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief A message has been decoded (io thread): a HELLO opens the link, a WORK answers the
-     *  oldest PULL and is evaluated (or its failed RESULT sent), anything else ends the client.
-     *  A message of a connection that is over changes no book: its WORK is evaluated, and its
-     *  RESULT goes with the next connection. @param decoded The message
-     *  @param connection The connection it came on */
+    /**
+     * @brief A message has been decoded (io thread): a HELLO opens the link, a WORK answers the
+     * oldest PULL and is evaluated (or its failed RESULT sent), anything else ends the client.
+     * A message of a connection that is over changes no book: its WORK is evaluated, and its
+     * RESULT goes with the next connection. @param decoded The message
+     * @param connection The connection it came on
+     */
     void decoded_(Decoded decoded, std::uint64_t connection) {
         const bool current = connection == connection_ && peer_live_;
         const GFrameKind kind = decoded.kind;
@@ -543,9 +563,11 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief The server's HELLO: a matching one opens the link -- the RESULTs not seen answered
-     *  are sent again, then PULLs -- and one that does not match ends the client (see the class
-     *  comment). @param hello The HELLO */
+    /**
+     * @brief The server's HELLO: a matching one opens the link -- the RESULTs not seen answered
+     * are sent again, then PULLs -- and one that does not match ends the client (see the class
+     * comment). @param hello The HELLO
+     */
     void whenHello_(const frame_type &hello) {
         if(state_ != LinkState::CONNECTING) {
             return; // the client ends
@@ -591,8 +613,10 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief A WORK has arrived on the open link: it answers the oldest PULL, and every RESULT
-     *  sent before that PULL has been read (see the class comment). */
+    /**
+     * @brief A WORK has arrived on the open link: it answers the oldest PULL, and every RESULT
+     * sent before that PULL has been read (see the class comment).
+     */
     void answered_() {
         while(not unanswered_.empty()) {
             const bool pull = unanswered_.front().pull;
@@ -605,8 +629,10 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Evaluates a work item, or holds it while m are evaluated; drops it if the client
-     *  ends (the server puts it back). @param frame The WORK */
+    /**
+     * @brief Evaluates a work item, or holds it while m are evaluated; drops it if the client
+     * ends (the server puts it back). @param frame The WORK
+     */
     void acceptWork_(frame_type frame) {
         if(state_ == LinkState::ENDING) {
             return;
@@ -624,9 +650,11 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Evaluates a work item on the compute pool, makes its RESULT and encodes it there; the
-     *  bytes go back to the io thread (evaluated_()). A work guard keeps the io context running
-     *  until they have arrived. @param frame The WORK */
+    /**
+     * @brief Evaluates a work item on the compute pool, makes its RESULT and encodes it there; the
+     * bytes go back to the io thread (evaluated_()). A work guard keeps the io context running
+     * until they have arrived. @param frame The WORK
+     */
     void evaluate_(frame_type frame) {
         ++computing_;
         auto self = this->shared_from_this();
@@ -669,10 +697,12 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Encodes a RESULT; one that cannot be encoded, or that is longer than the transport
-     *  carries, is returned as failed (failedResult_()). On a compute thread.
-     *  @param frame The RESULT @param limit The longest message the transport carries
-     *  @return The message */
+    /**
+     * @brief Encodes a RESULT; one that cannot be encoded, or that is longer than the transport
+     * carries, is returned as failed (failedResult_()). On a compute thread.
+     * @param frame The RESULT @param limit The longest message the transport carries
+     * @return The message
+     */
     std::string encodeResult_(frame_type &frame, std::size_t limit) {
         try {
             std::string bytes = Gem::Courtier::wireEncode(frame, &wire_ctx_, options_.mode);
@@ -696,10 +726,12 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Makes @p frame the RESULT of an item that failed with nothing to return, and encodes
-     *  it (any thread but the io thread). Only a failing allocation could make the encoding of an
-     *  outcome throw; that ends the program. @param frame Its frame; the ids in its head name the
-     *  item @param reason Why it failed @return The message */
+    /**
+     * @brief Makes @p frame the RESULT of an item that failed with nothing to return, and encodes
+     * it (any thread but the io thread). Only a failing allocation could make the encoding of an
+     * outcome throw; that ends the program. @param frame Its frame; the ids in its head name the
+     * item @param reason Why it failed @return The message
+     */
     std::string failedResult_(frame_type &frame, const std::string &reason) {
         GEM_LOGGER << "In " << options_.name << ": " << reason << '\n'
                    << "It is returned to the server as failed; the client keeps running." << '\n'
@@ -709,9 +741,11 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief An evaluation has ended and its RESULT is encoded (io thread): the RESULT is sent,
-     *  a held item is evaluated, and more is asked for -- or the client ends.
-     *  @param result The RESULT */
+    /**
+     * @brief An evaluation has ended and its RESULT is encoded (io thread): the RESULT is sent,
+     * a held item is evaluated, and more is asked for -- or the client ends.
+     * @param result The RESULT
+     */
     void evaluated_(GMessage result) {
         this->incrementProcessingCounter();
         --computing_;
@@ -779,8 +813,10 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief The client ends (see the class comment): no timer, no attempt, nothing held.
-     *  @param how What the server is told when the connection is closed */
+    /**
+     * @brief The client ends (see the class comment): no timer, no attempt, nothing held.
+     * @param how What the server is told when the connection is closed
+     */
     void beginEnding_(GPeerClose how) {
         if(state_ == LinkState::ENDING) {
             return;
@@ -798,8 +834,10 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Closes the connection once an ending client evaluates nothing any more; run()
-     *  returns when the peer has ended. The close sends what was handed over before it. */
+    /**
+     * @brief Closes the connection once an ending client evaluates nothing any more; run()
+     * returns when the peer has ended. The close sends what was handed over before it.
+     */
     void finishIfIdle_() {
         if(state_ != LinkState::ENDING || computing_ > 0 || not peer_live_) {
             return;
@@ -810,9 +848,11 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Checks m against n (m between 1 and n; n of 0 is taken as 1)
-     *  @param options The options as given @return The options
-     *  @throws gem_exception if m is 0 or above n */
+    /**
+     * @brief Checks m against n (m between 1 and n; n of 0 is taken as 1)
+     * @param options The options as given @return The options
+     * @throws gem_exception if m is 0 or above n
+     */
     static GPeerClientOptions checkedOptions_(GPeerClientOptions options) {
         options.prefetchDepth = std::max<std::size_t>(options.prefetchDepth, 1);
         if(options.parallelEvaluations == 0 ||

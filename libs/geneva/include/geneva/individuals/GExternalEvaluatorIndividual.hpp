@@ -265,8 +265,10 @@ public:
         std::size_t n_results_expected = GEEI_DEF_NRESULTS;
         bool random_start = false; ///< whether the setup asked for random start values
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
         static auto settings() {
             using Gem::Common::setting;
@@ -424,8 +426,10 @@ protected:
 
 private:
     /***************************************************************************/
-    /** @brief Parses+validates the external result document into the per-criterion result vector,
-     *  honouring the isValid flag (the result-parse branch of evaluate()). */
+    /**
+     * @brief Parses+validates the external result document into the per-criterion result vector,
+     * honouring the isValid flag (the result-parse branch of evaluate()).
+     */
     std::vector<double>
     parseExternalResults_(const std::string &result_text, const std::string &command);
 

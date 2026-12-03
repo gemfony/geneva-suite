@@ -87,8 +87,10 @@ public:
         double max = 10.;        ///< the upper boundary of each parameter
         double sigma = 0.5;      ///< the initial Gauss mutation width (a fraction of the range)
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
@@ -110,8 +112,10 @@ public:
         return b.build();
     }
 
-    /** @brief The OA-owned Gauss adaption config for a genome this problem produces. Reached generically
-     *  through GGenomeFactory::getAdaptionConfig(), so the launcher need not know this type. */
+    /**
+     * @brief The OA-owned Gauss adaption config for a genome this problem produces. Reached generically
+     * through GGenomeFactory::getAdaptionConfig(), so the launcher need not know this type.
+     */
     static std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
         namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -123,8 +127,10 @@ public:
     }
 
 protected:
-    /** @brief The CPU reference objective: f(x) = sum_i x_i^2, minimised at the origin (single criterion).
-     *  The device kernel computes the same value; the GPU path uses the kernel, not this. */
+    /**
+     * @brief The CPU reference objective: f(x) = sum_i x_i^2, minimised at the origin (single criterion).
+     * The device kernel computes the same value; the GPU path uses the kernel, not this.
+     */
     std::vector<double> evaluate() override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(

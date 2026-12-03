@@ -157,8 +157,10 @@ public:
         boost::system::error_code ec;
         boost::asio::write(socket_, boost::asio::buffer(bytes), ec);
     }
-    /** @brief Reads up to @p n bytes, at most for @p patience
-     *  @return What arrived; error() says why it stopped short */
+    /**
+     * @brief Reads up to @p n bytes, at most for @p patience
+     * @return What arrived; error() says why it stopped short
+     */
     std::string read(std::size_t n, std::chrono::milliseconds patience) {
         std::string data(n, '\0');
         std::size_t got = 0;

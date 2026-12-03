@@ -63,8 +63,10 @@ class GGenomeConstraint // NOLINT(cppcoreguidelines-special-member-functions)
     // never reconstructed on load.
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief This class adds no own members; the explicit empty declaration is required
-     *  (the mixin's deleted fallback rejects a missing one). */
+    /**
+     * @brief This class adds no own members; the explicit empty declaration is required
+     * (the mixin's deleted fallback rejects a missing one).
+     */
     template <typename self_type>
     auto localMembers_(this self_type &) {
         return std::make_tuple();

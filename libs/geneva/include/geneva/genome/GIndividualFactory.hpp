@@ -347,9 +347,11 @@ private:
     /** @brief Holds the configurable values, populated from the config file on each get_() */
     derived_type::Config config_{};
 
-    /** @brief The genome (value arrays + shared layout) built once and reused by every individual. The
-     *  load-once cell serialises the single build and lets every later produce read it lock-free; a copied
-     *  factory leaves it cold and rebuilds its own genome lazily; configurationLoaded_() drops it. */
+    /**
+     * @brief The genome (value arrays + shared layout) built once and reused by every individual. The
+     * load-once cell serialises the single build and lets every later produce read it lock-free; a copied
+     * factory leaves it cold and rebuilds its own genome lazily; configurationLoaded_() drops it.
+     */
     mutable Gem::Common::Concurrency::GLoadOnceCellT<GenomeData> genome_cell_;
 };
 

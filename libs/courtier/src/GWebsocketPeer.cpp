@@ -65,9 +65,11 @@ using boost::beast::websocket::close_code;
 using boost::beast::websocket::stream_base;
 using boost::system::error_code;
 
-/** @brief Beast's time limits for a ping interval: the idle limit and the limit on both handshakes
- *  are twice the interval, with keep-alive pings; an interval of zero leaves only the handshakes
- *  bounded. */
+/**
+ * @brief Beast's time limits for a ping interval: the idle limit and the limit on both handshakes
+ * are twice the interval, with keep-alive pings; an interval of zero leaves only the handshakes
+ * bounded.
+ */
 stream_base::timeout limitsFor(std::chrono::milliseconds ping_interval) {
     const bool keep_alive = ping_interval > std::chrono::milliseconds::zero();
     const stream_base::duration idle_limit = 2 * ping_interval;
@@ -79,8 +81,10 @@ stream_base::timeout limitsFor(std::chrono::milliseconds ping_interval) {
     };
 }
 
-/** @brief The websocket close code of a close; the same at both ends.
- *  @param how What the close says @return The code that says it */
+/**
+ * @brief The websocket close code of a close; the same at both ends.
+ * @param how What the close says @return The code that says it
+ */
 close_code codeFor(GPeerClose how) {
     switch(how) {
     case GPeerClose::NORMAL:
@@ -93,8 +97,10 @@ close_code codeFor(GPeerClose how) {
     return close_code::normal;
 }
 
-/** @brief @param code A received websocket close code @return What it says; no code at all, or a
- *  regular one, says NORMAL, a code of a failure (Beast's own closes among them) ERROR */
+/**
+ * @brief @param code A received websocket close code @return What it says; no code at all, or a
+ * regular one, says NORMAL, a code of a failure (Beast's own closes among them) ERROR
+ */
 GPeerClose closeFor(std::uint16_t code) {
     if(code == GCONSUMERCLOSECODERUNENDED) {
         return GPeerClose::RUN_ENDED;
@@ -342,8 +348,10 @@ void GWebsocketPeer::send(GMessage message) {
 }
 
 /******************************************************************************/
-/** Writes the next queued message, unless a write is outstanding or the connection is over. When
- *  the queue has run empty during a close, the close frame goes out. */
+/**
+ * Writes the next queued message, unless a write is outstanding or the connection is over. When
+ * the queue has run empty during a close, the close frame goes out.
+ */
 void GWebsocketPeer::pump_() {
     if(writing_ || finished_ || close_sent_) {
         return;
@@ -456,11 +464,13 @@ void GWebsocketPeer::beginClose_(GPeerClose how) {
 }
 
 /******************************************************************************/
-/** Sends the close frame: the write queue is empty and no write is outstanding. Beast bounds the
- *  close handshake by the handshake limit. From here on Beast reads the connection itself, and
- *  discards the messages that arrive before the other end's close frame: the peer cannot hand
- *  them on (GPeerI.hpp, rule 6). How the close handshake ends decides nothing: this end began the
- *  close, and reports CLOSED_HERE (finish_()). */
+/**
+ * Sends the close frame: the write queue is empty and no write is outstanding. Beast bounds the
+ * close handshake by the handshake limit. From here on Beast reads the connection itself, and
+ * discards the messages that arrive before the other end's close frame: the peer cannot hand
+ * them on (GPeerI.hpp, rule 6). How the close handshake ends decides nothing: this end began the
+ * close, and reports CLOSED_HERE (finish_()).
+ */
 void GWebsocketPeer::closeWhenSent_() {
     if(close_sent_ || finished_ || writing_ || not write_queue_.empty()) {
         return;

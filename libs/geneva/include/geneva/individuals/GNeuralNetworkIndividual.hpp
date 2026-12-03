@@ -593,11 +593,13 @@ class GNeuralNetworkIndividual : public Genome::GGenomeT<GNeuralNetworkIndividua
     // the private localMembers_() below (serialize/load_/compare_/clone_/name_ are all generated).
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief The single declaration of this class'es serialised local data members. n_d_ (the training
+    /**
+     * @brief The single declaration of this class'es serialised local data members. n_d_ (the training
      * data) is intentionally NOT listed: every constructor -- including the one used before an
      * archive is loaded into the object -- sets it from the global nnTrainingDataStore() singleton,
      * so it never needs to travel in the archive; a single generated serialize() suffices. nn_arch_
-     * is a transient cache rebuilt from n_d_ on demand. */
+     * is a transient cache rebuilt from n_d_ on demand.
+     */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(Gem::Common::make_member("t_f_", self.t_f_));
@@ -1008,8 +1010,10 @@ public:
         double max_var = GNN_DEF_MAXVAR;
         transferFunction t_f = GNN_DEF_TRANSFER;
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(

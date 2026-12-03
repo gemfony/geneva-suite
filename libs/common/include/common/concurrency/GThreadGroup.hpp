@@ -179,12 +179,16 @@ private:
     /** @brief Clears the thread vector */
     void clearThreads();
 
-    /** @brief Makes room in threads_ for one more thread than is held and being created, and
-     *  counts a creation under way. May throw (then nothing is counted). */
+    /**
+     * @brief Makes room in threads_ for one more thread than is held and being created, and
+     * counts a creation under way. May throw (then nothing is counted).
+     */
     void reserveForCreation_();
 
-    /** @brief Makes room in threads_ for @p n_more threads beyond those held and those being
-     *  created. With the lock held; may throw. */
+    /**
+     * @brief Makes room in threads_ for @p n_more threads beyond those held and those being
+     * created. With the lock held; may throw.
+     */
     void reserveLocked_(std::size_t n_more);
 
     thread_vector threads_;    ///< Holds the actual threads

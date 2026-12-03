@@ -182,9 +182,11 @@ struct GCheckpointFile {
     algorithm_ptr_type algorithm;  ///< The algorithm; empty when it is not read (serialize())
     std::string read_algorithm_of; ///< Loading only: the algorithm is read only for this mnemonic
 
-    /** @brief (De-)serializes the head (the mnemonic, the version and the commit) and -- when
-     *  saving, or when the head names read_algorithm_of -- the algorithm
-     *  @param ar The archive @param version The archive version (unused) */
+    /**
+     * @brief (De-)serializes the head (the mnemonic, the version and the commit) and -- when
+     * saving, or when the head names read_algorithm_of -- the algorithm
+     * @param ar The archive @param version The archive version (unused)
+     */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
         ar &Gem::Weft::make_nvp("mnemonic", mnemonic);

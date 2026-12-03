@@ -198,12 +198,16 @@ public:
     /** @brief The word type stored in the ring. */
     using word_type = std::uint64_t;
 
-    /** @brief Bulk-fills @p n_words words at @p dst. Invoked only from the constructor and the single
-     *  producer thread, so it need not be thread-safe with respect to itself. */
+    /**
+     * @brief Bulk-fills @p n_words words at @p dst. Invoked only from the constructor and the single
+     * producer thread, so it need not be thread-safe with respect to itself.
+     */
     using fill_function = std::move_only_function<void(word_type *dst, std::size_t n_words)>;
 
-    /** @brief Builds the ring, fills the initial @c N_POOLS generations and starts the producer thread.
-     *  @param fill The bulk-fill callback that populates one pool's worth of words. */
+    /**
+     * @brief Builds the ring, fills the initial @c N_POOLS generations and starts the producer thread.
+     * @param fill The bulk-fill callback that populates one pool's worth of words.
+     */
     explicit GSPMCStagingRingT(fill_function fill)
       : fill_(std::move(fill))
       , pools_(static_cast<std::size_t>(N_POOLS)) {
@@ -263,14 +267,18 @@ public:
     }
 
 private:
-    /** @brief Bulk-fills pool k from the injected fill callback. The pool storage is annotated as a
-     *         benign race, so a concurrent stale reader is not flagged. */
+    /**
+     * @brief Bulk-fills pool k from the injected fill callback. The pool storage is annotated as a
+     *        benign race, so a concurrent stale reader is not flagged.
+     */
     void fillPool(int k) {
         fill_(pools_[static_cast<std::size_t>(k)].data(), POOL_WORDS);
     }
 
-    /** @brief Producer loop: keep pools filled up to (lead + NPools-1) generations ahead.
-     *  @param stop Asked for a stop when the ring is destroyed */
+    /**
+     * @brief Producer loop: keep pools filled up to (lead + NPools-1) generations ahead.
+     * @param stop Asked for a stop when the ring is destroyed
+     */
     void produce(const std::stop_token &stop) {
         while(not stop.stop_requested()) {
             const std::uint64_t lead = chunk_seq_.load(std::memory_order_relaxed) / CHUNKS_PER_POOL;

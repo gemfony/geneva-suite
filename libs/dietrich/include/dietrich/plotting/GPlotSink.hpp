@@ -89,8 +89,10 @@ public:
     [[nodiscard]] std::filesystem::path const &path() const;
 
 protected:
-    /** @brief Called at the end, before the plot is written: a derived sink may add data or
-     *  change the specs. The default does nothing. */
+    /**
+     * @brief Called at the end, before the plot is written: a derived sink may add data or
+     * change the specs. The default does nothing.
+     */
     virtual void completeLog_(GDataLog &log);
 
 private:

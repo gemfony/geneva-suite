@@ -113,8 +113,10 @@ void requireGpuSource() {
  */
 class GStartHold {
 public:
-    /** @brief Holds starting GPU sources at the given stage, after the first n_pass.
-     *  @param stage The stage @param n_pass How many sources pass before the others wait */
+    /**
+     * @brief Holds starting GPU sources at the given stage, after the first n_pass.
+     * @param stage The stage @param n_pass How many sources pass before the others wait
+     */
     explicit GStartHold(GpuSourceStartStage stage, std::size_t n_pass = 0)
       : stage_(stage) {
         holdGpuRandomSourceStartsForTests(stage_, true, n_pass);

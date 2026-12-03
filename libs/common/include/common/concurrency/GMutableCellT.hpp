@@ -93,8 +93,10 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief Stores @p value, replacing what the cell held before (released after the lock).
-     *  @param value The new value */
+    /**
+     * @brief Stores @p value, replacing what the cell held before (released after the lock).
+     * @param value The new value
+     */
     void set(T value) {
         {
             const std::scoped_lock lock(mutex_);

@@ -127,8 +127,10 @@ public:
         /** @brief Path of a whitespace-separated "x y" data-point file (one point per line, '#' comments). */
         std::string data_file;
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(setting(

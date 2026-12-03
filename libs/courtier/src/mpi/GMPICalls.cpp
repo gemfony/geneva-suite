@@ -270,8 +270,10 @@ void GMPICalls::giveUp(GMPIRequest handle, std::shared_ptr<const std::string> by
 }
 
 /******************************************************************************/
-/** @param rank A rank that has fallen silent: the environment ends the job where it would finalize
- *  MPI (GMPIEnvironment::noteLostRank()) */
+/**
+ * @param rank A rank that has fallen silent: the environment ends the job where it would finalize
+ * MPI (GMPIEnvironment::noteLostRank())
+ */
 void GMPICalls::noteLostRank([[maybe_unused]] int rank) {
     environment_->noteLostRank();
 }

@@ -67,12 +67,16 @@ public:
     /** @brief The (virtual) destructor */
     virtual ~GGenomeArchitecture() = default;
 
-    /** @brief A human-readable name for this architecture.
-     *  @return The architecture's name */
+    /**
+     * @brief A human-readable name for this architecture.
+     * @return The architecture's name
+     */
     [[nodiscard]] virtual std::string name() const = 0;
 
-    /** @brief The number of floating-point genome values this architecture expects.
-     *  @return The expected count of floating-point genome values */
+    /**
+     * @brief The number of floating-point genome values this architecture expects.
+     * @return The expected count of floating-point genome values
+     */
     [[nodiscard]] virtual std::size_t expectedFPSize() const = 0;
 };
 
@@ -87,9 +91,11 @@ public:
  */
 class GGridArchitecture : public GGenomeArchitecture {
 public:
-    /** @brief Initialization with the field dimensions.
-     *  @param rows The number of rows in the 2D field
-     *  @param cols The number of columns in the 2D field */
+    /**
+     * @brief Initialization with the field dimensions.
+     * @param rows The number of rows in the 2D field
+     * @param cols The number of columns in the 2D field
+     */
     GGridArchitecture(std::size_t rows, std::size_t cols)
       : rows_(rows)
       , cols_(cols) {
@@ -114,10 +120,12 @@ public:
         return cols_;
     }
 
-    /** @brief Extracts one row of the field from the individual's floating-point view.
-     *  @param ind The individual to read the floating-point genome values from
-     *  @param r The (zero-based) index of the row to extract
-     *  @return A vector holding the cols_ values of row r */
+    /**
+     * @brief Extracts one row of the field from the individual's floating-point view.
+     * @param ind The individual to read the floating-point genome values from
+     * @param r The (zero-based) index of the row to extract
+     * @return A vector holding the cols_ values of row r
+     */
     [[nodiscard]] std::vector<double> row(GGenome const &ind, std::size_t r) const {
         auto const all = ind.fpParameterValues();
         checkSize(all.size());
@@ -129,11 +137,13 @@ public:
         return out;
     }
 
-    /** @brief Extracts a single field element (row r, column c).
-     *  @param ind The individual to read the floating-point genome values from
-     *  @param r The (zero-based) row index of the element
-     *  @param c The (zero-based) column index of the element
-     *  @return The floating-point value at field position (r, c) */
+    /**
+     * @brief Extracts a single field element (row r, column c).
+     * @param ind The individual to read the floating-point genome values from
+     * @param r The (zero-based) row index of the element
+     * @param c The (zero-based) column index of the element
+     * @return The floating-point value at field position (r, c)
+     */
     [[nodiscard]] double at(GGenome const &ind, std::size_t r, std::size_t c) const {
         auto const all = ind.fpParameterValues();
         checkSize(all.size());
@@ -141,8 +151,10 @@ public:
     }
 
 private:
-    /** @brief Verifies the individual supplies enough FP values for the field, throwing otherwise.
-     *  @param n The number of floating-point values the individual provided */
+    /**
+     * @brief Verifies the individual supplies enough FP values for the field, throwing otherwise.
+     * @param n The number of floating-point values the individual provided
+     */
     void checkSize(std::size_t n) const {
         if(n < rows_ * cols_) {
             throw Gem::Common::gem_exception(

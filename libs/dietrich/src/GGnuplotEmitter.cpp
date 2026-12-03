@@ -80,8 +80,10 @@ std::string GnuplotEmitter::fileExtension() const {
 
 namespace {
 
-/** Grid nodes per axis onto which a projected surface's scattered points are interpolated, unless
- *  the graph sets a resolution of its own (GGraph3D::setSurfaceResolution()). */
+/**
+ * Grid nodes per axis onto which a projected surface's scattered points are interpolated, unless
+ * the graph sets a resolution of its own (GGraph3D::setSurfaceResolution()).
+ */
 constexpr int GNUPLOT_SURFACE_GRID = 50;
 
 /******************************************************************************/
@@ -91,8 +93,10 @@ constexpr int GNUPLOT_SURFACE_GRID = 50;
 // int32 numpy array, while a double column is unchanged. Declared first so the
 // gnuplot, matplotlib and data sections below can all use them.
 
-/** @brief The double-typed value vector behind a column. Only valid for a column known
- *  to be float64 (the graph plotters, whose axes are always double); throws otherwise. */
+/**
+ * @brief The double-typed value vector behind a column. Only valid for a column known
+ * to be float64 (the graph plotters, whose axes are always double); throws otherwise.
+ */
 const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
     return *std::get<const std::vector<double> *>(c);
 }
@@ -104,19 +108,23 @@ const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
 // command. The graph plotters expose their columns via the public const
 // column<I>() accessor added to GDataCollectorT.
 
-/** @brief gnuplot's dash pattern of a line style ("-" a short dash, "_" a long one, "." a dot);
- *  empty for a solid line */
+/**
+ * @brief gnuplot's dash pattern of a line style ("-" a short dash, "_" a long one, "." a dot);
+ * empty for a solid line
+ */
 std::string_view gnuplotDashType(gLineStyle line_style) {
     // In the order of gLineStyle's values, straight (1) to longdashed (7)
     static constexpr std::array<std::string_view, 7> DASHES{"", "-", ".", "-.", "_.", "_..", "_"};
     return DASHES.at(static_cast<std::size_t>(line_style) - 1);
 }
 
-/** @brief The `with <style> ...` spec for a plotter's dataset (the dataset source -- a named
- *  datablock -- is prepended by the caller). gnuplot cannot read inline `'-'` data inside a
- *  `set multiplot` block, so each dataset is emitted as a `$Dn` datablock and referenced here.
- *  @p title is the dataset's key clause: `title "..."` for a series the pad's legend lists,
- *  `notitle` for any other (see keyClause()). */
+/**
+ * @brief The `with <style> ...` spec for a plotter's dataset (the dataset source -- a named
+ * datablock -- is prepended by the caller). gnuplot cannot read inline `'-'` data inside a
+ * `set multiplot` block, so each dataset is emitted as a `$Dn` datablock and referenced here.
+ * @p title is the dataset's key clause: `title "..."` for a series the pad's legend lists,
+ * `notitle` for any other (see keyClause()).
+ */
 std::string datasetSpec(const GBasePlotter &p, ScriptKind k, const std::string &title) {
     GClassicStream spec;
     // How the series is drawn (GBasePlotter::drawStyle()); gnuplot's key draws its sample from it.
@@ -154,9 +162,11 @@ std::string datasetSpec(const GBasePlotter &p, ScriptKind k, const std::string &
     return spec.str();
 }
 
-/** @brief The key clause of the pad's series @p series: `title "<label>"` if the pad's legend
- *  (GBasePlotter::legendEntries()) lists it, otherwise `notitle`, so that the key names exactly
- *  the series the description names, in its order (the order of the datasets). */
+/**
+ * @brief The key clause of the pad's series @p series: `title "<label>"` if the pad's legend
+ * (GBasePlotter::legendEntries()) lists it, otherwise `notitle`, so that the key names exactly
+ * the series the description names, in its order (the order of the datasets).
+ */
 std::string keyClause(const std::vector<GLegendEntry> &entries, std::size_t series) {
     for(const auto &e : entries) {
         if(e.series == series) {
@@ -186,8 +196,10 @@ std::string_view gnuplotKeyPosition(legendPosition position) {
     return {};
 }
 
-/** @brief A plotter's data rows (one point per line). Used as the body of a gnuplot `$Dn << EOD`
- *  datablock, so it carries no `e`/`EOD` terminator -- the caller adds it. */
+/**
+ * @brief A plotter's data rows (one point per line). Used as the body of a gnuplot `$Dn << EOD`
+ * datablock, so it carries no `e`/`EOD` terminator -- the caller adds it.
+ */
 std::string datasetRows(const GBasePlotter &p, ScriptKind k, const std::string &indent) {
     GClassicStream rows;
     // Columns come back in storage order (see plotSpec().columns); the gnuplot row

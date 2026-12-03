@@ -66,8 +66,10 @@ namespace {
 
 using item_ptr = std::unique_ptr<GFaultyContainer>;
 
-/** @brief Wires a local consumer of type @p consumer_type (built with @p n_threads worker threads,
- *  0 == the assigned hardware threads) for a test. */
+/**
+ * @brief Wires a local consumer of type @p consumer_type (built with @p n_threads worker threads,
+ * 0 == the assigned hardware threads) for a test.
+ */
 template <typename consumer_type>
 struct LocalFixtureT {
     explicit LocalFixtureT(unsigned int n_threads = 0)
@@ -230,8 +232,10 @@ TEST_CASE(
 // as a copy construction of the base would slice a derived item.
 namespace {
 
-/** @brief A concrete, copy-constructible base item with a virtual clone() and a kind() that names
- *  the dynamic type. Built to fail, its process_() throws. */
+/**
+ * @brief A concrete, copy-constructible base item with a virtual clone() and a kind() that names
+ * the dynamic type. Built to fail, its process_() throws.
+ */
 class ShapeItem : public GProcessingContainerT<ShapeItem, bool> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
@@ -246,8 +250,10 @@ class ShapeItem : public GProcessingContainerT<ShapeItem, bool> {
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief An item due for processing
-     *  @param fail Whether process_() is to throw */
+    /**
+     * @brief An item due for processing
+     * @param fail Whether process_() is to throw
+     */
     explicit ShapeItem(bool fail)
       : fail_(fail) {
         this->mark_as_due_for_processing();
@@ -373,8 +379,10 @@ TEST_CASE(
 
 namespace {
 
-/** @brief An item that fails its first @p failures evaluations and succeeds afterwards. A local
- *  consumer evaluates it in place, so the count survives a failed evaluation. */
+/**
+ * @brief An item that fails its first @p failures evaluations and succeeds afterwards. A local
+ * consumer evaluates it in place, so the count survives a failed evaluation.
+ */
 class FlakyItem : public GProcessingContainerT<FlakyItem, bool> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
@@ -391,9 +399,11 @@ class FlakyItem : public GProcessingContainerT<FlakyItem, bool> {
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief An item due for processing
-     *  @param id Identifies the item
-     *  @param failures How many of its evaluations are to fail */
+    /**
+     * @brief An item due for processing
+     * @param id Identifies the item
+     * @param failures How many of its evaluations are to fail
+     */
     FlakyItem(std::size_t id, std::size_t failures)
       : id_(id)
       , failures_left_(failures) {
@@ -459,8 +469,10 @@ TEST_CASE(
 
 namespace {
 
-/** @brief An item that counts its evaluations. A local consumer evaluates it in place, so the
- *  count is the number of times a consumer processed this very object. */
+/**
+ * @brief An item that counts its evaluations. A local consumer evaluates it in place, so the
+ * count is the number of times a consumer processed this very object.
+ */
 class CountingItem : public GProcessingContainerT<CountingItem, bool> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;

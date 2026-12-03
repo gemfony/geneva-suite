@@ -239,8 +239,10 @@ public:
         double max = 10.;
         double sigma = 0.5;
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
@@ -262,8 +264,10 @@ public:
         return b.build();
     }
 
-    /** @brief Optional hook: the OA-owned Gauss adaption config for a genome this individual produces.
-     *  Exercised through GIndividualFactory::getAdaptionConfig(). */
+    /**
+     * @brief Optional hook: the OA-owned Gauss adaption config for a genome this individual produces.
+     * Exercised through GIndividualFactory::getAdaptionConfig().
+     */
     static std::shared_ptr<OA::GAdaptionConfig>
     buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
         auto cfg = OA::makeAdaptionConfig(sample);
@@ -1562,10 +1566,12 @@ private:
     }
 };
 
-/** @brief A ManyGroups whose LEAF carries an arbitrary amount of problem data of its own (the shape of
- *  every real problem definition: GLineFitIndividual's data points, a neural network's training set).
- *  That data is in the leaf's member list and therefore rides every full encoding of the
- *  individual -- which is exactly what an `evaluation` return must not scale with. */
+/**
+ * @brief A ManyGroups whose LEAF carries an arbitrary amount of problem data of its own (the shape of
+ * every real problem definition: GLineFitIndividual's data points, a neural network's training set).
+ * That data is in the leaf's member list and therefore rides every full encoding of the
+ * individual -- which is exactly what an `evaluation` return must not scale with.
+ */
 class BulkyLeaf : public GGenomeT<BulkyLeaf> {
 public:
     static constexpr std::string_view class_name = "BulkyLeaf";
@@ -1599,8 +1605,10 @@ private:
     }
 };
 
-/** @brief A ManyGroups with two criteria (the sum of squares and the plain sum), so that a lost or
- *  truncated result store is visible in a round trip. */
+/**
+ * @brief A ManyGroups with two criteria (the sum of squares and the plain sum), so that a lost or
+ * truncated result store is visible in a round trip.
+ */
 class TwoCriteria : public GGenomeT<TwoCriteria> {
 public:
     using genome_only =
@@ -2293,8 +2301,10 @@ TEST_CASE(
 /******************************************************************************/
 namespace Gem::Tests {
 
-/** @brief A GNetworkedConsumerT with no real transport, exposing the endpoints and the late-return
- *  knobs so a test can drive the dispatch machinery directly (mirrors the courtier suite's harness). */
+/**
+ * @brief A GNetworkedConsumerT with no real transport, exposing the endpoints and the late-return
+ * knobs so a test can drive the dispatch machinery directly (mirrors the courtier suite's harness).
+ */
 class LateReturnConsumer : public Gem::Courtier::GNetworkedConsumerT<GGenome> {
 public:
     using Gem::Courtier::GNetworkedConsumerT<GGenome>::checkout;
@@ -2842,9 +2852,11 @@ TEST_CASE(
 // broken modules live in badmodules/ and are wired in by this directory's CMakeLists.
 namespace {
 
-/** @brief Loads @p path, requires that it throws, and returns the diagnostic text.
- *  @param path The module to load
- *  @return The exception's message (empty if -- contrary to the requirement -- nothing was thrown) */
+/**
+ * @brief Loads @p path, requires that it throws, and returns the diagnostic text.
+ * @param path The module to load
+ * @return The exception's message (empty if -- contrary to the requirement -- nothing was thrown)
+ */
 std::string rejectionMessage(const std::filesystem::path &path) {
     try {
         (void)Gem::Geneva::loadModule(path);
@@ -2855,18 +2867,22 @@ std::string rejectionMessage(const std::filesystem::path &path) {
     return {};
 }
 
-/** @brief Whether @p haystack contains @p needle (the diagnostics are checked by content, not by shape).
- *  @param haystack The diagnostic text
- *  @param needle The phrase the user needs to see
- *  @return true if the phrase is present */
+/**
+ * @brief Whether @p haystack contains @p needle (the diagnostics are checked by content, not by shape).
+ * @param haystack The diagnostic text
+ * @param needle The phrase the user needs to see
+ * @return true if the phrase is present
+ */
 bool mentions(const std::string &haystack, const std::string &needle) {
     return haystack.find(needle) != std::string::npos;
 }
 
-/** @brief Loads the consumer module @p path as a launcher of GGenome does, requires that it
- *  throws, and returns the diagnostic text.
- *  @param path The module
- *  @return The exception's message (empty if nothing was thrown) */
+/**
+ * @brief Loads the consumer module @p path as a launcher of GGenome does, requires that it
+ * throws, and returns the diagnostic text.
+ * @param path The module
+ * @return The exception's message (empty if nothing was thrown)
+ */
 std::string consumerRejectionMessage(const std::filesystem::path &path) {
     try {
         Gem::Common::loadModule(
@@ -2880,8 +2896,10 @@ std::string consumerRejectionMessage(const std::filesystem::path &path) {
     return {};
 }
 
-/** @brief Whether the consumer catalogue of GGenome holds @p mnemonic @param mnemonic The consumer
- *  @return true if a module provided it */
+/**
+ * @brief Whether the consumer catalogue of GGenome holds @p mnemonic @param mnemonic The consumer
+ * @return true if a module provided it
+ */
 bool knownConsumer(const std::string &mnemonic) {
     return Gem::Courtier::consumerCatalog<GGenome>()->contains(mnemonic);
 }
@@ -3037,10 +3055,12 @@ TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][m
 #endif
 
 namespace {
-/** @brief A trivial host-only GPU marshaller: the flat-genome flatten/scatter scaffolding is complete in the
- *  base, so a concrete marshaller is pure HOST code and needs no device code -- the problem's device kernel is
- *  a separate, config-referenced source the GPU consumer's backend compiles at runtime (NVRTC), not part of
- *  the marshaller. Used only to witness that a marshaller module contribution registers correctly. */
+/**
+ * @brief A trivial host-only GPU marshaller: the flat-genome flatten/scatter scaffolding is complete in the
+ * base, so a concrete marshaller is pure HOST code and needs no device code -- the problem's device kernel is
+ * a separate, config-referenced source the GPU consumer's backend compiles at runtime (NVRTC), not part of
+ * the marshaller. Used only to witness that a marshaller module contribution registers correctly.
+ */
 class ProbeGPUMarshaller final : public GBaseGPUMarshallerT<double> {};
 } // anonymous namespace
 
@@ -3227,8 +3247,10 @@ public:
     }
 };
 
-/** @brief The handler of @p kind among Geneva's @param taken What the handlers record
- *  @param kind The kind @return A copy of the handler */
+/**
+ * @brief The handler of @p kind among Geneva's @param taken What the handlers record
+ * @param kind The kind @return A copy of the handler
+ */
 GContributionHandler genevaHandler(Gem::Geneva::LoadedModule &taken, std::string_view kind) {
     for(auto &handler : Gem::Geneva::genevaContributionHandlers(taken)) {
         if(handler.kind == kind) {
@@ -3239,9 +3261,11 @@ GContributionHandler genevaHandler(Gem::Geneva::LoadedModule &taken, std::string
     return {};
 }
 
-/** @brief Runs the check of @p handler on @p contribution, as the loader's first pass does
- *  @param handler The handler @param contribution The contribution
- *  @return The refusal, or empty */
+/**
+ * @brief Runs the check of @p handler on @p contribution, as the loader's first pass does
+ * @param handler The handler @param contribution The contribution
+ * @return The refusal, or empty
+ */
 std::string checkRefusal(const GContributionHandler &handler, const GemContribution &contribution) {
     try {
         if(handler.check) {
@@ -3257,9 +3281,11 @@ std::string checkRefusal(const GContributionHandler &handler, const GemContribut
     return {};
 }
 
-/** @brief Runs the take of @p handler on @p contribution, as the loader's second pass does
- *  @param handler The handler @param contribution The contribution
- *  @return The refusal, or empty */
+/**
+ * @brief Runs the take of @p handler on @p contribution, as the loader's second pass does
+ * @param handler The handler @param contribution The contribution
+ * @return The refusal, or empty
+ */
 std::string takeRefusal(const GContributionHandler &handler, const GemContribution &contribution) {
     try {
         handler.take(

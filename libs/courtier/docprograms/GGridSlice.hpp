@@ -47,8 +47,10 @@
 #include "courtier/GProcessingContainerT.hpp"
 
 /******************************************************************************/
-/** @brief A slice of the grid: n points from lo to hi; processed, the smallest value on them and
- *  its point (results 0 and 1) */
+/**
+ * @brief A slice of the grid: n points from lo to hi; processed, the smallest value on them and
+ * its point (results 0 and 1)
+ */
 class GGridSlice final : public Gem::Courtier::GProcessingContainerT<GGridSlice, double> {
     friend struct Gem::Weft::access;
 

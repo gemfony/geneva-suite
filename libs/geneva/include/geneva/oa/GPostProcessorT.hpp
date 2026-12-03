@@ -73,8 +73,10 @@ class GPostProcessorBaseT // NOLINT(cppcoreguidelines-special-member-functions)
 
     ///////////////////////////////////////////////////////////////////////
 
-    /** @brief Single declaration of this class's local data (just allowed_mnemonics_), feeding
-     *  the generated serialize()/load_()/compare_() from one source. */
+    /**
+     * @brief Single declaration of this class's local data (just allowed_mnemonics_), feeding
+     * the generated serialize()/load_()/compare_() from one source.
+     */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(

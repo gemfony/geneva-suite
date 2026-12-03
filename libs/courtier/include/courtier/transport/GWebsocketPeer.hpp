@@ -126,8 +126,10 @@ public:
     /// What the listener accepts and the connector connects: the layer below the websocket
     using socket_type = stream_type::next_layer_type;
 
-    /** @brief How this end of the connection is set up. The place where the settings of an
-     *  encrypted connection (TLS) would join; there are none yet. */
+    /**
+     * @brief How this end of the connection is set up. The place where the settings of an
+     * encrypted connection (TLS) would join; there are none yet.
+     */
     struct GOptions {
         std::string name; ///< Who this end is, for the lines logged about control frames
         Gem::Common::serializationMode mode =
@@ -143,10 +145,12 @@ public:
         std::chrono::milliseconds pingInterval{GBEASTCONSUMERPINGINTERVAL};
     };
 
-    /** @brief Takes over a connected TCP socket; nothing happens before start(). The role's
-     *  handlers run on a strand of the handler executor, or on the socket's executor if it is
-     *  empty. With a host name this is the client's end, which performs the websocket handshake
-     *  with that name; without one it is the server's end, which waits for the client's. */
+    /**
+     * @brief Takes over a connected TCP socket; nothing happens before start(). The role's
+     * handlers run on a strand of the handler executor, or on the socket's executor if it is
+     * empty. With a host name this is the client's end, which performs the websocket handshake
+     * with that name; without one it is the server's end, which waits for the client's.
+     */
     GWebsocketPeer(
         socket_type,
         GOptions,
@@ -167,14 +171,18 @@ public:
     void send(GMessage) override;
     /** @brief Closes in the regular way after what was handed to send() before. Any thread. */
     void close(GPeerClose) override;
-    /** @brief Ends the connection at once, without a close handshake. For teardown (GPeerI::abort()):
-     *  when neither the socket's executor nor the handler strand runs anything of this peer, e.g. on
-     *  a client after its io context has stopped. */
+    /**
+     * @brief Ends the connection at once, without a close handshake. For teardown (GPeerI::abort()):
+     * when neither the socket's executor nor the handler strand runs anything of this peer, e.g. on
+     * a client after its io context has stopped.
+     */
     void abort() override;
     /** @brief The strand all handlers of this peer run on. Any thread. */
     [[nodiscard]] boost::asio::any_io_executor executor() override;
-    /** @brief Takes the ping interval the server named: Beast's time limits are set anew on the
-     *  socket's executor; they hold from Beast's next timer event or the next read on. */
+    /**
+     * @brief Takes the ping interval the server named: Beast's time limits are set anew on the
+     * socket's executor; they hold from Beast's next timer event or the next read on.
+     */
     void setKeepAlive(std::chrono::milliseconds) override;
 
 private:

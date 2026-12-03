@@ -125,8 +125,10 @@ protected:
     // Gem::Common::GReflectiveInterfaceT base from class_name and localMembers_().
 
 public:
-    /** @brief Changes this object for the standard tests: the base members plus this histogram's bin count,
-     *  value range and a sample datum. Never invoked on rendered objects. */
+    /**
+     * @brief Changes this object for the standard tests: the base members plus this histogram's bin count,
+     * value range and a sample datum. Never invoked on rendered objects.
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest() {
         GBasePlotter::modifyForTest();
@@ -228,8 +230,10 @@ private:
     // Gem::Common::GReflectiveInterfaceT base from class_name and localMembers_().
 
 public:
-    /** @brief Changes this object for the standard tests: the base members plus this histogram's bin count,
-     *  value range and an integer sample datum. Never invoked on rendered objects. */
+    /**
+     * @brief Changes this object for the standard tests: the base members plus this histogram's bin count,
+     * value range and an integer sample datum. Never invoked on rendered objects.
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest() {
         GBasePlotter::modifyForTest();
@@ -377,8 +381,10 @@ private:
     // Gem::Common::GReflectiveInterfaceT base from class_name and localMembers_().
 
 public:
-    /** @brief Changes this object for the standard tests: the base members plus this histogram's per-axis bin
-     *  counts, value ranges and a sample datum. Never invoked on rendered objects. */
+    /**
+     * @brief Changes this object for the standard tests: the base members plus this histogram's per-axis bin
+     * counts, value ranges and a sample datum. Never invoked on rendered objects.
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest() {
         GBasePlotter::modifyForTest();

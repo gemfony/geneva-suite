@@ -297,8 +297,10 @@ storeContributionHandler(std::string kind, std::string noun, std::shared_ptr<sto
 }
 
 /******************************************************************************/
-/** @brief This program's own toolchain-compatibility fingerprint (built from the host's predefined
- *  macros). Exposed for diagnostics and tests. */
+/**
+ * @brief This program's own toolchain-compatibility fingerprint (built from the host's predefined
+ * macros). Exposed for diagnostics and tests.
+ */
 const GemCompat &thisHostCompat();
 
 /**

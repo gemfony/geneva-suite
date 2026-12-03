@@ -69,12 +69,16 @@ class GMonitorStream {
 public:
     /** @brief An empty holder */
     GMonitorStream() = default;
-    /** @brief A copy is empty: the stream belongs to the object that declared it
-     *  @param cp The holder copied from (its stream is not taken) */
+    /**
+     * @brief A copy is empty: the stream belongs to the object that declared it
+     * @param cp The holder copied from (its stream is not taken)
+     */
     GMonitorStream([[maybe_unused]] GMonitorStream const &cp) { /* nothing */
     }
-    /** @brief The target keeps its own stream @param cp The holder assigned from (nothing is
-     *  taken) @return This holder */
+    /**
+     * @brief The target keeps its own stream @param cp The holder assigned from (nothing is
+     * taken) @return This holder
+     */
     GMonitorStream &operator=([[maybe_unused]] GMonitorStream const &cp) {
         return *this;
     }

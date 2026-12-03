@@ -97,8 +97,10 @@ public:
     GCLParsableI &operator=(GCLParsableI const &) = delete;
     GCLParsableI &operator=(GCLParsableI &&) = delete;
 
-    /** @brief Lists this option only under --show_all, not under --help (false: under both again);
-     *  it is read from the command line all the same */
+    /**
+     * @brief Lists this option only under --show_all, not under --help (false: under both again);
+     * it is read from the command line all the same
+     */
     GCLParsableI &setHidden(bool hidden = true) {
         hidden_ = hidden;
         return *this;
@@ -109,12 +111,16 @@ public:
     }
 
 protected:
-    /** @brief Registers this option with a Boost.ProgramOptions options description
-     *  @param desc The options description to which this option is added */
+    /**
+     * @brief Registers this option with a Boost.ProgramOptions options description
+     * @param desc The options description to which this option is added
+     */
     virtual void save_to(boost::program_options::options_description &desc) const = 0;
 
-    /** @brief Returns the content of this object as a std::string
-     *  @return A human-readable representation of this option's name and value */
+    /**
+     * @brief Returns the content of this object as a std::string
+     * @return A human-readable representation of this option's name and value
+     */
     [[nodiscard]] virtual std::string content() const = 0;
 
 private:
@@ -198,8 +204,10 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Whether the value is shown through valueText(): Boost.ProgramOptions would show an
-     *  enumeration as its number, a duration not at all and an 8-bit integer as a character */
+    /**
+     * @brief Whether the value is shown through valueText(): Boost.ProgramOptions would show an
+     * enumeration as its number, a duration not at all and an 8-bit integer as a character
+     */
     static constexpr bool HAS_VALUE_TEXT =
         named_enum<parameter_type> || IntegralDuration<parameter_type> ||
         std::is_same_v<parameter_type, std::int8_t> || std::is_same_v<parameter_type, std::uint8_t>;
@@ -292,8 +300,10 @@ private:
  */
 class GCLSemanticParsableParameter : public GCLParsableI {
 public:
-    /** @brief Stores the option's name and comment, the function that makes its value semantic
-     *  (a new object, which Boost.ProgramOptions owns) and the one that describes its value */
+    /**
+     * @brief Stores the option's name and comment, the function that makes its value semantic
+     * (a new object, which Boost.ProgramOptions owns) and the one that describes its value
+     */
     GCLSemanticParsableParameter(
         std::string const &option_name_var,
         std::string const &comment_var,
@@ -326,9 +336,11 @@ private:
 
 /******************************************************************************/
 namespace Detail {
-/** @brief The text of a command-line value, for the help text and the parsed options
- *  @param value The value @return Its name (an enumeration), its count (a duration), the values
- *  separated by blanks (a vector or an array), else its to_string() */
+/**
+ * @brief The text of a command-line value, for the help text and the parsed options
+ * @param value The value @return Its name (an enumeration), its count (a duration), the values
+ * separated by blanks (a vector or an array), else its to_string()
+ */
 template <typename value_type>
 std::string clValueText(value_type const &value) {
     if constexpr(named_enum<value_type>) {
@@ -349,9 +361,11 @@ std::string clValueText(value_type const &value) {
     }
 }
 
-/** @brief The error for a command-line value that cannot be read, its %value% filled in
- *  @param message The message, with Boost.ProgramOptions' placeholders @param value The text given
- *  @return The error, to be thrown */
+/**
+ * @brief The error for a command-line value that cannot be read, its %value% filled in
+ * @param message The message, with Boost.ProgramOptions' placeholders @param value The text given
+ * @return The error, to be thrown
+ */
 inline boost::program_options::error_with_option_name
 clValueError(std::string const &message, std::string const &value) {
     boost::program_options::error_with_option_name error(message);

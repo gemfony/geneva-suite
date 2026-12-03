@@ -100,33 +100,45 @@ public:
     /** @brief This process's rank in the communicator (MPI_Comm_rank); for the log */
     [[nodiscard]] virtual int rank() const = 0;
 
-    /** @brief The number of ranks of the communicator (MPI_Comm_size); the poll keeps one
-     *  receiver per rank */
+    /**
+     * @brief The number of ranks of the communicator (MPI_Comm_size); the poll keeps one
+     * receiver per rank
+     */
     [[nodiscard]] virtual int size() const = 0;
 
-    /** @brief Looks once, without waiting, for a message from any rank with any tag (MPI_Iprobe,
-     *  then MPI_Get_count for its length) */
+    /**
+     * @brief Looks once, without waiting, for a message from any rank with any tag (MPI_Iprobe,
+     * then MPI_Get_count for its length)
+     */
     [[nodiscard]] virtual std::optional<GMPIProbed> probe() = 0;
 
     /** @brief Receives the message the last probe() reported (MPI_Recv) */
     [[nodiscard]] virtual std::string receive(const GMPIProbed &) = 0;
 
-    /** @brief Starts the send of a message (MPI_Isend); the bytes must stay where they are until the
-     *  send has completed or has been given up. At most INT_MAX bytes. */
+    /**
+     * @brief Starts the send of a message (MPI_Isend); the bytes must stay where they are until the
+     * send has completed or has been given up. At most INT_MAX bytes.
+     */
     [[nodiscard]] virtual GMPIRequest startSend(int, int, std::string_view) = 0;
 
-    /** @brief Looks, without waiting, which of the sends have completed (MPI_Testsome); each one
-     *  that has is set to NONE and frees its request */
+    /**
+     * @brief Looks, without waiting, which of the sends have completed (MPI_Testsome); each one
+     * that has is set to NONE and frees its request
+     */
     virtual std::size_t testSome(std::span<GMPIRequest>) = 0;
 
-    /** @brief Gives up a send that has not completed (MPI_Cancel, then MPI_Request_free) and takes
-     *  a share of its bytes, which the binding keeps for as long as the transport may still read
-     *  them */
+    /**
+     * @brief Gives up a send that has not completed (MPI_Cancel, then MPI_Request_free) and takes
+     * a share of its bytes, which the binding keeps for as long as the transport may still read
+     * them
+     */
     virtual void giveUp(GMPIRequest, std::shared_ptr<const std::string>) = 0;
 
-    /** @brief Notes that a rank has fallen silent (the poll's keep-alive): MPI_Finalize would wait
-     *  for it, so the binding has the job ended instead (GMPIEnvironment). Called by the poll's
-     *  thread; no MPI call. */
+    /**
+     * @brief Notes that a rank has fallen silent (the poll's keep-alive): MPI_Finalize would wait
+     * for it, so the binding has the job ended instead (GMPIEnvironment). Called by the poll's
+     * thread; no MPI call.
+     */
     virtual void noteLostRank(int) = 0;
 };
 

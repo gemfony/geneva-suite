@@ -84,8 +84,10 @@ struct Observations {
     std::atomic<std::thread::id> deviceThread; ///< The thread of the first evaluate() call
 };
 
-/** @brief A backend that "evaluates" on the host: the fitness of an item is its first parameter. It
- *  stays inside evaluate() for a while, so two unserialized callers are certain to overlap. */
+/**
+ * @brief A backend that "evaluates" on the host: the fitness of an item is its first parameter. It
+ * stays inside evaluate() for a while, so two unserialized callers are certain to overlap.
+ */
 class StandInBackend final : public GGPUDeviceBackendI<double> {
 public:
     explicit StandInBackend(std::shared_ptr<Observations> seen)
@@ -130,8 +132,10 @@ private:
     std::shared_ptr<Observations> seen_;
 };
 
-/** @brief Marshals a GFaultyContainer as one parameter, its stored number, and checks on the way
- *  back that each result is the one computed for its own item. */
+/**
+ * @brief Marshals a GFaultyContainer as one parameter, its stored number, and checks on the way
+ * back that each result is the one computed for its own item.
+ */
 class StandInMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
 public:
     explicit StandInMarshaller(std::shared_ptr<Observations> seen)
@@ -166,8 +170,10 @@ private:
     std::shared_ptr<Observations> seen_;
 };
 
-/** @brief A backend that "evaluates" on the host (the fitness of an item is its first parameter)
- *  and counts the items it was asked for. */
+/**
+ * @brief A backend that "evaluates" on the host (the fitness of an item is its first parameter)
+ * and counts the items it was asked for.
+ */
 class CountingBackend final : public GGPUDeviceBackendI<double> {
 public:
     explicit CountingBackend(std::shared_ptr<std::size_t> n_evaluated)
@@ -201,11 +207,13 @@ private:
     std::shared_ptr<std::size_t> n_evaluated_;
 };
 
-/** @brief Marshals a GFaultyContainer as its stored number. The item with number @p missing is
- *  left unprocessed the first time it comes back (as if it had gone missing), so the consumer
- *  sees a second round in which the other items are already processed. Each item's stored
- *  result tells whether it was the first result given to that item. Null items are counted, not
- *  touched. */
+/**
+ * @brief Marshals a GFaultyContainer as its stored number. The item with number @p missing is
+ * left unprocessed the first time it comes back (as if it had gone missing), so the consumer
+ * sees a second round in which the other items are already processed. Each item's stored
+ * result tells whether it was the first result given to that item. Null items are counted, not
+ * touched.
+ */
 class SelectiveMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
 public:
     explicit SelectiveMarshaller(std::size_t missing)
@@ -255,8 +263,10 @@ private:
     mutable std::set<std::size_t> marked_; ///< The stored numbers already given a result
 };
 
-/** @brief The order in which the lifecycle steps and the device saw a batch. Written on the
- *  device thread, read by the test after processBatch() has returned. */
+/**
+ * @brief The order in which the lifecycle steps and the device saw a batch. Written on the
+ * device thread, read by the test after processBatch() has returned.
+ */
 std::vector<std::string> &lifecycleLog() {
     static std::vector<std::string> log;
     return log;
@@ -282,8 +292,10 @@ private:
     }
 };
 
-/** @brief A backend that logs "device", stays inside evaluate() for 20 ms and returns the first
- *  parameter of each item. */
+/**
+ * @brief A backend that logs "device", stays inside evaluate() for 20 ms and returns the first
+ * parameter of each item.
+ */
 class LoggingBackend final : public GGPUDeviceBackendI<double> {
 public:
     void initialize(const KernelSpec & /*spec*/) override { /* nothing to compile */
@@ -311,8 +323,10 @@ public:
     }
 };
 
-/** @brief A marshaller that keeps the processing rule of GGPUEvaluableI for a
- *  GProcessingContainerT item: flatten() begins each item, scatter() completes it. */
+/**
+ * @brief A marshaller that keeps the processing rule of GGPUEvaluableI for a
+ * GProcessingContainerT item: flatten() begins each item, scatter() completes it.
+ */
 class LifecycleMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
 public:
     [[nodiscard]] std::size_t itemDimension(const item_ptr & /*item*/) const override {
@@ -354,8 +368,10 @@ public:
 /** @brief The launch parameters a backend was given: threads per item, shared memory per block. */
 using launch_log = std::vector<std::pair<int, std::size_t>>;
 
-/** @brief A backend that logs the launch parameters of each batch; the fitness of an item is its
- *  first parameter. A block of its device holds @p max_threads threads (0: it cannot tell). */
+/**
+ * @brief A backend that logs the launch parameters of each batch; the fitness of an item is its
+ * first parameter. A block of its device holds @p max_threads threads (0: it cannot tell).
+ */
 class LaunchLoggingBackend final : public GGPUDeviceBackendI<double> {
 public:
     explicit LaunchLoggingBackend(std::shared_ptr<launch_log> launches, int max_threads = 0)
@@ -395,8 +411,10 @@ private:
     int max_threads_;
 };
 
-/** @brief Marshals a GFaultyContainer as three parameters and asks for @p threads threads per item
- *  (32 by default) and @p bytes_per_parameter bytes of shared memory per parameter (100). */
+/**
+ * @brief Marshals a GFaultyContainer as three parameters and asks for @p threads threads per item
+ * (32 by default) and @p bytes_per_parameter bytes of shared memory per parameter (100).
+ */
 class SharedMemoryMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
 public:
     explicit SharedMemoryMarshaller(int threads = 32, std::size_t bytes_per_parameter = 100)
@@ -435,8 +453,10 @@ private:
     std::size_t bytes_per_parameter_;
 };
 
-/** @brief A backend whose device evaluates four items at once; it logs the launch geometry it was
- *  asked about and returns the first parameter of each item. */
+/**
+ * @brief A backend whose device evaluates four items at once; it logs the launch geometry it was
+ * asked about and returns the first parameter of each item.
+ */
 class FourPerWaveBackend final : public GGPUDeviceBackendI<double> {
 public:
     explicit FourPerWaveBackend(std::shared_ptr<launch_log> asked)

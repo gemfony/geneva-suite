@@ -858,12 +858,14 @@ private:
         return static_cast<derived_type &>(*this);
     }
 
-    /** @brief A type of fixed size (std::tuple, std::array) takes exactly its number of elements:
-     *  another count in the archive would leave everything after it to be read from the wrong
-     *  place. An archive that reports a wrong length itself, with the place in its document (the
-     *  JSON archive), declares reports_sequence_length and is left to do so.
-     *  @param found The element count the archive holds
-     *  @param expected The number of elements of the type that is loaded */
+    /**
+     * @brief A type of fixed size (std::tuple, std::array) takes exactly its number of elements:
+     * another count in the archive would leave everything after it to be read from the wrong
+     * place. An archive that reports a wrong length itself, with the place in its document (the
+     * JSON archive), declares reports_sequence_length and is left to do so.
+     * @param found The element count the archive holds
+     * @param expected The number of elements of the type that is loaded
+     */
     static void require_count(std::size_t found, std::size_t expected) {
         if constexpr(requires { requires derived_type::reports_sequence_length; }) {
             return;

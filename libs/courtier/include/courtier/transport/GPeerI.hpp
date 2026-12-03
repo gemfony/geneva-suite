@@ -133,8 +133,10 @@ namespace Gem::Courtier::Consumers {
  */
 using GMessage = std::shared_ptr<const std::string>;
 
-/** @brief Makes a message for GPeerI::send() @param bytes The complete message
- *  @return It, shared and immutable */
+/**
+ * @brief Makes a message for GPeerI::send() @param bytes The complete message
+ * @return It, shared and immutable
+ */
 inline GMessage makeMessage(std::string bytes) {
     return std::make_shared<const std::string>(std::move(bytes));
 }
@@ -216,48 +218,60 @@ public:
     GPeerI &operator=(const GPeerI &) = delete;
     GPeerI &operator=(GPeerI &&) = delete;
 
-    /** @brief Installs the handlers and opens the connection. From any thread; once, and before
-     *  anything else is done with the peer. Its work is put on the executor (rule 2). */
+    /**
+     * @brief Installs the handlers and opens the connection. From any thread; once, and before
+     * anything else is done with the peer. Its work is put on the executor (rule 2).
+     */
     virtual void start(GPeerHandlers) = 0;
 
-    /** @brief Sends one complete message. On the executor. Messages arrive in the order they were
-     *  sent; one handed over before onOpen or after close() is dropped. The transport shares the
-     *  message with the caller and never changes it; it may hold it until it has been written. */
+    /**
+     * @brief Sends one complete message. On the executor. Messages arrive in the order they were
+     * sent; one handed over before onOpen or after close() is dropped. The transport shares the
+     * message with the caller and never changes it; it may hold it until it has been written.
+     */
     virtual void send(GMessage) = 0;
 
-    /** @brief Closes the connection in the regular way, after what was handed to send() before
-     *  (rule 6). From any thread; idempotent: the first call decides what the other end is told,
-     *  a later one changes nothing (a session that closes with ERROR and then sees the end of the
-     *  run must not turn the ERROR into RUN_ENDED). */
+    /**
+     * @brief Closes the connection in the regular way, after what was handed to send() before
+     * (rule 6). From any thread; idempotent: the first call decides what the other end is told,
+     * a later one changes nothing (a session that closes with ERROR and then sees the end of the
+     * run must not turn the ERROR into RUN_ENDED).
+     */
     virtual void close(GPeerClose) = 0;
 
-    /** @brief Ends the connection at once, without waiting for the other end; may cut what has not
-     *  been sent. For teardown only: called when no thread runs a handler of the peer or does its
-     *  I/O any more -- on a client after its executor's context has stopped running (rule 7: the
-     *  connector's peers do their I/O there). A listener's peers are not aborted: endWork() lets
-     *  them go. Calls onClosed itself (if the peer has not ended) and drops the handlers. A peer
-     *  aborted before the work of its start() has run does not open afterwards. What onClosed
-     *  then says: CLOSED_HERE for a peer that had not ended, whatever was called before (the
-     *  teardown is this end's own end); for a peer that had ended and whose report had not run,
-     *  the end it had found. */
+    /**
+     * @brief Ends the connection at once, without waiting for the other end; may cut what has not
+     * been sent. For teardown only: called when no thread runs a handler of the peer or does its
+     * I/O any more -- on a client after its executor's context has stopped running (rule 7: the
+     * connector's peers do their I/O there). A listener's peers are not aborted: endWork() lets
+     * them go. Calls onClosed itself (if the peer has not ended) and drops the handlers. A peer
+     * aborted before the work of its start() has run does not open afterwards. What onClosed
+     * then says: CLOSED_HERE for a peer that had not ended, whatever was called before (the
+     * teardown is this end's own end); for a peer that had ended and whose report had not run,
+     * the end it had found.
+     */
     virtual void abort() = 0;
 
     /** @brief The executor all handlers of this peer run on. From any thread. */
     [[nodiscard]] virtual boost::asio::any_io_executor executor() = 0;
 
-    /** @brief The longest message the transport can carry; a longer one handed to send() ends the
-     *  connection (FAILED). A role checks the length of what it encodes against it and fails the
-     *  item instead, so that the connection, and the other items, go on. Any thread. The default:
-     *  no limit. @return The length in bytes */
+    /**
+     * @brief The longest message the transport can carry; a longer one handed to send() ends the
+     * connection (FAILED). A role checks the length of what it encodes against it and fails the
+     * item instead, so that the connection, and the other items, go on. Any thread. The default:
+     * no limit. @return The length in bytes
+     */
     [[nodiscard]] virtual std::size_t maxMessageBytes() const {
         return std::numeric_limits<std::size_t>::max();
     }
 
-    /** @brief The keep-alive interval the other end has named (0: none): a client's role calls it
-     *  when its server's HELLO has named the interval (GListenerI::keepAlive()), which the server
-     *  alone sets. On the executor. A transport with signs of life of its own uses it from then on
-     *  (a websocket end its ping interval and idle limit, an MPI end its poll's ticks); one without
-     *  ignores it, as the default does. */
+    /**
+     * @brief The keep-alive interval the other end has named (0: none): a client's role calls it
+     * when its server's HELLO has named the interval (GListenerI::keepAlive()), which the server
+     * alone sets. On the executor. A transport with signs of life of its own uses it from then on
+     * (a websocket end its ping interval and idle limit, an MPI end its poll's ticks); one without
+     * ignores it, as the default does.
+     */
     virtual void setKeepAlive(std::chrono::milliseconds) { /* nothing */
     }
 };
@@ -270,8 +284,10 @@ public:
  */
 class GListenerI {
 public:
-    /** @brief What is called for every client: a peer that has not been started, and the
-     *  client's id in the blob registry */
+    /**
+     * @brief What is called for every client: a peer that has not been started, and the
+     * client's id in the blob registry
+     */
     using on_peer_type = std::move_only_function<void(std::shared_ptr<GPeerI>, GWirePeerId)>;
 
     /** @brief The default constructor */
@@ -284,49 +300,61 @@ public:
     GListenerI &operator=(const GListenerI &) = delete;
     GListenerI &operator=(GListenerI &&) = delete;
 
-    /** @brief Starts making peers. Once. The peers' handlers run on strands of the executor.
-     *  on_peer is called on a thread of the listener's own, never on one of the executor's: those
-     *  may all be busy for any time (rule 2), and a client that connects meanwhile must not wait
-     *  for one of them -- for the server's side of its handshake, say -- beyond its own limits.
-     *  on_peer is short and does not block (a session is made, signs on and starts its peer; the
-     *  session's work then goes onto the executor). May throw (a port that cannot be bound); a
-     *  start() that throws leaves the listener as if it had not been started: it holds nothing of
-     *  the executor and of on_peer, and runs nothing. Its owner then calls neither stop() nor
-     *  endWork(), and does not call start() again. A failing allocation need not be undone: it
-     *  ends the program through the fatal report (common/GFatalReport.hpp). */
+    /**
+     * @brief Starts making peers. Once. The peers' handlers run on strands of the executor.
+     * on_peer is called on a thread of the listener's own, never on one of the executor's: those
+     * may all be busy for any time (rule 2), and a client that connects meanwhile must not wait
+     * for one of them -- for the server's side of its handshake, say -- beyond its own limits.
+     * on_peer is short and does not block (a session is made, signs on and starts its peer; the
+     * session's work then goes onto the executor). May throw (a port that cannot be bound); a
+     * start() that throws leaves the listener as if it had not been started: it holds nothing of
+     * the executor and of on_peer, and runs nothing. Its owner then calls neither stop() nor
+     * endWork(), and does not call start() again. A failing allocation need not be undone: it
+     * ends the program through the fatal report (common/GFatalReport.hpp).
+     */
     virtual void start(boost::asio::any_io_executor, on_peer_type) = 0;
 
-    /** @brief No new peers from here on, and none on its way: when stop() returns, no call of
-     *  on_peer is under way and none will come. A listener waits until the calls of on_peer it
-     *  has begun have returned; they are short (see start()). It does not wait for clients (the
-     *  shell does, rule 8), and its wait has a short bound of its own, so that a stop takes one
-     *  grace, not two; a listener whose bound is hit says so in the log. Not in on_peer (it runs
-     *  on a thread of the listener's own, which stop() may wait for). Idempotent. */
+    /**
+     * @brief No new peers from here on, and none on its way: when stop() returns, no call of
+     * on_peer is under way and none will come. A listener waits until the calls of on_peer it
+     * has begun have returned; they are short (see start()). It does not wait for clients (the
+     * shell does, rule 8), and its wait has a short bound of its own, so that a stop takes one
+     * grace, not two; a listener whose bound is hit says so in the log. Not in on_peer (it runs
+     * on a thread of the listener's own, which stop() may wait for). Idempotent.
+     */
     virtual void stop() = 0;
 
-    /** @brief Ends the transport's own work (rule 7). Called once, by the shell, when no handler
-     *  runs any more (after the executor's threads have been joined) and before the executor's
-     *  context is destroyed. Peers that have not ended are let go without onClosed (rule 5).
-     *  Afterwards the listener holds nothing that refers to that context (no executor, no strand,
-     *  no handler): the context is destroyed before the listener. */
+    /**
+     * @brief Ends the transport's own work (rule 7). Called once, by the shell, when no handler
+     * runs any more (after the executor's threads have been joined) and before the executor's
+     * context is destroyed. Peers that have not ended are let go without onClosed (rule 5).
+     * Afterwards the listener holds nothing that refers to that context (no executor, no strand,
+     * no handler): the context is destroyed before the listener.
+     */
     virtual void endWork() = 0;
 
-    /** @brief How long the shell waits, after it has told every client that the run has ended,
-     *  for the peers to end (rule 8). */
+    /**
+     * @brief How long the shell waits, after it has told every client that the run has ended,
+     * for the peers to end (rule 8).
+     */
     [[nodiscard]] virtual std::chrono::milliseconds stopGrace() const = 0;
 
-    /** @brief The keep-alive interval of the server's ends (0: none). The sessions name it to
-     *  their clients in the HELLO, and a client's end takes it (GPeerI::setKeepAlive()): the
-     *  server alone sets it. */
+    /**
+     * @brief The keep-alive interval of the server's ends (0: none). The sessions name it to
+     * their clients in the HELLO, and a client's end takes it (GPeerI::setKeepAlive()): the
+     * server alone sets it.
+     */
     [[nodiscard]] virtual std::chrono::milliseconds keepAlive() const = 0;
 
-    /** @brief Tells the clients that are waiting for a server which will never start that the run
-     *  has ended (GPeerClose::RUN_ENDED), and waits for them, at most stopGrace(). Called once, by
-     *  the stop of a shell that was never started, or whose listener's start() threw (which leaves
-     *  it as if not started); the listener is neither started nor asked to stop or to end its work
-     *  afterwards, and holds nothing running when this returns. For a transport whose clients wait for their server without a limit (MPI: they wait
-     *  for the greeting). The default does nothing: a client of a transport that connects finds no
-     *  server and gives up by its own limits. */
+    /**
+     * @brief Tells the clients that are waiting for a server which will never start that the run
+     * has ended (GPeerClose::RUN_ENDED), and waits for them, at most stopGrace(). Called once, by
+     * the stop of a shell that was never started, or whose listener's start() threw (which leaves
+     * it as if not started); the listener is neither started nor asked to stop or to end its work
+     * afterwards, and holds nothing running when this returns. For a transport whose clients wait for their server without a limit (MPI: they wait
+     * for the greeting). The default does nothing: a client of a transport that connects finds no
+     * server and gives up by its own limits.
+     */
     virtual void announceEndWithoutStart() { /* nothing */
     }
 };
@@ -342,8 +370,10 @@ public:
  */
 class GConnectorI {
 public:
-    /** @brief What is called when an attempt is over: a peer that has not been started and an
-     *  empty text, or no peer and the reason */
+    /**
+     * @brief What is called when an attempt is over: a peer that has not been started and an
+     * empty text, or no peer and the reason
+     */
     using done_type = std::move_only_function<void(std::shared_ptr<GPeerI>, std::string_view)>;
 
     /** @brief The default constructor */
@@ -356,16 +386,20 @@ public:
     GConnectorI &operator=(const GConnectorI &) = delete;
     GConnectorI &operator=(GConnectorI &&) = delete;
 
-    /** @brief Makes a connection to the server; one attempt at a time. From any thread, also
-     *  before the executor runs, but not at the same time as cancel(). done is called on the
-     *  executor, never inside this call, and not after cancel(). */
+    /**
+     * @brief Makes a connection to the server; one attempt at a time. From any thread, also
+     * before the executor runs, but not at the same time as cancel(). done is called on the
+     * executor, never inside this call, and not after cancel().
+     */
     virtual void connect(boost::asio::any_io_executor, done_type) = 0;
 
     /** @brief Gives up an attempt in progress; done is then not called. On the executor. */
     virtual void cancel() = 0;
 
-    /** @brief Whether connect() may be called again after an attempt that failed or a peer that
-     *  ended. A client whose connector answers false makes one attempt and ends with its peer. */
+    /**
+     * @brief Whether connect() may be called again after an attempt that failed or a peer that
+     * ended. A client whose connector answers false makes one attempt and ends with its peer.
+     */
     [[nodiscard]] virtual bool reconnectable() const = 0;
 };
 

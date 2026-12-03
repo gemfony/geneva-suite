@@ -190,9 +190,11 @@ paretoFronts(const std::vector<const Gem::Geneva::Genome::GGenome *> &pop) {
     return fronts;
 }
 
-/** @brief nonDominatedRank() step 2: append one front's indices to @p order, by decreasing crowding
- *  distance (crowdingDistances(); its boundary points come first); members of equal distance keep
- *  their order in the front. */
+/**
+ * @brief nonDominatedRank() step 2: append one front's indices to @p order, by decreasing crowding
+ * distance (crowdingDistances(); its boundary points come first); members of equal distance keep
+ * their order in the front.
+ */
 inline void appendFrontByCrowding(
     const std::vector<const Gem::Geneva::Genome::GGenome *> &pop,
     const std::vector<std::size_t> &front,

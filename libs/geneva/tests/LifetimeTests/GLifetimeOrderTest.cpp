@@ -67,9 +67,11 @@ using namespace Gem::Geneva;
 
 namespace {
 
-/** @brief The factory of the run, watched without being kept. Never destroyed: the end check reads
- *  it after every static destructor has run.
- *  @return The watch */
+/**
+ * @brief The factory of the run, watched without being kept. Never destroyed: the end check reads
+ * it after every static destructor has run.
+ * @return The watch
+ */
 std::weak_ptr<Gem::Hap::GRandomFactory> &factoryWatch() {
     // NOLINTNEXTLINE(readability-identifier-naming) -- changed behind a const pointer: a variable
     static auto *const watch = new std::weak_ptr<Gem::Hap::GRandomFactory>();
@@ -102,8 +104,10 @@ void checkTheEnd(void * /* unused */) {
 #define GEM_LIFETIME_PREINIT_HOOK
 #endif
 
-/** @brief Registers the end check before the initializers of the shared libraries run, for no
- *  shared object, so that it runs after their static destructors (file comment) */
+/**
+ * @brief Registers the end check before the initializers of the shared libraries run, for no
+ * shared object, so that it runs after their static destructors (file comment)
+ */
 GEM_LIFETIME_PREINIT_HOOK void
 registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */) {
     if(abi::__cxa_atexit(&checkTheEnd, nullptr, nullptr) != 0) {
@@ -117,9 +121,11 @@ registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */) {
 [[gnu::used, gnu::section(".preinit_array")]] void (*preinitEndCheck)(int, char **, char **) =
     &registerTheEndCheck;
 
-/** @brief The submitter's part: two iterations of a small population, a short run
- *  @param go The GOptimizer of the run
- *  @return 0 */
+/**
+ * @brief The submitter's part: two iterations of a small population, a short run
+ * @param go The GOptimizer of the run
+ * @return 0
+ */
 int optimize(GOptimizer &go) {
     const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
         "./config/GFunctionIndividual.json"
@@ -137,10 +143,12 @@ int optimize(GOptimizer &go) {
     return 0;
 }
 
-/** @brief The start, the run and what the end of the run leaves; see the file comment
- *  @param argc The number of command line arguments
- *  @param argv The command line arguments
- *  @return 0 if every check passed */
+/**
+ * @brief The start, the run and what the end of the run leaves; see the file comment
+ * @param argc The number of command line arguments
+ * @param argv The command line arguments
+ * @return 0 if every check passed
+ */
 int runTest(int argc, char **argv) {
     const GenevaInitializer gi; // a program's start of Geneva; it ends with this function
 

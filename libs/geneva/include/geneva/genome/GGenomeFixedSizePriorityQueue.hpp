@@ -78,8 +78,10 @@ class GGenomeFixedSizePriorityQueue // NOLINT(cppcoreguidelines-special-member-f
     // GReflectiveInterfaceAccess lets the mixin reach the (empty) localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief This class adds no own members; the explicit empty declaration is required
-     *  (the mixin's deleted fallback rejects a missing one). */
+    /**
+     * @brief This class adds no own members; the explicit empty declaration is required
+     * (the mixin's deleted fallback rejects a missing one).
+     */
     template <typename self_type>
     auto localMembers_(this self_type &) {
         return std::make_tuple();
