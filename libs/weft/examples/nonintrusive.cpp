@@ -38,7 +38,7 @@
  * such type) compose naturally: each element is dispatched the same way.
  */
 
-#include <cassert>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -95,7 +95,10 @@ int main() {
         Gem::Weft::GBinaryIArchive ia(bytes);
         ia & from_binary;
     }
-    assert(from_binary == original);
+    if(from_binary != original) {
+        std::cerr << "nonintrusive: the binary round trip changed the value\n";
+        return EXIT_FAILURE;
+    }
 
     // JSON round trip — same non-intrusive hooks, different codec.
     std::string text;
@@ -109,7 +112,10 @@ int main() {
         Gem::Weft::GJsonIArchive ia(text);
         ia & from_json;
     }
-    assert(from_json == original);
+    if(from_json != original) {
+        std::cerr << "nonintrusive: the JSON round trip changed the value\n";
+        return EXIT_FAILURE;
+    }
 
     std::cout << "non-intrusive: round-tripped " << original.points.size()
               << " points through both codecs\n";

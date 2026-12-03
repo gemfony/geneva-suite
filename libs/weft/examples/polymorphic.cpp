@@ -47,8 +47,8 @@
  * codec as well, and a self-contained, dependency-free engine.
  */
 
-#include <cassert>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <numbers>
@@ -119,6 +119,14 @@ GEM_REGISTER_ARCHIVABLE(shapes::Rectangle)
 
 namespace {
 
+// Whether a loaded shape exists and has the area of the shape that was written
+bool sameArea(
+    const std::shared_ptr<shapes::Shape> &loaded,
+    const std::shared_ptr<shapes::Shape> &written
+) {
+    return loaded && std::abs(loaded->area() - written->area()) < 1e-9;
+}
+
 // Serialize a base pointer through oarchive_type and read it back through iarchive_type.
 template <typename oarchive_type, typename iarchive_type>
 std::shared_ptr<shapes::Shape> roundtrip(const std::shared_ptr<shapes::Shape> &p) {
@@ -148,8 +156,10 @@ int main() {
     // Binary: the dynamic type is reconstructed and its area matches.
     auto c_bin = roundtrip<GBinaryOArchive, GBinaryIArchive>(circle);
     auto r_bin = roundtrip<GBinaryOArchive, GBinaryIArchive>(rect);
-    assert(c_bin && std::abs(c_bin->area() - circle->area()) < 1e-9);
-    assert(r_bin && std::abs(r_bin->area() - rect->area()) < 1e-9);
+    if(!sameArea(c_bin, circle) || !sameArea(r_bin, rect)) {
+        std::cerr << "polymorphic: the binary round trip changed a shape\n";
+        return EXIT_FAILURE;
+    }
 
     // JSON: same registrations, human-readable payload.
     std::string json;
@@ -160,7 +170,10 @@ int main() {
         json = oa.str();
     }
     auto c_json = roundtrip<GJsonOArchive, GJsonIArchive>(circle);
-    assert(c_json && std::abs(c_json->area() - circle->area()) < 1e-9);
+    if(!sameArea(c_json, circle)) {
+        std::cerr << "polymorphic: the JSON round trip changed a shape\n";
+        return EXIT_FAILURE;
+    }
 
     std::cout << "circle area  = " << c_bin->area() << '\n';
     std::cout << "rect area    = " << r_bin->area() << '\n';

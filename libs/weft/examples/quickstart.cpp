@@ -39,7 +39,7 @@
  * no equivalent of). This program links only against gemfony-weft + Boost.JSON.
  */
 
-#include <cassert>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 
@@ -80,7 +80,10 @@ int main() {
         Gem::Weft::GBinaryIArchive ia(bytes);
         ia & from_binary;
     }
-    assert(from_binary == original);
+    if(from_binary != original) {
+        std::cerr << "quickstart: the binary round trip changed the value\n";
+        return EXIT_FAILURE;
+    }
     std::cout << "binary: round-tripped " << bytes.size() << " bytes\n";
 
     // --- JSON codec: the same object, human-readable ----------------------------
@@ -95,7 +98,10 @@ int main() {
         Gem::Weft::GJsonIArchive ia(text);
         ia & from_json;
     }
-    assert(from_json == original);
+    if(from_json != original) {
+        std::cerr << "quickstart: the JSON round trip changed the value\n";
+        return EXIT_FAILURE;
+    }
     std::cout << "json:   " << text << '\n';
 
     std::cout << "quickstart: OK\n";
