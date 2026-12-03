@@ -129,9 +129,10 @@ public:
      * an even number of words), per triangle 9 scalars in the float kernel (its circumcircle and
      * corners) or 6 in the double kernel (its corners), and for the fitness measure
      * multi_resolution the lower halves of the tile's 4x4 block sums (3 scalars per block), for ssim
-     * the colours of the tile's region (its window centres and their halo, 3 scalars per pixel).
+     * the colours of the tile's region (its window centres and their halo, 3 scalars per pixel) and
+     * one moment of its rows (one scalar per row and window column).
      * Sized for the triangles in use rather than the most the individual allows, more blocks fit
-     * on a multiprocessor. With ssim, the double kernel takes at most 682 triangles in 48 KB.
+     * on a multiprocessor. With ssim, the double kernel takes at most 613 triangles in 48 KB.
      */
     template <typename T>
     [[nodiscard]] static constexpr std::size_t
@@ -139,7 +140,8 @@ public:
         constexpr std::size_t scalars_per_triangle = std::is_same_v<T, float> ? 9 : 6;
         constexpr std::size_t coarse_scalars = (TILE / LEVEL2_EDGE) * (TILE / LEVEL2_EDGE) * 3;
         constexpr std::size_t region_scalars =
-            (TILE + 2 * SSIM_RADIUS) * (TILE + 2 * SSIM_RADIUS) * 3;
+            (TILE + 2 * SSIM_RADIUS) * (TILE + 2 * SSIM_RADIUS) * 3 +
+            (TILE + 2 * SSIM_RADIUS) * TILE;
         const std::size_t words = (n_triangles + 31) / 32;
         return (TILE_PARTS / PART_GROUP) * sizeof(double) + (words + words % 2) * 4 +
                n_triangles * scalars_per_triangle * sizeof(T) +

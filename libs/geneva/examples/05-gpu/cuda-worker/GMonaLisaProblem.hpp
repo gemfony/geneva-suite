@@ -212,8 +212,6 @@ Pyramid<T> pyramidOf(int W, int H, const T *rgb) {
 constexpr int SSIM_RADIUS = 5;
 /** @brief The edge of the window of ssim, in pixels */
 constexpr int SSIM_EDGE = 2 * SSIM_RADIUS + 1;
-/** @brief The weights of a window of ssim */
-constexpr int SSIM_WEIGHTS = SSIM_EDGE * SSIM_EDGE;
 /** @brief The constants of ssim for values in [0,1]: C1 = (0.01 * 1)^2, C2 = (0.03 * 1)^2 */
 template <typename T>
 constexpr T SSIM_C1 = T(0.0001);
@@ -221,12 +219,14 @@ template <typename T>
 constexpr T SSIM_C2 = T(0.0009);
 
 /**
- * @brief The weights of the window of ssim: the 11 x 11 circular-symmetric Gaussian of standard
- * deviation 1.5, normalized to unit sum, row by row. A weight is the product of two weights of the
- * normalized one-dimensional Gaussian, computed in double and rounded once to T.
+ * @brief The weights of the window of ssim along one axis: the one-dimensional Gaussian of standard
+ * deviation 1.5 over -5..5, normalized to unit sum, computed in double and rounded once to T. The
+ * window's weight of its pixel (i, j) is the product of the weights of i and j: the window is
+ * separable, its sums are taken along the rows first (rowMoments()), then down the columns
+ * (windowMoments()).
  */
 template <typename T>
-std::array<T, SSIM_WEIGHTS> ssimWeights() {
+std::array<T, SSIM_EDGE> ssimWeights() {
     std::array<double, SSIM_EDGE> g{};
     double sum = 0.;
     for(int k = 0; k < SSIM_EDGE; ++k) {
@@ -234,88 +234,93 @@ std::array<T, SSIM_WEIGHTS> ssimWeights() {
         g[k] = std::exp(-d * d / (2. * 1.5 * 1.5));
         sum += g[k];
     }
-    std::array<T, SSIM_WEIGHTS> w{};
-    for(int j = 0; j < SSIM_EDGE; ++j) {
-        for(int i = 0; i < SSIM_EDGE; ++i) {
-            w[j * SSIM_EDGE + i] = static_cast<T>((g[j] / sum) * (g[i] / sum));
-        }
+    std::array<T, SSIM_EDGE> w{};
+    for(int k = 0; k < SSIM_EDGE; ++k) {
+        w[k] = static_cast<T>(g[k] / sum);
     }
     return w;
 }
 
+/** @brief The three moments of ssim: the mean of x, the mean of x x and the mean of x y */
+constexpr int SSIM_MOMENTS = 3;
+
 /**
- * @brief The value of channel @p c of the pixel (@p x, @p y) of an image of three channels and
- * @p stride pixels per row
+ * @brief The weighted moments of channel @p c along the SSIM_EDGE pixels of a row from @p a on,
+ * with the pixels of the target @p b at the same places (three channels per pixel): the sums of
+ * g x, of (g x) x and of (g x) y, each running over the pixels from left to right, each product and
+ * sum rounded on its own -- the kernels' order. @p g the weights (ssimWeights()).
  */
 template <typename T>
-T channelAt(const T *img, int stride, int x, int y, int c) {
-    return img[(static_cast<std::size_t>(y) * stride + x) * 3 + c];
+std::array<T, SSIM_MOMENTS> rowMoments(const T *a, const T *b, int c, const T *g) {
+    std::array<T, SSIM_MOMENTS> m{};
+    for(int t = 0; t < SSIM_EDGE; ++t) {
+        const T x = a[t * 3 + c];
+        const T gx = g[t] * x;
+        m[0] = m[0] + gx;
+        m[1] = m[1] + gx * x;
+        m[2] = m[2] + gx * b[t * 3 + c];
+    }
+    return m;
 }
 
 /**
- * @brief The weighted mean of channel @p c in the window whose top left pixel @p img points to
- * (@p stride pixels per row): a running sum over the rows, and in each row over the columns, the
- * kernels' order
+ * @brief The rowMoments() of the image @p a with the target @p b (both @p W x @p H, three
+ * channels) for every row, window column x (0 <= x < W - 10) and channel, into @p rows: the moment
+ * q of row y, column x, channel c at ((y * (W - 10) + x) * 3 + c) * SSIM_MOMENTS + q.
  */
 template <typename T>
-T windowMean(const T *img, int stride, int c, const T *w) {
-    T mean = T(0);
-    for(int j = 0; j < SSIM_EDGE; ++j) {
-        for(int i = 0; i < SSIM_EDGE; ++i) {
-            mean = mean + w[j * SSIM_EDGE + i] * channelAt(img, stride, i, j, c);
+void rowMomentsOf(int W, int H, const T *a, const T *b, const T *g, std::vector<T> &rows) {
+    const int CW = std::max(W - 2 * SSIM_RADIUS, 0);
+    rows.resize(static_cast<std::size_t>(CW) * H * 3 * SSIM_MOMENTS);
+    for(int y = 0; y < H; ++y) {
+        for(int x = 0; x < CW; ++x) {
+            const std::size_t at = (static_cast<std::size_t>(y) * W + x) * 3;
+            for(int c = 0; c < 3; ++c) {
+                const auto m = rowMoments(a + at, b + at, c, g);
+                std::copy(
+                    m.begin(),
+                    m.end(),
+                    rows.begin() +
+                        static_cast<std::ptrdiff_t>(
+                            ((static_cast<std::size_t>(y) * CW + x) * 3 + c) * SSIM_MOMENTS
+                        )
+                );
+            }
         }
     }
-    return mean;
 }
 
 /**
- * @brief The weighted variance of channel @p c in the window of windowMean() around its mean
- * @p mean, in the same order
+ * @brief The weighted moments of channel @p c in the window whose top left pixel is (@p x, @p y),
+ * from the row moments @p rows (rowMomentsOf(), @p CW window columns): per moment the sum of g
+ * times the row's moment, running over the window's rows from top to bottom -- the kernels' order.
  */
 template <typename T>
-T windowVariance(const T *img, int stride, int c, const T *w, T mean) {
-    T variance = T(0);
-    for(int j = 0; j < SSIM_EDGE; ++j) {
-        for(int i = 0; i < SSIM_EDGE; ++i) {
-            const T d = channelAt(img, stride, i, j, c) - mean;
-            variance = variance + w[j * SSIM_EDGE + i] * (d * d);
+std::array<T, SSIM_MOMENTS> windowMoments(const T *rows, int CW, int x, int y, int c, const T *g) {
+    std::array<T, SSIM_MOMENTS> m{};
+    for(int u = 0; u < SSIM_EDGE; ++u) {
+        const T *const r =
+            rows + ((static_cast<std::size_t>(y + u) * CW + x) * 3 + c) * SSIM_MOMENTS;
+        for(int q = 0; q < SSIM_MOMENTS; ++q) {
+            m[q] = m[q] + g[u] * r[q];
         }
     }
-    return variance;
+    return m;
 }
 
 /**
- * @brief 1 - SSIM of one window and channel @p c: the rendered window whose top left pixel @p img
- * points to (@p stride pixels per row) against the target's (@p target, @p W pixels per row),
- * whose mean @p my and variance @p vy are known; @p w the window weights.
- *
- * SSIM = (2 mx my + C1)(2 sxy + C2) / ((mx^2 + my^2 + C1)(vx + vy + C2)), with the weighted mean
- * mx, variance vx and covariance sxy of the window (the definition's two passes). A window and
- * itself give SSIM = 1 exactly: the target's statistics come from the same steps.
+ * @brief 1 - SSIM of a window and channel whose rendered side has the moments @p m
+ * (windowMoments()) and whose target has the mean @p my and variance @p vy:
+ * SSIM = (2 mx my + C1)(2 sxy + C2) / ((mx^2 + my^2 + C1)(vx + vy + C2)), with the variance
+ * vx = E[x x] - mx^2 and the covariance sxy = E[x y] - mx my (the definition's statistics in the
+ * form of moments). A window and itself give SSIM = 1 exactly: the target's statistics come from
+ * the same steps.
  */
 template <typename T>
-T windowDissimilarity(
-    const T *img,
-    int stride,
-    const T *target,
-    int W,
-    int c,
-    const T *w,
-    T my,
-    T vy
-) {
-    const T mx = windowMean(img, stride, c, w);
-    T vx = T(0);
-    T sxy = T(0);
-    for(int j = 0; j < SSIM_EDGE; ++j) {
-        for(int i = 0; i < SSIM_EDGE; ++i) {
-            const T wij = w[j * SSIM_EDGE + i];
-            const T dx = channelAt(img, stride, i, j, c) - mx;
-            const T dy = channelAt(target, W, i, j, c) - my;
-            vx = vx + wij * (dx * dx);
-            sxy = sxy + wij * (dx * dy);
-        }
-    }
+T windowDissimilarity(const std::array<T, SSIM_MOMENTS> &m, T my, T vy) {
+    const T mx = m[0];
+    const T vx = m[1] - mx * mx;
+    const T sxy = m[2] - mx * my;
     const T num = (T(2) * mx * my + SSIM_C1<T>)*(T(2) * sxy + SSIM_C2<T>);
     const T den = (mx * mx + my * my + SSIM_C1<T>)*(vx + vy + SSIM_C2<T>);
     return T(1) - num / den;
@@ -330,26 +335,32 @@ T windowDissimilarity(
  */
 template <typename T>
 struct SsimStatistics {
-    std::array<T, SSIM_WEIGHTS> weights{}; ///< ssimWeights()
+    std::array<T, SSIM_EDGE> weights{}; ///< ssimWeights()
     /** per window centre, row by row, and channel: the target's mean, then its variance */
     std::vector<T> target;
 };
 
-/** @brief The SsimStatistics of the image @p rgb (@p W x @p H, three channels) */
+/**
+ * @brief The SsimStatistics of the image @p rgb (@p W x @p H, three channels): the moments of the
+ * image with itself (rowMomentsOf(), windowMoments()), its mean my and its variance
+ * E[y y] - my^2 per window and channel
+ */
 template <typename T>
 SsimStatistics<T> ssimStatisticsOf(int W, int H, const T *rgb) {
     SsimStatistics<T> s;
     s.weights = ssimWeights<T>();
     const int CW = std::max(W - 2 * SSIM_RADIUS, 0);
     const int CH = std::max(H - 2 * SSIM_RADIUS, 0);
+    std::vector<T> rows;
+    rowMomentsOf(W, H, rgb, rgb, s.weights.data(), rows);
     s.target.resize(static_cast<std::size_t>(CW) * CH * 6);
     for(int y = 0; y < CH; ++y) {
         for(int x = 0; x < CW; ++x) {
             T *const out = s.target.data() + (static_cast<std::size_t>(y) * CW + x) * 6;
-            const T *const window = rgb + (static_cast<std::size_t>(y) * W + x) * 3;
             for(int c = 0; c < 3; ++c) {
-                out[2 * c] = windowMean(window, W, c, s.weights.data());
-                out[2 * c + 1] = windowVariance(window, W, c, s.weights.data(), out[2 * c]);
+                const auto m = windowMoments(rows.data(), CW, x, y, c, s.weights.data());
+                out[2 * c] = m[0];
+                out[2 * c + 1] = m[1] - m[0] * m[0];
             }
         }
     }
@@ -541,6 +552,7 @@ struct RenderScratch {
     std::vector<std::array<T, 6>> corners;
     std::vector<int> tileList; ///< the triangles of the current tile, in genome order
     std::vector<T> image;      ///< the rendered image, for ssim
+    std::vector<T> rows;       ///< its row moments (rowMomentsOf()), for ssim
 };
 
 /**
@@ -708,7 +720,8 @@ T scoreMultiResolution(
 /**
  * @brief The sum of 1 - SSIM over the windows wholly inside the image and the three channels, of
  * the image @p rendered against the target @p targetRGB (both @p W x @p H) with the target's
- * statistics @p stats: a linear function of 1 - the mean SSIM, 0 for identical images.
+ * statistics @p stats: a linear function of 1 - the mean SSIM, 0 for identical images. @p rows
+ * holds the row moments between calls.
  *
  * The windows are visited as the kernel visits them: tile by tile, row by row, and in a tile by
  * the index k of their centre; window k adds its channels' terms in the order R, G, B to part k.
@@ -719,10 +732,12 @@ T dissimilarityOf(
     int H,
     const T *rendered,
     const T *targetRGB,
-    const SsimStatistics<T> &stats
+    const SsimStatistics<T> &stats,
+    std::vector<T> &rows
 ) {
     const int CW = W - 2 * SSIM_RADIUS; // the window centres along a row
     const int CH = H - 2 * SSIM_RADIUS; // and along a column
+    rowMomentsOf(W, H, rendered, targetRGB, stats.weights.data(), rows);
     std::array<T, TILE_PARTS> parts{};
     for(int y0 = 0; y0 < H; y0 += TILE) {
         for(int x0 = 0; x0 < W; x0 += TILE) {
@@ -733,15 +748,9 @@ T dissimilarityOf(
                     continue;
                 }
                 const T *const s = stats.target.data() + (static_cast<std::size_t>(y) * CW + x) * 6;
-                const std::size_t at = (static_cast<std::size_t>(y) * W + x) * 3;
                 for(int c = 0; c < 3; ++c) {
                     parts[k] += windowDissimilarity(
-                        rendered + at,
-                        W,
-                        targetRGB + at,
-                        W,
-                        c,
-                        stats.weights.data(),
+                        windowMoments(rows.data(), CW, x, y, c, stats.weights.data()),
                         s[2 * c],
                         s[2 * c + 1]
                     );
@@ -773,7 +782,7 @@ T scoreSsim(
         px[1] = g;
         px[2] = b;
     });
-    return dissimilarityOf(W, H, scratch.image.data(), targetRGB, stats);
+    return dissimilarityOf(W, H, scratch.image.data(), targetRGB, stats, scratch.rows);
 }
 
 /**

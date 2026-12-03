@@ -57,26 +57,31 @@
 // deviation is added to the part of the thread of the block's top left pixel.
 //
 // ssim (2) replaces step 4 by the structural dissimilarity of the windows (the steps of the host's
-// scoreSsim()): the tile's 16 x 16 pixels are the centres of 11 x 11 windows; the tile's pass
-// renders the 26 x 26 region of the centres and their halo of 5 pixels (2.64 pixels per thread)
-// into shared memory, its list holding the triangles that can touch the region; then each thread
-// adds 1 - SSIM of its window, channel by channel, from that region and the target. A window counts
-// only if it lies wholly inside the image; a tile without such a window is skipped.
+// scoreSsim()): the tile's 16 x 16 pixels are the centres of 11 x 11 windows. The tile's pass
+// renders the 26 x 26 region of the centres and their halo of 5 pixels into shared memory, its list
+// holding the triangles that can touch the region. The region's columns form a ring along a row of
+// tiles: the first tile of a row renders all 26, every next tile only its 16 new ones, as the
+// previous tile rendered the other 10 (a pixel's colour does not depend on the tile's list). The
+// window is separable: per channel and moment (rowMoment()) the tile's 26 x 16 sums along the rows
+// go into one shared buffer, and each thread sums its window's 11 of them down the column; then it
+// adds 1 - SSIM of its window, channel by channel (windowDissimilarity()). A window counts only if
+// it lies wholly inside the image; a tile without such a window is skipped.
 //
 // Only nvcc's contraction of a multiply and an add into one fused operation in the per-pixel steps,
 // and the device sine and cosine, can make a pixel's value differ from the host's.
 //
 // problem-constant blob (doubles): [W, H, target(W*H*3)], for multi_resolution followed by
 // [weight1, weight2, level1((W/2)*(H/2)*3), level2((W/4)*(H/4)*3)] (the target's block means), for
-// ssim by [window weights(121), per window centre (W-10)*(H-10) and channel the target's mean and
-// variance] (the host's SsimStatistics).
+// ssim by [window weights along one axis(11), per window centre (W-10)*(H-10) and channel the
+// target's mean and variance] (the host's SsimStatistics).
 // per-item parameters (dim = 10*NT + 3): per triangle [cx cy radius a1 a2 a3 r g b alpha], then bg[3].
 //
 // Shared memory (dynamic, sized at launch by GMonaLisaGPUMarshaller::sharedMemoryPerBlock()):
 // 8 doubles for the warp sums, the tile's bit mask (one 32-bit word per 32 triangles, padded to an
 // even number of words), 6 doubles per triangle (x1, y1, x2, y2, x3, y3), then for
 // multi_resolution the lower halves of the tile's 4x4 block sums (COARSE_SCALARS doubles), for
-// ssim the colours of the tile's region (REGION_PIXELS * 3 doubles).
+// ssim the colours of the tile's region (REGION_PIXELS * 3 doubles) and its row moments
+// (ROW_MOMENTS doubles).
 //
 // The GPU consumer launches one block per item of the 256 threads the marshaller asks for
 // (parallelWorkPerItem()) and refuses, before the launch, more shared memory than a block gets. A
@@ -92,6 +97,7 @@
 #define SSIM_EDGE      (2 * SSIM_RADIUS + 1)
 #define REGION         (TILE + 2 * SSIM_RADIUS) // a tile's window centres and their halo
 #define REGION_PIXELS  (REGION * REGION)
+#define ROW_MOMENTS    (REGION * TILE) // one moment of the region's rows, per window column
 #define TRI_SCALARS    6
 
 #ifndef MONALISA_FITNESS_MEASURE
@@ -199,45 +205,38 @@ __device__ __forceinline__ void colourOf(
 }
 
 #if SSIM
-// The value of channel c of the pixel (x, y) of an image of three channels, stride pixels per row
-__device__ __forceinline__ double channelAt(const double *img, int stride, int x, int y, int c) {
-    return img[((long long)y * stride + x) * 3 + c];
+// The slot of the image column x in the ring of the region's columns
+__device__ __forceinline__ int slotOf(int x) {
+    return (x + REGION) % REGION;
 }
 
-// 1 - SSIM of one window and channel c (the host's windowDissimilarity(), its order of operations,
-// each product and sum rounded on its own): the rendered window whose top left pixel img points to
-// (stride pixels per row) against the target's (W pixels per row), whose mean my and variance vy
-// are known; w the window weights. SSIM = (2 mx my + C1)(2 sxy + C2) /
-// ((mx^2 + my^2 + C1)(vx + vy + C2)), C1 = 0.01^2, C2 = 0.03^2.
-__device__ __forceinline__ double windowDissimilarity(
-    const double *img,
-    int stride,
-    const double *target,
-    int W,
-    int c,
-    const double *w,
-    double my,
-    double vy
-) {
+// The moment q of channel c along the SSIM_EDGE pixels of a row of the region (s_row, its columns
+// in the ring) from the image column x on, with the target's row t_row: the sum of g v (q = 0), of
+// (g v) v (q = 1) or of (g v) y (q = 2), from left to right, each product and sum rounded on its own
+// (the host's rowMoments(); the product with 1 of q = 0 is exact)
+__device__ __forceinline__ double
+rowMoment(int q, const double *s_row, const double *t_row, int x, int c, const double *g) {
+    double m = 0.0;
+#pragma unroll
+    for(int t = 0; t < SSIM_EDGE; ++t) {
+        const double v = s_row[slotOf(x + t) * 3 + c];
+        const double f = q == 0 ? 1.0 : (q == 1 ? v : t_row[(x + t) * 3 + c]);
+        m = __dadd_rn(m, __dmul_rn(__dmul_rn(g[t], v), f));
+    }
+    return m;
+}
+
+// 1 - SSIM of one window and channel from the moments of its rendered side (mean mx, means exx of
+// x x and exy of x y) and the target's mean my and variance vy (the host's windowDissimilarity(),
+// its order of operations, each product and sum rounded on its own): vx = exx - mx^2,
+// sxy = exy - mx my, SSIM = (2 mx my + C1)(2 sxy + C2) / ((mx^2 + my^2 + C1)(vx + vy + C2)),
+// C1 = 0.01^2, C2 = 0.03^2.
+__device__ __forceinline__ double
+windowDissimilarity(double mx, double exx, double exy, double my, double vy) {
     const double C1 = (double)0.0001;
     const double C2 = (double)0.0009;
-    double mx = 0.0;
-    for(int j = 0; j < SSIM_EDGE; ++j) {
-        for(int i = 0; i < SSIM_EDGE; ++i) {
-            mx = __dadd_rn(mx, __dmul_rn(w[j * SSIM_EDGE + i], channelAt(img, stride, i, j, c)));
-        }
-    }
-    double vx = 0.0;
-    double sxy = 0.0;
-    for(int j = 0; j < SSIM_EDGE; ++j) {
-        for(int i = 0; i < SSIM_EDGE; ++i) {
-            const double wij = w[j * SSIM_EDGE + i];
-            const double dx = channelAt(img, stride, i, j, c) - mx;
-            const double dy = channelAt(target, W, i, j, c) - my;
-            vx = __dadd_rn(vx, __dmul_rn(wij, __dmul_rn(dx, dx)));
-            sxy = __dadd_rn(sxy, __dmul_rn(wij, __dmul_rn(dx, dy)));
-        }
-    }
+    const double vx = __dadd_rn(exx, -__dmul_rn(mx, mx));
+    const double sxy = __dadd_rn(exy, -__dmul_rn(mx, my));
     const double num = __dmul_rn(
         __dadd_rn(__dmul_rn(__dmul_rn(2.0, mx), my), C1),
         __dadd_rn(__dmul_rn(2.0, sxy), C2)
@@ -355,7 +354,7 @@ __device__ __forceinline__ long long constantBytes(int W, int H) {
     const long long CH = H > 2 * SSIM_RADIUS ? H - 2 * SSIM_RADIUS : 0;
     return (2LL + 3LL * W * H +
             (MULTI_RESOLUTION ? 2LL + 3LL * (W / 2) * (H / 2) + 3LL * (W / 4) * (H / 4) : 0LL) +
-            (SSIM ? SSIM_EDGE * SSIM_EDGE + 6LL * CW * CH : 0LL)) *
+            (SSIM ? SSIM_EDGE + 6LL * CW * CH : 0LL)) *
            (long long)sizeof(double);
 }
 
@@ -365,7 +364,7 @@ __device__ __forceinline__ long long sharedBytes(int NT) {
     return 8LL * sizeof(double) + (long long)(words + words % 2) * 4 +
            (long long)NT * TRI_SCALARS * sizeof(double) +
            (MULTI_RESOLUTION ? COARSE_SCALARS * (long long)sizeof(double) : 0LL) +
-           (SSIM ? REGION_PIXELS * 3 * (long long)sizeof(double) : 0LL);
+           (SSIM ? (REGION_PIXELS * 3 + ROW_MOMENTS) * (long long)sizeof(double) : 0LL);
 }
 
 extern "C" __global__ void evaluate(
@@ -393,7 +392,7 @@ extern "C" __global__ void evaluate(
 #endif
 #if SSIM
     const double *weights = target + (long long)W * H * 3;
-    const double *stats = weights + SSIM_EDGE * SSIM_EDGE;
+    const double *stats = weights + SSIM_EDGE;
 #endif
 
     // The bytes of dynamic shared memory this launch gave each block (the PTX special register)
@@ -428,6 +427,11 @@ extern "C" __global__ void evaluate(
 #endif
 #if SSIM
     double *const s_img = s_tri + NT * TRI_SCALARS; // the colours of the tile's region
+    double *const s_h = s_img + REGION_PIXELS * 3;  // one row moment of the tile's region
+    double gw[SSIM_EDGE];                           // the window's weights along one axis
+    for(int t = 0; t < SSIM_EDGE; ++t) {
+        gw[t] = weights[t];
+    }
 #endif
 
     for(int t = tid; t < NT; t += TILE_PARTS) {
@@ -460,35 +464,64 @@ extern "C" __global__ void evaluate(
             __syncthreads();
 
 #if SSIM
-            for(int k = tid; k < REGION_PIXELS; k += TILE_PARTS) {
-                const int x = x0 - SSIM_RADIUS + k % REGION;
-                const int y = y0 - SSIM_RADIUS + k / REGION;
+            // The region's columns this tile renders: all for the first tile of a row, else the 16
+            // right ones; the 10 left ones are the previous tile's right ones
+            const int first = x0 == 0 ? 0 : 2 * SSIM_RADIUS;
+            const int fresh = REGION - first;
+            for(int k = tid; k < REGION * fresh; k += TILE_PARTS) {
+                const int x = x0 - SSIM_RADIUS + first + k % fresh;
+                const int y = y0 - SSIM_RADIUS + k / fresh;
                 double r = 0.0, g = 0.0, b = 0.0; // outside the image: in no window
                 if(x >= 0 && x < W && y >= 0 && y < H) {
                     colourOf(x, y, W, H, p, NT, words, s_mask, s_tri, r, g, b);
                 }
-                s_img[k * 3 + 0] = r;
-                s_img[k * 3 + 1] = g;
-                s_img[k * 3 + 2] = b;
+                double *const px = s_img + (k / fresh * REGION + slotOf(x)) * 3;
+                px[0] = r;
+                px[1] = g;
+                px[2] = b;
             }
             __syncthreads();
             {
-                const int x = x0 + tid % TILE - SSIM_RADIUS; // the window's top left pixel
-                const int y = y0 + tid / TILE - SSIM_RADIUS;
+                const int tx = tid % TILE;
+                const int ty = tid / TILE;
+                const int x = x0 + tx - SSIM_RADIUS; // the window's top left pixel
+                const int y = y0 + ty - SSIM_RADIUS;
                 const int CW = W - 2 * SSIM_RADIUS; // the window centres along a row
-                if(x >= 0 && y >= 0 && x < CW && y < H - 2 * SSIM_RADIUS) {
-                    const double *s = stats + ((long long)y * CW + x) * 6;
-                    for(int c = 0; c < 3; ++c) {
-                        part += windowDissimilarity(
-                            s_img + (tid / TILE * REGION + tid % TILE) * 3,
-                            REGION,
-                            target + ((long long)y * W + x) * 3,
-                            W,
-                            c,
-                            weights,
-                            s[2 * c],
-                            s[2 * c + 1]
-                        );
+                const bool valid = x >= 0 && y >= 0 && x < CW && y < H - 2 * SSIM_RADIUS;
+                for(int c = 0; c < 3; ++c) {
+                    double m[3];
+#pragma unroll
+                    for(int q = 0; q < 3; ++q) {
+                        // Moment q of the region's rows for each window column of the tile; a row
+                        // segment that leaves the image belongs to no window and is not summed
+                        for(int k = tid; k < ROW_MOMENTS; k += TILE_PARTS) {
+                            const int row = k / TILE;
+                            const int xs = x0 - SSIM_RADIUS + k % TILE;
+                            const int ys = y0 - SSIM_RADIUS + row;
+                            s_h[k] = xs >= 0 && xs < CW && ys >= 0 && ys < H
+                                       ? rowMoment(
+                                             q,
+                                             s_img + row * REGION * 3,
+                                             target + (long long)ys * W * 3,
+                                             xs,
+                                             c,
+                                             gw
+                                         )
+                                       : 0.0;
+                        }
+                        __syncthreads();
+                        m[q] = 0.0;
+                        if(valid) {
+#pragma unroll
+                            for(int u = 0; u < SSIM_EDGE; ++u) {
+                                m[q] = __dadd_rn(m[q], __dmul_rn(gw[u], s_h[(ty + u) * TILE + tx]));
+                            }
+                        }
+                        __syncthreads(); // the next moment overwrites s_h
+                    }
+                    if(valid) {
+                        const double *s = stats + ((long long)y * CW + x) * 6;
+                        part += windowDissimilarity(m[0], m[1], m[2], s[2 * c], s[2 * c + 1]);
                     }
                 }
             }

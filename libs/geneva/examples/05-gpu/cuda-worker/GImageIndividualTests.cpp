@@ -869,7 +869,7 @@ void checkRepeatable(MonaLisa::FitnessMeasure measure) {
  * coloured alike on both sides, and the scores may differ only by the rounding of the sums
  * (@p relative; measured on an RTX 4090: equal, or apart by 1.2e-7 of the score in float and
  * 2e-16 in double), so a tile, window or block the kernel loses or misplaces fails the test. The
- * double kernel with ssim takes at most 682 triangles in its shared memory, so 600 stand in for
+ * double kernel with ssim takes at most 613 triangles in its shared memory, so 600 stand in for
  * 1000.
  * @param relative The relative deviation from the CPU allowed
  * @param measure The fitness measure
@@ -935,13 +935,13 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     CHECK(sharedFor<float>(3003, MR) == 64 + 10 * 4 + 300 * 36 + 48 * 4);
     CHECK(sharedFor<double>(10003, MR) == 64 + 32 * 4 + 1000 * 48 + 48 * 8);
     CHECK(sharedFor<double>(10003, MR) <= 48 * 1024);
-    // ssim: the colours of a tile's region of 26 x 26 pixels; 1000 triangles fit in float, 682 in
-    // double
+    // ssim: the colours of a tile's region of 26 x 26 pixels and one moment of its 26 rows per
+    // window column; 1000 triangles fit in float, 613 in double
     constexpr auto SSIM = MonaLisa::FitnessMeasure::ssim;
-    CHECK(sharedFor<float>(3003, SSIM) == 64 + 10 * 4 + 300 * 36 + 26 * 26 * 3 * 4);
+    CHECK(sharedFor<float>(3003, SSIM) == 64 + 10 * 4 + 300 * 36 + (26 * 26 * 3 + 26 * 16) * 4);
     CHECK(sharedFor<float>(10003, SSIM) <= 48 * 1024);
-    CHECK(sharedFor<double>(6823, SSIM) <= 48 * 1024);
-    CHECK(sharedFor<double>(6833, SSIM) > 48 * 1024);
+    CHECK(sharedFor<double>(6133, SSIM) <= 48 * 1024);
+    CHECK(sharedFor<double>(6143, SSIM) > 48 * 1024);
 
     // A few units in the last place of the result
     for(auto const measure : BUILT_MEASURES) {
@@ -1238,6 +1238,15 @@ double ssimHandComputed() {
     return 1. - (2. * 0.5 * my + C1) * C2 / ((0.25 + my * my + C1) * (vy + C2));
 }
 
+/**
+ * @brief The CPU's ssim of the hand case against ssimHandComputed(), within @p tolerance.
+ *
+ * The host and the kernels form the variance and the covariance as E[x x] - mx^2 and
+ * E[x y] - mx my: the subtraction keeps the rounding of E[x x] (about 0.25 here), and the
+ * denominator's vx + vy + C2 (about 0.0035 here) magnifies it. Measured: 1.7e-6 in float and
+ * 3.6e-14 in double, on the host and on an RTX 4090 alike; the tolerances are 1e-5 and 1e-9, far
+ * below the term of a window (0.75 here).
+ */
 template <typename T>
 void checkSsimHandComputed(double tolerance) {
     auto const [canvas, genome] = oneWrongPixel<T>(11, 11, 5, 5, 0.5, 0.7);
@@ -1271,16 +1280,17 @@ TEST_CASE("ssim gives what its definition says", "[examples][monalisa]") {
     checkSsimHandComputed<double>(1e-9);
     checkSsimIdenticalIsZero<float>();
     checkSsimIdenticalIsZero<double>();
-    // The weights are the paper's window: symmetric, largest at the centre, of unit sum
+    // The weights along one axis are those of the paper's window: symmetric, largest at the
+    // centre, of unit sum
     auto const w = MonaLisa::ssimWeights<double>();
     double sum = 0.;
     for(double const v : w) {
         sum += v;
     }
     CHECK(std::abs(sum - 1.) < 1e-15);
-    CHECK(w[60] == *std::ranges::max_element(w));
-    CHECK(w[0] == w[120]);
-    CHECK(w[5] == w[55]);
+    CHECK(w[5] == *std::ranges::max_element(w));
+    CHECK(w[0] == w[10]);
+    CHECK(w[1] == w[9]);
 }
 
 TEST_CASE("The GPU scores ssim by its definition", "[examples][monalisa][gpu]") {
@@ -1465,10 +1475,11 @@ void checkAgainstDefinition(MonaLisa::FitnessMeasure measure, double relative, K
 
 /**
  * The relative deviation from the definition (summed in double) allowed for the sums in float and
- * double: measured on an RTX 4090 and the host up to 1.1e-7 and 1.3e-14. One lost 4x4 block of
- * 120 x 90 changes the score by about 1e-3 of it, one lost tile of windows by about 3e-2.
+ * double: measured on an RTX 4090 and the host up to 6e-7 (ssim, whose variances E[x x] - mx^2
+ * keep the rounding of E[x x]; 100 random genomes) and 1.3e-14. One lost 4x4 block of 120 x 90
+ * changes the score by about 1e-3 of it, one lost tile of windows by about 3e-2.
  */
-constexpr double DEFINITION_FLOAT = 1e-6;
+constexpr double DEFINITION_FLOAT = 2e-6;
 constexpr double DEFINITION_DOUBLE = 1e-12;
 
 TEST_CASE(
