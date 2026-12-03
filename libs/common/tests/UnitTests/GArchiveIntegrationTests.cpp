@@ -28,13 +28,10 @@
  ********************************************************************************/
 
 // Integration test: a class's *generated* serialize (from GReflectiveInterfaceT
-// + localMembers_) round-trips through the GArchive codecs, exactly as it does
-// through a Boost archive. This validates the retargeted policy functions
-// (ser_emit / ser_base_object -> archive_named / archive_named_base) and the
-// mixin's archive-generic parent-slice serialization, over a real two-level
-// hierarchy (so the "gemfonyParent" parent slice is exercised). The Boost path
-// is unchanged (the retarget's else-branch) and its regression is covered by the
-// full test suite.
+// + localMembers_) round-trips through both GArchive codecs. This validates the policy
+// functions (archive_named / archive_named_base) and the mixin's archive-generic
+// parent-slice serialization, over a real two-level hierarchy (so the "gemfonyParent"
+// parent slice is exercised).
 
 #include <catch2/catch_test_macros.hpp>
 

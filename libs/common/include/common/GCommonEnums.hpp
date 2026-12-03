@@ -402,7 +402,7 @@ inline constexpr std::array<serializationMode, 2> SERIALIZATIONMODES{
 
 /**
  * @brief serializationMode streams as its underlying numeric value (see numeric_enum_values_v); a
- * value that names no mode (one of the removed Boost archives, say) fails the stream, so that an
+ * value that names no mode (a number that is none of the enumerators) fails the stream, so that an
  * option or a configuration that names one is refused where it is read
  */
 template <>

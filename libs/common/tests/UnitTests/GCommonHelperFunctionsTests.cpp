@@ -134,9 +134,9 @@ TEST_CASE("getNHardwareThreads: returns a positive value", "[common][helper-nonT
     CHECK(getNHardwareThreads() == getNHardwareThreads());
 }
 
-// Regression: getNHardwareThreads() reported the hardware threads of the machine, also for a
-// process that a batch system or taskset had given a few of them. The test is meaningful in the
-// run that CTest makes under "taskset -c 0" (GCommonHelperFunctionsTests_affinity).
+// getNHardwareThreads() counts the threads assigned to the process, not those of the machine, also
+// for a process that a batch system or taskset has given a few of them. The test is meaningful in
+// the run that CTest makes under "taskset -c 0" (GCommonHelperFunctionsTests_affinity).
 TEST_CASE(
     "getNHardwareThreads: counts the threads assigned to the process",
     "[common][helper-nonT][threads][affinity]"
@@ -210,8 +210,8 @@ TEST_CASE(
     "touch_time: an existing file keeps its content and the new content is appended",
     "[common][helper-nonT][file]"
 ) {
-    // Regression: the file was opened in the default mode, which truncates, so touching an
-    // existing file emptied it, also with the default empty content
+    // Touching an existing file keeps its content, also with the default empty content (a file
+    // opened in the default mode would be truncated)
     auto p = scratch("touch_keeps.txt");
     std::filesystem::remove(p);
 
@@ -418,11 +418,10 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // backupExistingFile
 //
-// Regression guard. The output sites of the optimization monitors once carried hand-copied
-// versions of this block, and one copy had drifted: it renamed one file while its warning named
-// another. Routing every site through a single function that takes the name once made that class
-// of defect unrepresentable; today the recorder's file and plot sinks (Gem::Common::Record) are
-// those sites. These cases pin the function's contract.
+// Every output site that replaces a file with a backup goes through this one function, which takes
+// the name once, so a site cannot rename one file while its warning names another. The recorder's
+// file and plot sinks (Gem::Common::Record) are those sites. These cases pin the function's
+// contract.
 
 namespace {
 
@@ -531,8 +530,9 @@ TEST_CASE(
     "backupExistingFile: backups within one millisecond keep their own names",
     "[common][helper-nonT][backup]"
 ) {
-    // Regression: the backup's name carried only the millisecond, and a rename over an existing
-    // file succeeds silently, so a second backup within one millisecond replaced the first.
+    // Two backups within one millisecond keep distinct names. A rename over an existing file
+    // succeeds silently, so a name that carries only the millisecond would let the second backup
+    // replace the first.
     constexpr std::size_t N_BACKUPS = 20;
     auto const dir = freshDir("backup-same-millisecond");
     auto const target = dir / "results.txt";
@@ -556,8 +556,8 @@ TEST_CASE(
     "backupExistingFile: a failed rename is a gem_exception and no backup is reported",
     "[common][helper-nonT][backup]"
 ) {
-    // Regression: the warning that names the backup came before the rename, and a failed rename
-    // escaped as a std::filesystem::filesystem_error.
+    // The warning that names the backup follows a successful rename, and a failed rename is
+    // reported as a gem_exception, not as a std::filesystem::filesystem_error.
     if(::geteuid() == 0) {
         SKIP("run as root: a directory without write permission does not stop the rename");
     }
@@ -699,9 +699,9 @@ TEST_CASE(
     "replaceFileAtomically: several writers of one file at once",
     "[common][helper-nonT][replace-file]"
 ) {
-    // Regression: the temporary name depended on the target only, so writers that replaced one
-    // file at the same time filled one temporary file; a rename published a mixture, and the
-    // writer whose temporary file had already been renamed away failed with "No such file".
+    // Writers that replace one file at the same time each use a temporary file of their own. Guards
+    // against one shared temporary name, with which a rename publishes a mixture and a writer whose
+    // temporary file has already been renamed away fails with "No such file".
     constexpr std::size_t N_WRITERS = 8;
     constexpr std::size_t N_ROUNDS = 200;
     constexpr std::size_t LENGTH = 8192;
@@ -772,8 +772,8 @@ TEST_CASE(
     "runExternalCommand: an argument with spaces arrives as one argument",
     "[common][helper-nonT][external-command]"
 ) {
-    // Regression: the former implementation joined the arguments into one string for system(), so
-    // the shell split "two  words here" into three arguments
+    // The arguments reach the program one by one; joined into one string for system(), the shell
+    // would split "two  words here" into three arguments
     auto const out = scratch("external-command-spaces.txt");
     auto const run = runExternalCommand(
         "sh",
@@ -815,7 +815,7 @@ TEST_CASE(
     auto const zero = runExternalCommand("sh", {"-c", "exit 0"}, {});
     CHECK(zero.end == ProgramEnd::EXITED);
     CHECK(zero.code == 0);
-    // Regression: the int the function returned before said 15 here, as for "exit 15"
+    // A signal is told apart from an exit code: SIGTERM is not reported as "exit 15"
     auto const killed = runExternalCommand("sh", {"-c", "kill -TERM $$"}, {});
     CHECK(killed.end == ProgramEnd::SIGNALLED);
     CHECK(killed.code == SIGTERM);

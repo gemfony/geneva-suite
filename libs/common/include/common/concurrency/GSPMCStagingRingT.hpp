@@ -62,7 +62,7 @@
 // write, in-place reader, atomic_ref copy-out) to the named range, which is
 // exactly the pool buffer.
 //
-// Why the race stays (maintainer decision, 2026-11-23): the producer's fill and
+// Why the race stays: the producer's fill and
 // the in-place reader use plain accesses, chosen for speed (the copy-out's
 // relaxed atomic_ref loads compile to the same plain loads). The accesses are
 // aligned 64-bit words, which the hardware does not tear. By the C++ memory
@@ -164,12 +164,12 @@ namespace Gem::Common::Concurrency {
  * @li Readers that claim faster than the producer fills: they reach a pool before it is refilled and
  *     read the words it held @f$N@f$ generations earlier once more.
  *
- * Measured on 2026-11-27 (@f$W=4096@f$, @f$C=64@f$, @f$N=4@f$, a 32-core host, each reader doing work
+ * Measured (@f$W=4096@f$, @f$C=64@f$, @f$N=4@f$, a 32-core host, each reader doing work
  * per word to reach about 33 million words per second, 3 s): no chunk was handed out twice with 1, 8
  * or 16 readers; with 30 readers about a third of all chunks were; readers that do no work per word
  * repeated 52 to 98 % of the chunks. This is accepted for the use the ring was built for, random
  * numbers for optimization: a repeated word falls into another region of the search, not directly
- * after its first use, and is spread over all readers (the maintainer's decision of 2026-11-27). A use
+ * after its first use, and is spread over all readers. A use
  * that needs every word exactly once does not use this ring.
  *
  * It is @e formally still a data race, so the pool storage is marked with @c AnnotateBenignRaceSized

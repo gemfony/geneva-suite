@@ -521,10 +521,10 @@ make_uncompared_cloneable_member(const char *name, T &ref) {
  *
  * The base is serialised as a named, nested sub-object (archive_named_base<base_type>),
  * copy-assigned on load via base_type::operator= (its own value semantics), and excluded from comparison
- * (compare the base's state separately if it is part of identity -- for the cases folded so far it is
- * not). The referenced value is the derived object itself, so pass `self`. This is the general tool for
- * a stateful base that cannot be tied in through a single data member (unlike a container base, whose
- * lone data_cnt_ is tied in with make_cloneable_container_member instead).
+ * (compare the base's state separately if it is part of identity). The referenced value is the
+ * derived object itself, so pass `self`. This is the general tool for a stateful base that cannot
+ * be tied in through a single data member (unlike a container base, whose lone data_cnt_ is tied in
+ * with make_cloneable_container_member instead).
  *
  * @tparam base_type The base class whose slice is carried
  * @tparam self_type The (deduced) derived (const or non-const) type of *this

@@ -89,9 +89,8 @@ TEST_CASE(
     "GGlobalOptionsT::at(key) throws on missing key (no silent insert)",
     "[common][global-options]"
 ) {
-    // at(key) does not use map::operator[], so missing
-    // keys must throw rather than silently inserting a default-constructed
-    // value (the historical surprise we documented).
+    // at(key) does not use map::operator[], so missing keys must throw rather than silently
+    // inserting a default-constructed value.
     GGlobalOptionsT<int> opts;
     opts.set("present", 42);
 

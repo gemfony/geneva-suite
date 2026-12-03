@@ -46,9 +46,8 @@ TEST_CASE("GDefaultValueT: numeric primary template returns T(0)", "[common][def
 }
 
 TEST_CASE("GDefaultValueT<bool> specialisation returns true", "[common][default-value]") {
-    // Documented surprise: bool's default is `true`, NOT `false`. The single
-    // call site that relied on this behaviour is GBooleanObject's default
-    // construction. Pin it down so a future refactor cannot silently flip it.
+    // Documented surprise: bool's default is `true`, NOT `false`. Pin it down so that a change
+    // cannot silently flip it.
     CHECK(GDefaultValueT<bool>::value() == true);
 }
 

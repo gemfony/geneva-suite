@@ -363,7 +363,7 @@ inline std::string cfgValueToString(boost::json::value const &v) {
 /******************************************************************************/
 /** @brief Reads the JSON value of a configuration entry as an enumeration with a name table: a
  *  string is the name of a value (see enum_names_v), a number without quotes the number of a value
- *  (as files written before the names were introduced hold them). A number in quotes is no name and
+ *  (the numeric form). A number in quotes is no name and
  *  is refused, as for every other number (the error says so).
  *  @tparam T The enumeration
  *  @param v The JSON value of the entry

@@ -292,8 +292,8 @@ TEMPLATE_TEST_CASE(
     "[GMPMCQueueT][shutdown]",
     MPMC_BACKENDS
 ) {
-    // Regression (R138-16): the preallocated backend let close() pass a producer that had been
-    // accepted, and a consumer that saw the closed flag ended before the item was stored.
+    // close() does not pass a producer that has been accepted, and a consumer that sees the closed
+    // flag does not end before the item is stored.
     typename TestType::template queue<Held, 4> q;
     Gate gate;
 

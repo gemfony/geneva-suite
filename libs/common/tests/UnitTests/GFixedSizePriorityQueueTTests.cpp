@@ -674,9 +674,8 @@ TEMPLATE_TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // The bar an item must beat in a full queue follows the queue's content, however that
-// content arrived. Regression: the bar was a cached member outside the member list, so
-// a copy, a move, an assignment or a load left it stale, and the first single insertion
-// compared with it.
+// content arrived: a copy, a move, an assignment or a load does not leave a stale bar that the
+// first single insertion compares with.
 
 namespace {
 
@@ -773,9 +772,9 @@ TEMPLATE_TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// A NaN evaluation is worse than every number and keeps the order. Regression: the
-// sort's comparison was no strict weak order with NaN, so real items were cut, and a
-// NaN at the end of a full queue closed it to every further item.
+// A NaN evaluation is worse than every number and keeps the order. Guards against a comparison
+// that is no strict weak order with NaN, which cuts real items, and a NaN at the end of a full
+// queue that closes it to every further item.
 
 TEMPLATE_TEST_CASE(
     "GFixedSizePriorityQueueT: a NaN evaluation sorts last and does not close a full queue",
@@ -913,8 +912,8 @@ TEST_CASE(
     "GFixedSizePriorityQueueT<shared_ptr>: the same object with a NaN evaluation is one entry",
     "[common][priority-queue][shared]"
 ) {
-    // The same object is one entry whatever its evaluation. Regression: duplicates are looked for
-    // among items of equal evaluation, and NaN equals nothing, so the second handle stayed.
+    // The same object is one entry whatever its evaluation, NaN included (duplicates are looked for
+    // among items of equal evaluation, and NaN equals nothing).
     SharedPQ pq(5);
     auto src = std::make_shared<TestItem>(std::numeric_limits<double>::quiet_NaN());
     pq.add(std::shared_ptr<TestItem>{src});
@@ -1142,8 +1141,8 @@ TEST_CASE(
     "GFixedSizePriorityQueueT: a replacing bulk insertion that admits nothing keeps the queue",
     "[common][priority-queue]"
 ) {
-    // Regression: the queue was emptied before the insertion found that nothing was admissible,
-    // so a caller that caught the exception had lost its archive.
+    // The queue is left as it was when the insertion finds nothing admissible, so a caller that
+    // catches the exception keeps its archive.
     GatedPQ pq(10);
     pq.add(std::make_unique<TestItem>(1.0));
     pq.add(std::make_unique<TestItem>(2.0));
@@ -1240,8 +1239,8 @@ TEST_CASE(
     "GFixedSizePriorityQueueT: a same entry is neither cloned nor taken from the caller",
     "[common][priority-queue][unique]"
 ) {
-    // Regression: a candidate was taken -- cloned by addClone, moved out of the caller's handle by
-    // add -- before the queue found that it already held the same entry, and then dropped.
+    // A candidate that equals an entry already held is neither cloned (addClone) nor moved out of
+    // the caller's handle (add).
     ValueUniquePQ pq(10);
     pq.add(std::make_unique<TestItem>(1.0));
     pq.add(std::make_unique<TestItem>(2.0));
@@ -1501,7 +1500,7 @@ TEMPLATE_TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// The public functions that had no test of their own
+// The remaining public functions
 
 TEMPLATE_TEST_CASE(
     "GFixedSizePriorityQueueT: the assignments copy or move the whole state",

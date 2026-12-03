@@ -671,7 +671,7 @@ namespace Gem::Common {
  * @brief Returns a string describing the call site
  *
  * Returns an "in file <file> near line <line> (<function>)" string describing the
- * call site via C++20 std::source_location -- the function name is now included.
+ * call site via std::source_location, the function name included.
  * Used directly by the GEM_ERROR / GEM_TERMINATION / GEM_WARNING / GEM_STDERR manipulators.
  *
  * @param loc The source location to describe (defaults to the caller's location)

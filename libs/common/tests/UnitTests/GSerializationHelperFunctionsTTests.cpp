@@ -144,7 +144,7 @@ TEST_CASE(
     "GSerializationHelperFunctionsT: a serialization mode that is not one of the two is refused",
     "[common][serialization-helpers]"
 ) {
-    // sharedPtrFromString() returned an empty pointer for it; both functions now throw alike
+    // Both functions throw alike; sharedPtrFromString() does not return an empty pointer for it
     auto const unknown = static_cast<serializationMode>(99);
     CHECK_THROWS_AS(
         sharedPtrToString(std::make_shared<TestPayload>(1, 2.0, "x"), unknown),

@@ -309,7 +309,7 @@ TEST_CASE(
     CHECK(dst.v() == -789);
 }
 
-// The object streams and the two free functions write one format (R138-37): a string of toString() is
+// The object streams and the two free functions write one format: a string of toString() is
 // read by sharedPtrFromString<>(), a string of sharedPtrToString() by fromString(), in both modes.
 TEST_CASE(
     "GCommonInterfaceT: strings of toString() and sharedPtrToString() are interchangeable",
@@ -329,8 +329,8 @@ TEST_CASE(
     }
 }
 
-// Regression (R138-17): an archive whose root pointer is empty is a valid archive; fromStream() handed
-// the empty pointer on to load_(), which dereferences it in a generated load_().
+// An archive whose root pointer is empty is a valid archive, but holds no object: fromStream()
+// refuses it instead of handing the empty pointer on to load_(), which would dereference it.
 TEST_CASE(
     "GCommonInterfaceT::fromString: an archive that holds no object is refused",
     "[common][interface][serialize]"
@@ -384,9 +384,9 @@ TEST_CASE(
     std::filesystem::remove(path);
 }
 
-// A write that fails midway leaves the file that was there before, and no temporary file. Regression
-// (2026-11-20): toFile() wrote into the target itself, so a write that failed -- or a process that was
-// killed while it wrote a checkpoint -- left an empty or a truncated file in its place.
+// A write that fails midway leaves the file that was there before, and no temporary file. Guards
+// against writing into the target itself, where a failed write -- or a process killed while it
+// writes a checkpoint -- leaves an empty or a truncated file in its place.
 TEST_CASE(
     "GCommonInterfaceT::toFile: a write that fails midway leaves the previous file",
     "[common][interface][serialize]"

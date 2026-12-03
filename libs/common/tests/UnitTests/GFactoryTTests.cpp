@@ -260,8 +260,8 @@ TEST_CASE("GFactoryT::clone() in the base throws (intentional trap)", "[common][
     TestFactory const f(p);
     CHECK_THROWS_AS(f.clone(), gem_exception);
 
-    // Regression: the message said only "Function was called when it shouldn't be". It must name
-    // the factory whose clone() was called and say what a derived factory has to do.
+    // The message names the factory whose clone() was called and says what a derived factory has to
+    // do.
     try {
         (void)f.clone();
         FAIL("clone() of a factory without its own clone() must throw");
@@ -304,7 +304,7 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
 }
 
 TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
-    // Regression: load() dereferenced the pointer it was handed without looking at it.
+    // load() checks the pointer it is handed before it dereferences it.
     TestFactory f(make_config("load_empty"));
     CHECK_THROWS_AS(f.load(nullptr), gem_exception);
     CHECK(f.getConfigFilePath() == make_config("load_empty")); // unchanged
@@ -427,9 +427,8 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
         CHECK(target.last_value == 2);
     }
 
-    // Regression: setConfigFile() promises to take effect for the next produced object. With a warm
-    // parse cache keyed to the OLD path it used to have no effect at all -- the document parsed from
-    // the previous file kept being re-applied.
+    // setConfigFile() takes effect for the next produced object, also with a warm parse cache: the
+    // document parsed from the previous file is not re-applied.
     SECTION("setConfigFile") {
         ValueReadingFactory f(p_a);
         (void)f.get();
@@ -440,9 +439,8 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
         CHECK(f.last_value == 2);
     }
 
-    // Regression (R138-7): load() took the path of the other factory but kept the document parsed
-    // from its own, so the next product was configured from the old file while
-    // getConfigFileName() named the new one.
+    // load() takes the path of the other factory and the document parsed from it, so the next
+    // product is configured from the file getConfigFileName() names.
     SECTION("load()") {
         ValueReadingFactory target(p_a);
         (void)target.get();
@@ -576,7 +574,7 @@ TEST_CASE(
     "GFactoryT: get() and writeConfigFile() refuse an empty product before postProcess_()",
     "[common][factory]"
 ) {
-    // Regression: the empty product reached postProcess_(), which dereferenced it (a crash).
+    // An empty product is refused before postProcess_(), which would dereference it.
     EmptyProductFactory f(make_config("empty_product"));
     CHECK_THROWS_AS(f.get(), gem_exception);
 
@@ -634,7 +632,7 @@ TEST_CASE(
     "GFactoryT::writeConfigFile without options writes nothing and warns through the logger",
     "[common][factory]"
 ) {
-    // Regression (R138-62): the warning went to std::cout, past the program's log targets.
+    // The warning goes to the program's log targets, not to std::cout.
     auto const out = fresh_output("write_no_options");
     TestFactory f(out);
 

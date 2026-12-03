@@ -221,9 +221,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: a configuration file is read the same whatever global C++ locale the program has set
-// (the read path parsed numbers through a string stream that took the global locale, and a
-// decimal-comma locale read "3.14" wrong or not at all).
+// A configuration file is read the same whatever global C++ locale the program has set: a string
+// stream that takes the global locale would read "3.14" wrong or not at all under a decimal-comma
+// locale.
 TEST_CASE(
     "GParserBuilder: config numbers do not follow the global locale",
     "[common][parser-builder]"
@@ -257,11 +257,10 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: a vector file-parameter with an EMPTY default must emit + round-trip.
-// Its save_to() previously threw "You need to provide at least one default value" on an
-// empty default vector, which broke config emission (--update_configs) for any binary
-// registering such a parameter (e.g. GOptimizer's list of module paths). An empty default is
-// valid -- it denotes a list that is empty unless the user fills it in.
+// A vector file-parameter with an EMPTY default must emit + round-trip, so that config emission
+// (--update_configs) works for any binary registering such a parameter (e.g. GOptimizer's list of
+// module paths). An empty default is valid -- it denotes a list that is empty unless the user fills
+// it in.
 
 TEST_CASE(
     "GParserBuilder: vector file-parameter with an empty default round-trips",
@@ -274,8 +273,7 @@ TEST_CASE(
         GParserBuilder gpb;
         std::vector<std::string> paths;
         // Missing file -> GParserBuilder emits it from the (empty) default, then parses it back.
-        // Before the fix this parseConfigFile() threw during emission; it must now succeed and
-        // write an empty array.
+        // The emission must succeed and write an empty array.
         gpb.registerFileParameter<std::string>(
             "paths",
             paths,
@@ -772,8 +770,8 @@ TEST_CASE(
     "GParserBuilder::writeConfigFile without options leaves no file behind",
     "[common][parser-builder]"
 ) {
-    // Regression: the file was opened before the document was built, so the refusal of an empty
-    // option set left an empty file. The next parseConfigFile() found it and failed to parse it.
+    // The document is built before the file is opened, so the refusal of an empty option set leaves
+    // no empty file that the next parseConfigFile() would fail to parse.
     auto cfg = scratch("write_no_options");
     std::filesystem::remove(cfg);
 
@@ -823,7 +821,7 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     // Any existing directory makes is_regular_file() return false -> parseConfigFile throws
-    // (it used to return false, which a caller could ignore and run on its defaults).
+    // (a return value of false could be ignored by a caller, which would run on its defaults).
     auto dir = std::filesystem::temp_directory_path() / "gem_parserbuilder_tests";
     std::filesystem::create_directories(dir);
 
@@ -926,10 +924,8 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression (vector load_from): a config that lacks a registered vector
-// parameter must keep that parameter's defaults instead of throwing. Guards the
-// get_child_optional() fix that makes update-in-place work when a NEW vector
-// parameter is added to the schema.
+// A config that lacks a registered vector parameter keeps that parameter's defaults instead of
+// throwing, so that update-in-place works when a NEW vector parameter is added to the schema.
 
 TEST_CASE(
     "GParserBuilder: a config missing a registered vector parameter keeps its defaults",
@@ -958,7 +954,7 @@ TEST_CASE(
         "a vector"
     );
 
-    // Before the fix a missing vector key aborted the parse; now it keeps the registered defaults.
+    // A missing vector key does not abort the parse; it keeps the registered defaults.
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(other == 5);
     CHECK(vints == std::vector<int>{10, 20, 30}); // the registered defaults survive
@@ -967,10 +963,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression (Inv 15): a multi-element vector parameter must round-trip through a
-// written-then-parsed config with ALL its elements intact. The old ptree format
-// stored vectors as duplicate "item" keys, which a strict JSON parser collapses to
-// one (silent data loss); the JSON-array representation keeps every element.
+// A multi-element vector parameter must round-trip through a written-then-parsed config with ALL
+// its elements intact: stored as duplicate "item" keys, they would be collapsed to one by a strict
+// JSON parser (silent data loss); the JSON-array representation keeps every element.
 
 TEST_CASE(
     "GParserBuilder: a multi-element vector round-trips as a JSON array (no dup-key collapse)",
@@ -988,7 +983,7 @@ TEST_CASE(
         Gem::Common::writeJsonFile(cfg, json::value(std::move(t)));
     }
 
-    // Reading it back restores every element (the old dup-key format would have collapsed to one).
+    // Reading it back restores every element.
     GParserBuilder reader;
     std::vector<int> vec_in;
     reader.registerFileParameter<int>(
@@ -1006,8 +1001,7 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // Native scalar typing: arithmetic types and booleans are written as native JSON
-// numbers / bools (not quoted strings); a number or a boolean in quotes, the earlier
-// all-strings form, is refused.
+// numbers / bools (not quoted strings); a number or a boolean in quotes is refused.
 
 TEST_CASE(
     "GParserBuilder: arithmetic and bool scalars write as native JSON and a string in their place "
@@ -1053,8 +1047,8 @@ TEST_CASE(
     CHECK(o.at("o").as_object().contains("names"));                // and the names it takes
     CHECK_FALSE(o.at("i").as_object().contains("names"));          // a number has no names
 
-    // The native form reads back; a number or a boolean in quotes (the earlier all-strings form) is
-    // refused, naming the key and what the value must be.
+    // The native form reads back; a number or a boolean in quotes is refused, naming the key and
+    // what the value must be.
     auto write = [&cfg](json::value const &i, json::value const &d, json::value const &b) {
         json::object t;
         t["i"] = json::object{{"value", i}};
@@ -1107,7 +1101,7 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: a std::uint8_t parameter (e.g. GEvolutionaryAlgorithm's step_control)
+// A std::uint8_t parameter (e.g. GEvolutionaryAlgorithm's step_control)
 // must round-trip by VALUE. Because (u)int8_t aliases a character type, a naive stream
 // conversion of "1" reads the character '1' (49) rather than the number 1; the scalar
 // helpers widen it so the numeric value survives.
@@ -1153,7 +1147,7 @@ TEST_CASE(
         CHECK(int(code) == 1);
     }
 
-    // The earlier all-strings form ("1") is refused, as for every number.
+    // A number in quotes ("1") is refused, as for every number.
     {
         json::object t;
         t["code"] = json::object{{"default", "1"}, {"value", "1"}};
@@ -1257,10 +1251,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression (2026-07-18): a comment-less registration must keep the caller's is_essential
-// choice. The empty-comment fast path used to route through the comment-less node constructor,
-// which hardcodes VAR_IS_ESSENTIAL -- a comment-less SECONDARY parameter was silently promoted
-// to essential and leaked into essential-only config files.
+// A comment-less registration keeps the caller's is_essential choice: a comment-less SECONDARY
+// parameter is not promoted to essential (as the comment-less node constructor, which hardcodes
+// VAR_IS_ESSENTIAL, would do) and does not leak into essential-only config files.
 
 TEST_CASE(
     "GParserBuilder: comment-less registration honors is_essential",
@@ -1290,10 +1283,10 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: a known key whose entry is not an object with a "value" was skipped without a
-// word, so the registered default applied while the file said otherwise (a flat
-// "scan_randomly": false). It is refused, naming the key and the form it needs, for every
-// parameter kind; an absent key still keeps its default.
+// A known key whose entry is not an object with a "value" (a flat "scan_randomly": false) is
+// refused, naming the key and the form it needs, for every parameter kind; skipped without a word,
+// the registered default would apply while the file says otherwise. An absent key still keeps its
+// default.
 
 namespace {
 
@@ -1396,9 +1389,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: an array parameter took a list of the wrong length without a word -- the
-// surplus of a longer list was dropped, the missing values of a shorter one kept their defaults. A
-// list of any other length than the array's is refused, naming the key and both lengths.
+// An array parameter refuses a list of any other length than the array's, naming the key and both
+// lengths: neither is the surplus of a longer list dropped, nor do the missing values of a shorter
+// one keep their defaults.
 
 TEST_CASE(
     "GParserBuilder: an array parameter refuses a list of the wrong length",
@@ -1425,10 +1418,10 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: a registration was refused only if its first option name was taken. A
-// combined parameter writes its group under its label, which was not checked, so two combined
-// parameters with one label -- or a parameter named like a label, or "header" -- wrote the same key
-// of the file, and the later one replaced the earlier one. Each such registration is refused.
+// A registration is refused if any key it writes is taken, not only its first option name: a
+// combined parameter writes its group under its label, so two combined parameters with one label
+// -- or a parameter named like a label, or "header" -- would write the same key of the file, and
+// the later one would replace the earlier one.
 
 TEST_CASE(
     "GParserBuilder: a registration whose configuration-file key is taken is refused",
@@ -1474,9 +1467,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: parseConfigFile() returned false on any error, and most callers ignored the
-// result (a direct readConfigFile() of an optimization algorithm among them), so a file that could not
-// be applied left the defaults in force without a word. It throws, naming the file and the cause.
+// parseConfigFile() throws on an error, naming the file and the cause: a file that cannot be
+// applied must not leave the defaults in force without a word (callers ignore a returned flag, a
+// direct readConfigFile() of an optimization algorithm among them).
 
 TEST_CASE(
     "GParserBuilder::parseConfigFile throws on a file it cannot apply and names file and key",
@@ -1502,9 +1495,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: a boolean that was not "true" or "1" read as false, and a number that did not read
-// as its type was read as far as it went ("2.5" as 2) or left indeterminate ("two"). Such a value
-// is refused, naming the key; so is a valid value in quotes (the earlier all-strings form).
+// A boolean that is not true or false, or a number that does not read as its type ("2.5" for an
+// integer, "two"), is refused, naming the key, instead of being read as false, read as far as it
+// goes or left indeterminate; so is a valid value in quotes.
 
 TEST_CASE(
     "GParserBuilder: a value that does not read as its type is refused with its key named",
@@ -1551,10 +1544,10 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: an enumeration read any text as 0 ("MAXIMIZE" for max_mode minimized), a fraction as
-// its integer part and a number that is none of its values as an enumerator that does not exist;
-// a negative number for an unsigned key wrapped around ("-1" as 4294967295); an 8-bit key kept
-// the low byte of a larger number. Each is refused, naming the key and what the value must be.
+// An enumeration refuses any text that is not one of its names ("MAXIMIZE" for max_mode), a
+// fraction and a number that is none of its values; an unsigned key refuses a negative number ("-1"
+// would wrap to 4294967295); an 8-bit key refuses a number it cannot hold (instead of keeping the
+// low byte). Each refusal names the key and what the value must be.
 
 namespace {
 /** @brief A numeric enumeration whose values do not start at 0 */
@@ -1686,8 +1679,8 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Regression: Boost.ProgramOptions reads a signed char as a character, so an std::int8_t option
-// given "7" was 55; and the help text showed the default of an 8-bit option as a character.
+// Boost.ProgramOptions reads a signed char as a character ("7" as 55), so an std::int8_t option is
+// read, and the default of an 8-bit option shown in the help text, as a number.
 
 TEST_CASE(
     "GParserBuilder: an 8-bit option is read and shown as a number on the command line",
@@ -1881,7 +1874,7 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// The public functions of GParserBuilder that had no test of what they do
+// The remaining public functions of GParserBuilder
 
 namespace {
 /** Restores the process-wide switches of GParserBuilder when it goes out of scope */
@@ -2041,8 +2034,8 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // GEM_CONFIG_BASENAME: the environment variable places the configuration files of a
-// process below one directory. Regression: writeConfigFile() wrote to the path as given, so a file
-// a program wrote with it was not the file parseConfigFile() then read below that directory.
+// process below one directory, for writeConfigFile() as for parseConfigFile(): a file a program
+// writes is the file parseConfigFile() then reads below that directory.
 
 namespace {
 /** Sets an environment variable for its lifetime and restores the earlier state afterwards */
@@ -2222,10 +2215,9 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // Several processes that start together in one directory without the configuration file: each
-// finds it missing and creates it from the defaults. Regression: the creating path refused a
-// file that another process had created in the meantime ("You have specified an existing file")
-// and wrote through a plain stream, so a process that parsed while another one wrote read a
-// part of the file. The parent case starts N_PROCESSES copies of this test program, each
+// finds it missing and creates it from the defaults. The creating path accepts a file that another
+// process has created in the meantime, and a process that parses while another one writes never
+// reads a part of the file. The parent case starts N_PROCESSES copies of this test program, each
 // running the child case below, releases them at once and requires that all succeed.
 
 namespace {
@@ -2368,7 +2360,7 @@ TEST_CASE(
 
     load(R"({ "mode": { "value": "GEM_BINARY" } })");
     CHECK(mode == serializationMode::GEM_BINARY);
-    load(R"({ "mode": { "value": 4 } })"); // a number without quotes, as earlier files hold it
+    load(R"({ "mode": { "value": 4 } })"); // a number without quotes: the numeric form
     CHECK(mode == serializationMode::GEM_JSON);
 
     CHECK_THROWS_WITH(
@@ -2383,7 +2375,7 @@ TEST_CASE(
         ContainsSubstring("which is not one of the names GEM_BINARY or GEM_JSON") &&
             !ContainsSubstring("did you mean")
     );
-    CHECK_THROWS_WITH( // a number in quotes is no name (F7)
+    CHECK_THROWS_WITH( // a number in quotes is no name
         load(R"({ "mode": { "value": "3" } })"),
         ContainsSubstring(R"(has the name "3")") &&
             ContainsSubstring("a number is written without quotes")

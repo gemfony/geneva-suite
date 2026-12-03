@@ -424,7 +424,7 @@ GProgramResult runExternalCommand(
         );
     }
 
-    // Standard output and standard error share one open file, as "> file 2>&1" did
+    // Standard output and standard error share one open file, like "> file 2>&1" in a shell
     std::unique_ptr<std::FILE, int (*)(std::FILE *)> output_file{nullptr, &std::fclose};
     if(not command_output_file_name.empty()) {
         output_file.reset(std::fopen(command_output_file_name.string().c_str(), "w"));

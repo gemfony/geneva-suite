@@ -365,7 +365,7 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     const auto none = parse({});
     CHECK_FALSE(none.max_iterations.has_value());
     CHECK_FALSE(none.max_seconds.has_value());
-    // -1 is a value like any other of a signed type, no longer "not given"
+    // -1 is a value like any other of a signed type, not "not given"
     const auto given = parse({"--max_iterations", "0", "--max_seconds", "30"});
     CHECK(given.max_iterations == 0U);
     CHECK(given.max_seconds == 30s);
