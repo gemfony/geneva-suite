@@ -153,8 +153,8 @@
     "quality_termination": {
         "quality_threshold": {
             "comment": [
-                "A threshold",
-                "the run stops once the best fitness equals it or is better",
+                "A threshold;",
+                "the run stops once the best fitness equals it or is better;",
                 "it is used only when has_quality_threshold is true"
             ],
             "default": 0E0,
@@ -210,7 +210,7 @@
     "step_size": {
         "comment": [
             "The size of the INITIAL trial step along the search direction",
-            "(in per mill of the value range)",
+            "(in per mill of the value range);",
             "the line search then refines it"
         ],
         "default": 1E-1,
@@ -237,7 +237,7 @@
     "lbfgs_memory": {
         "comment": [
             "The L-BFGS history size m (number of (s, y) curvature pairs kept per starting",
-            "point)",
+            "point);",
             "only used when gradient_method = LBFGS. Larger m approximates the inverse",
             "Hessian better at the cost of m*n storage and O(m*n) work per iteration"
         ],

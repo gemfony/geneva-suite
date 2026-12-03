@@ -1223,6 +1223,57 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
+// The comment lines of a written file give back the description and the header when joined with
+// spaces: a ';' ends its line and stays in it, a newline is a line break. Guards against the ';'
+// being dropped, which ran "A threshold; the run stops" together into "A threshold the run stops".
+
+TEST_CASE(
+    "GParserBuilder::writeConfigFile keeps the semicolons of a description and of the header",
+    "[common][parser-builder]"
+) {
+    auto cfg = scratch("comment_semicolons");
+    std::filesystem::remove(cfg);
+
+    std::string const description =
+        "A threshold; the run stops once the best fitness equals it or is better;\n"
+        "it is used only when has_quality_threshold is true";
+    std::string const header = "First header line; second header line";
+    {
+        GParserBuilder gpb;
+        double threshold = 0.;
+        gpb.registerFileParameter<double>(
+            "threshold",
+            threshold,
+            0.,
+            VAR_IS_ESSENTIAL,
+            description
+        );
+        GParserBuilder::setEmitTimestamp(false);
+        gpb.writeConfigFile(cfg, header, true);
+        GParserBuilder::resetProcessSettings();
+    }
+
+    auto const root = Gem::Common::parseJsonFile(cfg).as_object();
+    auto joined = [&root](std::string const &key) {
+        std::string text;
+        for(auto const &line : root.at(key).as_object().at("comment").as_array()) {
+            text += (text.empty() ? "" : " ") + std::string(line.as_string());
+        }
+        return text;
+    };
+
+    CHECK(
+        joined("threshold") ==
+        "A threshold; the run stops once the best fitness equals it or is better; "
+        "it is used only when has_quality_threshold is true"
+    );
+    CHECK(root.at("threshold").as_object().at("comment").as_array().size() == 3);
+    CHECK(joined("header") == header);
+
+    std::filesystem::remove(cfg);
+}
+
+// ---------------------------------------------------------------------------
 // resetProcessSettings(): the four process-wide switches return to their defaults.
 
 TEST_CASE(

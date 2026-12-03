@@ -153,8 +153,8 @@
     "quality_termination": {
         "quality_threshold": {
             "comment": [
-                "A threshold",
-                "the run stops once the best fitness equals it or is better",
+                "A threshold;",
+                "the run stops once the best fitness equals it or is better;",
                 "it is used only when has_quality_threshold is true"
             ],
             "default": 0E0,
@@ -193,7 +193,7 @@
     },
     "archive_size": {
         "comment": [
-            "The size k of the ACOR solution archive (the continuous pheromone model",
+            "The size k of the ACOR solution archive (the continuous pheromone model;",
             "at least 2)"
         ],
         "default": 50,
@@ -208,7 +208,7 @@
     },
     "q": {
         "comment": [
-            "The ACOR locality / intensification parameter q (> 0",
+            "The ACOR locality / intensification parameter q (> 0;",
             "small = strong intensification)"
         ],
         "default": 1E-4,
