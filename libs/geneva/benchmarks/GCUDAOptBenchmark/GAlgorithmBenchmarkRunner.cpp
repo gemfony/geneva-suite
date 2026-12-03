@@ -76,6 +76,22 @@ Individuals::solverFunction parseBenchmarkFunction(const std::string &name) {
     );
 }
 
+/******************************************************************************/
+/**
+ * @brief Reads the individual's settings from its configuration file; a missing file is written
+ * with the defaults first. The file also holds the base GGenome options, which buildConfigured()
+ * reads; they are bound here as well, so that they are not unknown keys of this read.
+ */
+Individuals::GFunctionIndividual::Config readIndividualConfig(std::string const &config_file) {
+    Individuals::GFunctionIndividual::Config config;
+    Gem::Common::GParserBuilder gpb;
+    Gem::Common::registerFileSettings(gpb, config);
+    Individuals::GFunctionIndividual base_options;
+    base_options.addConfigurationOptions(gpb);
+    gpb.parseConfigFile(config_file);
+    return config;
+}
+
 } // namespace
 
 /******************************************************************************/
@@ -102,9 +118,7 @@ std::vector<GAlgorithmBenchmarkResult> GAlgorithmBenchmarkRunner::run() {
     // individuals directly through the static hooks rather than through the factory (whose par_dim is fixed
     // by the config file).
     Individuals::GFunctionIndividual::Config indCfg =
-        Gem::Common::readSettings<Individuals::GFunctionIndividual::Config>(
-            cfg_.individualConfigFile
-        );
+        readIndividualConfig(cfg_.individualConfigFile);
     indCfg.par_dim = cfg_.nDimensions;
 
     std::vector<GAlgorithmBenchmarkResult> allResults;
@@ -140,9 +154,7 @@ std::vector<GAlgorithmBenchmarkResult> GAlgorithmBenchmarkRunner::run() {
  */
 void GAlgorithmBenchmarkRunner::emitConfigs() {
     // The shared individual configuration (create-if-absent / rewritten in update-in-place mode).
-    (void)Gem::Common::readSettings<Individuals::GFunctionIndividual::Config>(
-        cfg_.individualConfigFile
-    );
+    (void)readIndividualConfig(cfg_.individualConfigFile);
 
     // Each configured algorithm's configuration, materialized by constructing its factory -- the same
     // call runOne() makes, minus the optimization run.
