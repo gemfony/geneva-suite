@@ -93,9 +93,19 @@ void checkTheEnd(void * /* unused */) {
     );
 }
 
+// The hook runs before the initializers of the shared libraries, and so before a sanitizer runtime
+// that is linked as a shared library (clang's -shared-libsan) is initialized: instrumented, its
+// first instrumented step crashes. gcc's runtime initializes itself from .preinit_array first.
+#if __has_cpp_attribute(clang::disable_sanitizer_instrumentation)
+#define GEM_LIFETIME_PREINIT_HOOK [[clang::disable_sanitizer_instrumentation]]
+#else
+#define GEM_LIFETIME_PREINIT_HOOK
+#endif
+
 /** @brief Registers the end check before the initializers of the shared libraries run, for no
  *  shared object, so that it runs after their static destructors (file comment) */
-void registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */) {
+GEM_LIFETIME_PREINIT_HOOK void
+registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */) {
     if(abi::__cxa_atexit(&checkTheEnd, nullptr, nullptr) != 0) {
         std::fputs("FAIL: the end check could not be registered\n", stderr);
         std::_Exit(1);

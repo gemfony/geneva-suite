@@ -567,9 +567,19 @@ IF(NOT GEM_SANITIZER STREQUAL "none")
     SET(_gem_san "-fsanitize=${GEM_SANITIZER} -g -fno-omit-frame-pointer")
     STRING(APPEND CMAKE_CXX_FLAGS           " ${_gem_san}")
     STRING(APPEND CMAKE_C_FLAGS             " ${_gem_san}")
-    STRING(APPEND CMAKE_EXE_LINKER_FLAGS    " -fsanitize=${GEM_SANITIZER}")
-    STRING(APPEND CMAKE_SHARED_LINKER_FLAGS " -fsanitize=${GEM_SANITIZER}")
-    STRING(APPEND CMAKE_MODULE_LINKER_FLAGS " -fsanitize=${GEM_SANITIZER}")
+    SET(_gem_san_link "-fsanitize=${GEM_SANITIZER}")
+    # clang links its sanitizer runtime statically by default, and the static runtime defines the global
+    # operator new/delete itself, so a program that replaces them (the tests that count allocations) fails
+    # to link with "multiple definition". The shared runtime does not clash; its directory goes into the
+    # run path, so that the programs start without LD_LIBRARY_PATH. gcc links its runtime shared already.
+    IF(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        EXECUTE_PROCESS(COMMAND ${CMAKE_CXX_COMPILER} -print-runtime-dir
+            OUTPUT_VARIABLE _gem_san_rt_dir OUTPUT_STRIP_TRAILING_WHITESPACE)
+        STRING(APPEND _gem_san_link " -shared-libsan -Wl,-rpath,${_gem_san_rt_dir}")
+    ENDIF()
+    FOREACH(_gem_kind EXE SHARED MODULE)
+        STRING(APPEND CMAKE_${_gem_kind}_LINKER_FLAGS " ${_gem_san_link}")
+    ENDFOREACH()
     # UBSan has no predefined compiler macro, so the GemCompat build fingerprint
     # (common/GBuildFingerprint.hpp) cannot detect it on its own; feed it the bit here so a UBSan module
     # and an uninstrumented host are told apart. Conservative -- plain UBSan stays link-compatible.
