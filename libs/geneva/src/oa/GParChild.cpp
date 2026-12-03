@@ -224,14 +224,10 @@ std::vector<double> GParChild::buildRecombinationThresholds() const {
 void GParChild::recombineParallel(const std::vector<double> &threshold) {
     const std::size_t n_children =
         GOptimizationAlgorithmBase::data_cnt_.size() - this->settings().n_parents;
-    const bool value_scheme =
-        (duplicationScheme::VALUEDUPLICATIONSCHEME == this->settings().recombination_method) &&
-        not GOptimizationAlgorithmBase::inFirstIteration();
 
     // (1) sequential parent selection on the orchestration thread, then (2) the heavy load() deep-copies
     // in parallel (parents are read-only and each child slot is written by exactly one task -> no races).
-    const std::vector<std::size_t> parent_pos =
-        selectParentsForChildren(n_children, value_scheme, threshold);
+    const std::vector<std::size_t> parent_pos = selectParentsForChildren(n_children, threshold);
     copyParentsIntoChildrenParallel(parent_pos);
 }
 
@@ -240,40 +236,40 @@ void GParChild::recombineParallel(const std::vector<double> &threshold) {
  * @brief recombineParallel() phase 1: pick each child's parent slot sequentially.
  *
  * The draws happen on the orchestration thread, so there is no concurrent use of the algorithm's RNG.
- * Selection semantics are identical to the serial path; Geneva's RNG is never deterministic, so no
- * draw-for-draw mirroring of that path is attempted.
+ * Each draw is the one of the serial path (selectParentForChild()).
  *
  * @param n_children The number of child slots to select a parent for
- * @param value_scheme Whether the value-duplication scheme is active this iteration
  * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
  * @return For each child, the index of its selected parent slot
  */
-std::vector<std::size_t> GParChild::selectParentsForChildren(
-    std::size_t n_children,
-    bool value_scheme,
-    const std::vector<double> &threshold
-) {
+std::vector<std::size_t>
+GParChild::selectParentsForChildren(std::size_t n_children, const std::vector<double> &threshold) {
     std::vector<std::size_t> parent_pos(n_children);
     for(std::size_t c = 0; c < n_children; ++c) {
-        parent_pos[c] = selectParentForChild(value_scheme, threshold);
+        parent_pos[c] = selectParentForChild(threshold);
     }
     return parent_pos;
 }
 
 /******************************************************************************/
 /**
- * @brief selectParentsForChildren() per-child draw: the index of the parent slot to copy into one child.
+ * @brief The choice of the parent slot to copy into one child, the same for the parallel and the
+ * serial path.
  *
- * @param value_scheme Whether the value-duplication scheme is active this iteration
+ * With one parent it is that parent. Under VALUEDUPLICATIONSCHEME the parents are drawn by the weights of
+ * their positions in the parent block (best first, the best most likely); in the first iteration the
+ * parents carry no comparable fitness yet, so the choice is uniform there, as it always is under
+ * RANDOMDUPLICATIONSCHEME.
+ *
  * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
  * @return The chosen parent slot index (0 with a single parent)
  */
-std::size_t
-GParChild::selectParentForChild(bool value_scheme, const std::vector<double> &threshold) {
+std::size_t GParChild::selectParentForChild(const std::vector<double> &threshold) {
     if(this->settings().n_parents <= 1) {
         return 0;
     }
-    if(value_scheme) {
+    if(duplicationScheme::VALUEDUPLICATIONSCHEME == this->settings().recombination_method &&
+       not GOptimizationAlgorithmBase::inFirstIteration()) {
         const double rand_test = GOptimizationAlgorithmBase::uniform_real_distribution_(this->gr_);
         for(std::size_t par = 0; par < this->settings().n_parents; ++par) {
             if(rand_test < threshold[par]) {
@@ -383,8 +379,9 @@ void GParChild::recombineOneSerial(
 
 /******************************************************************************/
 /**
- * @brief recombineOneSerial() duplication path: fill the child slot per the recombination scheme
- * (random-, or value-duplication -- the latter falling back to random in the first iteration).
+ * @brief recombineOneSerial() duplication path: the child slot becomes a copy of the whole slot of the
+ * parent selectParentForChild() chooses -- the individual plus the algorithm's adaption scratch, so the
+ * child inherits its parent's adapted state -- and records that parent's id.
  *
  * @param child The child slot to (re)fill
  * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
@@ -393,30 +390,9 @@ void GParChild::duplicateForChild(
     const std::unique_ptr<Genome::GGenome> &child,
     const std::vector<double> &threshold
 ) {
-    switch(this->settings().recombination_method) {
-    case duplicationScheme::RANDOMDUPLICATIONSCHEME:
-        // The recombine helpers copy the chosen parent's individual into the child slot's
-        // individual and record the parent id on the child slot's personality.
-        randomRecombine(child);
-        break;
-
-    case duplicationScheme::VALUEDUPLICATIONSCHEME:
-        if(this->settings().n_parents == 1) {
-            // Whole slot (individual + OA adaption scratch) -- see randomRecombine().
-            child->load(*GOptimizationAlgorithmBase::data_cnt_.begin());
-            child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setParentId(0);
-        }
-        // A recombination taking into account the value does not make sense in the first iteration, as
-        // parents might not have a suitable value (and it might accidentally trigger value calculation),
-        // so fall back to random recombination in iteration 0. No value calculation takes place there.
-        else if(GOptimizationAlgorithmBase::inFirstIteration()) {
-            randomRecombine(child);
-        }
-        else {
-            valueRecombine(child, threshold);
-        }
-        break;
-    }
+    const std::size_t parent_pos = selectParentForChild(threshold);
+    child->load(*(GOptimizationAlgorithmBase::data_cnt_.begin() + parent_pos));
+    child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setParentId(parent_pos);
 }
 
 /******************************************************************************/
@@ -914,84 +890,6 @@ void GParChild::performScheduledPopulationGrowth() {
         this->resize_clone(
             GOptimizationAlgorithmBase::getDefaultPopulationSize(),
             GOptimizationAlgorithmBase::data_cnt_[0]
-        );
-    }
-}
-
-/******************************************************************************/
-/**
- * @brief This function implements the RANDOMDUPLICATIONSCHEME scheme: a parent is chosen at random and
- * its whole slot (individual plus OA-owned adaption scratch) is copied into the given child slot.
- *
- * @param child The child slot into which the randomly chosen parent's slot is loaded
- */
-void GParChild::randomRecombine(const std::unique_ptr<Genome::GGenome> &child) {
-    std::size_t parent_pos = 0;
-
-    if(this->settings().n_parents == 1) {
-        parent_pos = 0;
-    }
-    else {
-        // Choose a parent to be used for the recombination. Note that
-        // numeric_cast may throw. Exceptions need to be caught in surrounding functions.
-        // try/catch blocks would add a non-negligible overhead in this function. uniform_int(max)
-        // returns integer values in the range [0,max]. As we want to have values in the range
-        // 0,1, ... n_parents-1, we need to subtract one from the argument.
-        parent_pos = uniform_int_distribution_(
-            this->gr_,
-            std::uniform_int_distribution<std::size_t>::param_type(
-                0,
-                this->settings().n_parents - 1
-            )
-        );
-    }
-
-    // Load the chosen parent's WHOLE slot into the child slot -- the individual plus the OA-owned
-    // scratch (the per-group adaption state, e.g. the evolved sigma). The scratch must ride along so a
-    // child inherits its parent's adapted state, exactly as it did when that state lived on the
-    // individual's auxiliary store; markChildren() (called after recombine) resets the child flag, and
-    // setParentId records the chosen parent below. This mirrors the parallel path in doRecombine().
-    child->load(*(GOptimizationAlgorithmBase::data_cnt_.begin() + parent_pos));
-    child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setParentId(parent_pos);
-}
-
-/******************************************************************************/
-/**
- * @brief This function implements the VALUEDUPLICATIONSCHEME scheme. The range [0.,1.[ is divided
- * into nParents_ sub-areas with different size (the largest for the first parent,
- * the smallest for the last). Parents are chosen for recombination according to a
- * random number evenly distributed between 0 and 1. This way parents with higher
- * fitness are more likely to be chosen for recombination.
- *
- * @param child The child slot whose value is replaced by a fitness-weighted chosen parent's
- * @param threshold A std::vector<double> holding the cumulative recombination likelihoods for each parent
- */
-void GParChild::valueRecombine(
-    const std::unique_ptr<Genome::GGenome> &child,
-    const std::vector<double> &threshold
-) {
-    bool done = false;
-    double const rand_test // get the test value // NOLINT(cppcoreguidelines-init-variables)
-        = GOptimizationAlgorithmBase::uniform_real_distribution_(this->gr_);
-
-    for(std::size_t par = 0; par < this->settings().n_parents; par++) {
-        if(rand_test < threshold[par]) {
-            // Load the chosen parent's WHOLE slot (individual + OA-owned adaption scratch) into the
-            // child slot, so the child inherits the parent's evolved adaption state; setParentId records
-            // the chosen parent. See randomRecombine() for the rationale.
-            child->load(*(GOptimizationAlgorithmBase::data_cnt_.begin() + par));
-            child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setParentId(
-                par
-            );
-            done = true;
-
-            break;
-        }
-    }
-
-    if(not done) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Could not recombine." << '\n'
         );
     }
 }

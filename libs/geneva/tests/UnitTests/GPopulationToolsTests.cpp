@@ -63,6 +63,7 @@
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp" // stepControl
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
@@ -205,6 +206,28 @@ struct GNelderMeadTestAccess {
         nm.vertex_births_ = births;
         auto const r = nm.rankVertices(0, vfit);
         return {r.best, r.worst, r.second_worst};
+    }
+};
+
+/** Lets the parent choice of an algorithm with parents fill its children */
+struct GParChildTestAccess {
+    /** @return How often each parent was chosen when every child is filled by duplication, once by
+     *  the serial path (one child at a time) and once by the draws of the parallel path */
+    static std::array<std::vector<std::size_t>, 2> parentCounts(GParChild &alg) {
+        std::vector<double> const threshold = alg.buildRecombinationThresholds();
+        std::array<std::vector<std::size_t>, 2> counts;
+        counts.fill(std::vector<std::size_t>(alg.settings().n_parents, 0));
+        for(auto it = alg.begin() + alg.settings().n_parents; it != alg.end(); ++it) {
+            alg.duplicateForChild(*it, threshold);
+            ++counts[0].at(
+                (*it)->getPersonalityTraits<GBaseParChildPersonalityTraits>()->getParentId()
+            );
+        }
+        for(std::size_t const p :
+            alg.selectParentsForChildren(alg.size() - alg.settings().n_parents, threshold)) {
+            ++counts[1].at(p);
+        }
+        return counts;
     }
 };
 
@@ -461,6 +484,59 @@ TEST_CASE(
     OA::GEvolutionaryAlgorithmTestAccess::sortMuNu1Retain(retaining);
     CHECK(tagsOf(retaining, 0, 1) == std::vector<double>{0.});
     CHECK(tagsOf(retaining, 1, 3) == std::vector<double>(expected.begin(), expected.begin() + 2));
+}
+
+TEST_CASE(
+    "both paths of an algorithm with parents choose a parent by the recombination scheme",
+    "[oa][population]"
+) {
+    // Guards against the serial and the parallel path choosing parents by different rules. The
+    // shares are checked within a band (about four standard deviations), as every draw is random.
+    using Gem::Geneva::duplicationScheme;
+    std::size_t const n_children = 900;
+    std::size_t const n_rounds = 8;
+    double const w = 1. / 2. + 1. / 3. + 1. / 4.;
+    std::vector<double> const by_value{(1. / 2.) / w, (1. / 3.) / w, (1. / 4.) / w};
+    std::vector<double> const uniform(3, 1. / 3.);
+
+    for(auto const scheme :
+        {duplicationScheme::VALUEDUPLICATIONSCHEME, duplicationScheme::RANDOMDUPLICATIONSCHEME}) {
+        for(std::uint32_t const iteration : {0U, 1U}) {
+            OA::GEvolutionaryAlgorithm ea;
+            ea.settings().recombination_method = scheme;
+            fill(ea, {1., 2., 3.}, std::vector<double>(n_children, 9.));
+            for(auto const &ind : ea) {
+                ind->setPersonality(
+                    std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>()
+                );
+            }
+            OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, iteration);
+
+            std::array<std::vector<std::size_t>, 2> counts;
+            counts.fill(std::vector<std::size_t>(3, 0));
+            for(std::size_t round = 0; round < n_rounds; ++round) {
+                auto const add = OA::GParChildTestAccess::parentCounts(ea);
+                for(std::size_t path = 0; path < 2; ++path) {
+                    for(std::size_t p = 0; p < 3; ++p) {
+                        counts[path][p] += add[path][p];
+                    }
+                }
+            }
+
+            // The value scheme favours the best parents, except in the first iteration
+            auto const &want = scheme == duplicationScheme::VALUEDUPLICATIONSCHEME && iteration > 0
+                                 ? by_value
+                                 : uniform;
+            for(std::size_t path = 0; path < 2; ++path) {
+                for(std::size_t p = 0; p < 3; ++p) {
+                    double const share = static_cast<double>(counts[path][p]) /
+                                         static_cast<double>(n_children * n_rounds);
+                    INFO("path " << path << ", parent " << p << ": " << share);
+                    CHECK(std::abs(share - want[p]) < 0.025);
+                }
+            }
+        }
+    }
 }
 
 TEST_CASE("Nelder-Mead ranks the newest of tied vertices worse", "[oa][population]") {
