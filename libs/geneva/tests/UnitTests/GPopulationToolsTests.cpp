@@ -63,6 +63,8 @@
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
+#include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
+#include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
@@ -165,10 +167,30 @@ public:
 } // namespace
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-/** Runs the (mu+nu) selection of an evolutionary algorithm on the population it holds */
+/** Runs a selection mode of an evolutionary algorithm on the population it holds */
 struct GEvolutionaryAlgorithmTestAccess {
     static void sortMuPlusNu(GEvolutionaryAlgorithm &ea) {
         ea.sortMuPlusNuMode();
+    }
+    static void sortMuCommaNu(GEvolutionaryAlgorithm &ea) {
+        ea.sortMuCommaNuMode();
+    }
+    static void sortMuNu1Retain(GEvolutionaryAlgorithm &ea) {
+        ea.sortMunu1pretainMode();
+    }
+};
+
+/** Runs the selection of a simulated annealing on the population it holds */
+struct GSimulatedAnnealingTestAccess {
+    static void sortSA(GSimulatedAnnealing &sa) {
+        sa.sortSAMode();
+    }
+};
+
+/** Ranks the population a sep-CMA-ES holds, best first */
+struct GSepCmaEvolutionStrategyTestAccess {
+    static std::vector<std::size_t> rank(GSepCmaEvolutionStrategy const &cma) {
+        return cma.rankPopulation();
     }
 };
 
@@ -293,6 +315,133 @@ TEST_CASE("the (mu+nu) selection keeps a child that ties with a parent", "[oa][p
     }
     // Best first; of equal ones the children first, then the parents
     CHECK(tags == std::vector<double>{2., 0., 4., 1., 3.});
+}
+
+/******************************************************************************/
+
+namespace {
+/** Fitness values with many ties (0 to 3), so that an unstable sort would reorder tied ones */
+std::vector<double> manyTies(std::size_t n) {
+    std::vector<double> fitness;
+    for(std::size_t i = 0; i < n; ++i) {
+        fitness.push_back(static_cast<double>((i * 7) % 4));
+    }
+    return fitness;
+}
+
+/** The tags of a population sorted best first, tied ones in the order of their tags */
+std::vector<double> stableOrder(std::vector<double> const &fitness) {
+    std::vector<std::pair<double, double>> sorted; // (fitness, tag)
+    for(std::size_t i = 0; i < fitness.size(); ++i) {
+        sorted.emplace_back(fitness[i], static_cast<double>(i));
+    }
+    std::ranges::sort(sorted);
+    std::vector<double> tags;
+    for(auto const &p : sorted) {
+        tags.push_back(p.second);
+    }
+    return tags;
+}
+
+/** An algorithm holding parents of the given fitness, followed by children of the given fitness;
+ *  the children's tags count on from the parents' */
+template <typename algorithm_type>
+void fill(
+    algorithm_type &alg,
+    std::vector<double> const &parents,
+    std::vector<double> const &children
+) {
+    alg.settings().n_parents = parents.size();
+    std::vector<double> all = parents;
+    all.insert(all.end(), children.begin(), children.end());
+    for(auto &p : population(all)) {
+        alg.push_back(std::move(p));
+    }
+}
+
+/** The tags of a part of an algorithm's population */
+template <typename algorithm_type>
+std::vector<double> tagsOf(algorithm_type const &alg, std::size_t first, std::size_t last) {
+    std::vector<double> tags;
+    for(std::size_t i = first; i < last; ++i) {
+        tags.push_back(dynamic_cast<FitnessPoint const &>(*alg.at(i)).tag());
+    }
+    return tags;
+}
+} // namespace
+
+TEST_CASE("the comma selection keeps tied children in their order", "[oa][population]") {
+    // Guards against tied children exchanging places, which decides which of them become parents
+    OA::GEvolutionaryAlgorithm ea;
+    auto const children = manyTies(64);
+    fill(ea, {9., 9., 9.}, children);
+    OA::GEvolutionaryAlgorithmTestAccess::sortMuCommaNu(ea);
+
+    auto expected = stableOrder(children);
+    for(auto &tag : expected) {
+        tag += 3.; // the children's tags follow the three parents'
+    }
+    // The three best children are the parents, the parents went behind them
+    CHECK(tagsOf(ea, 0, 3) == std::vector<double>(expected.begin(), expected.begin() + 3));
+    CHECK(tagsOf(ea, 3, 6) == std::vector<double>{0., 1., 2.});
+    CHECK(tagsOf(ea, 6, ea.size()) == std::vector<double>(expected.begin() + 3, expected.end()));
+}
+
+TEST_CASE(
+    "the comma selection that retains the best parent keeps tied children in their order and a "
+    "tied best parent",
+    "[oa][population]"
+) {
+    // Guards against tied children exchanging places, and against the best parent giving way to a
+    // child that is only as good
+    OA::GEvolutionaryAlgorithm ea;
+    auto const children = manyTies(64);
+    fill(ea, {0., 9., 9.}, children);
+    OA::GEvolutionaryAlgorithmTestAccess::sortMuNu1Retain(ea);
+
+    auto expected = stableOrder(children);
+    for(auto &tag : expected) {
+        tag += 3.;
+    }
+    CHECK(tagsOf(ea, 0, 1) == std::vector<double>{0.});
+    CHECK(tagsOf(ea, 1, 3) == std::vector<double>(expected.begin(), expected.begin() + 2));
+}
+
+TEST_CASE(
+    "the selection of simulated annealing orders the new parents with ties in their order",
+    "[oa][population]"
+) {
+    // Every child is better than every parent, so each parent slot takes the child behind it: the
+    // new parents are the best children, best first, tied ones in their order
+    OA::GSimulatedAnnealing sa;
+    auto const children = manyTies(64);
+    fill(sa, std::vector<double>(32, 9.), children);
+    OA::GSimulatedAnnealingTestAccess::sortSA(sa);
+
+    auto expected = stableOrder(children);
+    for(auto &tag : expected) {
+        tag += 32.;
+    }
+    CHECK(tagsOf(sa, 0, 32) == std::vector<double>(expected.begin(), expected.begin() + 32));
+}
+
+TEST_CASE(
+    "the ranking of sep-CMA-ES is best first with ties by position in both directions",
+    "[oa][population]"
+) {
+    for(auto const mode : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        OA::GSepCmaEvolutionStrategy cma;
+        for(auto &p : population({2., 1., 3., 1., 2.}, mode)) {
+            cma.push_back(std::move(p));
+        }
+        auto const ranked = OA::GSepCmaEvolutionStrategyTestAccess::rank(cma);
+        if(mode == maxMode::MINIMIZE) {
+            CHECK(ranked == std::vector<std::size_t>{1, 3, 0, 4, 2});
+        }
+        else {
+            CHECK(ranked == std::vector<std::size_t>{2, 0, 4, 1, 3});
+        }
+    }
 }
 
 /******************************************************************************/

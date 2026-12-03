@@ -314,8 +314,8 @@ public:
 private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
-    // The test-access point: the unit tests pin the tie rule of the (mu+nu) selection on a hand-made
-    // population (GPopulationToolsTests.cpp); no public function runs the selection alone.
+    // The test-access point: the unit tests pin the tie rules of the selection modes on a hand-made
+    // population (GPopulationToolsTests.cpp); no public function runs a selection alone.
     friend struct GEvolutionaryAlgorithmTestAccess;
 
     /** @brief Single declaration of this class'es local data members */

@@ -233,6 +233,9 @@ public:
 private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
+    // The test-access point: the unit tests pin the order of the ranking on a hand-made population
+    // (GPopulationToolsTests.cpp); no public function ranks the offspring alone.
+    friend struct GSepCmaEvolutionStrategyTestAccess;
 
     /** @brief Single declaration of this class'es local data members (drives serialize/load/compare). */
     // The member list is written ONCE, in the static template helper below; the two localMembers()

@@ -233,14 +233,9 @@ std::shared_ptr<GPersonalityTraits> GSimulatedAnnealing::getPersonalityTraits_()
  */
 //! [sa-sort-mode]
 void GSimulatedAnnealing::sortSAMode() {
-    // Position the n_parents best children of the population right behind the parents
-    std::ranges::partial_sort(
-        this->begin() + settings_.n_parents,
-        this->begin() + 2 * settings_.n_parents,
-        this->end(),
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
-    );
+    // The children best first, so that the n_parents best stand right behind the parents; tied
+    // children keep their order
+    std::ranges::stable_sort(this->begin() + settings_.n_parents, this->end(), GBestFirst{});
 
     // Check for each parent whether it should be replaced by the corresponding child
     for(std::size_t np = 0; np < settings_.n_parents; np++) {
@@ -263,12 +258,7 @@ void GSimulatedAnnealing::sortSAMode() {
     }
 
     // Sort the new parents -- a child with a worse fitness may have replaced a parent
-    std::ranges::sort(
-        this->begin(),
-        this->begin() + settings_.n_parents,
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
-    );
+    std::ranges::stable_sort(this->begin(), this->begin() + settings_.n_parents, GBestFirst{});
 
     // Make sure the temperature gets updated
     updateTemperature();

@@ -822,12 +822,11 @@ void GType::sortMuPlusNuMode() {
 
 void GType::sortMuCommaNuMode() {
     //! [algo-ea:comma-selection]
-    std::ranges::partial_sort(
+    // The children best first; tied children keep their order
+    std::ranges::stable_sort(
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-        GOptimizationAlgorithmBase::data_cnt_.begin() + 2 * settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
+        GBestFirst{}
     );
 
     std::swap_ranges(
@@ -841,12 +840,11 @@ void GType::sortMuCommaNuMode() {
 /******************************************************************************/
 
 void GType::sortMunu1pretainMode() {
-    std::ranges::partial_sort(
+    // The children best first; tied children keep their order
+    std::ranges::stable_sort(
         GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-        GOptimizationAlgorithmBase::data_cnt_.begin() + 2 * settings_.n_parents,
         GOptimizationAlgorithmBase::data_cnt_.end(),
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
+        GBestFirst{}
     );
 
     double const best_child = minOnly_transformed_fitness(
@@ -907,12 +905,7 @@ void GType::selectParetoParents(bool include_parents) {
     // Order the surviving parent block by the min-only scalar fitness -- the EA convention (parent[0] is
     // the single-objective best for reporting, and the rank drives the recombination weighting). The
     // NSGA-II step already decided WHICH mu survive; this only orders that block.
-    std::ranges::sort(
-        this->begin(),
-        this->begin() + settings_.n_parents,
-        Gem::Common::ascendingNaNLast,
-        [](const auto &p) static { return minOnly_transformed_fitness(*p); }
-    );
+    std::ranges::stable_sort(this->begin(), this->begin() + settings_.n_parents, GBestFirst{});
 }
 
 /******************************************************************************/
