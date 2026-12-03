@@ -306,7 +306,7 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
  * <ul>
  *   <li>the solution archive is conceptually the EA's ranked parent set;
  *       ranking uses the same min-only transformed fitness helper
- *       (Gem::Geneva::minOnly_transformed_fitness) and isBetter()/settings().max_mode
+ *       (Gem::Geneva::minOnly_transformed_fitness) and isStrictlyBetter()/settings().max_mode
  *       so that maximisation problems are handled transparently;</li>
  *   <li>the per-dimension Gaussian kernel sampling is an ES-style mutation; it
  *       reuses the algorithm's inherited random-number generator

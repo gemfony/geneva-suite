@@ -1075,8 +1075,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Pareto dominance counts a tie on a criterion as neutral** (behaviour change, a defect):
   `paretoDominates()` took equal values for "worse", so (1, 2) did not dominate (1, 3). The current
   front, the NSGA-II ranking of the EA and sep-CMA-ES and the EA's archive kept such individuals.
-- **`isWorse()` means strictly worse** (behaviour change): both overloads were "not better", so equal
-  values counted as worse; `isWorse(x, y)` is now `isBetter(y, x)` and a tie is neither.
+- **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and
+  geneva's `isBetter()` / `isWorse()` (all overloads) are removed. Use `isStrictlyBetter()`,
+  `isStrictlyWorse()`, `isBetterOrEqual()` or `isWorseOrEqual()`, each for two values under a
+  `sortOrder` (common) or a `maxMode` (geneva), and in geneva also for two individuals by reference
+  (their main criterion); `GBestFirst` sorts individuals best first. A tie is neither strictly better
+  nor strictly worse (`isWorse()` was "not better", so a tie counted as worse); NaN is worse than every
+  number and equal to NaN. The protected `isBetter()` overloads of `GFixedSizePriorityQueueT` are
+  removed as well.
 - **The EA's Pareto archive is trimmed by hypervolume contribution** (behaviour change): beyond
   `n_record_best_individuals` it kept the best by the first criterion, so it held one end of the front.
   Now the member with the smallest exclusive share of the hypervolume goes, one at a time (as the
@@ -1102,7 +1108,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   dropped), a bulk insertion fills free places with the best items offered, and a replacing bulk
   insertion of which nothing is admissible throws with the queue left as it was (it was emptied).
   `setSortOrder()` orders the items held at once. A NaN evaluation is worse than every number,
-  through `Gem::Common::isBetter(x, y, sortOrder)`, which geneva's `isBetter()` / `isWorse()` use too.
+  through `Gem::Common::isStrictlyBetter(x, y, sortOrder)`, which geneva's comparisons use too.
   An insertion is all or nothing: an item that fails to be taken (a clone that throws) leaves the
   queue as it was, and the queue's own items may be offered to it.
 - **`GFixedSizePriorityQueueT::best()` / `worst()` / `at()` and its iteration hand out the item

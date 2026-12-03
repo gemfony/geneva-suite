@@ -311,21 +311,6 @@ inline bool isWorseOrEqual(double x, double y, Gem::Common::sortOrder sort_order
 
 /******************************************************************************/
 /**
- * @brief Checks whether a value is strictly better than another under a sort order.
- *
- * The same relation as isStrictlyBetter(), which replaces it.
- *
- * @param new_val The value tested for being the better one
- * @param old_val The value it is compared against
- * @param sort_order LOWERISBETTER: the smaller number is better; HIGHERISBETTER: the larger one
- * @return true if new_val is strictly better than old_val under sort_order
- */
-inline bool isBetter(double new_val, double old_val, Gem::Common::sortOrder sort_order) {
-    return isStrictlyBetter(new_val, old_val, sort_order);
-}
-
-/******************************************************************************/
-/**
  * @brief The comparator of a sort in ascending order with NaN last: isStrictlyBetter() under
  * LOWERISBETTER, a strict weak order for all doubles (std::ranges::less is none once a NaN is among
  * the values). On minimisation values, such as Geneva's min-only fitness, it sorts best first.

@@ -1588,7 +1588,7 @@ void GOptimizationAlgorithmBase::markIndividualPositions() {
 void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, double> &best_eval) {
     // We assume the same maxMode for all individuals
     const auto m = this->at(0)->settings().max_mode;
-    if(isBetter(
+    if(isStrictlyBetter(
            std::get<G_TRANSFORMED_FITNESS>(best_eval),
            std::get<G_TRANSFORMED_FITNESS>(best_known_primary_fitness_),
            m
@@ -1645,7 +1645,7 @@ bool GOptimizationAlgorithmBase::minTimePassed() const {
 bool GOptimizationAlgorithmBase::qualityHalt() const {
     // We assume the same maxMode for all individuals
     const auto m = this->at(0)->settings().max_mode;
-    if(isBetter(
+    if(isStrictlyBetter(
            std::get<G_RAW_FITNESS>(
                best_known_primary_fitness_
            ) // note: we use the raw fitness so users do not have to specify "transformed" thresholds

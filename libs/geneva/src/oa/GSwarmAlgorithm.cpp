@@ -254,7 +254,7 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
     // Update personal best only when the current position is better than the stored best. By design
     // this swarm is single-objective: it compares on transformed_fitness(0) (the master criterion).
     // init() warns once if the individuals expose multiple criteria; the others are not considered here.
-    if(isBetter(
+    if(isStrictlyBetter(
            ind_ptr->transformed_fitness(0),
            std::get<G_TRANSFORMED_FITNESS>(
                ind_ptr->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
@@ -938,7 +938,7 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
                 (*(this->begin() + first_counter))->clone<Genome::GGenome>();
         }
         else {
-            if(isBetter(
+            if(isStrictlyBetter(
                    (*(this->begin() + first_counter))->transformed_fitness(0),
                    neighborhood_bests_cnt_.at(n)->transformed_fitness(0),
                    mode
@@ -966,7 +966,7 @@ void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
 
     // Identify the best individuals among all neighborhood bests
     for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
-        if(isBetter(
+        if(isStrictlyBetter(
                neighborhood_bests_cnt_.at(n)->transformed_fitness(0),
                std::get<G_TRANSFORMED_FITNESS>(best_local_fitness),
                mode
@@ -982,7 +982,7 @@ void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
         global_best_ptr_ = neighborhood_bests_cnt_.at(best_local_id)->clone<Genome::GGenome>();
     }
     else {
-        if(isBetter(
+        if(isStrictlyBetter(
                std::get<G_TRANSFORMED_FITNESS>(best_local_fitness),
                global_best_ptr_->transformed_fitness(0),
                mode
