@@ -46,8 +46,7 @@
 #include "weft/GWeftError.hpp"
 
 using Gem::Weft::GPolymorphicRegistry;
-using Gem::Weft::
-    weft_exception; // the registry now throws Weft's own dependency-free exception type
+using Gem::Weft::weft_exception; // the registry throws Weft's own dependency-free exception type
 
 // ---------------------------------------------------------------------------
 // Toy hierarchies.
@@ -349,9 +348,9 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // A polymorphic pointer is written and read without copying its tag: the registry hands the tag
-// out as a view and both maps look a tag up as a view. Writing a pointer used to allocate twice
-// for its tag (the copy out of the registry, the key of the dispatch look-up), reading three times
-// (the tag read from the archive, the keys of create() and of the dispatch look-up). Tags are class
+// out as a view and both maps look a tag up as a view. Guards against a copy of the tag on writing
+// (out of the registry, as the key of the dispatch look-up) and on reading (the tag read from the
+// archive, the keys of create() and of the dispatch look-up). Tags are class
 // names, mostly longer than a short string holds without the heap, as the tags below are. The
 // allocations are counted by replacing the global allocation functions in this executable.
 

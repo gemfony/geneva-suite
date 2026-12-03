@@ -286,9 +286,9 @@ TEST_CASE(
     "GBinaryArchive: a tuple or array of another size than the stream holds is refused",
     "[common][archive][binary]"
 ) {
-    // Regression: the element count of a tuple or std::array was read and ignored. Loading a
-    // stream of three elements into a type of two took two and left the cursor in the middle of
-    // the data, so everything after it was read from the wrong place without an error.
+    // The element count in the stream is checked against the size of the tuple or std::array.
+    // Guards against a stream of three elements loaded into a type of two, which would leave the
+    // cursor in the middle of the data and read everything after it from the wrong place.
     {
         GBinaryOArchive oa;
         std::array<int, 3> three{1, 2, 3};

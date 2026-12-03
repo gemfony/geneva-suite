@@ -75,7 +75,7 @@ namespace Gem::Weft {
  * encoding carries none of the indeterminate padding an 80-bit @c long @c double
  * holds in its 16-byte slot. On a toolchain with no 128-bit float type
  * (@c __SIZEOF_FLOAT128__ undefined) the codec falls back to raw platform bytes,
- * which round-trip bit-exactly only within one architecture (Inv 4).
+ * which round-trip bit-exactly only within one architecture.
  */
 /******************************************************************************/
 
@@ -169,7 +169,7 @@ public:
             append_raw(raw.data(), raw.size());
 #else
             // No 128-bit float type on this toolchain: fall back to raw platform bytes. Round-trips
-            // bit-exactly within one binary on one architecture (Inv 4), but is not cross-arch portable.
+            // bit-exactly within one binary on one architecture, but is not cross-arch portable.
             append_raw(&v, sizeof(v));
 #endif
         }

@@ -174,18 +174,17 @@ TEST_CASE("GJsonArchive: float and double round-trip through text", "[common][ar
     CHECK(roundtrip<double>(-1.0 / 3.0) == -1.0 / 3.0);
 }
 
-// Regression: floating-point values are stored as their exact shortest decimal
-// (std::to_chars), NOT as a boost::json number. boost::json's number serializer is
-// not round-trip-exact for every double -- e.g. it renders the double nearest
-// 9.10938e-31 with too few digits, so a re-parse lands one ULP away. These are the
-// exact values that exposed the defect, plus the float/double edges. Every one must
-// return bit-identical.
+// Floating-point values are stored as their exact shortest decimal (std::to_chars),
+// not as a boost::json number. boost::json's number serializer is not round-trip-exact
+// for every double -- e.g. it renders the double nearest 9.10938e-31 with too few digits,
+// so a re-parse lands one ULP away. The values below include such doubles, plus the
+// float/double edges. Every one must return bit-identical.
 TEST_CASE(
     "GJsonArchive: arbitrary doubles round-trip bit-exactly (no boost::json ULP loss)",
     "[common][archive][json]"
 ) {
     const double hard[] = {
-        9.10938e-31,     // electron mass: the value that first exposed the defect
+        9.10938e-31,     // electron mass: boost::json renders it one ULP off
         1.602176634e-19, // elementary charge
         6.02214076e23,   // Avogadro
         0.1,
@@ -235,8 +234,8 @@ TEST_CASE(
 }
 
 // A program may set a decimal-comma numeric locale (LC_NUMERIC) for its own output. The codec's
-// text must not follow it: an archive written under such a locale is read under "C" and vice versa
-// (a defect: the codec used snprintf / strtod, which wrote "1,5" and refused it under "C").
+// text must not follow it: an archive written under such a locale is read under "C" and vice versa.
+// Guards against a codec whose locale-dependent conversions write "1,5" and refuse it under "C".
 namespace {
 
 /** @brief Sets LC_NUMERIC for its lifetime and restores the previous setting. */
@@ -407,7 +406,7 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------
 // A malformed archive is reported as weft_exception, with the path in the tree and the reason --
-// not as an exception of Boost.JSON or of the standard library (regression of the review W96).
+// not as an exception of Boost.JSON or of the standard library.
 
 namespace {
 

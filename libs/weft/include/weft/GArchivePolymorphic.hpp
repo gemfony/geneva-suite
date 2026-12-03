@@ -102,9 +102,8 @@ using root_check_fn = void (*)(std::vector<std::string> &gaps);
 /**
  * @brief Guards the process-wide checker list.
  *
- * Invariant 2 exception, recorded deliberately: this is a plain mutex over a leaked
- * process-wide registry, not a concurrency primitive that common/concurrency should
- * supply. The registry exists precisely to be reachable from static initializers and
+ * A plain mutex over the state of one leaked process-wide registry, not a shared
+ * concurrency building block. The registry exists precisely to be reachable from static initializers and
  * from module-time registration, so coupling it to a facility with its own static
  * lifetime would recreate the initialization-order hazard it is built to defeat.
  */
@@ -274,8 +273,8 @@ private:
         return *inst;
     }
 
-    /** @brief Guards @c map_. Invariant 2 exception for the same reason as
-     *  @ref Detail::rootCheckMutex(): a leaked, static-initialization-safe registry. */
+    /** @brief Guards @c map_: a plain mutex over the state of this leaked,
+     *  static-initialization-safe registry, as @ref Detail::rootCheckMutex(). */
     std::mutex mutex_;
     Detail::tag_map_t<entry_t> map_;
 };
