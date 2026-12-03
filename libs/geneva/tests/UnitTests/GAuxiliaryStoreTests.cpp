@@ -319,6 +319,20 @@ void checkSameScratch(
 [[gnu::noinline]] void operator delete(void *p, [[maybe_unused]] std::size_t size) noexcept {
     std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
 }
+// The nothrow forms belong to the same set: their memory is released by the operator delete above.
+// The standard library allocates through them (std::stable_partition's temporary buffer), and a
+// sanitizer's own nothrow operator new paired with the free() above is an alloc-dealloc mismatch.
+[[gnu::noinline]] void *
+operator new(std::size_t size, [[maybe_unused]] const std::nothrow_t &tag) noexcept {
+    if(countingAllocations()) {
+        ++allocationsCounted();
+    }
+    return std::malloc(size == 0 ? 1 : size); // NOLINT(cppcoreguidelines-no-malloc)
+}
+[[gnu::noinline]] void
+operator delete(void *p, [[maybe_unused]] const std::nothrow_t &tag) noexcept {
+    std::free(p); // NOLINT(cppcoreguidelines-no-malloc)
+}
 
 TEST_CASE(
     "Individual scratch: a load into an existing store equals the source for any shapes",
