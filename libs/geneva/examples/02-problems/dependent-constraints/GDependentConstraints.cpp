@@ -106,7 +106,10 @@ int main(int argc, char **argv) {
              // We want the GFunctionIndividual objects to always use bounded parameters. This is expressed in the
              // config file (config/GFunctionIndividual.json: "parameter_type": "BOUNDED_PER_PARAMETER") rather
              // than through a factory setter -- the generic GIndividualFactory re-applies its config file on
-             // every produced object, so a programmatic setter would not stick.
+             // every produced object, so a programmatic setter would not stick. The same file chooses how
+             // invalid individuals are evaluated: this example ships "eval_policy": "USESIGMOID"
+             // (config/config-overrides.json in its source directory); with the default,
+             // USESIMPLEEVALUATION, the constraints would not influence the search.
 
              //---------------------------------------------------------------------------
              // Register a progress plotter with the global optimization algorithm factory
@@ -182,6 +185,13 @@ int main(int argc, char **argv) {
              // We simply print its content here, by means of an operator<< implemented
              // in the GFunctionIndividual code.
              std::cout << "Best result found:" << '\n' << p << '\n';
+
+             // The evaluation policy of this example's configuration (USESIGMOID) makes an invalid
+             // individual worse than every valid one, so the best one found fulfils the constraints.
+             if(p->isInValid()) {
+                 std::cerr << "The best result found violates the constraints\n";
+                 return 1;
+             }
              return 0;
          }}
     );
