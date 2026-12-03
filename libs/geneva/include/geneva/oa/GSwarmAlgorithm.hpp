@@ -343,8 +343,6 @@ protected:
     void sortNeighborhoodsAndUpdateBests(maxMode mode);
     /** @brief findBests() phase 3: picks the best neighborhood best and updates the global best. */
     void updateGlobalBest(maxMode mode);
-    /** @brief findBests() phase 4: returns the best fitness tuple seen in the current iteration. */
-    [[nodiscard]] std::tuple<double, double> bestIterationFitness(maxMode mode) const;
     /** @brief Triggers an update of all individual's positions */
     virtual void updatePositions();
 

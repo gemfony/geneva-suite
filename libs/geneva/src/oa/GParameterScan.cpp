@@ -41,6 +41,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GParameterPropertyParser.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <algorithm>
@@ -282,9 +283,6 @@ void GParameterScan::resetToOptimizationStart_() {
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
 std::tuple<double, double> GParameterScan::cycleLogic_() {
-    std::tuple<double, double> best_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-
     // Apply all necessary modifications to individuals
     if(0 == simple_scan_items_) { // We have been asked to deal with specific parameters
         updateSelectedParameters();
@@ -298,26 +296,8 @@ std::tuple<double, double> GParameterScan::cycleLogic_() {
     // re-implemented in derived classes
     evaluatePopulation_();
 
-    // Retrieve information about the best fitness found and disallow re-evaluation
-    GParameterScan::iterator it;
-    std::tuple<double, double> new_eval = std::make_tuple(0., 0.);
-    // We assume that the maxMode is the same for all individuals
-    const auto m = this->at(0)->settings().max_mode;
-    for(it = this->begin(); it != this->end(); ++it) {
-        checkThat((*it)->is_processed(), "individual ", it - this->begin(), " is not processed");
-
-        new_eval = (*it)->getFitnessTuple();
-        if(isBetter(
-               std::get<G_TRANSFORMED_FITNESS>(new_eval),
-               std::get<G_TRANSFORMED_FITNESS>(best_fitness),
-               m
-           )) {
-            best_fitness = new_eval;
-        }
-    }
-
-    // Let the audience know
-    return best_fitness;
+    // The best fitness found in this iteration (an individual that is not evaluated is refused)
+    return bestFitness(*this);
 }
 
 /******************************************************************************/

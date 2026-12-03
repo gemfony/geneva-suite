@@ -39,6 +39,7 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <algorithm>
@@ -874,7 +875,7 @@ std::tuple<double, double> GSwarmAlgorithm::findBests() {
     updateAllPersonalBests();
     sortNeighborhoodsAndUpdateBests(mode);
     updateGlobalBest(mode);
-    return bestIterationFitness(mode);
+    return bestFitness(*this);
 }
 
 /******************************************************************************/
@@ -989,30 +990,6 @@ void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
             global_best_ptr_->load(neighborhood_bests_cnt_.at(best_local_id));
         }
     }
-}
-
-/******************************************************************************/
-/**
- * findBests() phase 4: identifies the best fitness among all individuals of the current iteration.
- *
- * @param mode The optimization mode (shared by all individuals)
- * @return The best raw/transformed fitness tuple found in the current iteration
- */
-std::tuple<double, double> GSwarmAlgorithm::bestIterationFitness(maxMode mode) const {
-    std::tuple<double, double> best_iteration_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-
-    for(auto const &i : *this) {
-        if(isBetter(
-               std::get<G_TRANSFORMED_FITNESS>(i->getFitnessTuple()),
-               std::get<G_TRANSFORMED_FITNESS>(best_iteration_fitness),
-               mode
-           )) {
-            best_iteration_fitness = i->getFitnessTuple();
-        }
-    }
-
-    return best_iteration_fitness;
 }
 
 /******************************************************************************/

@@ -48,6 +48,7 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -157,27 +158,8 @@ std::tuple<double, double> GConjugateGradientDescent::cycleLogic_() {
     // Trigger value calculation for all individuals (parents + children)
     evaluatePopulation_();
 
-    std::tuple<double, double> best_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-    std::tuple<double, double> fitness_candidate =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
-
-    GConjugateGradientDescent::iterator it;
-    const auto m = this->at(0)->settings().max_mode; // All individuals share the same max mode
-    for(it = this->begin(); it != this->begin() + this->settings().n_starting_points; ++it) {
-        std::get<G_RAW_FITNESS>(fitness_candidate) = (*it)->raw_fitness(0);
-        std::get<G_TRANSFORMED_FITNESS>(fitness_candidate) = (*it)->transformed_fitness(0);
-
-        if(isBetter(
-               std::get<G_TRANSFORMED_FITNESS>(fitness_candidate),
-               std::get<G_TRANSFORMED_FITNESS>(best_fitness),
-               m
-           )) {
-            best_fitness = fitness_candidate;
-        }
-    }
-
-    return best_fitness;
+    // The best of the starting points; their difference-quotient children are not reported
+    return bestFitness(std::span(this->data_cnt_).first(this->settings().n_starting_points));
 }
 
 /******************************************************************************/
