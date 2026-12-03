@@ -45,7 +45,7 @@
 #if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
 #include "hap/GXoshiro256ppSIMD.hpp" // SIMD bulk-refill engine
 #endif
-#if defined(HAP_USE_CUDA)
+#ifdef HAP_USE_CUDA
 #include "hap/GCUDARng.hpp" // GPU bulk-refill backend (cuRAND host API)
 #include <mutex>
 #include <optional>
@@ -137,7 +137,7 @@ public:
       : cpu_(static_cast<G_CPU_BASE_GENERATOR::result_type>(seed))
 #endif
     {
-#if defined(HAP_USE_CUDA)
+#ifdef HAP_USE_CUDA
         bool allowed = usesGpuRandomNumbers();
         const bool device = allowed && GCudaRNG::deviceAvailable();
         if(device) {
@@ -154,7 +154,7 @@ public:
                 // a backend whose constructor leaves by an exception does not run.
                 try {
                     gpuRandomSourceStartStage(GpuSourceStartStage::CONTEXT_CREATION);
-                    cuda_.emplace(static_cast<std::uint64_t>(seed));
+                    cuda_.emplace(seed);
                 }
                 catch(...) {
                     cuda_.reset();
@@ -202,7 +202,7 @@ public:
 
     /** @brief Releases the GPU engine, if this backend still holds one. */
     ~GFillBackend() {
-#if defined(HAP_USE_CUDA)
+#ifdef HAP_USE_CUDA
         if(cuda_) {
             countGpuRandomSource(false);
         }
@@ -217,7 +217,7 @@ public:
      * @param n   Number of 64-bit words to write
      */
     void generate(result_type *dst, std::size_t n) {
-#if defined(HAP_USE_CUDA)
+#ifdef HAP_USE_CUDA
         if(cuda_) {
             if(usesGpuRandomNumbers() && cuda_->generate(dst, n)) {
                 return;
@@ -246,7 +246,7 @@ private:
 #else
     G_CPU_BASE_GENERATOR cpu_; ///< scalar xoshiro256++ (no SIMD backend compiled in)
 #endif
-#if defined(HAP_USE_CUDA)
+#ifdef HAP_USE_CUDA
     /** @brief Drops the GPU engine; this backend uses its CPU engine from now on. */
     void releaseGpu_() {
         cuda_.reset();

@@ -82,6 +82,8 @@ public:
     GRotatingPool(GRotatingPool &&) = delete;
     GRotatingPool &operator=(const GRotatingPool &) = delete;
     GRotatingPool &operator=(GRotatingPool &&) = delete;
+    /** @brief Destroys ring_ first (joining its producer), then backend_; see the member-order note. */
+    ~GRotatingPool() = default;
 
     /** @brief Claims the next chunk and returns a pointer to its span for in-place reading.
      *  @return Pointer to CHUNK_WORDS words inside one of the pools */
