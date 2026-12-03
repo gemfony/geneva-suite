@@ -43,14 +43,17 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <ranges>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "common/GReflectiveInterfaceT.hpp"
 #include "courtier/GCourtierEnums.hpp" // processingStatus
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -59,11 +62,13 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 #include "hap/GRandomLeasePool.hpp"
+#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -185,7 +190,72 @@ private:
     std::array<std::atomic<std::size_t>, N_ITERATIONS> not_substitutable_{};
 };
 
+/**
+ * @brief Records, after each iteration of a swarm, the parameters of the members of one neighborhood
+ * together with the neighborhood and the personal-best fitness their personalities carry.
+ */
+class NeighborhoodRecorder final
+  : public Gem::Common::GReflectiveInterfaceT<
+        NeighborhoodRecorder,
+        Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM> {
+    friend struct Gem::Weft::access;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "FaultInjectorNeighborhoodRecorder";
+
+    /** @brief One member of the recorded neighborhood */
+    struct Member {
+        std::vector<double> parameters;
+        double fitness = 0.;
+        double personal_best = 0.;
+        std::size_t neighborhood = 0;
+    };
+
+    NeighborhoodRecorder() = default;
+    NeighborhoodRecorder(std::size_t neighborhood, std::size_t n_members)
+      : neighborhood_(neighborhood)
+      , n_members_(n_members) {
+    }
+
+    std::vector<std::vector<Member>> iterations; ///< The members, per iteration
+
+private:
+    void informationFunction_(
+        Gem::Geneva::infoMode im,
+        Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase const *const goa
+    ) override {
+        if(im != Gem::Geneva::infoMode::INFOPROCESSING) {
+            return;
+        }
+        iterations.emplace_back();
+        for(std::size_t i = 0; i < n_members_; ++i) {
+            auto const &ind = goa->at((neighborhood_ * n_members_) + i);
+            auto const traits = ind->getPersonalityTraits<
+                Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits>();
+            iterations.back().push_back(
+                Member{
+                    .parameters = ind->parameterValues<double>(),
+                    .fitness = ind->raw_fitness(0),
+                    .personal_best = std::get<0>(traits->getPersonalBestQuality()),
+                    .neighborhood = traits->getNeighborhood(),
+                }
+            );
+        }
+    }
+
+    std::size_t neighborhood_ = 0;
+    std::size_t n_members_ = 0;
+};
+
 } // namespace Gem::Tests
+
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::NeighborhoodRecorder) // NOLINT
 
 using namespace Gem::Tests;
 
@@ -328,6 +398,40 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         auto best = pop->getBestGlobalIndividual<FISphere>();
         REQUIRE(best);
         CHECK(std::isfinite(best->raw_fitness(0)));
+    }
+
+    SECTION("the members it lost are copies of its best, each a particle of its own") {
+        // Guards against refilling a lost neighborhood from copies of the last iteration's particles
+        GFaultInjectorRegistry::set(std::make_unique<NeighborhoodInjector>(2, 2));
+        auto recorder = std::make_shared<NeighborhoodRecorder>(2, 4);
+
+        auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+        pop->settings().n_neighborhoods = 3;
+        pop->settings().n_neighborhood_members = 4;
+        pop->settings().max_iterations = 4;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 1;
+        pop->settings().emit_termination_reason = false;
+        pop->push_back(FISphere().clone());
+        pop->registerMonitor(recorder);
+        CHECK_NOTHROW(pop->optimize());
+        GFaultInjectorRegistry::clear();
+
+        // Iterations 0 to 3; the neighborhood lost all four members in iteration 2
+        REQUIRE(recorder->iterations.size() == 4);
+        auto const &refilled = recorder->iterations[2];
+        double best_so_far = std::numeric_limits<double>::max();
+        for(std::size_t it = 0; it < 2; ++it) {
+            for(auto const &m : recorder->iterations[it]) {
+                best_so_far = std::min(best_so_far, m.fitness);
+            }
+        }
+        for(auto const &m : refilled) {
+            CHECK(m.parameters == refilled.front().parameters);
+            CHECK(m.fitness == best_so_far);
+            CHECK(m.personal_best == m.fitness);
+            CHECK(m.neighborhood == 2);
+        }
     }
 
     SECTION("in the first iteration there is nothing to seed its best with: an error says so") {

@@ -420,9 +420,6 @@ protected:
     /// transient: the number of active floating point parameters, recomputed in init()
     std::size_t n_fp_parms_ = 0;
 
-    /// transient: a copy of the last iteration's individuals, alive within one iteration
-    std::vector<std::shared_ptr<Genome::GGenome>> last_iteration_individuals_cnt_;
-
 private:
     /***************************************************************************/
     // Virtual or overridden private functions

@@ -1090,6 +1090,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **One choice of a parent in `GParChild`** (source-breaking for derived classes): the protected
   `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
   draw every child's parent through the one private choice by the recombination scheme.
+- **The swarm refills a neighborhood from its best** (behaviour change): a particle whose evaluation
+  was lost after the first iteration is replaced by a copy of its neighborhood's best, a particle of
+  its own with that point as personal best; the swarm no longer copies every particle in every
+  iteration to refill from the last iteration's positions.
 - **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and
   geneva's `isBetter()` / `isWorse()` (all overloads) are removed. Use `isStrictlyBetter()`,
   `isStrictlyWorse()`, `isBetterOrEqual()` or `isWorseOrEqual()`, each for two values under a

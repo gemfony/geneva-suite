@@ -138,8 +138,6 @@ void GSwarmAlgorithm::resetToOptimizationStart_() {
     vel_max_ = 0.;   // The dimensionless maximum velocity (recomputed in init())
     n_fp_parms_ = 0; // The active floating-point parameter count (recomputed in init())
 
-    last_iteration_individuals_cnt_.clear(); // A temporary copy of the last iteration's individuals
-
     // There is no more work to be done here, so we simply call the
     // function of the parent class
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
@@ -395,19 +393,8 @@ std::tuple<double, double> GSwarmAlgorithm::cycleLogic_() {
 void GSwarmAlgorithm::adjustNeighborhoods() {
     std::size_t first_ni_pos = 0; // Will hold the expected first position of a neighborhood
 
-    // Check that last_iteration_individuals_cnt_ has the desired size in iterations other than the first
-    checkThat(
-        not afterFirstIteration() ||
-            last_iteration_individuals_cnt_.size() ==
-                settings_.n_neighborhood_members * settings_.n_neighborhoods,
-        "last_iteration_individuals_cnt_ has size ",
-        last_iteration_individuals_cnt_.size(),
-        ", expected ",
-        settings_.n_neighborhood_members * settings_.n_neighborhoods
-    );
-
-    // Add missing items to neighborhoods that are too small. We use stored copies from the
-    // last iteration to fill in the missing items, or add random items in the first iteration.
+    // Add missing items to neighborhoods that are too small: copies of the neighborhood's best, or
+    // random items in the first iteration.
     // Neighborhoods with too many items are pruned. findBests() has sorted each neighborhood
     // according to its fitness, so we know that the best items are in the front position of each
     // neighborhood. We thus simply remove items at the end of neighborhoods that are too large.
@@ -439,23 +426,23 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
             // (n_neighborhood_members_cnt_[n] == 0, when the evaluation of every member of this
             // neighborhood failed or went missing and the consumer refilled the slots with
             // substitutes from other neighborhoods): n_missing == settings_.n_neighborhood_members, and
-            // the backfill below restores the whole neighborhood. Because the preceding neighborhoods
-            // were already repaired to the default size, first_ni_pos == n * settings_.n_neighborhood_members,
-            // which aligns with neighborhood n in the (full, default-sized) last-iteration snapshot, so
-            // the [first_ni_pos + i] reads are correctly aligned and in bounds (i < n_missing <= default).
+            // the backfill below restores the whole neighborhood.
             std::size_t const n_missing =
                 settings_.n_neighborhood_members -
                 n_neighborhood_members_cnt_[n]; // NOLINT(cppcoreguidelines-init-variables)
 
             if(afterFirstIteration()) { // The most likely case
-                // Copy the best items of this neighborhood over from the last_iteration_individuals_cnt_ vector.
-                // Each neighborhood there should have been sorted according to the individuals
-                // fitness, with the best individuals in the front of each neighborhood.
+                // Each missing particle starts at the best point the neighborhood has found, as a
+                // particle of its own: a fresh personality whose personal best is that point (the
+                // stored best carries none), and a velocity drawn in the next updatePositions()
                 for(std::size_t i = 0; i < n_missing; i++) {
-                    data_cnt_.insert(
-                        data_cnt_.begin() + first_ni_pos,
-                        (*(last_iteration_individuals_cnt_.begin() + first_ni_pos + i))->clone()
-                    );
+                    auto particle = neighborhood_bests_cnt_.at(n)->clone<Genome::GGenome>();
+                    particle->setPersonality(this->getPersonalityTraits_());
+                    auto const traits =
+                        particle->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>();
+                    traits->setNeighborhood(n);
+                    traits->registerPersonalBest(*particle);
+                    data_cnt_.insert(data_cnt_.begin() + first_ni_pos, std::move(particle));
                 }
             }
             else { // first iteration
@@ -496,8 +483,6 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
         ", expected ",
         settings_.n_neighborhoods * settings_.n_neighborhood_members
     );
-
-    last_iteration_individuals_cnt_.clear(); // Get rid of the copies
 }
 
 /******************************************************************************/
@@ -518,14 +503,10 @@ bool GSwarmAlgorithm::neighborhoodsHaveNominalValues() const {
 /******************************************************************************/
 /**
  * Triggers an update of all individual's positions. Also makes sure each
- * individual has the correct neighborhood id. Creates a copy of the last iteration's
- * individuals, if this is not the first iteration, then performs the standard position
- * update using GSwam::updatePositions(). We use the old individuals to fill in missing
- * returns in adjustNeighborhoods. This doesn't make sense for the first iteration though,
- * as individuals have not generally been evaluated then, and we do not want to fill
- * up with "dirty" individuals.
+ * individual has the correct neighborhood id, then performs the standard position
+ * update using updateIndividualPositions().
  */
-// NOLINTNEXTLINE(readability-function-size) -- single coherent per-iteration position-update driver (lazily seed missing per-slot velocity blocks, snapshot the previous iteration, then dispatch updateIndividualPositions() per neighborhood member), interleaved with the invariant checks that guard each state read before use
+// NOLINTNEXTLINE(readability-function-size) -- single coherent per-iteration position-update driver (lazily seed missing per-slot velocity blocks, then dispatch updateIndividualPositions() per neighborhood member), interleaved with the invariant checks that guard each state read before use
 void GSwarmAlgorithm::updatePositions() {
     std::size_t neighborhood_offset = 0;
     const auto start = this->begin();
@@ -549,14 +530,6 @@ void GSwarmAlgorithm::updatePositions() {
                     std::uniform_real_distribution<double>::param_type(-vel_max_, vel_max_)
                 );
             }
-        }
-    }
-
-    last_iteration_individuals_cnt_.clear();
-    if(afterFirstIteration()) {
-        // Clone the individuals and copy them over
-        for(const auto &ind_ptr : *this) {
-            last_iteration_individuals_cnt_.push_back(ind_ptr->clone<Genome::GGenome>());
         }
     }
 
