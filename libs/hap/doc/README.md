@@ -11,9 +11,9 @@ cd /your/build && make doc-hap         # this library only
 cd /your/build && make doc             # all libraries (aggregator)
 ```
 
-`doc-hap` automatically depends on `doc-common` so the Common tag file
-exists when Doxygen processes Hap (enables cross-references into Common's
-HTML).
+`doc-hap` automatically depends on `doc-weft` and `doc-common` so their tag
+files exist when Doxygen processes Hap (enables cross-references into Weft's
+and Common's HTML).
 
 ## Output location
 

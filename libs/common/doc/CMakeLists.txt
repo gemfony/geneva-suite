@@ -40,8 +40,9 @@ ENDIF ()
 SET (GEM_DOC_LIB_NAME "common")
 STRING (CONCAT GEM_DOC_LIB_DESC "Foundation: logging and recording, the concurrency "
 		"primitives, configuration parsing, helper functions, exception types")
-# No upstream libraries -- common is the foundation.
-SET (GEM_DOC_TAGFILES "")
+# Upstream: weft -- the tag file where weft's doc is built (libs/weft/doc in the build tree), and
+# the relative html path from libs/common/doc/html to libs/weft/doc/html.
+SET (GEM_DOC_TAGFILES "${CMAKE_BINARY_DIR}/libs/weft/doc/weft.tag=../../../weft/doc/html")
 
 CONFIGURE_FILE (
 	${PROJECT_SOURCE_DIR}/CMakeModules/Doxyfile.in
@@ -55,3 +56,6 @@ ADD_CUSTOM_TARGET (doc-common
 	COMMENT "Generating Doxygen documentation for the Common library"
 	VERBATIM
 )
+
+# Tag-file ordering: weft's doc must exist when common's runs.
+ADD_DEPENDENCIES (doc-common doc-weft)

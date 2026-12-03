@@ -39,9 +39,11 @@ SET (GEM_DOC_LIB_NAME "hap")
 STRING (CONCAT GEM_DOC_LIB_DESC "Random-number library: GRandomT, GRandomFactory, "
 		"distribution wrappers, xoshiro256++ "
 		"engine with optional SIMD bulk-refill")
-# Upstream: common -- the tag file where common's doc is built (libs/common/doc in the build
-# tree), and the relative html path from libs/hap/doc/html to libs/common/doc/html.
-SET (GEM_DOC_TAGFILES
+# Upstream: weft and common -- the tag files where their docs are built (libs/<lib>/doc in the build
+# tree), and the relative html paths from libs/hap/doc/html. Joined into one space-separated string
+# (see the courtier counterpart for why it is not a CMake list).
+STRING (JOIN " " GEM_DOC_TAGFILES
+		"${CMAKE_BINARY_DIR}/libs/weft/doc/weft.tag=../../../weft/doc/html"
 		"${CMAKE_BINARY_DIR}/libs/common/doc/common.tag=../../../common/doc/html")
 
 CONFIGURE_FILE (
@@ -57,6 +59,6 @@ ADD_CUSTOM_TARGET (doc-hap
 	VERBATIM
 )
 
-# Tag-file ordering: common's doc must exist when hap's runs so the upstream
-# tag file is available for cross-references.
-ADD_DEPENDENCIES (doc-hap doc-common)
+# Tag-file ordering: weft's and common's docs must exist when hap's runs so the upstream
+# tag files are available for cross-references.
+ADD_DEPENDENCIES (doc-hap doc-weft doc-common)

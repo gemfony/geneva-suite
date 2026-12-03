@@ -15,8 +15,9 @@ cd /your/build && make doc-geneva      # this library only
 cd /your/build && make doc             # all libraries (aggregator)
 ```
 
-`doc-geneva` automatically depends on `doc-common`, `doc-hap`, `doc-dietrich`
-and `doc-courtier` so all four upstream tag files exist for cross-references.
+`doc-geneva` automatically depends on `doc-weft`, `doc-common`, `doc-hap`,
+`doc-dietrich` and `doc-courtier` so all five upstream tag files exist for
+cross-references.
 
 ## Output location
 

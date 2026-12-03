@@ -36,9 +36,12 @@ SET (GEM_DOC_LIB_NAME "dietrich")
 STRING (CONCAT GEM_DOC_LIB_DESC "Plotting library: ROOT macros, gnuplot / matplotlib "
 		"scripts, CSV / .npz data exports and a self-describing manifest for an "
 		"external renderer (named for the painter C. W. E. Dietrich)")
-# Dietrich depends on common; reference its tag file for cross-links (built in libs/common/doc;
-# the html path is relative to libs/dietrich/doc/html).
-SET (GEM_DOC_TAGFILES "${CMAKE_BINARY_DIR}/libs/common/doc/common.tag=../../../common/doc/html")
+# Dietrich depends on common, and through it on weft; reference their tag files for cross-links
+# (built in libs/<lib>/doc; the html paths are relative to libs/dietrich/doc/html). Joined into one
+# space-separated string (see the courtier counterpart for why it is not a CMake list).
+STRING (JOIN " " GEM_DOC_TAGFILES
+		"${CMAKE_BINARY_DIR}/libs/weft/doc/weft.tag=../../../weft/doc/html"
+		"${CMAKE_BINARY_DIR}/libs/common/doc/common.tag=../../../common/doc/html")
 
 CONFIGURE_FILE (
 	${PROJECT_SOURCE_DIR}/CMakeModules/Doxyfile.in
@@ -53,5 +56,5 @@ ADD_CUSTOM_TARGET (doc-dietrich
 	VERBATIM
 )
 
-# Tag-file ordering: common's doc must exist when dietrich's runs.
-ADD_DEPENDENCIES (doc-dietrich doc-common)
+# Tag-file ordering: weft's and common's docs must exist when dietrich's runs.
+ADD_DEPENDENCIES (doc-dietrich doc-weft doc-common)

@@ -13,8 +13,9 @@ cd /your/build && make doc-courtier    # this library only
 cd /your/build && make doc             # all libraries (aggregator)
 ```
 
-`doc-courtier` automatically depends on `doc-common` so the upstream tag
-file exists for cross-references (courtier builds on common, and so on weft).
+`doc-courtier` automatically depends on `doc-weft` and `doc-common` so the
+upstream tag files exist for cross-references (courtier builds on common, and
+so on weft).
 
 ## Output location
 
