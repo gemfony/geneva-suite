@@ -40,11 +40,13 @@
 #include <numbers>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Geneva headers
 #include "GImageHelperFunctions.hpp"
 #include "GImageScalar.hpp"
+#include "common/GCommonEnums.hpp"
 
 /**
  * Shared CPU math for the Mona-Lisa problem of the example cuda-worker. The fitness of a candidate
@@ -67,6 +69,10 @@
  *  4. The sum: the deviation of a pixel (deviation(), three channels) is added to the part of its
  *     index inside the tile (TILE_PARTS parts -- on the GPU one thread each); the parts are joined
  *     in double in a fixed tree (joinParts()). The value is a function of the genome alone.
+ *
+ * The fitness measure (FitnessMeasure, one per run) decides what step 4 adds: `pixel` the
+ * deviations of the pixels (score()), `multi_resolution` also those of the 2x2 and 4x4 block means
+ * (scoreMultiResolution(), Pyramid). The kernels are compiled for the measure of the run.
  *
  * What remains different between the two sides is the rounding of single operations: nvcc
  * contracts a multiply and an add into one fused operation, and the device sine and cosine may
@@ -102,11 +108,111 @@ constexpr T RSF_FACTOR = T(0.04);
 template <typename T>
 constexpr T TILE_MARGIN = T(1) + T(1) / T(65536);
 
-/** @brief The target image, loaded once from a PNG: width/height and W*H*3 RGB scalars in [0,1]. */
+/**
+ * @brief What the fitness measures: the deviation of the pixels from the target (`pixel`), or in
+ * addition that of the 2x2 and 4x4 block means (`multi_resolution`). `ssim` and `ms_ssim` are
+ * named but not built yet; they are refused when the target is loaded.
+ */
+enum class FitnessMeasure {
+    pixel = 0,
+    multi_resolution = 1,
+    ssim = 2,
+    ms_ssim = 3
+};
+
+} /* namespace Gem::Geneva::MonaLisa */
+
+namespace Gem::Common {
+/** @brief The names of the fitness measures, as the configuration names them (see enum_names_v) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::MonaLisa::FitnessMeasure> =
+    std::to_array<std::pair<Gem::Geneva::MonaLisa::FitnessMeasure, std::string_view>>(
+        {{Gem::Geneva::MonaLisa::FitnessMeasure::pixel, "pixel"},
+         {Gem::Geneva::MonaLisa::FitnessMeasure::multi_resolution, "multi_resolution"},
+         {Gem::Geneva::MonaLisa::FitnessMeasure::ssim, "ssim"},
+         {Gem::Geneva::MonaLisa::FitnessMeasure::ms_ssim, "ms_ssim"}}
+    );
+} /* namespace Gem::Common */
+
+namespace Gem::Geneva::MonaLisa {
+
+/** @brief The edge of the blocks of the coarse levels of multi_resolution, in pixels */
+constexpr int LEVEL1_EDGE = 2;
+constexpr int LEVEL2_EDGE = 4;
+
+/**
+ * @brief The sum of the 2x2 block whose top left element is (@p x, @p y) in the image @p img of
+ * three channels and @p stride elements per row, channel @p c: (top left + top right) + (bottom
+ * left + bottom right), the order of the kernel's shuffles.
+ */
+template <typename T>
+T quadSum(const T *img, int stride, int x, int y, int c) {
+    const auto at = [&](int xx, int yy) {
+        return img[(static_cast<std::size_t>(yy) * stride + xx) * 3 + c];
+    };
+    return (at(x, y) + at(x + 1, y)) + (at(x, y + 1) + at(x + 1, y + 1));
+}
+
+/**
+ * @brief The target's block means at the coarse levels of multi_resolution and the weights of the
+ * levels, computed once from the target (pyramidOf()).
+ *
+ * Level 1 holds the means of the 2x2 blocks, level 2 those of the 4x4 blocks; a block counts only
+ * if it lies wholly inside the image, so a level has (W/s) x (H/s) blocks (s = 2, 4, rounded
+ * down). A 2x2 sum is quadSum() of the pixels, a 4x4 sum quadSum() of the 2x2 sums; a mean is the
+ * sum times 1/4 or 1/16 (exact). The weight of a level is the pixel count over its block count,
+ * so each level weighs as much as the full resolution (0 for a level without blocks).
+ */
+template <typename T>
+struct Pyramid {
+    std::vector<T> level1; ///< (W/2) * (H/2) * 3 block means
+    std::vector<T> level2; ///< (W/4) * (H/4) * 3 block means
+    T weight1 = T(0);      ///< the weight of level 1
+    T weight2 = T(0);      ///< the weight of level 2
+};
+
+/** @brief The Pyramid of the image @p rgb (@p W x @p H, three channels). */
+template <typename T>
+Pyramid<T> pyramidOf(int W, int H, const T *rgb) {
+    const int W1 = W / LEVEL1_EDGE, H1 = H / LEVEL1_EDGE;
+    const int W2 = W / LEVEL2_EDGE, H2 = H / LEVEL2_EDGE;
+    std::vector<T> sums1(static_cast<std::size_t>(W1) * H1 * 3);
+    for(int by = 0; by < H1; ++by) {
+        for(int bx = 0; bx < W1; ++bx) {
+            for(int c = 0; c < 3; ++c) {
+                sums1[(static_cast<std::size_t>(by) * W1 + bx) * 3 + c] =
+                    quadSum(rgb, W, 2 * bx, 2 * by, c);
+            }
+        }
+    }
+    Pyramid<T> p;
+    p.level1.resize(sums1.size());
+    for(std::size_t i = 0; i < sums1.size(); ++i) {
+        p.level1[i] = sums1[i] * T(0.25);
+    }
+    p.level2.resize(static_cast<std::size_t>(W2) * H2 * 3);
+    for(int by = 0; by < H2; ++by) {
+        for(int bx = 0; bx < W2; ++bx) {
+            for(int c = 0; c < 3; ++c) {
+                p.level2[(static_cast<std::size_t>(by) * W2 + bx) * 3 + c] =
+                    quadSum(sums1.data(), W1, 2 * bx, 2 * by, c) * T(0.0625);
+            }
+        }
+    }
+    const T pixels = static_cast<T>(static_cast<double>(W) * H);
+    p.weight1 = W1 * H1 > 0 ? pixels / static_cast<T>(W1 * H1) : T(0);
+    p.weight2 = W2 * H2 > 0 ? pixels / static_cast<T>(W2 * H2) : T(0);
+    return p;
+}
+
+/** @brief The target image, loaded once from a PNG: width/height and W*H*3 RGB scalars in [0,1],
+ *  the fitness measure of the run and, for multi_resolution, the target's block means. */
 struct Target {
     int width = 0;
     int height = 0;
     std::vector<gimage_fp_t> rgb; ///< size width*height*3
+    FitnessMeasure measure = FitnessMeasure::pixel;
+    Pyramid<gimage_fp_t> pyramid; ///< filled for multi_resolution only
 };
 
 /** @brief The process-wide target (set once before any evaluation). */
@@ -118,8 +224,21 @@ inline const Target &target() {
     return mutableTarget();
 }
 
-/** @brief Loads @p path (PNG) into the process-wide target. Throws on failure. */
-inline void loadTarget(const std::string &path) {
+/** @brief Refuses a fitness measure that is named but not built yet (ssim, ms_ssim). */
+inline void refuseUnbuiltMeasure(FitnessMeasure measure) {
+    if(measure == FitnessMeasure::ssim || measure == FitnessMeasure::ms_ssim) {
+        throw std::runtime_error(
+            "GMonaLisaProblem: the fitness measure '" + Gem::Common::enumName(measure) +
+            "' is not built yet; the measures built are pixel and multi_resolution"
+        );
+    }
+}
+
+/** @brief Loads @p path (PNG) into the process-wide target, with the fitness measure @p measure
+ *  of the run (for multi_resolution with the target's block means). Throws on failure and for a
+ *  measure not built yet. */
+inline void loadTarget(const std::string &path, FitnessMeasure measure = FitnessMeasure::pixel) {
+    refuseUnbuiltMeasure(measure);
     std::vector<float> rgbf;
     int w = 0;
     int h = 0;
@@ -131,6 +250,9 @@ inline void loadTarget(const std::string &path) {
     t.height = h;
     // loadImageToFloat always yields float; assign into the (possibly double) target buffer.
     t.rgb.assign(rgbf.begin(), rgbf.end());
+    t.measure = measure;
+    t.pyramid = measure == FitnessMeasure::multi_resolution ? pyramidOf(w, h, t.rgb.data())
+                                                            : Pyramid<gimage_fp_t>{};
 }
 
 /** @brief The circumcircle of a triangle, in pixels: centre and squared radius. */
@@ -253,16 +375,18 @@ struct RenderScratch {
 
 /**
  * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p W x @p H canvas, tile by tile,
- * and hands every pixel to @p pixel as (x, y, index inside the tile, r, g, b).
+ * and hands every pixel to @p pixel as (x, y, index inside the tile, r, g, b); after the pixels of
+ * a tile, @p tileDone gets its top left pixel (x0, y0).
  */
-template <typename T, typename PixelFunction>
+template <typename T, typename PixelFunction, typename TileFunction>
 void renderTiles(
     const T *params,
     int dim,
     int W,
     int H,
     RenderScratch<T> &scratch,
-    PixelFunction &&pixel
+    PixelFunction &&pixel,
+    TileFunction &&tileDone
 ) {
     const int NT = (dim - 3) / 10;
     const T *const bg = params + 10 * NT;
@@ -297,8 +421,22 @@ void renderTiles(
                 }
                 pixel(x, y, k, r, g, b);
             }
+            tileDone(x0, y0);
         }
     }
+}
+
+/** @brief renderTiles() without a step after each tile. */
+template <typename T, typename PixelFunction>
+void renderTiles(
+    const T *params,
+    int dim,
+    int W,
+    int H,
+    RenderScratch<T> &scratch,
+    PixelFunction &&pixel
+) {
+    renderTiles(params, dim, W, H, scratch, pixel, [](int, int) {});
 }
 
 /**
@@ -314,6 +452,84 @@ T score(const T *params, int dim, int W, int H, const T *targetRGB, RenderScratc
         parts[k] += deviation(targetRGB[idx + 1], g);
         parts[k] += deviation(targetRGB[idx + 2], b);
     });
+    return static_cast<T>(joinParts(parts));
+}
+
+/** @brief The deviation of a block whose colour sums (@p r, @p g, @p b) times @p scale are its
+ *  means from the target's block means @p t, the three channels in order. */
+template <typename T>
+T blockDeviation(const T *t, T scale, T r, T g, T b) {
+    return deviation(t[0], r * scale) + deviation(t[1], g * scale) + deviation(t[2], b * scale);
+}
+
+/**
+ * @brief The measure multi_resolution: score() plus, per tile, the weighted deviations of the 2x2
+ * and 4x4 block means from those of the target (@p pyramid, see Pyramid). A block's weighted
+ * deviation is added to the part of its top left pixel, after that pixel's own deviation, as in
+ * the kernel.
+ */
+template <typename T>
+T scoreMultiResolution(
+    const T *params,
+    int dim,
+    int W,
+    int H,
+    const T *targetRGB,
+    const Pyramid<T> &pyramid,
+    RenderScratch<T> &scratch
+) {
+    constexpr int E1 = TILE / LEVEL1_EDGE; // the 2x2 blocks along a tile's edge
+    constexpr int E2 = TILE / LEVEL2_EDGE;
+    std::array<T, TILE_PARTS> parts{};
+    std::array<T, TILE_PARTS * 3> tile{}; // the tile's colours (0 outside the image)
+    std::array<T, E1 * E1 * 3> sums1{};   // the tile's 2x2 sums
+    const auto pixel = [&](int x, int y, int k, T r, T g, T b) {
+        const std::size_t idx = (static_cast<std::size_t>(y) * W + x) * 3;
+        parts[k] += deviation(targetRGB[idx], r);
+        parts[k] += deviation(targetRGB[idx + 1], g);
+        parts[k] += deviation(targetRGB[idx + 2], b);
+        tile[k * 3 + 0] = r;
+        tile[k * 3 + 1] = g;
+        tile[k * 3 + 2] = b;
+    };
+    const auto coarse = [&](int x0, int y0) {
+        for(int by = 0; by < E1; ++by) {
+            for(int bx = 0; bx < E1; ++bx) {
+                T *const s = sums1.data() + (by * E1 + bx) * 3;
+                for(int c = 0; c < 3; ++c) {
+                    s[c] = quadSum(tile.data(), TILE, 2 * bx, 2 * by, c);
+                }
+                const int x = x0 + 2 * bx;
+                const int y = y0 + 2 * by;
+                if(x + 1 < W && y + 1 < H) {
+                    const T *t = pyramid.level1.data() +
+                                 (static_cast<std::size_t>(y / 2) * (W / 2) + x / 2) * 3;
+                    const T weighted =
+                        pyramid.weight1 * blockDeviation(t, T(0.25), s[0], s[1], s[2]);
+                    parts[(2 * by) * TILE + 2 * bx] += weighted;
+                }
+            }
+        }
+        for(int by = 0; by < E2; ++by) {
+            for(int bx = 0; bx < E2; ++bx) {
+                const int x = x0 + 4 * bx;
+                const int y = y0 + 4 * by;
+                if(x + 3 < W && y + 3 < H) {
+                    std::array<T, 3> s{};
+                    for(int c = 0; c < 3; ++c) {
+                        s[c] = quadSum(sums1.data(), E1, 2 * bx, 2 * by, c);
+                    }
+                    const T *t = pyramid.level2.data() +
+                                 (static_cast<std::size_t>(y / 4) * (W / 4) + x / 4) * 3;
+                    const T weighted =
+                        pyramid.weight2 * blockDeviation(t, T(0.0625), s[0], s[1], s[2]);
+                    parts[(4 * by) * TILE + 4 * bx] += weighted;
+                }
+            }
+        }
+        tile.fill(T(0));
+    };
+    renderTiles(params, dim, W, H, scratch, pixel, coarse);
     return static_cast<T>(joinParts(parts));
 }
 
@@ -337,7 +553,8 @@ void renderToRGB(const T *params, int dim, int W, int H, std::vector<unsigned ch
     });
 }
 
-/** @brief Convenience: score a genome against the process-wide target. Throws a std::runtime_error
+/** @brief Convenience: score a genome against the process-wide target with the run's fitness
+ *  measure. Throws a std::runtime_error
  *  if no target has been loaded in this process, so that an evaluation without a target fails
  *  instead of scoring nothing. */
 inline gimage_fp_t scoreAgainstTarget(const gimage_fp_t *params, int dim) {
@@ -349,6 +566,17 @@ inline gimage_fp_t scoreAgainstTarget(const gimage_fp_t *params, int dim) {
         );
     }
     static thread_local RenderScratch<gimage_fp_t> scratch;
+    if(t.measure == FitnessMeasure::multi_resolution) {
+        return scoreMultiResolution(
+            params,
+            dim,
+            t.width,
+            t.height,
+            t.rgb.data(),
+            t.pyramid,
+            scratch
+        );
+    }
     return score(params, dim, t.width, t.height, t.rgb.data(), scratch);
 }
 

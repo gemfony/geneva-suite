@@ -35,7 +35,9 @@
  * @file
  * Example cuda-worker -- the Mona-Lisa problem: evolve a set of alpha-blended circle-triangles so
  * that their superimposition resembles a target image. The candidate fitness is the
- * per-pixel/per-channel deviation from the target through a rational saturation function.
+ * per-pixel/per-channel deviation from the target through a rational saturation function (the
+ * fitness measure pixel); the measure multi_resolution adds the deviations of the 2x2 and 4x4 block
+ * means (key fitness_measure of config/GImageGeneral.json, read in every process with the target).
  *
  * This is a THIN program: the optimization individual (GImageIndividual) AND its GPU marshaller
  * (GMonaLisaGPUMarshaller) are contributed by ONE runtime-loaded shared object (libGImageIndividual.so),
@@ -266,6 +268,7 @@ int main(int argc, char **argv) {
     bool logImages = false;
     bool emitBestOnly = false;
     int parityCheckN = 0;
+    auto fitnessMeasure = MonaLisa::FitnessMeasure::pixel;
 
     Gem::Common::GParserBuilder gpb;
     gpb.registerFileParameter<std::string>(
@@ -275,6 +278,18 @@ int main(int argc, char **argv) {
         Gem::Common::VAR_IS_ESSENTIAL,
         "The target image (PNG) the triangle superimposition should resemble;"
         " also defines the canvas resolution"
+    );
+    gpb.registerFileParameter<MonaLisa::FitnessMeasure>(
+        "fitness_measure",
+        fitnessMeasure,
+        MonaLisa::FitnessMeasure::pixel,
+        Gem::Common::VAR_IS_ESSENTIAL,
+        "What the fitness measures, for the CPU and the GPU alike (the kernel is compiled for "
+        "it):\n"
+        "pixel: the deviation of each pixel from the target;\n"
+        "multi_resolution: in addition that of the means of the 2x2 and 4x4 blocks, each level\n"
+        "weighted by its pixel count over its block count;\n"
+        "ssim and ms_ssim are not built yet and are refused"
     );
     gpb.registerFileParameter<std::string>(
         "gpu_config",
@@ -324,10 +339,11 @@ int main(int argc, char **argv) {
              // of over the wire. A configuration refresh needs no target (and has none when the
              // configs are materialized).
              if(not Gem::Common::GParserBuilder::updateInPlace()) {
-                 Gem::Geneva::MonaLisa::loadTarget(targetFile);
+                 Gem::Geneva::MonaLisa::loadTarget(targetFile, fitnessMeasure);
                  const auto &tgt = Gem::Geneva::MonaLisa::target();
                  GEM_LOGGER << "cuda-worker (Mona-Lisa): target " << targetFile << " (" << tgt.width
-                            << "x" << tgt.height << ")" << '\n'
+                            << "x" << tgt.height << "), fitness measure "
+                            << Gem::Common::enumName(tgt.measure) << '\n'
                             << GEM_LOGGING;
              }
              return std::nullopt;

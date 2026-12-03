@@ -48,25 +48,44 @@
 //     ... 1, then the eight warp sums at the distances 4, 2, 1. One write per item, no atomics: the
 //     same item gives the same value at every launch.
 //
+// The fitness measure is a compile-time constant: the marshaller passes MONALISA_FITNESS_MEASURE
+// (GMonaLisaProblem.hpp, FitnessMeasure: 0 pixel, 1 multi_resolution) when the consumer compiles
+// the kernel, so a measure costs nothing in another one. multi_resolution adds to step 4 the
+// deviations of the 2x2 and 4x4 block means (the steps of the host's scoreMultiResolution()): each
+// block lies inside a tile; its sum is formed by shuffles inside a warp (two rows of the tile), the
+// lower half of a 4x4 block through shared memory from the next warp, and its weighted deviation
+// is added to the part of the thread of the block's top left pixel.
+//
 // Only nvcc's contraction of a multiply and an add into one fused operation in the per-pixel steps,
 // and the device sine and cosine, can make a pixel's value differ from the host's.
 //
-// problem-constant blob (doubles): [W, H, target(W*H*3)].
+// problem-constant blob (doubles): [W, H, target(W*H*3)], for multi_resolution followed by
+// [weight1, weight2, level1((W/2)*(H/2)*3), level2((W/4)*(H/4)*3)] (the target's block means).
 // per-item parameters (dim = 10*NT + 3): per triangle [cx cy radius a1 a2 a3 r g b alpha], then bg[3].
 //
 // Shared memory (dynamic, sized at launch by GMonaLisaGPUMarshaller::sharedMemoryPerBlock()):
 // 8 doubles for the warp sums, the tile's bit mask (one 32-bit word per 32 triangles, padded to an
-// even number of words), then 6 doubles per triangle (x1, y1, x2, y2, x3, y3).
+// even number of words), 6 doubles per triangle (x1, y1, x2, y2, x3, y3), then for
+// multi_resolution the lower halves of the tile's 4x4 block sums (COARSE_SCALARS doubles).
 //
 // The GPU consumer launches one block per item of the 256 threads the marshaller asks for
 // (parallelWorkPerItem()) and refuses, before the launch, more shared memory than a block gets. A
 // launch without them anyway scores nothing: every item gets NaN, which Geneva treats as an
 // evaluation error.
 
-#define TILE        16
-#define TILE_PARTS  (TILE * TILE)
-#define WARPS       (TILE_PARTS / 32)
-#define TRI_SCALARS 6
+#define TILE           16
+#define TILE_PARTS     (TILE * TILE)
+#define WARPS          (TILE_PARTS / 32)
+#define COARSE_SCALARS ((TILE / 4) * (TILE / 4) * 3) // the lower halves of the 4x4 blocks
+#define TRI_SCALARS    6
+
+#ifndef MONALISA_FITNESS_MEASURE
+#error "MONALISA_FITNESS_MEASURE is not defined: the marshaller passes it (kernelDefinitions())"
+#endif
+#if MONALISA_FITNESS_MEASURE != 0 && MONALISA_FITNESS_MEASURE != 1
+#error "This kernel computes the fitness measures pixel (0) and multi_resolution (1) only"
+#endif
+#define MULTI_RESOLUTION (MONALISA_FITNESS_MEASURE == 1)
 
 __device__ __forceinline__ void circleOf(const double *tri, int W, int H, double *out) {
     const double radius = __dmul_rn(tri[2], (double)(W < H ? W : H));
@@ -143,6 +162,78 @@ __device__ __forceinline__ void addDeviation(
     part += deviation(t[2], b);
 }
 
+#if MULTI_RESOLUTION
+// The deviation of a block whose colour sums (r, g, b) times scale are its means from the target's
+// block means t, the three channels in order
+__device__ __forceinline__ double
+blockDeviation(const double *t, double scale, double r, double g, double b) {
+    return deviation(t[0], __dmul_rn(r, scale)) + deviation(t[1], __dmul_rn(g, scale)) +
+           deviation(t[2], __dmul_rn(b, scale));
+}
+
+// The coarse levels of multi_resolution for the pixel (x, y) of the thread tid with the colour
+// (r, g, b) (0 outside the image). A warp holds two rows of the tile; a 2x2 sum is (top left + top
+// right) + (bottom left + bottom right), formed in the lane of the top left pixel; a 4x4 sum is
+// the same of its four 2x2 sums, its lower half taken from the next warp through s_coarse. A block
+// wholly inside the image adds its weighted deviation to the part of its top left pixel's thread.
+// Called by every thread of the block (it synchronizes).
+__device__ __forceinline__ void addCoarseLevels(
+    double &part,
+    double *s_coarse,
+    const double *coarse,
+    int W,
+    int H,
+    int x,
+    int y,
+    int tid,
+    double r,
+    double g,
+    double b
+) {
+    const double *level1 = coarse + 2;
+    const double *level2 = level1 + (long long)(W / 2) * (H / 2) * 3;
+    const int lane = tid % 32;
+    const int warp = tid / 32;
+    const int tx = tid % TILE;
+
+    const double hr = r + __shfl_down_sync(0xffffffffu, r, 1);
+    const double hg = g + __shfl_down_sync(0xffffffffu, g, 1);
+    const double hb = b + __shfl_down_sync(0xffffffffu, b, 1);
+    const double sr = hr + __shfl_down_sync(0xffffffffu, hr, 16);
+    const double sg = hg + __shfl_down_sync(0xffffffffu, hg, 16);
+    const double sb = hb + __shfl_down_sync(0xffffffffu, hb, 16);
+    if(lane < TILE && tx % 2 == 0 && x + 1 < W && y + 1 < H) {
+        const double *t = level1 + ((long long)(y / 2) * (W / 2) + x / 2) * 3;
+        part += __dmul_rn(coarse[0], blockDeviation(t, 0.25, sr, sg, sb));
+    }
+
+    const double qr = sr + __shfl_down_sync(0xffffffffu, sr, 2);
+    const double qg = sg + __shfl_down_sync(0xffffffffu, sg, 2);
+    const double qb = sb + __shfl_down_sync(0xffffffffu, sb, 2);
+    const bool holds4 = lane < TILE && tx % 4 == 0;
+    const int slot = ((warp / 2) * (TILE / 4) + tx / 4) * 3;
+    if(holds4 && warp % 2 == 1) {
+        s_coarse[slot + 0] = qr;
+        s_coarse[slot + 1] = qg;
+        s_coarse[slot + 2] = qb;
+    }
+    __syncthreads();
+    if(holds4 && warp % 2 == 0 && x + 3 < W && y + 3 < H) {
+        const double *t = level2 + ((long long)(y / 4) * (W / 4) + x / 4) * 3;
+        part += __dmul_rn(
+            coarse[1],
+            blockDeviation(
+                t,
+                0.0625,
+                qr + s_coarse[slot + 0],
+                qg + s_coarse[slot + 1],
+                qb + s_coarse[slot + 2]
+            )
+        );
+    }
+}
+#endif
+
 // The group sums of the parts at the distances 4, 2, 1 (the warp sums are in w[0..WARPS-1])
 __device__ __forceinline__ double joinGroups(double *w) {
     for(int s = WARPS / 2; s > 0; s /= 2) {
@@ -157,7 +248,8 @@ __device__ __forceinline__ double joinGroups(double *w) {
 __device__ __forceinline__ long long sharedBytes(int NT) {
     const int words = (NT + 31) / 32;
     return 8LL * sizeof(double) + (long long)(words + words % 2) * 4 +
-           (long long)NT * TRI_SCALARS * sizeof(double);
+           (long long)NT * TRI_SCALARS * sizeof(double) +
+           (MULTI_RESOLUTION ? COARSE_SCALARS * (long long)sizeof(double) : 0LL);
 }
 
 extern "C" __global__ void evaluate(
@@ -178,6 +270,9 @@ extern "C" __global__ void evaluate(
     const int H = (int)pc[1];
     const double *target = pc + 2;
     const int NT = (dim - 3) / 10;
+#if MULTI_RESOLUTION
+    const double *coarse = target + (long long)W * H * 3;
+#endif
 
     // The bytes of dynamic shared memory this launch gave each block (the PTX special register)
     unsigned int cache_bytes = 0;
@@ -205,6 +300,9 @@ extern "C" __global__ void evaluate(
     double *const s_warp = s_mem;
     unsigned int *const s_mask = reinterpret_cast<unsigned int *>(s_mem + WARPS);
     double *const s_tri = reinterpret_cast<double *>(s_mask + words + words % 2);
+#if MULTI_RESOLUTION
+    double *const s_coarse = s_tri + NT * TRI_SCALARS;
+#endif
 
     for(int t = tid; t < NT; t += TILE_PARTS) {
         cornersOf(p + t * 10, W, H, s_tri + t * TRI_SCALARS);
@@ -232,10 +330,13 @@ extern "C" __global__ void evaluate(
 
             const int x = x0 + tid % TILE;
             const int y = y0 + tid / TILE;
+            double r = 0.0, g = 0.0, b = 0.0; // outside the image: in no block
             if(x < W && y < H) {
                 const double px = x + 0.5;
                 const double py = y + 0.5;
-                double r = p[10 * NT + 0], g = p[10 * NT + 1], b = p[10 * NT + 2];
+                r = p[10 * NT + 0];
+                g = p[10 * NT + 1];
+                b = p[10 * NT + 2];
                 for(int w = 0; w < words; ++w) {
                     unsigned int bits = s_mask[w];
                     while(bits != 0u) {
@@ -251,6 +352,9 @@ extern "C" __global__ void evaluate(
                 }
                 addDeviation(part, target, W, x, y, r, g, b);
             }
+#if MULTI_RESOLUTION
+            addCoarseLevels(part, s_coarse, coarse, W, H, x, y, tid, r, g, b);
+#endif
             __syncthreads(); // the next tile's list overwrites the mask
         }
     }
