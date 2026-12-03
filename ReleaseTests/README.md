@@ -161,7 +161,8 @@ built, MPI off, no GPU) is reported as `skip` with the reason.
 | `consumer/threaded` | SHORT | the simple optimizer runs to its end with the threaded consumer |
 | `consumer/websocket` | LONG | not implemented yet: reported as skipped |
 | `consumer/mpi` | LONG, MPI cells | the MPI example runs under `mpirun -np 3` to its end |
-| `algorithm/<mnemonic>` | SHORT | the simple optimizer runs each of a fixed list of algorithms to its end |
+| `algorithm/list` | SHORT | the simple optimizer's `--help` lists at least one algorithm (read with `CMakeModules/GemAlgorithmMnemonics.cmake`, as the ctest entries read it) |
+| `algorithm/<mnemonic>` | SHORT | every listed algorithm runs once, minimizing, for three iterations, ends with 0 and reports an iteration |
 | `algorithm/goptimizer-config-roundtrip` | SHORT | with no configuration files the program writes its defaults, and a second run reads them |
 | `algorithm/checkpoint-identity` | SHORT | an EA run writes checkpoints, and a second run started from one accepts it |
 | `example/simple-optimizer` | SHORT | the simple optimizer runs with its defaults |

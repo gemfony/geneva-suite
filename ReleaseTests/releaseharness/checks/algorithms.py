@@ -1,53 +1,82 @@
 """Optimization-algorithm checks.
 
-Runs each algorithm to completion on a simple individual via the example simple-optimizer, which
-selects the algorithm with ``--algorithm`` (ea/sa/swarm/gd/ps). The GOptimizer config
-round-trip and checkpoint save/restore identity are structured stubs.
+Runs every algorithm the program offers once, short and minimizing, on the simple-optimizer
+example: the mnemonics are read from the program's ``--help`` (the listing of the algorithms
+the library registered), so an algorithm added to the library is run without a change here.
+Further checks regenerate the default configuration files and restore an EA checkpoint.
 """
 
 from __future__ import annotations
 
 import time
 
-from ..model import CheckResult, Tier
-from ..runner import GUEST_BUILD, JobContext
+from ..model import CheckResult, Status, Tier
+from ..runner import GUEST_BUILD, GUEST_SRC, JobContext
 
 # Run from the example's own build dir so it finds/creates ./config/GOptimizer.json.
 _SIMPLE_DIR = "libs/geneva/examples/01-getting-started/simple-optimizer"
 _SIMPLE = "./GSimpleOptimizer"
-_ALGOS = {
-    "ea": "Evolutionary Algorithm",
-    "sa": "Simulated Annealing",
-    "swarm": "Swarm",
-    "cgd": "Gradient Descent",
-    "ps": "Parameter Scan",
-}
+
+# Prints "mnemonic: <m>" for every algorithm of the program's --help, through the parser the
+# ctest entries use (CMakeModules/GemAlgorithmMnemonics.cmake), so the listing is read one way.
+_LIST_MNEMONICS = (
+    "set -e\n"
+    "script=$(mktemp --suffix=.cmake)\n"
+    f"printf '%s\\n' 'include({GUEST_SRC}/CMakeModules/GemAlgorithmMnemonics.cmake)' "
+    "'gem_algorithm_mnemonics(${PROGRAM} offered)' "
+    "'foreach(m IN LISTS offered)' 'message(NOTICE \"mnemonic: ${m}\")' 'endforeach()' "
+    '> "$script"\n'
+    f'cmake -DPROGRAM={GUEST_BUILD}/{_SIMPLE_DIR}/{_SIMPLE} -P "$script"\n'
+)
+
+# A short run, as every development run: three iterations whatever the stall, minimizing.
+_SHORT_RUN = '{ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } }'
+_MINIMIZE = '{ "max_mode": { "value": "MINIMIZE" } }'
+
+
+def _run_one(ctx: JobContext, mnemonic: str) -> CheckResult:
+    """Runs one algorithm alone in a directory of its own; PASS needs exit 0 and an iteration."""
+    started = time.monotonic()
+    script = (
+        "set -e\n"
+        f"d=$(mktemp -d {GUEST_BUILD}/algorithm-{mnemonic}-XXXXXX)\n"
+        'cd "$d" && mkdir config\n'
+        f"echo '{_MINIMIZE}' > config/GFunctionIndividual.json\n"
+        f"echo '{_SHORT_RUN}' > short.json\n"
+        f'{GUEST_BUILD}/{_SIMPLE_DIR}/{_SIMPLE} -c stc -a "{mnemonic}($d/short.json)" > run.log 2>&1 '
+        '|| { tail -20 run.log; exit 1; }\n'
+        "n=$(grep -cE '^[0-9]+: \\(' run.log || true)\n"
+        '[ "$n" -ge 1 ] || { echo "the run reported no iteration"; tail -20 run.log; exit 1; }\n'
+        f'echo "{mnemonic}: $n iterations"\n'
+    )
+    res = ctx.exec_in_guest(["bash", "-lc", script], workdir=GUEST_BUILD, timeout=120)
+    return ctx.record(f"algorithm/{mnemonic}", Tier.SHORT, res, started=started)
 
 
 def run_all_algorithms(ctx: JobContext) -> list[CheckResult]:
-    """Smoke-run each algorithm (EA, SA, Swarm, GD, PS) end-to-end on the
-    simple-optimizer example.
+    """Runs every algorithm the program lists once (``algorithm/<mnemonic>``).
 
-    SHORT tier so this runs in --medium (the example's stall criterion converges
-    in seconds, so all five together take a few minutes wall-clock; the 300 s
-    per-algorithm cap is the safety net for stuck runs, not the typical case).
+    The listing itself is a check (``algorithm/list``): it fails when the program's help names
+    no algorithm, so that an empty listing cannot pass as "every algorithm ran".
     """
     tier = Tier.SHORT
     if not ctx.job.spec.build_examples:
         return [ctx.skipped("algorithm/all", tier, "examples not built")]
     if not ctx.should_run(tier):
         return [ctx.skipped("algorithm/all", tier, "skipped")]
-    out: list[CheckResult] = []
-    for key in _ALGOS:
-        started = time.monotonic()
-        res = ctx.exec_in_guest(
-            ["bash", "-lc",
-             f"cd {GUEST_BUILD}/{_SIMPLE_DIR} && "
-             f"{_SIMPLE} -a {key} -c stc"],
-            workdir=GUEST_BUILD, timeout=300,
-        )
-        out.append(ctx.record(f"algorithm/{key}", tier, res, started=started))
-    return out
+    started = time.monotonic()
+    res = ctx.exec_in_guest(["bash", "-lc", _LIST_MNEMONICS], workdir=GUEST_BUILD, timeout=120)
+    listing = ctx.record("algorithm/list", tier, res, started=started)
+    if ctx.dry_run or listing.status is not Status.PASS:
+        return [listing]
+    mnemonics = [line.split("mnemonic: ", 1)[1].strip()
+                 for line in (res.stdout + res.stderr).splitlines() if "mnemonic: " in line]
+    if not mnemonics:
+        listing.status = Status.FAIL
+        listing.message = "the program's --help lists no algorithm"
+        return [listing]
+    listing.message = f"{len(mnemonics)} algorithms: {', '.join(mnemonics)}"
+    return [listing] + [_run_one(ctx, m) for m in mnemonics]
 
 
 def goptimizer_config_roundtrip(ctx: JobContext) -> CheckResult:
