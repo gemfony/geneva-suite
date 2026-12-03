@@ -91,6 +91,8 @@ FUNCTION(GEM_STAMP_PROGRAM _target)
 	IF(NOT _rc EQUAL 0)
 		MESSAGE(FATAL_ERROR "GEM_STAMP_PROGRAM(${_target}): ${_err}")
 	ENDIF()
+	# The source written now is the script's output: a changed script configures again
+	SET_PROPERTY(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${GEM_PROGRAM_STAMP_SCRIPT})
 	SET(_identity "")
 	IF(_out MATCHES "Program identity: ([^\n]*)")
 		SET(_identity "${CMAKE_MATCH_1}")
