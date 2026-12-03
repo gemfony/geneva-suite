@@ -95,7 +95,9 @@ void GImageIndividual::Config::check() const {
     };
 
     // [1,1000]: the GPU kernels cache the triangles in the 48 KB of shared memory a block gets (the
-    // double kernel 48 bytes per triangle, GMonaLisaGPUMarshaller::sharedMemoryPerBlock())
+    // double kernel 48 bytes per triangle, GMonaLisaGPUMarshaller::sharedMemoryPerBlock()). With
+    // the fitness measure ssim the double kernel takes at most 682; the GPU consumer refuses more
+    // at its first dispatch.
     checkValueRange<std::size_t>(n_triangles, 1, 1000, false, false, GFNOWARNING, "n_triangles");
     range(min_size, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_size");
     range(max_size, min_size, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_size");

@@ -5,9 +5,11 @@ Goal
 ----
 Evolve a set of alpha-blended circle-triangles whose superimposition resembles a target image. Each
 candidate is a GImageIndividual: N triangles (10 parameters each: centre, radius, three angles, RGB,
-alpha) plus a background colour. The fitness is the per-pixel, per-channel deviation of the rendered
-candidate from the target image, passed through a rational saturation function -- the smaller, the
-closer the resemblance.
+alpha) plus a background colour. The fitness measures how far the rendered candidate is from the
+target image -- the smaller, the closer the resemblance. What it measures is chosen with the key
+fitness_measure (see below): by default the per-pixel, per-channel deviation, passed through a
+rational saturation function; in addition that of the 2x2 and 4x4 block means; or the structural
+dissimilarity (1 - SSIM) of the 11 x 11 windows. The CPU and the GPU compute the same measure.
 
 What is new
 -----------
@@ -69,6 +71,10 @@ Example-specific settings are config-file keys in config/GImageGeneral.json (edi
   log_images       Write the best candidate image per iteration (default true)
   emit_best_only   Only emit an image when the best result improved (default true)
   parity_check_n   If > 0: run a GPU/CPU parity check over this many random individuals and exit
+  fitness_measure  pixel (default), multi_resolution or ssim (an image of at least 11 x 11 pixels)
+  start_population A file of start individuals, one per line; if it exists the run starts from
+                   them, if not the run writes its own start population there (with log_images and
+                   a report_interval other than 0), so further runs start alike
 
 The size of the triangles is set in config/GImageIndividual.json:
   min_size, max_size  the range of a triangle's radius, as a fraction of the shorter canvas side

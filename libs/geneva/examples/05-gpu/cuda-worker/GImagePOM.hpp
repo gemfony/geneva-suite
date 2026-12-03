@@ -37,8 +37,12 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <algorithm>
+#include <charconv>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
+#include <format>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -48,6 +52,9 @@
 
 // Geneva headers go here
 #include "common/GArchiveNamed.hpp"
+#include "common/GChecks.hpp"
+#include "common/GCommonHelperFunctions.hpp"
+#include "common/concurrency/GContentId.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "weft/GArchivePolymorphic.hpp"
@@ -56,6 +63,74 @@
 #include "GImageHelperFunctions.hpp"
 #include "GImageScalar.hpp"
 #include "GMonaLisaProblem.hpp"
+
+namespace Gem::Geneva::MonaLisa {
+
+/**
+ * @brief The text of a start population (key start_population of GImageGeneral.json): one line per
+ * individual, its parameter values @p individuals in genome order, each the shortest decimal that
+ * reads back as the same value, separated by blanks.
+ */
+inline std::string startPopulationText(std::vector<std::vector<gimage_fp_t>> const &individuals) {
+    std::string text;
+    for(auto const &values : individuals) {
+        for(std::size_t i = 0; i < values.size(); ++i) {
+            text += std::format("{}{}", i == 0 ? "" : " ", values[i]);
+        }
+        text += '\n';
+    }
+    return text;
+}
+
+/**
+ * @brief The individuals of the start population text @p text (startPopulationText()): one per
+ * line, the last line with or without its line end. Throws on a value that is not a number (also a
+ * '\r' of a Windows line end), on a line without values and on a text without an individual.
+ */
+inline std::vector<std::vector<gimage_fp_t>> readStartPopulation(std::string const &text) {
+    std::vector<std::vector<gimage_fp_t>> individuals;
+    char const *const end = text.data() + text.size();
+    for(char const *at = text.data(); at < end;) {
+        char const *const line_end = std::find(at, end, '\n');
+        auto &values = individuals.emplace_back();
+        while(at < line_end) {
+            if(*at == ' ') {
+                ++at;
+                continue;
+            }
+            gimage_fp_t v{};
+            auto const [next, ec] = std::from_chars(at, line_end, v);
+            Gem::Common::checkThat(
+                ec == std::errc{},
+                "readStartPopulation(): not a number in line ",
+                individuals.size()
+            );
+            values.push_back(v);
+            at = next;
+        }
+        Gem::Common::checkThat(
+            not values.empty(),
+            "readStartPopulation(): line ",
+            individuals.size(),
+            " holds no value"
+        );
+        at = line_end == end ? end : line_end + 1;
+    }
+    Gem::Common::checkThat(not individuals.empty(), "readStartPopulation(): no individual");
+    return individuals;
+}
+
+/** @brief An id of the text @p text (32 hexadecimal digits), to compare start populations */
+inline std::string textId(std::string const &text) {
+    Gem::Common::Concurrency::GContentHasher128 hasher;
+    for(char const c : text) {
+        hasher.absorb(static_cast<std::uint8_t>(c));
+    }
+    auto const id = hasher.id();
+    return std::format("{:016x}{:016x}", id.hi, id.lo);
+}
+
+} /* namespace Gem::Geneva::MonaLisa */
 
 namespace Gem::Geneva {
 /******************************************************************************/
@@ -147,7 +222,8 @@ class GImagePOM final : public OA::GBasePluggableOM {
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::make_member("resultImageDirectory_", self.resultImageDirectory_),
-            Gem::Common::make_member("emitBestOnly_", self.emitBestOnly_)
+            Gem::Common::make_member("emitBestOnly_", self.emitBestOnly_),
+            Gem::Common::make_member("startPopulationFile_", self.startPopulationFile_)
         );
     }
 
@@ -170,10 +246,17 @@ public:
      *
      * @param resultDirectory The directory to which result images should be written
      * @param emitBestOnly Whether only images for improved iterations should be emitted
+     * @param startPopulationFile Where the start population is written if no such file exists
+     *        yet (empty: nowhere)
      */
-    GImagePOM(const std::string &resultDirectory, bool emitBestOnly)
+    GImagePOM(
+        const std::string &resultDirectory,
+        bool emitBestOnly,
+        const std::string &startPopulationFile = {}
+    )
       : resultImageDirectory_(GImagePOM::trailingSlash(resultDirectory))
-      , emitBestOnly_(emitBestOnly) {
+      , emitBestOnly_(emitBestOnly)
+      , startPopulationFile_(startPopulationFile) {
         /* nothing */
     }
 
@@ -186,7 +269,8 @@ public:
     GImagePOM(const GImagePOM &cp)
       : OA::GBasePluggableOM(cp)
       , resultImageDirectory_(cp.resultImageDirectory_)
-      , emitBestOnly_(cp.emitBestOnly_) {
+      , emitBestOnly_(cp.emitBestOnly_)
+      , startPopulationFile_(cp.startPopulationFile_) {
         /* writer_ intentionally left null */
     }
 
@@ -294,6 +378,26 @@ private:
                     << "GImagePOM: " << resultImageDirectory_ << " is not a directory" << '\n'
                 );
             }
+            // The start population, before its first evaluation: its id in the log, so that runs
+            // can be checked to start alike; written to startPopulationFile_ if that is new
+            std::vector<std::vector<gimage_fp_t>> individuals;
+            for(auto const &ind : *goa) {
+                individuals.push_back(
+                    ind->parameterValues<gimage_fp_t>(activityMode::ALLPARAMETERS)
+                );
+            }
+            std::string const text = MonaLisa::startPopulationText(individuals);
+            GEM_LOGGER << "GImagePOM: start population of " << individuals.size()
+                       << " individuals, id " << MonaLisa::textId(text) << '\n'
+                       << GEM_LOGGING;
+            if(not startPopulationFile_.empty() &&
+               not std::filesystem::exists(startPopulationFile_)) {
+                Gem::Common::replaceFileAtomically(
+                    startPopulationFile_,
+                    [&text](std::ostream &os) { os << text; },
+                    "GImagePOM (start population)"
+                );
+            }
         } break;
 
         case Gem::Geneva::infoMode::INFOPROCESSING: {
@@ -361,7 +465,8 @@ private:
     // Class data
 
     std::string resultImageDirectory_ = "./results/"; ///< The target directory for results
-    bool emitBestOnly_{true}; ///< Whether images are written only for improved iterations
+    bool emitBestOnly_{true};         ///< Whether images are written only for improved iterations
+    std::string startPopulationFile_; ///< Where a new start population is written (empty: nowhere)
 
     /**
      * transient: the off-thread writer for the rasterise + PNG output, runtime state. It is

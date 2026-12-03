@@ -35,7 +35,10 @@
  * @file
  * Example cuda-worker -- the Mona-Lisa problem: evolve a set of alpha-blended circle-triangles so
  * that their superimposition resembles a target image. The candidate fitness is the
- * per-pixel/per-channel deviation from the target through a rational saturation function.
+ * per-pixel/per-channel deviation from the target through a rational saturation function (the
+ * fitness measure pixel); the measure multi_resolution adds the deviations of the 2x2 and 4x4 block
+ * means, the measure ssim scores the structural similarity of 11x11 windows instead (key
+ * fitness_measure of config/GImageGeneral.json, read in every process with the target).
  *
  * This is a THIN program: the optimization individual (GImageIndividual) AND its GPU marshaller
  * (GMonaLisaGPUMarshaller) are contributed by ONE runtime-loaded shared object (libGImageIndividual.so),
@@ -76,6 +79,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <iostream>
 #include <memory>
@@ -176,9 +180,12 @@ int runParityCheck(
 ) {
     using Genome::GGenome;
 
-    // The RELATIVE tolerance: the rounding of the result and a few pixels on an edge, which change the
-    // score by at most 3 each (GImageIndividualTests.cpp, the parity test, states the measured
-    // deviations). On the example's canvas (633 x 577) one pixel is 2e-5 of a score of 150000.
+    // The RELATIVE tolerance: the rounding of the result and a few pixels on an edge (the parity
+    // test of GImageIndividualTests.cpp states the measured deviations). With the fitness measure
+    // pixel such a pixel changes the score by at most 3, on the example's canvas (633 x 577) 2e-5
+    // of a score of 150000. With multi_resolution it changes it by up to 3 (1 + w1 + w2) (the
+    // weights of the levels, about 4 and 16), with ssim by up to 726 (121 windows, three channels,
+    // each in [0, 2]), so there an item can exceed kRelTol, which kPassFraction allows for.
     constexpr double kRelTol = 1.0e-4;
     // At least this fraction of items must land within kRelTol for an overall PASS (the search is
     // stochastic, so a fraction, not every item, counts).
@@ -266,6 +273,8 @@ int main(int argc, char **argv) {
     bool logImages = false;
     bool emitBestOnly = false;
     int parityCheckN = 0;
+    std::string startPopulation;
+    auto fitnessMeasure = MonaLisa::FitnessMeasure::pixel;
 
     Gem::Common::GParserBuilder gpb;
     gpb.registerFileParameter<std::string>(
@@ -275,6 +284,20 @@ int main(int argc, char **argv) {
         Gem::Common::VAR_IS_ESSENTIAL,
         "The target image (PNG) the triangle superimposition should resemble;"
         " also defines the canvas resolution"
+    );
+    gpb.registerFileParameter<MonaLisa::FitnessMeasure>(
+        "fitness_measure",
+        fitnessMeasure,
+        MonaLisa::FitnessMeasure::pixel,
+        Gem::Common::VAR_IS_ESSENTIAL,
+        "What the fitness measures, for the CPU and the GPU alike (the kernel is compiled for "
+        "it):\n"
+        "pixel: the deviation of each pixel from the target;\n"
+        "multi_resolution: in addition that of the means of the 2x2 and 4x4 blocks, each level\n"
+        "weighted by its pixel count over its block count;\n"
+        "ssim: instead the sum of 1 - SSIM (Wang et al. 2004) over the 11x11 windows\n"
+        "wholly inside the image and the three channels;\n"
+        "ms_ssim is not built yet and is refused"
     );
     gpb.registerFileParameter<std::string>(
         "gpu_config",
@@ -306,6 +329,17 @@ int main(int argc, char **argv) {
         "the"
         " CUDA kernel) and exit, instead of optimizing; 0 == off (normal optimization run)"
     );
+    gpb.registerFileParameter<std::string>(
+        "start_population",
+        startPopulation,
+        std::string(),
+        Gem::Common::VAR_IS_SECONDARY,
+        "A file of start individuals, one per line with its parameter values (empty: none).\n"
+        "If the file exists, the run starts from its individuals, unevaluated; if not, the run\n"
+        "writes its own start population there, so further runs start alike. The file is\n"
+        "written, and the population's id logged, only with log_images and a report_interval\n"
+        "of the algorithm other than 0"
+    );
     gpb.parseConfigFile("./config/GImageGeneral.json");
 
     // courtier's launcher reads the command line and GOptimizer.json and loads the --module: the
@@ -324,10 +358,11 @@ int main(int argc, char **argv) {
              // of over the wire. A configuration refresh needs no target (and has none when the
              // configs are materialized).
              if(not Gem::Common::GParserBuilder::updateInPlace()) {
-                 Gem::Geneva::MonaLisa::loadTarget(targetFile);
+                 Gem::Geneva::MonaLisa::loadTarget(targetFile, fitnessMeasure);
                  const auto &tgt = Gem::Geneva::MonaLisa::target();
                  GEM_LOGGER << "cuda-worker (Mona-Lisa): target " << targetFile << " (" << tgt.width
-                            << "x" << tgt.height << ")" << '\n'
+                            << "x" << tgt.height << "), fitness measure "
+                            << Gem::Common::enumName(tgt.measure) << '\n'
                             << GEM_LOGGING;
              }
              return std::nullopt;
@@ -364,9 +399,26 @@ int main(int argc, char **argv) {
                  return runParityCheck(factory, parityCheckN, consumerConfig);
              }
 
+             // ---- the start individuals of start_population, if its file exists ----------------
+             if(not startPopulation.empty() && std::filesystem::exists(startPopulation)) {
+                 std::string const text = Gem::Common::loadTextDataFromFile(startPopulation);
+                 auto const individuals = MonaLisa::readStartPopulation(text);
+                 for(auto const &values : individuals) {
+                     std::shared_ptr<Genome::GGenome> seed = (*factory)();
+                     seed->assignValueVector<gimage_fp_t>(values, activityMode::ALLPARAMETERS);
+                     go.push_back(seed);
+                 }
+                 GEM_LOGGER << "cuda-worker: " << individuals.size()
+                            << " start individuals read from " << startPopulation << ", id "
+                            << MonaLisa::textId(text) << '\n'
+                            << GEM_LOGGING;
+             }
+
              // ---- register the image-emitting pluggable optimization monitor --------------------------
              if(logImages) {
-                 go.registerMonitor(std::make_shared<GImagePOM>("./results/", emitBestOnly));
+                 go.registerMonitor(
+                     std::make_shared<GImagePOM>("./results/", emitBestOnly, startPopulation)
+                 );
              }
 
              // The evolutionary algorithm (ea) takes the main + location Gauss adaptors the loaded factory

@@ -33,6 +33,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // Geneva headers
 #include "common/GCommonEnums.hpp"
@@ -83,17 +84,23 @@ struct LaunchConfig {
 
 /******************************************************************************/
 /**
- * Everything a backend needs to acquire and launch the user's kernel, all sourced from the config
- * file. `path` points at the device code: a source file (.cu for CUDA / NVRTC) that is compiled at
- * run time, or a prebuilt module (.ptx / .cubin for CUDA) that is loaded directly. `entry` is the
- * kernel's entry-point name (it must be declared so its
- * symbol is un-mangled, e.g. `extern "C"` for CUDA).
+ * Everything a backend needs to acquire and launch the user's kernel, sourced from the config file
+ * except the definitions, which the marshaller supplies. `path` points at the device code: a source
+ * file (.cu for CUDA / NVRTC) that is compiled at run time, or a prebuilt module (.ptx / .cubin for
+ * CUDA) that is loaded directly. `entry` is the kernel's entry-point name (it must be declared so
+ * its symbol is un-mangled, e.g. `extern "C"` for CUDA).
  */
 struct KernelSpec {
     std::string path;               ///< path to the kernel source or prebuilt module
     std::string entry = "evaluate"; ///< kernel entry-point name
     int device_id = 0;              ///< which GPU/device to use
     LaunchConfig launch;            ///< launch geometry
+    /**
+     * The preprocessor definitions a source kernel is compiled with, one "NAME" or "NAME=VALUE"
+     * each (NVRTC's -D); from the marshaller (GGPUEvaluableI::kernelDefinitions()), not from the
+     * config file. A prebuilt module cannot take them and is refused when there are any.
+     */
+    std::vector<std::string> definitions;
 };
 
 /******************************************************************************/

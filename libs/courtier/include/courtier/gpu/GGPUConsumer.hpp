@@ -113,7 +113,8 @@ public:
     /**
      * @brief Builds the consumer around a device backend the caller supplies, instead of one
      * chosen from a config file: for a backend of the caller's own, and for tests that need no
-     * device. The backend must be ready for evaluate() (initialized by the caller).
+     * device. The backend must be ready for evaluate(): initialized by the caller, with the
+     * marshaller's kernelDefinitions() in its KernelSpec, as this consumer does not ask for them.
      *
      * @param backend The ready device backend (ownership taken by move)
      * @param marshaller The problem-specific flatten/scatter helper (shared ownership)
@@ -363,7 +364,9 @@ private:
             );
         }
         backend_ = makeBackend<scalar_type>(kind);
-        backend_->initialize(cfg_.kernelSpec());
+        KernelSpec spec = cfg_.kernelSpec();
+        spec.definitions = marshaller_->kernelDefinitions();
+        backend_->initialize(spec);
         GEM_LOGGER << "Gem::Courtier::GPU::GGPUConsumer using the '" << backend_->name()
                    << "' backend (kernel: " << cfg_.kernel_path << ")" << '\n'
                    << GEM_LOGGING;
