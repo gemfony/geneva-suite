@@ -931,10 +931,11 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     CHECK(sharedFor<float>(3003, MR) == 64 + 10 * 4 + 300 * 36 + 48 * 4);
     CHECK(sharedFor<double>(5003, MR) == 64 + 16 * 4 + 500 * 48 + 48 * 8);
     CHECK(sharedFor<double>(5003, MR) <= 48 * 1024);
-    // ssim: the colours of a tile's region of 26 x 26 pixels and one moment of its 26 rows per
-    // window column; the most triangles (500) fit in both kernels
+    // ssim: the colours of a tile's region of 26 x 26 pixels and the moments of its 26 rows per
+    // window column (three in float, one in double); the most triangles (500) fit in both kernels
     constexpr auto SSIM = MonaLisa::FitnessMeasure::ssim;
-    CHECK(sharedFor<float>(3003, SSIM) == 64 + 10 * 4 + 300 * 36 + (26 * 26 * 3 + 26 * 16) * 4);
+    CHECK(sharedFor<float>(3003, SSIM) == 64 + 10 * 4 + 300 * 36 + (26 * 26 * 3 + 26 * 16 * 3) * 4);
+    CHECK(sharedFor<double>(5003, SSIM) == 64 + 16 * 4 + 500 * 48 + (26 * 26 * 3 + 26 * 16) * 8);
     CHECK(sharedFor<float>(5003, SSIM) <= 48 * 1024);
     CHECK(sharedFor<double>(5003, SSIM) <= 48 * 1024);
 

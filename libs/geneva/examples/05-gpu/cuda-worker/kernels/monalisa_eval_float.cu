@@ -61,9 +61,9 @@
 // holding the triangles that can touch the region. The region's columns form a ring along a row of
 // tiles: the first tile of a row renders all 26, every next tile only its 16 new ones, as the
 // previous tile rendered the other 10 (a pixel's colour does not depend on the tile's list). The
-// window is separable: per channel and moment (rowMoment()) the tile's 26 x 16 sums along the rows
-// go into one shared buffer, and each thread sums its window's 11 of them down the column; then it
-// adds 1 - SSIM of its window, channel by channel (windowDissimilarity()). A window counts only if
+// window is separable: per channel the tile's 26 x 16 sums along the rows of the three moments
+// (rowMoments()) go into one shared buffer, and each thread sums its window's 11 of each down the
+// column; then it adds 1 - SSIM of its window, channel by channel (windowDissimilarity()). A window counts only if
 // it lies wholly inside the image; a tile without such a window is skipped.
 //
 // Only nvcc's contraction of a multiply and an add into one fused operation in the per-pixel steps,
@@ -79,8 +79,8 @@
 // 8 doubles for the warp sums, the tile's bit mask (one 32-bit word per 32 triangles, padded to an
 // even number of words), 9 floats per triangle (cx, cy, r^2, x1, y1, x2, y2, x3, y3), then for
 // multi_resolution the lower halves of the tile's 4x4 block sums (COARSE_SCALARS floats), for
-// ssim the colours of the tile's region (REGION_PIXELS * 3 floats) and its row moments
-// (ROW_MOMENTS floats).
+// ssim the colours of the tile's region (REGION_PIXELS * 3 floats) and the three moments of its
+// rows of one channel (ROW_MOMENTS * 3 floats).
 //
 // The GPU consumer launches one block per item of the 256 threads the marshaller asks for
 // (parallelWorkPerItem()) and refuses, before the launch, more shared memory than a block gets. A
@@ -96,7 +96,7 @@
 #define SSIM_EDGE      (2 * SSIM_RADIUS + 1)
 #define REGION         (TILE + 2 * SSIM_RADIUS) // a tile's window centres and their halo
 #define REGION_PIXELS  (REGION * REGION)
-#define ROW_MOMENTS    (REGION * TILE) // one moment of the region's rows, per window column
+#define ROW_MOMENTS    (REGION * TILE) // the region's rows, per window column
 #define TRI_SCALARS    9
 
 #ifndef MONALISA_FITNESS_MEASURE
@@ -206,20 +206,24 @@ __device__ __forceinline__ int slotOf(int x) {
     return (x + REGION) % REGION;
 }
 
-// The moment q of channel c along the SSIM_EDGE pixels of a row of the region (s_row, its columns
-// in the ring) from the image column x on, with the target's row t_row: the sum of g v (q = 0), of
-// (g v) v (q = 1) or of (g v) y (q = 2), from left to right, each product and sum rounded on its own
-// (the host's rowMoments(); the product with 1 of q = 0 is exact)
-__device__ __forceinline__ float
-rowMoment(int q, const float *s_row, const float *t_row, int x, int c, const float *g) {
-    float m = 0.0f;
+// The three moments of channel c along the SSIM_EDGE pixels of a row of the region (s_row, its
+// columns in the ring) from the image column x on, with the target's row t_row, into m: the sums of
+// g v, of (g v) v and of (g v) y, from left to right, each product and sum rounded on its own (the
+// host's rowMoments())
+__device__ __forceinline__ void
+rowMoments(const float *s_row, const float *t_row, int x, int c, const float *g, float *m) {
+    float sx = 0.0f, sxx = 0.0f, sxy = 0.0f;
 #pragma unroll
     for(int t = 0; t < SSIM_EDGE; ++t) {
         const float v = s_row[slotOf(x + t) * 3 + c];
-        const float f = q == 0 ? 1.0f : (q == 1 ? v : t_row[(x + t) * 3 + c]);
-        m = __fadd_rn(m, __fmul_rn(__fmul_rn(g[t], v), f));
+        const float gv = __fmul_rn(g[t], v);
+        sx = __fadd_rn(sx, gv);
+        sxx = __fadd_rn(sxx, __fmul_rn(gv, v));
+        sxy = __fadd_rn(sxy, __fmul_rn(gv, t_row[(x + t) * 3 + c]));
     }
-    return m;
+    m[0] = sx;
+    m[1] = sxx;
+    m[2] = sxy;
 }
 
 // 1 - SSIM of one window and channel from the moments of its rendered side (mean mx, means exx of
@@ -352,7 +356,7 @@ __device__ __forceinline__ long long sharedBytes(int NT) {
     return 8LL * sizeof(double) + (long long)(words + words % 2) * 4 +
            (long long)NT * TRI_SCALARS * sizeof(float) +
            (MULTI_RESOLUTION ? COARSE_SCALARS * (long long)sizeof(float) : 0LL) +
-           (SSIM ? (REGION_PIXELS * 3 + ROW_MOMENTS) * (long long)sizeof(float) : 0LL);
+           (SSIM ? (REGION_PIXELS + ROW_MOMENTS) * 3 * (long long)sizeof(float) : 0LL);
 }
 
 extern "C" __global__ void evaluate(
@@ -415,7 +419,7 @@ extern "C" __global__ void evaluate(
 #endif
 #if SSIM
     float *const s_img = s_tri + NT * TRI_SCALARS; // the colours of the tile's region
-    float *const s_h = s_img + REGION_PIXELS * 3;  // one row moment of the tile's region
+    float *const s_h = s_img + REGION_PIXELS * 3;  // the row moments of one channel
     float gw[SSIM_EDGE];                           // the window's weights along one axis
     for(int t = 0; t < SSIM_EDGE; ++t) {
         gw[t] = weights[t];
@@ -474,40 +478,38 @@ extern "C" __global__ void evaluate(
                 const int CW = W - 2 * SSIM_RADIUS; // the window centres along a row
                 const bool valid = x >= 0 && y >= 0 && x < CW && y < H - 2 * SSIM_RADIUS;
                 for(int c = 0; c < 3; ++c) {
-                    float m[3];
-#pragma unroll
-                    for(int q = 0; q < 3; ++q) {
-                        // Moment q of the region's rows for each window column of the tile; a row
-                        // segment that leaves the image belongs to no window and is not summed
-                        for(int k = tid; k < ROW_MOMENTS; k += TILE_PARTS) {
-                            const int row = k / TILE;
-                            const int xs = x0 - SSIM_RADIUS + k % TILE;
-                            const int ys = y0 - SSIM_RADIUS + row;
-                            s_h[k] = xs >= 0 && xs < CW && ys >= 0 && ys < H
-                                       ? rowMoment(
-                                             q,
-                                             s_img + row * REGION * 3,
-                                             target + (long long)ys * W * 3,
-                                             xs,
-                                             c,
-                                             gw
-                                         )
-                                       : 0.0f;
+                    // The three moments of the region's rows for each window column of the tile; a
+                    // row segment that leaves the image belongs to no window and is not summed
+                    for(int k = tid; k < ROW_MOMENTS; k += TILE_PARTS) {
+                        const int row = k / TILE;
+                        const int xs = x0 - SSIM_RADIUS + k % TILE;
+                        const int ys = y0 - SSIM_RADIUS + row;
+                        if(xs >= 0 && xs < CW && ys >= 0 && ys < H) {
+                            rowMoments(
+                                s_img + row * REGION * 3,
+                                target + (long long)ys * W * 3,
+                                xs,
+                                c,
+                                gw,
+                                s_h + k * 3
+                            );
                         }
-                        __syncthreads();
-                        m[q] = 0.0f;
-                        if(valid) {
+                    }
+                    __syncthreads();
+                    if(valid) {
+                        float m[3] = {0.0f, 0.0f, 0.0f};
 #pragma unroll
-                            for(int u = 0; u < SSIM_EDGE; ++u) {
-                                m[q] = __fadd_rn(m[q], __fmul_rn(gw[u], s_h[(ty + u) * TILE + tx]));
+                        for(int u = 0; u < SSIM_EDGE; ++u) {
+                            const float *h = s_h + ((ty + u) * TILE + tx) * 3;
+#pragma unroll
+                            for(int q = 0; q < 3; ++q) {
+                                m[q] = __fadd_rn(m[q], __fmul_rn(gw[u], h[q]));
                             }
                         }
-                        __syncthreads(); // the next moment overwrites s_h
-                    }
-                    if(valid) {
                         const float *s = stats + ((long long)y * CW + x) * 6;
                         part += windowDissimilarity(m[0], m[1], m[2], s[2 * c], s[2 * c + 1]);
                     }
+                    __syncthreads(); // the next channel overwrites s_h
                 }
             }
 #else
