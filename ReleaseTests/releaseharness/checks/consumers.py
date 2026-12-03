@@ -1,4 +1,4 @@
-"""Parallelization-consumer checks (ReleaseTestplan.md: "Parallelization consumers").
+"""Parallelization-consumer checks.
 
 Runs a simple optimization under each consumer via the example simple-optimizer
 (GSimpleOptimizer). The consumer is selected with ``-c``:

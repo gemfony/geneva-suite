@@ -1,5 +1,4 @@
-"""Install / runtime-linking checks (ReleaseTestplan.md: "Installation and
-runtime linking").
+"""Install and runtime-linking checks.
 
 ``make_install`` performs a real ``make install`` into the configured prefix
 inside the (ephemeral, ``--rm``) guest and verifies that the headers, the four

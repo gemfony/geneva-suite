@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Geneva release-test harness — command-line entry point.
 
-Drives the checks in ReleaseTestplan.md across a matrix of guest operating
-systems, compilers and build types, inside containers (or VMs), and produces a
-pass/fail report.
+Runs the release checks of ``releaseharness.checks`` (README.md lists what each
+checks) across a matrix of guest operating systems, compilers and build types,
+inside containers, and produces a pass/fail report.
 
 Sub-commands:
   plan       expand and print the matrix (use --dry-run to also print commands)

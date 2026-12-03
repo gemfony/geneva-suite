@@ -1,7 +1,7 @@
 """Top-level orchestration: provision, run the job matrix, collect results.
 
-Sequences the checks for each job in the order of ReleaseTestplan.md and
-aggregates everything into a RunReport.
+Runs the checks of each job in a fixed order (build first; nothing else runs
+when it fails) and aggregates everything into a RunReport.
 """
 
 from __future__ import annotations

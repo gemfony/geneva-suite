@@ -1,4 +1,4 @@
-"""Benchmark smoke checks (ReleaseTestplan.md: long-running benchmarks).
+"""Benchmark smoke checks.
 
 The medium tier builds the benchmark programs and *starts each one once* with a
 per-program wall-clock limit. A benchmark that runs to completion OR is aborted

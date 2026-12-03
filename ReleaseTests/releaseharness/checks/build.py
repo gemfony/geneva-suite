@@ -1,4 +1,4 @@
-"""Build checks (ReleaseTestplan.md: "Build system").
+"""Build checks.
 
 Drives an out-of-source build inside the guest. Two strategies:
 

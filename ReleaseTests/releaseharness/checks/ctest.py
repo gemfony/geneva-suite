@@ -1,4 +1,4 @@
-"""Test checks (ReleaseTestplan.md: "Unit and integration tests").
+"""Test-suite checks.
 
 Runs the CTest suite (everything but the XL size class -- see run_ctest) and
 the GenevaStandardTests executable directly, and scans for unexpected skips. The

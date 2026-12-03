@@ -2,7 +2,9 @@
 
 A Python harness that builds Geneva and runs its test suite reproducibly across
 a matrix of guest operating systems and compilers, inside containers, and
-produces a pass/fail report. It drives the checks in `../ReleaseTestplan.md`.
+produces a pass/fail report. The checks it runs are listed, with what each
+checks, under "The checks" below; the code of each is in
+`releaseharness/checks/`.
 
 Everything lives under `ReleaseTests/`. The harness does not modify any Geneva
 source or build file.
@@ -138,6 +140,38 @@ Geneva's requirements are GCC >= 15, Clang >= 22, CMake >= 4.0 and
 Boost >= 1.90; the floors of Boost, the compilers and CUDA are written in
 `CMakeModules/GemRequirements.cmake`, from which the configure checks them.
 Every in-image toolchain meets them.
+
+---
+
+## The checks
+
+Each matrix cell runs these checks in this order (`releaseharness/orchestrator.py`);
+when the build fails, nothing after it runs. SHORT checks run in every mode, LONG
+checks only under `--full`. A check that does not apply to a cell (examples not
+built, MPI off, no GPU) is reported as `skip` with the reason.
+
+| Check | Tier | What it checks |
+|---|---|---|
+| `metadata/version`, `metadata/changes` | host, once | the version in `GGlobalDefines.hpp.in` and an entry for it near the top of `CHANGES` |
+| `build/configure` | SHORT (LONG for RelWithDebInfo, Sanitize) | `scripts/build.sh --clean` with a `.gcfg` generated for the cell configures without a CMake error |
+| `build/core`, `build/gemfony-build-all` | as configure | the libraries, then everything (tests, examples, benchmarks where enabled) build without a compiler or linker error in the output |
+| `build/doc` | SHORT | `make doc` (Doxygen) ends with 0 |
+| `test/ctest` | SHORT (LONG for Sanitize) | `ctest -LE XL`: every test passes and at least one ran |
+| `test/standard` | SHORT | `GenevaStandardTests` passes and runs at least one assertion |
+| `consumer/threaded` | SHORT | the simple optimizer runs to its end with the threaded consumer |
+| `consumer/websocket` | LONG | not implemented yet: reported as skipped |
+| `consumer/mpi` | LONG, MPI cells | the MPI example runs under `mpirun -np 3` to its end |
+| `algorithm/<mnemonic>` | SHORT | the simple optimizer runs each of a fixed list of algorithms to its end |
+| `algorithm/goptimizer-config-roundtrip` | SHORT | with no configuration files the program writes its defaults, and a second run reads them |
+| `algorithm/checkpoint-identity` | SHORT | an EA run writes checkpoints, and a second run started from one accepts it |
+| `example/simple-optimizer` | SHORT | the simple optimizer runs with its defaults |
+| `example/networked` | LONG | not implemented yet: reported as skipped |
+| `example/cuda` | LONG, CUDA cells | the CUDA example runs on the GPU |
+| `benchmark/smoke-start` | SHORT, cells with benchmarks | every benchmark starts and runs for up to 60 s (a timeout counts as a start) |
+| `install/make-install` | SHORT | `make install` puts the headers, the libraries and `GenevaConfig.cmake` into the prefix |
+| `install/ldd` | SHORT | every installed library resolves all its dependencies without `LD_LIBRARY_PATH` |
+| `outoftree/quickstart` | SHORT | the quickstart, configured on its own with `find_package(Geneva)` against the installation, builds and runs |
+| `outoftree/mpi-module` | SHORT, MPI cells | a program built against the installation loads the installed MPI consumer module |
 
 ---
 

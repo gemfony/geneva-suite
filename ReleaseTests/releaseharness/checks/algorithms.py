@@ -1,4 +1,4 @@
-"""Optimization-algorithm checks (ReleaseTestplan.md: "Optimization algorithms").
+"""Optimization-algorithm checks.
 
 Runs each algorithm to completion on a simple individual via the example simple-optimizer, which
 selects the algorithm with ``--algorithm`` (ea/sa/swarm/gd/ps). The GOptimizer config

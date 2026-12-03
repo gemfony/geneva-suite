@@ -1,5 +1,4 @@
-"""Out-of-tree application build (ReleaseTestplan.md: "Out-of-tree application
-build").
+"""Out-of-tree application build checks.
 
 ``build_against_install`` is the real out-of-tree consumer test: it configures
 and builds the shipped quickstart as a standalone CMake project that

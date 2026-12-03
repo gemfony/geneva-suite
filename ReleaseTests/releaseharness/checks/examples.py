@@ -1,4 +1,4 @@
-"""Example checks (ReleaseTestplan.md: "Examples").
+"""Example checks.
 
 An in-tree example build+run is implemented; a networked example and the CUDA
 example are wired with GPU/feature gating, the networked split being a stub.
