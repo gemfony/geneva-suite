@@ -20,8 +20,9 @@ from ..runner import GUEST_BUILD, JobContext
 
 # Per-entry wall-clock limit (seconds): enough to prove a healthy start.
 _LIMIT_S = 60
-# The exit code of timeout(1) when the limit stopped the command.
-_STOPPED_BY_LIMIT = 124
+# The exit codes of timeout(1) when the limit stopped the command: 124 when the command ended on the
+# interrupt, 128 + 9 when it was still running after the grace period and was killed.
+_STOPPED_BY_LIMIT = (124, 137)
 
 
 def benchmark_entries(test_list: str) -> list[tuple[str, dict, list[str]]]:
@@ -79,7 +80,7 @@ def smoke_start(ctx: JobContext) -> list[CheckResult]:
         result = ctx.record(f"benchmark/{name}", tier, run, started=t0)
         if run.returncode == 0:
             result.message = "ran to the end"
-        elif run.returncode == _STOPPED_BY_LIMIT:
+        elif run.returncode in _STOPPED_BY_LIMIT:
             result.status = Status.PASS
             result.message = f"started, stopped by the time limit of {_LIMIT_S} s"
         if run.returncode != 0:

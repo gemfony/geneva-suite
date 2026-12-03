@@ -166,6 +166,10 @@ class BenchmarksAsCtestStartsThem(unittest.TestCase):
         results, _ = self.run_check([_entry(n, ["XL", "benchmark"]) for n in "ABC"], [124, 0, 1])
         self.assertEqual([r.status for r in results[1:]], [Status.PASS, Status.PASS, Status.FAIL])
 
+    def test_a_kill_after_the_grace_period_counts_as_stopped_by_the_limit(self) -> None:
+        results, _ = self.run_check([_entry("A", ["XL", "benchmark"])], [137])
+        self.assertIs(results[1].status, Status.PASS)
+
     def test_an_entry_whose_fixture_setup_was_stopped_is_not_started(self) -> None:
         results, backend = self.run_check(
             [_entry("Reference", ["XL", "benchmark"], FIXTURES_SETUP=["Line"]),
