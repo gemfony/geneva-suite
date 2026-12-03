@@ -260,7 +260,7 @@ public:
     /**
      * @brief Allows to check whether any user-defined post-processing after the processing step
      * may occur. This matters, e.g., when a post-processor submits work of its own to the process
-     * consumer (e.g. a sub-optimization of the item). This may alter the item's data.
+     * consumer (e.g. a refinement of the item). This may alter the item's data.
      *
      * @return true if post-processing is currently allowed, false if it has been vetoed
      */

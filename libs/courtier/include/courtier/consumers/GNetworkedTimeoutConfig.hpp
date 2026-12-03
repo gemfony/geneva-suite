@@ -51,7 +51,7 @@ namespace Gem::Courtier {
  * noticed that way; whoever needs a bound for it sets @c reclaim_lease.
  *
  * This is the server-side question "when is an item that has not come back handed out again, or
- * given up". It is distinct from the algorithm's GSubmissionPolicy, which decides what to do about
+ * given up". It is distinct from the submitter's GSubmissionPolicy, which decides what to do about
  * an item that was given up (resubmit, clone, fatal). The values are applied to every networked
  * consumer through GNetworkedConsumerT::applyTimeoutConfig(), which refuses a value that is no time
  * limit (Gem::Common::checkedDuration()), as the parser does when it reads the file.

@@ -131,8 +131,8 @@ struct GSubmissionPolicy {
 
     /***************************************************************************/
     /**
-     * @brief For a submitter that accepts substitutes (a population-based algorithm, for
-     * example): refill missing/failed slots with clones of
+     * @brief For a submitter that accepts substitutes (in a user such as Geneva: a
+     * population-based algorithm): refill missing/failed slots with clones of
      * successful items (never fatal except the zero-usable floor).
      *
      * Resubmission defaults to 0 here ON PURPOSE. An item's processing is unbounded in time, so
@@ -152,7 +152,7 @@ struct GSubmissionPolicy {
         p.unresolved_action = on_unresolved::clone;
         p.max_resubmissions = max_resub;
         p.max_failed_retries = 0;
-        p.fatal_on_none_returned = true; // even a tolerant algorithm cannot continue from nothing
+        p.fatal_on_none_returned = true; // even a tolerant submitter cannot continue from nothing
         return p;
     }
 
