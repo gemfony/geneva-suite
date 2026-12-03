@@ -50,6 +50,7 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GParetoTools.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy) // NOLINT
 
@@ -523,24 +524,15 @@ std::tuple<double, double> GSepCmaEvolutionStrategy::cycleLogic_() {
     std::vector<std::size_t> ranked = rankPopulation();
     updateDistribution(ranked);
 
-    // 4) Record the rank in each individual's personality traits (informational), and
-    //    move the best individual by the first criterion to the front so the base class's
-    //    best-extraction (slot 0) picks it up. (In the Pareto mode ranked[0] is either end
-    //    of the first front: both have an infinite crowding distance.)
+    // 4) Record the rank in each individual's personality traits (informational).
     for(std::size_t r = 0; r < ranked.size(); ++r) {
         this->at(ranked[r])
             ->getPersonalityTraits<GSepCmaEvolutionStrategy_PersonalityTraits>()
             ->setRank(r);
     }
-    std::iter_swap(
-        this->data_cnt_.begin(),
-        std::ranges::min_element(this->data_cnt_, Gem::Common::ascendingNaNLast, [](const auto &p) {
-            return minOnly_transformed_fitness(*p);
-        })
-    );
 
-    // 5) Report the best fitness of this iteration.
-    return this->at(0)->getFitnessTuple();
+    // 5) Report the best fitness of this iteration by the first criterion.
+    return bestFitness(*this);
 }
 //! [algo-ea:sepcma-cycle]
 

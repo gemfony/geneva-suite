@@ -46,6 +46,7 @@
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011) // NOLINT
 
@@ -405,17 +406,10 @@ void GStandardPSO2011::updatePositions() {
 /**
  * Updates the personal bests of all particles and the global best, using the just-computed fitnesses.
  * Returns the best (raw, transformed) fitness tuple of this iteration and sets the global_best_improved_
- * flag for the next iteration's topology decision. The best individual is moved to the front so the base
- * class's best-extraction (slot 0) picks it up.
+ * flag for the next iteration's topology decision.
  */
 std::tuple<double, double> GStandardPSO2011::updateBests() {
-    const auto m = this->at(0)->settings().max_mode;
-
     global_best_improved_ = false;
-
-    std::size_t best_idx = 0;
-    std::tuple<double, double> best_iteration_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         const auto &ind = (*this->at(i));
@@ -433,40 +427,9 @@ std::tuple<double, double> GStandardPSO2011::updateBests() {
             global_best_ = ind.internalFPValues(activityMode::ACTIVEONLY);
             global_best_improved_ = true;
         }
-
-        // Track the best fitness tuple seen in this iteration.
-        if(isBetter(
-               ind.transformed_fitness(0),
-               std::get<G_TRANSFORMED_FITNESS>(best_iteration_fitness),
-               m
-           )) {
-            best_iteration_fitness = ind.getFitnessTuple();
-            best_idx = i;
-        }
     }
 
-    // Move the best individual to the front so the base class extracts it as the iteration best.
-    if(best_idx != 0) {
-        std::swap(this->data_cnt_[0], this->data_cnt_[best_idx]);
-        // Keep the parallel swarm-state arrays in sync with the swapped population slots.
-        std::swap(velocities_[0], velocities_[best_idx]);
-        std::swap(personal_bests_[0], personal_bests_[best_idx]);
-        std::swap(personal_best_fitness_[0], personal_best_fitness_[best_idx]);
-        // The informant topology is keyed by particle index; swap the two rows/columns so the
-        // adjacency stays consistent with the new slot order.
-        std::swap(informs_[0], informs_[best_idx]);
-        for(auto &row : informs_) {
-            const bool tmp = row[0];
-            row[0] = row[best_idx];
-            row[best_idx] = tmp;
-        }
-        this->at(0)->getPersonalityTraits<GPositionPersonalityTraits>()->setPopulationPosition(0);
-        this->at(best_idx)
-            ->getPersonalityTraits<GPositionPersonalityTraits>()
-            ->setPopulationPosition(best_idx);
-    }
-
-    return best_iteration_fitness;
+    return bestFitness(*this);
 }
 
 /******************************************************************************/

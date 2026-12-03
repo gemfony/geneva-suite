@@ -868,3 +868,27 @@ TEST_CASE(
     check.template operator()<OA::GSwarmAlgorithm>();
     check.template operator()<OA::GAntColonyOptimization>();
 }
+
+/******************************************************************************/
+
+TEST_CASE("SPSO-2011 and sep-CMA-ES end a run in hand-over order", "[oa][population][handover]") {
+    // Neither keeps its best at slot 0 during the run; the base orders the population at its end
+    SECTION("SPSO-2011") {
+        auto pso = shortRun<OA::GStandardPSO2011>(3);
+        pso->push_back(HandOverSphere().clone());
+        pso->optimize();
+        REQUIRE(pso->size() > 1);
+        CHECK(std::ranges::is_sorted(*pso, Gem::Geneva::GBestFirst{}));
+        CHECK(
+            pso->front()->raw_fitness(0) ==
+            pso->getBestIterationIndividual<Genome::GGenome>()->raw_fitness(0)
+        );
+    }
+    SECTION("sep-CMA-ES") {
+        auto cma = shortRun<OA::GSepCmaEvolutionStrategy>(3);
+        cma->push_back(HandOverSphere().clone());
+        cma->optimize();
+        REQUIRE(cma->size() > 1);
+        CHECK(std::ranges::is_sorted(*cma, Gem::Geneva::GBestFirst{}));
+    }
+}
