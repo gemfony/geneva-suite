@@ -55,7 +55,9 @@ namespace Gem::Geneva::MonaLisa {
  * GBaseGPUMarshallerT; this class supplies only the problem-specific device pieces:
  *
  * problemConstants()  packs, as scalars, [W, H, target(W*H*3)] -- the loaded target image; for
- *                     multi_resolution followed by [weight1, weight2, level1, level2] (Pyramid).
+ *                     multi_resolution followed by [weight1, weight2, level1, level2] (Pyramid),
+ *                     for ssim by [window weights, the target's window statistics]
+ *                     (SsimStatistics).
  *                     Built and uploaded once. NT and the background come from the per-item
  *                     parameters.
  * kernelDefinitions() MONALISA_FITNESS_MEASURE, the run's fitness measure (FitnessMeasure), so the
@@ -91,6 +93,10 @@ public:
             blob.insert(blob.end(), t.pyramid.level1.begin(), t.pyramid.level1.end());
             blob.insert(blob.end(), t.pyramid.level2.begin(), t.pyramid.level2.end());
         }
+        if(t.measure == FitnessMeasure::ssim) {
+            blob.insert(blob.end(), t.ssim.weights.begin(), t.ssim.weights.end());
+            blob.insert(blob.end(), t.ssim.target.begin(), t.ssim.target.end());
+        }
 
         const auto bytes = std::as_bytes(std::span(blob));
         return {bytes.begin(), bytes.end()};
@@ -118,19 +124,23 @@ public:
      * the eight warp sums (double), the tile's bit mask (one 32-bit word per 32 triangles, padded to
      * an even number of words), per triangle 9 scalars in the float kernel (its circumcircle and
      * corners) or 6 in the double kernel (its corners), and for the fitness measure
-     * multi_resolution the lower halves of the tile's 4x4 block sums (3 scalars per block). Sized
-     * for the triangles in use rather than the most the individual allows, more blocks fit on a
-     * multiprocessor.
+     * multi_resolution the lower halves of the tile's 4x4 block sums (3 scalars per block), for ssim
+     * the colours of the tile's region (its window centres and their halo, 3 scalars per pixel).
+     * Sized for the triangles in use rather than the most the individual allows, more blocks fit
+     * on a multiprocessor. With ssim, the double kernel takes at most 682 triangles in 48 KB.
      */
     template <typename T>
     [[nodiscard]] static constexpr std::size_t
     kernelSharedBytes(std::size_t n_triangles, FitnessMeasure measure = FitnessMeasure::pixel) {
         constexpr std::size_t scalars_per_triangle = std::is_same_v<T, float> ? 9 : 6;
         constexpr std::size_t coarse_scalars = (TILE / LEVEL2_EDGE) * (TILE / LEVEL2_EDGE) * 3;
+        constexpr std::size_t region_scalars =
+            (TILE + 2 * SSIM_RADIUS) * (TILE + 2 * SSIM_RADIUS) * 3;
         const std::size_t words = (n_triangles + 31) / 32;
         return (TILE_PARTS / PART_GROUP) * sizeof(double) + (words + words % 2) * 4 +
                n_triangles * scalars_per_triangle * sizeof(T) +
-               (measure == FitnessMeasure::multi_resolution ? coarse_scalars * sizeof(T) : 0);
+               (measure == FitnessMeasure::multi_resolution ? coarse_scalars * sizeof(T) : 0) +
+               (measure == FitnessMeasure::ssim ? region_scalars * sizeof(T) : 0);
     }
 };
 

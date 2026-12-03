@@ -37,7 +37,8 @@
  * that their superimposition resembles a target image. The candidate fitness is the
  * per-pixel/per-channel deviation from the target through a rational saturation function (the
  * fitness measure pixel); the measure multi_resolution adds the deviations of the 2x2 and 4x4 block
- * means (key fitness_measure of config/GImageGeneral.json, read in every process with the target).
+ * means, the measure ssim scores the structural similarity of 11x11 windows instead (key
+ * fitness_measure of config/GImageGeneral.json, read in every process with the target).
  *
  * This is a THIN program: the optimization individual (GImageIndividual) AND its GPU marshaller
  * (GMonaLisaGPUMarshaller) are contributed by ONE runtime-loaded shared object (libGImageIndividual.so),
@@ -289,7 +290,9 @@ int main(int argc, char **argv) {
         "pixel: the deviation of each pixel from the target;\n"
         "multi_resolution: in addition that of the means of the 2x2 and 4x4 blocks, each level\n"
         "weighted by its pixel count over its block count;\n"
-        "ssim and ms_ssim are not built yet and are refused"
+        "ssim: instead the sum of 1 - SSIM (Wang et al. 2004) over the 11x11 windows\n"
+        "wholly inside the image and the three channels;\n"
+        "ms_ssim is not built yet and is refused"
     );
     gpb.registerFileParameter<std::string>(
         "gpu_config",

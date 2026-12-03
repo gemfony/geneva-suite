@@ -40,6 +40,7 @@
 #include <map>
 #include <memory>
 #include <random>
+#include <ranges>
 #include <set>
 #include <span>
 #include <string>
@@ -687,6 +688,12 @@ public:
             blob.insert(blob.end(), pyramid.level1.begin(), pyramid.level1.end());
             blob.insert(blob.end(), pyramid.level2.begin(), pyramid.level2.end());
         }
+        if(measure_ == MonaLisa::FitnessMeasure::ssim) {
+            auto const stats =
+                MonaLisa::ssimStatisticsOf(canvas.width, canvas.height, canvas.rgb.data());
+            blob.insert(blob.end(), stats.weights.begin(), stats.weights.end());
+            blob.insert(blob.end(), stats.target.begin(), stats.target.end());
+        }
         std::vector<T> params;
         for(auto const &g : genomes) {
             params.insert(params.end(), g.begin(), g.end());
@@ -724,6 +731,19 @@ double
 cpuScore(std::vector<T> const &g, Canvas<T> const &canvas, MonaLisa::FitnessMeasure measure) {
     MonaLisa::RenderScratch<T> scratch;
     const int dim = static_cast<int>(g.size());
+    if(measure == MonaLisa::FitnessMeasure::ssim) {
+        auto const stats =
+            MonaLisa::ssimStatisticsOf(canvas.width, canvas.height, canvas.rgb.data());
+        return MonaLisa::scoreSsim(
+            g.data(),
+            dim,
+            canvas.width,
+            canvas.height,
+            canvas.rgb.data(),
+            stats,
+            scratch
+        );
+    }
     if(measure == MonaLisa::FitnessMeasure::multi_resolution) {
         auto const pyramid = MonaLisa::pyramidOf(canvas.width, canvas.height, canvas.rgb.data());
         return MonaLisa::scoreMultiResolution(
@@ -742,7 +762,8 @@ cpuScore(std::vector<T> const &g, Canvas<T> const &canvas, MonaLisa::FitnessMeas
 /** @brief The fitness measures the kernels compute */
 const std::vector<MonaLisa::FitnessMeasure> BUILT_MEASURES{
     MonaLisa::FitnessMeasure::pixel,
-    MonaLisa::FitnessMeasure::multi_resolution
+    MonaLisa::FitnessMeasure::multi_resolution,
+    MonaLisa::FitnessMeasure::ssim
 };
 
 template <typename T>
@@ -775,6 +796,11 @@ void checkRepeatable(MonaLisa::FitnessMeasure measure) {
  * bit for bit on the CPU (the tiled renderer against the loop over all triangles); a triangle the
  * kernel's tiles lost would change many pixels, not one. With multi_resolution, one pixel also
  * changes the deviation of its 2x2 and its 4x4 block, each by at most 3 times the level's weight.
+ * With ssim, one pixel lies in at most 121 windows, whose 1 - SSIM lies in [0, 2] per channel: a
+ * bound of 726 that would hide almost any error, so with ssim the one pixel is allowed on the border
+ * genome only, which puts pixel centres on edges (measured there: 0.15 float, 0.12 double); on the
+ * random genomes the scores are equal or differ in the last bit. The double kernel with ssim takes
+ * at most 682 triangles in its shared memory, so 600 stand in for 1000.
  * @param relative The relative deviation from the CPU allowed besides the one pixel
  * @param measure The fitness measure
  */
@@ -786,13 +812,19 @@ void checkParity(double relative, MonaLisa::FitnessMeasure measure) {
         auto const pyramid = MonaLisa::pyramidOf(width, height, canvas.rgb.data());
         const double ONE_PIXEL = measure == MonaLisa::FitnessMeasure::multi_resolution
                                    ? 3. * (1. + pyramid.weight1 + pyramid.weight2)
+                               : measure == MonaLisa::FitnessMeasure::ssim
+                                   ? 3. * 2. * MonaLisa::SSIM_WEIGHTS
                                    : 3.;
+        const bool doubleSsim =
+            std::is_same_v<T, double> && measure == MonaLisa::FitnessMeasure::ssim;
         std::vector<std::vector<std::vector<T>>> batches{{borderGenome<T>(width, height)}};
-        for(std::size_t const n_triangles : {1UL, 300UL, 1000UL}) {
+        for(std::size_t const n_triangles : {1UL, 300UL, doubleSsim ? 600UL : 1000UL}) {
             batches.push_back(randomGenomes<T>(n_triangles, 4));
         }
-        for(auto const &genomes : batches) {
+        for(auto const &[batch, genomes] : batches | std::views::enumerate) {
             const std::size_t dim = genomes.front().size();
+            const double allowed =
+                measure == MonaLisa::FitnessMeasure::ssim && batch > 0 ? 0. : ONE_PIXEL;
             std::vector<double> cpu;
             for(auto const &g : genomes) {
                 cpu.push_back(cpuScore(g, canvas, measure));
@@ -804,7 +836,7 @@ void checkParity(double relative, MonaLisa::FitnessMeasure measure) {
                           << ": gpu " << main[i] << ", cpu " << cpu[i]
                 );
                 CHECK(
-                    std::abs(static_cast<double>(main[i]) - cpu[i]) <= relative * cpu[i] + ONE_PIXEL
+                    std::abs(static_cast<double>(main[i]) - cpu[i]) <= relative * cpu[i] + allowed
                 );
             }
         }
@@ -837,6 +869,13 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     CHECK(sharedFor<float>(3003, MR) == 64 + 10 * 4 + 300 * 36 + 48 * 4);
     CHECK(sharedFor<double>(10003, MR) == 64 + 32 * 4 + 1000 * 48 + 48 * 8);
     CHECK(sharedFor<double>(10003, MR) <= 48 * 1024);
+    // ssim: the colours of a tile's region of 26 x 26 pixels; 1000 triangles fit in float, 682 in
+    // double
+    constexpr auto SSIM = MonaLisa::FitnessMeasure::ssim;
+    CHECK(sharedFor<float>(3003, SSIM) == 64 + 10 * 4 + 300 * 36 + 26 * 26 * 3 * 4);
+    CHECK(sharedFor<float>(10003, SSIM) <= 48 * 1024);
+    CHECK(sharedFor<double>(6823, SSIM) <= 48 * 1024);
+    CHECK(sharedFor<double>(6833, SSIM) > 48 * 1024);
 
     // A few units in the last place of the result
     for(auto const measure : BUILT_MEASURES) {
@@ -946,7 +985,7 @@ void checkIdenticalIsZero() {
 
 } // namespace
 
-TEST_CASE("The fitness measures have names; ssim and ms_ssim are refused", "[examples][monalisa]") {
+TEST_CASE("The fitness measures have names; ms_ssim is refused", "[examples][monalisa]") {
     using Catch::Matchers::ContainsSubstring;
     using MonaLisa::FitnessMeasure;
     // Read from a configuration file as the program reads it: by name, an unknown name refused with
@@ -974,13 +1013,17 @@ TEST_CASE("The fitness measures have names; ssim and ms_ssim are refused", "[exa
         read("multi_resolutoin"),
         ContainsSubstring("did you mean \"multi_resolution\"?")
     );
-    for(auto const measure : {FitnessMeasure::ssim, FitnessMeasure::ms_ssim}) {
-        CHECK_THROWS_WITH(
-            MonaLisa::loadTarget(GIMAGE_TEST_TARGET, measure),
-            ContainsSubstring(
-                "the fitness measure '" + Gem::Common::enumName(measure) + "' is not built yet"
-            )
-        );
+    CHECK(read("ssim") == FitnessMeasure::ssim);
+    CHECK_THROWS_WITH(
+        MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::ms_ssim),
+        ContainsSubstring("the fitness measure 'ms_ssim' is not built yet")
+    );
+    // Loading the target with ssim builds the target's window statistics
+    MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::ssim);
+    {
+        auto const &t = MonaLisa::target();
+        CHECK(t.measure == FitnessMeasure::ssim);
+        CHECK(t.ssim.target.size() == std::size_t(t.width - 10) * std::size_t(t.height - 10) * 6);
     }
     // Loading the target with multi_resolution builds the target's block means; pixel drops them
     MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::multi_resolution);
@@ -991,6 +1034,7 @@ TEST_CASE("The fitness measures have names; ssim and ms_ssim are refused", "[exa
     MonaLisa::loadTarget(GIMAGE_TEST_TARGET);
     CHECK(t.measure == FitnessMeasure::pixel);
     CHECK(t.pyramid.level1.empty());
+    CHECK(t.ssim.target.empty());
 }
 
 TEST_CASE("multi_resolution gives what its definition says", "[examples][monalisa]") {
@@ -1021,6 +1065,103 @@ TEST_CASE("The GPU scores multi_resolution by its definition", "[examples][monal
     );
 }
 
+/******************************************************************************/
+// ssim
+
+namespace {
+
+/**
+ * @brief ssim by its definition (Wang et al. 2004, eq. (13)-(16), C1 = 0.01^2, C2 = 0.03^2, the
+ * 11 x 11 Gaussian window of standard deviation 1.5 normalized to unit sum) on an 11 x 11 target of
+ * grey 0.5 whose centre pixel has the red value 0.7, against the uniform grey 0.5: one window; green
+ * and blue are equal (SSIM 1); red has mx = 0.5, vx = sxy = 0, my = 0.5 + 0.2 wc and
+ * vy = 0.04 wc (1 - wc), wc the weight of the centre.
+ */
+double ssimHandComputed() {
+    double sum = 0.;
+    for(int k = -5; k <= 5; ++k) {
+        sum += std::exp(-k * k / 4.5);
+    }
+    const double wc = 1. / (sum * sum);
+    const double my = 0.5 + 0.2 * wc;
+    const double vy = 0.04 * wc * (1. - wc);
+    const double C1 = 1e-4, C2 = 9e-4;
+    return 1. - (2. * 0.5 * my + C1) * C2 / ((0.25 + my * my + C1) * (vy + C2));
+}
+
+template <typename T>
+void checkSsimHandComputed(double tolerance) {
+    auto const [canvas, genome] = oneWrongPixel<T>(11, 11, 5, 5, 0.5, 0.7);
+    CHECK(std::abs(ssimHandComputed() - 0.745156) < 1e-6);
+    CHECK(
+        std::abs(cpuScore(genome, canvas, MonaLisa::FitnessMeasure::ssim) - ssimHandComputed()) <
+        tolerance
+    );
+}
+
+/** @brief An image scored against itself: 0 with ssim, on canvases whose edges are and are not
+ *  multiples of the tiles, down to a single window */
+template <typename T>
+void checkSsimIdenticalIsZero() {
+    for(auto const &[width, height] :
+        std::vector<std::pair<int, int>>{{120, 90}, {37, 23}, {16, 16}, {17, 33}, {11, 11}}) {
+        for(auto const &g : randomGenomes<T>(300, 2)) {
+            INFO(width << " x " << height);
+            Canvas<T> canvas{width, height, tiledColours(g, width, height)};
+            CHECK(cpuScore(g, canvas, MonaLisa::FitnessMeasure::ssim) == 0.);
+        }
+    }
+}
+
+} // namespace
+
+TEST_CASE("ssim gives what its definition says", "[examples][monalisa]") {
+    checkSsimHandComputed<float>(1e-5);
+    checkSsimHandComputed<double>(1e-9);
+    checkSsimIdenticalIsZero<float>();
+    checkSsimIdenticalIsZero<double>();
+    // The weights are the paper's window: symmetric, largest at the centre, of unit sum
+    auto const w = MonaLisa::ssimWeights<double>();
+    double sum = 0.;
+    for(double const v : w) {
+        sum += v;
+    }
+    CHECK(std::abs(sum - 1.) < 1e-15);
+    CHECK(w[60] == *std::ranges::max_element(w));
+    CHECK(w[0] == w[120]);
+    CHECK(w[5] == w[55]);
+}
+
+TEST_CASE("The GPU scores ssim by its definition", "[examples][monalisa][gpu]") {
+    constexpr auto SSIM = MonaLisa::FitnessMeasure::ssim;
+    {
+        auto const [canvas, genome] = oneWrongPixel<float>(11, 11, 5, 5, 0.5, 0.7);
+        auto const scores =
+            Kernel<float>(SSIM).evaluate({genome}, canvas, sharedFor<float>(3, SSIM));
+        CHECK(std::abs(scores.front() - ssimHandComputed()) < 1e-5);
+    }
+    {
+        auto const [canvas, genome] = oneWrongPixel<double>(11, 11, 5, 5, 0.5, 0.7);
+        auto const scores =
+            Kernel<double>(SSIM).evaluate({genome}, canvas, sharedFor<double>(3, SSIM));
+        CHECK(std::abs(scores.front() - ssimHandComputed()) < 1e-9);
+    }
+    // A uniform image against the background of its colour, down to a single window
+    for(auto const &[width, height] : std::vector<std::pair<int, int>>{{37, 23}, {11, 11}}) {
+        INFO(width << " x " << height);
+        Canvas<float> grey{
+            width,
+            height,
+            std::vector<float>(std::size_t(width * height * 3), 0.25f)
+        };
+        CHECK(
+            Kernel<float>(SSIM)
+                .evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor<float>(3, SSIM))
+                .front() == 0.f
+        );
+    }
+}
+
 TEST_CASE("A kernel compiled without a fitness measure is refused", "[examples][monalisa][gpu]") {
     using Catch::Matchers::ContainsSubstring;
     auto backend = Gem::Courtier::GPU::makeBackend<float>(Gem::Courtier::GPU::BackendKind::CUDA);
@@ -1030,9 +1171,9 @@ TEST_CASE("A kernel compiled without a fitness measure is refused", "[examples][
         backend->initialize(spec),
         ContainsSubstring("MONALISA_FITNESS_MEASURE is not defined")
     );
-    spec.definitions = {"MONALISA_FITNESS_MEASURE=2"};
+    spec.definitions = {"MONALISA_FITNESS_MEASURE=3"};
     CHECK_THROWS_WITH(
         backend->initialize(spec),
-        ContainsSubstring("pixel (0) and multi_resolution (1) only")
+        ContainsSubstring("pixel (0), multi_resolution (1) and ssim (2) only")
     );
 }

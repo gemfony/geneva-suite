@@ -72,7 +72,8 @@
  *
  * The fitness measure (FitnessMeasure, one per run) decides what step 4 adds: `pixel` the
  * deviations of the pixels (score()), `multi_resolution` also those of the 2x2 and 4x4 block means
- * (scoreMultiResolution(), Pyramid). The kernels are compiled for the measure of the run.
+ * (scoreMultiResolution(), Pyramid), `ssim` the structural dissimilarity of the windows around the
+ * pixels instead (scoreSsim(), SsimStatistics). The kernels are compiled for the measure of the run.
  *
  * What remains different between the two sides is the rounding of single operations: nvcc
  * contracts a multiply and an add into one fused operation, and the device sine and cosine may
@@ -109,9 +110,10 @@ template <typename T>
 constexpr T TILE_MARGIN = T(1) + T(1) / T(65536);
 
 /**
- * @brief What the fitness measures: the deviation of the pixels from the target (`pixel`), or in
- * addition that of the 2x2 and 4x4 block means (`multi_resolution`). `ssim` and `ms_ssim` are
- * named but not built yet; they are refused when the target is loaded.
+ * @brief What the fitness measures: the deviation of the pixels from the target (`pixel`), in
+ * addition that of the 2x2 and 4x4 block means (`multi_resolution`), or the structural similarity
+ * index of Wang et al. (2004) in a window around each pixel (`ssim`, see SsimStatistics).
+ * `ms_ssim` is named but not built yet; it is refused when the target is loaded.
  */
 enum class FitnessMeasure {
     pixel = 0,
@@ -205,14 +207,157 @@ Pyramid<T> pyramidOf(int W, int H, const T *rgb) {
     return p;
 }
 
+/** @brief The half edge of the window of ssim: 11 x 11 pixels around its centre */
+constexpr int SSIM_RADIUS = 5;
+/** @brief The edge of the window of ssim, in pixels */
+constexpr int SSIM_EDGE = 2 * SSIM_RADIUS + 1;
+/** @brief The weights of a window of ssim */
+constexpr int SSIM_WEIGHTS = SSIM_EDGE * SSIM_EDGE;
+/** @brief The constants of ssim for values in [0,1]: C1 = (0.01 * 1)^2, C2 = (0.03 * 1)^2 */
+template <typename T>
+constexpr T SSIM_C1 = T(0.0001);
+template <typename T>
+constexpr T SSIM_C2 = T(0.0009);
+
+/**
+ * @brief The weights of the window of ssim: the 11 x 11 circular-symmetric Gaussian of standard
+ * deviation 1.5, normalized to unit sum, row by row. A weight is the product of two weights of the
+ * normalized one-dimensional Gaussian, computed in double and rounded once to T.
+ */
+template <typename T>
+std::array<T, SSIM_WEIGHTS> ssimWeights() {
+    std::array<double, SSIM_EDGE> g{};
+    double sum = 0.;
+    for(int k = 0; k < SSIM_EDGE; ++k) {
+        const double d = k - SSIM_RADIUS;
+        g[k] = std::exp(-d * d / (2. * 1.5 * 1.5));
+        sum += g[k];
+    }
+    std::array<T, SSIM_WEIGHTS> w{};
+    for(int j = 0; j < SSIM_EDGE; ++j) {
+        for(int i = 0; i < SSIM_EDGE; ++i) {
+            w[j * SSIM_EDGE + i] = static_cast<T>((g[j] / sum) * (g[i] / sum));
+        }
+    }
+    return w;
+}
+
+/** @brief The value of channel @p c of the pixel (@p x, @p y) of an image of three channels and
+ *  @p stride pixels per row */
+template <typename T>
+T channelAt(const T *img, int stride, int x, int y, int c) {
+    return img[(static_cast<std::size_t>(y) * stride + x) * 3 + c];
+}
+
+/** @brief The weighted mean of channel @p c in the window whose top left pixel @p img points to
+ *  (@p stride pixels per row): a running sum over the rows, and in each row over the columns, the
+ *  kernels' order */
+template <typename T>
+T windowMean(const T *img, int stride, int c, const T *w) {
+    T mean = T(0);
+    for(int j = 0; j < SSIM_EDGE; ++j) {
+        for(int i = 0; i < SSIM_EDGE; ++i) {
+            mean = mean + w[j * SSIM_EDGE + i] * channelAt(img, stride, i, j, c);
+        }
+    }
+    return mean;
+}
+
+/** @brief The weighted variance of channel @p c in the window of windowMean() around its mean
+ *  @p mean, in the same order */
+template <typename T>
+T windowVariance(const T *img, int stride, int c, const T *w, T mean) {
+    T variance = T(0);
+    for(int j = 0; j < SSIM_EDGE; ++j) {
+        for(int i = 0; i < SSIM_EDGE; ++i) {
+            const T d = channelAt(img, stride, i, j, c) - mean;
+            variance = variance + w[j * SSIM_EDGE + i] * (d * d);
+        }
+    }
+    return variance;
+}
+
+/**
+ * @brief 1 - SSIM of one window and channel @p c: the rendered window whose top left pixel @p img
+ * points to (@p stride pixels per row) against the target's (@p target, @p W pixels per row),
+ * whose mean @p my and variance @p vy are known; @p w the window weights.
+ *
+ * SSIM = (2 mx my + C1)(2 sxy + C2) / ((mx^2 + my^2 + C1)(vx + vy + C2)), with the weighted mean
+ * mx, variance vx and covariance sxy of the window (the definition's two passes). A window and
+ * itself give SSIM = 1 exactly: the target's statistics come from the same steps.
+ */
+template <typename T>
+T windowDissimilarity(
+    const T *img,
+    int stride,
+    const T *target,
+    int W,
+    int c,
+    const T *w,
+    T my,
+    T vy
+) {
+    const T mx = windowMean(img, stride, c, w);
+    T vx = T(0);
+    T sxy = T(0);
+    for(int j = 0; j < SSIM_EDGE; ++j) {
+        for(int i = 0; i < SSIM_EDGE; ++i) {
+            const T wij = w[j * SSIM_EDGE + i];
+            const T dx = channelAt(img, stride, i, j, c) - mx;
+            const T dy = channelAt(target, W, i, j, c) - my;
+            vx = vx + wij * (dx * dx);
+            sxy = sxy + wij * (dx * dy);
+        }
+    }
+    const T num = (T(2) * mx * my + SSIM_C1<T>)*(T(2) * sxy + SSIM_C2<T>);
+    const T den = (mx * mx + my * my + SSIM_C1<T>)*(vx + vy + SSIM_C2<T>);
+    return T(1) - num / den;
+}
+
+/**
+ * @brief What ssim needs of the target, computed once (ssimStatisticsOf()): the window weights
+ * and, per window, the target's mean and variance of each channel.
+ *
+ * A window counts only if it lies wholly inside the image: its centre (x, y) has
+ * SSIM_RADIUS <= x < W - SSIM_RADIUS and the same for y, so there are (W - 10) x (H - 10) windows.
+ */
+template <typename T>
+struct SsimStatistics {
+    std::array<T, SSIM_WEIGHTS> weights{}; ///< ssimWeights()
+    /** per window centre, row by row, and channel: the target's mean, then its variance */
+    std::vector<T> target;
+};
+
+/** @brief The SsimStatistics of the image @p rgb (@p W x @p H, three channels) */
+template <typename T>
+SsimStatistics<T> ssimStatisticsOf(int W, int H, const T *rgb) {
+    SsimStatistics<T> s;
+    s.weights = ssimWeights<T>();
+    const int CW = std::max(W - 2 * SSIM_RADIUS, 0);
+    const int CH = std::max(H - 2 * SSIM_RADIUS, 0);
+    s.target.resize(static_cast<std::size_t>(CW) * CH * 6);
+    for(int y = 0; y < CH; ++y) {
+        for(int x = 0; x < CW; ++x) {
+            T *const out = s.target.data() + (static_cast<std::size_t>(y) * CW + x) * 6;
+            const T *const window = rgb + (static_cast<std::size_t>(y) * W + x) * 3;
+            for(int c = 0; c < 3; ++c) {
+                out[2 * c] = windowMean(window, W, c, s.weights.data());
+                out[2 * c + 1] = windowVariance(window, W, c, s.weights.data(), out[2 * c]);
+            }
+        }
+    }
+    return s;
+}
+
 /** @brief The target image, loaded once from a PNG: width/height and W*H*3 RGB scalars in [0,1],
- *  the fitness measure of the run and, for multi_resolution, the target's block means. */
+ *  the fitness measure of the run and what the measure needs of the target beyond its pixels. */
 struct Target {
     int width = 0;
     int height = 0;
     std::vector<gimage_fp_t> rgb; ///< size width*height*3
     FitnessMeasure measure = FitnessMeasure::pixel;
-    Pyramid<gimage_fp_t> pyramid; ///< filled for multi_resolution only
+    Pyramid<gimage_fp_t> pyramid;     ///< filled for multi_resolution only
+    SsimStatistics<gimage_fp_t> ssim; ///< filled for ssim only
 };
 
 /** @brief The process-wide target (set once before any evaluation). */
@@ -224,19 +369,20 @@ inline const Target &target() {
     return mutableTarget();
 }
 
-/** @brief Refuses a fitness measure that is named but not built yet (ssim, ms_ssim). */
+/** @brief Refuses a fitness measure that is named but not built yet (ms_ssim). */
 inline void refuseUnbuiltMeasure(FitnessMeasure measure) {
-    if(measure == FitnessMeasure::ssim || measure == FitnessMeasure::ms_ssim) {
+    if(measure == FitnessMeasure::ms_ssim) {
         throw std::runtime_error(
             "GMonaLisaProblem: the fitness measure '" + Gem::Common::enumName(measure) +
-            "' is not built yet; the measures built are pixel and multi_resolution"
+            "' is not built yet; the measures built are pixel, multi_resolution and ssim"
         );
     }
 }
 
 /** @brief Loads @p path (PNG) into the process-wide target, with the fitness measure @p measure
- *  of the run (for multi_resolution with the target's block means). Throws on failure and for a
- *  measure not built yet. */
+ *  of the run (for multi_resolution with the target's block means, for ssim with its
+ *  SsimStatistics). Throws on failure, for a measure not built yet, and for ssim on an image
+ *  without a whole window (smaller than 11 x 11 pixels). */
 inline void loadTarget(const std::string &path, FitnessMeasure measure = FitnessMeasure::pixel) {
     refuseUnbuiltMeasure(measure);
     std::vector<float> rgbf;
@@ -250,9 +396,18 @@ inline void loadTarget(const std::string &path, FitnessMeasure measure = Fitness
     t.height = h;
     // loadImageToFloat always yields float; assign into the (possibly double) target buffer.
     t.rgb.assign(rgbf.begin(), rgbf.end());
+    if(measure == FitnessMeasure::ssim && (w < SSIM_EDGE || h < SSIM_EDGE)) {
+        throw std::runtime_error(
+            "GMonaLisaProblem: the fitness measure 'ssim' needs a target of at least 11 x 11 "
+            "pixels; '" +
+            path + "' has " + std::to_string(w) + " x " + std::to_string(h)
+        );
+    }
     t.measure = measure;
     t.pyramid = measure == FitnessMeasure::multi_resolution ? pyramidOf(w, h, t.rgb.data())
                                                             : Pyramid<gimage_fp_t>{};
+    t.ssim = measure == FitnessMeasure::ssim ? ssimStatisticsOf(w, h, t.rgb.data())
+                                             : SsimStatistics<gimage_fp_t>{};
 }
 
 /** @brief The circumcircle of a triangle, in pixels: centre and squared radius. */
@@ -371,6 +526,7 @@ struct RenderScratch {
     std::vector<Circle<T>> circles;
     std::vector<std::array<T, 6>> corners;
     std::vector<int> tileList; ///< the triangles of the current tile, in genome order
+    std::vector<T> image;      ///< the rendered image, for ssim
 };
 
 /**
@@ -534,6 +690,77 @@ T scoreMultiResolution(
 }
 
 /**
+ * @brief The sum of 1 - SSIM over the windows wholly inside the image and the three channels, of
+ * the image @p rendered against the target @p targetRGB (both @p W x @p H) with the target's
+ * statistics @p stats: a linear function of 1 - the mean SSIM, 0 for identical images.
+ *
+ * The windows are visited as the kernel visits them: tile by tile, row by row, and in a tile by
+ * the index k of their centre; window k adds its channels' terms in the order R, G, B to part k.
+ */
+template <typename T>
+T dissimilarityOf(
+    int W,
+    int H,
+    const T *rendered,
+    const T *targetRGB,
+    const SsimStatistics<T> &stats
+) {
+    const int CW = W - 2 * SSIM_RADIUS; // the window centres along a row
+    const int CH = H - 2 * SSIM_RADIUS; // and along a column
+    std::array<T, TILE_PARTS> parts{};
+    for(int y0 = 0; y0 < H; y0 += TILE) {
+        for(int x0 = 0; x0 < W; x0 += TILE) {
+            for(int k = 0; k < TILE_PARTS; ++k) {
+                const int x = x0 + k % TILE - SSIM_RADIUS; // the window's top left pixel
+                const int y = y0 + k / TILE - SSIM_RADIUS;
+                if(x < 0 || y < 0 || x >= CW || y >= CH) {
+                    continue;
+                }
+                const T *const s = stats.target.data() + (static_cast<std::size_t>(y) * CW + x) * 6;
+                const std::size_t at = (static_cast<std::size_t>(y) * W + x) * 3;
+                for(int c = 0; c < 3; ++c) {
+                    parts[k] += windowDissimilarity(
+                        rendered + at,
+                        W,
+                        targetRGB + at,
+                        W,
+                        c,
+                        stats.weights.data(),
+                        s[2 * c],
+                        s[2 * c + 1]
+                    );
+                }
+            }
+        }
+    }
+    return static_cast<T>(joinParts(parts));
+}
+
+/**
+ * @brief The measure ssim: renders the flat genome @p params (dim = 10*NT+3) over a @p W x @p H
+ * canvas and returns dissimilarityOf() the rendered image and the target @p targetRGB.
+ */
+template <typename T>
+T scoreSsim(
+    const T *params,
+    int dim,
+    int W,
+    int H,
+    const T *targetRGB,
+    const SsimStatistics<T> &stats,
+    RenderScratch<T> &scratch
+) {
+    scratch.image.resize(static_cast<std::size_t>(W) * H * 3);
+    renderTiles(params, dim, W, H, scratch, [&](int x, int y, int, T r, T g, T b) {
+        T *const px = scratch.image.data() + (static_cast<std::size_t>(y) * W + x) * 3;
+        px[0] = r;
+        px[1] = g;
+        px[2] = b;
+    });
+    return dissimilarityOf(W, H, scratch.image.data(), targetRGB, stats);
+}
+
+/**
  * @brief Renders the flat genome @p params (dim = 10*NT+3) into an 8-bit RGB buffer (W*H*3 bytes,
  * row-major, 3 bytes per pixel) using the SAME rasterisation as score(). This is what the
  * image-output monitor saves to disk so the evolving candidate can be watched as a picture.
@@ -566,6 +793,9 @@ inline gimage_fp_t scoreAgainstTarget(const gimage_fp_t *params, int dim) {
         );
     }
     static thread_local RenderScratch<gimage_fp_t> scratch;
+    if(t.measure == FitnessMeasure::ssim) {
+        return scoreSsim(params, dim, t.width, t.height, t.rgb.data(), t.ssim, scratch);
+    }
     if(t.measure == FitnessMeasure::multi_resolution) {
         return scoreMultiResolution(
             params,
