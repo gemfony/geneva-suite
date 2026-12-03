@@ -132,7 +132,7 @@ public:
      * the colours of the tile's region (its window centres and their halo, 3 scalars per pixel) and
      * one moment of its rows (one scalar per row and window column).
      * Sized for the triangles in use rather than the most the individual allows, more blocks fit
-     * on a multiprocessor. With ssim, the double kernel takes at most 613 triangles in 48 KB.
+     * on a multiprocessor. The most triangles an individual may have (500) fit with every measure.
      */
     template <typename T>
     [[nodiscard]] static constexpr std::size_t

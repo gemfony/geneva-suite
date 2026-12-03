@@ -35,9 +35,10 @@
 // stay comparable; the names of the device functions below are those of the host functions:
 //
 //  1. The block computes each triangle's corners once, into shared memory; its circumcircle
-//     (centre, squared radius, in pixels: three products) is computed where it is needed, as
-//     1000 triangles of 9 doubles would not fit into the 48 KB of shared memory a block gets. The corners use sin/cos, and their sums and products are
-//     rounded one by one (__dadd_rn/__dmul_rn), as on the host.
+//     (centre, squared radius, in pixels: three products) is computed where it is needed, so a
+//     triangle takes 6 doubles of the 48 KB of shared memory a block gets instead of 9. The
+//     corners use sin/cos, and their sums and products are rounded one by one
+//     (__dadd_rn/__dmul_rn), as on the host.
 //  2. The image is cut into tiles of 16 x 16 pixels, one pixel per thread, visited row by row. Per
 //     tile each warp tests 32 triangles against the tile and records the result with a ballot: one
 //     bit per triangle, in genome order.

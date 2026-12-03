@@ -145,7 +145,7 @@ TEST_CASE(
 ) {
     std::vector<std::pair<std::string, boost::json::value>> const cases{
         {"n_triangles", 0},
-        {"n_triangles", 1001},
+        {"n_triangles", 501},
         {"min_size", -0.1},
         {"start_size", 0.5},
         {"min_opaqueness", -0.1},
@@ -183,7 +183,7 @@ TEST_CASE(
         {"max_opaqueness", 1.},
         {"sigma_sigma", "auto"},
         {"loc_sigma_sigma", 1.},
-        {"n_triangles", 1000}
+        {"n_triangles", 500}
     };
     for(auto const &[key, value] : cases) {
         INFO(key << " = " << boost::json::serialize(value));
@@ -538,7 +538,7 @@ void checkTiledEqualsReference() {
         std::vector<std::pair<int, int>>{{120, 90}, {37, 23}, {16, 16}, {17, 33}, {5, 3}}) {
         auto const canvas = canvasOf<T>(width, height);
         std::vector<std::vector<T>> genomes{borderGenome<T>(width, height)};
-        for(std::size_t const n_triangles : {1UL, 300UL, 1000UL}) {
+        for(std::size_t const n_triangles : {1UL, 300UL, 500UL}) {
             for(auto &g : randomGenomes<T>(n_triangles, 2)) {
                 genomes.push_back(std::move(g));
             }
@@ -857,7 +857,7 @@ void checkRepeatable(MonaLisa::FitnessMeasure measure) {
 }
 
 /**
- * The parity of the kernel of T with the CPU, on random genomes of 1, 300 and 1000 triangles and
+ * The parity of the kernel of T with the CPU, on random genomes of 1, 300 and 500 triangles and
  * on triangles across the borders of the tiles and the image, with every fitness measure.
  *
  * The two sides take the same steps; what remains is the rounding of single operations: nvcc
@@ -868,9 +868,7 @@ void checkRepeatable(MonaLisa::FitnessMeasure measure) {
  * block of weight 16 or more). The genomes are therefore made unambiguous() first: every pixel is
  * coloured alike on both sides, and the scores may differ only by the rounding of the sums
  * (@p relative; measured on an RTX 4090: equal, or apart by 1.2e-7 of the score in float and
- * 2e-16 in double), so a tile, window or block the kernel loses or misplaces fails the test. The
- * double kernel with ssim takes at most 613 triangles in its shared memory, so 600 stand in for
- * 1000.
+ * 2e-16 in double), so a tile, window or block the kernel loses or misplaces fails the test.
  * @param relative The relative deviation from the CPU allowed
  * @param measure The fitness measure
  */
@@ -879,12 +877,10 @@ void checkParity(double relative, MonaLisa::FitnessMeasure measure) {
     Kernel<T> kernel(measure);
     for(auto const &[width, height] : std::vector<std::pair<int, int>>{{120, 90}, {37, 23}}) {
         auto const canvas = canvasOf<T>(width, height);
-        const bool doubleSsim =
-            std::is_same_v<T, double> && measure == MonaLisa::FitnessMeasure::ssim;
         std::vector<std::vector<std::vector<T>>> batches{
             {unambiguous(borderGenome<T>(width, height), width, height)}
         };
-        for(std::size_t const n_triangles : {1UL, 300UL, doubleSsim ? 600UL : 1000UL}) {
+        for(std::size_t const n_triangles : {1UL, 300UL, 500UL}) {
             auto &batch = batches.emplace_back();
             for(auto const &g : randomGenomes<T>(n_triangles, 4)) {
                 batch.push_back(unambiguous(g, width, height));
@@ -927,21 +923,20 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     MonaLisa::GMonaLisaGPUMarshaller const marshaller;
     CHECK(marshaller.sharedMemoryPerBlock(3003) == sharedFor<gimage_fp_t>(3003));
     CHECK(sharedFor<float>(3003) == 64 + 10 * 4 + 300 * 36);
-    CHECK(sharedFor<double>(10003) == 64 + 32 * 4 + 1000 * 48);
+    CHECK(sharedFor<double>(5003) == 64 + 16 * 4 + 500 * 48);
     CHECK(sharedFor<double>(13) == 64 + 2 * 4 + 1 * 48);
     // multi_resolution: the lower halves of the 16 4x4 blocks of a tile, three channels; the most
-    // triangles still fit into the 48 KB of a block
+    // triangles (500) still fit into the 48 KB of a block
     constexpr auto MR = MonaLisa::FitnessMeasure::multi_resolution;
     CHECK(sharedFor<float>(3003, MR) == 64 + 10 * 4 + 300 * 36 + 48 * 4);
-    CHECK(sharedFor<double>(10003, MR) == 64 + 32 * 4 + 1000 * 48 + 48 * 8);
-    CHECK(sharedFor<double>(10003, MR) <= 48 * 1024);
+    CHECK(sharedFor<double>(5003, MR) == 64 + 16 * 4 + 500 * 48 + 48 * 8);
+    CHECK(sharedFor<double>(5003, MR) <= 48 * 1024);
     // ssim: the colours of a tile's region of 26 x 26 pixels and one moment of its 26 rows per
-    // window column; 1000 triangles fit in float, 613 in double
+    // window column; the most triangles (500) fit in both kernels
     constexpr auto SSIM = MonaLisa::FitnessMeasure::ssim;
     CHECK(sharedFor<float>(3003, SSIM) == 64 + 10 * 4 + 300 * 36 + (26 * 26 * 3 + 26 * 16) * 4);
-    CHECK(sharedFor<float>(10003, SSIM) <= 48 * 1024);
-    CHECK(sharedFor<double>(6133, SSIM) <= 48 * 1024);
-    CHECK(sharedFor<double>(6143, SSIM) > 48 * 1024);
+    CHECK(sharedFor<float>(5003, SSIM) <= 48 * 1024);
+    CHECK(sharedFor<double>(5003, SSIM) <= 48 * 1024);
 
     // A few units in the last place of the result
     for(auto const measure : BUILT_MEASURES) {

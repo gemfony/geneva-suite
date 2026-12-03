@@ -377,7 +377,7 @@ public:
                     &Config::n_triangles,
                     "The number of triangles that will constitute "
                     "each candidate image\n"
-                    "Allowed value range [1,1000]"
+                    "Allowed value range [1,500]"
                 ),
                 setting(
                     "alpha_sort",

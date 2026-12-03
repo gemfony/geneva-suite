@@ -94,11 +94,10 @@ void GImageIndividual::Config::check() const {
         checkValueRange(value, lower, upper, lower_open, upper_open, GFNOWARNING, name);
     };
 
-    // [1,1000]: the GPU kernels cache the triangles in the 48 KB of shared memory a block gets (the
-    // double kernel 48 bytes per triangle, GMonaLisaGPUMarshaller::sharedMemoryPerBlock()). With
-    // the fitness measure ssim the double kernel takes at most 613; the GPU consumer refuses more
-    // at its first dispatch.
-    checkValueRange<std::size_t>(n_triangles, 1, 1000, false, false, GFNOWARNING, "n_triangles");
+    // [1,500]: the GPU kernels cache the triangles in the 48 KB of shared memory a block gets
+    // (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()); 500 triangles fit with every fitness measure
+    // in both kernels, and fewer triangles leave room for more blocks on a multiprocessor.
+    checkValueRange<std::size_t>(n_triangles, 1, 500, false, false, GFNOWARNING, "n_triangles");
     range(min_size, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_size");
     range(max_size, min_size, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_size");
     if(start_size >= 0.) { // a value < 0 draws each radius at random in [min_size,max_size[

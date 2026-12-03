@@ -28,9 +28,10 @@ The kernel is pixel-parallel: one block of 256 threads per candidate, one pixel 
 can touch the tile, so a pixel tests only those. Each candidate's triangles are cached in shared
 memory sized for the triangles it has (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()): the fewer
 triangles, the more candidates are evaluated at once. At 300 triangles the float kernel evaluates six
-candidates at once on each multiprocessor (768 on an RTX 4090, the size of one "wave"), at 1000
-triangles two. The GPU consumer launches one block of 256 threads per candidate whatever block size
-(block_x) its configuration sets, and refuses triangles whose shared memory a block cannot get.
+candidates at once on each multiprocessor (768 on an RTX 4090, the size of one "wave"), at 500
+triangles (the most an individual may have) five. The GPU consumer launches one block of 256 threads
+per candidate whatever block size (block_x) its configuration sets, and refuses triangles whose
+shared memory a block cannot get.
 
 The CPU (GImageIndividual::evaluate() and the host renderer in GMonaLisaProblem.hpp) takes the same
 steps as the kernel, and both sum the pixels in the same fixed order, so the same candidate always
