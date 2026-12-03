@@ -50,9 +50,8 @@ GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 # Every test here -- this generator run plus each *Validity driver -- runs the SAME generator and
 # writes the same fixed output file names (result.C / result.gp / result.py / result.m /
-# result_data.*). They used to do that in one shared directory and were therefore serialized against
-# each other with a RESOURCE_LOCK. Each now gets a PRIVATE working directory instead, so there is no
-# shared file left to contend for and CTest can overlap them freely. Every driver already re-runs the
+# result_data.*). Each gets a PRIVATE working directory, so there is no shared file to contend
+# for and CTest can overlap them freely, without a RESOURCE_LOCK. Every driver re-runs the
 # generator for itself, so a directory of its own costs nothing but the directory.
 #
 # GPD_VALIDITY_TEST(<test-name> <size> <driver-script> [extra -D args...]) registers one such driver:

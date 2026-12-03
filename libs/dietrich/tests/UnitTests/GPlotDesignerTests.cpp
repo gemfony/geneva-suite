@@ -28,10 +28,8 @@
  ********************************************************************************/
 
 /********************************************************************************
- * Regression tests for the GPlotDesigner ROOT-macro code generator. These pin the
- * fixes to the emitted macros (a review of the generator, June 2026, and later
- * defects) by asserting on the generated macro text directly -- no ROOT
- * installation required. The complementary
+ * Tests of the GPlotDesigner ROOT-macro code generator. They assert on the generated
+ * macro text directly -- no ROOT installation required. The complementary
  * "does ROOT actually accept the macro" check is wired into ctest as
  * GPlotDesignerRootValidity (only when root + xvfb-run are available).
  ********************************************************************************/
@@ -74,7 +72,7 @@ std::string rootMacroOf(const std::shared_ptr<GBasePlotter> &p) {
 } // namespace
 
 /******************************************************************************/
-// BUG-1: user strings must be escaped before they go into a ROOT C-string literal.
+// User strings must be escaped before they go into a ROOT C-string literal.
 TEST_CASE("GPlotDesigner escapes user strings in emitted ROOT literals", "[plotting]") {
     auto g = std::make_shared<GGraph2D>();
     *g &std::tuple<double, double>(1.0, 2.0);
@@ -91,7 +89,7 @@ TEST_CASE("GPlotDesigner escapes user strings in emitted ROOT literals", "[plott
 }
 
 /******************************************************************************/
-// BUG-3: coordinates are emitted at full (round-trippable) precision, not the
+// Coordinates are emitted at full (round-trippable) precision, not the
 // default 6 significant digits, and locale-independently.
 TEST_CASE("GPlotDesigner emits full-precision coordinates", "[plotting]") {
     auto g = std::make_shared<GGraph2D>();
@@ -106,8 +104,8 @@ TEST_CASE("GPlotDesigner emits full-precision coordinates", "[plotting]") {
 }
 
 /******************************************************************************/
-// BUG-2: the GGraph3D poly-line must receive every data point, including the first
-// (the pre-fix loop started at begin()+1, dropping point 0 and leaving an origin vertex).
+// The GGraph3D poly-line must receive every data point, including the first (no point 0 dropped,
+// no origin vertex left in its place).
 TEST_CASE("GGraph3D poly-line emits every point including the first", "[plotting]") {
     auto g = std::make_shared<GGraph3D>();
     g->setDrawLines(true);
@@ -126,7 +124,7 @@ TEST_CASE("GGraph3D poly-line emits every point including the first", "[plotting
         pos = s.find("->SetPoint(", pos + 1)) {
         ++n;
     }
-    CHECK(n == 3); // all three points (pre-fix: only two)
+    CHECK(n == 3); // all three points
     // Index 0 is the FIRST data point (1,1,1), not the second.
     CHECK(s.find("->SetPoint(0, 1, 1, 1)", poly) != std::string::npos);
 }
@@ -135,8 +133,8 @@ TEST_CASE("GGraph3D poly-line emits every point including the first", "[plotting
 // A TGraph2D owns no axes: GetXaxis() reaches into an internal histogram that ROOT REBUILDS when
 // the graph is painted with a surface / colour-map option, which discards any title set
 // beforehand. The axis titles must therefore be emitted after the draw command AND after the pad
-// update that forces the painting (pre-fix they came before the draw, and every SURF*/COLZ plot --
-// e.g. a scanned fitness landscape -- came out with unlabelled axes).
+// update that forces the painting; set before the draw, every SURF*/COLZ plot -- e.g. a scanned
+// fitness landscape -- comes out with unlabelled axes.
 TEST_CASE("GGraph3D sets its axis titles after the draw command", "[plotting]") {
     auto g = std::make_shared<GGraph3D>();
     g->setXAxisLabel(std::string("x_axis"));
@@ -158,13 +156,13 @@ TEST_CASE("GGraph3D sets its axis titles after the draw command", "[plotting]") 
     for(const auto *axis : {"x_axis", "y_axis", "z_axis"}) {
         const std::string::size_type title = s.find(axis);
         REQUIRE(title != std::string::npos);
-        CHECK(title > update); // pre-fix: the title was set before the draw and was discarded
+        CHECK(title > update); // a title set before the draw would be discarded
     }
 }
 
 /******************************************************************************/
-// BUG-5/6: function plotters emit a QUOTED draw option, and the 2D plotter honours
-// its configured drawing arguments (pre-fix it emitted an unquoted, and for 2D empty, option).
+// Function plotters emit a QUOTED draw option, and the 2D plotter honours its configured drawing
+// arguments (an unquoted option, or for 2D an empty one, is wrong).
 TEST_CASE("function plotters emit a quoted and honoured draw option", "[plotting]") {
     const std::tuple<double, double> rx(-1., 1.);
     const std::tuple<double, double> ry(-1., 1.);
@@ -179,7 +177,7 @@ TEST_CASE("function plotters emit a quoted and honoured draw option", "[plotting
 }
 
 /******************************************************************************/
-// BUG-4: an auto-ranged histogram with no data must throw (not dereference end()).
+// An auto-ranged histogram with no data must throw (not dereference end()).
 TEST_CASE("auto-ranged histogram with no data throws instead of UB", "[plotting]") {
     // 10 bins, no data added -> default min==max -> auto-range path
     CHECK_THROWS(rootMacroOf(std::make_shared<GHistogram1D>(10)));
@@ -258,9 +256,8 @@ TEST_CASE("gnuplot backend emits a multiplot script for a GGraph2D", "[plotting]
 }
 
 /******************************************************************************/
-// A copy, and an assigned designer, emit through the backend of their source. (A defect: the copy
-// constructor left the backend out, so a copy of a gnuplot designer emitted ROOT, and an assigned
-// designer did the same once the assignment went through the copy constructor.)
+// A copy, and an assigned designer, emit through the backend of their source: a copy of a gnuplot
+// designer emits gnuplot, not ROOT.
 TEST_CASE("a copied or assigned designer keeps its source's backend", "[plotting][copy]") {
     auto g = std::make_shared<GGraph2D>();
     (*g) & std::tuple<double, double>(1.0, 2.0);
@@ -572,8 +569,8 @@ TEST_CASE("GHistogram1D reports a hist_1d GPlotSpec with n_bins_x", "[plotting]"
 }
 
 /******************************************************************************/
-// Regression: toJson() wrote numbers with six fixed decimals (a range of 1e-7 became 0.000000)
-// and passed control characters other than \n, \r, \t into the text, which then was no JSON.
+// toJson() keeps small numbers (with six fixed decimals, a range of 1e-7 would become 0.000000)
+// and escapes every control character, not only \n, \r, \t, so the text stays JSON.
 TEST_CASE("GPlotSpec toJson keeps small numbers and escapes control characters", "[plotting]") {
     GPlotSpec spec(plotKind::hist_1d);
     spec.x_label = std::string(
@@ -599,7 +596,7 @@ TEST_CASE("GPlotSpec toJson keeps small numbers and escapes control characters",
 }
 
 /******************************************************************************/
-// Regression: the NPZ manifest is JSON as well when a label holds a control character, and it
+// The NPZ manifest is JSON as well when a label holds a control character, and it
 // carries a small histogram range in full.
 TEST_CASE("data backend (NPZ) writes a manifest that parses", "[plotting]") {
     auto h = std::make_shared<GHistogram1D>(7, 1e-7, 2e-7);
@@ -668,8 +665,8 @@ TEST_CASE("data backend (NPZ) emits a non-empty ZIP/.npz archive", "[plotting]")
 }
 
 /******************************************************************************/
-// Regression: the numbers of a .npy member are little-endian, as its header (`<f8`) says, on every
-// host; they were written in the byte order of the machine. The bytes of known values are pinned.
+// The numbers of a .npy member are little-endian, as its header (`<f8`) says, on every host, not
+// in the byte order of the machine. The bytes of known values are pinned.
 TEST_CASE("data backend (NPZ) writes the numbers of a .npy little-endian", "[plotting]") {
     auto g = std::make_shared<GGraph2D>();
     (*g) & std::tuple<double, double>(1.0, -2.5);
@@ -717,7 +714,7 @@ TEST_CASE("dataColumns reports columns generically in storage order", "[plotting
     CHECK((*std::get<const std::vector<double> *>(cols[2]))[0] == 2.0); // y
     CHECK((*std::get<const std::vector<double> *>(cols[3]))[1] == 0.4); // ey
 
-    // The integer histogram now exports its samples as a TRUE int32 column.
+    // The integer histogram exports its samples as a TRUE int32 column.
     GHistogram1I hi(5, 0.0, 10.0);
     hi &std::int32_t(2);
     hi &std::int32_t(7);
@@ -1096,7 +1093,7 @@ TEST_CASE("ROOT and gnuplot draw the same content from one GPlotSpec", "[plottin
 }
 
 /******************************************************************************/
-// GPlotSpec now carries the GGraph2D/2ED plot mode (scatter vs curve), and makePlotter
+// GPlotSpec carries the GGraph2D/2ED plot mode (scatter vs curve), and makePlotter
 // applies it -- so the choice round-trips through the spec.
 TEST_CASE("GPlotSpec round-trips the graph plot mode", "[plotting]") {
     GGraph2D g;
@@ -1111,14 +1108,13 @@ TEST_CASE("GPlotSpec round-trips the graph plot mode", "[plotting]") {
 }
 
 /******************************************************************************/
-// GDataLog (the modern, plotter-object-free API) must produce the SAME output as the
-// legacy plotter-object path: declare specs + push data == build plotters + add data.
-// This is the PoC's core equivalence claim -- it lets production code (monitors) drop the
-// fused plotter objects without changing a single byte of emitted output.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent byte-identity invariant (legacy plotter-object output == GDataLog output) exercised via SECTIONs across every plot kind; each section is a self-contained legacy-vs-modern comparison, already about as separated as Catch2 sections allow
+// GDataLog (the plotter-object-free API) must produce the SAME output as the plotter-object path:
+// declare specs + push data == build plotters + add data, so that a user of either way gets the
+// same bytes of emitted output.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent byte-identity invariant (plotter-object output == GDataLog output) exercised via SECTIONs across every plot kind; each section is a self-contained plotter-object-vs-GDataLog comparison, already about as separated as Catch2 sections allow
 TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", "[plotting]") {
     SECTION("a 2-d graph with a scatter overlay (plot mode + overlay + labels + data)") {
-        // --- Legacy: build plotter objects, set modes/labels, add data, register. ---
+        // --- Plotter objects: build them, set modes/labels, add data, register. ---
         auto prim = std::make_shared<GGraph2D>();
         prim->setPlotLabel("global best");
         prim->setXAxisLabel("Iteration");
@@ -1191,8 +1187,8 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
     }
 
     SECTION("a FIXED-range 1-d histogram (range round-trips through the spec)") {
-        // The Phase-B follow-up: a fixed-range histogram (as the monitors use) now round-trips
-        // its range through GPlotSpec, so GDataLog emits byte-identically to the plotter-object path.
+        // A fixed-range histogram (as the monitors use) round-trips its range through
+        // GPlotSpec, so GDataLog emits byte-identically to the plotter-object path.
         auto h = std::make_shared<GHistogram1D>(15, -1.0, 2.0);
         h->setPlotLabel("a fixed distribution");
         h->setXAxisLabel("value");
@@ -1386,9 +1382,8 @@ TEMPLATE_TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression (2026-07-18): GMarker's bounded decoratorData() had its clipping INVERTED -- it
-// emitted plotting code only for markers OUTSIDE the axis ranges and swallowed in-range markers.
-// The contract is the opposite: an in-range marker is drawn, an out-of-range one is clipped.
+// GMarker's bounded decoratorData() draws an in-range marker and clips an out-of-range one (an
+// inverted clipping would draw only the markers OUTSIDE the axis ranges).
 
 TEST_CASE(
     "GMarker clips to the plot boundaries (in-range drawn and out-of-range empty)",
@@ -1411,12 +1406,11 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// Regression (2026-07-18): the integer histogram was constructible through the generic plot
-// machinery (makePlotter / GPlotSpec "hist_1i") but NOT fillable through the generic
-// appendRow(span<const double>) path GDataLog::toDesigner() uses -- the all-double-only fast
-// path rejected any collector with an int32 axis, so a hist_1i data log threw at realize time.
-// appendRow now checked-narrows into int32 axes (range-checked, fraction truncated, matching
-// the tuple insertion operators).
+// The integer histogram is fillable through the generic appendRow(span<const double>) path
+// GDataLog::toDesigner() uses, not only constructible through the generic plot machinery
+// (makePlotter / GPlotSpec "hist_1i"), so a hist_1i data log does not throw at realize time.
+// appendRow checked-narrows into int32 axes (range-checked, fraction truncated, matching the
+// tuple insertion operators).
 
 TEST_CASE("GHistogram1I is fillable through the generic appendRow path", "[plotting][collectors]") {
     GHistogram1I hist(10, 0., 10.);
@@ -2731,8 +2725,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// writeToFile() did not look at its stream: a file it could not open (a directory that cannot be
-// created, an empty name) was left unwritten without a word, and the caller believed the plot saved.
+// writeToFile() looks at its stream: a file it cannot open (a directory that cannot be created,
+// an empty name) is refused with a message, so the caller does not believe the plot saved.
 TEST_CASE("writeToFile refuses a file it cannot write", "[plotting]") {
     auto g = std::make_shared<GGraph2D>();
     (*g) & std::tuple<double, double>(1.0, 2.0);
@@ -2781,9 +2775,9 @@ TEST_CASE("The floor-axis titles of a 3-d graph are centred and clear of the tic
 }
 
 /******************************************************************************/
-// ROOT's own default marker is a dot of one pixel: the points of a scatter plot came out faint and
+// ROOT's own default marker is a dot of one pixel: the points of a scatter plot come out faint and
 // the legend sample, which copies the marker, invisible. A scatter plot -- also one with error bars
-// -- now draws small filled circles; a curve keeps its line without them, and a draw option of the
+// -- draws small filled circles; a curve keeps its line without them, and a draw option of the
 // plotter's own that names ROOT's star marker keeps its stars.
 TEST_CASE("A 2-d scatter plot draws visible markers in ROOT", "[plotting]") {
     const std::string marker = "->SetMarkerStyle(20);";

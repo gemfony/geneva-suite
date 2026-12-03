@@ -9,7 +9,7 @@
 # builds `fig` but does NOT call savefig); this driver appends a
 # `fig.savefig('gpd_mpl.png')` before running it. Success is asserted via a zero exit
 # code, a produced (non-trivial) PNG AND the absence of a Python traceback / error in
-# stderr -- a "PNG produced" check alone once missed an empty-plot bug.
+# stderr -- a "PNG produced" check alone does not see an empty plot.
 #
 # Inputs (passed via -D): GEN_EXE, PYTHON_EXE, WORKDIR.
 #

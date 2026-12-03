@@ -10,7 +10,7 @@
 # hist_1d, hist_2d, on a 2x3 canvas) AND the human-inspectable .csv (result_data.csv),
 # proving both input paths. Success is asserted via a zero exit code, a produced
 # (non-trivial) PNG AND the absence of a Python traceback / error -- a "PNG produced"
-# check alone once missed an empty-plot bug.
+# check alone does not see an empty plot.
 #
 # Inputs (passed via -D): GEN_EXE, RENDER_PY, PYTHON_EXE, WORKDIR.
 #

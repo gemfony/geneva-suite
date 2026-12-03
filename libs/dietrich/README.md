@@ -18,7 +18,7 @@ many locks ≈ one library, many output formats.)
 A recorder declares the plots it wants and pushes data; the library renders the
 result through any backend:
 
-- **ROOT** — emits a `.C` ROOT macro (the historical default; see
+- **ROOT** — emits a `.C` ROOT macro (the default; see
   <https://root.cern>).
 - **gnuplot** — emits a multiplot `.gp` script.
 - **matplotlib** — emits a headless (Agg) Python plotting script.
