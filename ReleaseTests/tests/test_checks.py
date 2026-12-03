@@ -116,6 +116,15 @@ class ReleaseMatrix(unittest.TestCase):
         self.assertTrue(jobs)
         self.assertFalse(any(j.spec.with_mpi or j.spec.with_cuda for j in jobs))
 
+    def test_the_sanitize_cell_is_built_with_clang_only(self) -> None:
+        """Guards against a gcc Sanitize cell, which fails on gcc's false report in Boost.Asio."""
+        cfg = config.load(Path(__file__).resolve().parent.parent / "config.yaml")
+        sanitize = [j.spec.compiler for j in matrix.expand(cfg, full=True)
+                    if j.spec.build_type is BuildType.SANITIZE]
+        self.assertEqual(sanitize, [Compiler.CLANG])
+        only = matrix.expand(cfg, full=True, only_build_types={BuildType.SANITIZE})
+        self.assertEqual([j.spec.compiler for j in only], [Compiler.CLANG])
+
 
 class CudaCell(unittest.TestCase):
     """A CUDA cell runs only where its container sees a GPU; otherwise it is refused, not passed."""

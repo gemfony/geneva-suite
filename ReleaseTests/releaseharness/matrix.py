@@ -29,6 +29,12 @@ def _spec(cfg: Config, compiler: Compiler, build_type: BuildType, fs: FeatureSet
     )
 
 
+def compiler_builds(build_type: BuildType, compiler: Compiler) -> bool:
+    """Whether ``compiler`` builds cells of ``build_type``: the Sanitize cell is built with clang
+    only (README.md, "The OS x compiler matrix", says why)."""
+    return build_type is not BuildType.SANITIZE or compiler is Compiler.CLANG
+
+
 def expand(cfg: Config, *, full: bool,
            only_build_types: set[BuildType] | None = None,
            medium: bool = False) -> list[Job]:
@@ -66,6 +72,8 @@ def expand(cfg: Config, *, full: bool,
     for guest in cfg.guests:
         for compiler in cfg.compilers:
             for bt in build_types:
+                if not compiler_builds(bt, compiler):
+                    continue
                 jobs.append(Job(guest=guest,
                                  spec=_spec(cfg, compiler, bt, base_fs),
                                  label="base"))

@@ -100,13 +100,16 @@ ships Clang 21 and 24.04 GCC 13.
 Release are built for every supported compiler on every guest OS** (4 base
 cells: 1 OS x 2 compilers x 2 build types). Every cell installs Geneva, builds
 the quickstart out of the tree against the installation, and runs the threaded,
-websocket and MQTT consumers. `--full` adds per compiler: the RelWithDebInfo and
-Sanitize build types, a minimal (all-options-off) build, the `full` cell
+websocket and MQTT consumers. `--full` adds per compiler: the RelWithDebInfo build
+type, a minimal (all-options-off) build, the `full` cell
 (Release with benchmarks and MPI: the MPI consumer under `mpirun` and the
 installed MPI module), and the `cuda` cell (Release with the GPU consumer and
 CUDA random numbers: the test suite and the CUDA example on the GPU). A `cuda`
 cell runs only where its container sees a GPU; otherwise it is refused, and the
-report says why (see "GPU / CUDA passthrough").
+report says why (see "GPU / CUDA passthrough"). `--full` also adds one Sanitize cell
+(Debug with ThreadSanitizer), built with clang only. gcc's ThreadSanitizer reports a race inside
+Boost.Asio's reference counting, whose atomic fence it does not support (gcc warns so itself with
+`-Wtsan`), so its Sanitize cell would fail on a false report of the tool.
 
 **Every build is a clean build.** `build.sh --clean` is always invoked
 (in both `--quick` and `--full`), so each matrix cell compiles from a pristine

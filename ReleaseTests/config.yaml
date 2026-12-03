@@ -39,7 +39,8 @@ short_build_types:
   - Debug
   - Release
 
-# Additional build types exercised only in the LONG (--full) tier.
+# Additional build types exercised only in the LONG (--full) tier. Sanitize is built
+# with clang only (README.md, "The OS x compiler matrix", says why).
 long_build_types:
   - RelWithDebInfo
   - Sanitize
