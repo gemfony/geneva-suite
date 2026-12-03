@@ -61,8 +61,8 @@
 // holding the triangles that can touch the region. The region's columns form a ring along a row of
 // tiles: the first tile of a row renders all 26, every next tile only its 16 new ones, as the
 // previous tile rendered the other 10 (a pixel's colour does not depend on the tile's list). The
-// window is separable: per channel the tile's 26 x 16 sums along the rows of the three moments
-// (rowMoments()) go into one shared buffer, and each thread sums its window's 11 of each down the
+// window is separable: per channel the tile's 26 x 16 sums along the rows of the three moments of
+// the difference of the region and the target (rowMoments()) go into one shared buffer, and each thread sums its window's 11 of each down the
 // column; then it adds 1 - SSIM of its window, channel by channel (windowDissimilarity()). A window counts only if
 // it lies wholly inside the image; a tile without such a window is skipped.
 //
@@ -207,45 +207,44 @@ __device__ __forceinline__ int slotOf(int x) {
 }
 
 // The three moments of channel c along the SSIM_EDGE pixels of a row of the region (s_row, its
-// columns in the ring) from the image column x on, with the target's row t_row, into m: the sums of
-// g v, of (g v) v and of (g v) y, from left to right, each product and sum rounded on its own (the
-// host's rowMoments())
+// columns in the ring) from the image column x on, with the target's row t_row, into m: with
+// d = v - y, the sums of g d, of (g d) d and of (g d) y, from left to right, each difference,
+// product and sum rounded on its own (the host's rowMoments())
 __device__ __forceinline__ void
 rowMoments(const float *s_row, const float *t_row, int x, int c, const float *g, float *m) {
-    float sx = 0.0f, sxx = 0.0f, sxy = 0.0f;
+    float sd = 0.0f, sdd = 0.0f, sdy = 0.0f;
 #pragma unroll
     for(int t = 0; t < SSIM_EDGE; ++t) {
-        const float v = s_row[slotOf(x + t) * 3 + c];
-        const float gv = __fmul_rn(g[t], v);
-        sx = __fadd_rn(sx, gv);
-        sxx = __fadd_rn(sxx, __fmul_rn(gv, v));
-        sxy = __fadd_rn(sxy, __fmul_rn(gv, t_row[(x + t) * 3 + c]));
+        const float y = t_row[(x + t) * 3 + c];
+        const float d = __fsub_rn(s_row[slotOf(x + t) * 3 + c], y);
+        const float gd = __fmul_rn(g[t], d);
+        sd = __fadd_rn(sd, gd);
+        sdd = __fadd_rn(sdd, __fmul_rn(gd, d));
+        sdy = __fadd_rn(sdy, __fmul_rn(gd, y));
     }
-    m[0] = sx;
-    m[1] = sxx;
-    m[2] = sxy;
+    m[0] = sd;
+    m[1] = sdd;
+    m[2] = sdy;
 }
 
-// 1 - SSIM of one window and channel from the moments of its rendered side (mean mx, means exx of
-// x x and exy of x y) and the target's mean my and variance vy (the host's windowDissimilarity(),
-// its order of operations, each product and sum rounded on its own): vx = exx - mx^2,
-// sxy = exy - mx my, SSIM = (2 mx my + C1)(2 sxy + C2) / ((mx^2 + my^2 + C1)(vx + vy + C2)),
-// C1 = 0.01^2, C2 = 0.03^2.
+// 1 - SSIM of one window and channel from the moments of the difference d = x - y (means md, edd
+// of d d and edy of d y) and the target's mean my and variance vy, as the sum of non-negative
+// terms (md^2 D + A var(d)) / (C D) (the host's windowDissimilarity(), see there; its order of
+// operations, each difference, product and sum rounded on its own), C1 = 0.01^2, C2 = 0.03^2.
 __device__ __forceinline__ float
-windowDissimilarity(float mx, float exx, float exy, float my, float vy) {
+windowDissimilarity(float md, float edd, float edy, float my, float vy) {
     const float C1 = (float)0.0001;
     const float C2 = (float)0.0009;
-    const float vx = __fadd_rn(exx, -__fmul_rn(mx, mx));
-    const float sxy = __fadd_rn(exy, -__fmul_rn(mx, my));
-    const float num = __fmul_rn(
-        __fadd_rn(__fmul_rn(__fmul_rn(2.0f, mx), my), C1),
-        __fadd_rn(__fmul_rn(2.0f, sxy), C2)
-    );
-    const float den = __fmul_rn(
-        __fadd_rn(__fadd_rn(__fmul_rn(mx, mx), __fmul_rn(my, my)), C1),
-        __fadd_rn(__fadd_rn(vx, vy), C2)
-    );
-    return 1.0f - num / den;
+    const float vd = __fsub_rn(edd, __fmul_rn(md, md));
+    const float cdy = __fsub_rn(edy, __fmul_rn(md, my));
+    const float mx = __fadd_rn(my, md);
+    const float sxy = __fadd_rn(vy, cdy);
+    const float a_term = __fadd_rn(__fmul_rn(__fmul_rn(2.0f, mx), my), C1);
+    const float c_term = __fadd_rn(__fadd_rn(__fmul_rn(mx, mx), __fmul_rn(my, my)), C1);
+    const float b_term = __fadd_rn(__fmul_rn(2.0f, sxy), C2);
+    const float d_term = __fadd_rn(b_term, vd);
+    return __fadd_rn(__fmul_rn(__fmul_rn(md, md), d_term), __fmul_rn(a_term, vd)) /
+           __fmul_rn(c_term, d_term);
 }
 #endif
 

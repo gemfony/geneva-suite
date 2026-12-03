@@ -45,6 +45,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -1219,10 +1220,9 @@ double ssimHandComputed() {
 /**
  * @brief The CPU's ssim of the hand case against ssimHandComputed(), within @p tolerance.
  *
- * The host and the kernels form the variance and the covariance as E[x x] - mx^2 and
- * E[x y] - mx my: the subtraction keeps the rounding of E[x x] (about 0.25 here), and the
- * denominator's vx + vy + C2 (about 0.0035 here) magnifies it. Measured: 1.7e-6, on the host and
- * on an RTX 4090 alike; the tolerance is 1e-5, far below the term of a window (0.75 here).
+ * Measured: 4.1e-8, on the host and on an RTX 4090 alike (the float sums of the differences, the
+ * target's statistics in double); the tolerance is 1e-6, far below the term of a window (0.75
+ * here).
  */
 template <typename T>
 void checkSsimHandComputed(double tolerance) {
@@ -1253,7 +1253,7 @@ void checkSsimIdenticalIsZero() {
 } // namespace
 
 TEST_CASE("ssim gives what its definition says", "[examples][monalisa]") {
-    checkSsimHandComputed<float>(1e-5);
+    checkSsimHandComputed<float>(1e-6);
     checkSsimIdenticalIsZero<float>();
     // The weights along one axis are those of the paper's window: symmetric, largest at the
     // centre, of unit sum
@@ -1273,7 +1273,7 @@ TEST_CASE("The GPU scores ssim by its definition", "[examples][monalisa][gpu]") 
     {
         auto const [canvas, genome] = oneWrongPixel<float>(11, 11, 5, 5, 0.5, 0.7);
         auto const scores = Kernel<float>(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM));
-        CHECK(std::abs(scores.front() - ssimHandComputed()) < 1e-5);
+        CHECK(std::abs(scores.front() - ssimHandComputed()) < 1e-6);
     }
     // A uniform image against the background of its colour, down to a single window
     for(auto const &[width, height] : std::vector<std::pair<int, int>>{{37, 23}, {11, 11}}) {
@@ -1443,11 +1443,11 @@ void checkAgainstDefinition(MonaLisa::FitnessMeasure measure, double relative, K
 
 /**
  * The relative deviation from the definition (summed in double) allowed for the sums in float:
- * measured on an RTX 4090 and the host up to 6e-7 (ssim, whose variances E[x x] - mx^2 keep the
- * rounding of E[x x]; 100 random genomes). One lost 4x4 block of 120 x 90
- * changes the score by about 1e-3 of it, one lost tile of windows by about 3e-2.
+ * measured on an RTX 4090 and the host up to 1.0e-7 (multi_resolution) and 6.5e-8 (ssim), 48
+ * random genomes each. One lost 4x4 block of 120 x 90 changes the score by about 1e-3 of it, one
+ * lost tile of windows by about 3e-2.
  */
-constexpr double DEFINITION_FLOAT = 2e-6;
+constexpr double DEFINITION_FLOAT = 1e-6;
 
 TEST_CASE(
     "multi_resolution and ssim score images of several tiles by their definitions",
@@ -1469,6 +1469,94 @@ TEST_CASE(
         INFO(Gem::Common::enumName(measure));
         Kernel<float> kernel(measure);
         checkAgainstDefinition<float>(measure, DEFINITION_FLOAT, &kernel);
+    }
+}
+
+namespace {
+
+/**
+ * The relative deviation of ssim in float from its definition near the optimum, where 1 - SSIM is
+ * small. The sums are those of the difference d = x - y of the candidate and the target, so every
+ * rounding error scales with d: per window and channel at most about 60 units of rounding (2^-24)
+ * of its term (two stages of 11 sums, the weights rounded to float, the final term), 4e-6. The
+ * score is a sum of such terms; a variance formed as E[x x] - mx^2 instead would be off by about
+ * 1e-7 / C2 of a window, far more than the terms (about 1e-3) themselves.
+ */
+constexpr double NEAR_OPTIMUM = 1e-5;
+
+/**
+ * @brief A 37 x 23 target of the flat grey @p grey whose four pixels are off by 1/255 in one channel
+ * each, and the genome without triangles that paints the grey.
+ */
+std::pair<Canvas<float>, std::vector<float>> nearlyFlat(double grey) {
+    constexpr int W = 37, H = 23;
+    Canvas<float> c{W, H, std::vector<float>(std::size_t(W * H * 3), static_cast<float>(grey))};
+    for(auto const &[x, y, ch, step] : std::vector<std::tuple<int, int, int, double>>{
+            {8, 7, 0, 1.},
+            {20, 11, 1, -1.},
+            {30, 15, 2, 1.},
+            {9, 16, 0, -1.}
+        }) {
+        c.rgb[std::size_t((y * W + x) * 3 + ch)] = static_cast<float>(grey + step / 255.);
+    }
+    return {c, std::vector<float>(3, static_cast<float>(grey))};
+}
+
+/** @brief The relative deviation of @p score from @p expected, reported */
+double relativeTo(double score, double expected) {
+    INFO("score " << score << ", definition " << expected);
+    REQUIRE(expected > 0.);
+    return std::abs(score - expected) / expected;
+}
+
+} // namespace
+
+TEST_CASE("ssim is exact near the optimum in bright and dark images", "[examples][monalisa]") {
+    constexpr auto SSIM = MonaLisa::FitnessMeasure::ssim;
+    for(double const grey : {0.9, 0.1}) {
+        INFO("grey " << grey);
+        auto const [canvas, genome] = nearlyFlat(grey);
+        std::vector<double> const target(canvas.rgb.begin(), canvas.rgb.end());
+        std::vector<double> const flat(target.size(), static_cast<double>(genome.front()));
+        const double expected = ssimByDefinition(canvas.width, canvas.height, flat, target);
+        CHECK(relativeTo(cpuScore(genome, canvas, SSIM), expected) <= NEAR_OPTIMUM);
+    }
+    // A target of 8-bit noise around the grey 0.9 and a candidate equal to it but for every tenth
+    // value, which is off by 1/255: the late phase of a run in a bright, smooth area
+    constexpr int W = 37, H = 23;
+    std::mt19937 engine(4711);
+    std::uniform_int_distribution<int> level(225, 235);
+    std::vector<float> target(std::size_t(W * H * 3)), candidate(target.size());
+    for(std::size_t i = 0; i < target.size(); ++i) {
+        const int v = level(engine);
+        target[i] = static_cast<float>(v / 255.);
+        candidate[i] = static_cast<float>((i % 10 == 3 ? v + 1 : v) / 255.);
+    }
+    auto const stats = MonaLisa::ssimStatisticsOf(W, H, target.data());
+    std::vector<float> rows;
+    const double score =
+        MonaLisa::dissimilarityOf(W, H, candidate.data(), target.data(), stats, rows);
+    const double expected = ssimByDefinition(
+        W,
+        H,
+        std::vector<double>(candidate.begin(), candidate.end()),
+        std::vector<double>(target.begin(), target.end())
+    );
+    CHECK(relativeTo(score, expected) <= NEAR_OPTIMUM);
+}
+
+TEST_CASE("The GPU scores ssim exactly near the optimum", "[examples][monalisa][gpu]") {
+    constexpr auto SSIM = MonaLisa::FitnessMeasure::ssim;
+    for(double const grey : {0.9, 0.1}) {
+        INFO("grey " << grey);
+        auto const [canvas, genome] = nearlyFlat(grey);
+        std::vector<double> const target(canvas.rgb.begin(), canvas.rgb.end());
+        std::vector<double> const flat(target.size(), static_cast<double>(genome.front()));
+        const double expected = ssimByDefinition(canvas.width, canvas.height, flat, target);
+        const double gpu =
+            Kernel<float>(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM)).front();
+        CHECK(relativeTo(gpu, expected) <= NEAR_OPTIMUM);
+        CHECK(gpu == static_cast<float>(cpuScore(genome, canvas, SSIM)));
     }
 }
 

@@ -240,24 +240,31 @@ std::array<T, SSIM_EDGE> ssimWeights() {
     return w;
 }
 
-/** @brief The three moments of ssim: the mean of x, the mean of x x and the mean of x y */
+/**
+ * @brief The three moments of ssim, of the difference d = x - y of the image x and the target y:
+ * the means of d, of d d and of d y. Every rounding error of their sums scales with d, so it
+ * vanishes where the image approaches the target (moments of x itself would carry the rounding of
+ * E[x x], about 1e-7 in float, into variances that are smaller than that near the optimum).
+ */
 constexpr int SSIM_MOMENTS = 3;
 
 /**
  * @brief The weighted moments of channel @p c along the SSIM_EDGE pixels of a row from @p a on,
- * with the pixels of the target @p b at the same places (three channels per pixel): the sums of
- * g x, of (g x) x and of (g x) y, each running over the pixels from left to right, each product and
- * sum rounded on its own -- the kernels' order. @p g the weights (ssimWeights()).
+ * with the pixels of the target @p b at the same places (three channels per pixel): with
+ * d = x - y, the sums of g d, of (g d) d and of (g d) y, each running over the pixels from left to
+ * right, each difference, product and sum rounded on its own -- the kernel's order. @p g the
+ * weights (ssimWeights()).
  */
 template <typename T>
 std::array<T, SSIM_MOMENTS> rowMoments(const T *a, const T *b, int c, const T *g) {
     std::array<T, SSIM_MOMENTS> m{};
     for(int t = 0; t < SSIM_EDGE; ++t) {
-        const T x = a[t * 3 + c];
-        const T gx = g[t] * x;
-        m[0] = m[0] + gx;
-        m[1] = m[1] + gx * x;
-        m[2] = m[2] + gx * b[t * 3 + c];
+        const T y = b[t * 3 + c];
+        const T d = a[t * 3 + c] - y;
+        const T gd = g[t] * d;
+        m[0] = m[0] + gd;
+        m[1] = m[1] + gd * d;
+        m[2] = m[2] + gd * y;
     }
     return m;
 }
@@ -308,26 +315,35 @@ std::array<T, SSIM_MOMENTS> windowMoments(const T *rows, int CW, int x, int y, i
 }
 
 /**
- * @brief 1 - SSIM of a window and channel whose rendered side has the moments @p m
- * (windowMoments()) and whose target has the mean @p my and variance @p vy:
- * SSIM = (2 mx my + C1)(2 sxy + C2) / ((mx^2 + my^2 + C1)(vx + vy + C2)), with the variance
- * vx = E[x x] - mx^2 and the covariance sxy = E[x y] - mx my (the definition's statistics in the
- * form of moments). A window and itself give SSIM = 1 exactly: the target's statistics come from
- * the same steps.
+ * @brief 1 - SSIM of a window and channel whose difference d = x - y has the moments @p m
+ * (windowMoments()) and whose target has the mean @p my and variance @p vy.
+ *
+ * SSIM = A B / (C D) with A = 2 mx my + C1, B = 2 sxy + C2, C = mx^2 + my^2 + C1 and
+ * D = vx + vy + C2. As x = y + d: mx = my + md, sxy = vy + cov(d, y), and C = A + md^2,
+ * D = B + var(d) (as vx + vy - 2 sxy = var(d)), so
+ *   1 - SSIM = (md^2 D + A var(d)) / (C D),
+ * the same measure as a sum of non-negative terms: nothing cancels, and the rounding errors of the
+ * moments scale with d. The error is a few dozen units of rounding of the result -- more only where
+ * var(d) itself cancels, a difference nearly constant over the window, by at most the factor A / D.
+ * A window and itself give d = 0, so exactly 0.
  */
 template <typename T>
 T windowDissimilarity(const std::array<T, SSIM_MOMENTS> &m, T my, T vy) {
-    const T mx = m[0];
-    const T vx = m[1] - mx * mx;
-    const T sxy = m[2] - mx * my;
-    const T num = (T(2) * mx * my + SSIM_C1<T>)*(T(2) * sxy + SSIM_C2<T>);
-    const T den = (mx * mx + my * my + SSIM_C1<T>)*(vx + vy + SSIM_C2<T>);
-    return T(1) - num / den;
+    const T md = m[0];
+    const T vd = m[1] - md * md;  // var(d)
+    const T cdy = m[2] - md * my; // cov(d, y)
+    const T mx = my + md;
+    const T sxy = vy + cdy;
+    const T a_term = T(2) * mx * my + SSIM_C1<T>;
+    const T c_term = (mx * mx + my * my) + SSIM_C1<T>;
+    const T b_term = T(2) * sxy + SSIM_C2<T>;
+    const T d_term = b_term + vd;
+    return (md * md * d_term + a_term * vd) / (c_term * d_term);
 }
 
 /**
  * @brief What ssim needs of the target, computed once (ssimStatisticsOf()): the window weights
- * and, per window, the target's mean and variance of each channel.
+ * and, per window, the target's mean and variance of each channel (in double, rounded once).
  *
  * A window counts only if it lies wholly inside the image: its centre (x, y) has
  * SSIM_RADIUS <= x < W - SSIM_RADIUS and the same for y, so there are (W - 10) x (H - 10) windows.
@@ -340,26 +356,39 @@ struct SsimStatistics {
 };
 
 /**
- * @brief The SsimStatistics of the image @p rgb (@p W x @p H, three channels): the moments of the
- * image with itself (rowMomentsOf(), windowMoments()), its mean my and its variance
- * E[y y] - my^2 per window and channel
+ * @brief The SsimStatistics of the image @p rgb (@p W x @p H, three channels): per window and
+ * channel its mean my and its variance, the sum of g_i g_j (y - my)^2 -- by the definition, in
+ * double with the weights in double, and rounded once to T
  */
 template <typename T>
 SsimStatistics<T> ssimStatisticsOf(int W, int H, const T *rgb) {
     SsimStatistics<T> s;
     s.weights = ssimWeights<T>();
+    const auto g = ssimWeights<double>();
     const int CW = std::max(W - 2 * SSIM_RADIUS, 0);
     const int CH = std::max(H - 2 * SSIM_RADIUS, 0);
-    std::vector<T> rows;
-    rowMomentsOf(W, H, rgb, rgb, s.weights.data(), rows);
     s.target.resize(static_cast<std::size_t>(CW) * CH * 6);
     for(int y = 0; y < CH; ++y) {
         for(int x = 0; x < CW; ++x) {
             T *const out = s.target.data() + (static_cast<std::size_t>(y) * CW + x) * 6;
             for(int c = 0; c < 3; ++c) {
-                const auto m = windowMoments(rows.data(), CW, x, y, c, s.weights.data());
-                out[2 * c] = m[0];
-                out[2 * c + 1] = m[1] - m[0] * m[0];
+                const auto at = [&](int i, int j) -> double {
+                    return rgb[(static_cast<std::size_t>(y + j) * W + x + i) * 3 + c];
+                };
+                double my = 0.;
+                for(int j = 0; j < SSIM_EDGE; ++j) {
+                    for(int i = 0; i < SSIM_EDGE; ++i) {
+                        my += g[j] * g[i] * at(i, j);
+                    }
+                }
+                double vy = 0.;
+                for(int j = 0; j < SSIM_EDGE; ++j) {
+                    for(int i = 0; i < SSIM_EDGE; ++i) {
+                        vy += g[j] * g[i] * (at(i, j) - my) * (at(i, j) - my);
+                    }
+                }
+                out[2 * c] = static_cast<T>(my);
+                out[2 * c + 1] = static_cast<T>(vy);
             }
         }
     }
