@@ -16,7 +16,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from releaseharness.backends.base import CommandResult  # noqa: E402
-from releaseharness.checks import algorithms  # noqa: E402
+from releaseharness.checks import algorithms, ctest  # noqa: E402
 from releaseharness.model import BuildSpec, BuildType, Compiler, GuestOS, Job, Status  # noqa: E402
 from releaseharness.runner import JobContext, git_mounts  # noqa: E402
 
@@ -72,6 +72,28 @@ class AlgorithmsFromTheProgram(unittest.TestCase):
         backend = FakeBackend([(0, "mnemonic: ea\nmnemonic: nm\n"), (1, "no iteration"), (0, "")])
         results = algorithms.run_all_algorithms(context(backend, self.logs))
         self.assertEqual([r.status for r in results], [Status.PASS, Status.FAIL, Status.PASS])
+
+
+class StandardTestsCount(unittest.TestCase):
+    """The standard tests pass only when Catch2 says that assertions ran, in either summary form."""
+
+    def verdict(self, output: str, code: int = 0):
+        with tempfile.TemporaryDirectory(prefix="geneva-harness-checks-") as name:
+            return ctest.run_standard_tests(context(FakeBackend([(code, output)]), Path(name)))
+
+    def test_all_passed_form(self) -> None:
+        result = self.verdict("All tests passed (5 assertions in 1 test case)\n")
+        self.assertIs(result.status, Status.PASS)
+        self.assertIn("5 assertions", result.message)
+
+    def test_failed_as_expected_form(self) -> None:
+        result = self.verdict("test cases:     603 |     599 passed | 4 failed as expected\n"
+                              "assertions: 1002682 | 1002676 passed | 6 failed as expected\n")
+        self.assertIs(result.status, Status.PASS)
+        self.assertIn("1002682 assertions", result.message)
+
+    def test_nothing_ran(self) -> None:
+        self.assertIs(self.verdict("No tests ran\n").status, Status.FAIL)
 
 
 class WorktreeRepository(unittest.TestCase):

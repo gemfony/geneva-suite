@@ -14,9 +14,10 @@ from ..model import BuildType, CheckResult, Status, Tier
 from ..runner import GUEST_BUILD, JobContext
 
 _CTEST_SUMMARY = re.compile(r"(\d+)% tests passed,\s*(\d+)\s+tests failed out of\s*(\d+)")
-# Catch2 prints "All tests passed (N assertions in M test cases)" on success;
-# used to assert that tests actually ran (>0), not just exited 0.
-_CATCH_COUNT = re.compile(r"(\d+)\s+assertion")
+# Catch2 prints "All tests passed (N assertions in M test cases)" when every assertion passed, and
+# "assertions: N | ..." when some failed as expected (the [!shouldfail] cases); either says how many
+# ran, so that an exit code of 0 with nothing run is caught.
+_CATCH_COUNT = re.compile(r"(\d+)\s+assertions?\b|assertions:\s*(\d+)")
 
 
 def run_ctest(ctx: JobContext) -> CheckResult:
@@ -74,7 +75,7 @@ def run_standard_tests(ctx: JobContext) -> CheckResult:
     if result.status is Status.PASS and not ctx.dry_run:
         blob = res.stdout + res.stderr
         m = _CATCH_COUNT.search(blob)
-        ran = int(m.group(1)) if m else 0
+        ran = int(m.group(1) or m.group(2)) if m else 0
         if ran == 0:
             # Exit 0 but nothing actually ran (no tests matched / no-op binary).
             result.status = Status.FAIL
