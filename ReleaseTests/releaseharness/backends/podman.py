@@ -81,7 +81,11 @@ class PodmanBackend(ContainerBackend):
         timeout: int | None = None,
     ) -> CommandResult:
         tag = self.image_tag(guest, spec)
-        cmd: list[str] = [self.executable, "run", "--rm", "-w", workdir]
+        # --init: a minimal init is the container's first process and reaps the orphans of what
+        # runs in it. Without it the command is the first process, ctest for instance, which reaps
+        # none: a process whose parent was killed stays a zombie, and the tests that check that a
+        # killed job leaves no process behind find it still there.
+        cmd: list[str] = [self.executable, "run", "--rm", "--init", "-w", workdir]
         # Sanitize cells run their test binaries under `setarch -R` (ASLR off,
         # required by the TSan/ASan runtime); the personality() syscall that needs
         # is blocked by the default seccomp profile, so relax it for these cells.

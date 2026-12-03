@@ -167,6 +167,17 @@ class NetworkedConsumers(unittest.TestCase):
         self.assertIn("--wait_for_clients=2", script)
 
 
+class ContainerInit(unittest.TestCase):
+    """Every command runs under an init that reaps orphans, so that a killed job's children go."""
+
+    def test_podman_runs_with_init(self) -> None:
+        from releaseharness.backends.podman import PodmanBackend
+        spec = BuildSpec(build_type=BuildType.DEBUG, compiler=Compiler.GCC)
+        result = PodmanBackend(dry_run=True).run(GuestOS("g", "i"), spec, ["true"], mounts=[],
+                                                 workdir="/work/build")
+        self.assertEqual(result.argv[:4], ["podman", "run", "--rm", "--init"])
+
+
 class WorktreeRepository(unittest.TestCase):
     """A worktree's repository is mounted, so that the guest's git finds the commit."""
 
