@@ -83,32 +83,42 @@ enum class on_unresolved : Gem::Common::ENUMBASETYPE {
  */
 //! [courtier-submission-policy#2]
 struct GSubmissionPolicy {
-    /** @brief What to do with a slot that cannot be successfully
-     *  evaluated */
+    /**
+     * @brief What to do with a slot that cannot be successfully
+     * evaluated
+     */
     on_unresolved unresolved_action = on_unresolved::fatal;
 
-    /** @brief Maximum number of times a MISSING item is resubmitted before
-     *  it counts as unresolved */
+    /**
+     * @brief Maximum number of times a MISSING item is resubmitted before
+     * it counts as unresolved
+     */
     std::size_t max_resubmissions = 5;
 
-    /** @brief Maximum number of times a FAILED item is re-evaluated (to
-     *  ride out *transient* crashes; a deterministic crash will keep
-     *  failing). 0 == a FAILED item is immediately unresolved. */
+    /**
+     * @brief Maximum number of times a FAILED item is re-evaluated (to
+     * ride out *transient* crashes; a deterministic crash will keep
+     * failing). 0 == a FAILED item is immediately unresolved.
+     */
     std::size_t max_failed_retries = 0;
 
-    /** @brief Floor under every policy: if NOTHING usable came back at all,
-     *  terminate fatally */
+    /**
+     * @brief Floor under every policy: if NOTHING usable came back at all,
+     * terminate fatally
+     */
     bool fatal_on_none_returned = true;
     //! [courtier-submission-policy#2]
 
     /***************************************************************************/
-    /** @brief For a submitter that needs every value (a gradient descent, for example): every slot
-     *  must be processed successfully; resubmit MISSING, optionally retry transient FAILED, and
-     *  terminate if any slot stays unresolved.
+    /**
+     * @brief For a submitter that needs every value (a gradient descent, for example): every slot
+     * must be processed successfully; resubmit MISSING, optionally retry transient FAILED, and
+     * terminate if any slot stays unresolved.
      *
-     *  @param max_resub Maximum number of times a MISSING item is resubmitted
-     *  @param max_failed_retries Maximum number of times a FAILED item is re-evaluated (rides out transient crashes)
-     *  @return A fatal-on-unresolved submission policy with the given resubmission/retry budgets */
+     * @param max_resub Maximum number of times a MISSING item is resubmitted
+     * @param max_failed_retries Maximum number of times a FAILED item is re-evaluated (rides out transient crashes)
+     * @return A fatal-on-unresolved submission policy with the given resubmission/retry budgets
+     */
     static GSubmissionPolicy
     full_success_or_fatal(std::size_t max_resub = 5, std::size_t max_failed_retries = 0) {
         GSubmissionPolicy p;
@@ -120,21 +130,23 @@ struct GSubmissionPolicy {
     }
 
     /***************************************************************************/
-    /** @brief For a submitter that accepts substitutes (a population-based algorithm, for
-     *  example): refill missing/failed slots with clones of
-     *  successful items (never fatal except the zero-usable floor).
+    /**
+     * @brief For a submitter that accepts substitutes (a population-based algorithm, for
+     * example): refill missing/failed slots with clones of
+     * successful items (never fatal except the zero-usable floor).
      *
-     *  Resubmission defaults to 0 here ON PURPOSE. An item's processing is unbounded in time, so
-     *  resubmitting a MISSING item means waiting out *another* full (possibly very long) processing;
-     *  a tolerant submitter gains nothing by that wait, because a clone of an already-processed
-     *  sibling is immediately available and is an acceptable member of the batch. So for these
-     *  submitters a single clone beats a resubmission: a slot that times out is cloned at once rather
-     *  than re-dispatched. (Need-all submitters have no such option -- see full_success_or_fatal,
-     *  where resubmission is mandatory because only a real evaluation will do.) Pass a non-zero
-     *  @p max_resub only if a particular problem genuinely prefers re-evaluation over substitution.
+     * Resubmission defaults to 0 here ON PURPOSE. An item's processing is unbounded in time, so
+     * resubmitting a MISSING item means waiting out *another* full (possibly very long) processing;
+     * a tolerant submitter gains nothing by that wait, because a clone of an already-processed
+     * sibling is immediately available and is an acceptable member of the batch. So for these
+     * submitters a single clone beats a resubmission: a slot that times out is cloned at once rather
+     * than re-dispatched. (Need-all submitters have no such option -- see full_success_or_fatal,
+     * where resubmission is mandatory because only a real evaluation will do.) Pass a non-zero
+     * @p max_resub only if a particular problem genuinely prefers re-evaluation over substitution.
      *
-     *  @param max_resub Maximum number of MISSING resubmissions before falling back to cloning (default 0)
-     *  @return A clone-on-unresolved submission policy (never fatal except the zero-usable floor) */
+     * @param max_resub Maximum number of MISSING resubmissions before falling back to cloning (default 0)
+     * @return A clone-on-unresolved submission policy (never fatal except the zero-usable floor)
+     */
     static GSubmissionPolicy clone_on_partial_return(std::size_t max_resub = 0) {
         GSubmissionPolicy p;
         p.unresolved_action = on_unresolved::clone;
@@ -145,8 +157,10 @@ struct GSubmissionPolicy {
     }
 
     /***************************************************************************/
-    /** @brief Strictest floor: no resubmission, any unresolved slot is fatal.
-     *  @return A submission policy with zero resubmissions/retries and fatal-on-unresolved */
+    /**
+     * @brief Strictest floor: no resubmission, any unresolved slot is fatal.
+     * @return A submission policy with zero resubmissions/retries and fatal-on-unresolved
+     */
     static GSubmissionPolicy fail_on_no_return() {
         GSubmissionPolicy p;
         p.unresolved_action = on_unresolved::fatal;

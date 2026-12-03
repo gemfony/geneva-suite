@@ -71,13 +71,15 @@ public:
     using config_type = GMqttConsumerConfig;
 
     /***************************************************************************/
-    /** @brief Constructs the MQTT consumer from the configuration of its family.
+    /**
+     * @brief Constructs the MQTT consumer from the configuration of its family.
      *
-     *  @param config Reads ip, port and topic (the broker and the topic prefix), nThreads (the
-     *         threads of the sessions; 0 selects getNHardwareThreads()), serializationMode and
-     *         pingInterval (the MQTT keep-alive of the server's ends, in seconds; 0: off). The
-     *         client members are ignored.
-     *  @param stop_grace How long stopServer() waits for the connections to end */
+     * @param config Reads ip, port and topic (the broker and the topic prefix), nThreads (the
+     *        threads of the sessions; 0 selects getNHardwareThreads()), serializationMode and
+     *        pingInterval (the MQTT keep-alive of the server's ends, in seconds; 0: off). The
+     *        client members are ignored.
+     * @param stop_grace How long stopServer() waits for the connections to end
+     */
     explicit GMqttConsumerT(
         const config_type &config,
         std::chrono::milliseconds stop_grace = GMQTTCONSUMERSTOPGRACE

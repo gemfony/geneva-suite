@@ -128,28 +128,42 @@ class GScanParInterface {
 public:
     /** @brief The (defaulted) virtual destructor */
     virtual ~GScanParInterface() = default;
-    /** @brief Retrieves the position of the scanned variable
-     *  @return The position of the variable in the value channel of its type */
+    /**
+     * @brief Retrieves the position of the scanned variable
+     * @return The position of the variable in the value channel of its type
+     */
     [[nodiscard]] virtual std::size_t getVarIndex() const = 0;
-    /** @brief Advances to the next grid position, rewinding to the start at the end
-     *  @return true if a warp (rewind to the first position) has taken place, false otherwise */
+    /**
+     * @brief Advances to the next grid position, rewinding to the start at the end
+     * @return true if a warp (rewind to the first position) has taken place, false otherwise
+     */
     virtual bool goToNextItem() = 0;
-    /** @brief Retrieves the number of positions before the traversal wraps
-     *  @return The number of positions of this parameter */
+    /**
+     * @brief Retrieves the number of positions before the traversal wraps
+     * @return The number of positions of this parameter
+     */
     [[nodiscard]] virtual std::size_t getNPositions() const = 0;
-    /** @brief Retrieves the current position in the traversal
-     *  @return The current step index */
+    /**
+     * @brief Retrieves the current position in the traversal
+     * @return The current step index
+     */
     [[nodiscard]] virtual std::size_t getCurrentItemPos() const = 0;
-    /** @brief Checks whether the current position is past the last grid item
-     *  @return true if the position is at (or beyond) the terminal position, false otherwise */
+    /**
+     * @brief Checks whether the current position is past the last grid item
+     * @return true if the position is at (or beyond) the terminal position, false otherwise
+     */
     [[nodiscard]] virtual bool isAtTerminalPosition() const = 0;
-    /** @brief Checks whether the current position is the first grid item
-     *  @return true if the position points to the first item, false otherwise */
+    /**
+     * @brief Checks whether the current position is the first grid item
+     * @return true if the position points to the first item, false otherwise
+     */
     [[nodiscard]] virtual bool isAtFirstPosition() const = 0;
     /** @brief Resets the current position back to the start of the grid */
     virtual void resetPosition() = 0;
-    /** @brief Retrieves a textual identifier for the scanned type
-     *  @return A string descriptor of the parameter type */
+    /**
+     * @brief Retrieves a textual identifier for the scanned type
+     * @return A string descriptor of the parameter type
+     */
     [[nodiscard]] virtual std::string getTypeDescriptor() const = 0;
 };
 
@@ -172,11 +186,13 @@ class GBaseScanParT
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class'es members, so the GReflectiveInterfaceBaseT-generated
-     *  name_()/load_()/compare_() (and the disambiguating serialize() below) all derive from one list.
-     *  The pre-computed grid held by the GValueContainerT base is tied in here as data_cnt_ (the container's
-     *  only state -- GContainerT serialises just data_cnt_), so the container stays a behaviour-only base
-     *  and needs no base_object handling. GScanParInterface is a stateless pure-virtual interface. */
+    /**
+     * @brief Single declaration of this class'es members, so the GReflectiveInterfaceBaseT-generated
+     * name_()/load_()/compare_() (and the disambiguating serialize() below) all derive from one list.
+     * The pre-computed grid held by the GValueContainerT base is tied in here as data_cnt_ (the container's
+     * only state -- GContainerT serialises just data_cnt_), so the container stays a behaviour-only base
+     * and needs no base_object handling. GScanParInterface is a stateless pure-virtual interface.
+     */
     // The member list is written ONCE, in the static template helper below. self_type is deduced as
     // GBaseScanParT or const GBaseScanParT, so each member binds with the matching const-ness and
     // make_member() deduces accordingly; the two localMembers() overloads are trivial forwarders.
@@ -194,13 +210,15 @@ class GBaseScanParT
         );
     }
 
-    /** @brief Disambiguating serialize(): both stateful bases in the multiple-inheritance set (the mixin
-     *  and GContainerT) declare a serialize(), so this one-liner resolves the ambiguity and emits the
-     *  single member list (which includes the container's data_cnt_). The stateless GCommonInterfaceT
-     *  root and GScanParInterface contribute nothing.
-     *  @tparam archive_type The archive type used for (de-)serialization
-     *  @param ar The archive to serialize to / from
-     *  @param version The (unused) serialization format version */
+    /**
+     * @brief Disambiguating serialize(): both stateful bases in the multiple-inheritance set (the mixin
+     * and GContainerT) declare a serialize(), so this one-liner resolves the ambiguity and emits the
+     * single member list (which includes the container's data_cnt_). The stateless GCommonInterfaceT
+     * root and GScanParInterface contribute nothing.
+     * @tparam archive_type The archive type used for (de-)serialization
+     * @param ar The archive to serialize to / from
+     * @param version The (unused) serialization format version
+     */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
         Gem::Common::serialize_members(ar, this->localMembers_());
@@ -501,9 +519,11 @@ template <typename derived_type, typename T>
 class GScanParT // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<derived_type, GBaseScanParT<T>> {
 public:
-    /** @brief Construction from a parameter property specification and a random-scan flag.
-     *  @param pps The parameter property specification (variable index, boundaries, steps)
-     *  @param random_scan If true, items are drawn randomly; if false, a grid is pre-filled */
+    /**
+     * @brief Construction from a parameter property specification and a random-scan flag.
+     * @param pps The parameter property specification (variable index, boundaries, steps)
+     * @param random_scan If true, items are drawn randomly; if false, a grid is pre-filled
+     */
     GScanParT(const Genome::parPropSpec<T> &pps, bool random_scan)
       : Gem::Common::GReflectiveInterfaceT<derived_type, GBaseScanParT<T>>(
             pps,
@@ -671,8 +691,10 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
 
-    /** @brief The description of the settings: the base's and this struct's
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings: the base's and this struct's
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GParameterScanSettings;
         using Gem::Common::setting;
@@ -770,12 +792,15 @@ public:
     static constexpr std::string_view class_name = "GParameterScan";
     static constexpr std::string_view oa_algorithm_name = "Parameter Scan";
     static constexpr std::string_view oa_mnemonic = "ps";
-    /** @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
-     *  know its position in the population. */
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
+     * know its position in the population.
+     */
     using personality_traits_type = GPositionPersonalityTraits;
 
 private:
-    /** @brief Single declaration of this class'es local data members.
+    /**
+     * @brief Single declaration of this class'es local data members.
      *
      * The plain members are handled identically (plain assignment / direct compare / NVP) in serialize(),
      * load_() and compare_() -- including cycle_logic_halt_, which is persisted like the rest (it is reset
@@ -784,7 +809,8 @@ private:
      * std::shared_ptr<...ScanPar>) live here as well: their element types carry the Gemfony common
      * interface (clone_()/load_()/compare_()), so make_cloneable_container_member() deep-clones them on
      * load and compares them element-by-element through each scan parameter's compare_() -- no hand-written
-     * tail is needed. */
+     * tail is needed.
+     */
     // The member list is written ONCE, in the static template helper below; the two localMembers()
     // overloads are trivial forwarders. self_type is deduced as GParameterScan or const GParameterScan, so
     // each member binds with the matching const-ness and make_member()/make_cloneable_container_member()
@@ -817,8 +843,10 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GParameterScanSettings;
-    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
-     *  which checks them @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
@@ -826,15 +854,19 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /** @brief Checks settings (settings_type::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (settings_type::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const settings_type &settings) {
         settings.check();
         settings_ = settings;
     }
 
-    /** @brief Retrieves the number of simple scans of the run (or 0, if disabled): an "s(N)" of the
-     *  setting parameter_options, read at the start of a new run */
+    /**
+     * @brief Retrieves the number of simple scans of the run (or 0, if disabled): an "s(N)" of the
+     * setting parameter_options, read at the start of a new run
+     */
     std::size_t getNSimpleScans() const;
     /** @brief Retrieves the number of scans performed so far */
     std::size_t getNScansPerformed() const;
@@ -844,10 +876,12 @@ protected:
     // Virtual or overridden protected functions
 
 private:
-    /** @brief Need-all algorithm: a missing or failed evaluation cannot be tolerated, so it submits
-     *  through courtier under full-success-or-fatal, a failed evaluation evaluated again up to
-     *  max_failed_retries times (a setting).
-     *  @return The full-success-or-fatal submission policy */
+    /**
+     * @brief Need-all algorithm: a missing or failed evaluation cannot be tolerated, so it submits
+     * through courtier under full-success-or-fatal, a failed evaluation evaluated again up to
+     * max_failed_retries times (a setting).
+     * @return The full-success-or-fatal submission policy
+     */
     Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
         auto policy = Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
         policy.max_failed_retries = settings_.max_failed_retries;
@@ -865,8 +899,10 @@ protected:
 
     /** @brief Does some preparatory work before the optimization starts */
     void init() override;
-    /** @brief Builds the run state of a new run: the parameters to be scanned and the count of
-     *  random scans */
+    /**
+     * @brief Builds the run state of a new run: the parameters to be scanned and the count of
+     * random scans
+     */
     void initRunState_() override;
     /** @brief Does any necessary finalization work */
     void finalize() override;
@@ -895,9 +931,11 @@ private:
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
-    /** @brief The evaluations of the next iteration: the population, or what is left of the scan
-     *  (exact)
-     *  @return The number of evaluations of the next iteration */
+    /**
+     * @brief The evaluations of the next iteration: the population, or what is left of the scan
+     * (exact)
+     * @return The number of evaluations of the next iteration
+     */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /***************************************************************************/

@@ -81,8 +81,10 @@ public:
     /** @brief The class name, consumed by the generated name_() and compare token */
     static constexpr std::string_view class_name = "GSleepGroupIndividual";
 
-    /** @brief What the configuration file of the benchmark holds; the keys are those of
-     *  GDelayIndividual's file, so that the scripts set both alike */
+    /**
+     * @brief What the configuration file of the benchmark holds; the keys are those of
+     * GDelayIndividual's file, so that the scripts set both alike
+     */
     struct Config {
         std::size_t n_variables = 100;                           ///< Ballast double parameters
         std::string delays = "(0,10), (0,100), (1,0)";           ///< The (s,ms) evaluation times

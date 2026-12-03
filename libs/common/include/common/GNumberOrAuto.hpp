@@ -68,8 +68,10 @@ public:
     [[nodiscard]] constexpr bool isAutomatic() const {
         return not number_.has_value();
     }
-    /** @brief The given number, or @p automatic_value for an automatic one
-     *  @param automatic_value What an automatic value stands for @return The number */
+    /**
+     * @brief The given number, or @p automatic_value for an automatic one
+     * @param automatic_value What an automatic value stands for @return The number
+     */
     [[nodiscard]] constexpr double valueOr(double automatic_value) const {
         return number_.value_or(automatic_value);
     }
@@ -84,8 +86,10 @@ public:
     /** @brief The word a file and the command line hold for an automatic value */
     static constexpr const char *AUTO_TEXT = "auto";
 
-    /** @brief Writes the value to an archive, or reads it from one (found by argument-dependent
-     *  lookup) @param ar The archive @param value The value */
+    /**
+     * @brief Writes the value to an archive, or reads it from one (found by argument-dependent
+     * lookup) @param ar The archive @param value The value
+     */
     template <typename archive_type>
     friend void gem_archive_serialize(archive_type &ar, GNumberOrAuto &value) {
         ar &Gem::Weft::make_nvp("number", value.number_);

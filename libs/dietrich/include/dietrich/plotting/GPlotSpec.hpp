@@ -74,8 +74,10 @@ enum class plotKind {
 } /* namespace Gem::Dietrich */
 
 namespace Gem::Common {
-/** @brief The stable names of the plot kinds, used in the manifest JSON and the CSV section
- *  header (see enum_names_v in GCommonEnums.hpp) */
+/**
+ * @brief The stable names of the plot kinds, used in the manifest JSON and the CSV section
+ * header (see enum_names_v in GCommonEnums.hpp)
+ */
 template <>
 inline constexpr auto enum_names_v<Gem::Dietrich::plotKind> =
     std::to_array<std::pair<Gem::Dietrich::plotKind, std::string_view>>(
@@ -345,8 +347,10 @@ enum class legendSample {
 } /* namespace Gem::Dietrich */
 
 namespace Gem::Common {
-/** @brief The stable names of the legend samples, as the data export's manifest carries them
- *  (see enum_names_v in GCommonEnums.hpp) */
+/**
+ * @brief The stable names of the legend samples, as the data export's manifest carries them
+ * (see enum_names_v in GCommonEnums.hpp)
+ */
 template <>
 inline constexpr auto enum_names_v<Gem::Dietrich::legendSample> =
     std::to_array<std::pair<Gem::Dietrich::legendSample, std::string_view>>(

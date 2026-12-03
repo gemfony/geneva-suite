@@ -61,27 +61,31 @@ public:
     /** @brief The virtual destructor. */
     virtual ~GGPUDeviceBackendI() = default;
 
-    /** @brief Selects the device and acquires the kernel described by @p spec (runtime-compiles a
-     *  source file, or loads a prebuilt module). Called once before the first evaluate().
+    /**
+     * @brief Selects the device and acquires the kernel described by @p spec (runtime-compiles a
+     * source file, or loads a prebuilt module). Called once before the first evaluate().
      *
-     *  @param spec The kernel specification (device id, kernel path/entry, launch geometry) */
+     * @param spec The kernel specification (device id, kernel path/entry, launch geometry)
+     */
     virtual void initialize(const KernelSpec &spec) = 0;
 
-    /** @brief Evaluates a whole batch in one launch. @p params is n_items * dim row-major scalar_type;
-     *  @p pconst is an opaque problem-constant blob; writes n_items scalar_type into @p results_out.
-     *  @p threads_per_item is the launch geometry: 1 is one thread per item, in blocks of the
-     *  configured size; more launches one block of exactly @p threads_per_item threads per item
-     *  (GGPUEvaluableI::parallelWorkPerItem()).
+    /**
+     * @brief Evaluates a whole batch in one launch. @p params is n_items * dim row-major scalar_type;
+     * @p pconst is an opaque problem-constant blob; writes n_items scalar_type into @p results_out.
+     * @p threads_per_item is the launch geometry: 1 is one thread per item, in blocks of the
+     * configured size; more launches one block of exactly @p threads_per_item threads per item
+     * (GGPUEvaluableI::parallelWorkPerItem()).
      *
-     *  @param params Pointer to the flattened parameter buffer (n_items * dim, row-major)
-     *  @param n_items Number of work items in the batch
-     *  @param dim Number of parameters per item
-     *  @param pconst Pointer to the opaque problem-constant blob (may be ignored by a kernel)
-     *  @param pconst_size Size in bytes of the problem-constant blob
-     *  @param results_out Output buffer receiving n_items result values
-     *  @param threads_per_item Requested intra-item parallelism (1 == one thread per item)
-     *  @param shared_memory_per_block The dynamic shared memory of each block, in bytes (0 == none;
-     *         GGPUEvaluableI::sharedMemoryPerBlock()) */
+     * @param params Pointer to the flattened parameter buffer (n_items * dim, row-major)
+     * @param n_items Number of work items in the batch
+     * @param dim Number of parameters per item
+     * @param pconst Pointer to the opaque problem-constant blob (may be ignored by a kernel)
+     * @param pconst_size Size in bytes of the problem-constant blob
+     * @param results_out Output buffer receiving n_items result values
+     * @param threads_per_item Requested intra-item parallelism (1 == one thread per item)
+     * @param shared_memory_per_block The dynamic shared memory of each block, in bytes (0 == none;
+     *        GGPUEvaluableI::sharedMemoryPerBlock())
+     */
     virtual void evaluate(
         const scalar_type *params,
         int n_items,
@@ -93,16 +97,18 @@ public:
         std::size_t shared_memory_per_block
     ) = 0;
 
-    /** @brief The items the device evaluates at once (one "wave") with the kernel acquired by
-     *  initialize(), launched with @p threads_per_item threads per item and
-     *  @p shared_memory_per_block bytes of dynamic shared memory per block: the blocks resident on
-     *  all multiprocessors together (the kernel's occupancy) times the threads of a block, divided
-     *  by the threads of an item. A batch larger than that is evaluated in several waves. The
-     *  default, 0, stands for a backend that cannot tell.
+    /**
+     * @brief The items the device evaluates at once (one "wave") with the kernel acquired by
+     * initialize(), launched with @p threads_per_item threads per item and
+     * @p shared_memory_per_block bytes of dynamic shared memory per block: the blocks resident on
+     * all multiprocessors together (the kernel's occupancy) times the threads of a block, divided
+     * by the threads of an item. A batch larger than that is evaluated in several waves. The
+     * default, 0, stands for a backend that cannot tell.
      *
-     *  @param threads_per_item The intra-item parallelism of the launch (as in evaluate())
-     *  @param shared_memory_per_block The dynamic shared memory of each block, in bytes
-     *  @return The items of one wave; 0 if unknown */
+     * @param threads_per_item The intra-item parallelism of the launch (as in evaluate())
+     * @param shared_memory_per_block The dynamic shared memory of each block, in bytes
+     * @return The items of one wave; 0 if unknown
+     */
     [[nodiscard]] virtual std::size_t itemsPerWave(
         [[maybe_unused]] int threads_per_item,
         [[maybe_unused]] std::size_t shared_memory_per_block
@@ -110,17 +116,21 @@ public:
         return 0;
     }
 
-    /** @brief The most threads a block of a launch of the kernel acquired by initialize() may have
-     *  on this device, so the consumer can refuse more threads per item before the launch. The
-     *  default, 0, stands for a backend that cannot tell.
+    /**
+     * @brief The most threads a block of a launch of the kernel acquired by initialize() may have
+     * on this device, so the consumer can refuse more threads per item before the launch. The
+     * default, 0, stands for a backend that cannot tell.
      *
-     *  @return The threads a block may hold; 0 if unknown */
+     * @return The threads a block may hold; 0 if unknown
+     */
     [[nodiscard]] virtual int maxThreadsPerBlock() const {
         return 0;
     }
 
-    /** @brief A short human-readable backend name (for logging).
-     *  @return The backend's name */
+    /**
+     * @brief A short human-readable backend name (for logging).
+     * @return The backend's name
+     */
     [[nodiscard]] virtual std::string name() const = 0;
 };
 

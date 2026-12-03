@@ -201,8 +201,10 @@ T ngInternalToExternal(const T &u, const T &scale, const T &anchor) {
     return Gem::Common::narrow<T>(x);
 }
 
-/** @brief u = (external - anchor) / scale, composed in long double and narrowed back to T. A collapsed
- *  scale (frozen parameter, scale <= 0) maps everything to the interval centre 0. */
+/**
+ * @brief u = (external - anchor) / scale, composed in long double and narrowed back to T. A collapsed
+ * scale (frozen parameter, scale <= 0) maps everything to the interval centre 0.
+ */
 template <typename T>
 T ngExternalToInternal(const T &x, const T &scale, const T &anchor) {
     if(not(scale > T(0))) {
@@ -214,18 +216,22 @@ T ngExternalToInternal(const T &x, const T &scale, const T &anchor) {
     return Gem::Common::narrow<T>(u);
 }
 
-/** @brief Reflecting fold of an internal value into the canonical interval [-0.5, 0.5). Reuses the
- *  single reflection implementation (foldConstrainedFP) -- the centered fold is just a parameterisation. */
+/**
+ * @brief Reflecting fold of an internal value into the canonical interval [-0.5, 0.5). Reuses the
+ * single reflection implementation (foldConstrainedFP) -- the centered fold is just a parameterisation.
+ */
 template <typename T>
 T ngFoldInternal(const T &u) {
     return foldConstrainedFP<T>(u, T(-0.5), T(0.5));
 }
 
-/** @brief Enforce the half-open [lo, hi) contract on an external value. Necessary because the affine
- *  map + narrowing can round a correctly half-open internal value (uf < 0.5) onto the EXCLUSIVE upper
- *  bound (e.g. 0.5 + (0.5-eps)*scale -> hi). This is the external-coordinate analogue of the boundary
- *  enforcement inside foldConstrainedFP, applied AFTER the affine map so the conditioning benefit of
- *  folding in the centered interval is preserved (no re-fold in user coordinates). */
+/**
+ * @brief Enforce the half-open [lo, hi) contract on an external value. Necessary because the affine
+ * map + narrowing can round a correctly half-open internal value (uf < 0.5) onto the EXCLUSIVE upper
+ * bound (e.g. 0.5 + (0.5-eps)*scale -> hi). This is the external-coordinate analogue of the boundary
+ * enforcement inside foldConstrainedFP, applied AFTER the affine map so the conditioning benefit of
+ * folding in the centered interval is preserved (no re-fold in user coordinates).
+ */
 template <typename T>
 T ngClampHalfOpen(T x, const T &lo, const T &hi) {
     if(hi <= lo) {
@@ -356,8 +362,10 @@ struct ChannelLayout {
 // by its hard bound [lower, upper); an unbounded one (no hard bound) by its init perimeter
 // [init_lower, init_upper). No separate state is stored -- these are computed from the arrays present.
 
-/** @brief The type ngScale() / ngAnchor() compute in: T itself for floating point, std::int64_t for
- *  integers (the width of an int32 range and the sum of its bounds need 33 bits). */
+/**
+ * @brief The type ngScale() / ngAnchor() compute in: T itself for floating point, std::int64_t for
+ * integers (the width of an int32 range and the sum of its bounds need 33 bits).
+ */
 template <typename T>
 using ng_scale_type = std::conditional_t<std::is_integral_v<T>, std::int64_t, T>;
 
@@ -460,9 +468,11 @@ public:
       , b(std::move(cp.b))
       , labels(std::move(cp.labels)) {
     }
-    /** @brief Copy assignment: copies the structural members and drops the cached id, which described
-     *  the structure this layout used to have.
-     *  @param cp The layout to copy from. @return A reference to this layout. */
+    /**
+     * @brief Copy assignment: copies the structural members and drops the cached id, which described
+     * the structure this layout used to have.
+     * @param cp The layout to copy from. @return A reference to this layout.
+     */
     GGenomeLayout &operator=(const GGenomeLayout &cp) {
         if(this != &cp) {
             d = cp.d;
@@ -474,9 +484,11 @@ public:
         }
         return *this;
     }
-    /** @brief Move assignment: moves the structural members and drops the cached id, which described
-     *  the structure this layout used to have.
-     *  @param cp The layout to move from. @return A reference to this layout. */
+    /**
+     * @brief Move assignment: moves the structural members and drops the cached id, which described
+     * the structure this layout used to have.
+     * @param cp The layout to move from. @return A reference to this layout.
+     */
     GGenomeLayout &operator=(GGenomeLayout &&cp) noexcept {
         if(this != &cp) {
             d = std::move(cp.d);
@@ -627,9 +639,11 @@ private:
     /** @brief The hasher of the content id */
     using content_hasher = Gem::Common::Concurrency::GContentHasher128;
 
-    /** @brief Folds one channel's full structural content into the hasher (length-prefixed throughout,
-     *  so array boundaries are unambiguous). @tparam T The channel's value type. @param h The hasher.
-     *  @param c The channel to absorb. */
+    /**
+     * @brief Folds one channel's full structural content into the hasher (length-prefixed throughout,
+     * so array boundaries are unambiguous). @tparam T The channel's value type. @param h The hasher.
+     * @param c The channel to absorb.
+     */
     template <typename T>
     static void hashChannel(content_hasher &h, const ChannelLayout<T> &c) {
         const auto fp = [&](const std::vector<T> &v) {
@@ -659,9 +673,11 @@ private:
         }
     }
 
-    /** @brief Hashes the bool channel. vector<bool> is a bit-packed proxy container, so its values must
-     *  be absorbed by value (a plain bool), not by object representation. @param h The hasher.
-     *  @param c The bool channel to absorb. */
+    /**
+     * @brief Hashes the bool channel. vector<bool> is a bit-packed proxy container, so its values must
+     * be absorbed by value (a plain bool), not by object representation. @param h The hasher.
+     * @param c The bool channel to absorb.
+     */
     static void hashChannel(content_hasher &h, const ChannelLayout<bool> &c) {
         const auto bv = [&](const std::vector<bool> &v) {
             h.value<std::uint64_t>(v.size());
@@ -690,8 +706,10 @@ private:
         }
     }
 
-    /** @brief Computes the 128-bit content id over all four channels and the label table.
-     *  @return The freshly computed content id. */
+    /**
+     * @brief Computes the 128-bit content id over all four channels and the label table.
+     * @return The freshly computed content id.
+     */
     LayoutId computeLayoutId() const {
         content_hasher h;
         hashChannel(h, d);
@@ -705,9 +723,11 @@ private:
         return h.id();
     }
 
-    /** @brief Exact structural equality of one channel (every per-value array + the group vector).
-     *  @tparam T The channel's value type. @param a The first channel. @param bb The second channel.
-     *  @return true iff the two channels are structurally identical. */
+    /**
+     * @brief Exact structural equality of one channel (every per-value array + the group vector).
+     * @tparam T The channel's value type. @param a The first channel. @param bb The second channel.
+     * @return true iff the two channels are structurally identical.
+     */
     template <typename T>
     static bool sameChannel(const ChannelLayout<T> &a, const ChannelLayout<T> &bb) {
         return a.lower == bb.lower && a.upper == bb.upper && a.init_lower == bb.init_lower &&

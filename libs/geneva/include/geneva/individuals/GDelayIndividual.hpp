@@ -172,8 +172,10 @@ public:
         bool may_crash = false;                    ///< Whether the fitness function may throw
         double throw_likelihood = 0.001; ///< Likelihood of a throw from the fitness function
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
@@ -238,8 +240,10 @@ public:
             );
         }
 
-        /** @brief Refuses a throw likelihood outside [0, 1] (it is not corrected)
-         *  @throws gem_exception naming the key and the value */
+        /**
+         * @brief Refuses a throw likelihood outside [0, 1] (it is not corrected)
+         * @throws gem_exception naming the key and the value
+         */
         void check() const {
             Gem::Common::checkThat(
                 throw_likelihood >= 0. && throw_likelihood <= 1.,

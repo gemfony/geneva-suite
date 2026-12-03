@@ -55,9 +55,11 @@ using namespace Gem::Common::Concurrency;
 
 namespace {
 
-/** @brief Demonstrates GContentAddressedStoreT: a content-addressed blob cache with LRU eviction and
- *  per-peer "who already holds what" tracking (the heart of the wire layout send-once machinery).
- *  @return true iff every demonstrated invariant held. */
+/**
+ * @brief Demonstrates GContentAddressedStoreT: a content-addressed blob cache with LRU eviction and
+ * per-peer "who already holds what" tracking (the heart of the wire layout send-once machinery).
+ * @return true iff every demonstrated invariant held.
+ */
 bool demo_content_addressed_store() {
     std::cout << "== GContentAddressedStoreT ==\n";
     bool ok = true;
@@ -87,8 +89,10 @@ bool demo_content_addressed_store() {
     return ok;
 }
 
-/** @brief Demonstrates GThreadSafeKeyedStoreT: a mutex-guarded ordered key->value store (the shared
- *  building block behind the global option stores). @return true iff every demonstrated invariant held. */
+/**
+ * @brief Demonstrates GThreadSafeKeyedStoreT: a mutex-guarded ordered key->value store (the shared
+ * building block behind the global option stores). @return true iff every demonstrated invariant held.
+ */
 bool demo_thread_safe_keyed_store() {
     std::cout << "== GThreadSafeKeyedStoreT ==\n";
     bool ok = true;
@@ -115,9 +119,11 @@ bool demo_thread_safe_keyed_store() {
     return ok;
 }
 
-/** @brief Demonstrates GCompletionLatch: a per-batch "wait for N completions" latch. N workers each count
- *  down once; one waiter blocks until the batch is fully drained (the GStdThreadConsumerT round pattern).
- *  @return true iff every demonstrated invariant held. */
+/**
+ * @brief Demonstrates GCompletionLatch: a per-batch "wait for N completions" latch. N workers each count
+ * down once; one waiter blocks until the batch is fully drained (the GStdThreadConsumerT round pattern).
+ * @return true iff every demonstrated invariant held.
+ */
 bool demo_completion_latch() {
     std::cout << "== GCompletionLatch ==\n";
     bool ok = true;
@@ -149,10 +155,12 @@ bool demo_completion_latch() {
     return ok;
 }
 
-/** @brief Demonstrates GSPMCStagingRingT: a lock-free ring of bulk-filled pools refilled by one
- *  background producer ahead of a claim cursor (the Hap RNG prefetch substrate). Here a trivial fill
- *  paints a sentinel; readers claim chunks and must only ever see filled words.
- *  @return true iff every demonstrated invariant held. */
+/**
+ * @brief Demonstrates GSPMCStagingRingT: a lock-free ring of bulk-filled pools refilled by one
+ * background producer ahead of a claim cursor (the Hap RNG prefetch substrate). Here a trivial fill
+ * paints a sentinel; readers claim chunks and must only ever see filled words.
+ * @return true iff every demonstrated invariant held.
+ */
 bool demo_spmc_staging_ring() {
     std::cout << "== GSPMCStagingRingT ==\n";
     bool ok = true;
@@ -186,9 +194,11 @@ bool demo_spmc_staging_ring() {
     return ok;
 }
 
-/** @brief Demonstrates GAgingStoreT: an epoch-stamped store with a keyed face and a FIFO face, both
- *  aged by TTL + capacity (retain un-returned originals by id, park late arrivals for a reader to
- *  reap). @return true iff every demonstrated invariant held. */
+/**
+ * @brief Demonstrates GAgingStoreT: an epoch-stamped store with a keyed face and a FIFO face, both
+ * aged by TTL + capacity (retain un-returned originals by id, park late arrivals for a reader to
+ * reap). @return true iff every demonstrated invariant held.
+ */
 bool demo_aging_store() {
     std::cout << "== GAgingStoreT ==\n";
     bool ok = true;
@@ -219,9 +229,11 @@ bool demo_aging_store() {
     return ok;
 }
 
-/** @brief Demonstrates GThreadSafeSetT: a mutex-guarded membership set with an atomic drain (a network
- *  session's in-flight borrow set -- insert on hand-out, erase on return, drain the leftovers if the
- *  session dies). @return true iff every demonstrated invariant held. */
+/**
+ * @brief Demonstrates GThreadSafeSetT: a mutex-guarded membership set with an atomic drain (a network
+ * session's in-flight borrow set -- insert on hand-out, erase on return, drain the leftovers if the
+ * session dies). @return true iff every demonstrated invariant held.
+ */
 bool demo_thread_safe_set() {
     std::cout << "== GThreadSafeSetT ==\n";
     bool ok = true;

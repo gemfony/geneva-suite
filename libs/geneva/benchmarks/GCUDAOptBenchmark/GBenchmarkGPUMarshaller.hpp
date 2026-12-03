@@ -65,9 +65,11 @@ namespace Gem::Geneva::Benchmarks {
  */
 class GBenchmarkGPUMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<double> {
 public:
-    /** @brief Samples the batch's benchmark function id, then delegates the flattening to the base. All
-     *  items in a run share the same function, so it is read once from the first item and handed to the
-     *  kernel through problemConstants(). */
+    /**
+     * @brief Samples the batch's benchmark function id, then delegates the flattening to the base. All
+     * items in a run share the same function, so it is read once from the first item and handed to the
+     * kernel through problemConstants().
+     */
     void flatten(std::span<const item_ptr> items, std::vector<double> &params_out) const override {
         if(not items.empty()) {
             const auto *first =
@@ -79,8 +81,10 @@ public:
         Gem::Geneva::GBaseGPUMarshallerT<double>::flatten(items, params_out);
     }
 
-    /** @brief The opaque problem constant is a single int: the benchmark function id. It is read from
-     *  the batch in flatten(), which the consumer always calls first, so funcId_ is current here. */
+    /**
+     * @brief The opaque problem constant is a single int: the benchmark function id. It is read from
+     * the batch in flatten(), which the consumer always calls first, so funcId_ is current here.
+     */
     [[nodiscard]] std::vector<std::byte> problemConstants() const override {
         const auto bytes = std::as_bytes(std::span(&funcId_, 1));
         return {bytes.begin(), bytes.end()};

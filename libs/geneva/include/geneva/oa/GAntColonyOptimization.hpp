@@ -75,20 +75,26 @@ struct ACOSolution {
     std::vector<double> parms; ///< The candidate's active floating-point parameters
     double fitness = 0.;       ///< Its min-only transformed fitness (smaller is better)
 
-    /** @brief Value equality over both members.
-     *  @param other The solution to compare against. @return true iff both records are equal. */
+    /**
+     * @brief Value equality over both members.
+     * @param other The solution to compare against. @return true iff both records are equal.
+     */
     bool operator==(const ACOSolution &other) const = default;
 };
 
-/** @brief Streams a solution, so the comparison DSL can report a differing archive entry.
- *  @param stream The stream to write to. @param sol The solution to write. @return The stream. */
+/**
+ * @brief Streams a solution, so the comparison DSL can report a differing archive entry.
+ * @param stream The stream to write to. @param sol The solution to write. @return The stream.
+ */
 inline std::ostream &operator<<(std::ostream &stream, const ACOSolution &sol) {
     stream << "ACOSolution{fitness=" << sol.fitness << ", n_parms=" << sol.parms.size() << "}";
     return stream;
 }
 
-/** @brief Non-intrusive GArchive (de)serializer for a solution record.
- *  @tparam archive_type The GArchive codec type. @param ar The archive. @param sol The record. */
+/**
+ * @brief Non-intrusive GArchive (de)serializer for a solution record.
+ * @tparam archive_type The GArchive codec type. @param ar The archive. @param sol The record.
+ */
 template <class archive_type>
 void gem_archive_serialize(archive_type &ar, ACOSolution &sol) {
     Gem::Common::archive_named(ar, "parms", sol.parms);
@@ -114,8 +120,10 @@ class GACOSolutionArchive // NOLINT(cppcoreguidelines-special-member-functions)
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief This class adds no own members; the explicit empty declaration is required
-     *  (the mixin's deleted fallback rejects a missing one). */
+    /**
+     * @brief This class adds no own members; the explicit empty declaration is required
+     * (the mixin's deleted fallback rejects a missing one).
+     */
     template <typename self_type>
     auto localMembers_(this self_type &) {
         return std::make_tuple();
@@ -128,8 +136,10 @@ public:
 
     /** @brief The default constructor (an unsized archive; initRunState_() sets the capacity k). */
     GACOSolutionArchive() = default;
-    /** @brief Initialization with the archive size k.
-     *  @param max_size The maximum number of solutions the archive keeps. */
+    /**
+     * @brief Initialization with the archive size k.
+     * @param max_size The maximum number of solutions the archive keeps.
+     */
     explicit GACOSolutionArchive(std::size_t max_size)
       : Gem::Common::GReflectiveInterfaceT<
             GACOSolutionArchive,
@@ -141,8 +151,10 @@ public:
     ~GACOSolutionArchive() override = default;
 
 protected:
-    /** @brief The ranking criterion: the record's own (min-only) fitness.
-     *  @param sol The archived solution. @return Its fitness. */
+    /**
+     * @brief The ranking criterion: the record's own (min-only) fitness.
+     * @param sol The archived solution. @return Its fitness.
+     */
     [[nodiscard]] double evaluation(const ACOSolution &sol) const override {
         return sol.fitness;
     }
@@ -159,8 +171,10 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
     double q = DEFAULTACORQ;               ///< The locality / intensification parameter (> 0)
     double xi = DEFAULTACORXI;             ///< The evaporation / convergence-speed parameter (> 0)
 
-    /** @brief The description of the settings: the base's and this struct's
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings: the base's and this struct's
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GAntColonyOptimizationSettings;
         using Gem::Common::setting;
@@ -336,17 +350,21 @@ public:
     static constexpr std::string_view class_name = "GAntColonyOptimization";
     static constexpr std::string_view oa_algorithm_name = "Ant Colony Optimization (continuous)";
     static constexpr std::string_view oa_mnemonic = "acor";
-    /** @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
-     *  know its position in the population. */
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
+     * know its position in the population.
+     */
     using personality_traits_type = GPositionPersonalityTraits;
 
 private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class'es local data members (drives serialize/load/compare).
-     *  The configuration (k, m, q, xi) and the solution archive are persisted, so a run resumed from a
-     *  checkpoint goes on with its archive; the selection probabilities follow from k and q. */
+    /**
+     * @brief Single declaration of this class'es local data members (drives serialize/load/compare).
+     * The configuration (k, m, q, xi) and the solution archive are persisted, so a run resumed from a
+     * checkpoint goes on with its archive; the selection probabilities follow from k and q.
+     */
     // The member list is written ONCE, in the static template helper below; the two localMembers()
     // overloads are trivial forwarders. self_type is deduced as the (const) class type.
     template <typename self_type>
@@ -371,8 +389,10 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GAntColonyOptimizationSettings;
-    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
-     *  which checks them @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
@@ -380,15 +400,19 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /** @brief Checks settings (settings_type::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (settings_type::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const settings_type &settings) {
         settings.check();
         settings_ = settings;
     }
 
-    /** @brief Changes this algorithm for the standard tests: the base's change and its archive size.
-     *  @return Whether the algorithm was changed (always true) */
+    /**
+     * @brief Changes this algorithm for the standard tests: the base's change and its archive size.
+     * @return Whether the algorithm was changed (always true)
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest();
 
@@ -434,9 +458,11 @@ private:
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
-    /** @brief The evaluations of the next iteration: the seeded archive in the first iteration of a
-     *  run, the new ants afterwards (exact)
-     *  @return The number of evaluations of the next iteration */
+    /**
+     * @brief The evaluations of the next iteration: the seeded archive in the first iteration of a
+     * run, the new ants afterwards (exact)
+     * @return The number of evaluations of the next iteration
+     */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Resizes the population to the desired level and does some error checks */
@@ -450,8 +476,10 @@ private:
     void computeSelectionProbabilities();
     /** @brief Seeds (and randomizes) the initial candidates into the first k population slots */
     void seedInitialArchive();
-    /** @brief Reads an evaluated population slot back into an archivable solution record
-     *  @param pos The population slot to read. @return The slot's parameters and min-only fitness. */
+    /**
+     * @brief Reads an evaluated population slot back into an archivable solution record
+     * @param pos The population slot to read. @return The slot's parameters and min-only fitness.
+     */
     ACOSolution solutionFromSlot(std::size_t pos);
     /** @brief Picks an archive rank by roulette wheel over the selection probabilities */
     std::size_t rouletteSelect();

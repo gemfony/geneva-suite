@@ -39,8 +39,10 @@ using Gem::Common::GClassicStream;
 
 namespace {
 
-/** @brief The number punctuation of a locale with a decimal comma (as de_DE), whichever locales
- *  the host has installed */
+/**
+ * @brief The number punctuation of a locale with a decimal comma (as de_DE), whichever locales
+ * the host has installed
+ */
 struct DecimalComma : std::numpunct<char> {
 protected:
     [[nodiscard]] char do_decimal_point() const override {

@@ -101,8 +101,10 @@ public:
         std::chrono::milliseconds = GWEBSOCKETCONSUMERSTOPGRACE
     );
 
-    /** @brief Ends the I/O threads if endWork() has not done so (a listener whose owner did not
-     *  keep the contract of GListenerI). */
+    /**
+     * @brief Ends the I/O threads if endWork() has not done so (a listener whose owner did not
+     * keep the contract of GListenerI).
+     */
     ~GWebsocketListener() override;
 
     GWebsocketListener(const GWebsocketListener &) = delete;
@@ -110,11 +112,15 @@ public:
     GWebsocketListener &operator=(const GWebsocketListener &) = delete;
     GWebsocketListener &operator=(GWebsocketListener &&) = delete;
 
-    /** @brief Opens, binds and listens, then starts the I/O threads and the accept loop. Throws
-     *  (and is then as if not started) if the address or the port cannot be had. */
+    /**
+     * @brief Opens, binds and listens, then starts the I/O threads and the accept loop. Throws
+     * (and is then as if not started) if the address or the port cannot be had.
+     */
     void start(boost::asio::any_io_executor, on_peer_type) override;
-    /** @brief Closes the acceptor, after the call of on_peer under way: no new peers. Bounded;
-     *  idempotent. */
+    /**
+     * @brief Closes the acceptor, after the call of on_peer under way: no new peers. Bounded;
+     * idempotent.
+     */
     void stop() override;
     /** @brief Joins the I/O threads and shuts the I/O context down. */
     void endWork() override;
@@ -123,8 +129,10 @@ public:
     /** @brief The ping interval of the server's ends, which their clients take from the HELLO */
     [[nodiscard]] std::chrono::milliseconds keepAlive() const override;
 
-    /** @brief The port: the one asked for before start() (0: the system chooses), the bound one
-     *  afterwards. Any thread. */
+    /**
+     * @brief The port: the one asked for before start() (0: the system chooses), the bound one
+     * afterwards. Any thread.
+     */
     [[nodiscard]] unsigned short getPort() const noexcept;
 
 private:

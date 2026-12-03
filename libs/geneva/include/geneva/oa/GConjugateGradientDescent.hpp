@@ -105,8 +105,10 @@ inline constexpr auto
             Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::NONE,
             Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::MINOS>();
 
-/** @brief The names of the search-direction rules, as a configuration file holds them (see
- *  enum_names_v in GCommonEnums.hpp) */
+/**
+ * @brief The names of the search-direction rules, as a configuration file holds them (see
+ * enum_names_v in GCommonEnums.hpp)
+ */
 template <>
 inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::gradientMethod> =
     std::to_array<std::pair<Gem::Geneva::OptimizationAlgorithms::gradientMethod, std::string_view>>(
@@ -169,8 +171,10 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
 
-    /** @brief The description of the settings: the base's and this struct's
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings: the base's and this struct's
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GConjugateGradientDescentSettings;
         using Gem::Common::setting;
@@ -328,8 +332,10 @@ public:
     static constexpr std::string_view class_name = "GConjugateGradientDescent";
     static constexpr std::string_view oa_algorithm_name = "Conjugate Gradient Descent";
     static constexpr std::string_view oa_mnemonic = "cgd";
-    /** @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
-     *  know its position in the population. */
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out: an individual only needs to
+     * know its position in the population.
+     */
     using personality_traits_type = GPositionPersonalityTraits;
 
 private:
@@ -368,8 +374,10 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GConjugateGradientDescentSettings;
-    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
-     *  which checks them @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
@@ -377,8 +385,10 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /** @brief Checks settings (settings_type::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (settings_type::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const settings_type &settings) {
         settings.check();
         settings_ = settings;
@@ -483,9 +493,11 @@ private:
      */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
-    /** @brief The evaluations of the next iteration, an upper bound: the population and, after the
-     *  first iteration, the largest line search of every starting point
-     *  @return An upper bound of the evaluations of the next iteration */
+    /**
+     * @brief The evaluations of the next iteration, an upper bound: the population and, after the
+     * first iteration, the largest line search of every starting point
+     * @return An upper bound of the evaluations of the next iteration
+     */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
     /** @brief Determines the sizes of the population and does some error checks */
     void adjustPopulation_() override;

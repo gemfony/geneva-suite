@@ -93,17 +93,21 @@ public:
     /***************************************************************************/
     // Content-addressed blob store.
 
-    /** @brief Whether a blob for the given id is cached.
-     *  @param id The content id to look up. @return true iff the blob is present. */
+    /**
+     * @brief Whether a blob for the given id is cached.
+     * @param id The content id to look up. @return true iff the blob is present.
+     */
     bool contains(const id_type &id) const {
         std::scoped_lock const lk(mtx_);
         return blobs_.contains(id);
     }
 
-    /** @brief Copies out the cached blob for an id, if present (and marks it most-recently-used).
-     *  @param id The content id to look up.
-     *  @param out Receives the blob on a hit (left unchanged on a miss).
-     *  @return true on a hit (out written), false on a miss. */
+    /**
+     * @brief Copies out the cached blob for an id, if present (and marks it most-recently-used).
+     * @param id The content id to look up.
+     * @param out Receives the blob on a hit (left unchanged on a miss).
+     * @return true on a hit (out written), false on a miss.
+     */
     bool get(const id_type &id, blob_type &out) const {
         std::scoped_lock const lk(mtx_);
         auto const it = blobs_.find(id);
@@ -115,9 +119,11 @@ public:
         return true;
     }
 
-    /** @brief Caches a blob under its id (idempotent; refreshes recency on a repeat). Enforces the
-     *  capacity bound afterwards.
-     *  @param id The content id. @param blob The blob to cache. */
+    /**
+     * @brief Caches a blob under its id (idempotent; refreshes recency on a repeat). Enforces the
+     * capacity bound afterwards.
+     * @param id The content id. @param blob The blob to cache.
+     */
     void set(const id_type &id, blob_type blob) {
         std::scoped_lock const lk(mtx_);
         auto const it = blobs_.find(id);
@@ -129,13 +135,15 @@ public:
         insert_locked(id, std::move(blob));
     }
 
-    /** @brief Interns a blob for a peer in one step, under one lock (see the class comment): caches
-     *  it if absent (refreshing its recency otherwise), records that @p peer holds it, and tells
-     *  whether it must be sent in full.
-     *  @param peer The peer (session) it is sent to. @param id The content id.
-     *  @param make_blob Called only if the blob is absent, under the store's lock (so it must not
-     *  call into the store), to build it.
-     *  @return true if the peer did not hold the blob yet (send it in full); false: refer to it by id */
+    /**
+     * @brief Interns a blob for a peer in one step, under one lock (see the class comment): caches
+     * it if absent (refreshing its recency otherwise), records that @p peer holds it, and tells
+     * whether it must be sent in full.
+     * @param peer The peer (session) it is sent to. @param id The content id.
+     * @param make_blob Called only if the blob is absent, under the store's lock (so it must not
+     * call into the store), to build it.
+     * @return true if the peer did not hold the blob yet (send it in full); false: refer to it by id
+     */
     template <typename make_blob_type>
     bool internFor(const peer_type &peer, const id_type &id, make_blob_type &&make_blob) {
         std::scoped_lock const lk(mtx_);
@@ -151,27 +159,33 @@ public:
     /***************************************************************************/
     // Per-peer ack tracking.
 
-    /** @brief Whether a peer is known to already hold a given id.
-     *  @param peer The peer (session) to query. @param id The content id.
-     *  @return true iff the peer was previously recorded as holding this id. */
+    /**
+     * @brief Whether a peer is known to already hold a given id.
+     * @param peer The peer (session) to query. @param id The content id.
+     * @return true iff the peer was previously recorded as holding this id.
+     */
     bool peerHas(const peer_type &peer, const id_type &id) const {
         std::scoped_lock const lk(mtx_);
         auto const it = peer_acked_.find(peer);
         return it != peer_acked_.end() && it->second.contains(id);
     }
 
-    /** @brief Records that a peer now holds a given id (so it is referenced by id thereafter), as it
-     *  is told, whether or not the store holds the blob; a sender uses internFor() instead.
-     *  @param peer The peer (session). @param id The content id the peer now holds. */
+    /**
+     * @brief Records that a peer now holds a given id (so it is referenced by id thereafter), as it
+     * is told, whether or not the store holds the blob; a sender uses internFor() instead.
+     * @param peer The peer (session). @param id The content id the peer now holds.
+     */
     void markPeerHas(const peer_type &peer, const id_type &id) {
         std::scoped_lock const lk(mtx_);
         peer_acked_[peer].insert(id);
     }
 
-    /** @brief Drops all per-peer ack state for a peer (its session ended / it reconnected). The blob
-     *  store is left intact (other peers may still need it, and the next send to this peer takes it
-     *  from there).
-     *  @param peer The peer whose ack state is forgotten. */
+    /**
+     * @brief Drops all per-peer ack state for a peer (its session ended / it reconnected). The blob
+     * store is left intact (other peers may still need it, and the next send to this peer takes it
+     * from there).
+     * @param peer The peer whose ack state is forgotten.
+     */
     void forgetPeer(const peer_type &peer) {
         std::scoped_lock const lk(mtx_);
         peer_acked_.erase(peer);
@@ -180,8 +194,10 @@ public:
     /***************************************************************************/
     // Capacity / introspection.
 
-    /** @brief Sets the maximum number of blobs retained (LRU eviction beyond it); 0 == unbounded.
-     *  @param max_items The capacity bound (0 disables eviction). */
+    /**
+     * @brief Sets the maximum number of blobs retained (LRU eviction beyond it); 0 == unbounded.
+     * @param max_items The capacity bound (0 disables eviction).
+     */
     void setCapacity(std::size_t max_items) {
         std::scoped_lock const lk(mtx_);
         capacity_ = max_items;
@@ -216,34 +232,42 @@ public:
 
 private:
     /***************************************************************************/
-    /** @brief One cached blob plus its position in the LRU recency list. @c lru_pos is mutable because
-     *  a read (@c get, a const op) refreshes recency. */
+    /**
+     * @brief One cached blob plus its position in the LRU recency list. @c lru_pos is mutable because
+     * a read (@c get, a const op) refreshes recency.
+     */
     struct Entry {
         blob_type blob; ///< the cached blob
         mutable std::list<id_type>::iterator
             lru_pos; ///< this id's node in lru_ (front == most recent)
     };
 
-    /** @brief Moves an id to the front of the recency list (most-recently-used). Caller holds mtx_.
-     *  @param pos The id's current node in lru_ (updated in place to the new front node). */
+    /**
+     * @brief Moves an id to the front of the recency list (most-recently-used). Caller holds mtx_.
+     * @param pos The id's current node in lru_ (updated in place to the new front node).
+     */
     void touch_locked(std::list<id_type>::iterator &pos) const {
         lru_.splice(lru_.begin(), lru_, pos);
         pos = lru_.begin();
     }
 
-    /** @brief Caches a blob that is absent as the most recently used one, then enforces the capacity
-     *  bound (which never evicts it: it is the newest). Caller holds mtx_.
-     *  @param id The content id. @param blob The blob. */
+    /**
+     * @brief Caches a blob that is absent as the most recently used one, then enforces the capacity
+     * bound (which never evicts it: it is the newest). Caller holds mtx_.
+     * @param id The content id. @param blob The blob.
+     */
     void insert_locked(const id_type &id, blob_type blob) {
         lru_.push_front(id);
         blobs_.emplace(id, Entry{.blob = std::move(blob), .lru_pos = lru_.begin()});
         evict_locked();
     }
 
-    /** @brief Evicts least-recently-used blobs until the capacity bound is met. Evicting a blob also
-     *  drops that id from EVERY peer's ack set, so that the source never keeps referencing by id a
-     *  blob it no longer holds itself: the next send of that blob to that peer re-inlines it in full
-     *  (which re-populates the store). Caller holds mtx_. */
+    /**
+     * @brief Evicts least-recently-used blobs until the capacity bound is met. Evicting a blob also
+     * drops that id from EVERY peer's ack set, so that the source never keeps referencing by id a
+     * blob it no longer holds itself: the next send of that blob to that peer re-inlines it in full
+     * (which re-populates the store). Caller holds mtx_.
+     */
     void evict_locked() {
         if(capacity_ == 0) {
             return;

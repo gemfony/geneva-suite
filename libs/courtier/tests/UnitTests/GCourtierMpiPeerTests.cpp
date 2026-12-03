@@ -98,17 +98,21 @@ bool eventually(condition_type condition) {
     return Gem::Courtier::Tests::eventually(condition, PATIENCE);
 }
 
-/** @brief @return The options of the tests' ends: the drain at the end of the work is short (some
- *  tests have ranks that never receive) */
+/**
+ * @brief @return The options of the tests' ends: the drain at the end of the work is short (some
+ * tests have ranks that never receive)
+ */
 GMPIPeerOptions optionsWith() {
     GMPIPeerOptions options{.name = "test"};
     options.poll.drainGrace = 300ms;
     return options;
 }
 
-/** @brief Waits, at most PATIENCE, until every handler posted to @p executor before this call has
- *  run (an executor with one thread, or a strand, runs them in the order they were posted)
- *  @param executor The executor @return Whether they ran in time */
+/**
+ * @brief Waits, at most PATIENCE, until every handler posted to @p executor before this call has
+ * run (an executor with one thread, or a strand, runs them in the order they were posted)
+ * @param executor The executor @return Whether they ran in time
+ */
 bool flushed(const boost::asio::any_io_executor &executor) {
     const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     boost::asio::post(executor, [done] { done->count_down(); });
@@ -180,8 +184,10 @@ public:
     Master &operator=(const Master &) = delete;
     Master &operator=(Master &&) = delete;
 
-    /** @brief Starts the listener; every peer gets a role that @p prepare may set up
-     *  @param prepare Called for every new role, with the rank, before its peer is started */
+    /**
+     * @brief Starts the listener; every peer gets a role that @p prepare may set up
+     * @param prepare Called for every new role, with the rank, before its peer is started
+     */
     void start(std::function<void(Role &, GWirePeerId)> prepare = {}) {
         listener_->start(
             pool_.executor(),
@@ -220,8 +226,10 @@ public:
         }
         return ranks;
     }
-    /** @brief @return Whether no peer holds a role any more (only this object does). When no
-     *  handler runs. */
+    /**
+     * @brief @return Whether no peer holds a role any more (only this object does). When no
+     * handler runs.
+     */
     bool rolesLetGo() const {
         const std::scoped_lock lock(mutex_);
         return std::ranges::all_of(roles_, [](const auto &entry) {
@@ -253,8 +261,10 @@ private:
  */
 class Client {
 public:
-    /** @brief @param world The communicator @param rank This client's rank
-     *  @param options How the end is set up */
+    /**
+     * @brief @param world The communicator @param rank This client's rank
+     * @param options How the end is set up
+     */
     Client(
         const std::shared_ptr<GMPIFakeWorld> &world,
         int rank,

@@ -51,8 +51,10 @@
 
 namespace {
 
-/** @brief The factory must never be called: the module is to be refused before.
- *  @return Nothing; the process ends */
+/**
+ * @brief The factory must never be called: the module is to be refused before.
+ * @return Nothing; the process ends
+ */
 void *abortingFactory() {
     std::abort();
 }

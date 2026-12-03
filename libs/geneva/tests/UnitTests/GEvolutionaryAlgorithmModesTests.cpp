@@ -116,9 +116,11 @@ public:
     }
     HighDimSphere(const HighDimSphere &) = default;
 
-    /** @brief A Gauss config, by default with the CLASSIC fixed sigma_sigma=0.8 (what the stock EA
-     *  uses); OA::automatic leaves the rate to the step control
-     *  @param sigma_sigma The rate @return The config */
+    /**
+     * @brief A Gauss config, by default with the CLASSIC fixed sigma_sigma=0.8 (what the stock EA
+     * uses); OA::automatic leaves the rate to the step control
+     * @param sigma_sigma The rate @return The config
+     */
     [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig>
     buildAdaptionConfig(OA::GNumberOrAuto sigma_sigma = 0.8) const {
         auto cfg = OA::makeAdaptionConfig(*this);
@@ -140,9 +142,11 @@ protected:
     }
 };
 
-/** @brief Runs the EA in its unscaled self-adaptive mode -- the documented opt-in stepControl=SELF_ADAPT,
- *  i.e. classic log-normal sigma self-adaption with no dimension scaling -- on the high-dim sphere for a
- *  fixed budget and returns the best fitness. */
+/**
+ * @brief Runs the EA in its unscaled self-adaptive mode -- the documented opt-in stepControl=SELF_ADAPT,
+ * i.e. classic log-normal sigma self-adaption with no dimension scaling -- on the high-dim sphere for a
+ * fixed budget and returns the best fitness.
+ */
 template <std::size_t N>
 double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -166,8 +170,10 @@ double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) 
     return s;
 }
 
-/** @brief Runs the EA (selectable step controller) on the high-dim sphere for a fixed budget and returns the best
- *  fitness. The step controller is selectable. */
+/**
+ * @brief Runs the EA (selectable step controller) on the high-dim sphere for a fixed budget and returns the best
+ * fitness. The step controller is selectable.
+ */
 template <std::size_t N>
 double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iterations, stepControl sc) {
     auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -195,8 +201,10 @@ double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iteration
     return s;
 }
 
-/** @brief Runs the EA with an explicit step controller AND sorting mode on a low-dim sphere for a fixed
- *  budget and returns the best fitness. Used by the every-mode convergence regression below. */
+/**
+ * @brief Runs the EA with an explicit step controller AND sorting mode on a low-dim sphere for a fixed
+ * budget and returns the best fitness. Used by the every-mode convergence regression below.
+ */
 template <std::size_t N>
 double runEAmode(
     std::size_t pop,
@@ -1230,8 +1238,10 @@ protected:
     }
 };
 
-/** @brief The configuration of RateGroups: Gauss adaptors with the given rates (a, b, c, the group
- *  of four), an integer Gauss adaptor with the rate of the int32 */
+/**
+ * @brief The configuration of RateGroups: Gauss adaptors with the given rates (a, b, c, the group
+ * of four), an integer Gauss adaptor with the rate of the int32
+ */
 std::shared_ptr<OA::GAdaptionConfig> rateConfig(
     const RateGroups &src,
     std::array<OA::GNumberOrAuto, 4> const &fp,
@@ -1245,8 +1255,10 @@ std::shared_ptr<OA::GAdaptionConfig> rateConfig(
     return cfg;
 }
 
-/** @brief Runs one iteration of @p p on RateGroups with @p cfg and returns the rates the run used:
- *  the four double groups, then the int32 group */
+/**
+ * @brief Runs one iteration of @p p on RateGroups with @p cfg and returns the rates the run used:
+ * the four double groups, then the int32 group
+ */
 std::array<double, 5> usedRates(OA::GParChild &p, const std::shared_ptr<OA::GAdaptionConfig> &cfg) {
     p.settings().population_size = 4;
     p.settings().n_parents = 1;

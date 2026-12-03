@@ -86,8 +86,10 @@ public:
     GLoadableParaboloid() = default;
     GLoadableParaboloid(const GLoadableParaboloid &) = default;
 
-    /** @brief The values read from this problem's configuration file (with in-source defaults, so the
-     *  problem also works with no config file at all). */
+    /**
+     * @brief The values read from this problem's configuration file (with in-source defaults, so the
+     * problem also works with no config file at all).
+     */
     // clang-format off
     //! [modules-individual-hooks]
     struct Config {
@@ -118,8 +120,10 @@ public:
     //! [modules-individual-hooks]
     // clang-format on
 
-    /** @brief The OA-owned Gauss adaption config for a genome this problem produces. Reached generically
-     *  through GGenomeFactory::getAdaptionConfig(), so a generic optimizer program need not know this type. */
+    /**
+     * @brief The OA-owned Gauss adaption config for a genome this problem produces. Reached generically
+     * through GGenomeFactory::getAdaptionConfig(), so a generic optimizer program need not know this type.
+     */
     static std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig>
     buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
         namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -131,8 +135,10 @@ public:
     }
 
 protected:
-    /** @brief The objective: an n-dimensional paraboloid f(x) = sum_i x_i^2, minimised at the origin
-     *  (single criterion, returned as a one-element vector). */
+    /**
+     * @brief The objective: an n-dimensional paraboloid f(x) = sum_i x_i^2, minimised at the origin
+     * (single criterion, returned as a one-element vector).
+     */
     std::vector<double> evaluate() override {
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(

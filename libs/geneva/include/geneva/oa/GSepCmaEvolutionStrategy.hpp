@@ -71,8 +71,10 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
     bool pareto_mode = false;     ///< Whether to use NSGA-II-style multi-objective selection
     double initial_sigma = 0.3;   ///< The initial global step size, a fraction of the range (> 0)
 
-    /** @brief The description of the settings: the base's and this struct's
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings: the base's and this struct's
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GSepCmaEvolutionStrategySettings;
         using Gem::Common::setting;
@@ -227,8 +229,10 @@ public:
     static constexpr std::string_view class_name = "GSepCmaEvolutionStrategy";
     static constexpr std::string_view oa_algorithm_name = "Separable CMA / CSA Evolution Strategy";
     static constexpr std::string_view oa_mnemonic = "sepcma";
-    /** @brief The personality traits getPersonalityTraits_() hands out, the per-individual scratch
-     *  of this algorithm. */
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out, the per-individual scratch
+     * of this algorithm.
+     */
     using personality_traits_type = GPositionPersonalityTraits;
 
 private:
@@ -279,8 +283,10 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GSepCmaEvolutionStrategySettings;
-    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
-     *  which checks them @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
@@ -288,8 +294,10 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /** @brief Checks settings (settings_type::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (settings_type::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const settings_type &settings) {
         settings.check();
         settings_ = settings;
@@ -298,8 +306,10 @@ public:
     /** @brief Retrieves the current global step size (sigma). @return the current sigma */
     double getSigma() const;
 
-    /** @brief Changes this algorithm for the standard tests: the base's change, the initial sigma and the
-     *  diagonal-CMA switch. @return Whether the algorithm was changed (always true) */
+    /**
+     * @brief Changes this algorithm for the standard tests: the base's change, the initial sigma and the
+     * diagonal-CMA switch. @return Whether the algorithm was changed (always true)
+     */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest();
 
@@ -336,8 +346,10 @@ private:
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
-    /** @brief The evaluations of the next iteration: the lambda offspring, each iteration (exact)
-     *  @return The population size */
+    /**
+     * @brief The evaluations of the next iteration: the lambda offspring, each iteration (exact)
+     * @return The population size
+     */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
         return static_cast<std::uint64_t>(this->size());
     }
@@ -356,8 +368,10 @@ private:
     void sampleOffspring();
     /** @brief Returns the indices of the population sorted best-first for selection */
     std::vector<std::size_t> rankPopulation() const;
-    /** @brief Computes the NSGA-II crowding/non-dominated ranking order (best-first) via the shared
-     *  OptimizationAlgorithms::nonDominatedRank helper */
+    /**
+     * @brief Computes the NSGA-II crowding/non-dominated ranking order (best-first) via the shared
+     * OptimizationAlgorithms::nonDominatedRank helper
+     */
     std::vector<std::size_t> rankPopulationPareto() const;
     /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
     void updateDistribution(const std::vector<std::size_t> &ranked);

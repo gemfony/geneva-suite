@@ -969,9 +969,11 @@ concept IntegralDuration =
 namespace Detail {
 
 /******************************************************************************/
-/** @brief The symbol of the unit of @p duration_type ("ms", "s", ...), for error texts and comments
- *  @tparam duration_type The duration
- *  @return The symbol, or the unit as a fraction of a second ("[1/30]s") */
+/**
+ * @brief The symbol of the unit of @p duration_type ("ms", "s", ...), for error texts and comments
+ * @tparam duration_type The duration
+ * @return The symbol, or the unit as a fraction of a second ("[1/30]s")
+ */
 template <IntegralDuration duration_type>
 std::string durationUnit() {
     using period = duration_type::period;
@@ -999,9 +1001,11 @@ std::string durationUnit() {
 }
 
 /******************************************************************************/
-/** @brief The largest count of @p duration_type a time limit may have: half the range of
- *  std::chrono::steady_clock, so that a deadline (a time point plus the limit) cannot overflow
- *  @tparam duration_type The duration @return The count */
+/**
+ * @brief The largest count of @p duration_type a time limit may have: half the range of
+ * std::chrono::steady_clock, so that a deadline (a time point plus the limit) cannot overflow
+ * @tparam duration_type The duration @return The count
+ */
 template <IntegralDuration duration_type>
 constexpr duration_type::rep maxDurationCount() {
     return std::chrono::duration_cast<duration_type>(std::chrono::steady_clock::duration::max())
@@ -1010,17 +1014,21 @@ constexpr duration_type::rep maxDurationCount() {
 }
 
 /******************************************************************************/
-/** @brief Whether @p count is a time limit of @p duration_type: not negative, and at most
- *  maxDurationCount() (the one statement of the rule, see checkedDuration())
- *  @tparam duration_type The duration @param count The count @return true if it is */
+/**
+ * @brief Whether @p count is a time limit of @p duration_type: not negative, and at most
+ * maxDurationCount() (the one statement of the rule, see checkedDuration())
+ * @tparam duration_type The duration @param count The count @return true if it is
+ */
 template <IntegralDuration duration_type>
 constexpr bool isTimeLimit(typename duration_type::rep count) {
     return count >= 0 && count <= maxDurationCount<duration_type>();
 }
 
 /******************************************************************************/
-/** @brief What a time limit of @p duration_type must be, for error texts
- *  @tparam duration_type The duration @return E.g. "0 or a positive number of ms up to 4611686018427" */
+/**
+ * @brief What a time limit of @p duration_type must be, for error texts
+ * @tparam duration_type The duration @return E.g. "0 or a positive number of ms up to 4611686018427"
+ */
 template <IntegralDuration duration_type>
 std::string durationRule() {
     return "0 or a positive number of " + durationUnit<duration_type>() + " up to " +

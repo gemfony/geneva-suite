@@ -102,8 +102,10 @@ protected:
     }
 };
 
-/** @brief A fresh directory of the recorder per test case; the streams are closed and the
- *  directory removed at its end */
+/**
+ * @brief A fresh directory of the recorder per test case; the streams are closed and the
+ * directory removed at its end
+ */
 class RecordDirectory {
 public:
     explicit RecordDirectory(const std::string &tag)

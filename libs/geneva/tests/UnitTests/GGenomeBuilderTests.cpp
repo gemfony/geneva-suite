@@ -49,8 +49,10 @@ using namespace Gem::Geneva::Genome;
 namespace Gem::Tests {
 
 /******************************************************************************/
-/** An individual that takes the genome a test has built, to see what the builder's start values and
- *  ranges become once they are set. */
+/**
+ * An individual that takes the genome a test has built, to see what the builder's start values and
+ * ranges become once they are set.
+ */
 class GBuilderFormsIndividual : public GGenomeT<GBuilderFormsIndividual> {
 public:
     using genome_only = void; // the genome is all the state there is
@@ -75,8 +77,10 @@ using Gem::Tests::GBuilderFormsIndividual;
 namespace {
 
 /******************************************************************************/
-/** Whether two builders describe the same genome: start values, every per-value array, the groups
- *  and the content id of the layout */
+/**
+ * Whether two builders describe the same genome: start values, every per-value array, the groups
+ * and the content id of the layout
+ */
 void checkSameGenome(const GGenomeBuilder &one, const GGenomeBuilder &other) {
     const GenomeData was = one.build();
     const GenomeData is = other.build();

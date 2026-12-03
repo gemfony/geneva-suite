@@ -51,10 +51,12 @@ struct GNoLibraryPayload {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
 
-    /** @brief (De)serialises nothing -- the type carries no state.
-     *  @tparam archive_type The GArchive codec type
-     *  @param ar The (unused) archive
-     *  @param version The (unused) serialization version number */
+    /**
+     * @brief (De)serialises nothing -- the type carries no state.
+     * @tparam archive_type The GArchive codec type
+     * @param ar The (unused) archive
+     * @param version The (unused) serialization version number
+     */
     template <typename archive_type>
     void serialize(
         [[maybe_unused]] archive_type &ar,
@@ -88,12 +90,16 @@ struct GNoLibraryPayload {
 //! [courtier-wire-seam]
 template <typename processable_type>
 struct GWireProtocolT {
-    /** @brief The library-defined payload alternative of a frame (see
-     *  GCommandContainerT). */
+    /**
+     * @brief The library-defined payload alternative of a frame (see
+     * GCommandContainerT).
+     */
     using payload_type = GNoLibraryPayload;
 
-    /** @brief @return The library tag a server puts on a WORK frame ("what
-     *  should be done with this item?"). Courtier only relays it. */
+    /**
+     * @brief @return The library tag a server puts on a WORK frame ("what
+     * should be done with this item?"). Courtier only relays it.
+     */
     static std::uint32_t workTag() {
         return 0;
     }

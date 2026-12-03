@@ -148,8 +148,10 @@ public:
         return {a, b};
     }
 
-    /** @brief @param n A number @return Whether @p n messages (closes included) of the first end of
-     *  the last pair have been posted to the second end's strand */
+    /**
+     * @brief @param n A number @return Whether @p n messages (closes included) of the first end of
+     * the last pair have been posted to the second end's strand
+     */
     [[nodiscard]] bool arrived(std::size_t n) const {
         return handed_over_ && handed_over_->load() >= n;
     }
@@ -192,8 +194,10 @@ public:
         return ctx_.get_executor();
     }
 
-    /** @brief @return The two ends: rank 0's end of the connection to rank 1, and rank 1's end of
-     *  the connection to rank 0 */
+    /**
+     * @brief @return The two ends: rank 0's end of the connection to rank 1, and rank 1's end of
+     * the connection to rank 0
+     */
     std::pair<std::shared_ptr<GMPIPeer>, std::shared_ptr<GMPIPeer>> pair() {
         world_ = std::make_shared<GMPIFakeWorld>(2);
         const GMPIPeerOptions options{.name = "MPI pair"};
@@ -222,8 +226,10 @@ public:
         return {a, b};
     }
 
-    /** @brief @param n A number @return Whether @p n messages (closes included) of the first end of
-     *  the last pair have been received by the second rank's poll (and posted to its end's strand) */
+    /**
+     * @brief @param n A number @return Whether @p n messages (closes included) of the first end of
+     * the last pair have been received by the second rank's poll (and posted to its end's strand)
+     */
     [[nodiscard]] bool arrived(std::size_t n) const {
         return world_ && world_->counts(1).receives >= n;
     }
@@ -255,8 +261,10 @@ public:
       , server_(options_)
       , connector_(options_) { /* nothing */
     }
-    /** @brief Closes the ends the cases left open, waits for them, then lets the client's context
-     *  run out of work */
+    /**
+     * @brief Closes the ends the cases left open, waits for them, then lets the client's context
+     * run out of work
+     */
     ~MqttTransport() {
         for(const auto &weak : ends_) {
             if(auto end = weak.lock()) {
@@ -295,8 +303,10 @@ public:
         return {first, second_};
     }
 
-    /** @brief @param n A number @return Whether @p n messages of the first end of the last pair
-     *  have arrived at the second end (handed to its strand, or waiting for its start) */
+    /**
+     * @brief @param n A number @return Whether @p n messages of the first end of the last pair
+     * have arrived at the second end (handed to its strand, or waiting for its start)
+     */
     [[nodiscard]] bool arrived(std::size_t n) const {
         return second_ && second_->received() >= n;
     }
@@ -315,8 +325,10 @@ private:
 #define GEM_PEER_RULE_TRANSPORTS InProcessTransport, MpiTransport
 #endif
 
-/** @brief Holds the strand of @p executor until the latch it returns is counted down
- *  @param executor A strand @return The latch */
+/**
+ * @brief Holds the strand of @p executor until the latch it returns is counted down
+ * @param executor A strand @return The latch
+ */
 std::shared_ptr<Gem::Common::Concurrency::GCompletionLatch>
 holdStrand(const boost::asio::any_io_executor &executor) {
     auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
@@ -324,9 +336,11 @@ holdStrand(const boost::asio::any_io_executor &executor) {
     return release;
 }
 
-/** @brief Waits, at most PATIENCE, until every handler posted to @p executor before this call has
- *  run (a strand runs its handlers in the order they were posted)
- *  @param executor A strand @return Whether they ran in time */
+/**
+ * @brief Waits, at most PATIENCE, until every handler posted to @p executor before this call has
+ * run (a strand runs its handlers in the order they were posted)
+ * @param executor A strand @return Whether they ran in time
+ */
 bool flushed(const boost::asio::any_io_executor &executor) {
     const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     boost::asio::post(executor, [done] { done->count_down(); });
@@ -966,8 +980,10 @@ TEST_CASE("Peer rules (in-process): a severed connection fails at both ends", "[
 }
 
 /******************************************************************************/
-/** A connector connects to the listener its route points at when it connects, and a route without
- *  one refuses. */
+/**
+ * A connector connects to the listener its route points at when it connects, and a route without
+ * one refuses.
+ */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; Catch2 macros count
 TEST_CASE("Peer rules (in-process): a route can be switched and cleared", "[courtier][peer]") {
     auto first = std::make_shared<GInProcessListener>(GInProcessListener::Options{});

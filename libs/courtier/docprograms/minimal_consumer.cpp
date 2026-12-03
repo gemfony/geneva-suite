@@ -56,12 +56,14 @@
 using namespace Gem::Courtier;
 
 //! [courtier-consumer-surface#1]
-/** A consumer of one's own: evaluate this round's DO_PROCESS slots in
- *  place, let no exception escape, and leave every other part of the
- *  contract to the base class. This one runs the evaluations serially in
- *  the calling thread; GStdThreadConsumerT spreads the same loop over a
- *  thread pool, and a networked consumer sends the slots to remote
- *  clients. */
+/**
+ * A consumer of one's own: evaluate this round's DO_PROCESS slots in
+ * place, let no exception escape, and leave every other part of the
+ * contract to the base class. This one runs the evaluations serially in
+ * the calling thread; GStdThreadConsumerT spreads the same loop over a
+ * thread pool, and a networked consumer sends the slots to remote
+ * clients.
+ */
 class GSerialDocConsumer final : public GBaseConsumerT<GSimpleContainer> {
 protected:
     void dispatch_(std::span<item_ptr> items) override {

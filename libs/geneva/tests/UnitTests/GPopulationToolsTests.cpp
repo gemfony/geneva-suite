@@ -211,8 +211,10 @@ struct GNelderMeadTestAccess {
 
 /** Lets the parent choice of an algorithm with parents fill its children */
 struct GParChildTestAccess {
-    /** @return How often each parent was chosen when every child is filled by duplication, once by
-     *  the serial path (one child at a time) and once by the draws of the parallel path */
+    /**
+     * @return How often each parent was chosen when every child is filled by duplication, once by
+     * the serial path (one child at a time) and once by the draws of the parallel path
+     */
     static std::array<std::vector<std::size_t>, 2> parentCounts(GParChild &alg) {
         std::vector<double> const threshold = alg.buildRecombinationThresholds();
         std::array<std::vector<std::size_t>, 2> counts;
@@ -416,8 +418,10 @@ std::vector<double> stableOrder(std::vector<double> const &fitness) {
     return tags;
 }
 
-/** An algorithm holding parents of the given fitness, followed by children of the given fitness;
- *  the children's tags count on from the parents' */
+/**
+ * An algorithm holding parents of the given fitness, followed by children of the given fitness;
+ * the children's tags count on from the parents'
+ */
 template <typename algorithm_type>
 void fill(
     algorithm_type &alg,
@@ -904,8 +908,10 @@ std::shared_ptr<algorithm_type> shortRun(std::uint32_t iterations) {
     return alg;
 }
 
-/** Counts, in every report of a run, the individuals whose stamped position is not their slot, and
- *  records the personality types it sees */
+/**
+ * Counts, in every report of a run, the individuals whose stamped position is not their slot, and
+ * records the personality types it sees
+ */
 class PositionMonitor final
   : public Gem::Common::GReflectiveInterfaceT<PositionMonitor, OA::GBasePluggableOM> {
     friend struct Gem::Weft::access;

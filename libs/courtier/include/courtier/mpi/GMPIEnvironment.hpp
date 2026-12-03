@@ -141,8 +141,9 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief As the other constructor, for a base communicator that can only be made once MPI
-     *  is initialized: @p make_base is called after the initialization and returns it.
+    /**
+     * @brief As the other constructor, for a base communicator that can only be made once MPI
+     * is initialized: @p make_base is called after the initialization and returns it.
      *
      * @param argc Pointer to the program's argc for MPI_Init_thread (may be nullptr)
      * @param argv Pointer to the program's argv for MPI_Init_thread (may be nullptr)
@@ -210,8 +211,10 @@ public:
     }
 
     /***************************************************************************/
-    /** @brief Frees courtier's communicator and finalizes MPI if this object initialized it. Does
-     *  nothing if MPI has been finalized already. */
+    /**
+     * @brief Frees courtier's communicator and finalizes MPI if this object initialized it. Does
+     * nothing if MPI has been finalized already.
+     */
     ~GMPIEnvironment() {
         int finalized = 0;
         MPI_Finalized(&finalized);
@@ -251,21 +254,27 @@ public:
     GMPIEnvironment &operator=(GMPIEnvironment &&) = delete;
 
     /***************************************************************************/
-    /** @brief The communicator courtier works on.
-     *  @return A duplicate of the base communicator, or MPI_COMM_NULL on a bystander */
+    /**
+     * @brief The communicator courtier works on.
+     * @return A duplicate of the base communicator, or MPI_COMM_NULL on a bystander
+     */
     [[nodiscard]] MPI_Comm communicator() const noexcept {
         return communicator_;
     }
 
-    /** @brief The communicator this environment was built for.
-     *  @return The base communicator as it was given to the constructor */
+    /**
+     * @brief The communicator this environment was built for.
+     * @return The base communicator as it was given to the constructor
+     */
     [[nodiscard]] MPI_Comm base() const noexcept {
         return base_;
     }
 
-    /** @brief What this process does in courtier's protocol.
-     *  @return BYSTANDER without a communicator, SUBMITTER on rank RANK_MASTER_NODE of it,
-     *          CLIENT on every other rank */
+    /**
+     * @brief What this process does in courtier's protocol.
+     * @return BYSTANDER without a communicator, SUBMITTER on rank RANK_MASTER_NODE of it,
+     *         CLIENT on every other rank
+     */
     [[nodiscard]] Gem::Courtier::processRole role() const noexcept {
         if(communicator_ == MPI_COMM_NULL) {
             return Gem::Courtier::processRole::BYSTANDER;
@@ -274,35 +283,45 @@ public:
                                          : Gem::Courtier::processRole::CLIENT;
     }
 
-    /** @brief The rank of this process in courtier's communicator.
-     *  @return The rank
-     *  @throws gem_exception on a bystander */
+    /**
+     * @brief The rank of this process in courtier's communicator.
+     * @return The rank
+     * @throws gem_exception on a bystander
+     */
     [[nodiscard]] int rank() const {
         this->requireCommunicator_("rank()");
         return rank_;
     }
 
-    /** @brief Notes that a consumer was built on this process; its end tells the clients. Any
-     *  thread. */
+    /**
+     * @brief Notes that a consumer was built on this process; its end tells the clients. Any
+     * thread.
+     */
     void noteConsumer() noexcept {
         consumer_built_ = true;
     }
 
-    /** @brief Notes that a rank of courtier's communicator was lost (it fell silent): the
-     *  destructor ends the job instead of finalizing MPI (see the class comment). Any thread. */
+    /**
+     * @brief Notes that a rank of courtier's communicator was lost (it fell silent): the
+     * destructor ends the job instead of finalizing MPI (see the class comment). Any thread.
+     */
     void noteLostRank() noexcept {
         lost_rank_.store(true);
     }
 
-    /** @brief Whether a consumer was built on this process (noteConsumer()). Any thread.
-     *  @return true once noteConsumer() was called */
+    /**
+     * @brief Whether a consumer was built on this process (noteConsumer()). Any thread.
+     * @return true once noteConsumer() was called
+     */
     [[nodiscard]] bool consumerBuilt() const noexcept {
         return consumer_built_.load();
     }
 
-    /** @brief The number of processes in courtier's communicator.
-     *  @return The size
-     *  @throws gem_exception on a bystander */
+    /**
+     * @brief The number of processes in courtier's communicator.
+     * @return The size
+     * @throws gem_exception on a bystander
+     */
     [[nodiscard]] int size() const {
         this->requireCommunicator_("size()");
         return size_;
@@ -310,8 +329,10 @@ public:
 
 private:
     /***************************************************************************/
-    /** @brief Refuses a question that has no answer on a bystander.
-     *  @param what The function that was asked */
+    /**
+     * @brief Refuses a question that has no answer on a bystander.
+     * @param what The function that was asked
+     */
     void requireCommunicator_(const char *what) const {
         if(communicator_ == MPI_COMM_NULL) {
             throw Gem::Common::gem_exception(

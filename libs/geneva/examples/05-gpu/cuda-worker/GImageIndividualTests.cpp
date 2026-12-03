@@ -393,8 +393,10 @@ Canvas<T> canvasOf(int width, int height) {
     return c;
 }
 
-/** @brief @p n genomes of @p n_triangles triangles as the factory makes them (each blended with
- *  its own alpha), as scalars of type T. */
+/**
+ * @brief @p n genomes of @p n_triangles triangles as the factory makes them (each blended with
+ * its own alpha), as scalars of type T.
+ */
 template <typename T>
 std::vector<std::vector<T>> randomGenomes(std::size_t n_triangles, int n) {
     GImageIndividual::Config c;
@@ -458,8 +460,10 @@ std::vector<T> borderGenome(int width, int height) {
     return g;
 }
 
-/** @brief The colours of a loop over all pixels and all triangles, without tiles: the circle
- *  test, the edge test and the blend, in genome order. */
+/**
+ * @brief The colours of a loop over all pixels and all triangles, without tiles: the circle
+ * test, the edge test and the blend, in genome order.
+ */
 template <typename T>
 std::vector<T> referenceColours(std::vector<T> const &g, int width, int height) {
     const int NT = static_cast<int>(g.size() - 3) / 10;
@@ -649,8 +653,10 @@ namespace {
 template <typename T>
 class Kernel {
 public:
-    /** @param block_x The block size the configuration sets (for one thread per item only)
-     *  @param measure The fitness measure the kernel is compiled for */
+    /**
+     * @param block_x The block size the configuration sets (for one thread per item only)
+     * @param measure The fitness measure the kernel is compiled for
+     */
     explicit Kernel(
         unsigned int block_x = MonaLisa::TILE_PARTS,
         MonaLisa::FitnessMeasure measure = MonaLisa::FitnessMeasure::pixel
@@ -671,8 +677,10 @@ public:
       : Kernel(MonaLisa::TILE_PARTS, measure) { /* nothing */
     }
 
-    /** @brief The scores of the genomes @p genomes (all of one size) against @p canvas, with
-     *  @p shared bytes of shared memory per block and @p threads threads per item. */
+    /**
+     * @brief The scores of the genomes @p genomes (all of one size) against @p canvas, with
+     * @p shared bytes of shared memory per block and @p threads threads per item.
+     */
     std::vector<T> evaluate(
         std::vector<std::vector<T>> const &genomes,
         Canvas<T> const &canvas,
@@ -884,8 +892,10 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     }
 }
 
-/** @brief A launch without the kernel's geometry or shared memory scores every individual NaN (an
- *  evaluation error); the block size the configuration sets does not matter. */
+/**
+ * @brief A launch without the kernel's geometry or shared memory scores every individual NaN (an
+ * evaluation error); the block size the configuration sets does not matter.
+ */
 template <typename T>
 void checkWrongLaunchGivesNaN() {
     auto const canvas = canvasOf<T>(37, 23);
@@ -968,8 +978,10 @@ void checkHandComputed() {
     CHECK(std::abs(cpuScore(genome, canvas, MonaLisa::FitnessMeasure::pixel) - 0.5) < 1e-6);
 }
 
-/** @brief An image scored against itself: 0 with multi_resolution, on canvases whose edges are and
- *  are not multiples of the blocks and the tiles */
+/**
+ * @brief An image scored against itself: 0 with multi_resolution, on canvases whose edges are and
+ * are not multiples of the blocks and the tiles
+ */
 template <typename T>
 void checkIdenticalIsZero() {
     for(auto const &[width, height] :
@@ -1122,8 +1134,10 @@ void checkSsimHandComputed(double tolerance) {
     );
 }
 
-/** @brief An image scored against itself: 0 with ssim, on canvases whose edges are and are not
- *  multiples of the tiles, down to a single window */
+/**
+ * @brief An image scored against itself: 0 with ssim, on canvases whose edges are and are not
+ * multiples of the tiles, down to a single window
+ */
 template <typename T>
 void checkSsimIdenticalIsZero() {
     for(auto const &[width, height] :

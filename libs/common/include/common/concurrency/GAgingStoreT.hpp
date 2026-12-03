@@ -83,10 +83,12 @@ public:
     GAgingStoreT(const GAgingStoreT &) = delete;
     GAgingStoreT &operator=(const GAgingStoreT &) = delete;
 
-    /** @brief Sets the capacity and TTL bound shared by both faces.
-     *  @param cap Maximum entries held per face; 0 keeps nothing (see the class comment).
-     *  @param ttl_rounds An entry is evicted this many epoch advances after it was stored; 0 keeps
-     *  nothing. */
+    /**
+     * @brief Sets the capacity and TTL bound shared by both faces.
+     * @param cap Maximum entries held per face; 0 keeps nothing (see the class comment).
+     * @param ttl_rounds An entry is evicted this many epoch advances after it was stored; 0 keeps
+     * nothing.
+     */
     void configure(std::size_t cap, std::uint64_t ttl_rounds) {
         std::scoped_lock const lk(mtx_);
         cap_ = cap;
@@ -101,9 +103,11 @@ public:
 
     // ---- keyed face ----------------------------------------------------------
 
-    /** @brief Retains @p v under @p k, stamped with the current epoch (overwrites any existing entry);
-     *  with @c cap 0 or @c ttl_rounds 0 the value is dropped.
-     *  @param k The key. @param v The value to retain (moved in). */
+    /**
+     * @brief Retains @p v under @p k, stamped with the current epoch (overwrites any existing entry);
+     * with @c cap 0 or @c ttl_rounds 0 the value is dropped.
+     * @param k The key. @param v The value to retain (moved in).
+     */
     void retain(const key_type &k, value_type v) {
         std::scoped_lock const lk(mtx_);
         if(cap_ == 0 || ttl_rounds_ == 0) { // nothing is kept (see the class comment)
@@ -113,8 +117,10 @@ public:
         retained_.insert_or_assign(k, std::make_pair(epoch_, std::move(v)));
     }
 
-    /** @brief Atomically removes and returns the value retained under @p k, if any.
-     *  @param k The key. @return The value (moved out) if present, else std::nullopt. */
+    /**
+     * @brief Atomically removes and returns the value retained under @p k, if any.
+     * @param k The key. @return The value (moved out) if present, else std::nullopt.
+     */
     std::optional<value_type> takeRetained(const key_type &k) {
         std::scoped_lock const lk(mtx_);
         auto const it = retained_.find(k);
@@ -126,8 +132,10 @@ public:
         return out;
     }
 
-    /** @brief Drops the entry retained under @p k, if present.
-     *  @param k The key. */
+    /**
+     * @brief Drops the entry retained under @p k, if present.
+     * @param k The key.
+     */
     void dropRetained(const key_type &k) {
         std::scoped_lock const lk(mtx_);
         retained_.erase(k);
@@ -141,19 +149,23 @@ public:
 
     // ---- FIFO face -----------------------------------------------------------
 
-    /** @brief Parks @p v at the back of the FIFO, stamped with the current epoch, then enforces the TTL
-     *  and capacity bounds (oldest-first).
-     *  @param v The value to park (moved in).
-     *  @return The number of parked entries evicted by this call's bound enforcement. */
+    /**
+     * @brief Parks @p v at the back of the FIFO, stamped with the current epoch, then enforces the TTL
+     * and capacity bounds (oldest-first).
+     * @param v The value to park (moved in).
+     * @return The number of parked entries evicted by this call's bound enforcement.
+     */
     std::uint64_t park(value_type v) {
         std::scoped_lock const lk(mtx_);
         parked_.emplace_back(epoch_, std::move(v));
         return evictParked_locked();
     }
 
-    /** @brief Drains the entire FIFO, transferring ownership of every parked value to the caller in
-     *  arrival (FIFO) order; the face is left empty.
-     *  @return The parked values in arrival order. */
+    /**
+     * @brief Drains the entire FIFO, transferring ownership of every parked value to the caller in
+     * arrival (FIFO) order; the face is left empty.
+     * @return The parked values in arrival order.
+     */
     std::vector<value_type> drainParked() {
         std::scoped_lock const lk(mtx_);
         std::vector<value_type> out;
@@ -173,9 +185,11 @@ public:
 
     // ---- epoch / lifecycle ---------------------------------------------------
 
-    /** @brief Advances the epoch by one round and evicts TTL/cap-expired entries from both faces.
-     *  @return The number of @e parked (FIFO) entries evicted (keyed-face evictions are not counted --
-     *          retiring a retained original is not a loss until a late return actually needs it). */
+    /**
+     * @brief Advances the epoch by one round and evicts TTL/cap-expired entries from both faces.
+     * @return The number of @e parked (FIFO) entries evicted (keyed-face evictions are not counted --
+     *         retiring a retained original is not a loss until a late return actually needs it).
+     */
     std::uint64_t advanceEpochAndEvict() {
         std::scoped_lock const lk(mtx_);
         ++epoch_;
@@ -198,8 +212,10 @@ public:
     }
 
 private:
-    /** @brief Evicts parked entries past the TTL horizon (front is oldest) then bounds the FIFO to cap
-     *  (oldest first). @return The number of entries evicted. Caller holds mtx_. */
+    /**
+     * @brief Evicts parked entries past the TTL horizon (front is oldest) then bounds the FIFO to cap
+     * (oldest first). @return The number of entries evicted. Caller holds mtx_.
+     */
     std::uint64_t evictParked_locked() {
         std::uint64_t evicted = 0;
         while(not parked_.empty() && (epoch_ - parked_.front().first) >= ttl_rounds_) {
@@ -213,8 +229,10 @@ private:
         return evicted;
     }
 
-    /** @brief Evicts retained entries past the TTL horizon, then bounds the map to cap (lowest epoch
-     *  first). Caller holds mtx_. */
+    /**
+     * @brief Evicts retained entries past the TTL horizon, then bounds the map to cap (lowest epoch
+     * first). Caller holds mtx_.
+     */
     void evictRetained_locked() {
         for(auto it = retained_.begin(); it != retained_.end();) {
             if(epoch_ - it->second.first >= ttl_rounds_) {

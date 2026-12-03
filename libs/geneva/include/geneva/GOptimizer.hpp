@@ -93,8 +93,10 @@ using GOABase = OA::GOptimizationAlgorithmBase;
 class GOptimizer // NOLINT(cppcoreguidelines-special-member-functions)
   : public Interface::GOptimizerIT<GOptimizer> {
 public:
-    /** @brief A driver that only chains algorithms: the defaults of the configuration file, no
-     *  algorithms from the command line, no checkpoint, no loaded individual */
+    /**
+     * @brief A driver that only chains algorithms: the defaults of the configuration file, no
+     * algorithms from the command line, no checkpoint, no loaded individual
+     */
     GOptimizer();
     /**
      * @brief The driver of a program on the launcher: the algorithms of -a or the key algorithms
@@ -245,8 +247,10 @@ public:
 private:
     /***************************************************************************/
 
-    /** @brief Where the single optimization problem (individual) came from, so the one-individual-per-
-     *  process rule can name the incumbent when a second registration is refused. */
+    /**
+     * @brief Where the single optimization problem (individual) came from, so the one-individual-per-
+     * process rule can name the incumbent when a second registration is refused.
+     */
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     enum class individualSource {
         NONE,        ///< no individual provided yet
@@ -254,10 +258,12 @@ private:
         LOADED       ///< loaded at runtime from an individual module (--individual)
     };
 
-    /** @brief Claims the single content-creator slot for the optimization problem, enforcing "exactly one
-     *  individual per process": a second claim (a compiled-in registration when a module was loaded, or a
-     *  second module) throws, naming both the incumbent and the newcomer. Shared by
-     *  registerContentCreator() (COMPILED_IN) and the module load (LOADED). */
+    /**
+     * @brief Claims the single content-creator slot for the optimization problem, enforcing "exactly one
+     * individual per process": a second claim (a compiled-in registration when a module was loaded, or a
+     * second module) throws, naming both the incumbent and the newcomer. Shared by
+     * registerContentCreator() (COMPILED_IN) and the module load (LOADED).
+     */
     void claimContentCreator_(
         const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr,
         individualSource source
@@ -302,11 +308,13 @@ private:
      */
     GOptimizer &optimize_(std::uint32_t offset) final;
 
-    /** @brief --update_configs pass: with GParserBuilder in update-in-place mode, produce one object from
-     *  each registered algorithm factory and one individual from the content creator, so every algorithm
-     *  config and the individual config is parsed and rewritten in canonical form (GOptimizer.json
-     *  and the consumers' files were already refreshed by the launcher). Runs no optimization;
-     *  optimize_() ends the process after it. */
+    /**
+     * @brief --update_configs pass: with GParserBuilder in update-in-place mode, produce one object from
+     * each registered algorithm factory and one individual from the content creator, so every algorithm
+     * config and the individual config is parsed and rewritten in canonical form (GOptimizer.json
+     * and the consumers' files were already refreshed by the launcher). Runs no optimization;
+     * optimize_() ends the process after it.
+     */
     void refreshAllConfigs_();
 
     // --- optimize_ sub-steps (decomposition) ---
@@ -320,8 +328,10 @@ private:
     void validateCheckpointFitsFirstAlgorithm() const;
     /** @brief Loads the configured checkpoint into the first algorithm. */
     void loadFirstAlgorithmCheckpoint();
-    /** @brief Fills the population after the seeds (push_back()) from the content creator; throws
-     *  if neither seeds nor a content creator are available. */
+    /**
+     * @brief Fills the population after the seeds (push_back()) from the content creator; throws
+     * if neither seeds nor a content creator are available.
+     */
     void fillPopulationFromContentCreator();
     /** @brief fillPopulationFromContentCreator() loop: fills up to the population size from the creator. */
     void createIndividualsFromContentCreator();
@@ -344,14 +354,18 @@ private:
     static std::shared_ptr<Gem::Common::GProviderT<GOABase>> provider_(std::string const &mnemonic);
     /** @brief Refuses an adaption configuration registered for a mnemonic no algorithm has */
     void checkAdaptionConfigMnemonics_() const;
-    /** @brief The adaption configuration GOptimizer hands to an algorithm without one of its own,
-     *  or null (the algorithm then derives the default) */
+    /**
+     * @brief The adaption configuration GOptimizer hands to an algorithm without one of its own,
+     * or null (the algorithm then derives the default)
+     */
     [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> adaptionConfigFor_(
         GOABase const &alg,
         std::shared_ptr<OA::GAdaptionConfig> const &problem_config
     ) const;
-    /** @brief The problem's own adaption configuration (the content creator's
-     *  getAdaptionConfig() for the population's genome), or null */
+    /**
+     * @brief The problem's own adaption configuration (the content creator's
+     * getAdaptionConfig() for the population's genome), or null
+     */
     [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> problemAdaptionConfig_() const;
 
     /**
@@ -364,8 +378,10 @@ private:
     // Initialization code for the Geneva library
     GenevaInitializer gi_;
 
-    /** @brief The individuals of the run: the seeds before it, the hand-over between the
-     *  algorithms of the chain, the last algorithm's individuals after it (see size()) */
+    /**
+     * @brief The individuals of the run: the seeds before it, the hand-over between the
+     * algorithms of the chain, the last algorithm's individuals after it (see size())
+     */
     std::vector<std::shared_ptr<Genome::GGenome>> seeds_;
 
     //---------------------------------------------------------------------------
@@ -406,8 +422,10 @@ private:
     //---------------------------------------------------------------------------
     /** @brief Whether the chain of -a or the key algorithms was taken (at the first optimize()) */
     bool chain_resolved_ = false;
-    /** @brief The chain of the description (-a, else the key algorithms); given, it replaces every
-     *  algorithm set in code */
+    /**
+     * @brief The chain of the description (-a, else the key algorithms); given, it replaces every
+     * algorithm set in code
+     */
     std::vector<GAlgorithmEntry> cl_algorithms_;
     /** @brief Where cl_algorithms_ was given ("-a" or "the key algorithms"), for the log line */
     std::string cl_algorithms_source_;

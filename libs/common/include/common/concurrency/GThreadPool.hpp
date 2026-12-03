@@ -327,10 +327,12 @@ private:
     bool enqueue(std::move_only_function<void()> task);
 
     /***************************************************************************/
-    /** @brief Worker body: drains the queue until it is closed and empty. Observes the
-     *  jthread's stop_token: a stop request closes the task queue, so the worker still drains
-     *  the remaining tasks (their futures complete) and then exits -- request_stop() is thus a
-     *  graceful "drain and stop", never an abrupt abandon. */
+    /**
+     * @brief Worker body: drains the queue until it is closed and empty. Observes the
+     * jthread's stop_token: a stop request closes the task queue, so the worker still drains
+     * the remaining tasks (their futures complete) and then exits -- request_stop() is thus a
+     * graceful "drain and stop", never an abrupt abandon.
+     */
     void worker_loop(const std::stop_token &st);
     /**
      * @brief Starts n worker threads draining the (current) queue

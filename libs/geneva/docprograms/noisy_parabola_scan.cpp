@@ -128,8 +128,10 @@ class GSearchPathMonitor final
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief The monitor's own state is the (non-owning) plot wiring below, which is run state and
-     *  not configuration; the *explicit* empty member list is what the CRTP base requires. */
+    /**
+     * @brief The monitor's own state is the (non-owning) plot wiring below, which is run state and
+     * not configuration; the *explicit* empty member list is what the CRTP base requires.
+     */
     template <typename self_type>
     auto localMembers_(this self_type &) {
         return std::make_tuple();

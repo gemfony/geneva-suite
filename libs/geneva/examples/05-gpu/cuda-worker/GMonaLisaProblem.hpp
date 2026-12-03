@@ -242,16 +242,20 @@ std::array<T, SSIM_WEIGHTS> ssimWeights() {
     return w;
 }
 
-/** @brief The value of channel @p c of the pixel (@p x, @p y) of an image of three channels and
- *  @p stride pixels per row */
+/**
+ * @brief The value of channel @p c of the pixel (@p x, @p y) of an image of three channels and
+ * @p stride pixels per row
+ */
 template <typename T>
 T channelAt(const T *img, int stride, int x, int y, int c) {
     return img[(static_cast<std::size_t>(y) * stride + x) * 3 + c];
 }
 
-/** @brief The weighted mean of channel @p c in the window whose top left pixel @p img points to
- *  (@p stride pixels per row): a running sum over the rows, and in each row over the columns, the
- *  kernels' order */
+/**
+ * @brief The weighted mean of channel @p c in the window whose top left pixel @p img points to
+ * (@p stride pixels per row): a running sum over the rows, and in each row over the columns, the
+ * kernels' order
+ */
 template <typename T>
 T windowMean(const T *img, int stride, int c, const T *w) {
     T mean = T(0);
@@ -263,8 +267,10 @@ T windowMean(const T *img, int stride, int c, const T *w) {
     return mean;
 }
 
-/** @brief The weighted variance of channel @p c in the window of windowMean() around its mean
- *  @p mean, in the same order */
+/**
+ * @brief The weighted variance of channel @p c in the window of windowMean() around its mean
+ * @p mean, in the same order
+ */
 template <typename T>
 T windowVariance(const T *img, int stride, int c, const T *w, T mean) {
     T variance = T(0);
@@ -349,8 +355,10 @@ SsimStatistics<T> ssimStatisticsOf(int W, int H, const T *rgb) {
     return s;
 }
 
-/** @brief The target image, loaded once from a PNG: width/height and W*H*3 RGB scalars in [0,1],
- *  the fitness measure of the run and what the measure needs of the target beyond its pixels. */
+/**
+ * @brief The target image, loaded once from a PNG: width/height and W*H*3 RGB scalars in [0,1],
+ * the fitness measure of the run and what the measure needs of the target beyond its pixels.
+ */
 struct Target {
     int width = 0;
     int height = 0;
@@ -379,10 +387,12 @@ inline void refuseUnbuiltMeasure(FitnessMeasure measure) {
     }
 }
 
-/** @brief Loads @p path (PNG) into the process-wide target, with the fitness measure @p measure
- *  of the run (for multi_resolution with the target's block means, for ssim with its
- *  SsimStatistics). Throws on failure, for a measure not built yet, and for ssim on an image
- *  without a whole window (smaller than 11 x 11 pixels). */
+/**
+ * @brief Loads @p path (PNG) into the process-wide target, with the fitness measure @p measure
+ * of the run (for multi_resolution with the target's block means, for ssim with its
+ * SsimStatistics). Throws on failure, for a measure not built yet, and for ssim on an image
+ * without a whole window (smaller than 11 x 11 pixels).
+ */
 inline void loadTarget(const std::string &path, FitnessMeasure measure = FitnessMeasure::pixel) {
     refuseUnbuiltMeasure(measure);
     std::vector<float> rgbf;
@@ -441,9 +451,11 @@ std::array<T, 6> cornersOf(const T *tri, int W, int H) {
     return c;
 }
 
-/** @brief Whether the circle @p c can touch a pixel centre of the tile whose top left pixel is
- *  (@p x0, @p y0): its squared distance from the rectangle of the tile's pixel centres, with the
- *  margin TILE_MARGIN (conservative, see there). */
+/**
+ * @brief Whether the circle @p c can touch a pixel centre of the tile whose top left pixel is
+ * (@p x0, @p y0): its squared distance from the rectangle of the tile's pixel centres, with the
+ * margin TILE_MARGIN (conservative, see there).
+ */
 template <typename T>
 bool circleTouchesTile(int x0, int y0, const Circle<T> &c) {
     const T loX = static_cast<T>(x0) + T(0.5);
@@ -463,8 +475,10 @@ bool insideCircle(T px, T py, const Circle<T> &c) {
     return dx * dx + dy * dy <= c.r2;
 }
 
-/** @brief The exact test of the pixel centre (@p px, @p py) against the triangle with the corners
- *  @p c: the three edge signs (a point on an edge is inside). */
+/**
+ * @brief The exact test of the pixel centre (@p px, @p py) against the triangle with the corners
+ * @p c: the three edge signs (a point on an edge is inside).
+ */
 template <typename T>
 bool insideTriangle(T px, T py, const T *c) {
     const T x1 = c[0], y1 = c[1], x2 = c[2], y2 = c[3], x3 = c[4], y3 = c[5];
@@ -611,8 +625,10 @@ T score(const T *params, int dim, int W, int H, const T *targetRGB, RenderScratc
     return static_cast<T>(joinParts(parts));
 }
 
-/** @brief The deviation of a block whose colour sums (@p r, @p g, @p b) times @p scale are its
- *  means from the target's block means @p t, the three channels in order. */
+/**
+ * @brief The deviation of a block whose colour sums (@p r, @p g, @p b) times @p scale are its
+ * means from the target's block means @p t, the three channels in order.
+ */
 template <typename T>
 T blockDeviation(const T *t, T scale, T r, T g, T b) {
     return deviation(t[0], r * scale) + deviation(t[1], g * scale) + deviation(t[2], b * scale);
@@ -780,10 +796,11 @@ void renderToRGB(const T *params, int dim, int W, int H, std::vector<unsigned ch
     });
 }
 
-/** @brief Convenience: score a genome against the process-wide target with the run's fitness
- *  measure. Throws a std::runtime_error
- *  if no target has been loaded in this process, so that an evaluation without a target fails
- *  instead of scoring nothing. */
+/**
+ * @brief Convenience: score a genome against the process-wide target with the run's fitness
+ * measure. Throws a std::runtime_error if no target has been loaded in this process, so that an
+ * evaluation without a target fails instead of scoring nothing.
+ */
 inline gimage_fp_t scoreAgainstTarget(const gimage_fp_t *params, int dim) {
     const Target &t = target();
     if(t.width <= 0 || t.height <= 0 || t.rgb.empty()) {

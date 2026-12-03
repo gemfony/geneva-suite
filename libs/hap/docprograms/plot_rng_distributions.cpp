@@ -74,8 +74,10 @@ struct DrawnRange {
     bool closed;
 };
 
-/** One picture: a histogram of the draws, the lines that state the distribution, and dashed lines
- *  at the positions the distribution is centred on. */
+/**
+ * One picture: a histogram of the draws, the lines that state the distribution, and dashed lines
+ * at the positions the distribution is centred on.
+ */
 struct Figure {
     std::string name; // the macro is <name>.C
     bool integral;    // TH1I for integer draws, TH1F for real ones
@@ -103,8 +105,10 @@ std::vector<double> draw(distribution_type &distribution, GRandomBase &gr) {
     return draws;
 }
 
-/** Real draws on [a, b): 100 bins span the range, with bounds on bin edges, and ten empty bins on
- *  either side show where the draws end. */
+/**
+ * Real draws on [a, b): 100 bins span the range, with bounds on bin edges, and ten empty bins on
+ * either side show where the draws end.
+ */
 Figure uniformReal(
     const std::string &name,
     std::uniform_real_distribution<double> &distribution,

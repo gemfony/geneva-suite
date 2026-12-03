@@ -91,14 +91,18 @@ public:
       , place_(place) { /* nothing */
     }
 
-    /** @brief Whether the checked condition holds
-     *  @return true if the condition holds */
+    /**
+     * @brief Whether the checked condition holds
+     * @return true if the condition holds
+     */
     [[nodiscard]] bool holds() const noexcept {
         return holds_;
     }
 
-    /** @brief The place of the check
-     *  @return The source location of the call of checkThat() */
+    /**
+     * @brief The place of the check
+     * @return The source location of the call of checkThat()
+     */
     [[nodiscard]] std::source_location const &place() const noexcept {
         return place_;
     }

@@ -681,9 +681,11 @@ TEST_CASE("Launcher: --update_configs runs the program on the default consumer",
 
 namespace {
 
-/** @brief Parses @p args (without the program's name) with the options of @p provider
- *  @param provider The provider @param args The command line @param help Receives --show_all's text
- *  @return The configuration the provider takes from the parse */
+/**
+ * @brief Parses @p args (without the program's name) with the options of @p provider
+ * @param provider The provider @param args The command line @param help Receives --show_all's text
+ * @return The configuration the provider takes from the parse
+ */
 template <typename config_type, typename provider_type>
 config_type
 parsedConfig(provider_type &provider, std::vector<std::string> args, std::string *help = nullptr) {
@@ -855,8 +857,10 @@ TEST_CASE("The thread consumer does not offer stcCapableOfFullReturn", "[launche
 
 namespace {
 
-/** @brief A fresh directory for the records of one test case; the recorder's directory is
- *  restored and the directory removed at the end */
+/**
+ * @brief A fresh directory for the records of one test case; the recorder's directory is
+ * restored and the directory removed at the end
+ */
 class RecordDirectory {
 public:
     explicit RecordDirectory(const std::string &tag)
@@ -982,8 +986,10 @@ namespace {
 /** @brief A consumer provider that builds nothing; its name and the catalogue it sees are set */
 class GProbeConsumerProvider final : public Gem::Courtier::GConsumerProviderT<GSimpleContainer> {
 public:
-    /** @brief Names the provider and the catalogue it claims to see
-     *  @param name Its mnemonic @param witness The catalogue it sees; nullptr: the program's */
+    /**
+     * @brief Names the provider and the catalogue it claims to see
+     * @param name Its mnemonic @param witness The catalogue it sees; nullptr: the program's
+     */
     explicit GProbeConsumerProvider(std::string name, const void *witness = nullptr)
       : name_(std::move(name))
       , witness_(witness) { /* nothing */

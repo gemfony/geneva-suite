@@ -87,15 +87,19 @@ std::pair<tcp::socket, tcp::socket> connectedPair(boost::asio::io_context &ctx) 
     return {acceptor.accept(), std::move(connecting)};
 }
 
-/** @brief The server's end (waits for the handshake) on @p socket @param socket The socket
- *  @param options How it is set up @return The peer, not started */
+/**
+ * @brief The server's end (waits for the handshake) on @p socket @param socket The socket
+ * @param options How it is set up @return The peer, not started
+ */
 std::shared_ptr<GWebsocketPeer>
 serverEnd(tcp::socket socket, GWebsocketPeer::GOptions options = {.name = "server end"}) {
     return std::make_shared<GWebsocketPeer>(std::move(socket), std::move(options));
 }
 
-/** @brief The client's end (performs the handshake) on @p socket @param socket The socket
- *  @param options How it is set up @return The peer, not started */
+/**
+ * @brief The client's end (performs the handshake) on @p socket @param socket The socket
+ * @param options How it is set up @return The peer, not started
+ */
 std::shared_ptr<GWebsocketPeer>
 clientEnd(tcp::socket socket, GWebsocketPeer::GOptions options = {.name = "client end"}) {
     return std::make_shared<GWebsocketPeer>(
@@ -106,8 +110,10 @@ clientEnd(tcp::socket socket, GWebsocketPeer::GOptions options = {.name = "clien
     );
 }
 
-/** @brief Starts @p peer with handlers that record what it is told in @p seen. @p on_open and
- *  @p on_message let a test act from inside the handlers. */
+/**
+ * @brief Starts @p peer with handlers that record what it is told in @p seen. @p on_open and
+ * @p on_message let a test act from inside the handlers.
+ */
 void startRecording(
     const std::shared_ptr<GWebsocketPeer> &peer,
     GSeen &seen,
@@ -140,8 +146,10 @@ void startRecording(
     );
 }
 
-/** @brief Runs @p ctx until it has nothing left to do, but not for longer than @p limit
- *  @return Whether it ran dry within the limit */
+/**
+ * @brief Runs @p ctx until it has nothing left to do, but not for longer than @p limit
+ * @return Whether it ran dry within the limit
+ */
 bool runsDry(boost::asio::io_context &ctx, std::chrono::seconds limit = std::chrono::seconds(10)) {
     ctx.run_for(limit);
     return ctx.stopped();

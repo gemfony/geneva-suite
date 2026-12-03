@@ -96,9 +96,11 @@ inline constexpr auto enum_names_v<BenchFn> = std::to_array<std::pair<BenchFn, s
 
 namespace {
 
-/** @brief The pure objective value for a vector of parameter values. Accumulated in long double so that
- *  a strongly-converged run (e.g. sep-CMA on the sphere, |x_i| ~ 1e-162) does not underflow the
- *  sum-of-squares to a misleading exact 0 in double. */
+/**
+ * @brief The pure objective value for a vector of parameter values. Accumulated in long double so that
+ * a strongly-converged run (e.g. sep-CMA on the sphere, |x_i| ~ 1e-162) does not underflow the
+ * sum-of-squares to a misleading exact 0 in double.
+ */
 double objective(BenchFn fn, const std::vector<double> &x) {
     long double s = 0.L;
     switch(fn) {
@@ -176,8 +178,10 @@ struct Row {
     double seconds;
 };
 
-/** @brief Whether algorithm @p tag should run, per the GBENCH_ALGO env var (unset/empty/"all" -> all).
- *  Running one algorithm per process isolates each run. */
+/**
+ * @brief Whether algorithm @p tag should run, per the GBENCH_ALGO env var (unset/empty/"all" -> all).
+ * Running one algorithm per process isolates each run.
+ */
 bool want(const char *tag) {
     const char *sel = std::getenv("GBENCH_ALGO");
     if(sel == nullptr) {

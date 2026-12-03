@@ -141,8 +141,10 @@ public:
         ranks_.at(static_cast<std::size_t>(rank)).swallowing = true;
     }
 
-    /** @brief Puts a message from @p source into the mailbox of @p destination, as if @p source
-     *  had sent it (no request; the fake keeps the bytes) */
+    /**
+     * @brief Puts a message from @p source into the mailbox of @p destination, as if @p source
+     * had sent it (no request; the fake keeps the bytes)
+     */
     void inject(int source, int destination, int tag, std::string bytes) {
         const std::scoped_lock lock(mutex_);
         auto owned = std::make_shared<const std::string>(std::move(bytes));
@@ -160,8 +162,10 @@ public:
         SEND       ///< The next startSend() throws (nothing is sent)
     };
 
-    /** @brief The next call of the kind @p fault on @p rank throws once: a std::runtime_error, or
-     *  -- with @p standard false -- an int, which is not a std::exception */
+    /**
+     * @brief The next call of the kind @p fault on @p rank throws once: a std::runtime_error, or
+     * -- with @p standard false -- an int, which is not a std::exception
+     */
     void throwOnce(int rank, GFault fault, bool standard = true) {
         const std::scoped_lock lock(mutex_);
         ranks_.at(static_cast<std::size_t>(rank)).faults.push_back(GArmedFault{fault, standard});
@@ -193,8 +197,10 @@ public:
         return n;
     }
 
-    /** @brief @param rank A rank @return The tags of the messages that wait in its mailbox, by
-     *  sender and in the order they were sent */
+    /**
+     * @brief @param rank A rank @return The tags of the messages that wait in its mailbox, by
+     * sender and in the order they were sent
+     */
     std::vector<int> waitingTags(int rank) const {
         const std::scoped_lock lock(mutex_);
         std::vector<int> tags;

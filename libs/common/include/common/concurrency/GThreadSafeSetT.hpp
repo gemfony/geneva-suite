@@ -91,8 +91,10 @@ public:
         return set_.empty();
     }
 
-    /** @brief Atomically removes and returns every element, leaving the set empty.
-     *  @return The drained elements (ascending order). */
+    /**
+     * @brief Atomically removes and returns every element, leaving the set empty.
+     * @return The drained elements (ascending order).
+     */
     std::vector<key_type> drain() {
         std::set<key_type> taken;
         {

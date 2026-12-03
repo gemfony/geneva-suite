@@ -142,8 +142,9 @@ public:
 
     /** @brief The plot spec of a series */
     [[nodiscard]] GPlotSpec const &spec(SeriesId id) const;
-    /** @brief The plot spec of a series, to be changed before the log is realized (e.g. the bins
-     *  of a histogram fitted to its data); valid until the next series is declared
+    /**
+     * @brief The plot spec of a series, to be changed before the log is realized (e.g. the bins
+     * of a histogram fitted to its data); valid until the next series is declared
      */
     [[nodiscard]] GPlotSpec &spec(SeriesId id);
     /** @brief The rows appended to a series */
@@ -151,8 +152,10 @@ public:
 
 private:
     /***************************************************************************/
-    /** @brief One declared series: its spec, its appended rows, and (for an overlay) the
-     *  primary whose pad it shares. */
+    /**
+     * @brief One declared series: its spec, its appended rows, and (for an overlay) the
+     * primary whose pad it shares.
+     */
     struct Series {
         GPlotSpec spec;                        ///< the plot-choice value for this series
         std::vector<std::vector<double>> rows; ///< appended data rows (one value per column)

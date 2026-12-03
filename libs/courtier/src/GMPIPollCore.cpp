@@ -598,8 +598,10 @@ void GMPIPollCore::keepAlive_(std::chrono::milliseconds interval) {
 }
 
 /******************************************************************************/
-/** Arms the next tick, one interval from now; a wait under way is cancelled (its handler does
- *  nothing). On the strand. */
+/**
+ * Arms the next tick, one interval from now; a wait under way is cancelled (its handler does
+ * nothing). On the strand.
+ */
 void GMPIPollCore::armTick_() {
     tick_timer_.expires_after(keep_alive_);
     tick_timer_.async_wait([self = this->shared_from_this()](const boost::system::error_code &ec) {

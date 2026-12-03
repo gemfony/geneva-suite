@@ -54,8 +54,10 @@ class GIoContext : public boost::asio::io_context {
 public:
     using boost::asio::io_context::io_context;
 
-    /** @brief Destroys every pending handler; the context's services stay. Only when no thread
-     *  runs the context. May be repeated; the destructor calls it once more. */
+    /**
+     * @brief Destroys every pending handler; the context's services stay. Only when no thread
+     * runs the context. May be repeated; the destructor calls it once more.
+     */
     using boost::asio::io_context::shutdown;
 };
 

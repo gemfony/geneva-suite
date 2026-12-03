@@ -78,9 +78,11 @@ public:
     }
 };
 
-/** @brief The role a rank of the base communicator must have with groups of two.
- *  @param base_rank The rank in the base communicator
- *  @return The expected role */
+/**
+ * @brief The role a rank of the base communicator must have with groups of two.
+ * @param base_rank The rank in the base communicator
+ * @return The expected role
+ */
 processRole expectedRole(int base_rank) {
     if(base_rank == 0) {
         return processRole::SUBMITTER;
@@ -88,8 +90,10 @@ processRole expectedRole(int base_rank) {
     return (base_rank % 2 == 1) ? processRole::CLIENT : processRole::BYSTANDER;
 }
 
-/** @brief The submitter's part: one iteration of a small population.
- *  @param go The GOptimizer of the run */
+/**
+ * @brief The submitter's part: one iteration of a small population.
+ * @param go The GOptimizer of the run
+ */
 void optimize(GOptimizer &go) {
     const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
         "./config/GFunctionIndividual.json"
@@ -106,12 +110,14 @@ void optimize(GOptimizer &go) {
     (void)go.optimize();
 }
 
-/** @brief The submitter and the leads, on courtier's launcher: a lead's client evaluates every
- *  item in a round of its group.
- *  @param argc The number of command line arguments
- *  @param argv The command line arguments
- *  @param cascade The cascade
- *  @return The launcher's exit code */
+/**
+ * @brief The submitter and the leads, on courtier's launcher: a lead's client evaluates every
+ * item in a round of its group.
+ * @param argc The number of command line arguments
+ * @param argv The command line arguments
+ * @param cascade The cascade
+ * @return The launcher's exit code
+ */
 int runOnLauncher(int argc, char **argv, Gem::Courtier::GMPICascade &cascade) {
     GOptimizationDescription geneva;
     Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, "./config/GOptimizer.json");
@@ -153,10 +159,12 @@ int runOnLauncher(int argc, char **argv, Gem::Courtier::GMPICascade &cascade) {
     return rc;
 }
 
-/** @brief The test itself; see the file comment.
- *  @param argc The number of command line arguments
- *  @param argv The command line arguments
- *  @return 0 if every check passed on this rank */
+/**
+ * @brief The test itself; see the file comment.
+ * @param argc The number of command line arguments
+ * @param argv The command line arguments
+ * @return 0 if every check passed on this rank
+ */
 int runTest(int argc, char **argv) {
     int provided = 0;
     MPI_Init_thread(&argc, &argv, MPI_THREAD_MULTIPLE, &provided);

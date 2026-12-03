@@ -112,17 +112,21 @@ struct GConsumerModules {
     }
     /** @brief The consumers whose modules lie in the directory @return Their mnemonics */
     [[nodiscard]] std::vector<std::string> available() const;
-    /** @brief Modules that lie next to the running program
-     *  @param prefix The file name before the mnemonic @return Their location */
+    /**
+     * @brief Modules that lie next to the running program
+     * @param prefix The file name before the mnemonic @return Their location
+     */
     [[nodiscard]] static GConsumerModules besideProgram(std::string prefix);
 };
 
 /******************************************************************************/
 namespace Detail {
 
-/** @brief A networked consumer reads its time limits from ./config/GNetworkedConsumer.json
- *  (written with the defaults if absent); any other consumer is left alone
- *  @param consumer The consumer just built */
+/**
+ * @brief A networked consumer reads its time limits from ./config/GNetworkedConsumer.json
+ * (written with the defaults if absent); any other consumer is left alone
+ * @param consumer The consumer just built
+ */
 template <ProcessableItem processable_type>
 void applyNetworkedTimeouts(GBaseConsumerT<processable_type> &consumer) {
     if(auto *networked = dynamic_cast<GNetworkedConsumerT<processable_type> *>(&consumer)) {
@@ -176,9 +180,11 @@ template <ProcessableItem processable_type>
 std::shared_ptr<GBaseConsumerT<processable_type>>
 buildConsumer(const ConsumerSpec &spec, const std::optional<GConsumerModules> &location);
 
-/** @brief As buildConsumer(const ConsumerSpec &, ...), from the configuration struct of the
- *  consumer's family, which names the consumer @param config The configuration
- *  @param location Where the consumer modules lie, if anywhere @return The consumer */
+/**
+ * @brief As buildConsumer(const ConsumerSpec &, ...), from the configuration struct of the
+ * consumer's family, which names the consumer @param config The configuration
+ * @param location Where the consumer modules lie, if anywhere @return The consumer
+ */
 template <ProcessableItem processable_type, ConsumerConfig config_type>
 std::shared_ptr<GBaseConsumerT<processable_type>>
 buildConsumer(const config_type &config, const std::optional<GConsumerModules> &location) {
@@ -199,9 +205,11 @@ template <ProcessableItem processable_type>
 std::shared_ptr<GBaseClientT<processable_type>>
 buildConsumerClient(const ConsumerSpec &spec, const std::optional<GConsumerModules> &location);
 
-/** @brief As buildConsumerClient(const ConsumerSpec &, ...), from the configuration struct of the
- *  consumer's family @param config The configuration
- *  @param location Where the consumer modules lie, if anywhere @return The client */
+/**
+ * @brief As buildConsumerClient(const ConsumerSpec &, ...), from the configuration struct of the
+ * consumer's family @param config The configuration
+ * @param location Where the consumer modules lie, if anywhere @return The client
+ */
 template <ProcessableItem processable_type, ConsumerConfig config_type>
 std::shared_ptr<GBaseClientT<processable_type>>
 buildConsumerClient(const config_type &config, const std::optional<GConsumerModules> &location) {
@@ -234,38 +242,52 @@ public:
     /** @brief The (defaulted) destructor */
     virtual ~GProducerDescriptionI() = default;
 
-    /** @brief Step 2: the producer's keys of the launcher's configuration file
-     *  @param gpb The launcher's parser */
+    /**
+     * @brief Step 2: the producer's keys of the launcher's configuration file
+     * @param gpb The launcher's parser
+     */
     virtual void addConfiguration(Gem::Common::GParserBuilder &gpb) {
         (void)gpb;
     }
-    /** @brief Step 3: options that must be known before modules are loaded
-     *  @param gpb The launcher's parser */
+    /**
+     * @brief Step 3: options that must be known before modules are loaded
+     * @param gpb The launcher's parser
+     */
     virtual void addEarlyOptions(Gem::Common::GParserBuilder &gpb) {
         (void)gpb;
     }
-    /** @brief Step 3: what the producer accepts from a module besides consumers
-     *  @return One handler per kind */
+    /**
+     * @brief Step 3: what the producer accepts from a module besides consumers
+     * @return One handler per kind
+     */
     virtual std::vector<Gem::Common::GContributionHandler> moduleHandlers() {
         return {};
     }
-    /** @brief Step 3: further modules to load, from its early options and configuration
-     *  @return Their paths */
+    /**
+     * @brief Step 3: further modules to load, from its early options and configuration
+     * @return Their paths
+     */
     virtual std::vector<std::filesystem::path> modulesToLoad() {
         return {};
     }
-    /** @brief Step 3: where the consumer modules of its item type lie, if the program did not say
-     *  @return Their location, or nothing */
+    /**
+     * @brief Step 3: where the consumer modules of its item type lie, if the program did not say
+     * @return Their location, or nothing
+     */
     [[nodiscard]] virtual std::optional<GConsumerModules> consumerModules() const {
         return {};
     }
-    /** @brief Step 4: its options, in the one command line and the one help text
-     *  @param gpb The launcher's parser */
+    /**
+     * @brief Step 4: its options, in the one command line and the one help text
+     * @param gpb The launcher's parser
+     */
     virtual void addOptions(Gem::Common::GParserBuilder &gpb) {
         (void)gpb;
     }
-    /** @brief Step 6: after the parse, when the role of the process is known
-     *  @param role The role */
+    /**
+     * @brief Step 6: after the parse, when the role of the process is known
+     * @param role The role
+     */
     virtual void configure(processRole role) {
         (void)role;
     }
@@ -352,21 +374,27 @@ public:
         claimItemType(typeid(processable_type));
     }
 
-    /** @brief Chooses the consumer and its configuration (its struct names the mnemonic)
-     *  @param config The configuration @return This launcher */
+    /**
+     * @brief Chooses the consumer and its configuration (its struct names the mnemonic)
+     * @param config The configuration @return This launcher
+     */
     template <ConsumerConfig config_type>
     GLauncherT &setConsumer(const config_type &config) {
         chosen_ = ConsumerSpec{.mnemonic = std::string(config_type::MNEMONIC), .config = config};
         return *this;
     }
-    /** @brief A consumer the program builds itself, on the submitter only (a networked consumer
-     *  binds its port when it is built) @param make Builds it @return This launcher */
+    /**
+     * @brief A consumer the program builds itself, on the submitter only (a networked consumer
+     * binds its port when it is built) @param make Builds it @return This launcher
+     */
     GLauncherT &setConsumer(std::move_only_function<consumer_ptr()> make) {
         make_consumer_ = std::move(make);
         return *this;
     }
-    /** @brief Where the consumer modules of the item type lie @param modules Their location
-     *  @return This launcher */
+    /**
+     * @brief Where the consumer modules of the item type lie @param modules Their location
+     * @return This launcher
+     */
     GLauncherT &setConsumerModules(GConsumerModules modules) {
         consumer_modules_ = std::move(modules);
         return *this;
@@ -376,20 +404,26 @@ public:
         module_paths_.push_back(std::move(path));
         return *this;
     }
-    /** @brief Whether the process is a client, unless --client says it
-     *  @param client_mode Client or not @return This launcher */
+    /**
+     * @brief Whether the process is a client, unless --client says it
+     * @param client_mode Client or not @return This launcher
+     */
     GLauncherT &setClientMode(bool client_mode) {
         client_mode_ = client_mode;
         return *this;
     }
-    /** @brief How long a client runs at most, unless --max_client_duration says it
-     *  @param max_time The time; 0: no limit @return This launcher */
+    /**
+     * @brief How long a client runs at most, unless --max_client_duration says it
+     * @param max_time The time; 0: no limit @return This launcher
+     */
     GLauncherT &setMaxClientTime(std::chrono::duration<double> max_time) {
         max_client_time_ = max_time;
         return *this;
     }
-    /** @brief Processes the items of a client instead of their own process()
-     *  @param processor The function @return This launcher */
+    /**
+     * @brief Processes the items of a client instead of their own process()
+     * @param processor The function @return This launcher
+     */
     GLauncherT &registerItemProcessor(GItemProcessorT<processable_type> processor) {
         item_processor_ = std::move(processor);
         return *this;
@@ -408,8 +442,10 @@ public:
     int run(GProducerDescriptionI &description, Program program) {
         return run_(description, std::move(program));
     }
-    /** @brief Runs a program without a producer description @param program What it does
-     *  @return As run(GProducerDescriptionI &, Program) */
+    /**
+     * @brief Runs a program without a producer description @param program What it does
+     * @return As run(GProducerDescriptionI &, Program)
+     */
     int run(Program program) {
         GProducerDescriptionI none;
         return run_(none, std::move(program));
@@ -437,31 +473,43 @@ public:
     }
 
 private:
-    /** @brief See run() @param description The producer @param program The program
-     *  @return The exit code */
+    /**
+     * @brief See run() @param description The producer @param program The program
+     * @return The exit code
+     */
     int run_(GProducerDescriptionI &description, Program program);
     /** @brief Steps 2 and 3 */
     void loadModules_(GProducerDescriptionI &description);
-    /** @brief The provider of the chosen consumer, its module loaded if needed
-     *  @param description The producer @return It */
+    /**
+     * @brief The provider of the chosen consumer, its module loaded if needed
+     * @param description The producer @return It
+     */
     GConsumerProviderPtrT<processable_type>
     chosenProvider_(const GProducerDescriptionI &description);
-    /** @brief Step 8 for a client @param provider Its provider @param spec Its spec
-     *  @return The exit code */
+    /**
+     * @brief Step 8 for a client @param provider Its provider @param spec Its spec
+     * @return The exit code
+     */
     int runClient_(const GConsumerProviderT<processable_type> &provider, const ConsumerSpec &spec);
-    /** @brief Step 8 for the submitter @param provider Its provider @param spec Its spec
-     *  @param program The program @return The exit code */
+    /**
+     * @brief Step 8 for the submitter @param provider Its provider @param spec Its spec
+     * @param program The program @return The exit code
+     */
     int runSubmitter_(
         GConsumerProviderT<processable_type> &provider,
         const ConsumerSpec &spec,
         Program &program
     );
-    /** @brief The client gate (see the class comment) @param consumer The process consumer
-     *  @return false if a stop was requested while it waited
-     *  @throws gem_exception if fewer than --wait_for_clients clients connect within the limit */
+    /**
+     * @brief The client gate (see the class comment) @param consumer The process consumer
+     * @return false if a stop was requested while it waited
+     * @throws gem_exception if fewer than --wait_for_clients clients connect within the limit
+     */
     [[nodiscard]] bool waitForClients_(const GBaseConsumerT<processable_type> &consumer) const;
-    /** @brief The available consumers, for the help text and the refusals @param description The
-     *  producer @return "a, b, c" */
+    /**
+     * @brief The available consumers, for the help text and the refusals @param description The
+     * producer @return "a, b, c"
+     */
     [[nodiscard]] std::string listing_(const GProducerDescriptionI &description) const;
     /** @brief A refusal of the launcher @param what Why @return The exception to throw */
     static Gem::Common::gem_exception refusal_(const std::string &what) {

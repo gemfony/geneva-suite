@@ -88,8 +88,10 @@ public:
     virtual ~GMetaUmbrellaI() = default;
     /** @brief The evaluations that may run at once (0: no limit) @return Their number */
     [[nodiscard]] virtual std::size_t maxConcurrentEvaluations() const = 0;
-    /** @brief The relative cost of an evaluation in a meta-iteration, in any unit
-     *  @param meta_iteration The meta-iteration @return The cost */
+    /**
+     * @brief The relative cost of an evaluation in a meta-iteration, in any unit
+     * @param meta_iteration The meta-iteration @return The cost
+     */
     [[nodiscard]] virtual double iterationCost(std::uint32_t meta_iteration) const = 0;
     /** @brief The knobs and their values, in a fixed order @return Name and value of each */
     [[nodiscard]] virtual std::vector<std::pair<std::string, double>> knobs() const = 0;
@@ -184,10 +186,12 @@ public:
 
     /** @brief The default constructor */
     GMetaEvolutionaryAlgorithm() = default;
-    /** @brief The copy constructor. The orchestration pool is transient run state, so a copy starts
-     *  without one (it is re-established on first use); the local config members are copied through
-     *  localMembers_(), the same single source serialize()/load_()/compare_() use.
-     *  @param cp The meta-EA to copy */
+    /**
+     * @brief The copy constructor. The orchestration pool is transient run state, so a copy starts
+     * without one (it is re-established on first use); the local config members are copied through
+     * localMembers_(), the same single source serialize()/load_()/compare_() use.
+     * @param cp The meta-EA to copy
+     */
     GMetaEvolutionaryAlgorithm(const GMetaEvolutionaryAlgorithm &cp)
       : GOptimizationAlgorithmT<GMetaEvolutionaryAlgorithm, GEvolutionaryAlgorithm>(cp) {
         Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
@@ -198,13 +202,17 @@ public:
     /** @brief The standard destructor */
     ~GMetaEvolutionaryAlgorithm() override = default;
 
-    /** @brief Sets the number of umbrella-individuals evaluated in parallel on the orchestration pool.
-     *  @param n The orchestration-pool size; 0 means the hardware threads assigned to the process */
+    /**
+     * @brief Sets the number of umbrella-individuals evaluated in parallel on the orchestration pool.
+     * @param n The orchestration-pool size; 0 means the hardware threads assigned to the process
+     */
     void setNOrchestrationThreads(unsigned int n) {
         n_orchestration_threads_ = n;
     }
-    /** @brief Retrieves the configured orchestration-pool size (0: the assigned hardware threads).
-     *  @return The configured number of orchestration threads */
+    /**
+     * @brief Retrieves the configured orchestration-pool size (0: the assigned hardware threads).
+     * @return The configured number of orchestration threads
+     */
     [[nodiscard]] unsigned int getNOrchestrationThreads() const {
         return n_orchestration_threads_;
     }
@@ -227,8 +235,10 @@ protected:
     Gem::Courtier::submission_status_t
     evaluatePopulationRange_(std::size_t start, std::size_t end) override;
 
-    /** @brief One iteration of the EA; an interrupted one is dropped (see the class)
-     *  @return The best fitness of the iteration, or of the restored population */
+    /**
+     * @brief One iteration of the EA; an interrupted one is dropped (see the class)
+     * @return The best fitness of the iteration, or of the restored population
+     */
     std::tuple<double, double> cycleLogic_() override;
     /** @brief The EA's update of the global bests, skipped after a dropped first iteration */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
@@ -236,8 +246,10 @@ protected:
     void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
 private:
-    /** @brief Ends the run before a meta-iteration that would end beyond max_duration
-     *  @return Whether the run ends */
+    /**
+     * @brief Ends the run before a meta-iteration that would end beyond max_duration
+     * @return Whether the run ends
+     */
     bool customHalt_() const override;
 
     /***************************************************************************/

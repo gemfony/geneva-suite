@@ -219,8 +219,10 @@ class GMPICascade {
 public:
     /** @brief Splits @p base into the cascade's groups; collective on @p base (see the class) */
     explicit GMPICascade(std::function<GMPICascadeConfig()>, MPI_Comm = MPI_COMM_WORLD);
-    /** @brief Releases a lead's group, frees the communicators and lets go of the environment;
-     *  ends the job where the class says so */
+    /**
+     * @brief Releases a lead's group, frees the communicators and lets go of the environment;
+     * ends the job where the class says so
+     */
     ~GMPICascade();
 
     GMPICascade(const GMPICascade &) = delete;

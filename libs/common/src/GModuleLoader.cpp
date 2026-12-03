@@ -268,11 +268,13 @@ void validateAbiStampOrThrow(const GemModuleManifest &manifest, const std::strin
     }
 }
 
-/** @brief The module, as the diagnostics name it: its path plus the self-description in its
- *  manifest. Only called once both gates have passed, so the two strings can be trusted.
- *  @param manifest The module's (fully gated) manifest
- *  @param path_str The module path
- *  @return A one-line human description, e.g. `'./libFoo.so' (module "Foo" 1.99.0-beta1)` */
+/**
+ * @brief The module, as the diagnostics name it: its path plus the self-description in its
+ * manifest. Only called once both gates have passed, so the two strings can be trusted.
+ * @param manifest The module's (fully gated) manifest
+ * @param path_str The module path
+ * @return A one-line human description, e.g. `'./libFoo.so' (module "Foo" 1.99.0-beta1)`
+ */
 std::string describeModule(const GemModuleManifest &manifest, const std::string &path_str) {
     std::ostringstream os;
     os << '\'' << path_str << '\'';
@@ -286,13 +288,15 @@ std::string describeModule(const GemModuleManifest &manifest, const std::string 
     return os.str();
 }
 
-/** @brief The shared open-and-validate prologue of openModule() and loadModule(): opens (and keeps)
- *  the shared object, requires the unified manifest entry point, and runs both gates -- the
- *  GemCompat toolchain fingerprint and the module-ABI stamp -- BEFORE any C++ contribution is
- *  touched. The caller must hold module_mutex.
- *  @param path_str The module path (as a string, for the error texts)
- *  @param caller The calling function's name, used in the error texts
- *  @return The module's (non-null, fully gated) manifest */
+/**
+ * @brief The shared open-and-validate prologue of openModule() and loadModule(): opens (and keeps)
+ * the shared object, requires the unified manifest entry point, and runs both gates -- the
+ * GemCompat toolchain fingerprint and the module-ABI stamp -- BEFORE any C++ contribution is
+ * touched. The caller must hold module_mutex.
+ * @param path_str The module path (as a string, for the error texts)
+ * @param caller The calling function's name, used in the error texts
+ * @return The module's (non-null, fully gated) manifest
+ */
 const GemModuleManifest *openModuleLocked(const std::string &path_str, std::string_view caller) {
     boost::dll::shared_library const &lib = openAndKeep(path_str);
 
@@ -321,10 +325,12 @@ const GemModuleManifest *openModuleLocked(const std::string &path_str, std::stri
     return manifest;
 }
 
-/** @brief The kinds a caller accepts, as the messages list them: "\"<kind>\" (<noun>)", joined
- *  with ", ", in the order the handlers were given.
- *  @param handlers The caller's handlers
- *  @return The list, e.g. "\"mylib.solver\" (solver), \"mylib.reader\" (reader)" */
+/**
+ * @brief The kinds a caller accepts, as the messages list them: "\"<kind>\" (<noun>)", joined
+ * with ", ", in the order the handlers were given.
+ * @param handlers The caller's handlers
+ * @return The list, e.g. "\"mylib.solver\" (solver), \"mylib.reader\" (reader)"
+ */
 std::string describeKinds(std::span<const GContributionHandler> handlers) {
     std::ostringstream os;
     bool first = true;
@@ -338,18 +344,22 @@ std::string describeKinds(std::span<const GContributionHandler> handlers) {
     return os.str();
 }
 
-/** @brief Whether @p kind has the form "<library>.<kind>": a prefix, a dot and a name.
- *  @param kind A kind
- *  @return true if it has that form */
+/**
+ * @brief Whether @p kind has the form "<library>.<kind>": a prefix, a dot and a name.
+ * @param kind A kind
+ * @return true if it has that form
+ */
 bool isPrefixedKind(std::string_view kind) {
     const std::size_t dot = kind.find('.');
     return dot != std::string_view::npos && dot != 0 && dot + 1 < kind.size();
 }
 
-/** @brief Refuses a list of handlers the loader cannot work with: none at all, one whose kind has
- *  no library prefix, one without a take function, or two for the same kind. Runs before the
- *  module is opened, because an opened module stays in the process.
- *  @param handlers The caller's handlers */
+/**
+ * @brief Refuses a list of handlers the loader cannot work with: none at all, one whose kind has
+ * no library prefix, one without a take function, or two for the same kind. Runs before the
+ * module is opened, because an opened module stays in the process.
+ * @param handlers The caller's handlers
+ */
 void validateHandlersOrThrow(std::span<const GContributionHandler> handlers) {
     checkThat(
         not handlers.empty(),
@@ -383,10 +393,12 @@ void validateHandlersOrThrow(std::span<const GContributionHandler> handlers) {
     }
 }
 
-/** @brief The handler a caller gave for @p kind, or nullptr if it gave none.
- *  @param handlers The caller's handlers
- *  @param kind The kind of a contribution (not null)
- *  @return The handler, or nullptr */
+/**
+ * @brief The handler a caller gave for @p kind, or nullptr if it gave none.
+ * @param handlers The caller's handlers
+ * @param kind The kind of a contribution (not null)
+ * @return The handler, or nullptr
+ */
 const GContributionHandler *
 handlerFor(std::span<const GContributionHandler> handlers, std::string_view kind) {
     for(const GContributionHandler &handler : handlers) {
@@ -397,9 +409,11 @@ handlerFor(std::span<const GContributionHandler> handlers, std::string_view kind
     return nullptr;
 }
 
-/** @brief A contribution's name for the messages; "<null>" if the manifest left it out.
- *  @param contribution The contribution
- *  @return Its name or mnemonic */
+/**
+ * @brief A contribution's name for the messages; "<null>" if the manifest left it out.
+ * @param contribution The contribution
+ * @return Its name or mnemonic
+ */
 std::string_view contributionName(const GemContribution &contribution) {
     return contribution.name_or_mnemonic != nullptr ? contribution.name_or_mnemonic : "<null>";
 }

@@ -279,9 +279,11 @@ class GValidityCheckContainerT
     // never reconstructed on load.
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief Single declaration of this class's local data (the validity checks), feeding the
-     *  GReflectiveInterfaceBaseT-generated serialize()/load_()/compare_() from one source. The checks are
-     *  std::shared_ptr<...> that must be deep-cloned on load (make_cloneable_container_member). */
+    /**
+     * @brief Single declaration of this class's local data (the validity checks), feeding the
+     * GReflectiveInterfaceBaseT-generated serialize()/load_()/compare_() from one source. The checks are
+     * std::shared_ptr<...> that must be deep-cloned on load (make_cloneable_container_member).
+     */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(

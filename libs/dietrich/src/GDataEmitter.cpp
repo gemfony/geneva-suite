@@ -97,8 +97,10 @@ struct DataSeries {
     GDrawStyle style; ///< how it is drawn (scriptStyle(), as the external renderer draws it)
 };
 
-/** @brief A draw style as its parts joined by '+' (line+markers, ...), "none" for none, as the
- *  export carries it for the external renderer */
+/**
+ * @brief A draw style as its parts joined by '+' (line+markers, ...), "none" for none, as the
+ * export carries it for the external renderer
+ */
 std::string styleTokens(const GDrawStyle &style) {
     std::string out;
     const auto add = [&out](bool on, const char *name) {
@@ -114,18 +116,22 @@ std::string styleTokens(const GDrawStyle &style) {
     return out.empty() ? "none" : out;
 }
 
-/** @brief The canvas-level layout the data export records so an external renderer can
- *  reproduce the multi-pad figure: the canvas title and the pad grid (columns x rows). */
+/**
+ * @brief The canvas-level layout the data export records so an external renderer can
+ * reproduce the multi-pad figure: the canvas title and the pad grid (columns x rows).
+ */
 struct CanvasInfo {
     std::string label;       ///< the canvas title
     std::size_t c_x_div = 1; ///< number of pad columns
     std::size_t c_y_div = 1; ///< number of pad rows
 };
 
-/** @brief Capture a plotter's columns as a DataSeries, or std::nullopt for a plotter that
- *  carries no exportable sampled data (the function plotters). The column data (float64
- *  or int32) and names are read generically through dataColumns() / plotSpec(), so the
- *  capture is decoupled from the concrete plotter type. */
+/**
+ * @brief Capture a plotter's columns as a DataSeries, or std::nullopt for a plotter that
+ * carries no exportable sampled data (the function plotters). The column data (float64
+ * or int32) and names are read generically through dataColumns() / plotSpec(), so the
+ * capture is decoupled from the concrete plotter type.
+ */
 std::optional<DataSeries> captureSeries(const GBasePlotter &p) {
     DataSeries s;
     s.name = p.plotLabel();
@@ -154,8 +160,10 @@ std::size_t seriesRows(const DataSeries &s) {
 /******************************************************************************/
 // CSV mode.
 
-/** @brief Escape a label for a CSV header comment / a quoted CSV field: drop CRs/newlines
- *  (a comment line and a data row must stay single-line) and double any embedded `"`. */
+/**
+ * @brief Escape a label for a CSV header comment / a quoted CSV field: drop CRs/newlines
+ * (a comment line and a data row must stay single-line) and double any embedded `"`.
+ */
 std::string csvComment(const std::string &in) {
     std::string out;
     out.reserve(in.size());
@@ -170,12 +178,14 @@ std::string csvComment(const std::string &in) {
     return out;
 }
 
-/** @brief Render all captured series as the CSV document: one section per series separated
- *  by a blank line; each section a `# series ...` comment header (with the series' `draw_style`,
- *  its `line_width` and `line_style` if set and, if the pad's legend lists it, its
- *  `legend_sample`), a
- *  column-name header row, then the data rows. Values are full-precision and locale-independent
- *  (GClassicStream). */
+/**
+ * @brief Render all captured series as the CSV document: one section per series separated
+ * by a blank line; each section a `# series ...` comment header (with the series' `draw_style`,
+ * its `line_width` and `line_style` if set and, if the pad's legend lists it, its
+ * `legend_sample`), a
+ * column-name header row, then the data rows. Values are full-precision and locale-independent
+ * (GClassicStream).
+ */
 std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &canvas) {
     GClassicStream out;
 
@@ -272,12 +282,14 @@ std::uint32_t crc32(const std::string &data) {
     return crc ^ 0xFFFFFFFFu;
 }
 
-/** @brief Build the bytes of a numpy `.npy` (format v1.0) for a 2-D C-order little-endian
- *  array of shape (rows, cols). The dtype is taken from the columns: a series whose
- *  columns are int32 is written as `<i4` (a real numpy int32 array), otherwise `<f8`
- *  float64. A series' columns are uniform dtype (a plotter's axes are all double or all
- *  int32). The column-major `columns` are interleaved into the row-major payload; a
- *  1-column series is still written as shape (rows, 1). */
+/**
+ * @brief Build the bytes of a numpy `.npy` (format v1.0) for a 2-D C-order little-endian
+ * array of shape (rows, cols). The dtype is taken from the columns: a series whose
+ * columns are int32 is written as `<i4` (a real numpy int32 array), otherwise `<f8`
+ * float64. A series' columns are uniform dtype (a plotter's axes are all double or all
+ * int32). The column-major `columns` are interleaved into the row-major payload; a
+ * 1-column series is still written as shape (rows, 1).
+ */
 std::string buildNpy(const std::vector<GPlotColumn> &columns, std::size_t rows) {
     const std::size_t cols = columns.size();
 
@@ -328,10 +340,12 @@ struct ZipMember {
     std::string data;
 };
 
-/** @brief Pack the members into a single uncompressed ("store", method 0) ZIP -- which IS a
- *  .npz. Each member gets a local file header + its bytes; a central directory and an
- *  end-of-central-directory record close the archive. DOS date/time are left zero (numpy
- *  ignores them) so the bytes are deterministic. */
+/**
+ * @brief Pack the members into a single uncompressed ("store", method 0) ZIP -- which IS a
+ * .npz. Each member gets a local file header + its bytes; a central directory and an
+ * end-of-central-directory record close the archive. DOS date/time are left zero (numpy
+ * ignores them) so the bytes are deterministic.
+ */
 // NOLINTNEXTLINE(readability-function-size) -- one coherent ZIP binary-format kernel (local file headers, central directory, end-of-central-directory record); splitting would scatter the tightly-coupled offset/size bookkeeping across functions
 std::string buildZip(const std::vector<ZipMember> &members) {
     std::string out;
@@ -402,15 +416,17 @@ std::string buildZip(const std::vector<ZipMember> &members) {
     return out;
 }
 
-/** @brief Render all captured series as a numpy .npz: one float64 .npy member per series
- *  (`series_0`, `series_1`, ...) plus a `manifest.json`. The manifest is a self-describing
- *  object -- the canvas (title + pad grid) and an ordered `series` array -- so (data +
- *  manifest) fully describes the multi-pad figure for an external renderer. Each series
- *  entry is the plotter's GPlotSpec augmented with the `pad` it draws into, a
- *  `secondary` flag (true if it overlays a primary in that pad), its `draw_style`
- *  (scriptStyle()) and, if the pad's legend lists the series (scriptLegendEntries()), its
- *  `legend_sample`; an external renderer draws each series and the legend of the series that
- *  carry a sample, in their order, with their names, from these. */
+/**
+ * @brief Render all captured series as a numpy .npz: one float64 .npy member per series
+ * (`series_0`, `series_1`, ...) plus a `manifest.json`. The manifest is a self-describing
+ * object -- the canvas (title + pad grid) and an ordered `series` array -- so (data +
+ * manifest) fully describes the multi-pad figure for an external renderer. Each series
+ * entry is the plotter's GPlotSpec augmented with the `pad` it draws into, a
+ * `secondary` flag (true if it overlays a primary in that pad), its `draw_style`
+ * (scriptStyle()) and, if the pad's legend lists the series (scriptLegendEntries()), its
+ * `legend_sample`; an external renderer draws each series and the legend of the series that
+ * carry a sample, in their order, with their names, from these.
+ */
 std::string emitNpz(const std::vector<DataSeries> &series, const CanvasInfo &canvas) {
     std::vector<ZipMember> members;
 
@@ -451,10 +467,12 @@ std::string emitNpz(const std::vector<DataSeries> &series, const CanvasInfo &can
     return buildZip(members);
 }
 
-/** @brief Collect the exportable series from an ordered list of plotters (skipping the
- *  dataless function plotters), including each plotter's secondary plotters. Shared by
- *  both the CSV and NPZ paths; the plotter list is supplied by the friend emitter member
- *  (free functions cannot reach GPlotDesigner's private plotter container). */
+/**
+ * @brief Collect the exportable series from an ordered list of plotters (skipping the
+ * dataless function plotters), including each plotter's secondary plotters. Shared by
+ * both the CSV and NPZ paths; the plotter list is supplied by the friend emitter member
+ * (free functions cannot reach GPlotDesigner's private plotter container).
+ */
 std::vector<DataSeries> collectSeries(const std::vector<std::shared_ptr<GBasePlotter>> &plotters) {
     std::vector<DataSeries> series;
     // The pad index is the primary's registration index (matching the render emitters,

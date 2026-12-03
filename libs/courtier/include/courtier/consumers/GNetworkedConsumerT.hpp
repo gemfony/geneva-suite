@@ -191,96 +191,120 @@ public:
     void setLateReturnBuffer(std::size_t cap, std::uint64_t ttl_rounds) {
         late_store_.configure(cap, ttl_rounds);
     }
-    /** @brief Number of late returns currently held in the buffer (reaped by the submitter via
-     *  getLateReturns()).
-     *  @return The count of late items currently buffered */
+    /**
+     * @brief Number of late returns currently held in the buffer (reaped by the submitter via
+     * getLateReturns()).
+     * @return The count of late items currently buffered
+     */
     [[nodiscard]] std::size_t lateReturnBufferSize() const {
         return late_store_.parkedSize();
     }
-    /** @brief Number of un-returned originals currently retained so a later payload-only return can be
-     *  applied to it (see setLateReturnBuffer()). Mostly for tests/diagnostics.
-     *  @return The count of retained originals currently held */
+    /**
+     * @brief Number of un-returned originals currently retained so a later payload-only return can be
+     * applied to it (see setLateReturnBuffer()). Mostly for tests/diagnostics.
+     * @return The count of retained originals currently held
+     */
     [[nodiscard]] std::size_t retainedOriginalCount() const {
         return late_store_.retainedSize();
     }
-    /** @brief Total late returns dropped since construction -- an observable, non-silent drop count.
-     *  Counts cap/TTL evictions, arrivals while buffering is disabled, late returns (carrying
-     *  their item or payload-only) with no matching retained original (see setLateReturnBuffer()),
-     *  and late returns that could not be applied to their retained original.
-     *  @return The running total of dropped late returns */
+    /**
+     * @brief Total late returns dropped since construction -- an observable, non-silent drop count.
+     * Counts cap/TTL evictions, arrivals while buffering is disabled, late returns (carrying
+     * their item or payload-only) with no matching retained original (see setLateReturnBuffer()),
+     * and late returns that could not be applied to their retained original.
+     * @return The running total of dropped late returns
+     */
     [[nodiscard]] std::uint64_t lateReturnDroppedCount() const {
         std::scoped_lock const lk(mtx_);
         return late_dropped_count_;
     }
 
-    /** @brief GBaseConsumerT hook: enable/size the late-return buffer (delegates to
-     *  setLateReturnBuffer; note that late returns with nothing retained are never buffered -- see
-     *  there).
-     *  @param cap Maximum number of late items held; 0 disables buffering
-     *  @param ttl_rounds A held item is evicted after this many dispatch rounds */
+    /**
+     * @brief GBaseConsumerT hook: enable/size the late-return buffer (delegates to
+     * setLateReturnBuffer; note that late returns with nothing retained are never buffered -- see
+     * there).
+     * @param cap Maximum number of late items held; 0 disables buffering
+     * @param ttl_rounds A held item is evicted after this many dispatch rounds
+     */
     void enableLateReturns(std::size_t cap, std::uint64_t ttl_rounds) override {
         setLateReturnBuffer(cap, ttl_rounds);
     }
 
-    /** @brief GBaseConsumerT hook: drain the late-return buffer, transferring the held items to the
-     *  caller (the submitter, e.g. after each submission). FIFO / arrival
-     *  order. Every parked item is a complete work item: a full late return with the retained state
-     *  of its retained original grafted back, or a payload-only late return applied to the retained
-     *  original it named on arrival (see setLateReturnBuffer()).
-     *  @return The buffered late items in arrival order (ownership transferred; the buffer is emptied) */
+    /**
+     * @brief GBaseConsumerT hook: drain the late-return buffer, transferring the held items to the
+     * caller (the submitter, e.g. after each submission). FIFO / arrival
+     * order. Every parked item is a complete work item: a full late return with the retained state
+     * of its retained original grafted back, or a payload-only late return applied to the retained
+     * original it named on arrival (see setLateReturnBuffer()).
+     * @return The buffered late items in arrival order (ownership transferred; the buffer is emptied)
+     */
     std::vector<item_ptr> getLateReturns() override {
         return late_store_.drainParked();
     }
 
-    /** @brief A networked consumer has clients, and one that does not count them cannot tell how
-     *  many are connected: std::nullopt, unless a derived consumer knows (GPeerConsumerT).
-     *  @return std::nullopt */
+    /**
+     * @brief A networked consumer has clients, and one that does not count them cannot tell how
+     * many are connected: std::nullopt, unless a derived consumer knows (GPeerConsumerT).
+     * @return std::nullopt
+     */
     [[nodiscard]] std::optional<std::size_t> connectedClients() const override {
         return std::nullopt;
     }
 
     /***************************************************************************/
-    /** @brief The largest batch a single dispatch round can hold: the range of the slot index in
-     *  the correlation id. A larger span is refused with a fatal error rather than routed wrongly.
-     *  @return The maximum number of items in one batch */
+    /**
+     * @brief The largest batch a single dispatch round can hold: the range of the slot index in
+     * the correlation id. A larger span is refused with a fatal error rather than routed wrongly.
+     * @return The maximum number of items in one batch
+     */
     [[nodiscard]] static constexpr std::size_t maxBatchSize() noexcept {
         return MAX_BATCH_SIZE;
     }
 
-    /** @brief Number of in-flight items put back to pending since construction: by the user's
-     *  reclaim lease, or by a session that lost its client.
-     *  @return The running total of re-queued items */
+    /**
+     * @brief Number of in-flight items put back to pending since construction: by the user's
+     * reclaim lease, or by a session that lost its client.
+     * @return The running total of re-queued items
+     */
     [[nodiscard]] std::uint64_t requeuedCount() const {
         std::scoped_lock const lk(mtx_);
         return n_requeued_;
     }
-    /** @brief Number of returns for an ACTIVE batch that were not applied since construction: a
-     *  duplicate of a slot that is already done, or a slot that does not take part in its batch.
-     *  (A return for a batch that is no longer active is a late return -- see
-     *  lateReturnDroppedCount().)
-     *  @return The running total of dropped returns */
+    /**
+     * @brief Number of returns for an ACTIVE batch that were not applied since construction: a
+     * duplicate of a slot that is already done, or a slot that does not take part in its batch.
+     * (A return for a batch that is no longer active is a late return -- see
+     * lateReturnDroppedCount().)
+     * @return The running total of dropped returns
+     */
     [[nodiscard]] std::uint64_t droppedReturnCount() const {
         std::scoped_lock const lk(mtx_);
         return n_dropped_returns_;
     }
-    /** @brief Number of returns dropped since construction because their work item was handed out
-     *  by another server process (a client that outlived its server and connected to this one).
-     *  @return The running total of foreign returns */
+    /**
+     * @brief Number of returns dropped since construction because their work item was handed out
+     * by another server process (a client that outlived its server and connected to this one).
+     * @return The running total of foreign returns
+     */
     [[nodiscard]] std::uint64_t foreignReturnCount() const {
         std::scoped_lock const lk(mtx_);
         return n_foreign_returns_;
     }
-    /** @brief Number of checkouts that found nothing pending since construction. A transport
-     *  answers each of them with "no work".
-     *  @return The running total of empty checkouts */
+    /**
+     * @brief Number of checkouts that found nothing pending since construction. A transport
+     * answers each of them with "no work".
+     * @return The running total of empty checkouts
+     */
     [[nodiscard]] std::uint64_t emptyCheckoutCount() const {
         std::scoped_lock const lk(mtx_);
         return n_empty_checkouts_;
     }
-    /** @brief The end-of-run figures (GBaseConsumerT::recordEndOfRun()): the connected clients, if
-     *  the consumer can tell (connectedClients()), and the counters above -- requeued items,
-     *  dropped, foreign and dropped late returns, empty checkouts
-     *  @return The figures, by name */
+    /**
+     * @brief The end-of-run figures (GBaseConsumerT::recordEndOfRun()): the connected clients, if
+     * the consumer can tell (connectedClients()), and the counters above -- requeued items,
+     * dropped, foreign and dropped late returns, empty checkouts
+     * @return The figures, by name
+     */
     [[nodiscard]] GBaseConsumerT<processable_type>::figures_type endOfRunFigures() const override {
         typename GBaseConsumerT<processable_type>::figures_type figures;
         if(const std::optional<std::size_t> clients = this->connectedClients()) {
@@ -294,10 +318,12 @@ public:
         figures.emplace_back("empty_checkouts", n_empty_checkouts_);
         return figures;
     }
-    /** @brief Number of callers that are parked right now, waiting to be told about work (see
-     *  checkoutOrPark()). A caller that has gone away while parked is counted until the next
-     *  announcement.
-     *  @return The current length of the list of parked callers */
+    /**
+     * @brief Number of callers that are parked right now, waiting to be told about work (see
+     * checkoutOrPark()). A caller that has gone away while parked is counted until the next
+     * announcement.
+     * @return The current length of the list of parked callers
+     */
     [[nodiscard]] std::size_t parkedCount() const {
         return parked_.size();
     }
@@ -334,18 +360,22 @@ protected:
         CheckoutLease(const CheckoutLease &) = delete;
         CheckoutLease &operator=(const CheckoutLease &) = delete;
 
-        /** @brief Records the item just handed to the session, and its checkout.
-         *  @param p The item handed to the session (null is ignored)
-         *  @param checkout Which checkout of its slot it is (GCheckoutResult::checkout) */
+        /**
+         * @brief Records the item just handed to the session, and its checkout.
+         * @param p The item handed to the session (null is ignored)
+         * @param checkout Which checkout of its slot it is (GCheckoutResult::checkout)
+         */
         void add(const item_ptr &p, std::uint64_t checkout) {
             if(not p) {
                 return;
             }
             in_flight.set(p->getCorrelationId(), checkout);
         }
-        /** @brief Drops an id the session is done with (nothing left for the lease to reclaim).
-         *  @param id The correlation id of the slot
-         *  @return The checkout the session got, if the id was held */
+        /**
+         * @brief Drops an id the session is done with (nothing left for the lease to reclaim).
+         * @param id The correlation id of the slot
+         * @return The checkout the session got, if the id was held
+         */
         std::optional<std::uint64_t> remove(Gem::Courtier::CORRELATION_ID_TYPE id) {
             return in_flight.take(id);
         }
@@ -367,30 +397,34 @@ protected:
     };
 
     /***************************************************************************/
-    /** @brief Hands the next pending slot's item to a calling session, or null if none is pending.
-     *  Round-robin across all active batches; the item's dispatch state flips PENDING -> IN_FLIGHT and
-     *  correlation rides its (batch_id, slot) id.
-     *  @return A clone of the next pending item to ship, or nullptr if no slot is pending */
+    /**
+     * @brief Hands the next pending slot's item to a calling session, or null if none is pending.
+     * Round-robin across all active batches; the item's dispatch state flips PENDING -> IN_FLIGHT and
+     * correlation rides its (batch_id, slot) id.
+     * @return A clone of the next pending item to ship, or nullptr if no slot is pending
+     */
     item_ptr checkout() {
         std::scoped_lock const lk(mtx_);
         return checkout_locked();
     }
 
     /***************************************************************************/
-    /** @brief Like checkout(), but a caller for whom nothing is pending is parked instead of sent
-     *  away empty-handed: @p wake is kept and called once, when work has become available (a
-     *  batch was registered, an item was put back) or the server stops. The woken caller asks
-     *  again; it may find that others were faster and be parked once more.
+    /**
+     * @brief Like checkout(), but a caller for whom nothing is pending is parked instead of sent
+     * away empty-handed: @p wake is kept and called once, when work has become available (a
+     * batch was registered, an item was put back) or the server stops. The woken caller asks
+     * again; it may find that others were faster and be parked once more.
      *
-     *  For transports whose sessions can wait and can be reached later (the websocket consumer).
-     *  The check for pending work and the parking happen under one lock, and work is announced
-     *  only after it was made pending under that lock, so no wake-up is lost. As many callers are
-     *  woken as items became available, the one that has waited longest first. A woken caller
-     *  must therefore ask again even if it has no use for the item any more (its client is
-     *  gone), and put back what it gets: that wakes the next one.
+     * For transports whose sessions can wait and can be reached later (the websocket consumer).
+     * The check for pending work and the parking happen under one lock, and work is announced
+     * only after it was made pending under that lock, so no wake-up is lost. As many callers are
+     * woken as items became available, the one that has waited longest first. A woken caller
+     * must therefore ask again even if it has no use for the item any more (its client is
+     * gone), and put back what it gets: that wakes the next one.
      *
-     *  @param wake Called once when the caller should ask again (see GWakeFn for what it may do)
-     *  @return An item; or `parked`, with @p wake kept; or neither once the server is stopping */
+     * @param wake Called once when the caller should ask again (see GWakeFn for what it may do)
+     * @return An item; or `parked`, with @p wake kept; or neither once the server is stopping
+     */
     Gem::Courtier::GCheckoutResult<processable_type> checkoutOrPark(Gem::Courtier::GWakeFn wake) {
         std::scoped_lock const lk(mtx_);
         if(stop_.load()) {
@@ -409,22 +443,24 @@ protected:
     }
 
     /***************************************************************************/
-    /** @brief Accepts a returned RESULT frame and writes it into its slot. The frame's (batch_id, slot)
-     *  is decoded from the correlation id in its processing outcome. A return whose batch is no
-     *  longer active (timed out / finished) takes the late-return path (bufferLateReturn_locked():
-     *  parked, or dropped and counted -- also when it cannot be applied, so that it does not end
-     *  the caller either); a return for a slot that is already DONE (a duplicate) or does not take
-     *  part in its batch is dropped and counted. A return for a slot that was put back to PENDING
-     *  in the meantime is accepted: the evaluation is as good as the one that would otherwise be
-     *  repeated. A return that cannot be applied to its slot (the library's seam throws) ends the
-     *  slot as failed. So only a failed allocation makes this throw.
+    /**
+     * @brief Accepts a returned RESULT frame and writes it into its slot. The frame's (batch_id, slot)
+     * is decoded from the correlation id in its processing outcome. A return whose batch is no
+     * longer active (timed out / finished) takes the late-return path (bufferLateReturn_locked():
+     * parked, or dropped and counted -- also when it cannot be applied, so that it does not end
+     * the caller either); a return for a slot that is already DONE (a duplicate) or does not take
+     * part in its batch is dropped and counted. A return for a slot that was put back to PENDING
+     * in the meantime is accepted: the evaluation is as good as the one that would otherwise be
+     * repeated. A return that cannot be applied to its slot (the library's seam throws) ends the
+     * slot as failed. So only a failed allocation makes this throw.
      *
-     *  The frame is split at exactly the layer boundary: courtier applies the GProcessingOutcome (status,
-     *  errors, timings, routing) itself, and hands the library tag + payload (or the returned work item)
-     *  to the GWireProtocolT seam, which knows what an evaluation RESULT means. Courtier never inspects
-     *  the latter.
+     * The frame is split at exactly the layer boundary: courtier applies the GProcessingOutcome (status,
+     * errors, timings, routing) itself, and hands the library tag + payload (or the returned work item)
+     * to the GWireProtocolT seam, which knows what an evaluation RESULT means. Courtier never inspects
+     * the latter.
      *
-     *  @param frame The deserialized RESULT frame (ownership transferred) */
+     * @param frame The deserialized RESULT frame (ownership transferred)
+     */
     // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved) -- consumed in place
     void checkin(GCommandContainerT<processable_type> &&frame) {
         item_ptr returned = frame.releaseItem();
@@ -499,20 +535,24 @@ protected:
     }
 
     /***************************************************************************/
-    /** @brief Whether the item of a returned frame was handed out by this server process. The
-     *  lineage id of the checkout clone names the process; a frame from another process (a client
-     *  that outlived its server) carries an id whose batch and slot mean nothing here.
-     *  @param frame A returned frame
-     *  @return true if this process handed its item out */
+    /**
+     * @brief Whether the item of a returned frame was handed out by this server process. The
+     * lineage id of the checkout clone names the process; a frame from another process (a client
+     * that outlived its server) carries an id whose batch and slot mean nothing here.
+     * @param frame A returned frame
+     * @return true if this process handed its item out
+     */
     [[nodiscard]] static bool handedOutHere(const GCommandContainerT<processable_type> &frame) {
         return frame.outcome().submission_uuid[0] == Gem::Courtier::Detail::lineageSalt();
     }
 
     /***************************************************************************/
-    /** @brief Convenience overload for callers that already hold a processed work item rather than a
-     *  wire frame (the local consumers and the test harnesses): wraps it in the RESULT frame its own
-     *  outcome describes and checks that in.
-     *  @param p The processed work item (ownership transferred); null is ignored */
+    /**
+     * @brief Convenience overload for callers that already hold a processed work item rather than a
+     * wire frame (the local consumers and the test harnesses): wraps it in the RESULT frame its own
+     * outcome describes and checks that in.
+     * @param p The processed work item (ownership transferred); null is ignored
+     */
     void checkin(item_ptr p) {
         if(not p) {
             return;
@@ -524,14 +564,16 @@ protected:
     }
 
     /***************************************************************************/
-    /** @brief Returns a slot's still-in-flight item to PENDING so another client picks it up
-     *  immediately (the RAII put-back on a client disconnect). The batch+slot are located via the
-     *  passed correlation id. A no-op if the batch moved on, the slot is no longer in flight, or --
-     *  with @p checkout -- the slot has been checked out again since that checkout (another holder
-     *  has it now; see CheckoutLease).
-     *  @param id The (batch_id, slot) correlation id of the item to put back
-     *  @param checkout The checkout that is given back (GCheckoutResult::checkout); none: whichever
-     *         holds the slot */
+    /**
+     * @brief Returns a slot's still-in-flight item to PENDING so another client picks it up
+     * immediately (the RAII put-back on a client disconnect). The batch+slot are located via the
+     * passed correlation id. A no-op if the batch moved on, the slot is no longer in flight, or --
+     * with @p checkout -- the slot has been checked out again since that checkout (another holder
+     * has it now; see CheckoutLease).
+     * @param id The (batch_id, slot) correlation id of the item to put back
+     * @param checkout The checkout that is given back (GCheckoutResult::checkout); none: whichever
+     *        holds the slot
+     */
     void requeue(
         Gem::Courtier::CORRELATION_ID_TYPE id,
         std::optional<std::uint64_t> checkout = std::nullopt
@@ -549,14 +591,16 @@ protected:
     }
 
     /***************************************************************************/
-    /** @brief Ends a slot that is in flight as failed (ERROR_FLAGGED, @p what added to its error
-     *  descriptions; see failSlot_locked()), for an item that a session checked out and could not
-     *  send: its encoding threw. The submission policy then treats it as any failed evaluation. A
-     *  no-op if the batch has moved on, the slot is no longer in flight, or it has been checked out
-     *  again since @p checkout.
-     *  @param id The (batch_id, slot) correlation id of the item
-     *  @param checkout The checkout that failed (GCheckoutResult::checkout)
-     *  @param what Why it failed */
+    /**
+     * @brief Ends a slot that is in flight as failed (ERROR_FLAGGED, @p what added to its error
+     * descriptions; see failSlot_locked()), for an item that a session checked out and could not
+     * send: its encoding threw. The submission policy then treats it as any failed evaluation. A
+     * no-op if the batch has moved on, the slot is no longer in flight, or it has been checked out
+     * again since @p checkout.
+     * @param id The (batch_id, slot) correlation id of the item
+     * @param checkout The checkout that failed (GCheckoutResult::checkout)
+     * @param what Why it failed
+     */
     void failInFlight(
         Gem::Courtier::CORRELATION_ID_TYPE id,
         std::uint64_t checkout,
@@ -578,15 +622,19 @@ protected:
     }
 
     /***************************************************************************/
-    /** @brief Whether the server is being torn down (sessions use this to stop accepting work).
-     *  @return true once teardown has been requested */
+    /**
+     * @brief Whether the server is being torn down (sessions use this to stop accepting work).
+     * @return true once teardown has been requested
+     */
     [[nodiscard]] bool stopped() const noexcept {
         return stop_.load();
     }
 
-    /** @brief Requests teardown -- subclasses call this from their stop path. Wakes every waiter
-     *  and every parked caller. The flag is set under the lock, so a caller either sees it or is
-     *  parked (or waiting) by the time the wake-up goes out. */
+    /**
+     * @brief Requests teardown -- subclasses call this from their stop path. Wakes every waiter
+     * and every parked caller. The flag is set under the lock, so a caller either sees it or is
+     * parked (or waiting) by the time the wake-up goes out.
+     */
     void requestStop() noexcept {
         {
             std::scoped_lock const lk(mtx_);
@@ -756,41 +804,49 @@ private:
     static constexpr Gem::Courtier::CORRELATION_ID_TYPE BATCH_MASK = (1ull << BATCH_BITS) - 1ull;
     static constexpr std::size_t MAX_BATCH_SIZE = std::size_t{1} << SLOT_BITS;
 
-    /** @brief Packs a batch_id and slot into the on-wire correlation id (batch in the high 40 bits,
-     *  slot in the low 24).
-     *  @param batch The batch id (masked to 40 bits)
-     *  @param slot The slot index within the batch (masked to 24 bits)
-     *  @return The combined (batch_id, slot) correlation id */
+    /**
+     * @brief Packs a batch_id and slot into the on-wire correlation id (batch in the high 40 bits,
+     * slot in the low 24).
+     * @param batch The batch id (masked to 40 bits)
+     * @param slot The slot index within the batch (masked to 24 bits)
+     * @return The combined (batch_id, slot) correlation id
+     */
     static Gem::Courtier::CORRELATION_ID_TYPE encodeId(batch_key_t batch, std::size_t slot) {
         return ((batch & BATCH_MASK) << SLOT_BITS) |
                (static_cast<Gem::Courtier::CORRELATION_ID_TYPE>(slot) & SLOT_MASK);
     }
-    /** @brief Extracts the batch id from a correlation id.
-     *  @param id The (batch_id, slot) correlation id
-     *  @return The batch id (high 40 bits) */
+    /**
+     * @brief Extracts the batch id from a correlation id.
+     * @param id The (batch_id, slot) correlation id
+     * @return The batch id (high 40 bits)
+     */
     static batch_key_t decodeBatch(Gem::Courtier::CORRELATION_ID_TYPE id) {
         return (id >> SLOT_BITS) & BATCH_MASK;
     }
-    /** @brief Extracts the slot index from a correlation id.
-     *  @param id The (batch_id, slot) correlation id
-     *  @return The slot index (low 24 bits) */
+    /**
+     * @brief Extracts the slot index from a correlation id.
+     * @param id The (batch_id, slot) correlation id
+     * @return The slot index (low 24 bits)
+     */
     static std::size_t decodeSlot(Gem::Courtier::CORRELATION_ID_TYPE id) {
         return static_cast<std::size_t>(id & SLOT_MASK);
     }
 
     /***************************************************************************/
-    /** @brief Parks a late arrival (a return for a batch that already finished/timed out) instead of
-     *  dropping it silently -- but only when an original was retained for its correlation id, i.e.
-     *  its slot had not returned when its batch ended. Without one (a duplicate of a slot completed
-     *  in time, an original past its ttl, or buffering disabled: cap == 0, the default) the drop is
-     *  merely COUNTED. A late return that cannot be applied to its retained original
-     *  (applyProcessingOutcome(), GWireProtocolT::applyReturn() or graftRetainedStateFrom() throws:
-     *  a payload that does not fit, a user type's own code) is dropped and counted as well, with a
-     *  warning that names its id and what was thrown; like a return arriving in time that cannot be
-     *  applied, it must not end the caller. A parked item is later reaped by the submitter via
-     *  getLateReturns(). Caller holds mtx_.
-     *  @param frame The late-arriving RESULT frame (its outcome routes it; its payload is applied)
-     *  @param p The work item the frame carried, or null for a payload-only return */
+    /**
+     * @brief Parks a late arrival (a return for a batch that already finished/timed out) instead of
+     * dropping it silently -- but only when an original was retained for its correlation id, i.e.
+     * its slot had not returned when its batch ended. Without one (a duplicate of a slot completed
+     * in time, an original past its ttl, or buffering disabled: cap == 0, the default) the drop is
+     * merely COUNTED. A late return that cannot be applied to its retained original
+     * (applyProcessingOutcome(), GWireProtocolT::applyReturn() or graftRetainedStateFrom() throws:
+     * a payload that does not fit, a user type's own code) is dropped and counted as well, with a
+     * warning that names its id and what was thrown; like a return arriving in time that cannot be
+     * applied, it must not end the caller. A parked item is later reaped by the submitter via
+     * getLateReturns(). Caller holds mtx_.
+     * @param frame The late-arriving RESULT frame (its outcome routes it; its payload is applied)
+     * @param p The work item the frame carried, or null for a payload-only return
+     */
     void bufferLateReturn_locked(const GCommandContainerT<processable_type> &frame, item_ptr p) {
         const Gem::Courtier::CORRELATION_ID_TYPE id = frame.outcome().correlation_id;
         // Without a retained original there is nothing to apply the return to: a payload-only
@@ -838,10 +894,12 @@ private:
         recordLateDrop_locked(late_store_.park(std::move(p)));
     }
 
-    /** @brief Records that @p n late returns were dropped (disabled-buffer arrival, no retained
-     *  original, a return that could not be applied to it, or cap/TTL eviction) and warns ONCE so the loss is observable without log spam.
-     *  Caller holds mtx_.
-     *  @param n The number of late returns just dropped, added to the running total */
+    /**
+     * @brief Records that @p n late returns were dropped (disabled-buffer arrival, no retained
+     * original, a return that could not be applied to it, or cap/TTL eviction) and warns ONCE so the loss is observable without log spam.
+     * Caller holds mtx_.
+     * @param n The number of late returns just dropped, added to the running total
+     */
     void recordLateDrop_locked(std::uint64_t n) {
         if(n == 0) {
             return; // nothing dropped (e.g. an eviction sweep that freed nothing) -> no count, no warning
@@ -862,8 +920,10 @@ private:
         }
     }
 
-    /** @brief Records that a return was dropped because its work item was handed out by another
-     *  server process, and warns ONCE. Caller holds mtx_. */
+    /**
+     * @brief Records that a return was dropped because its work item was handed out by another
+     * server process, and warns ONCE. Caller holds mtx_.
+     */
     void recordForeignReturn_locked() {
         ++n_foreign_returns_;
         if(not foreign_return_warned_) {
@@ -878,8 +938,10 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Per-batch scheduling state. `items` is a BORROWED pointer to the caller's round vector
-     *  (valid only while that call's dispatch_ blocks); everything else is this batch's bookkeeping. */
+    /**
+     * @brief Per-batch scheduling state. `items` is a BORROWED pointer to the caller's round vector
+     * (valid only while that call's dispatch_ blocks); everything else is this batch's bookkeeping.
+     */
     struct BatchState {
         std::span<item_ptr> items; ///< Borrowed batch span (not owned); empty by default
         std::size_t target = 0;    ///< Number of slots in this batch
@@ -892,15 +954,17 @@ private:
     };
 
     /***************************************************************************/
-    /** @brief Serves the next PENDING slot, round-robin across active batches for fairness (so no
-     *  single submitter starves the others). Caller holds mtx_.
+    /**
+     * @brief Serves the next PENDING slot, round-robin across active batches for fairness (so no
+     * single submitter starves the others). Caller holds mtx_.
      *
-     *  The slot's item is cloned before anything about the slot changes. A slot whose clone throws
-     *  cannot be shipped; it is completed as failed (see failSlot_locked()) and the scan goes on
-     *  with the next slot, so the exception neither leaves the slot in flight with nobody holding
-     *  it nor reaches the session that asked for work.
-     *  @param checkout Receives which checkout of its slot this is, if not null
-     *  @return A clone of the next pending item to ship, or nullptr if no slot is pending */
+     * The slot's item is cloned before anything about the slot changes. A slot whose clone throws
+     * cannot be shipped; it is completed as failed (see failSlot_locked()) and the scan goes on
+     * with the next slot, so the exception neither leaves the slot in flight with nobody holding
+     * it nor reaches the session that asked for work.
+     * @param checkout Receives which checkout of its slot this is, if not null
+     * @return A clone of the next pending item to ship, or nullptr if no slot is pending
+     */
     item_ptr checkout_locked(std::uint64_t *checkout = nullptr) {
         if(total_pending_ == 0 || batches_.empty()) {
             ++n_empty_checkouts_;
@@ -966,10 +1030,12 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Marks slot @p slot of batch @p b DONE and counts it; wakes the waiting dispatch_
-     *  calls when that completes the batch. Caller holds mtx_.
-     *  @param b The batch owning the slot
-     *  @param slot The slot index that has been resolved */
+    /**
+     * @brief Marks slot @p slot of batch @p b DONE and counts it; wakes the waiting dispatch_
+     * calls when that completes the batch. Caller holds mtx_.
+     * @param b The batch owning the slot
+     * @param slot The slot index that has been resolved
+     */
     void completeSlot_locked(BatchState &b, std::size_t slot) {
         b.items[slot]->setDispatchState(Gem::Courtier::dispatchState::DONE);
         ++b.done;
@@ -979,18 +1045,20 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Ends slot @p slot of batch @p b as failed: the item gets @p outcome with status
-     *  ERROR_FLAGGED and @p what appended to its error descriptions, a warning is logged, and the
-     *  slot is completed (completeSlot_locked()). The submission policy then treats the item like
-     *  any evaluation that failed. Used where the item cannot go on: a return that cannot be
-     *  applied (checkin()), an item that cannot be cloned for dispatch (checkout) and one that a
-     *  session cannot encode (failInFlight()). The caller
-     *  holds mtx_ and has already taken the slot out of the pending counts if it was PENDING.
-     *  @param b The batch owning the slot
-     *  @param slot The slot index to fail
-     *  @param outcome The lifecycle record to write onto the item (status and text are added here)
-     *  @param what Why the item failed
-     *  @param where The function that failed it (for the log) */
+    /**
+     * @brief Ends slot @p slot of batch @p b as failed: the item gets @p outcome with status
+     * ERROR_FLAGGED and @p what appended to its error descriptions, a warning is logged, and the
+     * slot is completed (completeSlot_locked()). The submission policy then treats the item like
+     * any evaluation that failed. Used where the item cannot go on: a return that cannot be
+     * applied (checkin()), an item that cannot be cloned for dispatch (checkout) and one that a
+     * session cannot encode (failInFlight()). The caller
+     * holds mtx_ and has already taken the slot out of the pending counts if it was PENDING.
+     * @param b The batch owning the slot
+     * @param slot The slot index to fail
+     * @param outcome The lifecycle record to write onto the item (status and text are added here)
+     * @param what Why the item failed
+     * @param where The function that failed it (for the log)
+     */
     void failSlot_locked(
         BatchState &b,
         std::size_t slot,
@@ -1008,13 +1076,15 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Flips a slot IN_FLIGHT -> PENDING (a put-back) within batch @p b and rewinds its cursor
-     *  so checkout re-finds it. Caller holds mtx_.
-     *  @param b The batch owning the slot
-     *  @param slot The slot index to flip back to PENDING
-     *  @param checkout If set, the slot is flipped only while this is its current checkout
-     *  @return true if the slot was flipped; false if it was out of range, not currently IN_FLIGHT,
-     *          or checked out again since @p checkout */
+    /**
+     * @brief Flips a slot IN_FLIGHT -> PENDING (a put-back) within batch @p b and rewinds its cursor
+     * so checkout re-finds it. Caller holds mtx_.
+     * @param b The batch owning the slot
+     * @param slot The slot index to flip back to PENDING
+     * @param checkout If set, the slot is flipped only while this is its current checkout
+     * @return true if the slot was flipped; false if it was out of range, not currently IN_FLIGHT,
+     *         or checked out again since @p checkout
+     */
     bool requeueSlot_locked(
         BatchState &b,
         std::size_t slot,
@@ -1036,15 +1106,17 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Puts back every slot of batch @p b that has been IN_FLIGHT longer than the user's
-     *  reclaim lease (PENDING again, for re-service), and finds when the next slot becomes due.
-     *  A slot that is PENDING now is checked out later than @p now, so it is due no earlier
-     *  than @p now plus the lease: a checkout needs no wake-up of the waiting dispatch_. Caller
-     *  holds mtx_; only called with a lease set.
-     *  @param b The batch to sweep
-     *  @param now The current time; each slot's checkout time is compared with the lease against it
-     *  @return How many slots were put back (the caller then announces that much work), and when
-     *          the next slot becomes due (none if no slot is in flight or pending) */
+    /**
+     * @brief Puts back every slot of batch @p b that has been IN_FLIGHT longer than the user's
+     * reclaim lease (PENDING again, for re-service), and finds when the next slot becomes due.
+     * A slot that is PENDING now is checked out later than @p now, so it is due no earlier
+     * than @p now plus the lease: a checkout needs no wake-up of the waiting dispatch_. Caller
+     * holds mtx_; only called with a lease set.
+     * @param b The batch to sweep
+     * @param now The current time; each slot's checkout time is compared with the lease against it
+     * @return How many slots were put back (the caller then announces that much work), and when
+     *         the next slot becomes due (none if no slot is in flight or pending)
+     */
     [[nodiscard]] std::pair<std::size_t, std::optional<clock::time_point>>
     leaseSweep_locked(BatchState &b, clock::time_point now) {
         std::size_t n_put_back = 0;
@@ -1069,21 +1141,23 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Tells those who wait for work that @p n_items have become available: up to
-     *  @p n_items parked callers. Called WITHOUT mtx_, by
-     *  every place that made work pending (or set the stop flag) under it.
+    /**
+     * @brief Tells those who wait for work that @p n_items have become available: up to
+     * @p n_items parked callers. Called WITHOUT mtx_, by
+     * every place that made work pending (or set the stop flag) under it.
      *
-     *  One caller is woken per item, not everyone: with many small batches and many idle
-     *  clients, waking all costs several cores for wake-ups that find nothing. A parked caller
-     *  that is gone does not count (its wake function says so), and one that was reached but
-     *  cannot serve passes its item on by putting it back (see checkoutOrPark()). The length of
-     *  the list is read once, so that a caller that parks again while this loop runs is not
-     *  woken a second time in the same round.
+     * One caller is woken per item, not everyone: with many small batches and many idle
+     * clients, waking all costs several cores for wake-ups that find nothing. A parked caller
+     * that is gone does not count (its wake function says so), and one that was reached but
+     * cannot serve passes its item on by putting it back (see checkoutOrPark()). The length of
+     * the list is read once, so that a caller that parks again while this loop runs is not
+     * woken a second time in the same round.
      *
-     *  noexcept on purpose: it runs in destructors (a session that ends puts its items back),
-     *  and a wake-up that cannot be delivered for lack of memory has no sensible continuation.
+     * noexcept on purpose: it runs in destructors (a session that ends puts its items back),
+     * and a wake-up that cannot be delivered for lack of memory has no sensible continuation.
      *
-     *  @param n_items How many items became available */
+     * @param n_items How many items became available
+     */
     void announceWork_(std::size_t n_items) noexcept {
         for(std::size_t in_list = parked_.size(); in_list > 0 && n_items > 0; --in_list) {
             auto wake = parked_.try_pop();

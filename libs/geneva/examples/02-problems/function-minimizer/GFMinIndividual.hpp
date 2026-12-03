@@ -117,8 +117,10 @@ class GFMinIndividual : public Genome::GGenomeT<GFMinIndividual> {
     // the private localMembers_() below (serialize/load_/compare_/clone_/name_ are all generated from it).
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
-    /** @brief The single declaration of this class'es local data members, driving the generated
-     *  serialize()/load_()/compare_(). */
+    /**
+     * @brief The single declaration of this class'es local data members, driving the generated
+     * serialize()/load_()/compare_().
+     */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
@@ -167,8 +169,10 @@ public:
         double max_var = GFI_DEF_MAXVAR;
         targetFunction target_function = GO_DEF_TARGETFUNCTION;
 
-        /** @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
-         *  @return The description */
+        /**
+         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @return The description
+         */
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(

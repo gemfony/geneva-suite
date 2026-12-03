@@ -132,9 +132,11 @@ private:
 };
 
 /******************************************************************************/
-/** @brief Ends a test's poll in the order its owner would: no handler runs, shutdown(), the pending
- *  handlers go, then the poll
- *  @return What shutdown() gave up */
+/**
+ * @brief Ends a test's poll in the order its owner would: no handler runs, shutdown(), the pending
+ * handlers go, then the poll
+ * @return What shutdown() gave up
+ */
 std::size_t finish(std::shared_ptr<GMPIPollCore> &core, std::initializer_list<Threads *> contexts) {
     for(auto *threads : contexts) {
         threads->join();
@@ -153,8 +155,10 @@ class Receiver final : public GMPIPollReceiverI {
 public:
     using on_message_type = std::function<void(int, const std::string &)>;
 
-    /** @brief @param executor Where the strand is made @param on_message Called for every message
-     *  before it is recorded */
+    /**
+     * @brief @param executor Where the strand is made @param on_message Called for every message
+     * before it is recorded
+     */
     explicit Receiver(const boost::asio::any_io_executor &executor, on_message_type on_message = {})
       : strand_(boost::asio::make_strand(executor))
       , on_message_(std::move(on_message)) { /* nothing */
@@ -844,8 +848,10 @@ TEST_CASE("The sends under way are looked at once per link and not once per mess
 
 namespace {
 
-/** @brief Ends the polls of two ranks as finish() ends one: no handler of either runs any more
- *  before either is shut down (a poll that ran on alone could find the other silent) */
+/**
+ * @brief Ends the polls of two ranks as finish() ends one: no handler of either runs any more
+ * before either is shut down (a poll that ran on alone could find the other silent)
+ */
 void finishTwo(
     std::shared_ptr<GMPIPollCore> &first,
     std::shared_ptr<GMPIPollCore> &second,

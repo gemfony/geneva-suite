@@ -288,8 +288,10 @@ protected:
 
     /***************************************************************************/
 public:
-    /** @brief Changes this object for the standard tests: this marker's coordinates and size. Never invoked on
-     *  rendered objects. */
+    /**
+     * @brief Changes this object for the standard tests: this marker's coordinates and size. Never invoked on
+     * rendered objects.
+     */
     bool modifyForTest() {
         coordinates_ = std::tuple<coordinate_type, coordinate_type>(
             static_cast<coordinate_type>(1),
@@ -600,8 +602,10 @@ public:
     // Gem::Common::GReflectiveInterfaceT base from class_name and the empty localMembers_() declaration above.
 
     /***************************************************************************/
-    /** @brief Changes this object for the standard tests: appends a marker so the decorator list is non-empty.
-     *  Never invoked on rendered objects. */
+    /**
+     * @brief Changes this object for the standard tests: appends a marker so the decorator list is non-empty.
+     * Never invoked on rendered objects.
+     */
     bool modifyForTest() {
         this->push_back(
             std::make_shared<GMarker<coordinate_type>>(

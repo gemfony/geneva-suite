@@ -121,9 +121,11 @@ inline long double le128ToLongDouble(std::array<std::byte, 16> raw) noexcept {
 class GBinaryOArchive : public GOArchiveT<GBinaryOArchive> {
 public:
     GBinaryOArchive() = default;
-    /** @brief Starts with @p prefix: what is written is appended to it, so that a frame head
-     *  written before the archive and the archive end up in one buffer without a copy.
-     *  @param prefix The bytes the encoded stream follows */
+    /**
+     * @brief Starts with @p prefix: what is written is appended to it, so that a frame head
+     * written before the archive and the archive end up in one buffer without a copy.
+     * @param prefix The bytes the encoded stream follows
+     */
     explicit GBinaryOArchive(std::string prefix)
       : buffer_(std::move(prefix)) {
     }
@@ -151,8 +153,10 @@ public:
         appendLittleEndian(buffer_, v);
     }
 
-    /** @brief Writes a floating-point value as a canonical LE IEEE-754 bit pattern (binary32/64, or
-     *  binary128 for long double). @param v The value. */
+    /**
+     * @brief Writes a floating-point value as a canonical LE IEEE-754 bit pattern (binary32/64, or
+     * binary128 for long double). @param v The value.
+     */
     template <typename float_type>
     void put_fp(float_type v) {
         static_assert(std::is_floating_point_v<float_type>);

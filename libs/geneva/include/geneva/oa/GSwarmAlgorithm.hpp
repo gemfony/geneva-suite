@@ -70,8 +70,10 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
     /// The number of stalls as of which the swarm repels instead of attracting (0: never)
     std::uint32_t repulsion_threshold = DEFREPULSIONTHRESHOLD;
 
-    /** @brief The description of the settings: the base's and this struct's
-     *  @return A tuple of the entries */
+    /**
+     * @brief The description of the settings: the base's and this struct's
+     * @return A tuple of the entries
+     */
     static auto settings() {
         using S = GSwarmAlgorithmSettings;
         using Gem::Common::setting;
@@ -202,8 +204,10 @@ public:
     static constexpr std::string_view class_name = "GSwarmAlgorithm";
     static constexpr std::string_view oa_algorithm_name = "Swarm Algorithm";
     static constexpr std::string_view oa_mnemonic = "swarm";
-    /** @brief The personality traits getPersonalityTraits_() hands out, the per-individual scratch
-     *  of this algorithm. */
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out, the per-individual scratch
+     * of this algorithm.
+     */
     using personality_traits_type = GSwarmAlgorithm_PersonalityTraits;
 
 private:
@@ -213,14 +217,16 @@ private:
     // neighborhood on a hand-made population (GPopulationToolsTests.cpp); no public function runs it alone.
     friend struct GSwarmAlgorithmTestAccess;
 
-    /** @brief Single declaration of ALL this class's local data members, driving the
+    /**
+     * @brief Single declaration of ALL this class's local data members, driving the
      * GReflectiveInterfaceBaseT-generated serialize(), load_(), compare_() and name_() from one source.
      *
      * The neighborhood bookkeeping (n_neighborhood_members_cnt_) is copied by plain
      * assignment; the per-neighborhood bests (neighborhood_bests_cnt_) and the global best (global_best_ptr_)
      * are independent clone() SNAPSHOTS (never aliases into the population), so the cloneable-member policies
      * deep-clone them element-wise -- correctly reproducing every iteration state, including iteration 0
-     * (a null best clones to null) and a fresh, differently-sized target (the container resizes on clone). */
+     * (a null best clones to null) and a fresh, differently-sized target (the container resizes on clone).
+     */
     // The member list is written ONCE, in the static template helper below; the two localMembers()
     // overloads are trivial forwarders. self_type is deduced as the (const) class type.
     template <typename self_type>
@@ -252,8 +258,10 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GSwarmAlgorithmSettings;
-    /** @brief The settings of this algorithm; a change takes effect at the start of the next run,
-     *  which checks them @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
@@ -261,8 +269,10 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /** @brief Checks settings (settings_type::check()) and takes them over
-     *  @param settings The settings */
+    /**
+     * @brief Checks settings (settings_type::check()) and takes them over
+     * @param settings The settings
+     */
     void setSettings(const settings_type &settings) {
         settings.check();
         settings_ = settings;
@@ -319,9 +329,11 @@ protected:
     // class_name and the single localMembers_() declaration (which carries the neighborhood
     // bookkeeping and the cloneable neighborhood / global bests; see the localMembers_() comment above).
 
-    /** @brief The swarm reuses late returns: a particle that returns asynchronously is re-attached to its
-     *  neighborhood and folded into the next iteration (no age window -- the base default keeps all ages).
-     *  @return true (the swarm algorithm reaps late returns) */
+    /**
+     * @brief The swarm reuses late returns: a particle that returns asynchronously is re-attached to its
+     * neighborhood and folded into the next iteration (no age window -- the base default keeps all ages).
+     * @return true (the swarm algorithm reaps late returns)
+     */
     bool reapsLateReturns() const override {
         return true;
     }
@@ -441,8 +453,10 @@ private:
      */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 
-    /** @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
-     *  @return The population size */
+    /**
+     * @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
+     * @return The population size
+     */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
         return static_cast<std::uint64_t>(this->size());
     }

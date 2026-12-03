@@ -68,9 +68,11 @@ struct Recorder {
     std::vector<GContributionContext> contexts; ///< The context of every take
 };
 
-/** @brief A check that records that it ran and accepts the contribution.
- *  @param recorder Where the call is recorded
- *  @return The check function */
+/**
+ * @brief A check that records that it ran and accepts the contribution.
+ * @param recorder Where the call is recorded
+ * @return The check function
+ */
 GContributionHandler::function_type recordingCheck(Recorder &recorder) {
     return [&recorder](
                const GemContribution &contribution,
@@ -78,9 +80,11 @@ GContributionHandler::function_type recordingCheck(Recorder &recorder) {
            ) { recorder.events.push_back(std::string("check ") + contribution.name_or_mnemonic); };
 }
 
-/** @brief A take that calls the factory and records the name and the value it handed over.
- *  @param recorder Where the call is recorded
- *  @return The take function */
+/**
+ * @brief A take that calls the factory and records the name and the value it handed over.
+ * @param recorder Where the call is recorded
+ * @return The take function
+ */
 GContributionHandler::function_type recordingTake(Recorder &recorder) {
     return [&recorder](const GemContribution &contribution, const GContributionContext &context) {
         const auto payload =
@@ -93,11 +97,13 @@ GContributionHandler::function_type recordingTake(Recorder &recorder) {
     };
 }
 
-/** @brief Loads @p path with @p handlers, requires that it throws, and returns the diagnostic text.
- *  @param path The module to load
- *  @param handlers The handlers to pass
- *  @return The exception's message (empty if -- contrary to the requirement -- nothing was
- *  thrown) */
+/**
+ * @brief Loads @p path with @p handlers, requires that it throws, and returns the diagnostic text.
+ * @param path The module to load
+ * @param handlers The handlers to pass
+ * @return The exception's message (empty if -- contrary to the requirement -- nothing was
+ * thrown)
+ */
 std::string rejectionMessage(
     const std::filesystem::path &path,
     std::span<const GContributionHandler> handlers
@@ -111,16 +117,20 @@ std::string rejectionMessage(
     return {};
 }
 
-/** @brief Whether @p haystack contains @p needle.
- *  @param haystack The diagnostic text
- *  @param needle The phrase that must be there
- *  @return true if the phrase is present */
+/**
+ * @brief Whether @p haystack contains @p needle.
+ * @param haystack The diagnostic text
+ * @param needle The phrase that must be there
+ * @return true if the phrase is present
+ */
 bool mentions(const std::string &haystack, const std::string &needle) {
     return haystack.contains(needle);
 }
 
-/** @brief A path that does not exist, so that a load of it can only fail when the file is
- *  opened. */
+/**
+ * @brief A path that does not exist, so that a load of it can only fail when the file is
+ * opened.
+ */
 std::filesystem::path noSuchModule() {
     return std::filesystem::temp_directory_path() / "gem_no_such_module_for_loader_tests.so";
 }
@@ -320,10 +330,12 @@ TEST_CASE("Module loader: the gates work without Geneva", "[common][moduleloader
 // one contribution with kind, factory and subject.
 namespace {
 
-/** @brief An author helper as a library writes one: a manifest per value of @p VALUE.
- *  @tparam VALUE What the factory hands over
- *  @param subject The subject of the contribution, or nullptr
- *  @return The manifest */
+/**
+ * @brief An author helper as a library writes one: a manifest per value of @p VALUE.
+ * @tparam VALUE What the factory hands over
+ * @param subject The subject of the contribution, or nullptr
+ * @return The manifest
+ */
 template <int VALUE>
 const GemModuleManifest *testManifest(const char *subject) {
     return Gem::Common::singleContributionManifest<GTestPayloadPtr>(
@@ -395,10 +407,12 @@ std::shared_ptr<GTestStore> &testStore() {
     return store;
 }
 
-/** @brief The contribution of a one-contribution manifest of the store kind
- *  @tparam N 1: a good provider; 2: it calls itself "given"; 3: it sees another store
- *  @param stated The name the manifest states
- *  @return The contribution */
+/**
+ * @brief The contribution of a one-contribution manifest of the store kind
+ * @tparam N 1: a good provider; 2: it calls itself "given"; 3: it sees another store
+ * @param stated The name the manifest states
+ * @return The contribution
+ */
 template <int N>
 const GemContribution &storeContribution(const char *stated) {
     return Gem::Common::singleContributionManifest<std::shared_ptr<GTestProvider>>(

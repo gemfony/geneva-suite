@@ -117,16 +117,20 @@ public:
         return port_;
     }
 
-    /** @brief Where connections made from now on are relayed to; 0: they are accepted and closed
-     *  at once (a websocket handshake then fails) @param upstream The server's port */
+    /**
+     * @brief Where connections made from now on are relayed to; 0: they are accepted and closed
+     * at once (a websocket handshake then fails) @param upstream The server's port
+     */
     void setUpstream(unsigned short upstream) {
         this->call_([this, upstream] { upstream_ = upstream; });
     }
 
-    /** @brief false: the acceptor is closed, a connect is refused; true: it is opened again on the
-     *  same port. While it refuses, the port stays bound by a socket that does not listen, so that
-     *  no other process can take it (a connect to it is refused all the same).
-     *  @param accepting Whether connections are accepted */
+    /**
+     * @brief false: the acceptor is closed, a connect is refused; true: it is opened again on the
+     * same port. While it refuses, the port stays bound by a socket that does not listen, so that
+     * no other process can take it (a connect to it is refused all the same).
+     * @param accepting Whether connections are accepted
+     */
     void setAccepting(bool accepting) {
         this->call_([this, accepting] {
             if(accepting == acceptor_.is_open()) {
@@ -148,8 +152,10 @@ public:
         });
     }
 
-    /** @brief Every open connection is cut: both sockets are closed with a linger of 0 (a reset at
-     *  both ends) */
+    /**
+     * @brief Every open connection is cut: both sockets are closed with a linger of 0 (a reset at
+     * both ends)
+     */
     void cutAll() {
         this->call_([this] {
             for(const auto &pair : pairs_) {
@@ -158,8 +164,10 @@ public:
         });
     }
 
-    /** @brief The open connections are cut (as by cutAll()) after @p n more bytes in @p direction:
-     *  exactly n of them are forwarded @param direction Which direction counts @param n How many */
+    /**
+     * @brief The open connections are cut (as by cutAll()) after @p n more bytes in @p direction:
+     * exactly n of them are forwarded @param direction Which direction counts @param n How many
+     */
     void cutAfter(relayDirection direction, std::size_t n) {
         this->call_([this, direction, n] {
             for(const auto &pair : pairs_) {
@@ -168,8 +176,10 @@ public:
         });
     }
 
-    /** @brief The open connections stop forwarding both ways and stay open (half-open at both
-     *  ends); connections made later forward as usual */
+    /**
+     * @brief The open connections stop forwarding both ways and stay open (half-open at both
+     * ends); connections made later forward as usual
+     */
     void freeze() {
         this->call_([this] {
             for(const auto &pair : pairs_) {
@@ -214,8 +224,10 @@ private:
      * happens on the relay's thread; pending operations own it.
      */
     struct Pair : std::enable_shared_from_this<Pair> {
-        /** @brief @param ctx The relay's context @param down The accepted socket
-         *  @param counts Where forwarded bytes are counted @param n_open Open connections */
+        /**
+         * @brief @param ctx The relay's context @param down The accepted socket
+         * @param counts Where forwarded bytes are counted @param n_open Open connections
+         */
         Pair(
             boost::asio::io_context &ctx,
             tcp::socket down_socket,
@@ -260,8 +272,10 @@ private:
             );
         }
 
-        /** @brief Forwards @p n bytes read in @p dir, unless frozen; cuts where it was asked to
-         *  @param dir The direction @param n How many bytes were read */
+        /**
+         * @brief Forwards @p n bytes read in @p dir, unless frozen; cuts where it was asked to
+         * @param dir The direction @param n How many bytes were read
+         */
         void forward(std::size_t dir, std::size_t n) {
             if(frozen) {
                 held.at(dir) = n;
@@ -364,8 +378,10 @@ private:
         std::shared_ptr<std::atomic<std::size_t>> n_open_; ///< Open connections
     };
 
-    /** @brief Runs @p work on the relay's thread and waits for it; what it throws is thrown here
-     *  @param work What runs */
+    /**
+     * @brief Runs @p work on the relay's thread and waits for it; what it throws is thrown here
+     * @param work What runs
+     */
     template <typename work_type>
     void call_(work_type work) {
         auto latch = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
