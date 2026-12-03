@@ -1233,3 +1233,25 @@ TEST_CASE("A start population reads back as it was written", "[examples][monalis
     CHECK(MonaLisa::textId(text).size() == 32);
     CHECK_THROWS(MonaLisa::readStartPopulation("0.5 x\n"));
 }
+
+TEST_CASE(
+    "A start population keeps its last individual without a final line end",
+    "[examples][monalisa]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    using values = std::vector<std::vector<gimage_fp_t>>;
+    CHECK(MonaLisa::readStartPopulation("0.5 0.25") == values{{0.5, 0.25}});
+    CHECK(MonaLisa::readStartPopulation("0.5 0.25\n0.75 1") == values{{0.5, 0.25}, {0.75, 1}});
+    CHECK(MonaLisa::readStartPopulation("0.5 0.25\n0.75 1\n") == values{{0.5, 0.25}, {0.75, 1}});
+    // An empty line in the middle would be an individual without values: it is refused by number
+    CHECK_THROWS_WITH(
+        MonaLisa::readStartPopulation("0.5\n\n0.75\n"),
+        ContainsSubstring("line 2 holds no value")
+    );
+    // A file without an individual would start the run from a random population: refused
+    CHECK_THROWS_WITH(MonaLisa::readStartPopulation(""), ContainsSubstring("no individual"));
+    CHECK_THROWS_WITH(
+        MonaLisa::readStartPopulation("0.5 0.25\r\n"),
+        ContainsSubstring("not a number in line 1")
+    );
+}

@@ -37,6 +37,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <cstdint>
@@ -51,6 +52,7 @@
 
 // Geneva headers go here
 #include "common/GArchiveNamed.hpp"
+#include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/concurrency/GContentId.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -80,28 +82,41 @@ inline std::string startPopulationText(std::vector<std::vector<gimage_fp_t>> con
     return text;
 }
 
-/** @brief The individuals of the start population text @p text (startPopulationText()) */
+/**
+ * @brief The individuals of the start population text @p text (startPopulationText()): one per
+ * line, the last line with or without its line end. Throws on a value that is not a number (also a
+ * '\r' of a Windows line end), on a line without values and on a text without an individual.
+ */
 inline std::vector<std::vector<gimage_fp_t>> readStartPopulation(std::string const &text) {
-    std::vector<std::vector<gimage_fp_t>> individuals(1);
-    for(char const *at = text.data(), *end = text.data() + text.size(); at < end;) {
-        if(*at == '\n' || *at == ' ') {
-            if(*at == '\n') {
-                individuals.emplace_back();
+    std::vector<std::vector<gimage_fp_t>> individuals;
+    char const *const end = text.data() + text.size();
+    for(char const *at = text.data(); at < end;) {
+        char const *const line_end = std::find(at, end, '\n');
+        auto &values = individuals.emplace_back();
+        while(at < line_end) {
+            if(*at == ' ') {
+                ++at;
+                continue;
             }
-            ++at;
-            continue;
-        }
-        gimage_fp_t v{};
-        auto const [next, ec] = std::from_chars(at, end, v);
-        if(ec != std::errc{}) {
-            throw std::runtime_error(
-                "readStartPopulation(): not a number at offset " + std::to_string(at - text.data())
+            gimage_fp_t v{};
+            auto const [next, ec] = std::from_chars(at, line_end, v);
+            Gem::Common::checkThat(
+                ec == std::errc{},
+                "readStartPopulation(): not a number in line ",
+                individuals.size()
             );
+            values.push_back(v);
+            at = next;
         }
-        individuals.back().push_back(v);
-        at = next;
+        Gem::Common::checkThat(
+            not values.empty(),
+            "readStartPopulation(): line ",
+            individuals.size(),
+            " holds no value"
+        );
+        at = line_end == end ? end : line_end + 1;
     }
-    individuals.pop_back(); // the empty entry after the last line's end
+    Gem::Common::checkThat(not individuals.empty(), "readStartPopulation(): no individual");
     return individuals;
 }
 
