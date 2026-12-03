@@ -113,7 +113,8 @@ public:
     /**
      * @brief Builds the consumer around a device backend the caller supplies, instead of one
      * chosen from a config file: for a backend of the caller's own, and for tests that need no
-     * device. The backend must be ready for evaluate() (initialized by the caller).
+     * device. The backend must be ready for evaluate(): initialized by the caller, with the
+     * marshaller's kernelDefinitions() in its KernelSpec, as this consumer does not ask for them.
      *
      * @param backend The ready device backend (ownership taken by move)
      * @param marshaller The problem-specific flatten/scatter helper (shared ownership)

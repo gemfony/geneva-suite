@@ -112,7 +112,8 @@ constexpr T TILE_MARGIN = T(1) + T(1) / T(65536);
 /**
  * @brief What the fitness measures: the deviation of the pixels from the target (`pixel`), in
  * addition that of the 2x2 and 4x4 block means (`multi_resolution`), or the structural similarity
- * index of Wang et al. (2004) in a window around each pixel (`ssim`, see SsimStatistics).
+ * index of Wang et al. (2004) in the 11 x 11 windows wholly inside the image, i.e. around each
+ * pixel but those of the border of 5 pixels (`ssim`, see SsimStatistics).
  * `ms_ssim` is named but not built yet; it is refused when the target is loaded.
  */
 enum class FitnessMeasure {

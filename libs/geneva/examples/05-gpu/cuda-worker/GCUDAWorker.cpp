@@ -180,9 +180,12 @@ int runParityCheck(
 ) {
     using Genome::GGenome;
 
-    // The RELATIVE tolerance: the rounding of the result and a few pixels on an edge, which change the
-    // score by at most 3 each (GImageIndividualTests.cpp, the parity test, states the measured
-    // deviations). On the example's canvas (633 x 577) one pixel is 2e-5 of a score of 150000.
+    // The RELATIVE tolerance: the rounding of the result and a few pixels on an edge (the parity
+    // test of GImageIndividualTests.cpp states the measured deviations). With the fitness measure
+    // pixel such a pixel changes the score by at most 3, on the example's canvas (633 x 577) 2e-5
+    // of a score of 150000. With multi_resolution it changes it by up to 3 (1 + w1 + w2) (the
+    // weights of the levels, about 4 and 16), with ssim by up to 726 (121 windows, three channels,
+    // each in [0, 2]), so there an item can exceed kRelTol, which kPassFraction allows for.
     constexpr double kRelTol = 1.0e-4;
     // At least this fraction of items must land within kRelTol for an overall PASS (the search is
     // stochastic, so a fraction, not every item, counts).
@@ -333,7 +336,9 @@ int main(int argc, char **argv) {
         Gem::Common::VAR_IS_SECONDARY,
         "A file of start individuals, one per line with its parameter values (empty: none).\n"
         "If the file exists, the run starts from its individuals, unevaluated; if not, the run\n"
-        "writes its own start population there (with log_images), so further runs start alike"
+        "writes its own start population there, so further runs start alike. The file is\n"
+        "written, and the population's id logged, only with log_images and a report_interval\n"
+        "of the algorithm other than 0"
     );
     gpb.parseConfigFile("./config/GImageGeneral.json");
 
@@ -394,7 +399,6 @@ int main(int argc, char **argv) {
                  return runParityCheck(factory, parityCheckN, consumerConfig);
              }
 
-             // ---- register the image-emitting pluggable optimization monitor --------------------------
              // ---- the start individuals of start_population, if its file exists ----------------
              if(not startPopulation.empty() && std::filesystem::exists(startPopulation)) {
                  std::string const text = Gem::Common::loadTextDataFromFile(startPopulation);
@@ -410,6 +414,7 @@ int main(int argc, char **argv) {
                             << GEM_LOGGING;
              }
 
+             // ---- register the image-emitting pluggable optimization monitor --------------------------
              if(logImages) {
                  go.registerMonitor(
                      std::make_shared<GImagePOM>("./results/", emitBestOnly, startPopulation)

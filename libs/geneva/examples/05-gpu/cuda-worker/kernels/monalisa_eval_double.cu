@@ -49,12 +49,12 @@
 //     same item gives the same value at every launch.
 //
 // The fitness measure is a compile-time constant: the marshaller passes MONALISA_FITNESS_MEASURE
-// (GMonaLisaProblem.hpp, FitnessMeasure: 0 pixel, 1 multi_resolution) when the consumer compiles
-// the kernel, so a measure costs nothing in another one. multi_resolution adds to step 4 the
-// deviations of the 2x2 and 4x4 block means (the steps of the host's scoreMultiResolution()): each
-// block lies inside a tile; its sum is formed by shuffles inside a warp (two rows of the tile), the
-// lower half of a 4x4 block through shared memory from the next warp, and its weighted deviation
-// is added to the part of the thread of the block's top left pixel.
+// (GMonaLisaProblem.hpp, FitnessMeasure: 0 pixel, 1 multi_resolution, 2 ssim) when the consumer
+// compiles the kernel, so a measure costs nothing in another one. multi_resolution adds to step 4
+// the deviations of the 2x2 and 4x4 block means (the steps of the host's scoreMultiResolution()):
+// each block lies inside a tile; its sum is formed by shuffles inside a warp (two rows of the
+// tile), the lower half of a 4x4 block through shared memory from the next warp, and its weighted
+// deviation is added to the part of the thread of the block's top left pixel.
 //
 // ssim (2) replaces step 4 by the structural dissimilarity of the windows (the steps of the host's
 // scoreSsim()): the tile's 16 x 16 pixels are the centres of 11 x 11 windows; the tile's pass

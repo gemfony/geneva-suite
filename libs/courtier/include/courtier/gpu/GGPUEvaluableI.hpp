@@ -118,8 +118,10 @@ public:
      * "NAME=VALUE" each (NVRTC's -D), for a choice the problem makes once per run and the kernel
      * should know at compile time (e.g. which of several measures it computes), so that the other
      * choices cost the kernel nothing. Asked once, when the consumer acquires the kernel on its
-     * first dispatch. Default: none. A prebuilt module (.ptx/.cubin) cannot take definitions; the
-     * backend refuses it when there are any.
+     * first dispatch; a consumer built around a backend its caller supplies does not ask, and the
+     * caller passes them in the KernelSpec it initializes that backend with. Default: none. A
+     * prebuilt module (.ptx/.cubin) cannot take definitions; the backend refuses it when there are
+     * any.
      * @return The definitions (empty by default)
      */
     [[nodiscard]] virtual std::vector<std::string> kernelDefinitions() const {
