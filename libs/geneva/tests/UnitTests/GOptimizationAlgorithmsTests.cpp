@@ -3986,16 +3986,26 @@ TEST_CASE(
         pop->setAdaptionConfig(src.buildAdaptionConfig());
         pop->optimize();
 
-        // Read the mu surviving parents' two objective values.
-        std::vector<std::pair<double, double>> pts; // (f1, f2)
-        pts.reserve(pop->getNParents());
-        for(std::size_t i = 0; i < pop->getNParents(); ++i) {
-            const auto &ind = (*pop->at(i));
-            pts.emplace_back(ind.transformed_fitness(0), ind.transformed_fitness(1));
+        // Read the non-dominated members of the final population. It holds the mu survivors of the
+        // last selection and the children of the last iteration, in the hand-over order of the end
+        // of the run, whose first mu are a trim by hypervolume contribution, not the survivors: a
+        // corner can stand behind them. A seeded corner is never made again as a child, so it is in
+        // the final population only if every selection kept it.
+        std::vector<const Gem::Geneva::Genome::GGenome *> members;
+        for(std::size_t i = 0; i < pop->size(); ++i) {
+            members.push_back(&(*pop->at(i)));
         }
-        REQUIRE(pts.size() == MU);
+        std::vector<std::pair<double, double>> pts; // (f1, f2)
+        for(const auto *ind : members) {
+            if(std::ranges::none_of(members, [ind](const auto *other) {
+                   return OA::paretoDominates(*other, *ind);
+               })) {
+                pts.emplace_back(ind->transformed_fitness(0), ind->transformed_fitness(1));
+            }
+        }
+        REQUIRE(pts.size() >= 2);
 
-        // Spread: the f1-range covered by the survivors (the front's f1-extent is 20).
+        // Spread: the f1-range covered by the non-dominated members (the front's f1-extent is 20).
         double min_f1 = pts.front().first;
         double max_f1 = pts.front().first;
         for(const auto &p : pts) {
@@ -4011,9 +4021,9 @@ TEST_CASE(
 
     // The SPREAD assertion pins NSGA-II's boundary retention and is DETERMINISTIC by construction:
     // both undominatable corners are seeded into the starting population, so a correct elitist
-    // Pareto selection retains them through every generation and the survivors' f1-range is the full
-    // front extent of 20 (up to normalization round-off); a clustering or non-elitist selection loses
-    // them and falls far below the bar. (Before the seeding, corner DISCOVERY was left to mutation
+    // Pareto selection retains them through every generation and the non-dominated members' f1-range
+    // is the full front extent of 20 (up to normalization round-off); a clustering or non-elitist
+    // selection loses them and falls far below the bar. (Before the seeding, corner DISCOVERY was left to mutation
     // luck and about one run in forty fell just short of a 16.0 bar -- at hypervolume 305, i.e. a
     // converged front whose boundary simply had not been visited.) The hypervolume remains a genuinely
     // stochastic convergence-AND-spread check: with the default per-parameter step controller
