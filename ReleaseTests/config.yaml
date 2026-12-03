@@ -7,7 +7,7 @@
 # harness infers it as the parent of the ReleaseTests/ directory.
 # source_dir: /path/to/geneva-suite
 
-# Writable scratch area: per-job build dirs, generated Dockerfiles, logs, reports.
+# Writable scratch area: per-job build dirs, generated Containerfiles, logs, reports.
 # If omitted, the harness uses $HOME/Testplan.
 # workdir: /path/to/Testplan
 
@@ -15,14 +15,12 @@
 # group needed). 'auto' resolves to podman.
 backend: podman
 
-# Where the from-source Boost 1.91 (built in C++23 mode) lives inside the guest
-# images. The Containerfile downloads Boost 1.91.0 and installs it here; the
-# distro libboost packages are NOT used, so that every guest OS has the same Boost
-# (Geneva needs 1.90 or newer, which older distributions do not ship).
-boost_root: /opt/boost
-
 # Parallel jobs (matrix cells run concurrently). 1 = sequential.
 jobs: 2
+
+# Cores each cell compiles and tests with (make -j, ctest -j); 0 = every core of the host.
+# On a shared host, jobs x cores_per_cell bounds the load of a run.
+cores_per_cell: 0
 
 # Guest operating systems to test against: the recommended Ubuntu 26.10. Its
 # GCC 15 and Clang 22 are Geneva's compiler floor; the 26.04 LTS ships Clang 21

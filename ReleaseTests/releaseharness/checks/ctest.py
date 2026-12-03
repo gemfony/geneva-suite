@@ -36,7 +36,7 @@ def run_ctest(ctx: JobContext) -> CheckResult:
     # cell. Selecting by SIZE rather than by the `benchmark` label is deliberate:
     # the size is what says a test is expensive, and a test that becomes expensive
     # without living in benchmarks/ must drop out of this run too.
-    res = ctx.exec_in_guest(["bash", "-lc", "ctest --output-on-failure -j$(nproc) -LE XL"],
+    res = ctx.exec_in_guest(["bash", "-lc", f"ctest --output-on-failure {ctx.parallel} -LE XL"],
                             workdir=GUEST_BUILD, timeout=7200)
     result = ctx.record("test/ctest", tier, res, started=started)
     if not ctx.dry_run:

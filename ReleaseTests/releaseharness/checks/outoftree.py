@@ -50,12 +50,11 @@ def build_against_install(ctx: JobContext) -> CheckResult:
         # (CMAKE_PREFIX_PATH) -> exercises find_package(Geneva) / Geneva::geneva.
         "cmake "
         f"-DCMAKE_PREFIX_PATH='{prefix}' "
-        f"-DBOOST_ROOT='{spec.boost_root}' "
         f"-DCMAKE_BUILD_TYPE='{spec.cmake_build_type}' "
         f"-DCMAKE_C_COMPILER='{cc}' -DCMAKE_CXX_COMPILER='{cxx}' "
         f"'{_OOT_SRC}'\n"
         # Build only the GStarter executable (skip the optional Catch2 test).
-        "make -j$(nproc) GStarter\n"
+        f"make {ctx.parallel} GStarter\n"
         "test -x ./GStarter || { echo 'MISSING GStarter binary'; exit 1; }\n"
         # Run it against the installed shared libraries, found through the run
         # paths alone: no LD_LIBRARY_PATH, which would hide a missing run path.
@@ -103,7 +102,7 @@ def build_mpi_module_probe(ctx: JobContext) -> CheckResult:
         "set -e\n"
         f"rm -rf '{_MPI_PROBE_BUILD}'\n"
         f"cmake -S '{_MPI_PROBE_SRC}' -B '{_MPI_PROBE_BUILD}' "
-        f"-DCMAKE_PREFIX_PATH='{prefix}' -DBOOST_ROOT='{spec.boost_root}' "
+        f"-DCMAKE_PREFIX_PATH='{prefix}' "
         f"-DCMAKE_C_COMPILER='{cc}' -DCMAKE_CXX_COMPILER='{cxx}'\n"
         f"cmake --build '{_MPI_PROBE_BUILD}'\n"
         # Found through the run paths alone (the probe's, the libraries' and the module's): no

@@ -26,8 +26,8 @@ _DEFAULTS: dict[str, Any] = {
     "source_dir": None,  # inferred from this file's location
     "workdir": Path.home() / "Testplan",
     "backend": "podman",
-    "boost_root": "/opt/boost",
     "jobs": 1,
+    "cores_per_cell": 0,
     "guests": [
         {"slug": "ubuntu-26.10", "image": "docker.io/library/ubuntu:26.10"},
     ],
@@ -60,8 +60,8 @@ class Config:
     source_dir: Path
     workdir: Path
     backend: str
-    boost_root: str
     jobs: int
+    cores_per_cell: int
     guests: list[GuestOS]
     compilers: list[Compiler]
     short_build_types: list[BuildType]
@@ -115,8 +115,8 @@ def load(path: str | os.PathLike[str] | None) -> Config:
         source_dir=source_dir,
         workdir=Path(data["workdir"]).resolve(),
         backend=str(data["backend"]),
-        boost_root=str(data["boost_root"]),
         jobs=int(data["jobs"]),
+        cores_per_cell=int(data["cores_per_cell"]),
         guests=guests,
         compilers=compilers,
         short_build_types=short_bt,

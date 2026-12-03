@@ -19,10 +19,10 @@ cd ReleaseTests
 # 1. Diagnose the environment (backends + GPU) and get actionable advice:
 python3 release_test.py doctor
 
-# 2. Build the per-OS container images (Boost 1.91 from source, ~10-20 min each):
+# 2. Build the container images (distribution packages only, about a minute each):
 python3 release_test.py provision
 
-# 3. Base mode: build Geneva (Debug, gcc + clang) and run ctest, both OSes:
+# 3. Base mode: build Geneva (Debug, gcc + clang) and run the SHORT checks:
 python3 release_test.py run --quick --filter buildtype=Debug
 
 # 4. Full release run (adds Release/Sanitize, benchmarks, MPI, long checks):
@@ -36,15 +36,12 @@ the config file). No other host dependencies beyond a container backend.
 
 ## Prerequisites
 
-* **Podman** (default backend) — rootless, no daemon, no group membership
+* **Podman** (the only backend) — rootless, no daemon, no group membership
   needed. `sudo apt install -y podman`. Rootless requires subuid/subgid ranges
   for your user (usually configured automatically; `doctor` flags it if not).
-* OR **Docker** — works too, but the invoking user must be in the `docker`
-  group. Podman is preferred precisely because it avoids that.
 * **Python 3.11+** and, optionally, **PyYAML** (`python3 -m pip install pyyaml`)
   to read `config.yaml`; without it the built-in defaults apply.
-* Network access from the image build to `archives.boost.io` (Boost download)
-  and the Ubuntu apt mirrors.
+* Network access from the image build to the Ubuntu apt mirrors.
 * For the **CUDA** matrix entries only: an NVIDIA GPU plus the container GPU
   toolkit (see "GPU / CUDA passthrough" below). Absent or mismatched GPUs are
   handled gracefully.
@@ -54,28 +51,23 @@ missing and how to fix it.
 
 ---
 
-## How the container / Boost approach works
+## How the container images are made
 
-* **One image per guest OS** (not per compiler). Each image installs BOTH a
-  recent GCC and a recent Clang, plus CMake, Doxygen and (optionally) OpenMPI.
-* **Boost 1.91.0 is built from source inside the image in C++23 mode**
-  (`./b2 cxxflags="-std=c++23" ... install`) for the components Geneva needs:
-  `json, process, program_options` (process with
-  `boost.process.fs=std`, see INSTALL). It is
-  installed to `/opt/boost` in the image.
-* The **distro `libboost` packages are deliberately not used**, so that every
-  guest OS has the same Boost: older Ubuntu releases ship Boost 1.83 / 1.88 /
-  1.89, all older than the required **1.90**.
-* **A single GCC-built Boost serves both the GCC and Clang Geneva builds.** On
-  Linux, GCC and Clang share the same `libstdc++` C++ standard library, so a
-  Boost compiled with GCC links cleanly against Geneva object code produced by
-  Clang. Only if a future Clang
-  genuinely failed to link against the GCC-built Boost would a per-compiler
-  Boost be warranted.
+* **One image per guest OS** (not per compiler), with an MPI variant. Each image
+  installs, from the distribution's packages, what INSTALL names for building
+  Geneva on Debian/Ubuntu: BOTH GCC and Clang, CMake, Catch2 and Boost (JSON,
+  ProgramOptions, Process; Ubuntu 26.10 ships 1.90.0), plus Doxygen and Graphviz
+  for `make doc`, and OpenMPI in the MPI variant. Nothing is built from source.
+* **Boost must be 1.90 or newer.** The image build reads `BOOST_VERSION` from the
+  installed headers and stops with a message on an older one; the floor is read
+  from `CMakeModules/GemRequirements.cmake`, where the build states it.
+* **One Boost serves both the GCC and the Clang builds.** On Linux, GCC and Clang
+  share the same `libstdc++`, so the distribution's Boost links with Geneva
+  object code from either compiler.
 * The build **inside the container always uses `scripts/build.sh`** with
   a generated `release.gcfg` (the same path real releases are built through),
-  not a bare `cmake` call. `BOOSTROOT` in that `.gcfg` points at the in-image
-  `/opt/boost`.
+  not a bare `cmake` call. `BOOSTROOT` in that `.gcfg` is empty, so CMake finds
+  the distribution's Boost.
 * The Geneva **source tree is bind-mounted read-only** at `/work/src`; a
   **writable per-job build dir** is mounted at `/work/build` from the work area
   (`$HOME/Testplan` by default). The image stays read-only and
@@ -204,24 +196,26 @@ python3 release_test.py run --full
 python3 release_test.py report
 ```
 
-Useful flags: `--backend {podman,docker,multipass,auto}`, `--workdir PATH`,
+Useful flags: `--backend {podman,auto}`, `--workdir PATH`,
 `--config PATH`, `--build-type TYPE[,TYPE...]` (restrict to e.g. only `Release`
 or only `Debug`), `--filter key=value[,...]` (keys: `os`, `compiler`,
 `buildtype`, `label`), `--verbose`.
 
 Configuration lives in `config.yaml`; every key has a built-in default, so the
-file is optional.
+file is optional. On a shared host, `jobs` (cells at once) times
+`cores_per_cell` (the `-j` of make and ctest in a cell) bounds the load of a run.
+The sources may be a git worktree: its repository is mounted read-only into the
+containers, so that the build finds its commit.
 
 ---
 
 ## doctor — environment diagnostics
 
-`doctor` classifies each backend and the GPU into an actionable state and
-prints a recommendation:
+`doctor` classifies the backend (Podman) and the GPU into an actionable state
+and prints a recommendation:
 
-* Backends: `ABSENT` (recommends the apt package) / `UNREACHABLE` (daemon down
-  or rootless runtime broken) / `PERMISSION_DENIED` (Docker: not in the
-  `docker` group) / `WORKING`.
+* Backend: `ABSENT` (recommends the apt package) / `UNREACHABLE` (rootless
+  runtime broken) / `WORKING`.
 * GPU: `ABSENT` / `UNREACHABLE` / `VERSION_MISMATCH` (NVML stale but CUDA
   compute may still work — recommends a reboot / kernel-module reload) /
   `WORKING`.
@@ -232,10 +226,6 @@ Example output on the reference host:
 [ ok ] podman   : WORKING
         podman version 5.7.0
         -> Ready (rootless). This is the harness default backend.
-
-[FAIL] docker   : PERMISSION_DENIED
-        user not in the 'docker' group (daemon socket access denied)
-        -> Grant access:  sudo usermod -aG docker $USER && newgrp docker  ...
 
 [warn] gpu      : VERSION_MISMATCH
         NVML driver/library version mismatch (nvidia-smi fails, but CUDA
@@ -263,8 +253,6 @@ drivers). A driver/library version mismatch is treated as *usable-with-warning*
   sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
   # harness runs:  podman run --device nvidia.com/gpu=all ...
   ```
-* **Docker**: install `nvidia-container-toolkit`; the harness passes
-  `--gpus all`.
 * If `nvidia-smi` shows a version mismatch, clear the stale NVML by rebooting,
   or reload the kernel modules:
   ```bash
@@ -287,14 +275,9 @@ drivers). A driver/library version mismatch is treated as *usable-with-warning*
   sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 $USER
   podman system migrate
   ```
-* **Docker: permission denied on the socket** — add yourself to the group:
-  ```bash
-  sudo usermod -aG docker $USER && newgrp docker
-  ```
-  or just use Podman (the default), which needs no group.
-* **Boost download fails during `provision`** — the image build pulls
-  `boost_1_91_0.tar.bz2` from `archives.boost.io`; ensure outbound HTTPS works,
-  then re-run `provision`.
+* **`provision` stops with "Geneva needs Boost ... or newer"** — the guest's
+  distribution ships an older Boost than the build accepts; use a newer guest
+  OS (INSTALL names the recommended one).
 * **GPU shows a driver/library version mismatch** — see "GPU / CUDA
   passthrough"; reboot or reload the kernel modules.
 * **A build job fails** — per-check logs are written under

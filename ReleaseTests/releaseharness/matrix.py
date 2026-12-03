@@ -42,7 +42,6 @@ def _spec(cfg: Config, compiler: Compiler, build_type: BuildType,
         with_mpi=fs.mpi,
         with_cuda_rng=want_cuda,
         skip_all_cuda=not want_cuda,
-        boost_root=cfg.boost_root,
         install_dir=_GUEST_INSTALL_PREFIX,
     )
 

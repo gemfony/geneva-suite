@@ -142,7 +142,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         marker = {
             "WORKING": "[ ok ]",
             "VERSION_MISMATCH": "[warn]",
-            "PERMISSION_DENIED": "[FAIL]",
             "UNREACHABLE": "[FAIL]",
             "ABSENT": "[ -- ]",
         }.get(d.state, "[ ?? ]")
@@ -242,8 +241,7 @@ def cmd_provision(cfg, args) -> int:
         log.error("backend %s not available; cannot provision. Try `doctor`.",
                   backend.name)
         return 2
-    return orchestrator.provision(backend, jobs, layout,
-                                  boost_root=cfg.boost_root, verbose=verbose)
+    return orchestrator.provision(backend, jobs, layout, verbose=verbose)
 
 
 def cmd_run(cfg, args) -> int:
@@ -262,7 +260,8 @@ def cmd_run(cfg, args) -> int:
 
     rep = orchestrator.run_matrix(
         backend, jobs, layout, cfg.source_dir,
-        quick=not full, dry_run=dry, max_parallel=cfg.jobs, verbose=verbose,
+        quick=not full, dry_run=dry, max_parallel=cfg.jobs, cores=cfg.cores_per_cell,
+        verbose=verbose,
     )
     text = report.render_text(rep)
     print("\n" + text)

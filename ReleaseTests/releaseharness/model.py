@@ -53,9 +53,6 @@ class GuestOS:
 
     slug: str
     image: str
-    # NOTE: Boost is built from source (1.91, C++23) inside the image, not from
-    # distro packages — see backends/containerfile.py, so that every guest OS has
-    # the same Boost; older distributions ship one below the required 1.90.
 
 
 @dataclass(frozen=True)
@@ -75,7 +72,6 @@ class BuildSpec:
     with_mpi: bool = False
     with_cuda_rng: bool = False
     skip_all_cuda: bool = True
-    boost_root: str = "/opt/boost"
     install_dir: str = "/opt/geneva"
 
     @property
@@ -93,7 +89,7 @@ class BuildSpec:
         return (
             'CMAKE="/usr/bin/cmake"\n'
             f'COMPILER="{self.compiler.value}"\n'
-            f'BOOSTROOT="{self.boost_root}"\n'
+            'BOOSTROOT=""\n'
             'MPIROOT=""\n'
             f'BUILDMODE="{self.cmake_build_type}"\n'
             f'BUILDTESTCODE="{int(self.build_tests)}"\n'

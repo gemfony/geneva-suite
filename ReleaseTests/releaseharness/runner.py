@@ -30,6 +30,12 @@ class JobContext:
     logs_dir: Path
     quick: bool
     dry_run: bool
+    cores: int = 0
+
+    @property
+    def parallel(self) -> str:
+        """The -j option of make and ctest: the configured cores per cell, else every core."""
+        return f"-j{self.cores}" if self.cores > 0 else "-j$(nproc)"
 
     @property
     def host_build_dir(self) -> Path:
@@ -40,7 +46,8 @@ class JobContext:
         return [
             Mount(host=self.source_dir, guest=GUEST_SRC, read_only=True),
             Mount(host=self.host_build_dir, guest=GUEST_BUILD, read_only=False),
-        ]
+        ] + git_mounts(self.source_dir)
+
 
     def exec_in_guest(self, argv: list[str], *, workdir: str = GUEST_BUILD,
                       use_gpu: bool = False, timeout: int | None = None) -> CommandResult:
@@ -97,3 +104,22 @@ class JobContext:
     def skipped(self, check: str, tier: Tier, reason: str) -> CheckResult:
         return CheckResult(job_slug=self.job.slug, check=check, tier=tier,
                            status=Status.SKIP, message=reason)
+
+
+def git_mounts(source_dir: Path) -> list[Mount]:
+    """The repository of a git worktree, read-only at its host path.
+
+    A build takes its commit from git (CMakeModules/GemCommit.cmake). In a worktree, ``.git`` is a
+    file naming a directory inside the main checkout's ``.git``, which the mount of the sources
+    does not contain; without it the configure finds no commit and stops.
+    """
+    marker = source_dir / ".git"
+    if not marker.is_file():
+        return []
+    text = marker.read_text(encoding="utf-8").strip()
+    if not text.startswith("gitdir:"):
+        return []
+    gitdir = (source_dir / text.removeprefix("gitdir:").strip()).resolve()
+    common = gitdir / "commondir"
+    repository = (gitdir / common.read_text().strip()).resolve() if common.is_file() else gitdir
+    return [Mount(host=repository, guest=str(repository), read_only=True)]

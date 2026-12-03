@@ -71,7 +71,7 @@ def _run_job(ctx: JobContext, log) -> list[CheckResult]:
 
 
 def provision(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Path],
-              *, boost_root: str | None = None, verbose: bool = False) -> int:
+              *, verbose: bool = False) -> int:
     """Build the base images/instances for the distinct (OS, compiler) pairs."""
     log = get_console_logger(verbose)
     seen: set[str] = set()
@@ -82,8 +82,7 @@ def provision(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Path
             continue
         seen.add(tag)
         log.info("provisioning %s (%s)", tag, backend.name)
-        res = backend.build_image(job.guest, job.spec, images_dir=layout["images"],
-                                  boost_root=boost_root)
+        res = backend.build_image(job.guest, job.spec, images_dir=layout["images"])
         if not res.ok:
             log.error("  failed: %s", (res.stderr or res.stdout).strip()[:300])
             rc = 1
@@ -96,7 +95,7 @@ def provision(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Path
 
 def run_matrix(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Path],
                source_dir: Path, *, quick: bool, dry_run: bool,
-               max_parallel: int = 1, verbose: bool = False) -> RunReport:
+               max_parallel: int = 1, cores: int = 0, verbose: bool = False) -> RunReport:
     """Execute every job and return an aggregate report."""
     log = get_console_logger(verbose)
     report = RunReport(started_at=_now(), quick=quick, backend=backend.name)
@@ -127,7 +126,7 @@ def run_matrix(backend: ContainerBackend, jobs: list[Job], layout: dict[str, Pat
             ctx = JobContext(
                 job=job, backend=backend, source_dir=source_dir,
                 builds_dir=layout["builds"], logs_dir=layout["logs"],
-                quick=quick, dry_run=dry_run,
+                quick=quick, dry_run=dry_run, cores=cores,
             )
             return _run_job(ctx, log)
         except Exception as exc:  # noqa: BLE001 - deliberate matrix-level guard

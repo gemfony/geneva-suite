@@ -25,7 +25,7 @@ def make_install(ctx: JobContext) -> CheckResult:
     started = time.monotonic()
     script = (
         "set -e\n"
-        "make -j$(nproc) install\n"
+        f"make {ctx.parallel} install\n"
         f"PREFIX='{prefix}'\n"
         'test -d "$PREFIX/include/geneva" '
         '|| { echo "MISSING $PREFIX/include/geneva"; exit 1; }\n'

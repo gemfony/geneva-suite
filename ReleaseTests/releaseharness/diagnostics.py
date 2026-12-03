@@ -1,14 +1,12 @@
 """Environment diagnostics for the ``doctor`` sub-command.
 
-Probes the container backends and the GPU and classifies each into an
+Probes the container backend (Podman) and the GPU and classifies each into an
 actionable state, printing recommendations the user can act on directly.
 
 Backend states:
   * ABSENT             — binary not installed; recommend the apt package.
-  * UNREACHABLE        — binary present, but the engine/daemon is not reachable
-                         (e.g. Docker daemon down, rootless runtime broken).
-  * PERMISSION_DENIED  — binary present, daemon reachable, but access is denied
-                         (Docker: user not in the ``docker`` group).
+  * UNREACHABLE        — binary present, but the engine is not usable
+                         (e.g. the rootless runtime is broken).
   * WORKING            — fully usable.
 
 GPU states (decided by ``gpu.probe()``):

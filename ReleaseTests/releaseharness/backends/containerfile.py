@@ -1,68 +1,55 @@
-"""Containerfile (Dockerfile) generation for the release-test images.
+"""Containerfile generation for the release-test images.
 
-A single image is produced per guest OS. That image carries BOTH toolchains
-(a recent GCC and a recent Clang) plus CMake, Doxygen and, optionally,
-OpenMPI, and it builds **Boost 1.91.0 from source in C++23 mode** once with the
-system GCC -- the same mode Geneva is compiled in (INSTALL, "Compiling Boost").
+A single image is produced per guest OS (and MPI variant). It carries BOTH
+toolchains (GCC and Clang), CMake, Catch2, Doxygen and Boost from the
+distribution's packages, as INSTALL names them for Debian/Ubuntu, and OpenMPI
+in the MPI variant. Nothing is built from source: an image takes a few minutes,
+most of it the download of the packages.
 
-Why one image for both compilers: on Linux, GCC and Clang share the same
-``libstdc++`` C++ standard library, so a Boost built with GCC links cleanly
-against Geneva object code produced by Clang. This is verified by actually
-building Geneva with both compilers against the single GCC-built Boost (see the
-release matrix). Only if a future Clang genuinely fails to link against the
-GCC-built Boost would a per-compiler Boost be warranted.
-
-The distro ``libboost-*-dev`` packages are intentionally NOT used, so that every
-guest OS has the same Boost: older Ubuntu archives ship Boost releases older
-than the required 1.90.
+Boost must be 1.90 or newer (INSTALL); the image build checks the version of the
+installed headers and stops with a message on an older one, so that a guest
+whose distribution ships an older Boost is refused when it is provisioned, not
+as a configure error in every cell.
 """
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from ..model import GuestOS
 
-# Pinned Boost release built from source inside every image.
-BOOST_VERSION = "1.91.0"
-BOOST_UNDERSCORE = BOOST_VERSION.replace(".", "_")
-BOOST_TARBALL = f"boost_{BOOST_UNDERSCORE}.tar.bz2"
-BOOST_URL = (
-    f"https://archives.boost.io/release/{BOOST_VERSION}/source/{BOOST_TARBALL}"
-)
-
-# Where the from-source Boost is installed inside the image.
-IMAGE_BOOST_ROOT = "/opt/boost"
-
-# The compiled Boost components Geneva links against: GEM_BOOST_LIBS in
-# CMakeModules/CommonGemBuild.cmake, plus process (common, privately). Process is
-# built with boost.process.fs=std, so it needs no Boost.Filesystem (INSTALL).
-# The tests use Catch2, not Boost.Test.
-BOOST_LIBRARIES = "json,process,program_options"
+# Where the build states the oldest Boost it accepts (GEM_MIN_BOOST_VERSION, major.minor).
+_REQUIREMENTS = Path(__file__).resolve().parents[3] / "CMakeModules" / "GemRequirements.cmake"
 
 
-def _base_packages(with_mpi: bool) -> str:
-    """APT packages common to every image (toolchains + build tooling).
+def boost_minimum() -> tuple[str, int]:
+    """The Boost floor of the build, as written ("1.90") and as BOOST_VERSION in
+    boost/version.hpp encodes it (major * 100000 + minor * 100: 109000)."""
+    found = re.search(r"SET\(GEM_MIN_BOOST_VERSION\s+(\d+)\.(\d+)\)", _REQUIREMENTS.read_text())
+    if found is None:
+        raise RuntimeError(f"no GEM_MIN_BOOST_VERSION in {_REQUIREMENTS}")
+    major, minor = int(found.group(1)), int(found.group(2))
+    return f"{major}.{minor}", major * 100000 + minor * 100
 
-    Both GCC and Clang are installed so the one image serves both compilers.
-    No Boost packages here — Boost is built from source below.
-    """
+
+def _packages(with_mpi: bool) -> str:
+    """The packages of the image: those INSTALL names for building Geneva on Debian/Ubuntu,
+    and what the checks run besides (make, Doxygen and Graphviz for the documentation)."""
     pkgs = [
         "ca-certificates",
-        "curl",
-        "wget",
         "git",
-        "build-essential",   # gcc/g++ + make
+        "make",
+        "cmake",
         "g++",
-        "clang",             # distro clang (22 on 26.10)
-        "lld",
-        "llvm",
-        "libomp-dev",
-        "cmake",             # 4.3 on 26.10, >= 4.0
-        "ninja-build",
-        "catch2",            # Catch2 v3 (test framework; CMake config + lib)
+        "clang",
+        "catch2",
+        "libboost-dev",
+        "libboost-json-dev",
+        "libboost-program-options-dev",
+        "libboost-process-dev",
         "doxygen",
         "graphviz",
-        "bzip2",
-        "xz-utils",
         "python3",
     ]
     if with_mpi:
@@ -70,31 +57,31 @@ def _base_packages(with_mpi: bool) -> str:
     return " ".join(pkgs)
 
 
-def containerfile(guest: GuestOS, *, with_mpi: bool = False,
-                  boost_root: str | None = None) -> str:
+def containerfile(guest: GuestOS, *, with_mpi: bool = False) -> str:
     """Render the Containerfile for one guest OS.
 
-    The image installs both toolchains and builds Boost 1.91 from source with
-    GCC in C++23 mode (``cxxflags=-std=c++23``). Build jobs later mount the read-only
-    Geneva source and a writable build dir and run ``build.sh``.
-
-    ``boost_root`` is where Boost is installed inside the image (and exported as
-    ``BOOST_ROOT``); it MUST match the build-time ``BOOSTROOT`` derived from the
-    same config value, so the from-source Boost is actually found. Defaults to
-    IMAGE_BOOST_ROOT (``/opt/boost``).
+    Build jobs later mount the read-only Geneva source and a writable build dir
+    and run ``build.sh``, which finds the distribution's Boost without a
+    BOOSTROOT.
     """
-    boost_root = boost_root or IMAGE_BOOST_ROOT
-    pkgs = _base_packages(with_mpi)
+    boost_floor, boost_floor_code = boost_minimum()
     return f"""\
 FROM {guest.image}
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Etc/UTC
 
-# --- Toolchains and build tooling (both GCC and Clang) ---------------------
+# --- Toolchains, tools and Boost from the distribution (INSTALL) ------------
 RUN apt-get update \\
- && apt-get install -y --no-install-recommends {pkgs} \\
+ && apt-get install -y --no-install-recommends {_packages(with_mpi)} \\
  && rm -rf /var/lib/apt/lists/*
+
+# --- The distribution's Boost must be new enough ------------------------------
+RUN boost=$(sed -n 's/^#define BOOST_VERSION \\([0-9]*\\).*/\\1/p' /usr/include/boost/version.hpp) \\
+ && if [ "${{boost:-0}}" -lt {boost_floor_code} ]; then \\
+        echo "Geneva needs Boost {boost_floor} or newer; this distribution ships BOOST_VERSION ${{boost:-none}}" >&2; \\
+        exit 1; \\
+    fi
 
 # --- Clang compiler-rt sanitizer runtimes (for the Sanitize build type) -----
 # The distro `clang` package does not pull in libclang_rt.tsan/asan/etc., so a
@@ -105,36 +92,10 @@ RUN CLANG_MAJOR="$(clang --version | sed -nE 's/.*version ([0-9]+).*/\\1/p' | he
  && apt-get install -y --no-install-recommends "libclang-rt-${{CLANG_MAJOR}}-dev" \\
  && rm -rf /var/lib/apt/lists/*
 
-# --- Boost {BOOST_VERSION} from source, C++23 ABI --------------------------------
-# Built ONCE with the system GCC; GCC and Clang share libstdc++ on Linux so the
-# same Boost serves both compilers. The distro libboost packages are
-# deliberately NOT installed, so that every guest OS has this same Boost.
-RUN cd /tmp \\
- && curl -fsSL -o {BOOST_TARBALL} "{BOOST_URL}" \\
- && tar xf {BOOST_TARBALL} \\
- && cd boost_{BOOST_UNDERSCORE} \\
- && ./bootstrap.sh --prefix={boost_root} \\
-        --with-libraries={BOOST_LIBRARIES} \\
- && ./b2 -j"$(nproc)" \\
-        cxxflags="-std=c++23" \\
-        variant=release \\
-        link=shared \\
-        threading=multi \\
-        runtime-link=shared \\
-        boost.process.fs=std \\
-        install \\
- && cd / \\
- && rm -rf /tmp/boost_{BOOST_UNDERSCORE} /tmp/{BOOST_TARBALL}
-
 # The jobs run as root inside the container, which Open MPI refuses unless told
 # otherwise; without this every mpirun-launched test fails before it starts.
 ENV OMPI_ALLOW_RUN_AS_ROOT=1
 ENV OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
-
-ENV BOOST_ROOT={boost_root}
-# No LD_LIBRARY_PATH: Geneva's libraries, modules, tests and installed programs must find Boost
-# through their own run paths, as on a user's machine; an environment variable would hide a
-# missing one.
 
 WORKDIR /work
 """

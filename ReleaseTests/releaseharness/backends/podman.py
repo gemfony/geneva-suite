@@ -2,14 +2,14 @@
 
 Podman runs rootless here (no daemon, no docker group needed). It builds ONE
 image per guest OS, each carrying BOTH toolchains (a recent GCC and a recent
-Clang) plus CMake, Doxygen and, optionally, OpenMPI, and builds Boost 1.91.0
-from source in C++23 mode (see ``containerfile.py``). Build/test commands then
+Clang) plus CMake, Doxygen, Boost from the distribution's packages and,
+optionally, OpenMPI (see ``containerfile.py``). Build/test commands then
 run in ephemeral containers (``podman run --rm``) with the Geneva source tree
 bind-mounted read-only and a writable per-job build directory mounted from the
 work area.
 
 The image is keyed on (guest OS, MPI on/off) only — NOT on the compiler —
-because the single GCC-built Boost serves both GCC and Clang builds of Geneva.
+because the distribution's Boost serves both the GCC and the Clang builds of Geneva.
 """
 
 from __future__ import annotations
@@ -44,10 +44,9 @@ class PodmanBackend(ContainerBackend):
         spec: BuildSpec,
         *,
         images_dir: Path,
-        boost_root: str | None = None,
     ) -> CommandResult:
         tag = self.image_tag(guest, spec)
-        body = containerfile(guest, with_mpi=spec.with_mpi, boost_root=boost_root)
+        body = containerfile(guest, with_mpi=spec.with_mpi)
         df_path = images_dir / f"Containerfile.{guest.slug}{'-mpi' if spec.with_mpi else ''}"
         if not self.dry_run:
             df_path.write_text(body, encoding="utf-8")
@@ -56,7 +55,7 @@ class PodmanBackend(ContainerBackend):
             res = self._exec(argv)
             res.stdout = f"[dry-run] would write {df_path} and build {tag}\n{body}"
             return res
-        # Building Boost from source can take a while; allow up to an hour.
+        # Mostly the download of the packages; allow up to an hour on a slow mirror.
         return self._exec(argv, timeout=3600)
 
     def _gpu_flags(self, use_gpu: bool) -> list[str]:
