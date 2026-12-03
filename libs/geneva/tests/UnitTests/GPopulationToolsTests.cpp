@@ -36,11 +36,14 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <limits>
 #include <memory>
+#include <random>
 #include <ranges>
 #include <set>
 #include <string>
@@ -61,6 +64,7 @@
 #include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm_PersonalityTraits.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
@@ -891,4 +895,70 @@ TEST_CASE("SPSO-2011 and sep-CMA-ES end a run in hand-over order", "[oa][populat
         REQUIRE(cma->size() > 1);
         CHECK(std::ranges::is_sorted(*cma, Gem::Geneva::GBestFirst{}));
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a run refuses an individual that carries an algorithm's scratch",
+    "[oa][population][handover]"
+) {
+    // Guards against a run that builds its structure on another algorithm's roles: the check holds
+    // in every build, not only with debug checks
+    auto nm = shortRun<OA::GNelderMead>(1);
+    nm->push_back(HandOverSphere(1.).clone());
+    auto marked = HandOverSphere(2.).clone();
+    marked->setPersonality(std::make_shared<OA::GEvolutionaryAlgorithm_PersonalityTraits>());
+    nm->push_back(std::move(marked));
+    CHECK_THROWS_WITH(
+        nm->optimize(),
+        ContainsSubstring("\"Nelder-Mead Simplex\" was given an individual at position 1")
+    );
+}
+
+/******************************************************************************/
+
+namespace {
+/** A front of points on the unit sphere's positive part (minimized), drawn by a standard engine */
+Population sphereFront(std::size_t n_members, std::size_t n_criteria) {
+    std::mt19937 engine(4711);
+    std::normal_distribution<double> normal;
+    Population pop;
+    for(std::size_t i = 0; i < n_members; ++i) {
+        std::vector<double> p(n_criteria);
+        for(auto &x : p) {
+            x = std::abs(normal(engine));
+        }
+        double const norm =
+            std::sqrt(std::ranges::fold_left(p, 0., [](double s, double x) { return s + x * x; }));
+        for(auto &x : p) {
+            x = 10. * x / norm;
+        }
+        pop.push_back(std::make_unique<FitnessPoint>(p, static_cast<double>(i)));
+    }
+    return pop;
+}
+} // namespace
+
+TEST_CASE("the cost of the hand-over order and of the scratch check", "[.handover-cost]") {
+    // Not part of a test run: it measures. Invoke by hand with "[handover-cost]".
+    for(std::size_t const n_members : {100, 500}) {
+        for(std::size_t const n_criteria : {2, 3, 5}) {
+            auto pop = sphereFront(n_members, n_criteria);
+            auto const start = std::chrono::steady_clock::now();
+            OA::orderForHandOver(pop);
+            std::chrono::duration<double> const took = std::chrono::steady_clock::now() - start;
+            std::cout << "orderForHandOver: one front of " << n_members << " members, "
+                      << n_criteria << " criteria: " << took.count() << " s" << std::endl;
+            CHECK(pop.size() == n_members);
+        }
+    }
+
+    Population pop = population(std::vector<double>(10000, 1.));
+    auto const start = std::chrono::steady_clock::now();
+    auto const with_scratch =
+        std::ranges::find_if(pop, [](auto const &ind) { return not ind->scratch().empty(); });
+    std::chrono::duration<double> const took = std::chrono::steady_clock::now() - start;
+    std::cout << "scratch check over 10000 individuals: " << took.count() << " s" << std::endl;
+    CHECK(with_scratch == pop.end());
 }

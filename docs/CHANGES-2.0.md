@@ -1038,6 +1038,32 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `size()`, `empty()` and `clear()` remain. After a run `go[0]` or an iteration over `go` looked like
   a result but was the last algorithm's individuals, not the bests of the run; *migration*: read the
   results with `getBestGlobalIndividual(s)()` (or another `getBest...()` call).
+- **A run hands its population on in one form** (behaviour change): every optimization algorithm ends
+  a run with its population ordered by fitness and without its own roles, and a new run takes the
+  individuals it is given in that form; the base class does both, not each algorithm. What a run hands
+  over: no individual carries the algorithm's scratch (personality, data blocks) or a submission role;
+  the evaluated individuals stand first, with one criterion best first (ties in their order), with
+  several in non-domination fronts by rank, within a front by hypervolume contribution, largest first,
+  the best in the main criterion first of all (`orderForHandOver()` in `GPopulationTools.hpp`); the
+  unevaluated stand behind. What a run receives: individuals in that order -- a set another run handed
+  over has it, a user's own individuals are brought into it -- so Nelder-Mead builds its simplices, the
+  conjugate gradient descent its starting points around the best, and an algorithm that needs fewer
+  individuals than it is given keeps the first ones (with several criteria a spread front). An
+  individual that carries an algorithm's scratch is refused with a message naming the algorithm and
+  the position; so is an empty population, in one message for every algorithm. The copies of the bests
+  carry no scratch either. Before, five of eleven algorithms kept their best at slot 0 by means of
+  their own, and a chain with `copy_best_individuals_only = false` handed the next algorithm the last
+  layout of the one before (ant colony optimization: the first ant of the last iteration). A run
+  resumed from a checkpoint goes on with the state the checkpoint holds.
+- **An algorithm reports the fitness of its iteration's best individual** (behaviour change): ant colony
+  optimization, the conjugate gradient descent, generalized simulated annealing, Nelder-Mead, the
+  parameter scan, SPSO-2011, sep-CMA-ES and the swarm report through `bestFitness()` (`GPopulationTools.hpp`).
+  When no individual was better than the worst case (every one invalid, say), they reported the
+  worst case as raw and transformed fitness; they report the best individual's own fitness now, so a
+  monitor that prints the raw best shows a real value. Ties go to the first individual, a NaN fitness
+  counts as worst. The sorts of the population that remain in the evolutionary algorithm, simulated
+  annealing and sep-CMA-ES are stable: tied individuals keep their order, and of a tied parent and child
+  in (mu+nu) selection the child survives.
 - **The EA's iteration accessors describe the last iteration** (behaviour change): in the
   single-criterion sorting modes `getBestIterationIndividual(s)()` returned the best of all
   iterations so far, as the global accessors do; the iteration archive is now replaced in every

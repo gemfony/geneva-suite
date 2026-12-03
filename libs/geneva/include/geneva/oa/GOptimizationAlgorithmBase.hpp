@@ -342,7 +342,8 @@ enum class SlotFill : Gem::Common::ENUMBASETYPE {
  * no individual carries the algorithm's scratch (its personality and its data blocks) or a submission
  * role, and the individuals stand in the order of orderForHandOver(): by fitness, best first. A new run
  * takes the individuals it is given in that form, whether another run or the user supplied them
- * (a run resumed from a checkpoint goes on with the state the checkpoint holds instead). So an
+ * (a run resumed from a checkpoint goes on with the state the checkpoint holds instead); it refuses
+ * an empty population and an individual that carries an algorithm's scratch. So an
  * algorithm builds its own structure (parents, simplices, starting points, neighbourhoods) from a
  * set ordered by fitness and assumes no other algorithm's layout; one that needs fewer individuals
  * than it is given keeps the first ones.
@@ -1243,8 +1244,8 @@ private:
 
     /**
      * @brief Takes over the individuals a new run starts from (the hand-over, see optimize()): refuses
-     * an empty population, checks that none carries an algorithm's scratch, and brings them into hand-over order
-     * (orderForHandOver()), which a set handed over by another run already has.
+     * an empty population and an individual that carries an algorithm's scratch, and brings them into
+     * hand-over order (orderForHandOver()), which a set handed over by another run already has.
      */
     void acceptHandOver_();
 

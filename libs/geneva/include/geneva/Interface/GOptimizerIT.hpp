@@ -124,7 +124,10 @@ public:
 	  * The list is ordered by the primary criterion, best first, and holds at most as many
 	  * individuals as the algorithm records. Which individuals count as the bests is the
 	  * algorithm's to say: in its Pareto modes, GEvolutionaryAlgorithm keeps the non-dominated
-	  * individuals of the whole run.
+	  * individuals of the whole run. This is the order of the archive, not the order in which a run
+	  * hands its population on (OptimizationAlgorithms::orderForHandOver()): with several criteria
+	  * the list is not ordered by fronts and hypervolume contribution. An algorithm that is given
+	  * the list brings it into hand-over order when its run starts.
 	  *
 	  * @tparam individual_type The concrete individual type to cast each best individual to (must derive from Genome::GGenome)
 	  * @return A list of copies of the best individuals found in the optimization run

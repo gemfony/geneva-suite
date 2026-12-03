@@ -767,18 +767,24 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
 /******************************************************************************/
 /**
- * @brief Takes over the individuals a new run starts from: refuses an empty population, checks that
- * none carries an algorithm's scratch (a giver that hands over must clear it, see handOver_() and the accessors of the bests), and
- * brings them into hand-over order. A set handed over by another run is in that order already; the
+ * @brief Takes over the individuals a new run starts from: refuses an empty population and an
+ * individual that carries an algorithm's scratch (a giver must clear it, see handOver_() and the
+ * accessors of the bests), and brings them into hand-over order. A set handed over by another run is in that order already; the
  * individuals a user adds may stand in any order.
  */
 void GOptimizationAlgorithmBase::acceptHandOver_() {
     requireIndividuals_();
-    GEM_DEBUG_CHECK(
-        std::ranges::all_of(*this, [](auto const &ind) { return ind->scratch().empty(); }),
-        "An individual handed to ",
+    auto const with_scratch =
+        std::ranges::find_if(data_cnt_, [](auto const &ind) { return not ind->scratch().empty(); });
+    Gem::Common::checkThat(
+        with_scratch == data_cnt_.end(),
+        "The algorithm \"",
         this->getAlgorithmName(),
-        " carries the scratch of an optimization algorithm"
+        "\" was given an individual at position ",
+        std::distance(data_cnt_.begin(), with_scratch),
+        " that carries the scratch of an optimization algorithm. A run hands its individuals on "
+        "without it; an individual taken from a running algorithm is cleared with "
+        "resetPersonality()."
     );
     orderForHandOver(data_cnt_);
 }
