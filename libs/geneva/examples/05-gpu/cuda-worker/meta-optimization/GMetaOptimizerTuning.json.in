@@ -14,7 +14,7 @@
     "base_config_directory": "@GCUDAWORKER_DIR@/config",
     "fixed": {
         "GOptimizer.json": { "consumer": "gpu" },
-        "@GIMAGE_GPU_CONFIG_FILE@": { "kernel_path": "@GCUDAWORKER_DIR@/kernels/@GIMAGE_KERNEL_FILE@" },
+        "GGPUConsumer.json": { "kernel_path": "@GCUDAWORKER_DIR@/kernels/monalisa_eval_float.cu" },
         "GImageGeneral.json": {
             "target_image": "@GCUDAWORKER_DIR@/pictures/ml-small.png",
             "log_images": false

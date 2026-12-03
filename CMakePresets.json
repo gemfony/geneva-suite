@@ -22,7 +22,6 @@
         "BOOST_ROOT":                      { "type": "PATH",     "value": "/opt/boost" },
         "GEM_SKIP_CUDA":                   { "type": "BOOL",     "value": "0" },
         "GEM_FORCE_CUDA":                  { "type": "BOOL",     "value": "0" },
-        "GIMAGE_USE_FLOAT":                { "type": "BOOL",     "value": "1" },
         "HAP_RANDOM_SOURCE":               { "type": "STRING",   "value": "queue" },
         "GEM_BUILD_WITH_COVERAGE":         { "type": "BOOL",     "value": "0" },
         "GEM_SANITIZER":                   { "type": "STRING",   "value": "none" },

@@ -80,9 +80,8 @@
  * differ from the host's in the last bit. The parity test in GImageIndividualTests.cpp states the
  * largest deviation measured.
  *
- * The functions are templates over the scalar, so that the tests can check both kernels; the
- * example itself uses gimage_fp_t (GImageScalar.hpp), FLOAT by default (the CMake option
- * GIMAGE_USE_FLOAT is ON), or DOUBLE when that option is OFF.
+ * The functions are templates over the scalar; the example and its kernel use gimage_fp_t
+ * (float, GImageScalar.hpp).
  *
  * Genome layout (flat, == the GGenome::parameterValues() order; alpha-sort disabled so order is canonical):
  *   per triangle (10 scalars): cx, cy, radius, angle1, angle2, angle3, r, g, b, alpha   (all in [0,1])
@@ -419,7 +418,7 @@ inline void loadTarget(const std::string &path, FitnessMeasure measure = Fitness
             path + "' has " + std::to_string(t.width) + " x " + std::to_string(t.height)
         );
     }
-    // loadImageToFloat always yields float; assign into the (possibly double) target buffer.
+    // loadImageToFloat yields float, the target's scalar
     t.rgb.assign(rgbf.begin(), rgbf.end());
     t.measure = measure;
     if(measure == FitnessMeasure::multi_resolution) {

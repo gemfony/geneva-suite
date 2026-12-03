@@ -34,9 +34,6 @@
 # only needs libpng to load the target image and write result pictures; if libpng is missing the
 # example is skipped.
 
-# GIMAGE_USE_FLOAT (float or double parameters and GPU kernel) is an option of the top-level
-# CMakeLists.txt.
-
 FIND_PACKAGE ( PNG QUIET )
 IF ( NOT PNG_FOUND )
 	MESSAGE ( STATUS "Example cuda-worker (GCUDAWorker): libpng not found -- skipping" )
@@ -54,16 +51,6 @@ SET ( MONALISAINCLUDES
 )
 ADD_CUSTOM_TARGET ( CLION_EXAMPLE15_HEADERS SOURCES ${MONALISAINCLUDES} )
 
-# The compile-time scalar selection (float default, double when GIMAGE_USE_FLOAT is OFF) must be identical
-# for the module and the launcher: the launcher's parity check + GPU-config materialization construct a
-# GGPUConsumerT<..., gimage_fp_t> that must match the marshaller the module contributes. Applied to both
-# targets below.
-IF ( GIMAGE_USE_FLOAT )
-	MESSAGE ( STATUS "Example cuda-worker (GCUDAWorker): building with FLOAT parameters + the float GPU kernel (default)" )
-ELSE ()
-	MESSAGE ( STATUS "Example cuda-worker (GCUDAWorker): building with DOUBLE parameters + the double GPU kernel (GIMAGE_USE_FLOAT=OFF)" )
-ENDIF ()
-
 # (1) The loadable GPU-problem module -> libGImageIndividual.so. It carries the Mona-Lisa individual, its GPU
 # marshaller, the individual's archive registration (GEM_REGISTER_ARCHIVABLE in the individual's
 # own cpp, a module's explicit line) and a TWO-contribution manifest entry point
@@ -72,9 +59,6 @@ ENDIF ()
 # host process at load via RTLD_GLOBAL) and needs no libpng: the individual's evaluate() scores
 # against the process-wide target and never touches PNG I/O.
 GENEVA_ADD_INDIVIDUAL_MODULE ( GImageIndividual GImageIndividual.cpp GImageIndividualModule.cpp )
-IF ( GIMAGE_USE_FLOAT )
-	TARGET_COMPILE_DEFINITIONS ( GImageIndividual PRIVATE GIMAGE_USE_FLOAT )
-ENDIF ()
 
 # (2) The thin program -> loads the problem module at runtime. It names only the flat-genome base and the
 # loaded factory; the image I/O (target load + PNG output via GImageHelperFunctions.cpp) and the host-side
@@ -88,18 +72,9 @@ ADD_EXECUTABLE ( ${EXECUTABLENAME}
 )
 SET_TARGET_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES ENABLE_EXPORTS TRUE )
 TARGET_INCLUDE_DIRECTORIES ( ${EXECUTABLENAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
-IF ( GIMAGE_USE_FLOAT )
-	TARGET_COMPILE_DEFINITIONS ( ${EXECUTABLENAME} PRIVATE GIMAGE_USE_FLOAT )
-ENDIF ()
-
-# The float or double build changes what the program sends, which the commit does not see: it is
-# part of the program's identity, so that a client of the other build ends instead of failing to
-# read every item (GEM_STAMP_PROGRAM, CMakeModules/GemProgramStamp.cmake).
-IF ( GIMAGE_USE_FLOAT )
-	GEM_STAMP_PROGRAM ( ${EXECUTABLENAME} IDENTITY "GCUDAWorker-float" )
-ELSE ()
-	GEM_STAMP_PROGRAM ( ${EXECUTABLENAME} IDENTITY "GCUDAWorker-double" )
-ENDIF ()
+# The program's identity is the commit of its sources, so that a client of another build ends
+# (GEM_STAMP_PROGRAM, CMakeModules/GemProgramStamp.cmake)
+GEM_STAMP_PROGRAM ( ${EXECUTABLENAME} )
 
 # The Geneva libraries (the GPU consumer + its CUDA backend are folded into gemfony-courtier
 # when GEM_BUILD_WITH_GPU_CONSUMER is ON -- which is required for this example to be built at all,
@@ -159,13 +134,6 @@ GEM_TEST_SIZE(GCUDAWorker_CPU L)
 # the target image by absolute path, so it is written from its template twice: here for the build
 # tree, and at installation for the installed example (the prefix of "cmake --install --prefix" and
 # DESTDIR included).
-IF ( GIMAGE_USE_FLOAT )
-	SET ( GIMAGE_GPU_CONFIG_FILE GGPUConsumerFloat.json )
-	SET ( GIMAGE_KERNEL_FILE monalisa_eval_float.cu )
-ELSE ()
-	SET ( GIMAGE_GPU_CONFIG_FILE GGPUConsumer.json )
-	SET ( GIMAGE_KERNEL_FILE monalisa_eval_double.cu )
-ENDIF ()
 SET ( GIMAGE_MODULE_FILE libGImageIndividual${CMAKE_SHARED_MODULE_SUFFIX} )
 SET ( META_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/meta-optimization )
 SET ( META_CONFIG ${CMAKE_CURRENT_BINARY_DIR}/meta-optimization/config )
@@ -186,8 +154,6 @@ INSTALL ( CODE "
 		SET ( GCUDAWORKER_DIR \"\${CMAKE_INSTALL_PREFIX}/\${GCUDAWORKER_DIR}\" )
 	ENDIF ()
 	CMAKE_PATH ( NORMAL_PATH GCUDAWORKER_DIR )
-	SET ( GIMAGE_GPU_CONFIG_FILE \"${GIMAGE_GPU_CONFIG_FILE}\" )
-	SET ( GIMAGE_KERNEL_FILE \"${GIMAGE_KERNEL_FILE}\" )
 	SET ( GIMAGE_MODULE_FILE \"${GIMAGE_MODULE_FILE}\" )
 	SET ( _tuning \"\$ENV{DESTDIR}\${GCUDAWORKER_DIR}/meta-optimization/config/GMetaOptimizerTuning.json\" )
 	MESSAGE ( STATUS \"Installing: \${_tuning}\" )
@@ -207,11 +173,7 @@ IF ( GEM_BUILD_TESTS )
 	TARGET_COMPILE_DEFINITIONS ( GImageIndividualTests PRIVATE
 		"GIMAGE_TEST_TARGET=\"${CMAKE_CURRENT_SOURCE_DIR}/pictures/ml-small.png\""
 		"GIMAGE_TEST_TUNING=\"${META_CONFIG}/GMetaOptimizerTuning.json\""
-		"GIMAGE_TEST_KERNEL_FLOAT=\"${CMAKE_CURRENT_SOURCE_DIR}/kernels/monalisa_eval_float.cu\""
-		"GIMAGE_TEST_KERNEL_DOUBLE=\"${CMAKE_CURRENT_SOURCE_DIR}/kernels/monalisa_eval_double.cu\"" )
-	IF ( GIMAGE_USE_FLOAT )
-		TARGET_COMPILE_DEFINITIONS ( GImageIndividualTests PRIVATE GIMAGE_USE_FLOAT )
-	ENDIF ()
+		"GIMAGE_TEST_KERNEL=\"${CMAKE_CURRENT_SOURCE_DIR}/kernels/monalisa_eval_float.cu\"" )
 	ADD_DEPENDENCIES ( GImageIndividualTests GCUDAWorker )
 	TARGET_LINK_LIBRARIES ( GImageIndividualTests PRIVATE
 		${GENEVA_LIBRARIES} ${Boost_LIBRARIES} PNG::PNG Catch2::Catch2WithMain

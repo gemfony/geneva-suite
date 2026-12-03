@@ -10,9 +10,6 @@
         "n_adaption_threads": 24
     },
     "GGPUConsumer.json": {
-        "kernel_path": "./kernels/monalisa_eval_double.cu"
-    },
-    "GGPUConsumerFloat.json": {
         "kernel_path": "./kernels/monalisa_eval_float.cu"
     }
 }

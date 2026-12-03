@@ -96,7 +96,7 @@ void GImageIndividual::Config::check() const {
 
     // [1,500]: the GPU kernels cache the triangles in the 48 KB of shared memory a block gets
     // (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()); 500 triangles fit with every fitness measure
-    // in both kernels, and fewer triangles leave room for more blocks on a multiprocessor.
+    // in the kernel, and fewer triangles leave room for more blocks on a multiprocessor.
     checkValueRange<std::size_t>(n_triangles, 1, 500, false, false, GFNOWARNING, "n_triangles");
     range(min_size, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_size");
     range(max_size, min_size, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_size");
@@ -196,16 +196,9 @@ Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
 
     Genome::GGenomeBuilder bld;
 
-    // Adds one constrained gimage_fp_t parameter, dispatching to the matching builder channel. The value
-    // type is a parameter of the lambda, so only the branch of that type is compiled: the bounds of a
-    // float parameter are floats, those of a double parameter doubles.
-    auto addParam = [&bld]<typename T>(T init, T lo, T hi) -> Genome::ParamHandle<T> {
-        if constexpr(std::is_same_v<T, float>) {
-            return bld.addFloat(Genome::Bounds{lo, hi}).init(init);
-        }
-        else {
-            return bld.addDouble(Genome::Bounds{lo, hi}).init(init);
-        }
+    // Adds one constrained float parameter (the example's scalar, gimage_fp_t)
+    auto addParam = [&bld](float init, float lo, float hi) -> Genome::ParamHandle<float> {
+        return bld.addFloat(Genome::Bounds{lo, hi}).init(init);
     };
     // The Gauss adaptors live on the OA-owned config (authored in applyConfig()), not the genome layout.
     // Tag each group with its adaptor class -- "main" (size / angles / colours / alpha / background) or
@@ -433,8 +426,7 @@ std::vector<CircleTriangle> GImageIndividual::getTriangleData() const {
  * (Gem::Geneva::MonaLisa::score, shared in GMonaLisaProblem.hpp). This makes the individual evaluable purely
  * on the CPU -- to cross-check the GPU result and compare speed -- while the GGPUConsumer path uses the device
  * kernel. Requires the target image to have been loaded (Gem::Geneva::MonaLisa::loadTarget) beforehand. The
- * genome scalar type is selected at compile time (gimage_fp_t); parameterValues<gimage_fp_t>() is required --
- * parameterValues<float>() on a double genome is refused, and vice-versa.
+ * genome's scalar is gimage_fp_t (float).
  *
  * @return The raw fitness (deviation from the target image) as a one-element vector
  */

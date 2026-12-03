@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// CUDA Mona-Lisa fitness kernel for example cuda-worker -- FP32 version.
+// CUDA Mona-Lisa fitness kernel for example cuda-worker (float).
 //
 // Runtime-compiled by the GGPUConsumer's CUDA backend (NVRTC). The batch is evaluated in ONE launch:
 // one block of 256 threads per item. The kernel takes the steps of the host renderer in

@@ -32,24 +32,12 @@
 /**
  * @file GImageScalar.hpp
  *
- * Compile-time scalar selector for example cuda-worker (the Mona-Lisa problem). By default the
- * whole example -- genome parameters, host rasteriser, GPU marshaller, device ABI and the runtime
- * CUDA kernel -- runs in FLOAT precision: the CMake option GIMAGE_USE_FLOAT (settable from
- * genevaConfig.gcfg) is ON by default and defines the macro of the same name. Switch the option
- * OFF to build the example in DOUBLE precision instead, so FP32 vs FP64 can be compared.
- *
- *   gimage_fp_t                  the scalar type used everywhere in the example.
- *   GIMAGE_DEFAULT_GPUCONFIG     the default GPU-consumer config (selects the matching kernel).
+ * The scalar of example cuda-worker (the Mona-Lisa problem): genome parameters, host rasteriser,
+ * GPU marshaller, device ABI and the runtime CUDA kernel all use float. A consumer GPU runs FP64
+ * at a fraction of its FP32 rate, and an 8-bit image needs no more than float.
  */
 
-#ifdef GIMAGE_USE_FLOAT
 namespace Gem::Geneva {
+/** @brief The scalar type used everywhere in the example */
 using gimage_fp_t = float;
 } // namespace Gem::Geneva
-#define GIMAGE_DEFAULT_GPUCONFIG "./config/GGPUConsumerFloat.json"
-#else
-namespace Gem::Geneva {
-using gimage_fp_t = double;
-} // namespace Gem::Geneva
-#define GIMAGE_DEFAULT_GPUCONFIG "./config/GGPUConsumer.json"
-#endif

@@ -34,7 +34,6 @@
 #include <ranges>
 #include <span>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -71,11 +70,10 @@ namespace Gem::Geneva::MonaLisa {
  *
  * One kernel launch per batch: minimal kernels, full bulk.
  *
- * The scalar type (gimage_fp_t, see GImageScalar.hpp) is selected at COMPILE TIME: FLOAT by default
- * (the CMake option GIMAGE_USE_FLOAT is ON), or DOUBLE when that option is OFF. The marshaller is
- * that scalar end-to-end: GBaseGPUMarshallerT<gimage_fp_t>, so the genome and fitness flat buffers,
- * the device ABI and the CUDA kernel all use it -- no widening/narrowing. The matching device kernel
- * is selected through the default GPU-consumer config.
+ * The scalar is float (gimage_fp_t, see GImageScalar.hpp) end-to-end:
+ * GBaseGPUMarshallerT<gimage_fp_t>, so the genome and fitness flat buffers, the device ABI and the
+ * CUDA kernel (kernels/monalisa_eval_float.cu, named in config/GGPUConsumer.json) all use it -- no
+ * widening/narrowing.
  */
 class GMonaLisaGPUMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<gimage_fp_t> {
 public:
@@ -120,31 +118,27 @@ public:
      * @p dim scalars; see kernelSharedBytes(). The GPU consumer refuses more than a block gets.
      */
     [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {
-        return kernelSharedBytes<gimage_fp_t>((dim - 3) / 10, target().measure);
+        return kernelSharedBytes((dim - 3) / 10, target().measure);
     }
 
     /**
-     * @brief The shared memory the kernel of the scalar @p T needs for @p n_triangles triangles:
-     * the eight warp sums (double), the tile's bit mask (one 32-bit word per 32 triangles, padded to
-     * an even number of words), per triangle 9 scalars in the float kernel (its circumcircle and
-     * corners) or 6 in the double kernel (its corners), and for the fitness measure
+     * @brief The shared memory the kernel needs for @p n_triangles triangles: the eight warp sums
+     * (double), the tile's bit mask (one 32-bit word per 32 triangles, padded to an even number of
+     * words), per triangle 9 scalars (its circumcircle and corners), and for the fitness measure
      * multi_resolution the lower halves of the tile's 4x4 block sums (3 scalars per block), for ssim
      * the colours of the tile's region (its window centres and their halo, 3 scalars per pixel) and
-     * the moments of its rows (per row and window column three in the float kernel, which sums the
-     * three moments of a channel at once, one in the double kernel, which sums them one by one: three
-     * would not fit 500 triangles into 48 KB).
+     * the three moments of its rows of one channel (3 scalars per row and window column).
      * Sized for the triangles in use rather than the most the individual allows, more blocks fit
      * on a multiprocessor. The most triangles an individual may have (500) fit with every measure.
      */
-    template <typename T>
     [[nodiscard]] static constexpr std::size_t
     kernelSharedBytes(std::size_t n_triangles, FitnessMeasure measure = FitnessMeasure::pixel) {
-        constexpr std::size_t scalars_per_triangle = std::is_same_v<T, float> ? 9 : 6;
+        using T = gimage_fp_t;
+        constexpr std::size_t scalars_per_triangle = 9;
         constexpr std::size_t coarse_scalars = (TILE / LEVEL2_EDGE) * (TILE / LEVEL2_EDGE) * 3;
-        constexpr std::size_t moments_per_row = std::is_same_v<T, float> ? 3 : 1;
         constexpr std::size_t region_scalars =
             (TILE + 2 * SSIM_RADIUS) * (TILE + 2 * SSIM_RADIUS) * 3 +
-            (TILE + 2 * SSIM_RADIUS) * TILE * moments_per_row;
+            (TILE + 2 * SSIM_RADIUS) * TILE * 3;
         const std::size_t words = (n_triangles + 31) / 32;
         return (TILE_PARTS / PART_GROUP) * sizeof(double) + (words + words % 2) * 4 +
                n_triangles * scalars_per_triangle * sizeof(T) +

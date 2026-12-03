@@ -113,9 +113,8 @@ constexpr int GII_DEF_IMAGE_HEIGHT = 768;
 typedef std::tuple<std::size_t, std::size_t> SCREENSIZE_t;
 
 // Circle-based triangle model. A host-side inspection/representation (off the fitness/GPU path;
-// populated by getTriangleData()). Its members follow the build's parameter precision
-// (gimage_fp_t = float by default, double when GIMAGE_USE_FLOAT is OFF), so getTriangleData() does
-// not narrow the genome values.
+// populated by getTriangleData()). Its members have the genome's scalar (gimage_fp_t), so
+// getTriangleData() does not narrow the genome values.
 struct CircleTriangle {
     gimage_fp_t r, g, b, a;             // Colors & transparency (0..1)
     gimage_fp_t cx, cy;                 // Middle-coordinates of the circle

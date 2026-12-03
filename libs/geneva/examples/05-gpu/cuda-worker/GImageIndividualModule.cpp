@@ -61,7 +61,6 @@
 
 // Example-local headers
 #include "GImageIndividual.hpp"       // the problem individual + GImageIndividualFactory alias
-#include "GImageScalar.hpp"           // GIMAGE_DEFAULT_GPUCONFIG (matches the compiled scalar)
 #include "GMonaLisaGPUMarshaller.hpp" // the problem's GPU marshaller
 
 namespace {
@@ -82,15 +81,14 @@ void *make_individual() {
 
 /**
  * @brief Contribution 2 -- the GPU marshaller, registered under the "cuda" device target, reading its
- * GPU-consumer config (backend + kernel selection) from the config matching the compiled scalar
- * (GIMAGE_DEFAULT_GPUCONFIG: GGPUConsumer.json for double, GGPUConsumerFloat.json for float).
+ * GPU-consumer config (backend + kernel selection) from ./config/GGPUConsumer.json.
  */
 void *make_marshaller() {
     return new Gem::Geneva::GMarshallerProviderPtr(
         std::make_shared<
             Gem::Geneva::GGPUMarshallerProviderT<Gem::Geneva::MonaLisa::GMonaLisaGPUMarshaller>>(
             "cuda",
-            GIMAGE_DEFAULT_GPUCONFIG
+            "./config/GGPUConsumer.json"
         )
     );
 }
