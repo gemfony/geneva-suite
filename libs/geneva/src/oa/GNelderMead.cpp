@@ -432,19 +432,10 @@ void GNelderMead::init() {
 void GNelderMead::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
-    const std::size_t n_start = this->size();
     const std::size_t block_size = this->getDefaultPopulationSize() / settings_.n_simplices;
 
     // Make sure we have one (randomized) seed individual per simplex first.
-    if(n_start < settings_.n_simplices) {
-        for(std::size_t i = 0; i < (settings_.n_simplices - n_start); i++) {
-            this->push_back(this->at(0)->clone());
-            this->back()->randomInit(activityMode::ACTIVEONLY);
-        }
-    }
-    else if(n_start > settings_.n_simplices) {
-        this->resize(settings_.n_simplices);
-    }
+    this->resizePopulation_(settings_.n_simplices, SlotFill::RANDOM);
 
     // The seeds currently sit at positions 0 .. settings_.n_simplices-1. Re-order them so
     // that seed s ends up at vertexPos(s,0) and fill the rest of every block

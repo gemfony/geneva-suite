@@ -130,20 +130,7 @@ void GStandardPSO2011::resetToOptimizationStart_() {
  * individual; surplus particles are removed.
  */
 void GStandardPSO2011::adjustPopulation_() {
-    if(this->empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "No individuals found in the population. You need to add at least" << '\n'
-            << "one individual before the call to optimize()." << '\n'
-        );
-    }
-
-    while(this->size() < settings_.swarm_size) {
-        this->push_back(this->at(0)->clone());
-    }
-    if(this->size() > settings_.swarm_size) {
-        this->resize(settings_.swarm_size);
-    }
+    this->resizePopulation_(settings_.swarm_size, SlotFill::CLONE);
     // The swarm works in the normalized internal coordinate (boundary-agnostic): a bounded parameter
     // occupies the unit interval [-0.5, 0.5) and an unbounded one its perimeter image, so no per-parameter
     // bounds are needed -- only the count of active floating point parameters.

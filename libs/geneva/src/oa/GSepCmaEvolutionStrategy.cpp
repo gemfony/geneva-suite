@@ -233,25 +233,13 @@ void GSepCmaEvolutionStrategy::setUpStrategyParameters() {
  * personality.
  */
 void GSepCmaEvolutionStrategy::adjustPopulation_() {
-    if(this->empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "No individuals found in the population. You need to add at least" << '\n'
-            << "one individual before the call to optimize()." << '\n'
-        );
-    }
-
-    // Determine the dimension n, then derive lambda/mu/weights/constants.
+    // Determine the dimension n from the first individual (the base refuses a run without one),
+    // then derive lambda/mu/weights/constants.
     determineDimension();
     setUpStrategyParameters();
 
     // Grow the population to lambda offspring, all clones of the prototype.
-    while(this->size() < lambda_) {
-        this->push_back(this->at(0)->clone());
-    }
-    if(this->size() > lambda_) {
-        this->resize(lambda_);
-    }
+    this->resizePopulation_(lambda_, SlotFill::CLONE);
     this->setDefaultPopulationSize(lambda_);
 }
 

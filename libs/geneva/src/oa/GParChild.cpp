@@ -756,39 +756,12 @@ void GParChild::adjustPopulation_() {
         );
     }
 
-    // Check how many individuals have been added already. At least one is required.
-    std::size_t const this_sz = this->size();
-    if(this_sz == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "size of population is 0. Did you add any individuals?" << '\n'
-            << "We need at least one local individual" << '\n'
-        );
-    }
-
-    // Do the smart pointers actually point to any objects ?
-    std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
-    for(const auto &individual : GOptimizationAlgorithmBase::data_cnt_) {
-        if(not individual) { // unique_ptr can be implicitly converted to bool
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "Found empty smart pointer." << '\n'
-            );
-        }
-    }
-
-    // Fill up as required. We are now sure we have a suitable number of individuals to do so
-    if(this_sz < GOptimizationAlgorithmBase::getDefaultPopulationSize()) {
-        this->resize_clone(
+    // Fill up with random individuals; more than the population size are cut by the selection
+    if(this->size() < GOptimizationAlgorithmBase::getDefaultPopulationSize()) {
+        this->resizePopulation_(
             GOptimizationAlgorithmBase::getDefaultPopulationSize(),
-            GOptimizationAlgorithmBase::data_cnt_[0]
+            SlotFill::RANDOM
         );
-
-        // Randomly initialize new items
-        for(it = GOptimizationAlgorithmBase::data_cnt_.begin() + this_sz;
-            it != GOptimizationAlgorithmBase::data_cnt_.end();
-            ++it) {
-            (*it)->randomInit(activityMode::ACTIVEONLY);
-        }
     }
 
     // Adopt the OA-owned adaption configuration for this run (all individuals share the same genome
@@ -937,7 +910,7 @@ void GParChild::performScheduledPopulationGrowth() {
         settings.n_parents = this->getNParents();
         settings.population_size += settings.growth_rate;
 
-        // Add missing items as copies of the last individual in the list
+        // Add missing items as copies of the first individual
         this->resize_clone(
             GOptimizationAlgorithmBase::getDefaultPopulationSize(),
             GOptimizationAlgorithmBase::data_cnt_[0]

@@ -997,7 +997,7 @@ void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
  * Resizes the population to the desired level and does some error checks. This function implements
  * the purely virtual function GOptimizationAlgorithmBase::adjustPopulation() .
  */
-// NOLINTNEXTLINE(readability-function-size) -- switch-driven dispatcher over the initial-population-size cases (empty / single / exactly n_neighborhoods / exactly default_pop_size / arbitrary under or over capacity), each branch already delegating to fillUpNeighborhood1() or a short local loop; the case selection itself is the coherent unit
+// NOLINTNEXTLINE(readability-function-size) -- dispatcher over the initial-population-size cases (up to n_neighborhoods / exactly default_pop_size / under or over capacity), each branch already delegating to fillUpNeighborhood1() or a short local loop; the case selection itself is the coherent unit
 void GSwarmAlgorithm::adjustPopulation_() {
     const std::size_t current_size = this->size();
     const std::size_t default_pop_size = getDefaultPopulationSize();
@@ -1008,28 +1008,9 @@ void GSwarmAlgorithm::adjustPopulation_() {
     n_neighborhood_members_cnt_.resize(n_neighborhoods, settings_.n_neighborhood_members);
     neighborhood_bests_cnt_.resize(n_neighborhoods);
 
-    if(current_size == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "No individuals found in the population." << '\n'
-            << "You need to add at least one individual before" << '\n'
-            << "the call to optimize<>()" << '\n'
-        );
-    }
-    if(current_size == 1) {
-        // Fill up with random items to the number of neighborhoods
-        for(std::size_t i = 1; i < settings_.n_neighborhoods; i++) {
-            this->push_back(this->front()->clone());
-            this->back()->randomInit(activityMode::ACTIVEONLY);
-        }
-
-        // Fill in remaining items in each neighborhood. This will
-        // also take care of the above case, where only one individual
-        // has been added.
-        fillUpNeighborhood1();
-    }
-    else if(current_size == n_neighborhoods) {
-        // Fill in remaining items in each neighborhood.
+    if(current_size <= n_neighborhoods) {
+        // One individual per neighborhood (random ones added), then the remaining members of each
+        this->resizePopulation_(n_neighborhoods, SlotFill::RANDOM);
         fillUpNeighborhood1();
     }
     else if(current_size == default_pop_size) {
@@ -1039,47 +1020,31 @@ void GSwarmAlgorithm::adjustPopulation_() {
         }
     }
     else {
-        if(current_size < settings_.n_neighborhoods) {
-            // First fill up the neighborhoods, if required
-            for(std::size_t m = 0; m < (settings_.n_neighborhoods - current_size); m++) {
-                this->push_back(this->front()->clone());
-                this->back()->randomInit(activityMode::ACTIVEONLY);
-            }
-
-            // Now follow the procedure used for the "settings_.n_neighborhoods" case
-            fillUpNeighborhood1();
+        // More individuals than neighborhoods, but not exactly the default population size: normalise
+        // to exactly default_pop_size without discarding usable individuals or corrupting the
+        // neighborhood topology. adjustPopulation_() runs ONCE at setup; neighborhoods are assigned
+        // POSITIONALLY by the subsequent setIndividualPersonalities(), so here we only need the correct
+        // overall size with every neighborhood at its default member count.
+        if(current_size > default_pop_size) {
+            // Keep as many of the user's individuals as the swarm can hold (the first default_pop_size,
+            // one full set of neighborhoods); drop only the genuine surplus over capacity.
+            this->resize(default_pop_size);
         }
-        else { // current_size > settings_.n_neighborhoods and != default_pop_size
-            // The user supplied more than settings_.n_neighborhoods start individuals but not exactly the default
-            // population size. Normalise to EXACTLY default_pop_size without discarding usable individuals
-            // or corrupting the neighborhood topology. (The old code either resized down to settings_.n_neighborhoods
-            // -- silently dropping the user's extra individuals -- or dumped ALL surplus into the last
-            // neighborhood, leaving the others short. Both were marked "MUST FIX".)
-            //
-            // adjustPopulation_() runs ONCE at setup; neighborhoods are assigned POSITIONALLY by the
-            // subsequent setIndividualPersonalities(), so here we only need the correct overall size with
-            // every neighborhood at its default member count.
-            if(current_size > default_pop_size) {
-                // Keep as many of the user's individuals as the swarm can hold (the first default_pop_size,
-                // one full set of neighborhoods); drop only the genuine surplus over capacity.
-                this->resize(default_pop_size);
-            }
-            else {
-                // settings_.n_neighborhoods < current_size < default_pop_size: clone-fill up to capacity, cycling
-                // round-robin over the user's individuals so their diversity is spread rather than a single
-                // one being duplicated.
-                for(std::size_t k = current_size; k < default_pop_size; k++) {
-                    this->push_back((*(this->begin() + (k % current_size)))->clone());
-                    if(settings_.random_fill_up) {
-                        this->back()->randomInit(activityMode::ACTIVEONLY);
-                    }
+        else {
+            // settings_.n_neighborhoods < current_size < default_pop_size: clone-fill up to capacity,
+            // cycling round-robin over the user's individuals so their diversity is spread rather than
+            // a single one being duplicated.
+            for(std::size_t k = current_size; k < default_pop_size; k++) {
+                this->push_back((*(this->begin() + (k % current_size)))->clone());
+                if(settings_.random_fill_up) {
+                    this->back()->randomInit(activityMode::ACTIVEONLY);
                 }
             }
+        }
 
-            // Every neighborhood now holds exactly its default member count.
-            for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
-                n_neighborhood_members_cnt_[n] = settings_.n_neighborhood_members;
-            }
+        // Every neighborhood now holds exactly its default member count.
+        for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
+            n_neighborhood_members_cnt_[n] = settings_.n_neighborhood_members;
         }
     }
 

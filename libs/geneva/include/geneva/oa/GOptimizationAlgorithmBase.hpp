@@ -1237,9 +1237,13 @@ private:
      *  process was never given one) with this algorithm's late-return budget applied. */
     std::shared_ptr<Gem::Courtier::GBaseConsumerT<Genome::GGenome>> consumerForSubmission_();
 
+    /** @brief Refuses a population without an individual, or with an empty handle, with one message
+     *  that names the algorithm */
+    void requireIndividuals_() const;
+
     /**
-     * @brief Takes over the individuals a new run starts from (the hand-over, see optimize()): checks
-     * that none carries an algorithm's scratch, and brings them into hand-over order
+     * @brief Takes over the individuals a new run starts from (the hand-over, see optimize()): refuses
+     * an empty population, checks that none carries an algorithm's scratch, and brings them into hand-over order
      * (orderForHandOver()), which a set handed over by another run already has.
      */
     void acceptHandOver_();

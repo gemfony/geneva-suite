@@ -777,20 +777,11 @@ void GConjugateGradientDescent::init() {
 void GConjugateGradientDescent::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
-    const std::size_t n_start = this->size();
     const std::size_t children_per_sp =
         this->getDefaultPopulationSize() / settings_.n_starting_points - 1;
 
     // Create the requested number of (randomized) starting points
-    if(n_start < settings_.n_starting_points) {
-        for(std::size_t i = 0; i < (settings_.n_starting_points - n_start); i++) {
-            this->push_back(this->at(0)->clone());
-            this->back()->randomInit(activityMode::ACTIVEONLY);
-        }
-    }
-    else {
-        this->resize(settings_.n_starting_points);
-    }
+    this->resizePopulation_(settings_.n_starting_points, SlotFill::RANDOM);
 
     // Add the difference-quotient children for every starting point
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {

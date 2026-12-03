@@ -57,14 +57,18 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
+#include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GNelderMead.hpp"
+#include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
+#include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
@@ -796,4 +800,71 @@ TEST_CASE(
         CAPTURE(i);
         CHECK(monitor->starts[1][i] == monitor->ends[0][i]);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "every algorithm refuses a run without an individual with one message that names it",
+    "[oa][population][handover]"
+) {
+    auto const refuses = []<typename algorithm_type>() {
+        auto alg = shortRun<algorithm_type>(1);
+        CAPTURE(alg->getAlgorithmName());
+        CHECK_THROWS_WITH(
+            alg->optimize(),
+            ContainsSubstring("\"" + alg->getAlgorithmName() + "\" got no individual to start from")
+        );
+    };
+    refuses.template operator()<OA::GEvolutionaryAlgorithm>();
+    refuses.template operator()<OA::GSimulatedAnnealing>();
+    refuses.template operator()<OA::GNelderMead>();
+    refuses.template operator()<OA::GConjugateGradientDescent>();
+    refuses.template operator()<OA::GStandardPSO2011>();
+    refuses.template operator()<OA::GSepCmaEvolutionStrategy>();
+    refuses.template operator()<OA::GGeneralizedSimulatedAnnealing>();
+    refuses.template operator()<OA::GParameterScan>();
+    refuses.template operator()<OA::GSwarmAlgorithm>();
+    refuses.template operator()<OA::GAntColonyOptimization>();
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "an algorithm sizes its population alike from one or several individuals and keeps the best "
+    "first",
+    "[oa][population][handover]"
+) {
+    // Guards against a setup that depends on how many individuals were given, or that loses the
+    // best of them: each starts from a population of its own size with the best given one at slot 0
+    auto const starts = []<typename algorithm_type>(std::vector<double> const &values) {
+        auto monitor = std::make_shared<HandOverMonitor>();
+        auto alg = shortRun<algorithm_type>(1);
+        for(double const v : values) {
+            auto ind = std::make_unique<HandOverSphere>(v);
+            ind->process();
+            alg->push_back(std::move(ind));
+        }
+        alg->registerMonitor(monitor);
+        alg->optimize();
+        REQUIRE(monitor->starts.size() == 1);
+        return monitor->starts[0];
+    };
+    auto const check = [&starts]<typename algorithm_type>() {
+        auto const from_one = starts.template operator()<algorithm_type>({1.});
+        auto const from_several =
+            starts.template operator()<algorithm_type>({3., 2., 1., 2.5, 1.5});
+        CHECK(from_one.size() == from_several.size());
+        CHECK(from_one.front() == std::vector<double>(3, 1.));
+        CHECK(from_several.front() == std::vector<double>(3, 1.));
+    };
+    check.template operator()<OA::GEvolutionaryAlgorithm>();
+    check.template operator()<OA::GSimulatedAnnealing>();
+    check.template operator()<OA::GNelderMead>();
+    check.template operator()<OA::GConjugateGradientDescent>();
+    check.template operator()<OA::GStandardPSO2011>();
+    check.template operator()<OA::GSepCmaEvolutionStrategy>();
+    check.template operator()<OA::GGeneralizedSimulatedAnnealing>();
+    check.template operator()<OA::GSwarmAlgorithm>();
+    check.template operator()<OA::GAntColonyOptimization>();
 }

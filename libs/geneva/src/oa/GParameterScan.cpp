@@ -827,36 +827,10 @@ std::shared_ptr<GPersonalityTraits> GParameterScan::getPersonalityTraits_() cons
  * @brief Resizes the population to the desired level and does some error checks.
  */
 void GParameterScan::adjustPopulation_() {
-    // Check how many individuals we already have
-    const std::size_t n_start = this->size();
-
-    // Do some error checking ...
-
-    // An empty population is an error
-    if(n_start == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "You didn't add any individuals to the collection. We need at least one." << '\n'
-        );
-    }
-
-    // We want exactly one individual in the beginning. All other registered
-    // individuals will be discarded.
-    if(n_start > 1) {
-        this->resize(1);
-    }
-
-    // Check that we have a valid default population size
-    if(0 == this->getDefaultPopulationSize()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Default-size of the population is 0" << '\n'
-        );
-    }
-
-    // Create the desired number of (identical) individuals in the population.
-    for(std::size_t ind = 1; ind < this->getDefaultPopulationSize(); ind++) {
-        this->push_back(this->at(0)->clone());
-    }
+    // Every slot starts as a copy of the first individual, so that the scan changes only the
+    // parameters it scans; all other individuals given are discarded.
+    this->resizePopulation_(1, SlotFill::CLONE);
+    this->resizePopulation_(this->getDefaultPopulationSize(), SlotFill::CLONE);
 }
 
 /******************************************************************************/

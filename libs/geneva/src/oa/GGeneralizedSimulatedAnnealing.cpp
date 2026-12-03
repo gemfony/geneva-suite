@@ -135,22 +135,7 @@ void GGeneralizedSimulatedAnnealing::resetToOptimizationStart_() {
  * clone of its chain's current slot.
  */
 void GGeneralizedSimulatedAnnealing::adjustPopulation_() {
-    if(this->empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "No individuals found in the population. You need to add at least" << '\n'
-            << "one individual before the call to optimize()." << '\n'
-        );
-    }
-
-    const std::size_t total_size = settings_.n_chains * GSA_SLOTS_PER_CHAIN;
-
-    while(this->size() < total_size) {
-        this->push_back(this->at(0)->clone());
-    }
-    if(this->size() > total_size) {
-        this->resize(total_size);
-    }
+    this->resizePopulation_(settings_.n_chains * GSA_SLOTS_PER_CHAIN, SlotFill::CLONE);
 }
 
 /******************************************************************************/

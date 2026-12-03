@@ -421,13 +421,7 @@ bool GOptimizationAlgorithmBase::halted() const {
  */
 std::size_t
 GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algorithm_name) const {
-    if(this->empty()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "In " << algorithm_name << "::adjustPopulation():" << '\n'
-            << "You didn't add any individuals to the collection. We need at least one." << '\n'
-        );
-    }
+    requireIndividuals_();
 
     const std::size_t n_fp_parms = this->at(0)->countFPParameters(activityMode::ACTIVEONLY);
 
@@ -459,6 +453,29 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
 
 /******************************************************************************/
 /**
+ * @brief Refuses a population without an individual, or with an empty handle, with one message that
+ * names the algorithm: every algorithm builds its population from the individuals it is given.
+ */
+void GOptimizationAlgorithmBase::requireIndividuals_() const {
+    Gem::Common::checkThat(
+        not this->empty(),
+        "The algorithm \"",
+        this->getAlgorithmName(),
+        "\" got no individual to start from. Add at least one before the call to optimize()."
+    );
+    auto const empty_handle =
+        std::ranges::find_if(data_cnt_, [](auto const &p) { return p == nullptr; });
+    Gem::Common::checkThat(
+        empty_handle == data_cnt_.end(),
+        "The algorithm \"",
+        this->getAlgorithmName(),
+        "\" got an empty handle in place of an individual at position ",
+        std::distance(data_cnt_.begin(), empty_handle)
+    );
+}
+
+/******************************************************************************/
+/**
  * @brief Brings the population to @p n_slots individuals: cuts slots from the end, or appends clones
  * of the first individual, due for evaluation, and with SlotFill::RANDOM randomly initialised. The
  * slots that stay are not touched.
@@ -467,12 +484,7 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
  * @param fill How the appended slots are filled
  */
 void GOptimizationAlgorithmBase::resizePopulation_(std::size_t n_slots, SlotFill fill) {
-    Gem::Common::checkThat(
-        not this->empty() && this->front() != nullptr,
-        "The algorithm \"",
-        this->getAlgorithmName(),
-        "\" got no individual to start from. Add at least one before the call to optimize()."
-    );
+    requireIndividuals_();
     Gem::Common::checkThat(
         n_slots > 0,
         "The algorithm \"",
@@ -755,12 +767,13 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
 /******************************************************************************/
 /**
- * @brief Takes over the individuals a new run starts from: checks that none carries an algorithm's
- * scratch (a giver that hands over must clear it, see handOver_() and the accessors of the bests), and
+ * @brief Takes over the individuals a new run starts from: refuses an empty population, checks that
+ * none carries an algorithm's scratch (a giver that hands over must clear it, see handOver_() and the accessors of the bests), and
  * brings them into hand-over order. A set handed over by another run is in that order already; the
  * individuals a user adds may stand in any order.
  */
 void GOptimizationAlgorithmBase::acceptHandOver_() {
+    requireIndividuals_();
     GEM_DEBUG_CHECK(
         std::ranges::all_of(*this, [](auto const &ind) { return ind->scratch().empty(); }),
         "An individual handed to ",
