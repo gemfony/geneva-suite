@@ -63,7 +63,10 @@ public:
 
     /**
      * @brief Selects the device and acquires the kernel described by @p spec (runtime-compiles a
-     * source file, or loads a prebuilt module). Called once before the first evaluate().
+     * source file, or loads a prebuilt module). Called once before the first evaluate(). A source
+     * kernel is compiled with every one of the spec's definitions; a backend that cannot pass them
+     * on (a prebuilt module) refuses a spec that has any, since a kernel compiled without them may
+     * silently compute a default.
      *
      * @param spec The kernel specification (device id, kernel path/entry, launch geometry)
      */
