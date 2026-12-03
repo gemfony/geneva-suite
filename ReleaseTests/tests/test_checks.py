@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from releaseharness.backends.base import CommandResult  # noqa: E402
 from releaseharness import config, matrix, orchestrator  # noqa: E402
-from releaseharness.checks import algorithms, benchmarks, consumers, ctest  # noqa: E402
+from releaseharness.checks import algorithms, benchmarks, consumers, ctest, outoftree  # noqa: E402
 from releaseharness.model import BuildSpec, BuildType, Compiler, GuestOS, Job, Status  # noqa: E402
 from releaseharness.runner import JobContext, git_mounts  # noqa: E402
 
@@ -240,6 +240,28 @@ class NetworkedConsumers(unittest.TestCase):
         self.assertIn("startLocalJobs.sh", script)
         self.assertRegex(script, r"GSimpleOptimizer 2 18830 mqtt ")
         self.assertIn("--wait_for_clients=2", script)
+
+
+class QuickstartAgainstTheInstallation(unittest.TestCase):
+    """The quickstart is built whole against the installation and its own ctest is run; a failing
+    or missing unit test fails the check."""
+
+    def run_check(self, code: int):
+        backend = FakeBackend([(code, "")])
+        with tempfile.TemporaryDirectory(prefix="geneva-harness-checks-") as name:
+            result = outoftree.build_against_install(context(backend, Path(name)))
+        return result, backend.commands[0][-1]
+
+    def test_the_whole_project_is_built_and_its_ctest_run(self) -> None:
+        result, script = self.run_check(0)
+        self.assertIs(result.status, Status.PASS)
+        self.assertNotRegex(script, r"make [^\n]*GStarter\n")
+        self.assertIn("ctest --output-on-failure --no-tests=error", script)
+        self.assertLess(script.index("ctest"), script.index("./GStarter; rc=$?"))
+
+    def test_a_failing_guest_fails_the_check(self) -> None:
+        result, _ = self.run_check(8)
+        self.assertIs(result.status, Status.FAIL)
 
 
 class ContainerInit(unittest.TestCase):
