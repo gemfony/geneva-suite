@@ -637,6 +637,45 @@ std::pair<double, double> zRangeOfPad(const std::vector<RootSeries> &pad) {
 }
 
 /**
+ * @param s A 3-d graph drawn as a curve
+ * @param graph The name of its TGraph2D
+ * @param n The number of its points
+ * @param indent The indentation of every line
+ * @return The statements that draw a line through its points, and its legend sample
+ */
+std::string graph3DCurve(
+    const RootSeries &s,
+    const std::string &graph,
+    std::size_t n,
+    const std::string &indent
+) {
+    GClassicStream out;
+    const auto &x = doublesOf(s, 0);
+    const auto &y = doublesOf(s, 1);
+    const auto &z = doublesOf(s, 2);
+    const std::string lines = "lines_" + graph;
+    const std::string sample = legendObjectOf(s);
+    out << indent << "TPolyLine3D *" << lines << " = new TPolyLine3D(" << n << ");" << '\n' << '\n';
+    for(std::size_t i = 0; i < n; ++i) {
+        out << indent << lines << "->SetPoint(" << i << ", " << x[i] << ", " << y[i] << ", " << z[i]
+            << ");";
+    }
+    // The legend's sample of a curve: the graph's markers and the poly-line's line, in an
+    // object of its own that is never drawn, so that the drawn objects stay as they are.
+    out << '\n'
+        << indent << lines << "->SetLineWidth(3);" << '\n'
+        << indent << lines << "->Draw();" << '\n'
+        << indent << "TGraph *" << sample << " = new TGraph();" << '\n'
+        << indent << sample << "->SetMarkerStyle(" << graph << "->GetMarkerStyle());" << '\n'
+        << indent << sample << "->SetMarkerSize(" << graph << "->GetMarkerSize());" << '\n'
+        << indent << sample << "->SetMarkerColor(" << graph << "->GetMarkerColor());" << '\n'
+        << indent << sample << "->SetLineColor(" << lines << "->GetLineColor());" << '\n'
+        << indent << sample << "->SetLineWidth(" << lines << "->GetLineWidth());" << '\n'
+        << '\n';
+    return out.str();
+}
+
+/**
  * @param s A 3-d graph
  * @param pad The series of its pad (the box of the primary holds the points of its overlays)
  * @param indent The indentation of every line
@@ -732,29 +771,7 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
         << '\n';
 
     if(curveOf(s)) {
-        const auto &x = doublesOf(s, 0);
-        const auto &y = doublesOf(s, 1);
-        const auto &z = doublesOf(s, 2);
-        const std::string lines = "lines_" + graph;
-        const std::string sample = legendObjectOf(s);
-        out << indent << "TPolyLine3D *" << lines << " = new TPolyLine3D(" << n << ");" << '\n'
-            << '\n';
-        for(std::size_t i = 0; i < n; ++i) {
-            out << indent << lines << "->SetPoint(" << i << ", " << x[i] << ", " << y[i] << ", "
-                << z[i] << ");";
-        }
-        // The legend's sample of a curve: the graph's markers and the poly-line's line, in an
-        // object of its own that is never drawn, so that the drawn objects stay as they are.
-        out << '\n'
-            << indent << lines << "->SetLineWidth(3);" << '\n'
-            << indent << lines << "->Draw();" << '\n'
-            << indent << "TGraph *" << sample << " = new TGraph();" << '\n'
-            << indent << sample << "->SetMarkerStyle(" << graph << "->GetMarkerStyle());" << '\n'
-            << indent << sample << "->SetMarkerSize(" << graph << "->GetMarkerSize());" << '\n'
-            << indent << sample << "->SetMarkerColor(" << graph << "->GetMarkerColor());" << '\n'
-            << indent << sample << "->SetLineColor(" << lines << "->GetLineColor());" << '\n'
-            << indent << sample << "->SetLineWidth(" << lines << "->GetLineWidth());" << '\n'
-            << '\n';
+        out << graph3DCurve(s, graph, n, indent);
     }
     return out.str();
 }
