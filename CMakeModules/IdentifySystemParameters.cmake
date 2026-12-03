@@ -30,8 +30,8 @@
 ###############################################################################
 # The build type is CMAKE_BUILD_TYPE alone (build.sh passes BUILDMODE as it): one of
 # GEM_BUILD_TYPES, Debug when none is given (the default of scripts/genevaConfig.gcfg). The cache holds the type in effect, so that whatever
-# reads the cache (an IDE, cmake -L, a script) sees the type the tree is built with. The former
-# second name GEM_BUILD_TYPE is refused with its replacement.
+# reads the cache (an IDE, cmake -L, a script) sees the type the tree is built with. GEM_BUILD_TYPE
+# is refused, with CMAKE_BUILD_TYPE named as the variable to set.
 #
 MACRO (
 	VALIDATE_BUILD_TYPE

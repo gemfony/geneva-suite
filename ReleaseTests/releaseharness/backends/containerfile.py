@@ -35,8 +35,7 @@ IMAGE_BOOST_ROOT = "/opt/boost"
 # The compiled Boost components Geneva links against: GEM_BOOST_LIBS in
 # CMakeModules/CommonGemBuild.cmake, plus process (common, privately). Process is
 # built with boost.process.fs=std, so it needs no Boost.Filesystem (INSTALL).
-# (Serialization and Filesystem are gone since the move to Gem::Weft; the tests
-# use Catch2, not Boost.Test.)
+# The tests use Catch2, not Boost.Test.
 BOOST_LIBRARIES = "json,process,program_options"
 
 

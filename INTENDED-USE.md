@@ -2,7 +2,7 @@
 
 The one home of the collection's intended use (Invariant 20). Invariant 14 measures a generalization
 against it, Invariant 23 measures reviews of public API against it, and the manual states it in its
-appendix chapter "Intended Use" (manual invariant D15). Curated by the maintainer, 2026-11-22.
+appendix chapter "Intended Use" (manual invariant D15).
 
 ## Who uses the collection
 

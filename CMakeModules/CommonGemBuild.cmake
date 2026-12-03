@@ -167,11 +167,9 @@ SET ( COURTIER_MPI_LIBNAME      "gemfony-courtier-mpi" )
 SET ( GENEVA_LIBNAME            "gemfony-geneva" )
 # Geneva's MPI module: built only with the MPI consumer, and loaded at run time (libs/geneva/src)
 SET ( GENEVA_MPI_LIBNAME        "gemfony-geneva-mpi" )
-# The geneva-individuals library was dissolved into the geneva library: the sample
-# individuals live in Gem::Geneva::Individuals under geneva/{include,src}/individuals/ and are
+# The sample individuals live in Gem::Geneva::Individuals under geneva/{include,src}/individuals/ and are
 # packaged next to it (object libraries and loadable modules, libs/geneva/src/CMakeLists.txt),
-# not compiled into gemfony-geneva. There is no separate individuals library (and no
-# GENEVA_INDIVIDUAL_LIBNAME variable — it was removed as an unused leftover of the fold-in).
+# not compiled into gemfony-geneva. There is no separate individuals library.
 
 # The order of the entries is important, as it translates to the linking
 # order in TARGET_LINK_LIBRARIES() later: every library comes before the ones it
@@ -297,9 +295,7 @@ MESSAGE ("========================================\n")
 # GEM_AGGREGATE_TARGET(<name>) creates a custom target depending on EVERY
 # buildsystem target defined in the current directory and all of its
 # subdirectories (recursively). Call it AFTER the ADD_SUBDIRECTORY() calls of
-# a CMakeLists. This replaces hand-maintained DEPENDS lists -- which have
-# silently drifted in the past (commented-out entries, missing sub-aggregates,
-# new tests/benchmarks/examples never added) -- so that anything added under
+# a CMakeLists. No DEPENDS list has to be kept by hand: anything added under
 # the directory is picked up automatically.
 
 FUNCTION(_GEM_COLLECT_TARGETS_RECURSIVE _out_var _dir)

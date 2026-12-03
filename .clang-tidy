@@ -4,50 +4,41 @@
 # check reasonably well. Several Geneva coding conventions require custom
 # checks or human review; see the notes at the end.
 #
-# This is a modernized version of the original Geneva-style configuration.
-# The Geneva Coding Conventions are ~10 years old, written before C++11 was
-# widespread. Where the conventions reference outdated practice (e.g.
-# boost::uint32_t, omitting throw() specs), this config takes a pragmatic
-# modern stance:
+# The rules it enforces beside the conventions:
 #
-# - boost::uint32_t etc. are NOT enforced; std::uint32_t from <cstdint> is the
-#   modern equivalent. The "use sized integer types" spirit is preserved.
-# - The convention "omit throw() in member function declarations" is folded
-#   into a noexcept-aware modern style; we let modernize-use-noexcept guide.
+# - Sized integer types are std::uint32_t etc. from <cstdint>.
+# - Exception specifications are noexcept (modernize-use-noexcept guides).
 # - C++20 features (concepts, ranges, span, format) are encouraged but not
-#   forced, to avoid disruptive changes in legacy code.
+#   forced.
 #
-# Two checks are off because of what clang-tidy 21 and 22 brought:
-# - cppcoreguidelines-pro-bounds-avoid-unchecked-container-access (new) reports
+# Two checks are off:
+# - cppcoreguidelines-pro-bounds-avoid-unchecked-container-access reports
 #   every operator[] on a container. Geneva indexes its containers on purpose; the
 #   related pro-bounds checks are off for the same reason.
-# - bugprone-throwing-static-initialization is the new name of cert-err58-cpp,
-#   which was off already; the old name no longer silences the new one.
+# - bugprone-throwing-static-initialization (cert-err58-cpp) is off; its cert name
+#   does not silence it.
 #
 # Usage:
 #   clang-tidy -p build path/to/file.cpp
 #
 # CLion and VS Code can pick this file up when clang-tidy is enabled.
 #
-# The measure is clang-tidy 23.1.6 (CLion is pointed at the same binary). What 23
-# changed, and the reason for each line below that differs from the 22 version
-# (a comment cannot stand inside the Checks list, so the reasons are here):
-# - hicpp-exception-baseclass, hicpp-multiway-paths-covered and hicpp-signed-bitwise
-#   are gone from 23; bugprone-* enables their successors (bugprone-std-exception-
-#   baseclass, bugprone-unhandled-code-paths, bugprone-signed-bitwise).
-# - One name per check. In 23 every cert-* check, and several cppcoreguidelines-,
-#   google- and performance- checks, are second names (aliases) of a check of another
-#   family. With both names on, a NOLINT that names one leaves the other one reporting,
-#   and an option set under one name does not reach the other (the narrowing option
-#   below was lost that way). So each check is enabled under one name only, the one of
-#   its own family:
-#   - cert-* is no longer enabled as a glob. Its checks run under their own names,
+# The measure is clang-tidy 23.1.6 (CLion is pointed at the same binary). The reasons
+# for the Checks list are here (a comment cannot stand inside it):
+# - bugprone-* enables bugprone-std-exception-baseclass, bugprone-unhandled-code-paths
+#   and bugprone-signed-bitwise (the hicpp checks of those names are not in 23).
+# - One name per check. Every cert-* check, and several cppcoreguidelines-, google- and
+#   performance- checks, are second names (aliases) of a check of another family. With
+#   both names on, a NOLINT that names one leaves the other one reporting, and an option
+#   set under one name does not reach the other. So each check is enabled under one name
+#   only, the one of its own family:
+#   - cert-* is not enabled as a glob. Its checks run under their own names,
 #     which bugprone-*, misc-*, modernize-*, performance-*, concurrency-* and
 #     readability-* enable (cert-env33-c is bugprone-command-processor, cert-err60-cpp
 #     bugprone-exception-copy-constructor-throws, cert-oop54-cpp
 #     bugprone-unhandled-self-assignment, ...). Kept: cert-err33-c, which checks its
 #     own list of C functions (fclose, setvbuf, ...) that bugprone-unused-return-value
-#     does not; and four misc- checks that only their cert name had enabled, now named
+#     does not; and four misc- checks whose cert name is off, named
 #     below (misc-predictable-rand, misc-new-delete-overloads,
 #     misc-anonymous-namespace-in-header, misc-non-copyable-objects).
 #   - Off as second names, the first name in brackets:
@@ -188,8 +179,8 @@ CheckOptions:
   # ------------------------------------------------------------------
   # Identifier naming.
   # ------------------------------------------------------------------
-  # CODING-STYLE 4 (the rules for members, namespaces, globals and the exempt names:
-  # maintainer decisions 2026-11-27). The 'G' prefix and 'T' suffix of template
+  # CODING-STYLE 4 (the rules for members, namespaces, globals and the exempt
+  # names). The 'G' prefix and 'T' suffix of template
   # classes are NOT enforced because the convention says "usually" (4.3).
   readability-identifier-naming.FunctionCase: camelBack
   readability-identifier-naming.MethodCase: camelBack
@@ -232,7 +223,7 @@ CheckOptions:
   # contract, so type aliases and typedefs accept any case.
   readability-identifier-naming.TypeAliasCase: aNy_CasE
   readability-identifier-naming.TypedefCase: aNy_CasE
-  # Template parameters (maintainer decision 2026-11-15): a type or template template
+  # Template parameters: a type or template template
   # parameter is snake_case ending in '_type' (archive_type, derived_type); a single
   # capital letter, with an 's' for a pack (T, U, F, Ts), stays allowed for a parameter
   # without a specific role. A non-type parameter is UPPER_CASE, as the other constants
@@ -320,9 +311,9 @@ CheckOptions:
   # between types of equal bit width -- size_t -> ptrdiff_t in iterator
   # arithmetic (`begin() + n`), int -> float for image dimensions -- are
   # sign/precision concerns rather than truncation: no Geneva container comes
-  # anywhere near PTRDIFF_MAX. Leaving them enabled produced 64 such reports
-  # that buried the findings that matter, namely the 64->32 size_t -> int
-  # truncations at the MPI message-count arguments. Those still warn.
+  # anywhere near PTRDIFF_MAX. Enabled, such reports bury the findings that
+  # matter, the 64->32 size_t -> int truncations at the MPI message-count
+  # arguments. Those still warn.
   bugprone-narrowing-conversions.WarnOnEquivalentBitWidth: 'false'
 
   # A shift count or mask written as a positive literal (x >> 11, v & 0xFF) is not a
