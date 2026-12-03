@@ -943,28 +943,31 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
 
 /**
  * @brief A launch without the kernel's geometry or shared memory scores every individual NaN (an
- * evaluation error); the block size the configuration sets does not matter.
+ * evaluation error) with the fitness measure @p measure, one byte too little included (guards
+ * against a kernel whose own count of its shared memory misses a buffer of the measure); the block
+ * size the configuration sets does not matter.
  */
 template <typename T>
-void checkWrongLaunchGivesNaN() {
+void checkWrongLaunchGivesNaN(MonaLisa::FitnessMeasure measure) {
     auto const canvas = canvasOf<T>(37, 23);
     auto const genomes = randomGenomes<T>(300, 3);
-    const std::size_t needed = sharedFor(genomes.front().size());
+    const std::size_t needed = sharedFor(genomes.front().size(), measure);
+    Kernel<T> kernel(measure);
     for(std::size_t const shared : {needed - 1, std::size_t{0}}) {
         INFO(shared << " bytes of shared memory");
-        for(T const score : Kernel<T>().evaluate(genomes, canvas, shared)) {
+        for(T const score : kernel.evaluate(genomes, canvas, shared)) {
             CHECK(std::isnan(score));
         }
     }
     {
         INFO("128 threads per item");
-        for(T const score : Kernel<T>().evaluate(genomes, canvas, needed, 128)) {
+        for(T const score : kernel.evaluate(genomes, canvas, needed, 128)) {
             CHECK(std::isnan(score));
         }
     }
     INFO("a configured block size of 128");
-    auto const scores = Kernel<T>(128).evaluate(genomes, canvas, needed);
-    CHECK(scores == Kernel<T>().evaluate(genomes, canvas, needed));
+    auto const scores = Kernel<T>(128, measure).evaluate(genomes, canvas, needed);
+    CHECK(scores == kernel.evaluate(genomes, canvas, needed));
     for(T const score : scores) {
         CHECK(not std::isnan(score));
     }
@@ -974,7 +977,10 @@ TEST_CASE(
     "A launch without the kernel's geometry or shared memory scores NaN",
     "[examples][monalisa][gpu]"
 ) {
-    checkWrongLaunchGivesNaN<float>();
+    for(auto const measure : BUILT_MEASURES) {
+        INFO(Gem::Common::enumName(measure));
+        checkWrongLaunchGivesNaN<float>(measure);
+    }
 }
 
 /**
