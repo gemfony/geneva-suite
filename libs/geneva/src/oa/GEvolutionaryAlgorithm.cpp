@@ -366,9 +366,10 @@ void addParetoFront(
  * @brief Adds the iteration's bests to the global archive. In the single-criterion modes these are
  * the parents. In the Pareto modes the archive keeps the non-dominated individuals of the whole run:
  * it becomes the non-dominated subset of its own members and the current Pareto front, so a member
- * leaves only when a later individual dominates it. The archive's own rules then apply as in every
- * mode: one entry per set of parameter values, and beyond its size the worst by the primary
- * criterion are dropped (and forgotten: a later individual they would have dominated may enter).
+ * leaves only when a later individual dominates it, or when the archive is beyond its size and the
+ * trim by hypervolume contribution removes it (and forgets it: a later individual it would have
+ * dominated may enter). In every mode the archive keeps one entry per set of parameter values; in
+ * the single-criterion modes it drops the worst beyond its size.
  *
  * @param best_individuals The global archive
  */
