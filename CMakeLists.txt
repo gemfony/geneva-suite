@@ -1073,6 +1073,16 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(SpecialMemberNolintEffective PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(SpecialMemberNolintEffective S)
 
+	# A Doxygen comment of more than one line is a /** ... */ block, not a run of /// lines
+	# (CODING-STYLE.md, section 3).
+	ADD_TEST(
+		NAME MultiLineDocCommentsAreBlocks
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckDocCommentBlocks.cmake
+	)
+	SET_TESTS_PROPERTIES(MultiLineDocCommentsAreBlocks PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(MultiLineDocCommentsAreBlocks S)
+
 	# Doxygen reports no warning about the libraries' documentation beyond the few that
 	# CMakeModules/DoxygenWarningsAllowed.txt lists with their reason. Needs Doxygen, like the doc
 	# targets.

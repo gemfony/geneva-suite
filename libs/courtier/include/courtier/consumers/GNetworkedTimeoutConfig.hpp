@@ -59,8 +59,10 @@ namespace Gem::Courtier {
 struct GNetworkedTimeoutConfig {
     /// An item in flight longer than this is handed out again (0: never)
     std::chrono::milliseconds reclaim_lease{0};
-    /// A batch without any result for longer than this, counted from its start or its last
-    /// result, is given up: its open items go to the submission policy (0: never)
+    /**
+     * A batch without any result for longer than this, counted from its start or its last
+     * result, is given up: its open items go to the submission policy (0: never)
+     */
     std::chrono::milliseconds give_up_window{0};
 
     /** @brief The keys of the file (Gem::Common::GSettings.hpp) @return The description */

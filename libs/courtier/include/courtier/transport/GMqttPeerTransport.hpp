@@ -135,9 +135,11 @@ struct GMqttOptions {
     std::string host = GMQTTDEFAULTBROKER;  ///< The broker's name or address
     unsigned short port = GMQTTDEFAULTPORT; ///< The broker's port
     std::string topic = GMQTTDEFAULTTOPIC;  ///< The prefix of every topic
-    /// The MQTT keep-alive of every broker connection of these ends (0: none). The server names
-    /// it to its clients; a client's end keeps its own (see the file comment). Twice the interval
-    /// (GMQTTHANDSHAKETIMEOUT without one) bounds the handshake and the close.
+    /**
+     * The MQTT keep-alive of every broker connection of these ends (0: none). The server names
+     * it to its clients; a client's end keeps its own (see the file comment). Twice the interval
+     * (GMQTTHANDSHAKETIMEOUT without one) bounds the handshake and the close.
+     */
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::chrono::seconds keepAlive{GBEASTCONSUMERPINGINTERVAL};
 };
@@ -354,8 +356,10 @@ private:
     boost::asio::any_io_executor handler_executor_; ///< Where the ends' handlers run
     on_peer_type on_peer_;         ///< Set by start(), called on strand_, dropped by endWork()
     GWirePeerId next_peer_id_ = 1; ///< strand_ only
-    /// The connections that have joined, by id, with their server's ends, held weakly (strand_
-    /// only; endWork() stops those that have not ended)
+    /**
+     * The connections that have joined, by id, with their server's ends, held weakly (strand_
+     * only; endWork() stops those that have not ended)
+     */
     std::unordered_map<std::string, std::weak_ptr<GMqttPeer>> ends_;
 
     /// The I/O thread's reservation in the process-wide thread budget

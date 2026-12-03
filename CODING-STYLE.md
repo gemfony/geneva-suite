@@ -171,8 +171,25 @@ bool GExample::operator==(const GExample &cp) const {
 }
 ```
 
+A Doxygen comment of one line may be written `/// ...` above the entity or `///< ...` after it, as for a
+variable or a constant. A comment of more than one line is a `/** ... */` block above the entity, laid out as
+above: `/**` and `*/` on lines of their own, each line of text indented behind a ` * `. A run of `///` lines,
+and a `///<` comment continued on the next line, are not used (test `MultiLineDocCommentsAreBlocks`). This
+concerns Doxygen comments only; a `//` explanation of several lines inside a function body stays as it is.
+
+```cpp
+/// The default port of the server
+constexpr unsigned short DEFAULTPORT = 10000;
+/**
+ * How long a stopping server waits for its connections to end, after it has told every client that
+ * the run has ended
+ */
+constexpr std::chrono::milliseconds STOPGRACE{10'000};
+```
+
 A data member that is **not serialized** says so in its comment, beginning with `transient:` and the reason
-(`///< transient: <why>` after the member, or `/// transient: <why>` above it), so a reader sees at once what
+(`///< transient: <why>` after the member, `/// transient: <why>` above it, or a `/** ... */` block above it
+whose text begins with `transient:` when the reason takes more than one line), so a reader sees at once what
 a checkpoint or the wire does not carry. Where the class has a member list (`localMembers_()`), that list
 stays the one source of what is serialized, loaded and compared (Invariant 4); the comment explains a
 member's absence from it, it does not replace it.

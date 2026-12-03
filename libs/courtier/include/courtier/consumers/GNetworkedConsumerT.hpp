@@ -1103,8 +1103,10 @@ private:
     batch_key_t next_batch_id_ = 0;             ///< Monotonic batch_id source (masked to 40 bits)
     batch_key_t last_served_batch_ = 0; ///< Round-robin cursor across batches (for fairness)
     std::size_t total_pending_ = 0;     ///< Slots PENDING across ALL batches (cv predicate)
-    /// The callers parked by checkoutOrPark(), each as its wake function. Pushed under mtx_,
-    /// popped without it (see announceWork_()).
+    /**
+     * The callers parked by checkoutOrPark(), each as its wake function. Pushed under mtx_,
+     * popped without it (see announceWork_()).
+     */
     Gem::Common::Concurrency::GMPMCQueueT<Gem::Courtier::GWakeFn, 0> parked_;
 
     // --- late-return facility: a result that arrives after its batch finished/timed out is PARKED

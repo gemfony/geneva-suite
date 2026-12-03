@@ -459,7 +459,7 @@ private:
     bool alphaSort_{GII_DEF_ALPHASORT};
     ///< Indicates whether triangles should be sorted according to their alpha channel
     bool changeBGColor_{GII_DEF_CHBGCOLOR}; ///< Whether the background color should be mutated
-    ///< Indicates whether the alpha-channel of triangle colors shall be mutated
+    /// Indicates whether the alpha-channel of triangle colors shall be mutated
     bool mutateAlphaChannel_{GII_DEF_MUTATE_ALPHA_CHANNEL};
 
 protected:

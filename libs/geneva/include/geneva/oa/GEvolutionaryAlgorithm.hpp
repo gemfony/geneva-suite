@@ -495,11 +495,15 @@ private:
     // new run from the sigma in the slots' scratch; a resumed run goes on with its checkpoint's.
     double global_sigma_ = 1.; ///< The single global step size (ONE_FIFTH / CSA)
     double p_sigma_ = 0.;      ///< The CSA evolution-path accumulator (scalar proxy)
-    /// transient: the offspring success rate (fraction of children beating their own parent),
-    /// measured anew before selection reorders the population (see measureOffspringSuccess_)
+    /**
+     * transient: the offspring success rate (fraction of children beating their own parent),
+     * measured anew before selection reorders the population (see measureOffspringSuccess_)
+     */
     double last_p_success_ = 0.;
-    /// transient: the adapted dimension n the controller reasons about, derived from the adaption
-    /// config in init()
+    /**
+     * transient: the adapted dimension n the controller reasons about, derived from the adaption
+     * config in init()
+     */
     std::size_t controller_dim_ = 0;
 
     /***************************************************************************/

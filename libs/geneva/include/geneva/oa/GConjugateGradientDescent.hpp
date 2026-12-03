@@ -511,9 +511,11 @@ private:
     /// transient: the most recent error estimate, a result of the run for the caller
     GHesseErrorResult last_error_estimate_;
 
-    /// transient: the dimensionless difference-quotient step (settings_.finite_step/1000, a fraction of the
-    /// normalized parameter range), recomputed in init(). Uniform across parameters, since the
-    /// step is taken in the normalized internal coordinate, so no per-parameter boundary vectors.
+    /**
+     * transient: the dimensionless difference-quotient step (settings_.finite_step/1000, a fraction of the
+     * normalized parameter range), recomputed in init(). Uniform across parameters, since the
+     * step is taken in the normalized internal coordinate, so no per-parameter boundary vectors.
+     */
     double adjusted_finite_step_ = 0.;
 
     // The per-starting-point conjugate-gradient memory (g_{k-1} / d_{k-1} / history-valid flag)

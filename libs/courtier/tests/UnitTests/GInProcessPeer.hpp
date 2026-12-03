@@ -87,8 +87,10 @@ struct GInProcessFaults {
     bool ignoreClose = false;
     /// true: start() fails; onClosed (FAILED) is reported, onOpen never
     bool failStart = false;
-    /// The longest message this end carries (maxMessageBytes()); a longer one handed to send()
-    /// ends the connection as FAILED, as with the MPI transport
+    /**
+     * The longest message this end carries (maxMessageBytes()); a longer one handed to send()
+     * ends the connection as FAILED, as with the MPI transport
+     */
     std::size_t maxMessageBytes = std::numeric_limits<std::size_t>::max();
 };
 
@@ -697,8 +699,10 @@ private:
     }
 
     Options options_; ///< What the pairs are made with
-    /// Guards executor_ and accepting_: connect_() runs on a client's executor, start(), stop()
-    /// and endWork() on the shell's side
+    /**
+     * Guards executor_ and accepting_: connect_() runs on a client's executor, start(), stop()
+     * and endWork() on the shell's side
+     */
     std::mutex mutex_;
     boost::asio::any_io_executor executor_; ///< Set by start(), dropped by endWork()
     on_peer_type on_peer_; ///< Set by start(), called on the accept thread, dropped by endWork()

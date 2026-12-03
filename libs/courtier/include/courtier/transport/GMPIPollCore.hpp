@@ -280,9 +280,11 @@ private:
     boost::asio::steady_timer timer_;                          ///< The pause between two links
     boost::asio::steady_timer tick_timer_;                     ///< The ticks of the signs of life
 
-    /// The receiver of every rank, by rank (empty for the others), and the executor it is posted
-    /// to. Filled before the chain starts and not changed afterwards (until shutdown()), so it is
-    /// read without a lock.
+    /**
+     * The receiver of every rank, by rank (empty for the others), and the executor it is posted
+     * to. Filled before the chain starts and not changed afterwards (until shutdown()), so it is
+     * read without a lock.
+     */
     std::vector<std::shared_ptr<GMPIPollReceiverI>> receivers_;
     std::vector<boost::asio::any_io_executor> receiver_executors_;
 

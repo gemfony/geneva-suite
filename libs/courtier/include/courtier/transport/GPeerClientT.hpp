@@ -74,18 +74,26 @@ struct GPeerClientOptions {
     Gem::Common::serializationMode mode =
         Gem::Common::serializationMode::GEM_BINARY; ///< The wire format
     // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
-    /// n: how many work items the client holds at once -- the one(s) being evaluated and those
-    /// fetched ahead, so that the transfer of the next item overlaps the evaluation of the current
-    /// one (0 is treated as 1)
+    /**
+     * n: how many work items the client holds at once -- the one(s) being evaluated and those
+     * fetched ahead, so that the transfer of the next item overlaps the evaluation of the current
+     * one (0 is treated as 1)
+     */
     std::size_t prefetchDepth = 1;
-    /// m: how many of the items it holds the client evaluates at the same time; between 1 and
-    /// prefetchDepth, else the client is refused when it is built
+    /**
+     * m: how many of the items it holds the client evaluates at the same time; between 1 and
+     * prefetchDepth, else the client is refused when it is built
+     */
     std::size_t parallelEvaluations = 1;
-    /// How long the client tries to reach a server before its first contact (a HELLO); 0: for as
-    /// long as it runs
+    /**
+     * How long the client tries to reach a server before its first contact (a HELLO); 0: for as
+     * long as it runs
+     */
     std::chrono::milliseconds firstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
-    /// How long the client tries to reach a server again, counted from the end of the last
-    /// connection on which it had contact; 0: for as long as it runs
+    /**
+     * How long the client tries to reach a server again, counted from the end of the last
+     * connection on which it had contact; 0: for as long as it runs
+     */
     std::chrono::milliseconds reconnectLimit = GCLIENTRECONNECTLIMIT;
     // NOLINTEND(readability-identifier-naming)
 };
@@ -866,8 +874,10 @@ private:
     std::atomic<std::uint64_t> n_losses_{0};         ///< Connections lost (any thread)
     std::atomic<std::uint64_t> n_results_resent_{0}; ///< RESULTs sent once more (any thread)
 
-    /// The cache of received blobs and the wire scope around every (de)serialisation (blob
-    /// send-once); used on the decode strand and the compute threads
+    /**
+     * The cache of received blobs and the wire scope around every (de)serialisation (blob
+     * send-once); used on the decode strand and the compute threads
+     */
     Gem::Courtier::GWireBlobRegistry wire_registry_;
     Gem::Courtier::GWireSerializationContext wire_ctx_;
     /// The PULL, encoded once and shared by every send

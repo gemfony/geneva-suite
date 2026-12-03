@@ -190,9 +190,11 @@ struct GPeerHandlers {
     std::move_only_function<void()> onOpen;
     /// One complete message has arrived. The role may take the string.
     std::move_only_function<void(std::string &&)> onMessage;
-    /// The connection is over. Called at most once, and exactly once while the executor runs
-    /// (rule 5). The second argument is what the other end's close said, if one arrived; NORMAL
-    /// if none arrived. The third is a description for the log.
+    /**
+     * The connection is over. Called at most once, and exactly once while the executor runs
+     * (rule 5). The second argument is what the other end's close said, if one arrived; NORMAL
+     * if none arrived. The third is a description for the log.
+     */
     std::move_only_function<void(GPeerEnd, GPeerClose, std::string_view)> onClosed;
     // NOLINTEND(readability-identifier-naming)
 };

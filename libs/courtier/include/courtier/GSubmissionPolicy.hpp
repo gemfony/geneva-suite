@@ -47,11 +47,15 @@ namespace Gem::Courtier {
 // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 //! [courtier-submission-policy#1]
 enum class on_unresolved : Gem::Common::ENUMBASETYPE {
-    /// Cannot continue -- terminate the program (a submitter that needs
-    /// every value)
+    /**
+     * Cannot continue -- terminate the program (a submitter that needs
+     * every value)
+     */
     fatal = 0,
-    /// Refill the slot with a clone of a successfully evaluated item
-    /// (a tolerant submitter)
+    /**
+     * Refill the slot with a clone of a successfully evaluated item
+     * (a tolerant submitter)
+     */
     clone = 1
 };
 //! [courtier-submission-policy#1]

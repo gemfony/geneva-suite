@@ -118,13 +118,17 @@ class GPreallocatedMPMCQueueT final {
         Slot &operator=(Slot &&) = delete;
     };
 
-    /// The semaphores never exceed CAP permits (free_ starts at CAP; items_ tops out at CAP), so CAP
-    /// is a sufficient -- and tight -- LeastMaxValue.
+    /**
+     * The semaphores never exceed CAP permits (free_ starts at CAP; items_ tops out at CAP), so CAP
+     * is a sufficient -- and tight -- LeastMaxValue.
+     */
     static constexpr std::ptrdiff_t SEM_MAX = static_cast<std::ptrdiff_t>(CAP);
 
-    /// How long a blocked producer/consumer sleeps before waking to re-check close(). Work arrival
-    /// wakes it sooner (via a semaphore release); this only bounds how long a *full/empty* wait runs
-    /// before noticing a shutdown.
+    /**
+     * How long a blocked producer/consumer sleeps before waking to re-check close(). Work arrival
+     * wakes it sooner (via a semaphore release); this only bounds how long a *full/empty* wait runs
+     * before noticing a shutdown.
+     */
     static constexpr std::chrono::milliseconds CLOSE_POLL{50};
 
 public:

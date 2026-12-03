@@ -374,9 +374,11 @@ private:
     bool pconst_built_ = false;           ///< Whether pconst_ has been built
     bool several_waves_reported_ = false; ///< Whether warnIfSeveralWaves_() has warned
 
-    /// The one thread that owns the device: every batch is queued to it (see the class comment),
-    /// and it alone touches the members above after construction. Declared last, so it is joined
-    /// before they are destroyed.
+    /**
+     * The one thread that owns the device: every batch is queued to it (see the class comment),
+     * and it alone touches the members above after construction. Declared last, so it is joined
+     * before they are destroyed.
+     */
     mutable Gem::Common::Concurrency::GThreadPool device_thread_{
         "consumer:gpu",
         1,

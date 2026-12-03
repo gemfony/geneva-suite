@@ -74,8 +74,10 @@ struct AdaptionRateCounts;
  * parents.
  */
 struct GParChildSettings : GOptimizationAlgorithmSettings {
-    /// The likelihood for a child to be created by cross-over rather than by duplication (it may
-    /// be mutated nevertheless), in [0, 1]
+    /**
+     * The likelihood for a child to be created by cross-over rather than by duplication (it may
+     * be mutated nevertheless), in [0, 1]
+     */
     double amalgamation_likelihood = DEFAULTAMALGAMATIONLIKELIHOOD;
     /// The size of the population (parents and children); a scheduled growth raises it in a run
     std::size_t population_size = DEFAULTEAPOPULATIONSIZE;

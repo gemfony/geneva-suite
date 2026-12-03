@@ -449,8 +449,10 @@ private:
         std::string where; // the path of this object or array in the tree
     };
 
-    /// The deepest nesting of an archive the parser accepts. An archive nests as deep as the object
-    /// graph that wrote it (a swarm's checkpoint about 43 levels), beyond the parser's default of 32.
+    /**
+     * The deepest nesting of an archive the parser accepts. An archive nests as deep as the object
+     * graph that wrote it (a swarm's checkpoint about 43 levels), beyond the parser's default of 32.
+     */
     static constexpr std::size_t MAX_DEPTH = 1024;
 
     // Parses the document; text that is no JSON is a malformed archive

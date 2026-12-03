@@ -93,8 +93,10 @@ std::atomic<int> slowRunsDone{0};              ///< How many slow runs have happ
 std::atomic<int> evaluations{0};               ///< How many items have been evaluated
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
-/// How long the slow run takes: three ping intervals (see PING_INTERVAL_S below), more than the
-/// idle limit of two. It is a sleep, so it does not depend on how busy the host is.
+/**
+ * How long the slow run takes: three ping intervals (see PING_INTERVAL_S below), more than the
+ * idle limit of two. It is a sleep, so it does not depend on how busy the host is.
+ */
 constexpr auto SLOW_CODEC = std::chrono::seconds(3);
 
 /**

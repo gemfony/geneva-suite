@@ -55,9 +55,11 @@ namespace {
 using boost::asio::ip::tcp;
 using boost::system::error_code;
 
-/// How long stop() waits for the accept loop to close the acceptor, after the call of on_peer under
-/// way, if any. Short and independent of the stop grace, so that a stop takes one grace (the
-/// shell's wait for its clients), not two.
+/**
+ * How long stop() waits for the accept loop to close the acceptor, after the call of on_peer under
+ * way, if any. Short and independent of the stop grace, so that a stop takes one grace (the
+ * shell's wait for its clients), not two.
+ */
 constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
 
 } /* anonymous namespace */

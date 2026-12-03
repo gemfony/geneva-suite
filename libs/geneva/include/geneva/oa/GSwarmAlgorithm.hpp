@@ -402,8 +402,10 @@ protected:
      */
     void updatePersonalBestIfBetter(const std::unique_ptr<Genome::GGenome> &ind_ptr);
 
-    /// The current number of individuals belonging to each neighborhood (sized to the setting
-    /// n_neighborhoods at the start of a run)
+    /**
+     * The current number of individuals belonging to each neighborhood (sized to the setting
+     * n_neighborhoods at the start of a run)
+     */
     std::vector<std::size_t> n_neighborhood_members_cnt_ =
         std::vector<std::size_t>(DEFAULTNNEIGHBORHOODS, 0);
 
@@ -415,8 +417,10 @@ protected:
     // (Per-particle velocities live on each individual's OA scratch as a POD double block --
     //  key AUXKEY_SWARM_VELOCITY in GSwarmAlgorithm.cpp -- not in a parallel vector here.)
 
-    /// transient: the dimensionless velocity cap (a fraction of the normalized unit interval),
-    /// recomputed in init()
+    /**
+     * transient: the dimensionless velocity cap (a fraction of the normalized unit interval),
+     * recomputed in init()
+     */
     double vel_max_ = 0.;
     /// transient: the number of active floating point parameters, recomputed in init()
     std::size_t n_fp_parms_ = 0;

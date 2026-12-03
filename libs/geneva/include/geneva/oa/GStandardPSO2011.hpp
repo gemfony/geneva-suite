@@ -358,13 +358,17 @@ private:
     /// The globally best (minimization) fitness
     double global_best_fitness_ = 0.;
 
-    /// transient: informs_[i][j] == true iff particle i informs particle j; the first iteration of
-    /// every job (a resumed one as well) builds the random topology anew
+    /**
+     * transient: informs_[i][j] == true iff particle i informs particle j; the first iteration of
+     * every job (a resumed one as well) builds the random topology anew
+     */
     std::vector<std::vector<bool>> informs_;
 
-    /// transient: whether the global best improved in the previous iteration; it gates the topology
-    /// rebuild of the next one. init() clears it, so the first iteration of every job builds the
-    /// topology
+    /**
+     * transient: whether the global best improved in the previous iteration; it gates the topology
+     * rebuild of the next one. init() clears it, so the first iteration of every job builds the
+     * topology
+     */
     bool global_best_improved_ = true;
 
     /** @brief Checks the settings (settings_type::check()) */

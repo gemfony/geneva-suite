@@ -250,9 +250,11 @@ public:
     [[noreturn]] void abortJob(int, std::string_view);
 
 private:
-    /// Rank 0's configuration as it travels: whether rank 0 could provide it, then the fields of
-    /// GMPICascadeConfig in their order; if it could not, the length of its reason instead, which
-    /// a broadcast of its own then carries to every rank
+    /**
+     * Rank 0's configuration as it travels: whether rank 0 could provide it, then the fields of
+     * GMPICascadeConfig in their order; if it could not, the length of its reason instead, which
+     * a broadcast of its own then carries to every rank
+     */
     using packed_config_type = std::array<std::int64_t, 5>;
 
     /** @brief The callable of the environment: broadcasts rank 0's configuration, makes the splits */
@@ -327,8 +329,10 @@ private:
     bool served_ = false;                     ///< A member: serve() has run to its end
     std::atomic<bool> role_confirmed_{false}; ///< requireRole() was given role()
     std::atomic_flag aborting_; ///< abortJob() was called; its first call ends the job
-    /// The thread that runs a function of the program for the cascade (a lead's half, setUp(),
-    /// serveRound(), tearDown()); empty while none runs
+    /**
+     * The thread that runs a function of the program for the cascade (a lead's half, setUp(),
+     * serveRound(), tearDown()); empty while none runs
+     */
     std::atomic<std::thread::id> inside_thread_;
     /// The function that inside_thread_ runs, for the message (a string literal)
     std::atomic<const char *> inside_what_{nullptr};
@@ -351,8 +355,10 @@ private:
             inside_what_ = previous_what;
         });
     }
-    /// A lead: the lifecycle passed to lead(), torn down by release(); not owned (it outlives the
-    /// cascade), null if lead() was not called
+    /**
+     * A lead: the lifecycle passed to lead(), torn down by release(); not owned (it outlives the
+     * cascade), null if lead() was not called
+     */
     GMPIGroupLifecycleI *lifecycle_ = nullptr;
 };
 

@@ -462,8 +462,10 @@ private:
     /// transient: the number of active floating point parameters, derived from the genome in init()
     std::size_t n_fp_parms_ = 0;
 
-    /// The k archived solutions (the pheromone), ranked best-first; empty until the first iteration
-    /// of a new run has evaluated its seeds
+    /**
+     * The k archived solutions (the pheromone), ranked best-first; empty until the first iteration
+     * of a new run has evaluated its seeds
+     */
     GACOSolutionArchive archive_;
 
     /// transient: the cached roulette-wheel probabilities p_l, computed from k and q in init()

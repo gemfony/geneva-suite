@@ -2775,8 +2775,10 @@ bool &evaluatesItems() {
     return evaluates;
 }
 
-/// The buffers of at least MIN_SIZE bytes that threads evaluating items allocated and have not
-/// freed yet, while armed. Plain storage under a mutex: nothing here allocates.
+/**
+ * The buffers of at least MIN_SIZE bytes that threads evaluating items allocated and have not
+ * freed yet, while armed. Plain storage under a mutex: nothing here allocates.
+ */
 class EvaluatorBuffers {
 public:
     static constexpr std::size_t MIN_SIZE = 64; ///< Smaller allocations are not recorded

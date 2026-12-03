@@ -662,8 +662,10 @@ std::ostream &operator<<(std::ostream &os, const parSet &p_s);
  */
 struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     std::size_t population_size = DEFAULTPOPULATIONSIZE; ///< The size of the population
-    /// The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
-    /// to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters
+    /**
+     * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
+     * to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters
+     */
     std::string parameter_options = "d(0, -10., 10., 100), d(1, -10., 10., 100)";
     bool scan_randomly = true; ///< Whether the parameters are scanned randomly (or on a grid)
     /// How often a failed evaluation is evaluated again before the run ends
@@ -957,8 +959,10 @@ private:
     /// transient: pointers to all parameter objects of a run, filled from the four lists above
     std::vector<std::shared_ptr<GScanParInterface>> all_par_cnt_;
 
-    /// The number of random scans of the entire parameter space of this run, an "s(N)" of the
-    /// setting parameter_options (0: the parameters are scanned individually)
+    /**
+     * The number of random scans of the entire parameter space of this run, an "s(N)" of the
+     * setting parameter_options (0: the parameters are scanned individually)
+     */
     std::size_t simple_scan_items_ = 0;
     std::size_t scans_performed_ =
         0; ///< Holds the number of processed items so far while a simple scan is performed

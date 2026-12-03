@@ -94,8 +94,11 @@ enum class GFrameKind : Gem::Common::ENUMBASETYPE {
     PULL = 1,   ///< worker -> server: "give me one item"
     WORK = 3,   ///< server -> worker: a work item to process
     RESULT = 8, ///< worker -> server: a processed item's outcome
-    HELLO = 10  ///< server -> worker: the first message (build, keep-alive); worker -> server:
-                ///< the last one of a worker of another build
+    /**
+     * server -> worker: the first message (build, keep-alive); worker -> server: the last one of a
+     * worker of another build
+     */
+    HELLO = 10
 };
 //! [courtier-frame-kind]
 
@@ -131,8 +134,11 @@ enum class consumerType : Gem::Common::ENUMBASETYPE {
 enum class processRole : Gem::Common::ENUMBASETYPE {
     SUBMITTER = 0, ///< Builds the consumer and submits work through it
     CLIENT = 1,    ///< Serves work
-    BYSTANDER = 2  ///< Takes no part in the consumer's protocol (in an MPI cascade: a member; in a
-                   ///< cascade laid out GROUPS_ONLY, every process)
+    /**
+     * Takes no part in the consumer's protocol (in an MPI cascade: a member; in a cascade laid out
+     * GROUPS_ONLY, every process)
+     */
+    BYSTANDER = 2
 };
 
 /******************************************************************************/
@@ -141,75 +147,105 @@ enum class processRole : Gem::Common::ENUMBASETYPE {
  */
 constexpr unsigned short GCONSUMERDEFAULTPORT = 10000;
 const std::string GCONSUMERDEFAULTSERVER = "localhost"; // NOLINT
-/// The address the websocket server listens on by default (--beast_listen_address): every IPv4
-/// interface of the host
+/**
+ * The address the websocket server listens on by default (--beast_listen_address): every IPv4
+ * interface of the host
+ */
 const std::string GCONSUMERDEFAULTLISTENADDRESS = "0.0.0.0"; // NOLINT
 constexpr std::uint16_t GCONSUMERLISTENERTHREADS = 4;
 const Gem::Common::serializationMode GCONSUMERSERIALIZATIONMODE =
     Gem::Common::serializationMode::GEM_BINARY;
-/// The keep-alive interval a server names in its HELLO by default (websocket, MPI and
-/// MQTT; --beast_ping_interval, --mpi_ping_interval, --mqtt_ping_interval). Websocket: after this much
-/// silence a ping is sent, and after twice as much without any inbound data the connection is
-/// closed; the same limit bounds the websocket handshake and the close handshake. On a client the
-/// value holds until its server has named its own in the HELLO (an MQTT client keeps it: its
-/// keep-alive is fixed when it connects to the broker).
+/**
+ * The keep-alive interval a server names in its HELLO by default (websocket, MPI and
+ * MQTT; --beast_ping_interval, --mpi_ping_interval, --mqtt_ping_interval). Websocket: after this much
+ * silence a ping is sent, and after twice as much without any inbound data the connection is
+ * closed; the same limit bounds the websocket handshake and the close handshake. On a client the
+ * value holds until its server has named its own in the HELLO (an MQTT client keeps it: its
+ * keep-alive is fixed when it connects to the broker).
+ */
 constexpr std::chrono::seconds GBEASTCONSUMERPINGINTERVAL{15};
-/// The limit on the websocket handshake and the close handshake when the keep-alive is switched off
-/// (a ping interval of 0), so that neither can wait forever.
+/**
+ * The limit on the websocket handshake and the close handshake when the keep-alive is switched off
+ * (a ping interval of 0), so that neither can wait forever.
+ */
 constexpr std::chrono::seconds GWEBSOCKETHANDSHAKETIMEOUT{30};
-/// The websocket close code that tells a client that the run has ended and it need not come back
-/// (GPeerClose::RUN_ENDED): the first code free for applications.
+/**
+ * The websocket close code that tells a client that the run has ended and it need not come back
+ * (GPeerClose::RUN_ENDED): the first code free for applications.
+ */
 constexpr std::uint16_t GCONSUMERCLOSECODERUNENDED = 4000;
-/// The largest websocket message accepted, in bytes; 0 means no limit. A work item or a result
-/// travels as one message, and its size is the user's business (the MPI transport has no cap
-/// either).
+/**
+ * The largest websocket message accepted, in bytes; 0 means no limit. A work item or a result
+ * travels as one message, and its size is the user's business (the MPI transport has no cap
+ * either).
+ */
 constexpr std::size_t GWEBSOCKETMAXMESSAGEBYTES = 0;
-/// The write buffer of a websocket stream, in bytes. With fragmenting on, a message goes out in
-/// frames of at most this size, so that a control frame never waits behind a large message.
+/**
+ * The write buffer of a websocket stream, in bytes. With fragmenting on, a message goes out in
+ * frames of at most this size, so that a control frame never waits behind a large message.
+ */
 constexpr std::size_t GWEBSOCKETWRITEBUFFERBYTES = 16384;
-/// How many messages a websocket peer reads ahead of its role: while the role has this many
-/// received messages still to handle, the peer stops reading until it has caught up. The protocol
-/// keeps the number far lower (each end sends only what the other has asked for: at most the
-/// client's prefetch depth per direction); the limit only stops a peer that floods. A paused peer
-/// reads nothing, so it answers no ping either: the other end, the one that floods, sees no pong
-/// and is closed by its own idle limit if the pause lasts two ping intervals.
+/**
+ * How many messages a websocket peer reads ahead of its role: while the role has this many
+ * received messages still to handle, the peer stops reading until it has caught up. The protocol
+ * keeps the number far lower (each end sends only what the other has asked for: at most the
+ * client's prefetch depth per direction); the limit only stops a peer that floods. A paused peer
+ * reads nothing, so it answers no ping either: the other end, the one that floods, sees no pong
+ * and is closed by its own idle limit if the pause lasts two ping intervals.
+ */
 constexpr std::size_t GWEBSOCKETMAXUNHANDLEDMESSAGES = 1024;
-/// How long a stopping websocket server waits, after it has told every client that the run has
-/// ended, for the connections to end (GListenerI::stopGrace()). A connection that has not ended by
-/// then is cut off, and its client sees a loss.
+/**
+ * How long a stopping websocket server waits, after it has told every client that the run has
+ * ended, for the connections to end (GListenerI::stopGrace()). A connection that has not ended by
+ * then is cut off, and its client sees a loss.
+ */
 constexpr std::chrono::milliseconds GWEBSOCKETCONSUMERSTOPGRACE{10'000};
 
 /******************************************************************************
  * Defaults of the MQTT transport (transport/GMqttPeerTransport.hpp):
  */
-/// The broker its ends connect to (--mqtt_ip, --mqtt_port), and the prefix of its topics
-/// (--mqtt_topic): a server and its clients meet on the same broker and prefix.
+/**
+ * The broker its ends connect to (--mqtt_ip, --mqtt_port), and the prefix of its topics
+ * (--mqtt_topic): a server and its clients meet on the same broker and prefix.
+ */
 const std::string GMQTTDEFAULTBROKER = "127.0.0.1"; // NOLINT
 constexpr unsigned short GMQTTDEFAULTPORT = 1883;
 const std::string GMQTTDEFAULTTOPIC = "gem"; // NOLINT
-/// The limit on an MQTT end's handshake (the broker's answers, the server's first message) and on
-/// its close when its keep-alive is off; with a keep-alive the limit is twice the interval.
+/**
+ * The limit on an MQTT end's handshake (the broker's answers, the server's first message) and on
+ * its close when its keep-alive is off; with a keep-alive the limit is twice the interval.
+ */
 constexpr std::chrono::seconds GMQTTHANDSHAKETIMEOUT{30};
-/// How long a stopping MQTT server waits, after it has told every client that the run has ended,
-/// for the connections to end (GListenerI::stopGrace()).
+/**
+ * How long a stopping MQTT server waits, after it has told every client that the run has ended,
+ * for the connections to end (GListenerI::stopGrace()).
+ */
 constexpr std::chrono::milliseconds GMQTTCONSUMERSTOPGRACE{10'000};
 
 /******************************************************************************
  * Pauses and time limits of the networked clients and servers:
  */
-/// How often a networked client looks at its halt conditions (maximum run time, a close request)
-/// and at its limits without a server.
+/**
+ * How often a networked client looks at its halt conditions (maximum run time, a close request)
+ * and at its limits without a server.
+ */
 constexpr std::chrono::seconds GCLIENTHALTPOLLINTERVAL{1};
-/// How long a networked client tries to reach a server before its first contact with one (its
-/// HELLO); 0: for as long as it runs (the batch system bounds it).
+/**
+ * How long a networked client tries to reach a server before its first contact with one (its
+ * HELLO); 0: for as long as it runs (the batch system bounds it).
+ */
 constexpr std::chrono::seconds GCLIENTFIRSTCONTACTLIMIT{0};
-/// How long a networked client tries to reach a server again after it has lost its connection,
-/// counted from the end of the last connection on which it had contact (a HELLO); 0: for as long
-/// as it runs.
+/**
+ * How long a networked client tries to reach a server again after it has lost its connection,
+ * counted from the end of the last connection on which it had contact (a HELLO); 0: for as long
+ * as it runs.
+ */
 constexpr std::chrono::seconds GCLIENTRECONNECTLIMIT{600};
-/// The pause of a networked client before it tries to connect again starts at the first value
-/// and doubles with every failed attempt up to the second; the wait is drawn at random from its
-/// second half. Contact with a server sets it back to the first value.
+/**
+ * The pause of a networked client before it tries to connect again starts at the first value
+ * and doubles with every failed attempt up to the second; the wait is drawn at random from its
+ * second half. Contact with a server sets it back to the first value.
+ */
 constexpr std::chrono::milliseconds GCLIENTRECONNECTPAUSEMIN{250};
 constexpr std::chrono::milliseconds GCLIENTRECONNECTPAUSEMAX{30'000};
 /// How long a socket server waits after a failed accept before it accepts again.
@@ -226,10 +262,12 @@ constexpr unsigned int GGPUCONSUMERBLOCKX = 256;
  */
 /// The rank of the submitter in courtier's communicator
 constexpr int RANK_MASTER_NODE = 0;
-/// The message tags of the MPI transport's ends (GMPIPeer): the greeting of the submitter's
-/// listener, a message of the role, and a close (with what it says); and the empty sign of life the
-/// poll sends every rank once per keep-alive interval (GMPIPollCore), which the receiving poll
-/// takes and hands to nobody.
+/**
+ * The message tags of the MPI transport's ends (GMPIPeer): the greeting of the submitter's
+ * listener, a message of the role, and a close (with what it says); and the empty sign of life the
+ * poll sends every rank once per keep-alive interval (GMPIPollCore), which the receiving poll
+ * takes and hands to nobody.
+ */
 constexpr int TAG_PEER_OPEN = 46;
 constexpr int TAG_PEER_MESSAGE = 47;
 constexpr int TAG_PEER_CLOSE = 48;
@@ -240,22 +278,30 @@ constexpr std::uint32_t GMPICONSUMERSESSIONTHREADS = 2;
 /******************************************************************************
  * Constants of the MPI poll core (transport/GMPIPollCore.hpp), the defaults of GMPIPollTiming:
  */
-/// The pause of the MPI poll between two looks without traffic: it starts at the lower bound and
-/// doubles up to the upper one. A received message and a started send reset it.
+/**
+ * The pause of the MPI poll between two looks without traffic: it starts at the lower bound and
+ * doubles up to the upper one. A received message and a started send reset it.
+ */
 constexpr std::chrono::microseconds GMPIPEERPOLLPAUSEMIN{50};
 constexpr std::chrono::microseconds GMPIPEERPOLLPAUSEMAX{1'000};
-/// How many messages the MPI poll receives in one go before it lets other handlers of its
-/// executor have their turn.
+/**
+ * How many messages the MPI poll receives in one go before it lets other handlers of its
+ * executor have their turn.
+ */
 constexpr int GMPIPEERPOLLROUNDS = 16;
-/// How long the MPI poll keeps looking after its last receiver has ended, for sends that have not
-/// completed (a large message to a rank that no longer receives never does).
+/**
+ * How long the MPI poll keeps looking after its last receiver has ended, for sends that have not
+ * completed (a large message to a rank that no longer receives never does).
+ */
 constexpr std::chrono::seconds GMPIPEERDRAINGRACE{2};
 
 /******************************************************************************
  * Constants of the MPI cascade (mpi/GMPICascade.hpp, mpi/GMPICascadeConfig.hpp):
  */
-/// The number of processes of a group of the cascade, its lead included, unless a program or the
-/// cascade's configuration file says otherwise.
+/**
+ * The number of processes of a group of the cascade, its lead included, unless a program or the
+ * cascade's configuration file says otherwise.
+ */
 constexpr std::uint16_t GMPICASCADEDEFAULTGROUPSIZE = 4;
 /// The configuration file of the cascade, relative to the working directory of rank 0.
 inline constexpr std::string_view GMPICASCADECONFIGFILE = "./config/GMPICascade.json";
@@ -316,8 +362,10 @@ enum class dispatchState : Gem::Common::ENUMBASETYPE {
 // batches chunked into several spans, in-round re-dispatch). It deliberately does NOT identify the
 // item across re-dispatch; that LINEAGE identity is SUBMISSION_UUID_TYPE below.
 using CORRELATION_ID_TYPE = std::uint64_t;
-/// The split of the correlation id described above: the slot index in the low bits, the batch id
-/// above it. The slot field bounds one batch to 2^24 items.
+/**
+ * The split of the correlation id described above: the slot index in the low bits, the batch id
+ * above it. The slot field bounds one batch to 2^24 items.
+ */
 constexpr CORRELATION_ID_TYPE GCORRELATIONIDSLOTBITS = 24;
 constexpr CORRELATION_ID_TYPE GCORRELATIONIDBATCHBITS = 40;
 

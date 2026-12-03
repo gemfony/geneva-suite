@@ -64,40 +64,56 @@ struct GWebsocketConsumerConfig {
 
     /// Client: the name or address of the server
     std::string ip = GCONSUMERDEFAULTSERVER;
-    /// Server: the port to listen on (0: a free port, see getPort()). Client: the server's port.
-    /// The command line's default is GCONSUMERDEFAULTPORT instead: there server and client are
-    /// two processes and have to agree on a port without being told
+    /**
+     * Server: the port to listen on (0: a free port, see getPort()). Client: the server's port.
+     * The command line's default is GCONSUMERDEFAULTPORT instead: there server and client are
+     * two processes and have to agree on a port without being told
+     */
     unsigned short port = 0;
     // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
-    /// Server: the IP address it listens on, IPv4 or IPv6, not a host name: "0.0.0.0" (the
-    /// default) every IPv4 interface, "::" every IPv6 interface (on Linux usually IPv4 as well),
-    /// "127.0.0.1" this host only (clients that come through an ssh tunnel), or the address of one
-    /// interface (a cluster's internal network)
+    /**
+     * Server: the IP address it listens on, IPv4 or IPv6, not a host name: "0.0.0.0" (the
+     * default) every IPv4 interface, "::" every IPv6 interface (on Linux usually IPv4 as well),
+     * "127.0.0.1" this host only (clients that come through an ssh tunnel), or the address of one
+     * interface (a cluster's internal network)
+     */
     std::string listenAddress = GCONSUMERDEFAULTLISTENADDRESS;
     /// Both: the serialization of work items on the wire
     Gem::Common::serializationMode serializationMode = GCONSUMERSERIALIZATIONMODE;
-    /// Server: the number of io threads, and of the threads the sessions run on (they encode and
-    /// decode the messages); 0: as many as the hardware threads assigned to the process
+    /**
+     * Server: the number of io threads, and of the threads the sessions run on (they encode and
+     * decode the messages); 0: as many as the hardware threads assigned to the process
+     */
     std::size_t nThreads = GCONSUMERLISTENERTHREADS;
-    /// Both: the silence after which a ping is sent; the connection is closed after twice that
-    /// time without inbound data (0: off). The server names its value to its clients; on a client
-    /// the value holds until its server has named its own in the HELLO.
+    /**
+     * Both: the silence after which a ping is sent; the connection is closed after twice that
+     * time without inbound data (0: off). The server names its value to its clients; on a client
+     * the value holds until its server has named its own in the HELLO.
+     */
     std::chrono::seconds pingInterval = GBEASTCONSUMERPINGINTERVAL;
     /// Both: whether ping, pong and close frames are announced in the log
     bool verboseControlFrames = false;
-    /// Client: n, how many work items it holds at once -- the one(s) being evaluated and those
-    /// fetched ahead, so that the transfer of the next item overlaps the evaluation of the
-    /// current one (1: it asks for the next item when it returns the current one). How many it
-    /// evaluates at the same time is clientParallelEvaluations.
+    /**
+     * Client: n, how many work items it holds at once -- the one(s) being evaluated and those
+     * fetched ahead, so that the transfer of the next item overlaps the evaluation of the
+     * current one (1: it asks for the next item when it returns the current one). How many it
+     * evaluates at the same time is clientParallelEvaluations.
+     */
     std::size_t clientPrefetchDepth = 1;
-    /// Client: m, how many of the items it holds (clientPrefetchDepth) it evaluates at the same
-    /// time; 1 by default, whatever the depth; from 1 to clientPrefetchDepth
+    /**
+     * Client: m, how many of the items it holds (clientPrefetchDepth) it evaluates at the same
+     * time; 1 by default, whatever the depth; from 1 to clientPrefetchDepth
+     */
     std::size_t clientParallelEvaluations = 1;
-    /// Client: how long it tries to reach the server before its first contact with it (0: for as
-    /// long as it runs)
+    /**
+     * Client: how long it tries to reach the server before its first contact with it (0: for as
+     * long as it runs)
+     */
     std::chrono::seconds clientFirstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
-    /// Client: how long it tries to reach the server again after it has lost its connection (0:
-    /// for as long as it runs)
+    /**
+     * Client: how long it tries to reach the server again after it has lost its connection (0:
+     * for as long as it runs)
+     */
     std::chrono::seconds clientReconnectLimit = GCLIENTRECONNECTLIMIT;
     // NOLINTEND(readability-identifier-naming)
 

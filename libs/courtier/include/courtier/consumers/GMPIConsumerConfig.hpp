@@ -64,24 +64,34 @@ struct MPIConsumerConfig {
     // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Both: the serialization of the messages between the submitter and its clients
     Gem::Common::serializationMode serializationMode{Gem::Common::serializationMode::GEM_BINARY};
-    /// Server: the number of threads the sessions run on (they encode and decode the messages);
-    /// 0: as many as the hardware threads assigned to the process. The poll that receives for every
-    /// session runs on a thread of its own besides them.
+    /**
+     * Server: the number of threads the sessions run on (they encode and decode the messages);
+     * 0: as many as the hardware threads assigned to the process. The poll that receives for every
+     * session runs on a thread of its own besides them.
+     */
     std::uint32_t nHandlerThreads{GMPICONSUMERSESSIONTHREADS};
-    /// Server: the keep-alive interval in seconds (0: off). Every rank is sent a sign of life that
-    /// often; a rank not heard from for more than twice that long is lost, and the job is ended
-    /// where MPI would be finalized. The clients take it from the HELLO.
+    /**
+     * Server: the keep-alive interval in seconds (0: off). Every rank is sent a sign of life that
+     * often; a rank not heard from for more than twice that long is lost, and the job is ended
+     * where MPI would be finalized. The clients take it from the HELLO.
+     */
     std::chrono::seconds pingInterval = GBEASTCONSUMERPINGINTERVAL;
-    /// Client: n, how many work items it holds at once -- the one(s) being evaluated and those
-    /// fetched ahead, so that the transfer of the next item overlaps the evaluation of the
-    /// current one (1: it asks for the next item when it returns the current one). How many items
-    /// it evaluates at the same time is clientParallelEvaluations.
+    /**
+     * Client: n, how many work items it holds at once -- the one(s) being evaluated and those
+     * fetched ahead, so that the transfer of the next item overlaps the evaluation of the
+     * current one (1: it asks for the next item when it returns the current one). How many items
+     * it evaluates at the same time is clientParallelEvaluations.
+     */
     std::size_t clientPrefetchDepth = 2;
-    /// Client: m, how many of the items it holds (clientPrefetchDepth) it evaluates at the same
-    /// time; 1 by default; from 1 to clientPrefetchDepth
+    /**
+     * Client: m, how many of the items it holds (clientPrefetchDepth) it evaluates at the same
+     * time; 1 by default; from 1 to clientPrefetchDepth
+     */
     std::size_t clientParallelEvaluations = 1;
-    /// Client: seconds it waits for the submitter's greeting before it gives up (0: for as long
-    /// as it runs)
+    /**
+     * Client: seconds it waits for the submitter's greeting before it gives up (0: for as long
+     * as it runs)
+     */
     std::chrono::seconds clientFirstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
     // NOLINTEND(readability-identifier-naming)
 

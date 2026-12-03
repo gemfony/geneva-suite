@@ -46,13 +46,14 @@ namespace Gem::Courtier::GPU {
  * kernel without recompiling.
  */
 struct GGPUConsumerConfig {
-    BackendKind backend = BackendKind::CUDA; ///< The GPU consumer is device-only: the file names
-                                             ///< "cuda", any other name ("cpu" among them) is
-                                             ///< refused when it is read. To run on the CPU, use
-                                             ///< a CPU consumer instead (e.g. --consumer stc)
-    std::string kernel_path;                 ///< path to the kernel source / prebuilt module
-    std::string kernel_entry = "evaluate";   ///< kernel entry-point name
-    int device_id = 0;                       ///< which device
+    /**
+     * The GPU consumer is device-only: the file names "cuda", any other name ("cpu" among them) is
+     * refused when it is read. To run on the CPU, use a CPU consumer instead (e.g. --consumer stc)
+     */
+    BackendKind backend = BackendKind::CUDA;
+    std::string kernel_path;               ///< path to the kernel source / prebuilt module
+    std::string kernel_entry = "evaluate"; ///< kernel entry-point name
+    int device_id = 0;                     ///< which device
     unsigned int block_x = Gem::Courtier::GGPUCONSUMERBLOCKX; ///< launch block size (x)
 
     /**

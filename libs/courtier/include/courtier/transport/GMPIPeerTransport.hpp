@@ -271,8 +271,10 @@ private:
     GPeerHandlers handlers_;     ///< On the strand; dropped at the end
     GState state_ = GState::NEW; ///< On the strand
     bool role_open_ = false;     ///< On the strand: the role was told of the open
-    /// On the strand: the other rank knows that the connection is over -- it was sent this end's
-    /// close, or it closed itself (tellOther_())
+    /**
+     * On the strand: the other rank knows that the connection is over -- it was sent this end's
+     * close, or it closed itself (tellOther_())
+     */
     bool other_told_ = false;
     std::deque<GArrival> waiting_; ///< On the strand: what arrived before it could be handled
     std::atomic<bool> close_requested_{false}; ///< close() was called, or the end has ended
@@ -349,8 +351,10 @@ private:
 
     GIoContext poll_context_; ///< Where the poll runs
     std::optional<boost::asio::executor_work_guard<GIoContext::executor_type>> work_guard_;
-    /// Made by start(); declared after its context. Touched by the owner's calls only, one at a
-    /// time (GListenerI)
+    /**
+     * Made by start(); declared after its context. Touched by the owner's calls only, one at a
+     * time (GListenerI)
+     */
     std::shared_ptr<GMPIPollCore> core_;
 
     on_peer_type on_peer_; ///< Set by start(), called on the poll's thread, dropped by endWork()
@@ -400,8 +404,10 @@ public:
 private:
     std::shared_ptr<GMPICallsI> calls_; ///< The MPI calls on courtier's communicator
     GMPIPeerOptions options_;           ///< How the peer and the poll are set up
-    /// Made by the first connect(); touched by connect() and the destructor, never at the same
-    /// time (GConnectorI)
+    /**
+     * Made by the first connect(); touched by connect() and the destructor, never at the same
+     * time (GConnectorI)
+     */
     std::shared_ptr<GMPIPollCore> core_;
     std::weak_ptr<GMPIPeer> peer_; ///< The end made by connect(); told at the end of the work
     /// Set by cancel() and by the destructor; shared with the handler that reports the peer
