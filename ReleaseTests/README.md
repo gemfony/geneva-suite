@@ -19,7 +19,7 @@ cd ReleaseTests
 # 1. Diagnose the environment (backends + GPU) and get actionable advice:
 python3 release_test.py doctor
 
-# 2. Build the container images (distribution packages only, about a minute each):
+# 2. Build the container images (distribution packages only; a minute each, the CUDA one ~7):
 python3 release_test.py provision
 
 # 3. Base mode: build Geneva (Debug, gcc + clang) and run the SHORT checks:
@@ -57,7 +57,9 @@ missing and how to fix it.
   installs, from the distribution's packages, what INSTALL names for building
   Geneva on Debian/Ubuntu: BOTH GCC and Clang, CMake, Catch2 and Boost (JSON,
   ProgramOptions, Process; Ubuntu 26.10 ships 1.90.0), plus Doxygen and Graphviz
-  for `make doc`, and OpenMPI in the MPI variant. Nothing is built from source.
+  for `make doc` and mosquitto for the MQTT tests, OpenMPI in the MPI variant, and
+  the CUDA toolkit and libpng in the CUDA variant. Nothing is built from source:
+  an image takes about a minute (1.2 GB), the CUDA one about seven (8.8 GB).
 * **Boost must be 1.90 or newer.** The image build reads `BOOST_VERSION` from the
   installed headers and stops with a message on an older one; the floor is read
   from `CMakeModules/GemRequirements.cmake`, where the build states it.
