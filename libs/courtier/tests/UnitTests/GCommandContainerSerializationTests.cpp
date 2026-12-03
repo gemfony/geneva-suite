@@ -110,7 +110,7 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * The protocol contract this suite exists for (it replaces the old one-payload-shape round-trip):
+ * The protocol contract this suite exists for:
  * EVERY frame kind, with EVERY payload alternative it may carry, round-trips in BOTH codecs -- and a
  * frame carries ONLY its own alternative, so nothing inert rides along.
  */
@@ -206,8 +206,7 @@ TEST_CASE("A message whose kind is not a GFrameKind does not decode", "[courtier
         test_container_type got{GFrameKind::NONE};
         CHECK_THROWS(container_from_string(message, got, mode));
 
-        // A value below the highest kind that GFrameKind does not have is no frame either -- also
-        // the kinds of earlier protocols, such as the former blob request (6) and reply (7)
+        // A value below the highest kind that GFrameKind does not have is no frame either
         for(const auto gap : std::initializer_list<Gem::Common::ENUMBASETYPE>{2, 4, 5, 6, 7, 9}) {
             INFO("kind: " << gap);
             test_container_type unused{GFrameKind::PULL};
@@ -259,8 +258,8 @@ TEST_CASE("The head of a frame is read by itself", "[courtier][serialization]") 
 
 /******************************************************************************/
 /**
- * A serialization mode that is not one of the two is refused in both directions. Regression: a frame
- * took every mode other than JSON for the binary codec, so it wrote and read binary bytes for it.
+ * A serialization mode that is not one of the two is refused in both directions: a frame does not
+ * take every mode other than JSON for the binary codec.
  */
 TEST_CASE(
     "A frame refuses a serialization mode that is not one of the two",

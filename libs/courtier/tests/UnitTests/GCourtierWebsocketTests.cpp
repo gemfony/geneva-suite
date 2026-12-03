@@ -338,10 +338,10 @@ TEST_CASE(
     "courtier(websocket): a client whose server vanishes ends at its reconnect limit",
     "[courtier][websocket][net]"
 ) {
-    // Regression (2026-07-18): every fatal client transport path (read/write error, decode
-    // failure, invalid command) set close_code_ but never tore the connection down, so the
-    // 1-second halt-poll timer kept io_context::run() alive forever -- the client hung instead
-    // of terminating. A minimal one-shot server stands in for a crashed server process: it
+    // Every fatal client transport path (read/write error, decode failure, invalid command) tears
+    // the connection down, so the 1-second halt-poll timer does not keep io_context::run() alive
+    // forever -- the client terminates instead of hanging. A minimal one-shot server stands in for
+    // a crashed server process: it
     // completes the websocket handshake, greets the client with HELLO (contact), reads its first
     // pull, closes its acceptor and hard-closes the TCP socket without a websocket close handshake. The
     // client connects again, is refused, and its run() must return BY ITSELF at its reconnect
@@ -408,7 +408,7 @@ TEST_CASE(
     CHECK(client->terminalErrorFlagged()); // the limit, not a halt from outside
 
     if(not returned.load()) {
-        // Rescue a hung client (the pre-fix behaviour) so the jthread can join and the test
+        // Rescue a hung client so the jthread can join and the test
         // FAILS instead of deadlocking the suite.
         client->flagCloseRequested();
     }
@@ -457,7 +457,7 @@ TEST_CASE(
 /******************************************************************************/
 // A client for which there is no work is not sent away to ask again after a pause: its session is
 // parked with the consumer and answers as soon as there is an item. So an idle client causes no
-// traffic, and none of the pauses that used to add to every iteration.
+// traffic, and no pause adds to an iteration.
 //
 // Checked without timing: after an idle phase every client is parked; a batch is evaluated
 // completely; afterwards every client is parked again. With a prefetch depth above one a session owes several answers but is

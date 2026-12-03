@@ -1013,8 +1013,8 @@ TEST_CASE(
 // the other end sends a close frame and then neither reads nor ends the TCP connection, so the
 // close handshake cannot finish and Beast ends it by its time limit. The peer must still report a
 // regular close by the other end, not an expired idle limit -- the other end did say that it
-// closes. (In a gate run the same case once came about by chance: a client's close arrived just
-// as the server's keep-alive timer expired.)
+// closes. The same case also arises by chance, when a client's close arrives just as the server's
+// keep-alive timer expires.
 TEST_CASE(
     "GWebsocketPeer reports a close of the other end as such when the connection does not end",
     "[courtier][websocket][peer]"

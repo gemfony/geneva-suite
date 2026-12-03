@@ -29,16 +29,15 @@
 
 /**
  * Multi-process exerciser for the courtier MPI consumer with LARGE work items, to cover the path
- * that the former fixed 20 KB MPI message-size cap (GMPICONSUMERMAXMESSAGESIZE, since removed) would
- * have rejected. Each work item carries thousands of doubles, so its serialized wire message far
- * exceeds 20 KB; the consumer must still deliver it both ways (master -> worker -> master) now that
- * receives are sized dynamically via MPI_Iprobe + MPI_Get_count.
+ * of messages above 20 KB. Each work item carries thousands of doubles, so its serialized wire
+ * message far exceeds 20 KB; the consumer must deliver it both ways (master -> worker -> master),
+ * with receives sized dynamically via MPI_Iprobe + MPI_Get_count.
  *
  * Like GCourtierMpiExerciser, MPI fixes the rank layout at launch, so this is launched by CTest via
  * `mpirun -np N`: rank 0 is the submitter (its consumer serves work and drives the batch), every
  * other rank a client (GMPIConsumerWorkerNodeT). The master prints OK / FAIL and returns 0 only
  * when every (large) item made the full round-trip AND a single item genuinely serializes to more
- * than the old cap (so the test is proven to exercise the formerly-rejected size).
+ * than 20 KB (so the test is proven to exercise the large-message path).
  */
 
 #include "common/GGlobalDefines.hpp"
@@ -62,8 +61,8 @@ using Gem::Courtier::GRandomNumberContainer;
 
 namespace {
 
-// The former fixed MPI message-size cap. A payload above this is exactly what could not be delivered
-// before the cap was removed.
+// 20 KB: a payload above it needs the dynamically-sized receive path; a fixed-size receive buffer
+// of this size would refuse it.
 constexpr std::size_t OLD_MPI_CAP_BYTES = 1024 * 20;
 
 // Each item holds this many doubles. At ~8 bytes per double in a binary archive this is ~40 KB --
@@ -73,7 +72,7 @@ constexpr std::size_t DOUBLES_PER_ITEM = 5000;
 // A small number of items keeps the test quick while still spreading work across the worker ranks.
 constexpr std::size_t N_ITEMS = 8;
 
-/** @brief Serialized size (binary) of one work item, used to prove the payload exceeds the old cap. */
+/** @brief Serialized size (binary) of one work item, used to prove the payload exceeds 20 KB. */
 std::size_t serialized_size_of_one_item() {
     GRandomNumberContainer probe(DOUBLES_PER_ITEM);
     Gem::Weft::GBinaryOArchive oa;
@@ -101,8 +100,8 @@ int main(int argc, char **argv) {
 
     auto consumer = std::make_shared<c2::GMPIConsumerT<GRandomNumberContainer>>(environment);
 
-    // Confirm the payload really is larger than the old cap, so a pass genuinely exercises the
-    // path that the 20 KB cap would have rejected (rather than silently using tiny items).
+    // Confirm the payload really is larger than 20 KB, so a pass genuinely exercises the
+    // large-message path (rather than silently using tiny items).
     const std::size_t item_bytes = serialized_size_of_one_item();
     if(item_bytes <= OLD_MPI_CAP_BYTES) {
         std::println(

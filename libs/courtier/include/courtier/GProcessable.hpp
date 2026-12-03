@@ -610,8 +610,7 @@ protected:
      * item is marked PROCESSED BEFORE post-processing runs -- a post-processor refines an
      * ALREADY-EVALUATED item (e.g. by a short sub-optimization) and rejects a dirty one -- and an
      * item that flagged an error (ERROR_FLAGGED) keeps its error status: PROCESSED is never
-     * assigned and post-processing is skipped. (Two hand-synced copies of this orchestration once
-     * let a double-PROCESSED status bug in.)
+     * assigned and post-processing is skipped.
      *
      * The lifecycle is the two halves beginProcessingLifecycle_() and
      * completeProcessingLifecycle_() run back to back. An execution environment that evaluates a

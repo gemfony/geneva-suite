@@ -459,7 +459,7 @@ TEST_CASE(
 
 /******************************************************************************/
 // Late-return buffer mechanism: a result that arrives after its batch finished/timed out is
-// no longer silently dropped -- with the buffer enabled it is parked (bounded + TTL'd), and every
+// not silently dropped -- with the buffer enabled it is parked (bounded + TTL'd), and every
 // drop (disabled buffer, capacity overflow, TTL expiry) is counted observably. Only the return of a
 // slot that had not returned when its batch ended is parked, so these tests let a batch retire with
 // slots abandoned by a slow worker (run_abandoning_forever) and check in that worker's copies late.
@@ -628,8 +628,7 @@ TEST_CASE(
 /******************************************************************************/
 // The retained-originals store is itself TTL-bounded: a clone kept so a slow worker's later payload-only
 // return can be applied must not be held forever if that worker never returns. The late_returns_ FIFO
-// aging is pinned above; this is its retained-store counterpart (evictRetainedOriginals_locked), so the
-// Phase-6 aging-store consolidation has the retention aging characterized directly, not just indirectly.
+// aging is pinned above; this is its retained-store counterpart (evictRetainedOriginals_locked).
 /******************************************************************************/
 
 TEST_CASE(
@@ -943,7 +942,7 @@ TEST_CASE("courtier(routing): a return for a put-back slot is accepted", "[court
     p->process();
     consumer.checkin(std::move(p)); // the first holder returns after all
 
-    // The slot must be done now. Before the fix the return was dropped and the slot served again.
+    // The slot must be done now: the return is not dropped, and the slot is not served again.
     auto again = consumer.checkout();
     CHECK(again == nullptr);
     if(again) { // let the batch finish so the test ends instead of hanging
@@ -1010,9 +1009,9 @@ TEST_CASE("courtier(routing): duplicates and empty checkouts are counted", "[cou
 }
 
 /******************************************************************************/
-// A clone that throws at checkout. The slot used to be marked IN_FLIGHT and counted out of the
-// pending set before the clone was made; when the clone threw, the exception left checkout() with
-// the slot in flight and nobody holding it, and without a time limit the batch never ended.
+// A clone that throws at checkout. The slot is marked IN_FLIGHT and counted out of the pending
+// set only once the clone is made: a throwing clone must not leave checkout() with the slot in
+// flight and nobody holding it, so that without a time limit the batch would never end.
 
 namespace {
 

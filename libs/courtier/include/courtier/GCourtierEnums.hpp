@@ -84,7 +84,7 @@ enum class run_state : Gem::Common::ENUMBASETYPE {
  *    in its payload. It asks for nothing.
  *
  * NONE is the cleared/default state of a frame container, never a transmitted frame. The values are
- * part of the wire format; the gaps are kinds of earlier protocols. A message of any other kind is
+ * part of the wire format; the numbers in the gaps name no kind. A message of any other kind is
  * not a frame: its head cannot be read (see isFrameKind()). The end of a run is not a frame: the
  * transport's close says it (GPeerClose::RUN_ENDED).
  */

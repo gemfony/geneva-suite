@@ -60,9 +60,9 @@ using Gem::Courtier::GFaultyContainer;
 
 /******************************************************************************/
 // An item whose processing throws something other than a g_processing_exception -- here the
-// gem_exception the processing lifecycle throws for an item that is not due -- used to leave
+// gem_exception the processing lifecycle throws for an item that is not due -- does not leave
 // processWorkFrame() and end the worker. It is returned flagged instead; only a WORK frame without
-// an item is still an error.
+// an item is an error.
 
 TEST_CASE(
     "courtier(client): processWorkFrame returns an item that cannot be processed flagged",

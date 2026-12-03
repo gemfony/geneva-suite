@@ -2986,8 +2986,8 @@ TEST_CASE(
     "GPeerClientT: a result is sent in the buffer it was encoded in",
     "[courtier][peer][client]"
 ) {
-    // Regression: the io thread's handler that sends an encoded RESULT was not mutable, so its
-    // captured bytes were const and makeMessage() copied the whole message once more.
+    // The io thread's handler that sends an encoded RESULT is mutable, so its captured bytes are
+    // not const and makeMessage() does not copy the whole message once more.
     constexpr std::uint32_t LIMIT = 4;
     auto sent = std::make_shared<SentResults>();
     auto evaluations = std::make_shared<Evaluations>();
