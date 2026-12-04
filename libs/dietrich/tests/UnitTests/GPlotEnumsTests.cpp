@@ -44,7 +44,8 @@ TEST_CASE("dimensions: numeric round-trip preserves value", "[dietrich][enums]")
         std::ostringstream oss;
         oss << std::to_underlying(d);
         std::istringstream iss(oss.str());
-        dimensions out{};
+        // Starts from another value, so that a read that changes nothing fails the check
+        dimensions out = d == dimensions::Dim1 ? dimensions::Dim2 : dimensions::Dim1;
         iss >> out;
         CHECK(out == d);
     }
@@ -54,7 +55,7 @@ TEST_CASE("dimensions: round-trip through its stream operators", "[dietrich][enu
     std::ostringstream os;
     os << dimensions::Dim3;
     std::istringstream is(os.str());
-    dimensions out{};
+    dimensions out = dimensions::Dim1;
     is >> out;
     CHECK(out == dimensions::Dim3);
 }

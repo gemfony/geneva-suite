@@ -39,7 +39,7 @@
  */
 
 // Standard header files
-#include <math.h>
+#include <cmath>
 
 #include <fstream>
 #include <iostream>
@@ -60,10 +60,8 @@ using namespace boost;
 const std::size_t NENTRIES = 100000;
 const std::size_t NBINS = 100;
 
-std::uniform_real_distribution<double> uniform_real_distribution;
-
 // NOLINTNEXTLINE(readability-function-size) -- main() of a doc-program: builds the fixed set of dependent-distribution histograms, fills them in one sampling loop, and hands them to GPlotDesigner
-int main(int argc, char **argv) {
+int main() {
     double x1 = NAN;
     double x2 = NAN;
     double x3 = NAN;
@@ -74,6 +72,7 @@ int main(int argc, char **argv) {
     double sum4 = NAN;
 
     auto const gr_ptr = std::make_shared<GRandomT<randomSource::QUEUE>>();
+    std::uniform_real_distribution<double> uniform_real_distribution;
 
     auto const x1_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 1.);
     auto const x2_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 1.);

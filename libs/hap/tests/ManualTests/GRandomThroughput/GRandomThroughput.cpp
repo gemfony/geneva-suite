@@ -61,32 +61,35 @@
  * @return The achieved throughput in double random numbers per second
  */
 template <Gem::Hap::randomSource S>
-double run_measurement(std::uint32_t packageSize, std::uint32_t nCycles, double lo, double hi) {
+double runMeasurement(std::uint32_t package_size, std::uint32_t n_cycles, double lo, double hi) {
     Gem::Hap::GRandomT<S> gr;
-    std::vector<double> payload(packageSize);
+    std::vector<double> payload(package_size);
+    // Drawing with the proxy of the dependent type changes the distribution; the check does not see
+    // that call as a change
+    // NOLINTNEXTLINE(misc-const-correctness)
     std::uniform_real_distribution<double> uniform_real(lo, hi);
 
-    std::chrono::system_clock::time_point const startTime = std::chrono::system_clock::now();
-    for(std::uint32_t c = 0; c < nCycles; c++) {
+    std::chrono::system_clock::time_point const start_time = std::chrono::system_clock::now();
+    for(std::uint32_t c = 0; c < n_cycles; c++) {
         for(auto &p : payload) {
             p = uniform_real(gr);
         }
-        std::sort(payload.begin(), payload.end());
+        std::ranges::sort(payload);
     }
-    std::chrono::system_clock::time_point const endTime = std::chrono::system_clock::now();
-    std::chrono::duration<double> const duration = endTime - startTime;
+    std::chrono::system_clock::time_point const end_time = std::chrono::system_clock::now();
+    std::chrono::duration<double> const duration = end_time - start_time;
 
-    return static_cast<double>(nCycles * packageSize) / duration.count();
+    return static_cast<double>(n_cycles * package_size) / duration.count();
 }
 
 // NOLINTNEXTLINE(readability-function-size) -- main() of a manual test: CLI parsing, then a switch selecting which randomSource to benchmark via run_measurement()
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
-    std::uint16_t nProducerThreads = 4;
-    std::uint32_t packageSize = 10000;
-    std::uint32_t nCycles = 1000;
-    double lowerBoundary = 0.;
-    double upperBoundary = 1.;
+    std::uint16_t n_producer_threads = 4;
+    std::uint32_t package_size = 10000;
+    std::uint32_t n_cycles = 1000;
+    double lower_boundary = 0.;
+    double upper_boundary = 1.;
     std::string source = "queue";
 
     //----------------------------------------------------------------
@@ -96,45 +99,45 @@ int main(int argc, char **argv) {
     // Specify command line options
     gpb.registerCLParameter<std::uint16_t>(
         "n_producer_threads,n",
-        nProducerThreads // the variable to be filled
+        n_producer_threads // the variable to be filled
         ,
-        nProducerThreads // the default
+        n_producer_threads // the default
         ,
         "The number of threads for the production of random numbers"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "package_size,p",
-        packageSize // the variable to be filled
+        package_size // the variable to be filled
         ,
-        packageSize // the default
+        package_size // the default
         ,
         "The amount of random numbers to be read in one go"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "cycles,c",
-        nCycles // the variable to be filled
+        n_cycles // the variable to be filled
         ,
-        nCycles // the default
+        n_cycles // the default
         ,
         "The number of times that a vector should be filled with random numbers"
     );
 
     gpb.registerCLParameter<double>(
         "lower_boundary,l",
-        lowerBoundary // the variable to be filled
+        lower_boundary // the variable to be filled
         ,
-        lowerBoundary // the default
+        lower_boundary // the default
         ,
         "The lower boundary for the production of random numbers"
     );
 
     gpb.registerCLParameter<double>(
         "upper_boundary,u",
-        upperBoundary // the variable to be filled
+        upper_boundary // the variable to be filled
         ,
-        upperBoundary // the default
+        upper_boundary // the default
         ,
         "The upper boundary for the production of random numbers"
     );
@@ -156,41 +159,41 @@ int main(int argc, char **argv) {
     //----------------------------------------------------------------
 
     // Configure the random number factory
-    Gem::Hap::randomFactory()->setNProducerThreads(nProducerThreads);
+    Gem::Hap::randomFactory()->setNProducerThreads(n_producer_threads);
 
     // Run the measurement loop for the requested source (the proxy is the only
     // thing that differs between sources; see run_measurement()).
     double throughput = 0.;
     if(source == "queue") {
-        throughput = run_measurement<Gem::Hap::randomSource::QUEUE>(
-            packageSize,
-            nCycles,
-            lowerBoundary,
-            upperBoundary
+        throughput = runMeasurement<Gem::Hap::randomSource::QUEUE>(
+            package_size,
+            n_cycles,
+            lower_boundary,
+            upper_boundary
         );
     }
     else if(source == "local") {
-        throughput = run_measurement<Gem::Hap::randomSource::LOCAL>(
-            packageSize,
-            nCycles,
-            lowerBoundary,
-            upperBoundary
+        throughput = runMeasurement<Gem::Hap::randomSource::LOCAL>(
+            package_size,
+            n_cycles,
+            lower_boundary,
+            upper_boundary
         );
     }
     else if(source == "staged") {
-        throughput = run_measurement<Gem::Hap::randomSource::STAGED>(
-            packageSize,
-            nCycles,
-            lowerBoundary,
-            upperBoundary
+        throughput = runMeasurement<Gem::Hap::randomSource::STAGED>(
+            package_size,
+            n_cycles,
+            lower_boundary,
+            upper_boundary
         );
     }
     else if(source == "quarantine") {
-        throughput = run_measurement<Gem::Hap::randomSource::QUARANTINE>(
-            packageSize,
-            nCycles,
-            lowerBoundary,
-            upperBoundary
+        throughput = runMeasurement<Gem::Hap::randomSource::QUARANTINE>(
+            package_size,
+            n_cycles,
+            lower_boundary,
+            upper_boundary
         );
     }
     else {

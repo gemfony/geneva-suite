@@ -54,6 +54,7 @@
 #include <random>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -69,10 +70,10 @@ using Gem::Hap::GRandom;
 namespace {
 
 enum class Mode {
-    Raw,
-    Uniform,
-    Normal,
-    BiNormal
+    RAW,
+    UNIFORM,
+    NORMAL,
+    BI_NORMAL
 };
 
 } // namespace
@@ -80,10 +81,10 @@ enum class Mode {
 namespace Gem::Common {
 template <>
 inline constexpr auto enum_names_v<Mode> = std::to_array<std::pair<Mode, std::string_view>>(
-    {{Mode::Raw, "raw"},
-     {Mode::Uniform, "uniform_real"},
-     {Mode::Normal, "normal"},
-     {Mode::BiNormal, "bi_normal"}}
+    {{Mode::RAW, "raw"},
+     {Mode::UNIFORM, "uniform_real"},
+     {Mode::NORMAL, "normal"},
+     {Mode::BI_NORMAL, "bi_normal"}}
 );
 } /* namespace Gem::Common */
 
@@ -91,14 +92,14 @@ namespace {
 
 // Sustained throughput: nProxies threads, each with its own proxy, draw
 // total/nProxies values via the chosen mode. Returns numbers/second.
-double sustained(unsigned nProxies, std::uint64_t total, Mode mode, double &wall_ms) {
-    const std::uint64_t per = total / nProxies;
+double sustained(unsigned n_proxies, std::uint64_t total, Mode mode, double &wall_ms) {
+    const std::uint64_t per = total / n_proxies;
     std::vector<std::thread> ts;
-    ts.reserve(nProxies);
+    ts.reserve(n_proxies);
 
-    auto t0 = clk::now();
-    for(unsigned i = 0; i < nProxies; ++i) {
-        ts.emplace_back([per, mode]() {
+    auto const t0 = clk::now();
+    for(unsigned i = 0; i < n_proxies; ++i) {
+        ts.emplace_back([per, mode] {
             GRandom gr;
             std::uniform_real_distribution<double> ud(0., 1.);
             std::normal_distribution<double> nd;
@@ -107,16 +108,16 @@ double sustained(unsigned nProxies, std::uint64_t total, Mode mode, double &wall
             volatile double dsink = 0.;
             for(std::uint64_t k = 0; k < per; ++k) {
                 switch(mode) {
-                case Mode::Raw:
+                case Mode::RAW:
                     isink ^= gr();
                     break;
-                case Mode::Uniform:
+                case Mode::UNIFORM:
                     dsink += ud(gr);
                     break;
-                case Mode::Normal:
+                case Mode::NORMAL:
                     dsink += nd(gr);
                     break;
-                case Mode::BiNormal:
+                case Mode::BI_NORMAL:
                     dsink += bd(gr);
                     break;
                 }
@@ -125,11 +126,12 @@ double sustained(unsigned nProxies, std::uint64_t total, Mode mode, double &wall
             (void)dsink;
         });
     }
-    for(auto &t : ts)
+    for(auto &t : ts) {
         t.join();
+    }
     double const secs = std::chrono::duration<double>(clk::now() - t0).count();
     wall_ms = secs * 1000.0;
-    return static_cast<double>(per * nProxies) / secs;
+    return static_cast<double>(per * n_proxies) / secs;
 }
 
 struct LatResult {
@@ -139,73 +141,83 @@ struct LatResult {
 
 // Burst latency: nProxies threads released simultaneously by a barrier; each
 // records the latency of every raw draw. Returns p50/p99/p999 over all draws.
-LatResult burst_latency(unsigned nProxies, std::uint64_t perProxy) {
-    std::vector<std::vector<long long>> lat(nProxies);
-    std::barrier gate(static_cast<std::ptrdiff_t>(nProxies) + 1);
+LatResult burstLatency(unsigned n_proxies, std::uint64_t per_proxy) {
+    std::vector<std::vector<long long>> lat(n_proxies);
+    std::barrier gate(static_cast<std::ptrdiff_t>(n_proxies) + 1);
     std::vector<std::thread> ts;
-    ts.reserve(nProxies);
+    ts.reserve(n_proxies);
 
-    for(unsigned p = 0; p < nProxies; ++p) {
-        ts.emplace_back([&, p]() {
+    for(unsigned p = 0; p < n_proxies; ++p) {
+        ts.emplace_back([&, p] {
             GRandom gr;
             auto &v = lat[p];
-            v.reserve(static_cast<std::size_t>(perProxy));
+            v.reserve(static_cast<std::size_t>(per_proxy));
             gate.arrive_and_wait();
-            for(std::uint64_t k = 0; k < perProxy; ++k) {
-                auto a = clk::now();
+            for(std::uint64_t k = 0; k < per_proxy; ++k) {
+                auto const a = clk::now();
                 volatile std::uint64_t const x = gr();
-                auto b = clk::now();
+                auto const b = clk::now();
                 (void)x;
                 v.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(b - a).count());
             }
         });
     }
     gate.arrive_and_wait();
-    auto t0 = clk::now();
-    for(auto &t : ts)
+    auto const t0 = clk::now();
+    for(auto &t : ts) {
         t.join();
+    }
     double const secs = std::chrono::duration<double>(clk::now() - t0).count();
 
     std::vector<long long> all;
-    all.reserve(static_cast<std::size_t>(nProxies) * perProxy);
-    for(auto &v : lat)
+    all.reserve(static_cast<std::size_t>(n_proxies) * per_proxy);
+    for(auto &v : lat) {
         all.insert(all.end(), v.begin(), v.end());
-    std::sort(all.begin(), all.end());
-    auto pct = [&](double q) -> long long {
-        if(all.empty())
+    }
+    std::ranges::sort(all);
+    auto const pct = [&](double q) -> long long {
+        if(all.empty()) {
             return 0;
+        }
         return all[static_cast<std::size_t>(q * static_cast<double>(all.size() - 1))];
     };
     LatResult r;
     r.p50 = pct(0.50);
     r.p99 = pct(0.99);
     r.p999 = pct(0.999);
-    r.throughput = static_cast<double>(nProxies * perProxy) / secs;
+    r.throughput = static_cast<double>(n_proxies * per_proxy) / secs;
     return r;
 }
 
 } // namespace
 
 // NOLINTNEXTLINE(readability-function-size) -- main() of a benchmark program: CLI parsing followed by the sustained-throughput sweep and the burst-latency measurement, printed as one TSV report
-int main(int argc, char **argv) {
-    std::setvbuf(stdout, nullptr, _IONBF, 0);
+int main(int argc, char *const *argv) {
+    // Unbuffered output only shows each line sooner; if it cannot be set, the default buffering stays
+    std::ignore = std::setvbuf(stdout, nullptr, _IONBF, 0);
 
     bool quick = false;
     bool gpu = false;
-    unsigned proxies_override = 0, producers = 0;
+    unsigned proxies_override = 0;
+    unsigned producers = 0;
     std::uint64_t total_override = 0;
     for(int i = 1; i < argc; ++i) {
         std::string const a = argv[i];
-        if(a == "--quick")
+        if(a == "--quick") {
             quick = true;
-        else if(a == "--gpu")
+        }
+        else if(a == "--gpu") {
             gpu = true;
-        else if(a == "--proxies" && i + 1 < argc)
+        }
+        else if(a == "--proxies" && i + 1 < argc) {
             proxies_override = Gem::Common::from_string<unsigned>(argv[++i]);
-        else if(a == "--producers" && i + 1 < argc)
+        }
+        else if(a == "--producers" && i + 1 < argc) {
             producers = Gem::Common::from_string<unsigned>(argv[++i]);
-        else if(a == "--total" && i + 1 < argc)
+        }
+        else if(a == "--total" && i + 1 < argc) {
             total_override = Gem::Common::from_string<std::uint64_t>(argv[++i]);
+        }
     }
 
     // Before the first draw: a source that has started on the CPU stays there
@@ -214,8 +226,8 @@ int main(int argc, char **argv) {
         Gem::Hap::randomFactory()->setNProducerThreads(static_cast<std::uint16_t>(producers));
     }
 
-    const std::uint64_t total =
-        total_override ? total_override : (quick ? 50'000'000ULL : 500'000'000ULL);
+    const std::uint64_t default_total = quick ? 50'000'000ULL : 500'000'000ULL;
+    const std::uint64_t total = total_override ? total_override : default_total;
 
     std::println(
         "Hap benchmark -- {} (factory + proxy){}",
@@ -226,7 +238,7 @@ int main(int argc, char **argv) {
 
     // ---- sustained throughput ----
     std::println("case\tmode\t\tproxies\tthroughput_Mnum_s\twall_ms");
-    const Mode modes[] = {Mode::Raw, Mode::Uniform, Mode::Normal, Mode::BiNormal};
+    const Mode modes[] = {Mode::RAW, Mode::UNIFORM, Mode::NORMAL, Mode::BI_NORMAL};
     const unsigned counts_full[] = {1, 4, 16};
     const unsigned counts_quick[] = {1, 4};
     const unsigned *counts = quick ? counts_quick : counts_full;
@@ -236,10 +248,12 @@ int main(int argc, char **argv) {
         // Distributions cost several raw draws each; scale the work down so every
         // scenario takes a comparable wall time.
         std::uint64_t mode_total = total;
-        if(m == Mode::Uniform)
+        if(m == Mode::UNIFORM) {
             mode_total = total / 4;
-        else if(m == Mode::Normal || m == Mode::BiNormal)
+        }
+        else if(m == Mode::NORMAL || m == Mode::BI_NORMAL) {
             mode_total = total / 8;
+        }
         for(int c = 0; c < n_counts; ++c) {
             unsigned const np = proxies_override ? proxies_override : counts[c];
             double wall = 0.;
@@ -251,16 +265,18 @@ int main(int argc, char **argv) {
                 tput / 1e6,
                 wall
             );
-            if(proxies_override)
+            if(proxies_override) {
                 break; // honour the explicit proxy count once
+            }
         }
     }
 
     // ---- burst latency (raw draws, synchronised start) ----
     std::println();
-    const unsigned burst_proxies = proxies_override ? proxies_override : (quick ? 16 : 64);
+    const unsigned default_burst_proxies = quick ? 16 : 64;
+    const unsigned burst_proxies = proxies_override ? proxies_override : default_burst_proxies;
     const std::uint64_t per = quick ? 50'000ULL : 200'000ULL;
-    LatResult const lr = burst_latency(burst_proxies, per);
+    LatResult const lr = burstLatency(burst_proxies, per);
     std::println(
         "burst: {} proxies x {} raw draws | {:.2f} Mnum/s | p50={} ns  p99={} ns  p999={} ns",
         burst_proxies,

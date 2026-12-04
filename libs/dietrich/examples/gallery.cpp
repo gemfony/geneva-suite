@@ -47,7 +47,8 @@ using namespace Gem::Dietrich;
 
 // NOLINTNEXTLINE(readability-function-size) -- single demo main assembling the four gallery pads (curve, helix, 1-d and 2-d histograms) and writing all three backend scripts
 int main() {
-    std::mt19937 rng(20260623); // a fixed seed -> reproducible figures
+    // A standard engine with a fixed seed: the figures are the same in every run
+    std::mt19937 rng(20260623); // NOLINT(bugprone-random-generator-seed)
     std::normal_distribution<double> nd(0., 1.);
 
     GDataLog log("Dietrich gallery", 2, 2); // four pads

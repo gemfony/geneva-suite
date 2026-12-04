@@ -65,7 +65,7 @@ using namespace Gem::Hap;
 namespace {
 
 /** The number of draws per distribution: some 60 per bin of a uniform histogram. */
-constexpr std::size_t n_draws = 6000;
+constexpr std::size_t N_DRAWS = 6000;
 
 /** The range a uniform or boolean draw must lie in, and whether its upper bound belongs to it. */
 struct DrawnRange {
@@ -81,10 +81,10 @@ struct DrawnRange {
 struct Figure {
     std::string name; // the macro is <name>.C
     bool integral;    // TH1I for integer draws, TH1F for real ones
-    int nBins;
+    int n_bins;
     double low;
     double high;
-    std::string xTitle;
+    std::string x_title;
     std::vector<std::string> legend;
     std::vector<double> marks;
     std::optional<DrawnRange> range;
@@ -98,7 +98,7 @@ std::string fmt(double value) {
 
 template <typename distribution_type>
 std::vector<double> draw(distribution_type &distribution, GRandomBase &gr) {
-    std::vector<double> draws(n_draws);
+    std::vector<double> draws(N_DRAWS);
     for(auto &d : draws) {
         d = static_cast<double>(distribution(gr));
     }
@@ -118,16 +118,16 @@ Figure uniformReal(
     const double b = distribution.b();
     const double margin = 10. * (b - a) / 100.;
     return {
-        name,
-        false,
-        120,
-        a - margin,
-        b + margin,
-        "x",
-        {"Uniform double", std::format("on [{}, {})", fmt(a), fmt(b))},
-        {},
-        DrawnRange{a, b, false},
-        draw(distribution, gr)
+        .name = name,
+        .integral = false,
+        .n_bins = 120,
+        .low = a - margin,
+        .high = b + margin,
+        .x_title = "x",
+        .legend = {"Uniform double", std::format("on [{}, {})", fmt(a), fmt(b))},
+        .marks = {},
+        .range = DrawnRange{.low = a, .high = b, .closed = false},
+        .draws = draw(distribution, gr)
     };
 }
 
@@ -140,16 +140,16 @@ Figure uniformInteger(
     const double a = distribution.a();
     const double b = distribution.b();
     return {
-        name,
-        true,
-        static_cast<int>(b - a) + 3,
-        a - 1.5,
-        b + 1.5,
-        "x",
-        {"Uniform integer", std::format("on [{}, {}]", fmt(a), fmt(b))},
-        {},
-        DrawnRange{a, b, true},
-        draw(distribution, gr)
+        .name = name,
+        .integral = true,
+        .n_bins = static_cast<int>(b - a) + 3,
+        .low = a - 1.5,
+        .high = b + 1.5,
+        .x_title = "x",
+        .legend = {"Uniform integer", std::format("on [{}, {}]", fmt(a), fmt(b))},
+        .marks = {},
+        .range = DrawnRange{.low = a, .high = b, .closed = true},
+        .draws = draw(distribution, gr)
     };
 }
 
@@ -157,16 +157,16 @@ Figure uniformInteger(
 Figure
 boolean(const std::string &name, std::bernoulli_distribution &distribution, GRandomBase &gr) {
     return {
-        name,
-        true,
-        4,
-        -1.5,
-        2.5,
-        "drawn value (0 = false, 1 = true)",
-        {"Boolean", std::format("p(true) = {}", fmt(distribution.p()))},
-        {},
-        DrawnRange{0., 1., true},
-        draw(distribution, gr)
+        .name = name,
+        .integral = true,
+        .n_bins = 4,
+        .low = -1.5,
+        .high = 2.5,
+        .x_title = "drawn value (0 = false, 1 = true)",
+        .legend = {"Boolean", std::format("p(true) = {}", fmt(distribution.p()))},
+        .marks = {},
+        .range = DrawnRange{.low = 0., .high = 1., .closed = true},
+        .draws = draw(distribution, gr)
     };
 }
 
@@ -189,7 +189,7 @@ std::string rangeProblem(const Figure &figure) {
         return std::format(
             "{}: {} draws did not reach both bounds of a closed range",
             figure.name,
-            n_draws
+            N_DRAWS
         );
     }
     return {};
@@ -205,13 +205,13 @@ bool writeMacro(const Figure &figure) {
         << "  TCanvas *cc = new TCanvas(\"cc\",\"cc\",0,0,1200,800);\n"
         << "  " << (figure.integral ? "TH1I" : "TH1F") << " *h = new "
         << (figure.integral ? "TH1I" : "TH1F") << "(\"" << figure.name << "\",\"" << figure.name
-        << "\"," << figure.nBins << "," << fmt(figure.low) << "," << fmt(figure.high) << ");\n";
+        << "\"," << figure.n_bins << "," << fmt(figure.low) << "," << fmt(figure.high) << ");\n";
     // Each draw at full precision: one just below an upper bound must not be written as the bound.
     for(const double d : figure.draws) {
         ofs << "  h->Fill(" << fmt(d) << ");\n";
     }
     // The headroom above the histogram keeps the legend clear of it.
-    ofs << "  h->GetXaxis()->SetTitle(\"" << figure.xTitle << "\");\n"
+    ofs << "  h->GetXaxis()->SetTitle(\"" << figure.x_title << "\");\n"
         << "  h->GetYaxis()->SetTitle(\"number of entries\");\n"
         << "  h->GetYaxis()->SetTitleOffset(1.2);\n"
         << "  h->SetMaximum(1.35 * h->GetMaximum());\n"
@@ -256,32 +256,35 @@ int main() {
     const double d_half = dgauss.distance() / 2.;
     const double d_wide = std::max(dgauss.sigma1(), dgauss.sigma2());
     const std::vector<Figure> figures{
-        {"rng-gauss",
-         false,
-         200,
-         g_mean - 5.2 * g_sigma,
-         g_mean + 5.2 * g_sigma,
-         "x",
-         {"Normal distribution", std::format("mean = {}, #sigma = {}", fmt(g_mean), fmt(g_sigma))},
-         {g_mean},
-         std::nullopt,
-         draw(gauss, gr)},
-        {"rng-dgauss",
-         false,
-         200,
-         d_mean - d_half - 6. * d_wide,
-         d_mean + d_half + 6. * d_wide,
-         "x",
-         {"Two normal distributions",
-          std::format("mean = {}, distance = {}", fmt(d_mean), fmt(dgauss.distance())),
-          std::format(
-              "#sigma_{{1}} = {}, #sigma_{{2}} = {}",
-              fmt(dgauss.sigma1()),
-              fmt(dgauss.sigma2())
-          )},
-         {d_mean - d_half, d_mean + d_half},
-         std::nullopt,
-         draw(dgauss, gr)},
+        {.name = "rng-gauss",
+         .integral = false,
+         .n_bins = 200,
+         .low = g_mean - 5.2 * g_sigma,
+         .high = g_mean + 5.2 * g_sigma,
+         .x_title = "x",
+         .legend =
+             {"Normal distribution",
+              std::format("mean = {}, #sigma = {}", fmt(g_mean), fmt(g_sigma))},
+         .marks = {g_mean},
+         .range = std::nullopt,
+         .draws = draw(gauss, gr)},
+        {.name = "rng-dgauss",
+         .integral = false,
+         .n_bins = 200,
+         .low = d_mean - d_half - 6. * d_wide,
+         .high = d_mean + d_half + 6. * d_wide,
+         .x_title = "x",
+         .legend =
+             {"Two normal distributions",
+              std::format("mean = {}, distance = {}", fmt(d_mean), fmt(dgauss.distance())),
+              std::format(
+                  "#sigma_{{1}} = {}, #sigma_{{2}} = {}",
+                  fmt(dgauss.sigma1()),
+                  fmt(dgauss.sigma2())
+              )},
+         .marks = {d_mean - d_half, d_mean + d_half},
+         .range = std::nullopt,
+         .draws = draw(dgauss, gr)},
         uniformReal("rng-even", even, gr),
         uniformReal("rng-evenwb", evenwb, gr),
         uniformInteger("rng-discrete", discrete, gr),
