@@ -75,15 +75,24 @@ gate.sh
      - builds incrementally and counts warnings and errors (build),
      - builds a second time, which must find nothing to do (rebuild),
      - runs ctest -LE XL, or ctest with the arguments given (for example
-       -R GCourtier), and counts sanitizer reports in the test log (ctest).
+       -R GCourtier), and counts sanitizer reports in the test log (ctest),
+     - runs clang-tidy on the sources under libs/ that changed since the
+       merge base with develop (committed or not, new files included) and on
+       those whose dependency file names a changed file; all of them when a
+       .clang-tidy changed (tidy). It uses the driver and the clang-tidy of
+       the XL test TidyClean (CLANG_TIDY in the .gcfg) and is skipped, with a
+       line saying so, where that test is not registered; any finding is red.
+       It takes seconds for a change to a source, up to the whole run of
+       TidyClean for a header that many sources include.
    The tests are not run when a step before is red: they would prove nothing.
    Prints one line per step ("<step>: ok -- ..." or "<step>: RED -- ..."), the
    failing tests, and last "gate: GREEN" or "gate: RED". The full output of
-   each step is in <build-dir>/gate/ (build.log, build2.log, ctest.log).
+   each step is in <build-dir>/gate/ (build.log, build2.log, ctest.log,
+   tidy.log).
    Exit status 0 when green, 1 when red (any warning, error, failing test or
    sanitizer report is red), 2 when the build directory is not configured.
-   Environment: GEM_JOBS=<n> parallel jobs for the build and ctest (default:
-   all cores). GEM_GATE_TESTS_ONLY=1 skips both builds; verify.sh uses it for
+   Environment: GEM_JOBS=<n> parallel jobs for the build, ctest and clang-tidy
+   (default: all cores). GEM_GATE_TESTS_ONLY=1 skips both builds and tidy; verify.sh uses it for
    its repeated runs, right after a whole gate of the same directory -- never
    use it as a gate before a commit.
    Never configures, cleans or removes anything; writes only <build-dir>/gate/
@@ -93,7 +102,11 @@ gate.sh
 
 verify.sh
    The check before a merge: gate.sh for each build directory given (one per
-   supported compiler), and optionally repeated test runs in a sanitizer build.
+   supported compiler), then the XL test TidyClean (clang-tidy over every
+   source under libs/, about ten minutes on eight cores) once, in the first of
+   those build directories that has it -- red when none has (it needs
+   CLANG_TIDY and a clang build) --, and optionally repeated test runs in a
+   sanitizer build.
    Usage: <sources>/scripts/verify.sh [--repeat <n> <sanitizer-build-dir>
                                       [--tests <ctest-regex>]] [<build-dir> ...]
    At least one build directory or --repeat is given.
@@ -105,8 +118,9 @@ verify.sh
    mosquitto of their own on a free loopback port in every run (their CTest
    fixture, libs/courtier/tests/mqttTestBroker.sh), and only when such a test
    is selected.
-   Prints the output of each gate.sh, a line for every repeated run that is
-   red (its test log is kept as <sanitizer-build-dir>/gate/repeat-<i>-LastTest.log),
+   Prints the output of each gate.sh, "tidy: ok|RED -- ..." with the findings
+   (the log is <build-dir>/gate/TidyClean.log), a line for every repeated
+   run that is red (its test log is kept as <sanitizer-build-dir>/gate/repeat-<i>-LastTest.log),
    "repeat: ok|RED -- <n> runs, <k> failed", and last "verify: GREEN" or
    "verify: RED". Exit status 0 when everything is green, 1 when anything is
    red, 2 when the call is wrong (also: --repeat on a build without sanitizer).

@@ -60,6 +60,12 @@ out the same code differently, so the test is registered only when configure fin
 path as `CLANG_FORMAT` in `genevaConfig.gcfg` (the cache entry `GEM_CLANG_FORMAT`), or configure says why the
 test is missing.
 
+clang-tidy reports nothing for the tree either, and two guards keep it so. The convention test `TidyClean` (size
+XL, run before a merge by `scripts/verify.sh`) runs clang-tidy 23 over every source under `libs/`, every finding
+an error; `scripts/gate.sh` runs the same check before each commit on the sources a branch changed and those
+that include a changed file. Both need `CLANG_TIDY` in `genevaConfig.gcfg` (the cache entry `GEM_CLANG_TIDY`) to
+name a clang-tidy 23 with `run-clang-tidy` beside it, and a clang build, whose compile commands clang-tidy reads.
+
 ## 2. File layout
 
 ### 2.1 The license banner

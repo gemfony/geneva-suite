@@ -169,6 +169,12 @@ CUDA_ROOT=""
 # binary (empty: clang-format from the PATH) has that major version, and configure says so if not.
 CLANG_FORMAT=""
 
+# The clang-tidy for the convention test TidyClean and the tidy step of scripts/gate.sh, which
+# check that clang-tidy reports nothing for the sources. The tree is clean with clang-tidy 23; the
+# test is registered only if this binary (empty: clang-tidy from the PATH) has that major version,
+# run-clang-tidy is beside it and the compiler is clang, and configure says so if not.
+CLANG_TIDY=""
+
 # Whether to add CUDA-generated random numbers to Hap.
 # Note: enabling this makes the Hap library depend on the CUDA runtime, so
 # programs linked with Geneva become less portable (CUDA toolkit required).
