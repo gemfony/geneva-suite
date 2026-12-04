@@ -1697,6 +1697,63 @@ double fitnessOf(Genome::GGenome const &ind) {
 }
 } // namespace
 
+/******************************************************************************/
+
+TEST_CASE(
+    "The visits of the archives of the bests see the entries the copies are made of",
+    "[oa][goptimizer]"
+) {
+    // A visit reads the same entries in the same order as the copying accessors return them; the
+    // entries carry the algorithm's personality, the copies do not; a visitor that returns false
+    // ends the visit.
+    SphereOA const src;
+    auto const ea = makeCommaEA();
+    ea->push_back(src.clone());
+    ea->setAdaptionConfig(largeFixedStep(src));
+    ea->settings().n_record_best_individuals = 4;
+    ea->optimize();
+
+    const auto parameters_of = [](Genome::GGenome const &ind) {
+        return ind.parameterValues<double>();
+    };
+    const auto check_visit = [&](auto const &copies, auto const &visit) {
+        std::size_t n_visited = 0;
+        visit([&](Genome::GGenome const &entry) {
+            REQUIRE(n_visited < copies.size());
+            CHECK(fitnessOf(entry) == fitnessOf(*copies[n_visited]));
+            CHECK(parameters_of(entry) == parameters_of(*copies[n_visited]));
+            CHECK(entry.getPersonality() != "PERSONALITY_NONE");
+            CHECK(copies[n_visited]->getPersonality() == "PERSONALITY_NONE");
+            ++n_visited;
+        });
+        CHECK(n_visited == copies.size());
+
+        std::size_t n_until_stop = 0;
+        visit([&n_until_stop](Genome::GGenome const &) {
+            ++n_until_stop;
+            return false;
+        });
+        CHECK(n_until_stop == 1);
+    };
+
+    auto const global_copies = ea->getBestGlobalIndividuals<Genome::GGenome>();
+    REQUIRE(global_copies.size() > 1);
+    check_visit(global_copies, [&ea](auto visitor) { ea->visitBestGlobalIndividuals(visitor); });
+
+    auto const iteration_copies = ea->getBestIterationIndividuals<Genome::GGenome>();
+    REQUIRE(not iteration_copies.empty());
+    check_visit(iteration_copies, [&ea](auto visitor) {
+        ea->visitBestIterationIndividuals(visitor);
+    });
+
+    // Nothing is visited before anything was recorded
+    OA::GEvolutionaryAlgorithm const empty;
+    std::size_t n_visited = 0;
+    empty.visitBestGlobalIndividuals([&n_visited](Genome::GGenome const &) { ++n_visited; });
+    empty.visitBestIterationIndividuals([&n_visited](Genome::GGenome const &) { ++n_visited; });
+    CHECK(n_visited == 0);
+}
+
 TEST_CASE(
     "GOptimizer returns the best found whatever goes on to the next algorithm",
     "[oa][goptimizer]"

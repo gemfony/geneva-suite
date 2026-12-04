@@ -410,20 +410,19 @@ private:
                 break;
             }
 
-            auto best_ptr = goa->Interface::GOptimizerIT<
-                OA::GOptimizationAlgorithmBase>::getBestIterationIndividual<Genome::GGenome>();
-
             // Snapshot everything the output needs into by-value data (cheap), so the actual work --
             // the CPU rasterise (renderToRGB) and the PNG encode/write -- can run off the optimization
             // thread. The genome scalar type is selected at compile time (gimage_fp_t), so read
             // the matching channel -- parameterValues<float>() on a double genome is refused.
-            auto par_vec = best_ptr->parameterValues<gimage_fp_t>();
+            auto [par_vec, fitness] = bestOfIteration_(*goa);
+            if(par_vec.empty()) {
+                break; // nothing was recorded in this iteration
+            }
             const MonaLisa::Target &tgt = MonaLisa::target();
             const int width = tgt.width;
             const int height = tgt.height;
             const std::uint32_t iteration =
                 goa->Interface::GOptimizerIT<OA::GOptimizationAlgorithmBase>::getIteration();
-            const double fitness = best_ptr->raw_fitness(0);
             const std::string result_file_name = result_image_directory_ +
                                                  std::to_string(iteration) + "_" +
                                                  std::to_string(fitness) + "_bestIndividual.png";
@@ -454,6 +453,23 @@ private:
             }
         } break;
         };
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief The parameters and the fitness of the best individual of the iteration, read from the
+     * algorithm's archive in place
+     * @param goa The algorithm
+     * @return The parameters (none if nothing was recorded) and the raw fitness
+     */
+    static std::pair<std::vector<gimage_fp_t>, double>
+    bestOfIteration_(OA::GOptimizationAlgorithmBase const &goa) {
+        std::pair<std::vector<gimage_fp_t>, double> snapshot{{}, 0.};
+        goa.visitBestIterationIndividuals([&snapshot](Genome::GGenome const &best) {
+            snapshot = {best.parameterValues<gimage_fp_t>(), best.raw_fitness(0)};
+            return false; // the best only
+        });
+        return snapshot;
     }
 
     /***************************************************************************/

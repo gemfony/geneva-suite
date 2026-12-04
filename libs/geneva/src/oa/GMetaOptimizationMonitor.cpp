@@ -172,17 +172,20 @@ void GMetaOptimizationMonitor::informationFunction_(
         if(goa->empty() or not goa->at(0)->is_processed()) {
             break;
         }
-        auto const bests = goa->Interface::GOptimizerIT<
-            OA::GOptimizationAlgorithmBase>::getBestIterationIndividuals<Genome::GGenome>();
-        for(std::size_t rank = 0; rank < std::min(n_best_, bests.size()); ++rank) {
+        std::size_t rank = 0;
+        goa->visitBestIterationIndividuals([&](Genome::GGenome const &best) {
+            if(rank >= n_best_) {
+                return false;
+            }
             Gem::Common::Record::GRow row = stream_.row(*goa);
             row.emplace_back(static_cast<std::uint64_t>(rank));
-            row.emplace_back(bests[rank]->raw_fitness(0));
-            for(auto const &[name, value] : umbrellaOf(*bests[rank]).knobs()) {
+            row.emplace_back(best.raw_fitness(0));
+            for(auto const &[name, value] : umbrellaOf(best).knobs()) {
                 row.emplace_back(value);
             }
             stream_.append(std::move(row));
-        }
+            return ++rank < n_best_;
+        });
     } break;
 
     case Gem::Geneva::infoMode::INFOEND:

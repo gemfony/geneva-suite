@@ -1048,6 +1048,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   is valid until the personality is replaced or reset or the individual is destroyed. *Migration*:
   `->` after the call becomes `.`; a variable bound with `auto` becomes `auto &`; a check for an
   empty pointer goes, as the call throws when no personality is set.
+- **The archives of the bests can be read without copies** (new): every optimization algorithm
+  offers `visitBestGlobalIndividuals(visitor)` and `visitBestIterationIndividuals(visitor)`, which
+  call the visitor with each entry as a `const GGenome &`, best first, in the order of the copies
+  `getBest...Individuals()` return; a visitor that returns `bool` ends the visit with `false`. The
+  entries are the archive's own individuals and carry the algorithm's scratch (personality,
+  adaption state), which the copies do not. The library's monitors read the bests this way; the
+  copying accessors stay for a caller that keeps individuals.
 - **`GOptimizer::getBestGlobalIndividual(s)()` return the bests of the whole run** (behaviour change):
   with `copy_best_individuals_only` set to `false` they returned the best of the last algorithm's
   last population, which with comma selection, annealing or a swarm need not hold the best found.

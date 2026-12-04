@@ -610,6 +610,8 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uin
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getStartIteration() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint64_t getNEvaluations() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template<typename target_type> std::shared_ptr<target_type> individual_cast(std::size_t) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template<typename visitor_type> void visitBestGlobalIndividuals(visitor_type) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template<typename visitor_type> void visitBestIterationIndividuals(visitor_type) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toString (from Gem::Common::GCommonInterfaceT)

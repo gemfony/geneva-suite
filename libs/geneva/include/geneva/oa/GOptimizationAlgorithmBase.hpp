@@ -38,6 +38,7 @@
 #include <concepts>
 #include <cstdint>
 #include <ctime>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <optional>
@@ -604,6 +605,43 @@ public:
      */
     virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const {
         return {};
+    }
+
+    /***************************************************************************/
+    // Read-only visits of the archives of the bests. They serve a reader that only looks at the
+    // bests, e.g. a monitor; the copying accessors getBest...Individual(s)() serve a caller that keeps
+    // individuals.
+
+    /**
+     * @brief Visits the archive of the best individuals of the whole run read-only, best first: the
+     * visitor is called with each entry as a `const Genome::GGenome &`, in the order in which
+     * getBestGlobalIndividuals() returns its copies. A visitor that returns bool ends the visit by
+     * returning false (e.g. one that reads only the best). Nothing is visited when nothing was recorded.
+     *
+     * The entries are the archive's own individuals, not copies: unlike the copies, they carry this
+     * algorithm's scratch (personality traits, adaption state). The visitor reads them only and keeps no
+     * reference beyond its call; the next iteration may replace them.
+     *
+     * @tparam visitor_type A callable taking a `const Genome::GGenome &`, returning void or bool
+     * @param visitor The visitor; a lambda captures what it fills by reference
+     */
+    template <typename visitor_type>
+        requires std::invocable<visitor_type &, const Genome::GGenome &>
+    void visitBestGlobalIndividuals(visitor_type visitor) const {
+        visitArchive_(best_global_individuals_pq_, visitor);
+    }
+
+    /**
+     * @brief Visits the archive of the best individuals of the current iteration read-only, best first,
+     * in the order of getBestIterationIndividuals(); otherwise as visitBestGlobalIndividuals().
+     *
+     * @tparam visitor_type A callable taking a `const Genome::GGenome &`, returning void or bool
+     * @param visitor The visitor; a lambda captures what it fills by reference
+     */
+    template <typename visitor_type>
+        requires std::invocable<visitor_type &, const Genome::GGenome &>
+    void visitBestIterationIndividuals(visitor_type visitor) const {
+        visitArchive_(best_iteration_individuals_pq_, visitor);
     }
 
     /**
@@ -1205,6 +1243,30 @@ private:
      * traits of every algorithm derive from GPositionPersonalityTraits, which holds the position.
      */
     void markIndividualPositions();
+
+    /**
+     * @brief Calls visitor with each entry of archive, best first, until a visitor that returns bool
+     * returns false.
+     * @tparam visitor_type A callable taking a `const Genome::GGenome &`, returning void or bool
+     * @param archive The archive to visit
+     * @param visitor The visitor
+     */
+    template <typename visitor_type>
+    static void
+    visitArchive_(const Genome::GGenomeFixedSizePriorityQueue &archive, visitor_type &visitor) {
+        for(const Genome::GGenome &ind : archive) {
+            if constexpr(
+                std::same_as<std::invoke_result_t<visitor_type &, const Genome::GGenome &>, bool>
+            ) {
+                if(not std::invoke(visitor, ind)) {
+                    return;
+                }
+            }
+            else {
+                std::invoke(visitor, ind);
+            }
+        }
+    }
 
     /***************************************************************************/
     // Data
