@@ -412,6 +412,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   every integer value (at most 100) and both booleans if it has at most 10000 points
   (`DEFAULTPARSCANPOINTS`), otherwise 10000 random points; `scan_randomly` applies only to an own
   specification, which is used as before.
+- **Ant colony optimization constructs 10 ants per iteration by default** (`n_ants`, was 2): with the
+  shared stall limit of 20 iterations, 2 ants stopped 115 of 300 runs on a 2-D bowl early, far from its
+  minimum; 10 ants met the tolerance in 300 of 300.
 - **A Geneva program ends on an error nobody handles with a message and the exit code 1**, not
   with an abort and a core dump: the constructor of Geneva's description
   (`GOptimizationDescription`, built by `runOptimization()`) makes
