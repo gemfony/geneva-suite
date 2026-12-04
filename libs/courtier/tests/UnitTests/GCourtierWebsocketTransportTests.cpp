@@ -58,6 +58,7 @@
 
 #include "common/GLogger.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/transport/GPeerI.hpp"
 #include "courtier/transport/GWebsocketPeerTransport.hpp"
 
@@ -103,15 +104,7 @@ private:
     std::thread thread_;
 };
 
-/** @brief Polls @p condition for at most five seconds @return Whether it held */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    const auto give_up_at = std::chrono::steady_clock::now() + 5s;
-    while(not condition() && std::chrono::steady_clock::now() < give_up_at) {
-        std::this_thread::sleep_for(1ms);
-    }
-    return condition();
-}
+using Gem::Common::Testing::eventually;
 
 /**
  * @brief A port that refuses connections for as long as this object lives: it is bound and does

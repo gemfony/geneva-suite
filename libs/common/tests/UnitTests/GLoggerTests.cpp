@@ -54,6 +54,7 @@
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
 
@@ -79,13 +80,7 @@ public:
     mutable std::vector<std::string> messages;
 };
 
-// Build a unique scratch path for file-based tests.
-std::filesystem::path scratch(std::string const &tag) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_logger_tests");
-    std::filesystem::create_directories(base);
-    return base / tag;
-}
-
+using Gem::Common::Testing::scratchPath;
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -334,8 +329,7 @@ TEST_CASE(
     "GLogStreamer << GEM_FILE with a path writes to that file",
     "[common][logger][manipulator]"
 ) {
-    auto path = scratch("one_time.log");
-    std::filesystem::remove(path);
+    auto path = scratchPath("one_time.log");
 
     CHECK_NOTHROW(GEM_LOGGER.toFile(path) << "one-time-payload" << '\n' << GEM_FILE);
     REQUIRE(std::filesystem::exists(path));
@@ -580,8 +574,7 @@ TEST_CASE("GLogger: withSource() and toFile() take a string literal", "[common][
     CHECK(target->entries[0].source == "solver");
     CHECK(target->entries[0].message == "from the solver\n");
 
-    auto const path = scratch("literal_file.log");
-    std::filesystem::remove(path);
+    auto const path = scratchPath("literal_file.log");
     // A character pointer, the type a literal decays to (a literal would write to the working directory)
     GEM_LOGGER.toFile(path.c_str()) << "to the file" << '\n' << GEM_FILE;
     std::ifstream ifs(path);
@@ -658,7 +651,7 @@ namespace {
 class RecordScratch {
 public:
     explicit RecordScratch(std::string const &tag)
-      : dir_(scratch(
+      : dir_(scratchPath(
             tag + "_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())
         )) {
         Record::recorder().setDirectory(dir_);

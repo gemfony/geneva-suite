@@ -65,6 +65,7 @@
 #include "GPeerTestRole.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GPeerConsumerT.hpp"
@@ -92,11 +93,7 @@ namespace {
 
 constexpr auto PATIENCE = 5s; // how long a test waits for something that is due at once
 
-/** @brief Waits, at most PATIENCE, for @p condition @return Whether it held in time */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    return Gem::Courtier::Tests::eventually(condition, PATIENCE);
-}
+using Gem::Common::Testing::eventually;
 
 /**
  * @brief @return The options of the tests' ends: the drain at the end of the work is short (some

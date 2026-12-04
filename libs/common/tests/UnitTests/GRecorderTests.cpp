@@ -56,6 +56,7 @@
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common::Record;
 
@@ -91,15 +92,7 @@ private:
     std::filesystem::path dir_;
 };
 
-// The lines of a file
-std::vector<std::string> linesOf(std::filesystem::path const &file) {
-    std::ifstream in(file);
-    std::vector<std::string> lines;
-    for(std::string line; std::getline(in, line);) {
-        lines.push_back(line);
-    }
-    return lines;
-}
+using Gem::Common::Testing::linesOf;
 
 // The fields of one CSV line (RFC 4180, without line breaks inside a field)
 std::vector<std::string> csvFields(std::string const &line) {

@@ -37,67 +37,15 @@
 
 #include <cstddef>
 #include <memory>
-#include <string_view>
 #include <vector>
 
-#include "common/GTemplateClassName.hpp"
-#include "geneva/genome/GGenomeBuilder.hpp"
-#include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 
-namespace Genome = Gem::Geneva::Genome;
+#include "GSphereTestIndividual.hpp"
+
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
-
-namespace {
-
-/******************************************************************************/
-/**
- * A flat-genome sphere individual: a configurable number of constrained doubles in [-5, 5), started at
- * 3.0 (so the initial fitness is n_dim * 9). Authored entirely through the builder; SPSO needs NO
- * adaption config. fitness = sum of squares (optimum: the origin).
- */
-template <std::size_t N_DIM>
-class SpherePSO : public Genome::GGenomeT<SpherePSO<N_DIM>> {
-public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name =
-        Gem::Common::templateClassName<"SpherePSO", N_DIM>();
-
-public:
-    SpherePSO() {
-        Genome::GGenomeBuilder b;
-        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.})
-            .init(3.0); // structure only; SPSO needs no adaptor
-        this->setGenome(b.build());
-    }
-    SpherePSO(const SpherePSO &) = default;
-
-protected:
-    std::vector<double> evaluate() override {
-        auto const v = this->template parameterValues<double>();
-        double s = 0.;
-        for(double const x : v) {
-            s += x * x;
-        }
-        return {s};
-    }
-};
-
-/** @brief Sphere value of the best individual, also asserting the constraints held. */
-template <std::size_t N_DIM>
-double bestSphere(const SpherePSO<N_DIM> &best) {
-    auto const v = best.template parameterValues<double>();
-    double s = 0.;
-    for(double const x : v) {
-        s += x * x;
-        CHECK(x >= -5.0);
-        CHECK(x < 5.0);
-    }
-    return s;
-}
-
-} /* anonymous namespace */
+using Gem::Geneva::Tests::bestSphere;
+using Gem::Geneva::Tests::FlatSphere;
 
 /******************************************************************************/
 
@@ -108,12 +56,12 @@ TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
     pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the swarm fully converges
     pop->settings().report_interval = 100000;
-    pop->push_back(SpherePSO<5>().clone());
+    pop->push_back(FlatSphere<5>().clone());
     pop->optimize();
 
-    auto best = pop->getBestGlobalIndividual<SpherePSO<5>>();
+    auto best = pop->getBestGlobalIndividual<FlatSphere<5>>();
     REQUIRE(best);
-    CHECK(bestSphere<5>(*best) < 1.e-2); // far below the f = 5 * 9 = 45 start
+    CHECK(bestSphere(*best) < 1.e-2); // far below the f = 5 * 9 = 45 start
 }
 
 /******************************************************************************/
@@ -125,12 +73,12 @@ TEST_CASE("Standard PSO 2011 optimizes a 10-dim flat sphere", "[spso2011]") {
     pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the swarm fully converges
     pop->settings().report_interval = 100000;
-    pop->push_back(SpherePSO<10>().clone());
+    pop->push_back(FlatSphere<10>().clone());
     pop->optimize();
 
-    auto best = pop->getBestGlobalIndividual<SpherePSO<10>>();
+    auto best = pop->getBestGlobalIndividual<FlatSphere<10>>();
     REQUIRE(best);
-    CHECK(bestSphere<10>(*best) < 1.0); // well below the f = 10 * 9 = 90 start
+    CHECK(bestSphere(*best) < 1.0); // well below the f = 10 * 9 = 90 start
 }
 
 /******************************************************************************/

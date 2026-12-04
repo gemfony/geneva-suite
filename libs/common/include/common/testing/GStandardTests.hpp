@@ -48,7 +48,7 @@
  * so that a member outside the compared ones -- a cache -- that a copy forgot to renew shows.
  *
  * A test that writes files takes their place below the temporary directory from
- * `processScratchPath()`, which is its own for each process.
+ * `processScratchPath()` or `scratchPath()` of GTestSupport.hpp, which are its own for each process.
  */
 
 #pragma once
@@ -70,9 +70,6 @@
 #include <utility>
 #include <vector>
 
-// POSIX headers go here
-#include <unistd.h> // getpid(): processScratchPath()
-
 // Catch2 headers go here
 #include <catch2/catch_test_macros.hpp>
 
@@ -85,27 +82,9 @@
 #include "common/GLogger.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GTypeToStringT.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 namespace Gem::Common::Testing {
-
-/******************************************************************************/
-/**
- * @brief The path below the temporary directory that a test of this process writes to under @p name
- *
- * @p name is split into its stem and its extension; the path is
- * `<temporary directory>/<stem>_<process id><extension>`. Two runs of one test program at the same
- * time (two shards of one suite, two build trees, a run by hand beside ctest) thus never write,
- * refuse or remove each other's files. Nothing is created: a test creates the directory it needs and
- * removes what it creates.
- *
- * @param name A file name with its extension, or a directory name
- * @return The path of this process for @p name
- */
-inline std::filesystem::path processScratchPath(std::string const &name) {
-    std::filesystem::path const parts(name);
-    return std::filesystem::temp_directory_path() /
-           (parts.stem().string() + "_" + std::to_string(::getpid()) + parts.extension().string());
-}
 
 /******************************************************************************/
 /**

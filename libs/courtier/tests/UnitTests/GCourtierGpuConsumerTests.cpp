@@ -62,6 +62,7 @@
 using Gem::Courtier::fault_mode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GSubmissionPolicy;
+using Gem::Courtier::makeBatch;
 using Gem::Courtier::processingStatus;
 using Gem::Courtier::GPU::GGPUConsumerT;
 using Gem::Courtier::GPU::GGPUDeviceBackendI;
@@ -509,15 +510,6 @@ struct WarningCapture final : Gem::Common::GBaseLogTarget {
     }
     mutable std::vector<std::string> messages;
 };
-
-std::vector<item_ptr> makeBatch(std::size_t n, std::size_t first_number) {
-    std::vector<item_ptr> v;
-    v.reserve(n);
-    for(std::size_t i = 0; i < n; ++i) {
-        v.push_back(std::make_unique<GFaultyContainer>(first_number + i, fault_mode::NONE));
-    }
-    return v;
-}
 
 } /* anonymous namespace */
 

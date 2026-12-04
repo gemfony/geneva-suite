@@ -52,6 +52,7 @@
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
 using namespace std::chrono_literals;
@@ -59,14 +60,7 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
-/** A fresh path below the temporary directory, removed first */
-std::filesystem::path scratch(const std::string &tag) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_settings_tests");
-    std::filesystem::create_directories(base);
-    auto path = base / (tag + ".json");
-    std::filesystem::remove(path);
-    return path;
-}
+using Gem::Common::Testing::scratchPath;
 
 /** An argv for parseCommandLine(): "prog" followed by @p args; the strings live as long as it does */
 class Argv {
@@ -171,7 +165,7 @@ void writeText(const std::filesystem::path &path, const std::string &text) {
 
 TEST_CASE("A described struct round-trips through its configuration file", "[common][settings]") {
     SECTION("a missing file is written with the struct's defaults, every key once") {
-        const auto path = scratch("defaults");
+        const auto path = scratchPath("defaults.json");
         const auto read = readSettings<Sample>(path);
         CHECK(read.count == 3);
         CHECK(read.lease == 250ms);
@@ -196,7 +190,7 @@ TEST_CASE("A described struct round-trips through its configuration file", "[com
     }
 
     SECTION("values written are read back into a fresh struct") {
-        const auto path = scratch("roundtrip");
+        const auto path = scratchPath("roundtrip.json");
         writeSettings(
             path,
             Sample{
@@ -222,7 +216,7 @@ TEST_CASE("A described struct round-trips through its configuration file", "[com
     }
 
     SECTION("an absent key keeps the default it is read with") {
-        const auto path = scratch("absent");
+        const auto path = scratchPath("absent.json");
         writeText(path, R"({ "count": { "value": 9 } })");
         const auto read = readSettings(path, Sample{.factor = 2.});
         CHECK(read.count == 9);
@@ -235,7 +229,7 @@ TEST_CASE(
     "A duration in a file is a count of its unit and refused if it is no limit",
     "[common][settings]"
 ) {
-    const auto path = scratch("durations");
+    const auto path = scratchPath("durations.json");
     SECTION("a negative count names the key and the unit") {
         writeText(path, R"({ "lease_ms": { "value": -1 } })");
         CHECK_THROWS_WITH(
@@ -265,7 +259,7 @@ TEST_CASE(
 }
 
 TEST_CASE("check() of a described struct runs on the values read", "[common][settings]") {
-    const auto path = scratch("checked");
+    const auto path = scratchPath("checked.json");
     writeText(path, R"({ "low": { "value": 5 }, "high": { "value": 2 } })");
     CHECK_THROWS_WITH(readSettings<Checked>(path), ContainsSubstring("must be below high"));
     writeText(path, R"({ "low": { "value": 1 }, "high": { "value": 3 } })");
@@ -388,7 +382,7 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
 
 TEST_CASE("A std::optional member is null in a file when it is not set", "[common][settings]") {
     // A value that is not set is JSON null; written and read back it stays as it was
-    const auto path = scratch("optional");
+    const auto path = scratchPath("optional.json");
     const auto defaults = readSettings<WithOptional>(path);
     CHECK_FALSE(defaults.file.has_value());
     CHECK_FALSE(defaults.max_iterations.has_value());
@@ -511,7 +505,7 @@ GSettingsListT<Knobs> knobList() {
 } // namespace
 
 TEST_CASE("Lists and pairs of a described struct in its file", "[common][settings]") {
-    const auto path = scratch("lists");
+    const auto path = scratchPath("lists.json");
     SECTION("a vector, an array and a pair round-trip; the pair under its group key") {
         writeSettings(
             path,
@@ -629,7 +623,7 @@ TEST_CASE("GHmsDuration reads and writes hh:mm:ss", "[common][settings]") {
 }
 
 TEST_CASE("A derived struct joins its base's description", "[common][settings]") {
-    const auto path = scratch("derived");
+    const auto path = scratchPath("derived.json");
     SECTION("an instance's own values are the defaults of the file it writes") {
         DerivedSettings own;
         own.max_iterations = 20; // a derived class's own default
@@ -658,7 +652,7 @@ TEST_CASE("A derived struct joins its base's description", "[common][settings]")
 }
 
 TEST_CASE("A description built at run time", "[common][settings]") {
-    const auto path = scratch("runtime");
+    const auto path = scratchPath("runtime.json");
     const auto list = knobList();
     CHECK(list.size() == 3);
     SECTION("its file: generated keys, the integer read as an integer") {
@@ -819,7 +813,7 @@ TEST_CASE("A number or auto in a file and on the command line", "[common][settin
     }
 
     SECTION("a file is written with \"auto\" and a number, and read back") {
-        const auto path = scratch("rated");
+        const auto path = scratchPath("rated.json");
         const auto read = readSettings<Rated>(path);
         CHECK(read.rate.isAutomatic());
         CHECK(read.given == GNumberOrAuto(0.3));
@@ -828,7 +822,7 @@ TEST_CASE("A number or auto in a file and on the command line", "[common][settin
         CHECK(doc.at("rate").at("default") == boost::json::value("auto"));
         CHECK(doc.at("given").at("value").as_double() == 0.3);
 
-        const auto written = scratch("rated_written");
+        const auto written = scratchPath("rated_written.json");
         writeSettings(written, Rated{.rate = 0.5, .given = automatic});
         const auto back = readSettings<Rated>(written);
         CHECK(back.rate == GNumberOrAuto(0.5));
@@ -837,7 +831,7 @@ TEST_CASE("A number or auto in a file and on the command line", "[common][settin
     }
 
     SECTION("updating a file keeps its number and writes \"auto\" for a new key") {
-        const auto path = scratch("rated_update");
+        const auto path = scratchPath("rated_update.json");
         writeText(path, R"({ "rate": { "value": 0.25 } })");
         GParserBuilder gpb;
         GNumberOrAuto rate;
@@ -854,7 +848,7 @@ TEST_CASE("A number or auto in a file and on the command line", "[common][settin
     }
 
     SECTION("a value that is neither a number nor \"auto\" is refused, naming the key") {
-        const auto path = scratch("rated_wrong");
+        const auto path = scratchPath("rated_wrong.json");
         writeText(path, R"({ "rate": { "value": "automatic" } })");
         CHECK_THROWS_WITH(
             readSettings<Rated>(path),

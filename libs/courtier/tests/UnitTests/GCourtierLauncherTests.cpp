@@ -70,6 +70,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
@@ -170,10 +171,6 @@ std::string refusalOf(function_type &&f) {
     return {};
 }
 
-bool mentions(const std::string &text, const std::string &part) {
-    return text.find(part) != std::string::npos;
-}
-
 } // namespace
 
 /******************************************************************************/
@@ -230,13 +227,13 @@ TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[laun
         INFO(help);
         CHECK(code == 0);
         CHECK(produced == 0);
-        CHECK(mentions(help, "--consumer"));
-        CHECK(mentions(help, "--client"));
-        CHECK(mentions(help, "--module"));
-        CHECK(mentions(help, "--tolerance"));
-        CHECK(mentions(help, "available consumers: needy, stc"));
+        CHECK(help.contains("--consumer"));
+        CHECK(help.contains("--client"));
+        CHECK(help.contains("--module"));
+        CHECK(help.contains("--tolerance"));
+        CHECK(help.contains("available consumers: needy, stc"));
         // A hidden consumer option is listed by --show_all only
-        CHECK(mentions(help, "--n_worker_threads") == (flag == "--show_all"));
+        CHECK(help.contains("--n_worker_threads") == (flag == "--show_all"));
     }
 }
 
@@ -271,34 +268,32 @@ TEST_CASE("Launcher: refusals", "[launcher]") {
 
     SECTION("an unknown consumer") {
         const std::string msg = run({"--consumer", "nosuch"});
-        CHECK(mentions(msg, "libgem_launcher_test_nosuch.so does not exist"));
-        CHECK(mentions(msg, "available: needy, stc"));
+        CHECK(msg.contains("libgem_launcher_test_nosuch.so does not exist"));
+        CHECK(msg.contains("available: needy, stc"));
     }
     SECTION("a module that cannot be loaded") {
         const std::string msg = run({"--module", "/nonexistent/libnothing.so"});
-        CHECK(mentions(msg, "Could not load the module '/nonexistent/libnothing.so'"));
+        CHECK(msg.contains("Could not load the module '/nonexistent/libnothing.so'"));
     }
     SECTION("a consumer module for another item type") {
         const std::string msg = run({"--module", GEM_LAUNCHER_TEST_FOREIGN_MODULE});
-        CHECK(mentions(msg, "Gem::Courtier::GRandomNumberContainer"));
-        CHECK(mentions(msg, "this program distributes Gem::Courtier::GSimpleContainer"));
+        CHECK(msg.contains("Gem::Courtier::GRandomNumberContainer"));
+        CHECK(msg.contains("this program distributes Gem::Courtier::GSimpleContainer"));
     }
     SECTION("--client for a consumer without clients") {
         const std::string msg = run({"--client"});
-        CHECK(mentions(msg, "the consumer \"stc\" has no clients"));
+        CHECK(msg.contains("the consumer \"stc\" has no clients"));
     }
     SECTION("--wait_for_clients for a consumer without clients") {
         const std::string msg = run({"--wait_for_clients", "2"});
         CHECK(
-            mentions(msg, "--wait_for_clients was given, but the consumer \"stc\" has no clients")
+            msg.contains("--wait_for_clients was given, but the consumer \"stc\" has no clients")
         );
     }
     SECTION("a consumer that misses a prerequisite") {
         needySupplied() = false;
         const std::string msg = run({"--consumer", "needy"});
-        CHECK(
-            mentions(msg, "The consumer \"needy\" cannot be used: the test has supplied nothing")
-        );
+        CHECK(msg.contains("The consumer \"needy\" cannot be used: the test has supplied nothing"));
     }
     CHECK(produced == 0);
 }
@@ -487,8 +482,8 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
               }).empty());
         CHECK(asked_before_produce == std::optional<std::size_t>(7));
         CHECK(asked == 7);
-        CHECK(mentions(out, "Waiting for 2 clients (at most 600 s)"));
-        CHECK(mentions(out, "Waiting for clients: 2 of 2 clients connected after"));
+        CHECK(out.contains("Waiting for 2 clients (at most 600 s)"));
+        CHECK(out.contains("Waiting for clients: 2 of 2 clients connected after"));
         CHECK(std::cout.precision() == precision);
         CHECK(std::cout.flags() == flags);
     }
@@ -499,8 +494,7 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
             return std::optional<std::size_t>(2);
         });
         CHECK(std::chrono::steady_clock::now() - start >= std::chrono::seconds(1));
-        CHECK(mentions(
-            msg,
+        CHECK(msg.contains(
             "only 2 of 3 clients connected within the limit of 1 s (--client_wait_limit)"
         ));
         CHECK_FALSE(asked_before_produce.has_value());
@@ -515,7 +509,7 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
                   return std::optional<std::size_t>{};
               }).empty());
         CHECK(asked_before_produce == std::optional<std::size_t>(1));
-        CHECK(mentions(out, "cannot tell how many clients are connected"));
+        CHECK(out.contains("cannot tell how many clients are connected"));
     }
     SECTION("without --wait_for_clients the consumer is not asked") {
         CHECK(run({}, [&] {
@@ -523,7 +517,7 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
                   return std::optional<std::size_t>(0);
               }).empty());
         CHECK(asked_before_produce == std::optional<std::size_t>(0));
-        CHECK_FALSE(mentions(out, "Waiting for"));
+        CHECK_FALSE(out.contains("Waiting for"));
     }
 }
 
@@ -547,27 +541,18 @@ TEST_CASE("Without a launcher: consumer and client from the modules", "[launcher
         CHECK(Gem::Courtier::ensureProcessConsumer<GSimpleContainer>(testModules()) == first);
     }
     SECTION("refusals") {
-        CHECK(mentions(
-            refusalOf([] {
-                (void)Gem::Courtier::buildConsumerClient<GSimpleContainer>(
-                    Gem::Courtier::ConsumerSpec{.mnemonic = "stc"},
-                    testModules()
-                );
-            }),
-            "The consumer \"stc\" does not provide a client"
-        ));
-        CHECK(mentions(
-            refusalOf([] {
-                (void)Gem::Courtier::consumerProvider<GSimpleContainer>("nosuch", testModules());
-            }),
-            "libgem_launcher_test_nosuch.so does not exist"
-        ));
-        CHECK(mentions(
-            refusalOf([] {
-                (void)Gem::Courtier::consumerProvider<GSimpleContainer>("nosuch", std::nullopt);
-            }),
-            "No module provides the consumer \"nosuch\""
-        ));
+        CHECK(refusalOf([] {
+                  (void)Gem::Courtier::buildConsumerClient<GSimpleContainer>(
+                      Gem::Courtier::ConsumerSpec{.mnemonic = "stc"},
+                      testModules()
+                  );
+              }).contains("The consumer \"stc\" does not provide a client"));
+        CHECK(refusalOf([] {
+                  (void)Gem::Courtier::consumerProvider<GSimpleContainer>("nosuch", testModules());
+              }).contains("libgem_launcher_test_nosuch.so does not exist"));
+        CHECK(refusalOf([] {
+                  (void)Gem::Courtier::consumerProvider<GSimpleContainer>("nosuch", std::nullopt);
+              }).contains("No module provides the consumer \"nosuch\""));
         CHECK(registry.consumer() == nullptr);
     }
     registry.clear();
@@ -578,7 +563,7 @@ TEST_CASE("Launcher: run() runs once", "[launcher]") {
     launcher_type launcher(cl.argc(), cl.data());
     launcher.setConsumerModules(testModules());
     CHECK(launcher.run({}) == 0);
-    CHECK(mentions(refusalOf([&] { (void)launcher.run({}); }), "a launcher runs once"));
+    CHECK(refusalOf([&] { (void)launcher.run({}); }).contains("a launcher runs once"));
 }
 
 TEST_CASE("Launcher: a second item type in the process is refused", "[launcher]") {
@@ -587,8 +572,8 @@ TEST_CASE("Launcher: a second item type in the process is refused", "[launcher]"
     const std::string msg = refusalOf([&] {
         const GLauncherT<Gem::Courtier::GRandomNumberContainer> second(cl.argc(), cl.data());
     });
-    CHECK(mentions(msg, "A process distributes one kind of item"));
-    CHECK(mentions(msg, "Gem::Courtier::GRandomNumberContainer"));
+    CHECK(msg.contains("A process distributes one kind of item"));
+    CHECK(msg.contains("Gem::Courtier::GRandomNumberContainer"));
 }
 
 namespace {
@@ -748,11 +733,11 @@ TEST_CASE(
         return out;
     };
     help = squeeze(help);
-    CHECK(mentions(help, "--beast_serialization_mode"));
-    CHECK(mentions(help, "(one of GEM_BINARY or GEM_JSON)")); // the names, from the enum's table
+    CHECK(help.contains("--beast_serialization_mode"));
+    CHECK(help.contains("(one of GEM_BINARY or GEM_JSON)")); // the names, from the enum's table
     for(const std::string_view stale : {"TEXTMODE", "XMLMODE", "BINARYMODE (", "GEM_JSONMODE"}) {
         INFO(stale);
-        CHECK_FALSE(mentions(help, std::string(stale)));
+        CHECK_FALSE(help.contains(stale));
     }
     for(const auto mode : Gem::Common::SERIALIZATIONMODES) {
         CHECK(
@@ -812,8 +797,8 @@ TEST_CASE(
          "--beast_port arg (=10000)",
          "--beast_listen_address arg (=0.0.0.0)"}) {
         INFO(listed);
-        CHECK(mentions(help, listed));
-        CHECK(mentions(all, listed));
+        CHECK(help.contains(listed));
+        CHECK(all.contains(listed));
     }
     for(const std::string hidden :
         {"--beast_serialization_mode arg (=GEM_BINARY)",
@@ -825,8 +810,8 @@ TEST_CASE(
          "--beast_first_contact_limit arg (=0)",
          "--beast_reconnect_limit arg (=600)"}) {
         INFO(hidden);
-        CHECK_FALSE(mentions(help, hidden));
-        CHECK(mentions(all, hidden));
+        CHECK_FALSE(help.contains(hidden));
+        CHECK(all.contains(hidden));
     }
     const auto beast = parsedConfig<GWebsocketConfig>(
         provider,
@@ -905,15 +890,7 @@ private:
     }
 };
 
-/** @brief The lines of a file */
-std::vector<std::string> linesOf(const std::filesystem::path &file) {
-    std::ifstream in(file);
-    std::vector<std::string> lines;
-    for(std::string line; std::getline(in, line);) {
-        lines.push_back(line);
-    }
-    return lines;
-}
+using Gem::Common::Testing::linesOf;
 
 } // namespace
 
@@ -1061,7 +1038,7 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
         REQUIRE_NOTHROW(handler.check(manifest->contributions[0], context));
         const std::string msg =
             refusalOf([&] { handler.take(manifest->contributions[0], context); });
-        CHECK(mentions(msg, "exported symbols"));
+        CHECK(msg.contains("exported symbols"));
         CHECK_FALSE(catalog->contains("x190-unshared"));
     }
 
@@ -1078,8 +1055,8 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
         );
         const std::string msg =
             refusalOf([&] { handler.check(manifest->contributions[0], context); });
-        CHECK(mentions(msg, "'x190-taken'"));
-        CHECK(mentions(msg, "already registered"));
+        CHECK(msg.contains("'x190-taken'"));
+        CHECK(msg.contains("already registered"));
         CHECK(catalog->remove("x190-taken"));
     }
 
@@ -1123,8 +1100,8 @@ TEST_CASE(
     };
 
     const std::string msg = run({});
-    CHECK(mentions(msg, R"(contains the unknown key "consumr")"));
-    CHECK(mentions(msg, R"(Did you mean "consumer"?)"));
+    CHECK(msg.contains(R"(contains the unknown key "consumr")"));
+    CHECK(msg.contains(R"(Did you mean "consumer"?)"));
     CHECK(produced == 0);
 
     CHECK(run({"--ignore_unknown_keys"}).empty());

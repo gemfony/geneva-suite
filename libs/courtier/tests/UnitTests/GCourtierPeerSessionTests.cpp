@@ -56,6 +56,7 @@
 #include "GInProcessPeer.hpp"
 #include "GInProcessTestSupport.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GServerSessionLogic.hpp"
 #include "courtier/GWireCodec.hpp"
@@ -88,11 +89,7 @@ constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
 
 using session_type = Gem::Courtier::Consumers::GPeerSessionT<GFaultyContainer>;
 
-/** @brief Waits, at most PATIENCE, for @p condition @return Whether it held in time */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    return Gem::Courtier::Tests::eventually(condition, PATIENCE);
-}
+using Gem::Common::Testing::eventually;
 
 /******************************************************************************/
 /**

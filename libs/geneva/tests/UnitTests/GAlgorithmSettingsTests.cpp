@@ -50,6 +50,7 @@
 #include "common/GCommandLineParser.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
@@ -71,14 +72,7 @@ using Gem::Common::GHmsDuration;
 
 namespace {
 
-/** A fresh path below the temporary directory, removed first */
-std::filesystem::path scratch(const std::string &tag) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_algorithm_settings_tests");
-    std::filesystem::create_directories(base);
-    auto path = base / (tag + ".json");
-    std::filesystem::remove(path);
-    return path;
-}
+using Gem::Common::Testing::scratchPath;
 
 /** Changes one setting of an algorithm's own struct (the base's are changed by the caller) */
 void changeOwn(OA::GEvolutionaryAlgorithmSettings &s) {
@@ -159,7 +153,7 @@ TEMPLATE_TEST_CASE(
     REQUIRE(not(values == settings_type{}));
 
     SECTION("through the configuration file") {
-        const auto path = scratch(std::string(TestType::class_name));
+        const auto path = scratchPath(std::string(TestType::class_name) + ".json");
         Gem::Common::writeSettings(path, values);
         CHECK(Gem::Common::readSettings<settings_type>(path) == values);
     }
@@ -331,7 +325,7 @@ TEST_CASE(
         return produced;
     };
     {
-        const auto path = scratch("factory-ps");
+        const auto path = scratchPath("factory-ps.json");
         auto ps = check_factory(
             OA::GOptimizationAlgorithmFactoryT<OA::GParameterScan>(path),
             OA::GParameterScan().settings()
@@ -341,7 +335,7 @@ TEST_CASE(
         CHECK(read == OA::GParameterScan().settings());
     }
     {
-        const auto path = scratch("factory-ea");
+        const auto path = scratchPath("factory-ea.json");
         check_factory(
             OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>(path),
             OA::GEvolutionaryAlgorithm().settings()

@@ -48,6 +48,7 @@
 #include <boost/asio/write.hpp>
 
 #include "GTcpRelay.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 using boost::asio::ip::tcp;
 using Gem::Courtier::Tests::GTcpRelay;
@@ -203,18 +204,7 @@ std::string pattern(std::size_t n) {
     return bytes;
 }
 
-/** @brief Waits at most 5 s for @p condition @return Whether it held */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    const auto give_up_at = std::chrono::steady_clock::now() + 5s;
-    while(std::chrono::steady_clock::now() < give_up_at) {
-        if(condition()) {
-            return true;
-        }
-        std::this_thread::sleep_for(1ms);
-    }
-    return condition();
-}
+using Gem::Common::Testing::eventually;
 
 } /* anonymous namespace */
 
