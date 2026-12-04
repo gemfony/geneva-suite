@@ -86,6 +86,17 @@ TEST_CASE("Ant Colony Optimization optimizes a 10-dim flat sphere", "[acor]") {
 
 /******************************************************************************/
 
+TEST_CASE("Ant Colony Optimization constructs ten ants per iteration by default", "[acor]") {
+    // With the shared stall limit of 20 iterations, ten ants sample 200 points without improvement
+    // before a run stops; two ants (40 points) stopped about a third of the runs on a 2-D bowl early,
+    // far from its minimum.
+    CHECK(OA::GAntColonyOptimizationSettings{}.n_ants == 10);
+    CHECK(OA::GAntColonyOptimization().settings().n_ants == 10);
+    CHECK(OA::GAntColonyOptimization().settings().max_stall_iterations == 20);
+}
+
+/******************************************************************************/
+
 TEST_CASE("Ant Colony Optimization parameter validation", "[acor]") {
     auto acor = std::make_shared<OA::GAntColonyOptimization>();
 

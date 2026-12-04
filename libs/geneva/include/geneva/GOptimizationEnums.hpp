@@ -259,6 +259,12 @@ constexpr double DEFAULTLATERETURNCAPFACTOR = 2.0;
  */
 constexpr std::uint32_t DEFAULTMAXPARSCANSTALLIT = 0;
 
+/**
+ * The number of random points a parameter scan without a specification of its own evaluates (its
+ * setting scan_randomly set); each point draws every parameter within its bounds.
+ */
+constexpr std::size_t DEFAULTPARSCANPOINTS = 10000;
+
 /******************************************************************************/
 /**
  * The default quality threshold

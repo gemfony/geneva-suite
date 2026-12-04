@@ -77,13 +77,15 @@ GEM_TEST_SIZE(${EXECUTABLENAME} S)
 # configuration in main(), and each runs with its default settings unchanged. Each run must meet the
 # program's own tolerance on the known minimum (|x - 1| and |y + 2| below 0.1). The runs have a
 # working directory of their own, so they do not touch the figure GQuickStartTitles reads.
-# Up to 15 attempts per algorithm, set by the two algorithms that miss the tolerance most often with
-# their defaults, measured in 30 runs each: the ant colony (acor) met it in 19, ending after 21 to 176
-# iterations on its stall limit with a best result between 3e-7 and 0.29; the parameter scan (ps) in
-# 18, its 10000 random points (100 iterations of 100) ending between 1e-4 and 0.032. Every other
-# algorithm and the chain met it in 30 of 30. Three attempts would fail about one gate in nine;
-# fifteen fail about one in a million (Invariant 18), and an algorithm that is broken fails all of
-# them.
+# Measured in 30 runs each, the algorithms and the chain met the tolerance with their defaults in 30
+# of 30, the ant colony (acor, 10 ants) with a best result between 2e-10 and 5e-8; the parameter scan
+# (ps), 10000 random points within the bounds, in 29 of 30, its best result between 2e-4 and 0.011
+# (about 4 of its points are expected in the tolerance box, so about one run in 50 has none). 30 of 30
+# does not show that a run never fails: it bounds the failure rate only to about 10 % (95 %
+# confidence), at which three attempts would give a false red about once in 1000 per algorithm, about
+# once in 100 per gate run over the eleven runs. Up to 15 attempts make that negligible (Invariant 18)
+# and cost nothing while the algorithms are fine, as the first success ends the attempts; an algorithm
+# that is broken fails all of them.
 SET(_every_algorithm_dir ${CMAKE_CURRENT_BINARY_DIR}/every-algorithm)
 FILE(MAKE_DIRECTORY ${_every_algorithm_dir})
 ADD_TEST(NAME GQuickStartEveryAlgorithm

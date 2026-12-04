@@ -59,7 +59,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * Default values for the continuous Ant Colony Optimization (ACOR).
  */
 constexpr std::size_t DEFAULTACORARCHIVESIZE = 50; ///< Archive size k (the pheromone model)
-constexpr std::size_t DEFAULTACORNANTS = 2;        ///< Number of ants m constructed per iteration
+constexpr std::size_t DEFAULTACORNANTS = 10;       ///< Number of ants m constructed per iteration
 constexpr double DEFAULTACORQ = 1.e-4;             ///< Locality / intensification parameter q
 constexpr double DEFAULTACORXI = 0.85;             ///< Evaporation / convergence-speed parameter xi
 

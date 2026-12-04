@@ -44,8 +44,6 @@
 
 namespace Gem::Geneva::Genome {
 
-constexpr std::size_t GPP_DEF_NSTEPS = 100; // The default number of steps for a given parameter
-
 /******************************************************************************/
 // Small hand-written parsing helpers: the parameter-property syntax is strictly
 // positional, so a tiny tokenizer is sufficient.

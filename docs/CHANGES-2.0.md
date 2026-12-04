@@ -405,6 +405,20 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `getCLParameterSpecs()`, `resetCLParameterSpecs()`; the scan's factory is the scaffold
   `GOptimizationAlgorithmFactoryT<GParameterScan>`) and the hook that registered an algorithm's
   options, `GProviderT::addCLOptions()`.
+- **The parameter scan's default scans every parameter within its bounds:** `parameter_options` is
+  empty by default (was `"d(0, -10., 10., 100), d(1, -10., 10., 100)"`, the first two doubles from
+  -10 to 10 whatever their bounds); empty scans every active parameter within its declared bounds
+  (without bounds: its initialization range): with `scan_randomly` true (the default) 10000 random
+  points (`DEFAULTPARSCANPOINTS`), each drawing every parameter, with `false` the full grid, whatever
+  its size -- 100 points per floating-point parameter, every integer value, both booleans. An own
+  specification is used as before.
+- **The parameter scan refuses a range beyond the bounds of its parameter** when the run starts (and
+  a specification naming a parameter the individual does not have): such points were evaluated
+  elsewhere than asked, a double clamped to its bound (several points at one value), an integer folded
+  back into its range. A floating-point range may still end on the upper bound.
+- **Ant colony optimization constructs 10 ants per iteration by default** (`n_ants`, was 2): with the
+  shared stall limit of 20 iterations, 2 ants stopped 115 of 300 runs on a 2-D bowl early, far from its
+  minimum; 10 ants met the tolerance in 300 of 300.
 - **A Geneva program ends on an error nobody handles with a message and the exit code 1**, not
   with an abort and a core dump: the constructor of Geneva's description
   (`GOptimizationDescription`, built by `runOptimization()`) makes

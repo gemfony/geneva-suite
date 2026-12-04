@@ -728,7 +728,7 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public termination_
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable bool scan_randomly = true
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::size_t max_failed_retries = 0
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::size_t population_size = DEFAULTPOPULATIONSIZE
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::string parameter_options = "d(0, -10., 10., 100), d(1, -10., 10., 100)"
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::string parameter_options
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public static variable std::string_view class_name = "GSepCmaEvolutionStrategy"
