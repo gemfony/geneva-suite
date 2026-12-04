@@ -115,7 +115,8 @@ Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par
 Gem::Geneva::Genome::GGenome: public template<typename par_type> void assignValueVector(std::vector<par_type> const&, activityMode const& = activityMode::DEFAULTACTIVITYMODE)
 Gem::Geneva::Genome::GGenome: public template<typename par_type> void boundaries(std::vector<par_type>&, std::vector<par_type>&, activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
 Gem::Geneva::Genome::GGenome: public transformed_fitness (from Gem::Geneva::Interface::GRateableI)
-Gem::Geneva::Genome::GGenome: public void registerConstraint(const std::shared_ptr<GPreEvaluationValidityCheckT<GGenome>>&)
+Gem::Geneva::Genome::GGenome: public void addConstraint(const std::shared_ptr<GConstraint>&)
+Gem::Geneva::Genome::GGenome: public void clearConstraints()
 Gem::Geneva::Genome::GGenome: public void setGenome(GenomeData const&)
 Gem::Geneva::Genome::GGenome: public void setSettings(const GGenomeSettings&)
 Gem::Geneva::Genome::GGenomeBuilder: public GenomeData build() const
@@ -135,6 +136,7 @@ Gem::Geneva::Genome::GGenomeSettings: public variable double barrier = Gem::Gene
 Gem::Geneva::Genome::GGenomeSettings: public variable double steepness = Gem::Geneva::FITNESSSIGMOIDSTEEPNESS
 Gem::Geneva::Genome::GGenomeSettings: public variable evaluationPolicy eval_policy = evaluationPolicy::USESIMPLEEVALUATION
 Gem::Geneva::Genome::GGenomeSettings: public variable maxMode max_mode = maxMode::MINIMIZE
+Gem::Geneva::Genome::GGenomeSettings: public variable validityCheckCombinerPolicy constraint_combiner_policy
 Gem::Geneva::Genome::GGenomeSettings: public void check() const
 Gem::Geneva::Genome::GGenomeT: base public Gem::Common::GReflectiveInterfaceT<derived_type, GGenome>
 Gem::Geneva::Genome::GGenomeT: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)

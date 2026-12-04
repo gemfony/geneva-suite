@@ -51,7 +51,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GAdaptionConfigTests.cpp
 	GSharedConsumerTests.cpp
 	GProgressPlotterTests.cpp
-	GMultiConstraintTests.cpp
+	GConstraintTests.cpp
 	GLateReturnIntegrationTests.cpp
 	GLostReturnTests.cpp
 	GFaultInjectorTests.cpp

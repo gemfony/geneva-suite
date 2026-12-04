@@ -39,8 +39,6 @@
 #include "common/GParserBuilder.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "geneva/genome/GGenomeMultiConstraint.hpp"
-#include "geneva/genome/GMultiConstraintT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include <algorithm>

@@ -85,6 +85,7 @@ GFunctionIndividual.json: ad_prob number
 GFunctionIndividual.json: adapt_ad_prob number
 GFunctionIndividual.json: adaption_threshold integer
 GFunctionIndividual.json: barrier number
+GFunctionIndividual.json: constraint_combiner_policy enum MULTIPLYINVALID|ADDINVALID
 GFunctionIndividual.json: delta number
 GFunctionIndividual.json: demo_function enum PARABOLA|NOISYPARABOLA|ROSENBROCK|ACKLEY|RASTRIGIN|SCHWEFEL|SALOMON|NEGPARABOLA|ACKLEY_CANONICAL|GRIEWANK|LEVY|STYBLINSKI_TANG|ELLIPSOID|MICHALEWICZ|ZAKHAROV
 GFunctionIndividual.json: eval_policy enum USESIMPLEEVALUATION|USEWORSTCASEFORINVALID|USESIGMOID

@@ -144,25 +144,14 @@ int main(int argc, char **argv) {
                      0.05
                  ); // The sum of all variables must be 1 +/- 0.05
 
-                 // Create a check combiner and add the constraint objects to it. Constraints are
-                 // expressed directly as C++ constraint objects (subclasses of GGenomeConstraint),
-                 // which is the general, type-safe way to formulate arbitrary dependent constraints.
-                 auto const combiner_ptr = std::make_shared<GCheckCombinerT<Genome::GGenome>>();
-                 combiner_ptr->setCombinerPolicy(
-                     Gem::Geneva::validityCheckCombinerPolicy::MULTIPLYINVALID
-                 );
-
-                 combiner_ptr->addCheck(doublesum_constraint_ptr);
-                 combiner_ptr->addCheck(sphere_constraint_ptr);
-                 combiner_ptr->addCheck(gap_constraint);
-
-                 // Register the combiner with the individual (note: we could also have registered
-                 // one of the "single" constraints here (see below for commented-out examples)
-                 p->registerConstraint(combiner_ptr);
-
-                 // p->registerConstraint(doublesum_constraint_ptr);
-                 // p->registerConstraint(sphere_constraint_ptr);
-                 // p->registerConstraint(gap_constraint);
+                 // Give the constraints to the individual. Constraints are C++ objects (classes
+                 // derived from Genome::GConstraint), the general, type-safe way to formulate
+                 // arbitrary dependent constraints. Several are combined by the individual's setting
+                 // constraint_combiner_policy (config/GFunctionIndividual.json; MULTIPLYINVALID by
+                 // default: the product of the levels of the violated ones).
+                 p->addConstraint(doublesum_constraint_ptr);
+                 p->addConstraint(sphere_constraint_ptr);
+                 p->addConstraint(gap_constraint);
 
                  go.push_back(p);
              }

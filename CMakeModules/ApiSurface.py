@@ -230,7 +230,7 @@ ENTRIES = {
                            "countParameters", "assignValueVector", "boundaries", "randomInit",
                            "raw_fitness", "transformed_fitness", "getFitnessTuple", "settings",
                            "setSettings", "setNumberOfResults", "numberOfResults",
-                           "registerConstraint", "evaluate"),
+                           "addConstraint", "clearConstraints", "evaluate"),
     "Gem::Common": ("setting", "settingPair", "make_member", "enum_names_v", "automatic",
                     "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASENAME_ENV"),
     "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,

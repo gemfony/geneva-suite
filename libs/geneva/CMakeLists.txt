@@ -37,7 +37,7 @@
 #                                        GPersonalityTraits.hpp, ...)
 #     genome/*.hpp                       genome / entity infrastructure (GGenome,
 #                                        GGenome, factories, constraints
-#                                        (GMultiConstraintT / GIndividualMultiConstraint),
+#                                        (GConstraint, GConstraintCombiner),
 #                                        priority queue, parameter-property parser)
 #     oa/*.hpp                           optimization algorithms (EA, SA, Swarm, GD,
 #                                        CGD, NelderMead, PS) + OA monitors

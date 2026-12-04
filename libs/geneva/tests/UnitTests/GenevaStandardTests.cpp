@@ -72,7 +72,7 @@
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "hap/GRandomT.hpp"
 // Constraints
-#include "geneva/genome/GGenomeMultiConstraint.hpp"
+#include "geneva/genome/GConstraint.hpp"
 // Pluggable optimization monitors
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 
@@ -208,14 +208,16 @@ using individual_types = std::tuple<
     Individuals::GNeuralNetworkIndividual>;
 
 /**
- * @brief The concrete GGenomeConstraint subclasses defined in GFunctionIndividual.hpp. Their own
- * members (the constants) are not changed by modifyForTest(), which they inherit from their root; the
- * focused round-trip TEST_CASEs below cover those members.
+ * @brief The concrete GConstraint subclasses defined in GFunctionIndividual.hpp, and the combiner.
+ * Their own members (the constants, the combiner's group and policy) are not changed by
+ * modifyForTest(), which they inherit from their root; the focused round-trip TEST_CASEs below and
+ * GConstraintTests cover those members.
  */
 using constraint_types = std::tuple<
     Individuals::GDoubleSumConstraint,
     Individuals::GSphereConstraint,
-    Individuals::GDoubleSumGapConstraint>;
+    Individuals::GDoubleSumGapConstraint,
+    Genome::GConstraintCombiner>;
 
 /** @brief The pluggable optimization monitors under the standard tests. */
 using monitor_types = std::tuple<
@@ -433,7 +435,7 @@ TEMPLATE_LIST_TEST_CASE(
 }
 
 // ============================================================================
-// Targeted (de)serialization round-trips for the concrete GGenomeConstraint
+// Targeted (de)serialization round-trips for the concrete GConstraint
 // subclasses in GFunctionIndividual.hpp. The standard tests change them only through their
 // root's modifyForTest(), which does not reach their own constants; these cases set the constants
 // to non-default values, so the serialize path of the constants is validated here.

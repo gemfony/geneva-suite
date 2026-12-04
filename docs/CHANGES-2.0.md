@@ -101,8 +101,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   declaring a matrix of typed virtuals that the genome implemented. They are now one
   class. *Migration:* replace every `GOptimizableEntity` with `GGenome`; the include
   `geneva/genome/GOptimizableEntity.hpp` becomes `geneva/genome/GGenome.hpp`. The
-  surrounding types follow (`GGenomeFactory`, `GGenomeConstraint`, …). Checkpoints written before this change do not load:
+  surrounding types follow (`GGenomeFactory`, …). Checkpoints written before this change do not load:
   the entity slice no longer travels under its own archive tag.
+- **An individual's constraints are added, not registered** (a behaviour change):
+  `GGenome::addConstraint()` appends a constraint, `clearConstraints()` removes them; several are
+  combined by the individual's setting `constraint_combiner_policy` (`MULTIPLYINVALID`, the default,
+  or `ADDINVALID`). Before, a second `registerConstraint()` replaced the first without a word. A
+  constraint derives from `Genome::GConstraint`; `Genome::GConstraintCombiner` (`addConstraint()`,
+  `setCombinerPolicy()`) combines a group by a policy of its own. *Migration:* `registerConstraint`
+  becomes `addConstraint`; `GPreEvaluationValidityCheckT<GGenome>` and `GGenomeConstraint` become
+  `GConstraint`; `GCheckCombinerT<GGenome>` with `addCheck()` becomes `GConstraintCombiner` with
+  `addConstraint()`; `GValidityCheckContainerT` is gone; the headers `GMultiConstraintT.hpp`,
+  `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.
 - **Author a problem by subclassing `GGenome`** (typically via the CRTP helper
   `GGenomeT<derived_type>`). Build a flat, fixed-structure array of double / float / int32 /
   bool values once in the constructor with `GGenomeBuilder` (`addDoubles(n, Genome::Bounds{lo, hi})`,
@@ -1213,8 +1223,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `&q.best()`; in a loop over a queue `item->f()` is `item.f()` and `item.get()` is `&item`.
 - **Several public headers moved to sit with the layer they belong to** (source-breaking
   `#include`-path changes; update the paths). The flat-genome / entity headers moved from
-  `geneva/ind/` to `geneva/genome/`; the entity multi-constraint headers (`GMultiConstraintT`,
-  `GIndividualMultiConstraint`) moved under `geneva/genome/`; the pluggable optimization
+  `geneva/ind/` to `geneva/genome/`; the constraint classes live in
+  `geneva/genome/GConstraint.hpp`; the pluggable optimization
   monitors (`GPluggableOptimizationMonitors`) and the nested-EA refiner (`GPostProcessorT`)
   moved under `geneva/oa/`.
 - **The vestigial "Flat" qualifier was dropped from the genome layer** (source-breaking;
@@ -1250,7 +1260,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - its modification for the generic tests becomes an optional, public, non-virtual
     `bool modifyForTest()`, always compiled. The roots carry one (`GGenome`,
     `GOptimizationAlgorithmBase`, `GPositionPersonalityTraits`, `GBasePluggableOM`,
-    `GPreEvaluationValidityCheckT`, `Gem::Dietrich::GBasePlotter`); a class that adds members
+    `GConstraint`, `Gem::Dietrich::GBasePlotter`); a class that adds members
     declares its own, calls its base's and changes its own members;
   - its `specificTests*` bodies become ordinary Catch2 test cases in its own test program;
   - the standard tests come from the installed header `common/testing/GStandardTests.hpp`
@@ -1797,7 +1807,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the common interface's pointers. geneva's `networkData::compare()` therefore checks the
   contents of its training sets (it checked their number), and `trainingSet::compare()` finds sets
   of different sizes unequal (it read past the end of the shorter one).
-- **geneva: parameters follow clang-tidy's value/reference rules.** `GGenome::registerConstraint()`
+- **geneva: parameters follow clang-tidy's value/reference rules.** `GGenome::addConstraint()`
   takes a `const std::shared_ptr<...> &`; `GBaseScanParT`'s constructor takes `const
   parPropSpec<T> &` and its type description by value; `GParameterPropertyParser` and
   `GEvolutionaryAlgorithmPostOptimizer` take their string by value (and move it);
