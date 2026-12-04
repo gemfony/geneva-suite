@@ -74,17 +74,20 @@ GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 # The same main() with every algorithm the program offers (-a <mnemonic>, the list taken from --help at
 # test time) and with one chain, as the Quick Start chapter invites; none of them needs an adaption
-# configuration in main(). Left out is the parameter scan (ps): it samples the space without
-# searching it, so it is not expected to meet the program's tolerance on the known minimum; the
-# algorithm contract test (GenevaStandardTests-contract) runs it, minimizing and maximizing. The runs
-# have a working directory of their own, so they do not touch the figure GQuickStartTitles reads.
-# Up to 15 attempts per algorithm: the ant colony (acor) met the tolerance in 10 of 20 measured runs
-# with its default settings, so three attempts would fail about one gate in eight; fifteen fail
-# about one in 30000 (Invariant 18), and an algorithm that is broken fails all of them.
+# configuration in main(), and each runs with its default settings unchanged. Each run must meet the
+# program's own tolerance on the known minimum (|x - 1| and |y + 2| below 0.1). The runs have a
+# working directory of their own, so they do not touch the figure GQuickStartTitles reads.
+# Up to 15 attempts per algorithm, set by the two algorithms that miss the tolerance most often with
+# their defaults, measured in 30 runs each: the ant colony (acor) met it in 19, ending after 21 to 176
+# iterations on its stall limit with a best result between 3e-7 and 0.29; the parameter scan (ps) in
+# 18, its 10000 random points (100 iterations of 100) ending between 1e-4 and 0.032. Every other
+# algorithm and the chain met it in 30 of 30. Three attempts would fail about one gate in nine;
+# fifteen fail about one in a million (Invariant 18), and an algorithm that is broken fails all of
+# them.
 SET(_every_algorithm_dir ${CMAKE_CURRENT_BINARY_DIR}/every-algorithm)
 FILE(MAKE_DIRECTORY ${_every_algorithm_dir})
 ADD_TEST(NAME GQuickStartEveryAlgorithm
-	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}> -DATTEMPTS=15 -DEXCLUDE=ps
+	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}> -DATTEMPTS=15
 		-DCHAIN=ea,nm -DBEST_OF=${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake
 		-P ${CMAKE_CURRENT_SOURCE_DIR}/RunEveryAlgorithm.cmake
 	WORKING_DIRECTORY ${_every_algorithm_dir})

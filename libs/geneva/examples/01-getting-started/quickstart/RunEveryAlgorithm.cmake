@@ -8,7 +8,6 @@
 #
 # PROGRAM   the quick-start program
 # ATTEMPTS  the runs allowed per algorithm
-# EXCLUDE   mnemonics left out (the caller says why, at the registration)
 # CHAIN     one chain of mnemonics, e.g. ea,nm
 # BEST_OF   the path of GemRunBestOf.cmake
 
@@ -25,10 +24,6 @@ message(STATUS "RunEveryAlgorithm: ${_n} algorithms: ${_mnemonics}")
 
 set(_failed "")
 foreach(_run ${_mnemonics} ${CHAIN})
-	if(_run IN_LIST EXCLUDE)
-		message(STATUS "RunEveryAlgorithm: ${_run} left out")
-		continue()
-	endif()
 	execute_process(
 		COMMAND ${CMAKE_COMMAND} -DPROGRAM=${PROGRAM} -DATTEMPTS=${ATTEMPTS} "-DARGS=-a;${_run}"
 			-P ${BEST_OF}
