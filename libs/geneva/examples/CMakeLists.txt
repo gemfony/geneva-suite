@@ -122,8 +122,8 @@ ADD_SUBDIRECTORY( 06-modules )
 # the checkout" (Development Invariant 17), because a *documentation* artifact is meant to be versioned.
 # It is therefore an explicit, opt-in target, NOT part of the normal build:
 #   make config-reference         (re)generates docs/config-reference/ in place
-#   make config-reference-check   regenerates to a temp dir and fails if it differs from the checked-in
-#                                 tree (CI / pre-commit guard); never writes into the source tree
+# The test ConfigReferenceUnchanged regenerates into the build tree and is red when the tracked
+# reference differs from what the code generates; it never writes into the source tree.
 IF(TARGET GSimpleOptimizer)
 	# The generated configs live in docs/config-reference/config/; the explanatory README.md sits beside it.
 	# A cmake -P helper does the filesystem sequencing (create scratch dir, run the generator in it, then
@@ -138,19 +138,18 @@ IF(TARGET GSimpleOptimizer)
 			COMMENT "Regenerating the configuration reference tree in docs/config-reference/config/"
 			VERBATIM)
 	ADD_DEPENDENCIES(config-reference GSimpleOptimizer)
+	# An opt-in maintenance target (it regenerates a version-controlled tree); kept out of the
+	# aggregate build target so a normal build never runs it.
+	SET_TARGET_PROPERTIES(config-reference PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
 
-	ADD_CUSTOM_TARGET(config-reference-check
+	ADD_TEST(NAME ConfigReferenceUnchanged
 			COMMAND ${CMAKE_COMMAND}
-					-DBIN=$<TARGET_FILE:GSimpleOptimizer> -DGEN=${CMAKE_CURRENT_BINARY_DIR}/config-reference-check-gen
-					-DDEST=${_config_reference_dir} -DMODE=check -P ${_config_reference_drv}
-			COMMENT "Checking that docs/config-reference/config/ is up to date with the code"
-			VERBATIM)
-	ADD_DEPENDENCIES(config-reference-check GSimpleOptimizer)
-
-	# These are opt-in maintenance targets (config-reference regenerates a version-controlled tree); keep
-	# them out of the aggregate build target so a normal build never runs them.
-	SET_TARGET_PROPERTIES(config-reference config-reference-check
-			PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
+					-DBIN=$<TARGET_FILE:GSimpleOptimizer> -DGEN=${CMAKE_BINARY_DIR}/ConfigReferenceUnchanged
+					-DDEST=${_config_reference_dir} -DMODE=check
+					"-DACCEPT=cmake --build ${CMAKE_BINARY_DIR} --target config-reference"
+					-P ${_config_reference_drv})
+	SET_TESTS_PROPERTIES(ConfigReferenceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
+	GEM_TEST_SIZE(ConfigReferenceUnchanged S)
 ENDIF()
 
 GEM_AGGREGATE_TARGET( "examples-geneva" )

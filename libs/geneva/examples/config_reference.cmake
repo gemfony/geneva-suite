@@ -27,13 +27,15 @@
 #
 ################################################################################
 #
-# Helper driver for the config-reference / config-reference-check targets, invoked with `cmake -P`.
+# Driver of the target config-reference and the test ConfigReferenceUnchanged, invoked with `cmake -P`.
 # It generates the standard configuration set (timestamp-free) from a representative GOptimizer
-# binary into a temporary directory, then -- depending on MODE -- either copies it into the
+# binary into a scratch directory, then -- depending on MODE -- either copies it into the
 # checked-in reference tree (MODE=generate) or fails if it differs from the checked-in tree
-# (MODE=check, never writing into source).
+# (MODE=check, never writing into source), naming every file that differs and the command that
+# regenerates the reference.
 #
-# Expected -D arguments: BIN (the generator binary), GEN (a scratch dir), DEST (docs/.../config), MODE.
+# Expected -D arguments: BIN (the generator binary), GEN (a scratch dir), DEST (docs/.../config), MODE;
+# with MODE=check also ACCEPT (the command that regenerates the reference).
 
 if(NOT BIN OR NOT GEN OR NOT DEST OR NOT MODE)
 	message(FATAL_ERROR "config_reference.cmake: BIN, GEN, DEST and MODE must all be set")
@@ -67,23 +69,26 @@ elseif(MODE STREQUAL "check")
 	# Fail if the freshly generated set differs from the checked-in reference (a stale reference).
 	file(GLOB _ref_files RELATIVE "${DEST}" "${DEST}/*.json")
 	list(SORT _ref_files)
+	set(_stale "")
 	if(NOT _gen_files STREQUAL _ref_files)
-		message(FATAL_ERROR
-				"config-reference is STALE: file set differs.\n"
-				"  generated: ${_gen_files}\n"
-				"  checked-in: ${_ref_files}\n"
-				"Run 'make config-reference' to update docs/config-reference/config/.")
+		string(APPEND _stale "  the file set differs: generated ${_gen_files}, checked in ${_ref_files}\n")
 	endif()
 	foreach(_f IN LISTS _gen_files)
-		execute_process(
-				COMMAND ${CMAKE_COMMAND} -E compare_files "${GEN}/config/${_f}" "${DEST}/${_f}"
-				RESULT_VARIABLE _diff)
-		if(NOT _diff EQUAL 0)
-			message(FATAL_ERROR
-					"config-reference is STALE: ${_f} differs from the code's current defaults.\n"
-					"Run 'make config-reference' to update docs/config-reference/config/.")
+		if(EXISTS "${DEST}/${_f}")
+			execute_process(
+					COMMAND ${CMAKE_COMMAND} -E compare_files "${GEN}/config/${_f}" "${DEST}/${_f}"
+					RESULT_VARIABLE _diff)
+			if(NOT _diff EQUAL 0)
+				string(APPEND _stale "  ${_f} differs from the code's current defaults "
+						"(generated: ${GEN}/config/${_f})\n")
+			endif()
 		endif()
 	endforeach()
+	if(_stale)
+		message(FATAL_ERROR "docs/config-reference/config/ is STALE:\n${_stale}"
+				"If the change is intended, regenerate the reference with\n  ${ACCEPT}\n"
+				"and commit it with the change.")
+	endif()
 	message(STATUS "config-reference: docs/config-reference/config/ is up to date (${_gen_files})")
 else()
 	message(FATAL_ERROR "config_reference.cmake: unknown MODE '${MODE}' (expected generate or check)")
