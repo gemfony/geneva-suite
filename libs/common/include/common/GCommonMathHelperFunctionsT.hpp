@@ -665,11 +665,13 @@ fp_type squareDeviation(
  *
  * The line is defined by L(x) = a + b*x. An empty input yields an all-zero result tuple. The errors
  * need at least three points: for two they are not finite (a line through two points has no
- * deviation to estimate them from).
+ * deviation to estimate them from). Points that all share one x determine no slope and are
+ * refused: the denominator of the fit would be zero up to rounding, and its quotient arbitrary.
  *
  * @tparam fp_type The floating point type of the data and the computed parameters
  * @param data_points A vector of (x, y) data points to which the line's parameters should fit
  * @return A std::tuple {a, error_a, b, error_b} of intercept, slope and their respective errors
+ * @throw gem_exception if the points are not empty but have fewer than two different x values
  */
 template <typename fp_type>
 auto getRegressionParameters(const std::vector<std::tuple<fp_type, fp_type>> &data_points) {
@@ -681,6 +683,16 @@ auto getRegressionParameters(const std::vector<std::tuple<fp_type, fp_type>> &da
             fp_type(0.)
         };
     }
+
+    const auto [min_x, max_x] = std::ranges::minmax(data_points | std::views::elements<0>);
+    checkThat(
+        min_x != max_x,
+        "getRegressionParameters(): all ",
+        data_points.size(),
+        " points have the x value ",
+        min_x,
+        "; a line needs at least two different x values"
+    );
 
     auto a = fp_type(0);
     auto b = fp_type(0);

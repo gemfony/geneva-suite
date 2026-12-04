@@ -913,6 +913,20 @@ TEST_CASE(
     REQUIRE(sb == Approx(0.).margin(1e-10));
 }
 
+TEST_CASE(
+    "getRegressionParameters: points that share one x are refused",
+    "[common][math][getRegressionParameters]"
+) {
+    // Points at one x determine no slope; guards against a line made of rounding noise.
+    using T = std::tuple<double, double>;
+    std::vector<T> const pts{{0.01, 0.5}, {0.01, 0.6}, {0.01, 0.55}};
+    REQUIRE_THROWS_AS(Gem::Common::getRegressionParameters(pts), Gem::Common::gem_exception);
+    REQUIRE_THROWS_AS(
+        Gem::Common::getRegressionParameters(std::vector<T>{{1., 2.}}),
+        Gem::Common::gem_exception
+    );
+}
+
 // --- ratioWithError ------------------------------------------------------
 
 TEST_CASE("ratioWithError: known ratio and propagated error", "[common][math][ratioWithError]") {

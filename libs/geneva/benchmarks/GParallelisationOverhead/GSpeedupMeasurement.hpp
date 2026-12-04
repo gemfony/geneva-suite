@@ -39,6 +39,7 @@
 #pragma once
 
 // Standard header files go here
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -156,14 +157,36 @@ inline std::shared_ptr<OA::GAdaptionConfig> ballastAdaption(const Genome::GGenom
 /**
  * Measures the serial reference. An algorithm submits through the one consumer of its process,
  * so this registers the local thread consumer with a single worker as that consumer; it therefore
- * runs in a process of its own. At the end it checks that the evaluations did run one after
- * another, and it refuses fewer measurements than a line with errors needs.
+ * runs in a process of its own. Before it measures, it refuses a schedule that cannot give a line
+ * with errors: fewer measurements than that needs, or fewer than two different evaluation times
+ * (measurements at one evaluation time give the line no slope). At the end it checks that the
+ * evaluations did run one after another.
  *
  * @param schedule The evaluation times and measurements
  * @param make_individual Builds the individual for one evaluation time
  * @return The line through the run times over the evaluation time
  */
 inline Line measureReference(const Schedule &schedule, const IndividualFactory &make_individual) {
+    // A line through two points has no error estimate (the errors come out infinite or
+    // undefined), and a reference without errors would make every speed-up error meaningless.
+    const std::size_t n_points = schedule.delays.size() * schedule.n_measurements;
+    if(n_points < MINREFERENCEPOINTS) {
+        throw std::runtime_error(
+            "the serial reference has " + std::to_string(n_points) +
+            " measurements; it needs at least " + std::to_string(MINREFERENCEPOINTS) +
+            " (delays times n_measurements in the reference configuration) to give its line an "
+            "error."
+        );
+    }
+    // Measurements at a single evaluation time give the line no slope.
+    if(std::ranges::adjacent_find(schedule.delays, std::ranges::not_equal_to{}) ==
+       schedule.delays.end()) {
+        throw std::runtime_error(
+            "the serial reference measures at one delay only; it needs at least 2 different "
+            "delays in the reference configuration to give its line a slope."
+        );
+    }
+
     std::cout << "Starting reference measurement" << std::endl;
 
     std::vector<std::tuple<double, double>> reference_times;
@@ -198,16 +221,6 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
         iter++;
     }
 
-    // A line through two points has no error estimate (the errors come out infinite or
-    // undefined), and a reference without errors would make every speed-up error meaningless.
-    if(reference_times.size() < MINREFERENCEPOINTS) {
-        throw std::runtime_error(
-            "the serial reference has " + std::to_string(reference_times.size()) +
-            " measurements; it needs at least " + std::to_string(MINREFERENCEPOINTS) +
-            " (delays times n_measurements in the reference configuration) to give its line an "
-            "error."
-        );
-    }
     const Line ab = Gem::Common::getRegressionParameters(reference_times);
 
     // A run that evaluates n individuals one after another takes n times the delay (plus a
