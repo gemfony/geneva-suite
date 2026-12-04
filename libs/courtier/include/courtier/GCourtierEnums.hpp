@@ -264,6 +264,12 @@ constexpr unsigned int GGPUCONSUMERBLOCKX = 256;
  */
 inline constexpr std::string_view GGPUCONSUMERCONFIGFILE = "./config/GGPUConsumer.json";
 
+/**
+ * The configuration file of the networked consumer (its time limits), relative to the working
+ * directory.
+ */
+inline constexpr std::string_view GNETWORKEDCONSUMERCONFIGFILE = "./config/GNetworkedConsumer.json";
+
 /******************************************************************************
  * Constants specifically for the GMPIConsumerT:
  */
