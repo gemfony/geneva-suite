@@ -53,49 +53,40 @@
 // Geneva headers go here
 #include "common/concurrency/GMPMCQueueT.hpp"
 
+#include "GQueueTestPayloads.hpp"
+
 using Gem::Common::Concurrency::GMPMCQueueT;
-using Gem::Common::Concurrency::QueueBackend;
+using Gem::Common::Tests::DequeTag;
+using Gem::Common::Tests::PreallocTag;
 using namespace std::chrono_literals;
 
 /******************************************************************************/
 
 namespace {
 
-struct DequeTag {
-    template <typename T, std::size_t CAP>
-    using queue = GMPMCQueueT<T, CAP, QueueBackend::Deque>;
-};
-struct PreallocTag {
-    template <typename T, std::size_t CAP>
-    using queue = GMPMCQueueT<T, CAP, QueueBackend::Preallocated>;
-};
-
 // An element type that tracks how many instances are currently alive, so leaks or double-frees in
 // the ring's manual element lifetime management are detected by the destructor-drain test.
 struct Counted {
     static std::atomic<long long> alive;
-    int v_ = 0;
+    int v = 0;
     Counted() {
         alive.fetch_add(1);
     }
     explicit Counted(int v)
-      : v_(v) {
+      : v(v) {
         alive.fetch_add(1);
     }
     Counted(Counted const &o)
-      : v_(o.v_) {
+      : v(o.v) {
         alive.fetch_add(1);
     }
     Counted(Counted &&o) noexcept
-      : v_(o.v_) {
+      : v(o.v) {
         alive.fetch_add(1);
     }
-    Counted &operator=(Counted const &o) {
-        v_ = o.v_;
-        return *this;
-    }
+    Counted &operator=(Counted const &o) = default;
     Counted &operator=(Counted &&o) noexcept {
-        v_ = o.v_;
+        v = o.v;
         return *this;
     }
     ~Counted() {
@@ -120,9 +111,9 @@ struct Ticket {
  * so a producer can be held after the queue accepted it and before the item is stored.
  */
 struct Held {
-    int v_ = 0;
+    int v = 0;
     explicit Held(Ticket const &ticket)
-      : v_(1) {
+      : v(1) {
         ticket.gate->entered.store(true);
         const auto deadline = std::chrono::steady_clock::now() + 10s;
         while(not ticket.gate->open.load() and std::chrono::steady_clock::now() < deadline) {
@@ -157,7 +148,7 @@ TEMPLATE_TEST_CASE(
     "[GMPMCQueueT][shutdown]",
     MPMC_BACKENDS
 ) {
-    constexpr int n_producers = 16;
+    constexpr int N_PRODUCERS = 16;
     typename TestType::template queue<int, 4> q;
     for(int i = 0; i < 4; ++i) {
         REQUIRE(q.try_push(i)); // fill to capacity
@@ -165,8 +156,9 @@ TEMPLATE_TEST_CASE(
 
     std::atomic<int> failures{0};
     std::vector<std::thread> producers;
-    for(int p = 0; p < n_producers; ++p) {
-        producers.emplace_back([&]() {
+    producers.reserve(N_PRODUCERS);
+    for(int p = 0; p < N_PRODUCERS; ++p) {
+        producers.emplace_back([&] {
             if(not q.push(999)) { // blocks (full); must wake on close and return false
                 failures.fetch_add(1);
             }
@@ -175,10 +167,11 @@ TEMPLATE_TEST_CASE(
 
     std::this_thread::sleep_for(50ms); // let them all park
     q.close();
-    for(auto &t : producers)
+    for(auto &t : producers) {
         t.join(); // must not hang
+    }
 
-    REQUIRE(failures.load() == n_producers); // every blocked producer returned false
+    REQUIRE(failures.load() == N_PRODUCERS); // every blocked producer returned false
     REQUIRE(q.size() == 4);                  // nothing got added
 }
 
@@ -190,13 +183,14 @@ TEMPLATE_TEST_CASE(
     "[GMPMCQueueT][shutdown]",
     MPMC_BACKENDS
 ) {
-    constexpr int n_consumers = 16;
+    constexpr int N_CONSUMERS = 16;
     typename TestType::template queue<int, 8> q;
 
     std::atomic<int> empties{0};
     std::vector<std::thread> consumers;
-    for(int c = 0; c < n_consumers; ++c) {
-        consumers.emplace_back([&]() {
+    consumers.reserve(N_CONSUMERS);
+    for(int c = 0; c < N_CONSUMERS; ++c) {
+        consumers.emplace_back([&] {
             if(not q.pop().has_value()) { // blocks (empty); must wake on close with nullopt
                 empties.fetch_add(1);
             }
@@ -205,10 +199,11 @@ TEMPLATE_TEST_CASE(
 
     std::this_thread::sleep_for(50ms);
     q.close();
-    for(auto &t : consumers)
+    for(auto &t : consumers) {
         t.join(); // must not hang
+    }
 
-    REQUIRE(empties.load() == n_consumers);
+    REQUIRE(empties.load() == N_CONSUMERS);
 }
 
 /******************************************************************************/
@@ -219,23 +214,24 @@ TEMPLATE_TEST_CASE(
     "[GMPMCQueueT][shutdown]",
     MPMC_BACKENDS
 ) {
-    constexpr int n_producers = 6;
-    constexpr int n_consumers = 6;
-    constexpr int per_producer = 5000;
-    constexpr int total = n_producers * per_producer;
+    constexpr int N_PRODUCERS = 6;
+    constexpr int N_CONSUMERS = 6;
+    constexpr int PER_PRODUCER = 5000;
+    constexpr int TOTAL = N_PRODUCERS * PER_PRODUCER;
 
     typename TestType::template queue<int, 64> q; // small -> heavy backpressure
 
-    std::vector<std::atomic<int>> accepted(total); // 1 if push() returned true for value v
-    std::vector<std::atomic<int>> consumed(total); // number of times value v was popped
-    for(int i = 0; i < total; ++i) {
+    std::vector<std::atomic<int>> accepted(TOTAL); // 1 if push() returned true for value v
+    std::vector<std::atomic<int>> consumed(TOTAL); // number of times value v was popped
+    for(int i = 0; i < TOTAL; ++i) {
         accepted[i].store(0);
         consumed[i].store(0);
     }
 
     std::vector<std::thread> consumers;
-    for(int c = 0; c < n_consumers; ++c) {
-        consumers.emplace_back([&]() {
+    consumers.reserve(N_CONSUMERS);
+    for(int c = 0; c < N_CONSUMERS; ++c) {
+        consumers.emplace_back([&] {
             while(auto item = q.pop()) { // ends on closed + drained
                 consumed[*item].fetch_add(1);
             }
@@ -243,10 +239,11 @@ TEMPLATE_TEST_CASE(
     }
 
     std::vector<std::thread> producers;
-    for(int p = 0; p < n_producers; ++p) {
-        producers.emplace_back([&, p]() {
-            for(int i = 0; i < per_producer; ++i) {
-                const int v = p * per_producer + i;
+    producers.reserve(N_PRODUCERS);
+    for(int p = 0; p < N_PRODUCERS; ++p) {
+        producers.emplace_back([&, p] {
+            for(int i = 0; i < PER_PRODUCER; ++i) {
+                const int v = p * PER_PRODUCER + i;
                 if(q.push(v)) { // may return false once the closer fires
                     accepted[v].store(1);
                 }
@@ -255,31 +252,35 @@ TEMPLATE_TEST_CASE(
     }
 
     // Close while producers are still going, so some pushes are rejected.
-    std::thread closer([&]() {
+    std::thread closer([&] {
         std::this_thread::sleep_for(5ms);
         q.close();
     });
 
-    for(auto &t : producers)
+    for(auto &t : producers) {
         t.join();
+    }
     closer.join();
     q.close(); // idempotent; ensure consumers can finish even if the timed close already fired
-    for(auto &t : consumers)
+    for(auto &t : consumers) {
         t.join(); // must not hang
+    }
 
     // Every accepted value was consumed exactly once; nothing un-accepted was consumed.
     long long accepted_count = 0;
     long long consumed_count = 0;
     bool ok = true;
-    for(int v = 0; v < total; ++v) {
+    for(int v = 0; v < TOTAL; ++v) {
         const int a = accepted[v].load();
         const int c = consumed[v].load();
         accepted_count += a;
         consumed_count += c;
-        if(c > 1)
+        if(c > 1) {
             ok = false; // never consumed twice
-        if(c != a)
+        }
+        if(c != a) {
             ok = false; // consumed iff accepted
+        }
     }
     REQUIRE(ok);
     REQUIRE(consumed_count == accepted_count);
@@ -300,11 +301,11 @@ TEMPLATE_TEST_CASE(
     Gate gate;
 
     std::atomic<bool> accepted{false};
-    std::thread producer([&]() { accepted.store(q.push(Ticket{&gate})); });
+    std::thread producer([&] { accepted.store(q.push(Ticket{&gate})); });
     REQUIRE(waitFor(gate.entered, 10s)); // the producer is inside the store
 
     std::atomic<bool> closed{false};
-    std::thread closer([&]() {
+    std::thread closer([&] {
         q.close();
         closed.store(true);
     });
@@ -312,11 +313,11 @@ TEMPLATE_TEST_CASE(
     // A consumer in the form the report names: pop_wait(1ms) until it sees the end of the stream.
     std::atomic<int> consumed{0};
     std::atomic<bool> consumer_done{false};
-    std::thread consumer([&]() {
+    std::thread consumer([&] {
         for(;;) {
             const bool closed_before = q.is_closed();
             if(auto item = q.pop_wait(1ms)) {
-                consumed.fetch_add(item->v_);
+                consumed.fetch_add(item->v);
                 continue;
             }
             if(closed_before) {
@@ -377,8 +378,8 @@ TEMPLATE_TEST_CASE(
         auto q = std::make_unique<typename TestType::template queue<Counted, 8>>();
 
         std::atomic<int> popped{0};
-        std::thread consumer([&]() {
-            while(auto item = q->pop()) {
+        std::thread consumer([&] {
+            while(auto const item = q->pop()) {
                 popped.fetch_add(1);
             }
         });

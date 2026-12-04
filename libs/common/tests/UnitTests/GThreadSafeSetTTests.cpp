@@ -110,17 +110,17 @@ TEST_CASE(
     "[common][ts-set][concurrency]"
 ) {
     Set s;
-    constexpr std::uint64_t kIds = 100000;
+    constexpr std::uint64_t K_IDS = 100000;
 
     std::atomic<long> erased{0};
     std::atomic<long> drained{0};
     std::atomic<bool> inserting{true};
     std::latch go{1};
 
-    // Inserter: hand out ids 0..kIds-1.
+    // Inserter: hand out ids 0..K_IDS-1.
     std::thread inserter([&s, &inserting, &go] {
         go.wait();
-        for(std::uint64_t id = 0; id < kIds; ++id) {
+        for(std::uint64_t id = 0; id < K_IDS; ++id) {
             s.insert(id);
         }
         inserting.store(false, std::memory_order_release);
@@ -128,7 +128,7 @@ TEST_CASE(
     // Eraser: returns some of them normally (only erases ids it actually removed).
     std::thread eraser([&s, &erased, &go] {
         go.wait();
-        for(std::uint64_t id = 0; id < kIds; id += 2) { // try to erase the evens
+        for(std::uint64_t id = 0; id < K_IDS; id += 2) { // try to erase the evens
             if(s.erase(id)) {
                 erased.fetch_add(1, std::memory_order_relaxed);
             }
@@ -152,6 +152,6 @@ TEST_CASE(
     drained.fetch_add(static_cast<long>(s.drain().size()), std::memory_order_relaxed);
 
     // Every id inserted left exactly once: either erased normally or drained for reclaim.
-    CHECK(erased.load() + drained.load() == static_cast<long>(kIds));
+    CHECK(erased.load() + drained.load() == static_cast<long>(K_IDS));
     CHECK(s.empty());
 }

@@ -47,7 +47,7 @@
 #include <thread>
 #include <vector>
 
-#if defined(__linux__)
+#ifdef __linux__
 #include <sched.h> // sched_getaffinity
 #endif
 #include <unistd.h> // geteuid
@@ -89,7 +89,7 @@ std::size_t entriesIn(std::filesystem::path const &dir) {
 
 /** @brief The whole content of @p p */
 std::string wholeFile(std::filesystem::path const &p) {
-    std::ifstream in(p, std::ios::binary);
+    std::ifstream const in(p, std::ios::binary);
     std::ostringstream content;
     content << in.rdbuf();
     return content.str();
@@ -135,7 +135,7 @@ TEST_CASE(
     "getNHardwareThreads: counts the threads assigned to the process",
     "[common][helper-nonT][threads][affinity]"
 ) {
-#if defined(__linux__)
+#ifdef __linux__
     cpu_set_t assigned;
     CPU_ZERO(&assigned);
     if(0 == sched_getaffinity(0, sizeof(assigned), &assigned)) {
@@ -170,6 +170,7 @@ TEST_CASE(
     std::vector<std::vector<std::uint64_t>> draws(N_THREADS);
     {
         std::vector<std::jthread> threads;
+        threads.reserve(draws.size());
         for(auto &mine : draws) {
             threads.emplace_back([&mine] {
                 for(std::size_t i = 0; i < N_DRAWS; ++i) {
@@ -189,9 +190,9 @@ TEST_CASE(
 // touch_time / loadTextDataFromFile / loadTextLinesFromFile
 
 TEST_CASE("touch_time: creates a file with the given content", "[common][helper-nonT][file]") {
-    auto p = scratchPath("touch_create.txt");
+    auto const p = scratchPath("touch_create.txt");
 
-    auto t = touch_time(p, "hello world", false);
+    auto const t = touch_time(p, "hello world", false);
     REQUIRE(std::filesystem::exists(p));
     CHECK(loadTextDataFromFile(p) == "hello world");
     (void)t; // returned timestamp is informational
@@ -205,7 +206,7 @@ TEST_CASE(
 ) {
     // Touching an existing file keeps its content, also with the default empty content (a file
     // opened in the default mode would be truncated)
-    auto p = scratchPath("touch_keeps.txt");
+    auto const p = scratchPath("touch_keeps.txt");
 
     touch_time(p, "before", false);
     REQUIRE(loadTextDataFromFile(p) == "before");
@@ -221,7 +222,7 @@ TEST_CASE(
     "touch_time: touching an existing file moves its time forward",
     "[common][helper-nonT][file]"
 ) {
-    auto p = scratchPath("touch_time_moves.txt");
+    auto const p = scratchPath("touch_time_moves.txt");
     touch_time(p, "x", false);
     auto const old_time = std::filesystem::last_write_time(p) - std::chrono::hours(1);
     std::filesystem::last_write_time(p, old_time);
@@ -243,7 +244,7 @@ TEST_CASE(
     "touch_time: remove_if_not_present cleans up newly-created files",
     "[common][helper-nonT][file]"
 ) {
-    auto p = scratchPath("touch_remove.txt");
+    auto const p = scratchPath("touch_remove.txt");
 
     touch_time(p, "x", true); // path did not exist, so this should remove it
     CHECK_FALSE(std::filesystem::exists(p));
@@ -253,7 +254,7 @@ TEST_CASE(
     "loadTextLinesFromFile: returns one entry per non-empty line",
     "[common][helper-nonT][file]"
 ) {
-    auto p = scratchPath("lines.txt");
+    auto const p = scratchPath("lines.txt");
     {
         std::ofstream o(p);
         o << "first\nsecond\nthird\n";
@@ -282,7 +283,7 @@ TEST_CASE(
     "splitString: empty input returns empty vector or single empty element",
     "[common][helper-nonT][split]"
 ) {
-    auto v = splitString("", ",");
+    auto const v = splitString("", ",");
     CHECK(v.size() <= 1u); // boost::split semantics differ across versions
 }
 
@@ -374,10 +375,10 @@ TEST_CASE(
     "duration_from_string: 'HH:MM:SS' converts to a duration<double>",
     "[common][helper-nonT][duration]"
 ) {
-    auto d = duration_from_string("00:01:30");
+    auto const d = duration_from_string("00:01:30");
     CHECK(d.count() == 90.0);
 
-    auto d2 = duration_from_string("01:00:00");
+    auto const d2 = duration_from_string("01:00:00");
     CHECK(d2.count() == 3600.0);
 }
 
@@ -395,13 +396,13 @@ TEST_CASE(
     "getMSSince1970: returns a numeric string with reasonable magnitude",
     "[common][helper-nonT][time]"
 ) {
-    auto s = getMSSince1970();
+    auto const s = getMSSince1970();
     REQUIRE_FALSE(s.empty());
     for(char const c : s) {
         CHECK(std::isdigit(static_cast<unsigned char>(c)));
     }
     // > 1e12 (well past year 2001 in ms)
-    auto ms = std::stoll(s);
+    auto const ms = std::stoll(s);
     CHECK(ms > 1'000'000'000'000LL);
 }
 
@@ -440,7 +441,7 @@ TEST_CASE(
     const std::filesystem::path target = dir / "results.txt";
     {
         std::ofstream ofs(target);
-        ofs << "original content" << std::endl;
+        ofs << "original content" << '\n';
     }
     REQUIRE(std::filesystem::exists(target));
 
@@ -450,10 +451,10 @@ TEST_CASE(
     const std::filesystem::path decoy = dir / "unrelated-other-output.txt";
     {
         std::ofstream ofs(decoy);
-        ofs << "decoy" << std::endl;
+        ofs << "decoy" << '\n';
     }
 
-    auto capture = std::make_shared<BackupCapturingTarget>();
+    auto const capture = std::make_shared<BackupCapturingTarget>();
     GEM_LOGGER.addLogTarget(capture);
 
     CHECK(Gem::Common::backupExistingFile(target.string(), "GUnitTest: Warning!"));
@@ -465,12 +466,11 @@ TEST_CASE(
 
     bool names_the_renamed_file = false;
     for(const auto &m : capture->messages) {
-        if(m.find("GUnitTest: Warning!") != std::string::npos &&
-           m.find(expected_line) != std::string::npos) {
+        if(m.contains("GUnitTest: Warning!") && m.contains(expected_line)) {
             names_the_renamed_file = true;
         }
         // ...and no message may mention a file this call did not touch.
-        CHECK(m.find(decoy.filename().string()) == std::string::npos);
+        CHECK(not m.contains(decoy.filename().string()));
     }
     CHECK(names_the_renamed_file);
 
@@ -560,12 +560,12 @@ TEST_CASE(
         std::filesystem::perm_options::remove
     );
 
-    auto capture = std::make_shared<BackupCapturingTarget>();
+    auto const capture = std::make_shared<BackupCapturingTarget>();
     GEM_LOGGER.addLogTarget(capture);
     CHECK_THROWS_AS(backupExistingFile(target.string(), "GUnitTest: Warning!"), gem_exception);
     GEM_LOGGER.resetLogTargets();
     for(auto const &m : capture->messages) {
-        CHECK(m.find(".bak_") == std::string::npos);
+        CHECK(not m.contains(".bak_"));
     }
 
     std::filesystem::permissions(dir, std::filesystem::perms::owner_all);
@@ -710,6 +710,7 @@ TEST_CASE(
     std::atomic<std::size_t> partial_reads{0};
     std::atomic<bool> writing{true};
     std::vector<std::thread> writers;
+    writers.reserve(N_WRITERS);
     for(std::size_t w = 0; w < N_WRITERS; ++w) {
         writers.emplace_back([&, w] {
             std::string const mine(LENGTH, static_cast<char>('a' + w));
@@ -935,37 +936,50 @@ TEST_CASE(
     })));
 }
 
+namespace {
+/**
+ * Runs the command of thread @p t @p calls times; each call echoes a word of the thread's own and
+ * ends with an exit code of the thread's own. @return The number of calls whose code or output
+ * was wrong
+ */
+int failedExternalCommands(int t, int calls) {
+    auto const out = scratchPath("external-command-thread-" + std::to_string(t) + ".txt");
+    std::string const word = "thread " + std::to_string(t) + " says hello";
+    int failures = 0;
+    for(int i = 0; i < calls; ++i) {
+        auto const run = runExternalCommand(
+            "sh",
+            {"-c", R"(printf '%s' "$1"; exit "$2")", "sh", word, std::to_string(t % 3)},
+            out
+        );
+        // A missing output is a failure of this call, not an exception in a worker thread
+        if(run.code != t % 3 or not std::filesystem::exists(out) or
+           loadTextDataFromFile(out) != word) {
+            ++failures;
+        }
+    }
+    std::filesystem::remove(out);
+    return failures;
+}
+} // namespace
+
 TEST_CASE(
     "runExternalCommand: concurrent calls from several threads keep their own arguments and output",
     "[common][helper-nonT][external-command]"
 ) {
-    constexpr int n_threads = 8;
-    constexpr int calls_per_thread = 5;
-    std::vector<int> failures(n_threads, 0);
+    constexpr int N_THREADS = 8;
+    constexpr int CALLS_PER_THREAD = 5;
+    std::vector<int> failures(N_THREADS, 0);
     {
         std::vector<std::jthread> threads;
-        for(int t = 0; t < n_threads; ++t) {
+        threads.reserve(N_THREADS);
+        for(int t = 0; t < N_THREADS; ++t) {
             threads.emplace_back([t, &failures] {
-                auto const out =
-                    scratchPath("external-command-thread-" + std::to_string(t) + ".txt");
-                std::string const word = "thread " + std::to_string(t) + " says hello";
-                for(int i = 0; i < calls_per_thread; ++i) {
-                    auto const run = runExternalCommand(
-                        "sh",
-                        {"-c", R"(printf '%s' "$1"; exit "$2")", "sh", word, std::to_string(t % 3)},
-                        out
-                    );
-                    // A missing output is a failure of this call, not an exception in a worker thread
-                    if(run.code != t % 3 or not std::filesystem::exists(out) or
-                       loadTextDataFromFile(out) != word) {
-                        ++failures[static_cast<std::size_t>(t)];
-                    }
-                }
-                std::filesystem::remove(out);
+                failures[static_cast<std::size_t>(t)] = failedExternalCommands(t, CALLS_PER_THREAD);
             });
         }
     }
-    for(int t = 0; t < n_threads; ++t) {
+    for(int t = 0; t < N_THREADS; ++t) {
         CHECK(failures[static_cast<std::size_t>(t)] == 0);
     }
 }

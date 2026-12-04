@@ -54,6 +54,7 @@
 #include <print>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include "common/GCommonHelperFunctionsT.hpp" // from_string()
@@ -77,7 +78,7 @@ struct RunResult {
 };
 
 template <std::size_t CAP>
-RunResult<CAP> run_mpmc(int producers, int consumers, long long items_per_producer) {
+RunResult<CAP> runMpmc(int producers, int consumers, long long items_per_producer) {
     GBlockingMPMCQueueT<std::uint64_t, CAP> q;
     std::atomic<long long> consumed{0};
     std::atomic<long long> checksum{0};
@@ -85,7 +86,7 @@ RunResult<CAP> run_mpmc(int producers, int consumers, long long items_per_produc
     std::vector<std::thread> cons;
     cons.reserve(static_cast<std::size_t>(consumers));
     for(int c = 0; c < consumers; ++c) {
-        cons.emplace_back([&]() {
+        cons.emplace_back([&] {
             long long local_n = 0;
             long long local_sum = 0;
             while(auto item = q.pop()) {
@@ -97,11 +98,11 @@ RunResult<CAP> run_mpmc(int producers, int consumers, long long items_per_produc
         });
     }
 
-    auto t0 = clk::now();
+    auto const t0 = clk::now();
     std::vector<std::thread> prod;
     prod.reserve(static_cast<std::size_t>(producers));
     for(int p = 0; p < producers; ++p) {
-        prod.emplace_back([&, p]() {
+        prod.emplace_back([&, p] {
             for(long long i = 0; i < items_per_producer; ++i) {
                 // All producers push the same range 0..items_per_producer-1; the
                 // expected sum accounts for that (producers * n*(n-1)/2).
@@ -109,12 +110,14 @@ RunResult<CAP> run_mpmc(int producers, int consumers, long long items_per_produc
             }
         });
     }
-    for(auto &t : prod)
+    for(auto &t : prod) {
         t.join();
+    }
     q.close();
-    for(auto &t : cons)
+    for(auto &t : cons) {
         t.join();
-    auto t1 = clk::now();
+    }
+    auto const t1 = clk::now();
 
     RunResult<CAP> r;
     r.seconds = std::chrono::duration<double>(t1 - t0).count();
@@ -128,7 +131,7 @@ RunResult<CAP> run_mpmc(int producers, int consumers, long long items_per_produc
 
 template <std::size_t CAP>
 void report(const char *label, int prod, int cons, long long per_prod) {
-    auto r = run_mpmc<CAP>(prod, cons, per_prod);
+    auto r = runMpmc<CAP>(prod, cons, per_prod);
     double const mips =
         (r.seconds > 0.0) ? (static_cast<double>(r.consumed) / r.seconds / 1e6) : 0.0;
     bool const ok = (r.consumed == r.produced) && (r.checksum == r.expected);
@@ -154,35 +157,38 @@ void report(const char *label, int prod, int cons, long long per_prod) {
 }
 
 // ---- latency sketch: single producer pacing, measure pop wait latency --------
-void latency_sketch(long long n) {
+void latencySketch(long long n) {
     GBlockingMPMCQueueT<std::uint64_t, BOUNDED_CAP> q;
     std::vector<long long> lat_ns;
     lat_ns.reserve(static_cast<std::size_t>(n));
 
-    std::thread consumer([&]() {
+    std::thread consumer([&] {
         for(long long i = 0; i < n; ++i) {
-            auto t0 = clk::now();
-            auto item = q.pop();
-            auto t1 = clk::now();
-            if(not item)
+            auto const t0 = clk::now();
+            auto const item = q.pop();
+            auto const t1 = clk::now();
+            if(not item) {
                 break;
+            }
             lat_ns.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
         }
     });
 
     for(long long i = 0; i < n; ++i) {
         (void)q.push(static_cast<std::uint64_t>(i));
-        if((i & 0x3FF) == 0)
+        if(i % 1024 == 0) {
             std::this_thread::sleep_for(std::chrono::microseconds(1));
+        }
     }
     q.close();
     consumer.join();
 
-    std::sort(lat_ns.begin(), lat_ns.end());
-    auto pct = [&](double p) -> long long {
-        if(lat_ns.empty())
+    std::ranges::sort(lat_ns);
+    auto const pct = [&](double p) -> long long {
+        if(lat_ns.empty()) {
             return 0;
-        auto idx = static_cast<std::size_t>(p * static_cast<double>(lat_ns.size() - 1));
+        }
+        auto const idx = static_cast<std::size_t>(p * static_cast<double>(lat_ns.size() - 1));
         return lat_ns[idx];
     };
     std::println(
@@ -195,22 +201,26 @@ void latency_sketch(long long n) {
 }
 
 // ---- teardown stress: park threads in blocking calls, then close() -----------
-void teardown_stress(int rounds) {
+void teardownStress(int rounds) {
     int const hangs = 0;
     for(int r = 0; r < rounds; ++r) {
         auto q = std::make_unique<GBlockingMPMCQueueT<std::uint64_t, 1>>();
         (void)q->try_push(0); // make it full so producers block
 
         std::vector<std::thread> ts;
-        for(int i = 0; i < 4; ++i)
-            ts.emplace_back([&]() { (void)q->push(1); }); // blocked (full)
-        for(int i = 0; i < 4; ++i)
-            ts.emplace_back([&]() { (void)q->pop(); }); // may block
+        ts.reserve(4);
+        for(int i = 0; i < 4; ++i) {
+            ts.emplace_back([&] { (void)q->push(1); }); // blocked (full)
+        }
+        for(int i = 0; i < 4; ++i) {
+            ts.emplace_back([&] { (void)q->pop(); }); // may block
+        }
 
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
         q->close(); // must wake everyone
-        for(auto &t : ts)
+        for(auto &t : ts) {
             t.join();
+        }
         (void)hangs;
     }
     std::println("teardown stress: {} rounds completed (no hang)", rounds);
@@ -218,25 +228,32 @@ void teardown_stress(int rounds) {
 
 } // namespace
 
-int main(int argc, char **argv) {
-    std::setvbuf(stdout, nullptr, _IONBF, 0);
+int main(int argc, char *const *argv) {
+    // Unbuffered output only shows each line sooner; if it cannot be set, the default buffering stays
+    std::ignore = std::setvbuf(stdout, nullptr, _IONBF, 0);
 
     bool quick = false;
-    int producers = 0, consumers = 0;
+    int producers = 0;
+    int consumers = 0;
     long long items = 0;
     for(int i = 1; i < argc; ++i) {
         std::string const a = argv[i];
-        if(a == "--quick")
+        if(a == "--quick") {
             quick = true;
-        else if(a == "--producers" && i + 1 < argc)
+        }
+        else if(a == "--producers" && i + 1 < argc) {
             producers = Gem::Common::from_string<int>(argv[++i]);
-        else if(a == "--consumers" && i + 1 < argc)
+        }
+        else if(a == "--consumers" && i + 1 < argc) {
             consumers = Gem::Common::from_string<int>(argv[++i]);
-        else if(a == "--items" && i + 1 < argc)
+        }
+        else if(a == "--items" && i + 1 < argc) {
             items = Gem::Common::from_string<long long>(argv[++i]);
+        }
     }
 
-    const long long per_prod = (items > 0) ? items : (quick ? 200000 : 5000000);
+    const long long default_per_prod = quick ? 200000 : 5000000;
+    const long long per_prod = (items > 0) ? items : default_per_prod;
 
     std::println("GBlockingMPMCQueueT benchmark (bounded cap={}, unbounded)", BOUNDED_CAP);
     std::println("items/producer = {}{}", per_prod, quick ? " (quick)" : "");
@@ -249,16 +266,18 @@ int main(int argc, char **argv) {
         const int configs[][2] = {{1, 1}, {1, 4}, {4, 1}, {4, 4}, {8, 8}};
         const int n = quick ? 3 : 5;
         std::println("\n-- bounded (capacity={}) --", BOUNDED_CAP);
-        for(int i = 0; i < n; ++i)
+        for(int i = 0; i < n; ++i) {
             report<BOUNDED_CAP>("bounded", configs[i][0], configs[i][1], per_prod);
+        }
         std::println("\n-- unbounded --");
-        for(int i = 0; i < n; ++i)
+        for(int i = 0; i < n; ++i) {
             report<0>("unbounded", configs[i][0], configs[i][1], per_prod);
+        }
     }
 
     std::println();
-    latency_sketch(quick ? 100000 : 2000000);
-    teardown_stress(quick ? 200 : 2000);
+    latencySketch(quick ? 100000 : 2000000);
+    teardownStress(quick ? 200 : 2000);
 
     return 0;
 }

@@ -230,7 +230,7 @@ TEST_CASE(
     "[common][global-options]"
 ) {
     GGlobalOptionsT<int> const opts;
-    auto snap = opts.values();
+    auto const snap = opts.values();
     CHECK(snap.empty());
 }
 
@@ -268,11 +268,11 @@ TEST_CASE(
 ) {
     GGlobalOptionsT<int> opts;
 
-    constexpr int kWriters = 4;
-    constexpr int kPerWriter = 256;
-    constexpr int kReaders = 4;
-    constexpr int kReadPasses = 64;
-    constexpr int kMaxValue = kWriters * 1000 + kPerWriter;
+    constexpr int K_WRITERS = 4;
+    constexpr int K_PER_WRITER = 256;
+    constexpr int K_READERS = 4;
+    constexpr int K_READ_PASSES = 64;
+    constexpr int K_MAX_VALUE = K_WRITERS * 1000 + K_PER_WRITER;
 
     // Workers cannot invoke Catch CHECK/REQUIRE (Catch's output redirection
     // is not thread-safe). Record observed violations in atomics and CHECK
@@ -281,24 +281,24 @@ TEST_CASE(
     std::atomic<int> out_of_range{0};
     std::atomic<int> reader_sum_pass{0};
     std::vector<std::thread> ts;
-    ts.reserve(kWriters + kReaders);
+    ts.reserve(K_WRITERS + K_READERS);
 
-    for(int w = 0; w < kWriters; ++w) {
+    for(int w = 0; w < K_WRITERS; ++w) {
         ts.emplace_back([w, &opts, &go] {
             go.wait();
-            for(int i = 0; i < kPerWriter; ++i) {
+            for(int i = 0; i < K_PER_WRITER; ++i) {
                 opts.set("w" + std::to_string(w) + "_k" + std::to_string(i), w * 1000 + i);
             }
         });
     }
 
-    for(int r = 0; r < kReaders; ++r) {
+    for(int r = 0; r < K_READERS; ++r) {
         ts.emplace_back([&opts, &go, &out_of_range, &reader_sum_pass] {
             go.wait();
-            for(int i = 0; i < kReadPasses; ++i) {
-                auto snap = opts.values();
+            for(int i = 0; i < K_READ_PASSES; ++i) {
+                auto const snap = opts.values();
                 for(int const v : snap) {
-                    if(v < 0 || v >= kMaxValue) {
+                    if(v < 0 || v >= K_MAX_VALUE) {
                         ++out_of_range;
                     }
                 }
@@ -313,6 +313,6 @@ TEST_CASE(
     }
 
     CHECK(out_of_range.load() == 0);
-    CHECK(opts.size() == static_cast<std::size_t>(kWriters * kPerWriter));
-    CHECK(reader_sum_pass.load() == kReaders * kReadPasses);
+    CHECK(opts.size() == static_cast<std::size_t>(K_WRITERS * K_PER_WRITER));
+    CHECK(reader_sum_pass.load() == K_READERS * K_READ_PASSES);
 }

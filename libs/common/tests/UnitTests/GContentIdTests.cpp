@@ -76,7 +76,7 @@ TEST_CASE("GContentId128: ids that differ in one word hash differently", "[commo
     CHECK(hash(base) != hash(GContentId128{.hi = 17, .lo = 5}));
     CHECK(hash(base) != hash(GContentId128{.hi = 4, .lo = 17})); // the words are not symmetric
 
-    std::unordered_set<GContentId128> ids{base, GContentId128{.hi = 4, .lo = 17}};
+    std::unordered_set<GContentId128> const ids{base, GContentId128{.hi = 4, .lo = 17}};
     CHECK(ids.size() == 2);
     CHECK(ids.contains(GContentId128{.hi = 17, .lo = 4}));
 }

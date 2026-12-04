@@ -53,11 +53,11 @@ TEST_CASE(
     const unsigned int base = budget.reserved();
 
     {
-        auto r = budget.reserve("test:a", 4, ThreadElasticity::Elastic);
+        auto const r = budget.reserve("test:a", 4, ThreadElasticity::Elastic);
         CHECK(r.granted() == 4);
         CHECK(budget.reserved() == base + 4);
 
-        auto r2 = budget.reserve("test:b", 3, ThreadElasticity::Fixed);
+        auto const r2 = budget.reserve("test:b", 3, ThreadElasticity::Fixed);
         CHECK(r2.granted() == 3);
         CHECK(budget.reserved() == base + 7);
     }
@@ -70,7 +70,7 @@ TEST_CASE(
     "[common][concurrency][thread-budget]"
 ) {
     auto &budget = threadBudget();
-    auto r = budget.reserve("test:zero", 0, ThreadElasticity::Elastic);
+    auto const r = budget.reserve("test:zero", 0, ThreadElasticity::Elastic);
     CHECK(r.granted() == 1);
 }
 
@@ -86,7 +86,8 @@ TEST_CASE(
     CHECK(moved.granted() == 5);
     CHECK(budget.reserved() == base + 5);
 
-    r.release(); // releasing a moved-from (empty) handle is a no-op
+    // Releasing a moved-from (empty) handle is a no-op
+    r.release(); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move): what is tested
     CHECK(budget.reserved() == base + 5);
 
     moved.release();
@@ -102,7 +103,7 @@ TEST_CASE(
     auto &budget = threadBudget();
 
     // Reserve well past the ceiling; delta-safe because the handle releases at scope exit.
-    auto r = budget.reserve("test:huge", budget.ceiling() * 3 + 1, ThreadElasticity::Fixed);
+    auto const r = budget.reserve("test:huge", budget.ceiling() * 3 + 1, ThreadElasticity::Fixed);
     CHECK(budget.oversubscribed());
 }
 
@@ -138,7 +139,8 @@ TEST_CASE(
 
     a = std::move(b); // a's 2 threads are returned, b's 3 move over
     CHECK(a.granted() == 3);
-    CHECK(b.granted() == 0); // NOLINT(bugprone-use-after-move): a moved-from handle is empty
+    // A moved-from handle is empty
+    CHECK(b.granted() == 0); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     CHECK(budget.reserved() == base + 3);
 
     empty = std::move(a);
@@ -155,7 +157,7 @@ TEST_CASE(
     "GThreadPool: the budgeted constructor reserves for the pool's lifetime",
     "[common][concurrency][thread-budget]"
 ) {
-    auto &budget = threadBudget();
+    auto const &budget = threadBudget();
     const unsigned int base = budget.reserved();
 
     {
@@ -179,12 +181,13 @@ TEST_CASE(
     // Exhaust the budget, then reserve again with either elasticity: the budget does
     // accounting and advice only, so the grant must still equal the request -- a pool is
     // never started smaller than it asked for.
-    auto filler = budget.reserve("test:filler", budget.ceiling() * 2, ThreadElasticity::Fixed);
+    auto const filler =
+        budget.reserve("test:filler", budget.ceiling() * 2, ThreadElasticity::Fixed);
 
-    auto elastic = budget.reserve("test:elastic", 5, ThreadElasticity::Elastic);
+    auto const elastic = budget.reserve("test:elastic", 5, ThreadElasticity::Elastic);
     CHECK(elastic.granted() == 5);
 
-    auto fixed = budget.reserve("test:fixed", 7, ThreadElasticity::Fixed);
+    auto const fixed = budget.reserve("test:fixed", 7, ThreadElasticity::Fixed);
     CHECK(fixed.granted() == 7);
 }
 
@@ -212,7 +215,7 @@ TEST_CASE(
 ) {
     auto &budget = threadBudget();
 
-    auto capture = std::make_shared<CapturingTarget>();
+    auto const capture = std::make_shared<CapturingTarget>();
     GEM_LOGGER.addLogTarget(capture);
 
     {
@@ -220,13 +223,12 @@ TEST_CASE(
         const auto excess = static_cast<unsigned int>(
             static_cast<double>(budget.ceiling()) * GThreadBudget::OVERSUBSCRIPTION_FACTOR
         );
-        auto r =
+        auto const r =
             budget.reserve("test:overflow", excess + budget.ceiling(), ThreadElasticity::Fixed);
 
         bool found = false;
         for(const auto &m : capture->messages) {
-            if(m.find("test:overflow") != std::string::npos &&
-               m.find("GThreadBudget") != std::string::npos) {
+            if(m.contains("test:overflow") && m.contains("GThreadBudget")) {
                 found = true;
             }
         }

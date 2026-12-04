@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <latch>
@@ -113,8 +114,8 @@ public:
 
 // Creates and returns a path to a config file with the given content. The
 // content does not need to be parseable for tests of write/path behaviour.
-std::filesystem::path make_config(std::string const &tag, std::string const &content = "{}") {
-    auto base = Gem::Common::Testing::processScratchPath("gem_factory_tests");
+std::filesystem::path makeConfig(std::string const &tag, std::string const &content = "{}") {
+    auto const base = Gem::Common::Testing::processScratchPath("gem_factory_tests");
     std::filesystem::create_directories(base);
     auto p = base / (tag + ".json"); // GParserBuilder enforces .json
     {
@@ -127,8 +128,8 @@ std::filesystem::path make_config(std::string const &tag, std::string const &con
 // A config path that can be neither read nor created, whoever runs the test: its parent is a
 // regular file, so no directory can be made there -- not even by root, as in a container build
 // (a merely absent directory such as /no/such/path would simply be created for root).
-std::filesystem::path unreachable_config(std::string const &file_name) {
-    return make_config("not_a_directory") / file_name;
+std::filesystem::path unreachableConfig(std::string const &file_name) {
+    return makeConfig("not_a_directory") / file_name;
 }
 
 } // namespace
@@ -137,15 +138,15 @@ std::filesystem::path unreachable_config(std::string const &file_name) {
 // Construction / accessors
 
 TEST_CASE("GFactoryT: stores the config path verbatim", "[common][factory]") {
-    auto p = make_config("ctor");
+    auto p = makeConfig("ctor");
     TestFactory const f(p);
     CHECK(f.getConfigFilePath() == p);
     CHECK(f.getConfigFileName() == p.string());
 }
 
 TEST_CASE("GFactoryT::setConfigFile updates the stored path", "[common][factory]") {
-    auto p1 = make_config("set_a");
-    auto p2 = make_config("set_b");
+    auto const p1 = makeConfig("set_a");
+    auto p2 = makeConfig("set_b");
     TestFactory f(p1);
     f.setConfigFile(p2.string());
     CHECK(f.getConfigFilePath() == p2);
@@ -155,8 +156,8 @@ TEST_CASE(
     "GFactoryT: setConfigFile() and load() tell the derived factory through configurationLoaded_()",
     "[common][factory]"
 ) {
-    auto p1 = make_config("loaded_a");
-    auto p2 = make_config("loaded_b");
+    auto const p1 = makeConfig("loaded_a");
+    auto const p2 = makeConfig("loaded_b");
     TestFactory f(p1);
     CHECK(f.configuration_loaded_calls == 0);
     f.setConfigFile(p2.string());
@@ -171,7 +172,7 @@ TEST_CASE(
 // is a no-op.
 
 TEST_CASE("GFactoryT::get() runs init→describe→getObject→postProcess", "[common][factory]") {
-    auto p = make_config("pipeline");
+    auto const p = makeConfig("pipeline");
     TestFactory f(p);
 
     auto prod = f.get();
@@ -201,7 +202,7 @@ static_assert(std::is_same_v<
               std::unique_ptr<Product>>);
 
 TEST_CASE("GFactoryT::operator() forwards to get()", "[common][factory]") {
-    auto p = make_config("op_call");
+    auto const p = makeConfig("op_call");
     TestFactory f(p);
     auto prod = f();
     REQUIRE(prod);
@@ -211,7 +212,7 @@ TEST_CASE("GFactoryT::operator() forwards to get()", "[common][factory]") {
 TEST_CASE("GFactoryT::get() throws when the config path cannot be opened", "[common][factory]") {
     // Point at a directory that cannot exist + lacks the .json extension. The
     // wrapper's parse step throws either way.
-    TestFactory f(unreachable_config("gem_does_not_exist.cfg"));
+    TestFactory f(unreachableConfig("gem_does_not_exist.cfg"));
     CHECK_THROWS_AS(f.get(), gem_exception);
 }
 
@@ -246,7 +247,7 @@ TEST_CASE(
     "GFactoryT::get_as: downcasts the produced product to a derived type",
     "[common][factory]"
 ) {
-    auto p = make_config("derived");
+    auto const p = makeConfig("derived");
     DerivedFactory f(p);
     auto derived = f.get_as<DerivedProduct>();
     REQUIRE(derived);
@@ -257,7 +258,7 @@ TEST_CASE(
 // clone(): default impl is a "trap"; an overriding subclass succeeds.
 
 TEST_CASE("GFactoryT::clone() in the base throws (intentional trap)", "[common][factory]") {
-    auto p = make_config("clone_trap");
+    auto const p = makeConfig("clone_trap");
     TestFactory const f(p);
     CHECK_THROWS_AS(f.clone(), gem_exception);
 
@@ -269,8 +270,8 @@ TEST_CASE("GFactoryT::clone() in the base throws (intentional trap)", "[common][
     }
     catch(gem_exception const &e) {
         std::string const what = e.what();
-        CHECK(what.find("TestFactory") != std::string::npos);
-        CHECK(what.find("override clone()") != std::string::npos);
+        CHECK(what.contains("TestFactory"));
+        CHECK(what.contains("override clone()"));
     }
 }
 
@@ -278,7 +279,7 @@ TEST_CASE(
     "GFactoryT::clone() in a subclass that overrides it returns a copy",
     "[common][factory]"
 ) {
-    auto p = make_config("clone_ok");
+    auto p = makeConfig("clone_ok");
     ClonableFactory const f(p);
     auto cp = f.clone();
     REQUIRE(cp);
@@ -289,10 +290,10 @@ TEST_CASE(
 // load(): copies path / initialized flags from another factory.
 
 TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[common][factory]") {
-    auto p1 = make_config("load_src");
-    auto p2 = make_config("load_dst");
+    auto p1 = makeConfig("load_src");
+    auto const p2 = makeConfig("load_dst");
 
-    auto src = std::make_shared<TestFactory>(p1);
+    auto const src = std::make_shared<TestFactory>(p1);
     src->get(); // trigger initialized_ = true
 
     TestFactory dst(p2);
@@ -306,9 +307,9 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
 
 TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
     // load() checks the pointer it is handed before it dereferences it.
-    TestFactory f(make_config("load_empty"));
+    TestFactory f(makeConfig("load_empty"));
     CHECK_THROWS_AS(f.load(nullptr), gem_exception);
-    CHECK(f.getConfigFilePath() == make_config("load_empty")); // unchanged
+    CHECK(f.getConfigFilePath() == makeConfig("load_empty")); // unchanged
 }
 
 // ---------------------------------------------------------------------------
@@ -318,7 +319,7 @@ TEST_CASE(
     "GFactoryT: copy construction preserves config path / counters semantics",
     "[common][factory]"
 ) {
-    auto p = make_config("copy_ctor");
+    auto p = makeConfig("copy_ctor");
     TestFactory const src(p);
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization) -- intentional copy: this test checks copy construction
     TestFactory const dst(src);
@@ -326,15 +327,15 @@ TEST_CASE(
 }
 
 TEST_CASE("GFactoryT: move construction transfers the config path", "[common][factory]") {
-    auto p = make_config("move_ctor");
+    auto p = makeConfig("move_ctor");
     TestFactory src(p);
     TestFactory const dst(std::move(src));
     CHECK(dst.getConfigFilePath() == p);
 }
 
 TEST_CASE("GFactoryT: copy assignment is supported", "[common][factory]") {
-    auto p1 = make_config("assign_a");
-    auto p2 = make_config("assign_b");
+    auto p1 = makeConfig("assign_a");
+    auto const p2 = makeConfig("assign_b");
     TestFactory const a(p1);
     TestFactory b(p2);
     b = a;
@@ -342,8 +343,8 @@ TEST_CASE("GFactoryT: copy assignment is supported", "[common][factory]") {
 }
 
 TEST_CASE("GFactoryT: move assignment is supported", "[common][factory]") {
-    auto p1 = make_config("massign_a");
-    auto p2 = make_config("massign_b");
+    auto p1 = makeConfig("massign_a");
+    auto const p2 = makeConfig("massign_b");
     TestFactory a(p1);
     TestFactory b(p2);
     b = std::move(a);
@@ -379,9 +380,11 @@ private:
 };
 
 /** @brief Builds a config file holding a single "value" entry, in GParserBuilder's own layout. */
-std::filesystem::path make_value_config(std::string const &tag, int value) {
-    const std::string v = std::to_string(value);
-    return make_config(tag, R"({"observed": {"default": )" + v + R"(, "value": )" + v + "}}");
+std::filesystem::path makeValueConfig(std::string const &tag, int value) {
+    return makeConfig(
+        tag,
+        std::format(R"({{"observed": {{"default": {0}, "value": {0}}}}})", value)
+    );
 }
 
 } // namespace
@@ -390,7 +393,7 @@ TEST_CASE(
     "GFactoryT: the config document is parsed once and re-applied to every product",
     "[common][factory]"
 ) {
-    auto p = make_value_config("cache_reuse", 11);
+    auto const p = makeValueConfig("cache_reuse", 11);
     ValueReadingFactory f(p);
 
     (void)f.get();
@@ -403,8 +406,8 @@ TEST_CASE(
 }
 
 TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[common][factory]") {
-    auto p_a = make_value_config("cache_key_a", 1);
-    auto p_b = make_value_config("cache_key_b", 2);
+    auto const p_a = makeValueConfig("cache_key_a", 1);
+    auto p_b = makeValueConfig("cache_key_b", 2);
 
     SECTION("copy assignment") {
         ValueReadingFactory target(p_a);
@@ -475,12 +478,12 @@ TEST_CASE(
 ) {
     // A file that does not exist: the parse throws out of the fill, which must leave the cache
     // empty rather than record a failure. (The load-once cell's throwing-producer contract.)
-    ValueReadingFactory f(unreachable_config("gem_does_not_exist.json"));
+    ValueReadingFactory f(unreachableConfig("gem_does_not_exist.json"));
     CHECK_THROWS_AS(f.get(), gem_exception);
     CHECK_THROWS_AS(f.get(), gem_exception);
 
     // Once the factory is pointed at a readable file, the very next get() succeeds.
-    auto p = make_value_config("retry_after_failure", 5);
+    auto const p = makeValueConfig("retry_after_failure", 5);
     f.setConfigFile(p.string());
     (void)f.get();
     CHECK(f.last_value == 5);
@@ -518,28 +521,33 @@ TEST_CASE(
     "GFactoryT::globalInit: init_() called exactly once under concurrent first-get()",
     "[common][factory][concurrency]"
 ) {
-    auto p = make_config("concurrent");
+    auto const p = makeConfig("concurrent");
     CountedInitFactory f(p);
 
     constexpr int N = 16;
     std::vector<std::thread> ts;
     std::latch go{1};
+    std::atomic<int> failed_gets{0}; // an exception may not leave a thread
 
+    ts.reserve(N);
     for(int i = 0; i < N; ++i) {
         ts.emplace_back([&] {
             go.wait();
             try {
                 f.get();
             }
-            catch(...) { /* swallow parse errors — we only care about init_() */
+            catch(...) {
+                failed_gets.fetch_add(1);
             }
         });
     }
     go.count_down();
-    for(auto &t : ts)
+    for(auto &t : ts) {
         t.join();
+    }
 
     CHECK(f.init_count.load() == 1);
+    CHECK(failed_gets.load() == 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -576,7 +584,7 @@ TEST_CASE(
     "[common][factory]"
 ) {
     // An empty product is refused before postProcess_(), which would dereference it.
-    EmptyProductFactory f(make_config("empty_product"));
+    EmptyProductFactory f(makeConfig("empty_product"));
     CHECK_THROWS_AS(f.get(), gem_exception);
 
     auto const out =
@@ -604,7 +612,7 @@ struct CapturingLogTarget : GBaseLogTarget {
 };
 
 /** @brief The path of an output file in the test directory that does not exist yet */
-std::filesystem::path fresh_output(std::string const &tag) {
+std::filesystem::path freshOutput(std::string const &tag) {
     auto const out =
         Gem::Common::Testing::processScratchPath("gem_factory_tests") / (tag + ".json");
     std::filesystem::create_directories(out.parent_path());
@@ -615,14 +623,14 @@ std::filesystem::path fresh_output(std::string const &tag) {
 } // namespace
 
 TEST_CASE("GFactoryT::writeConfigFile writes the registered options", "[common][factory]") {
-    auto const out = fresh_output("write_options");
+    auto const out = freshOutput("write_options");
     ValueReadingFactory writer(out);
     writer.writeConfigFile("a header");
     REQUIRE(std::filesystem::exists(out));
     std::ifstream in(out);
     std::string const text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    CHECK(text.find("observed") != std::string::npos);
-    CHECK(text.find("a header") != std::string::npos);
+    CHECK(text.contains("observed"));
+    CHECK(text.contains("a header"));
 
     // The file written is one the factory reads: the default of the option is applied
     ValueReadingFactory reader(out);
@@ -635,7 +643,7 @@ TEST_CASE(
     "[common][factory]"
 ) {
     // The warning goes to the program's log targets, not to std::cout.
-    auto const out = fresh_output("write_no_options");
+    auto const out = freshOutput("write_no_options");
     TestFactory f(out);
 
     auto const capture = std::make_shared<CapturingLogTarget>();
@@ -646,7 +654,7 @@ TEST_CASE(
     CHECK_FALSE(std::filesystem::exists(out));
     bool warned = false;
     for(auto const &m : capture->messages) {
-        if(m.find(out.string()) != std::string::npos) {
+        if(m.contains(out.string())) {
             warned = true;
         }
     }
@@ -674,7 +682,7 @@ protected:
 } // namespace
 
 TEST_CASE("GFactoryT::get_as: the produced type itself and an empty product", "[common][factory]") {
-    auto p = make_config("get_as_more");
+    auto const p = makeConfig("get_as_more");
 
     DerivedFactory f(p);
     auto const same = f.get_as<PolyProduct>();

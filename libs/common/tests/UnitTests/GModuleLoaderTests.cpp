@@ -410,10 +410,10 @@ const GemContribution &storeContribution(const char *stated) {
                stated,
                [] {
                    constexpr bool SHARED = N != 3;
-                   static const int other_store = 0;
+                   static const int OTHER_STORE = 0;
                    return std::make_shared<GTestProvider>(GTestProvider{
                        .name = N == 2 ? "given" : "stated",
-                       .seen = SHARED ? static_cast<const void *>(testStore().get()) : &other_store
+                       .seen = SHARED ? static_cast<const void *>(testStore().get()) : &OTHER_STORE
                    });
                }
     )->contributions[0];
@@ -561,10 +561,10 @@ TEST_CASE(
 ) {
     // An object of the test program, and one of common's library (thisHostCompat() returns a
     // static of libgemfony-common)
-    static const int in_program = 0;
+    static const int IN_PROGRAM = 0;
     const std::filesystem::path program = std::filesystem::canonical("/proc/self/exe");
     CHECK(
-        std::filesystem::canonical(Gem::Common::directoryOf(&in_program)) == program.parent_path()
+        std::filesystem::canonical(Gem::Common::directoryOf(&IN_PROGRAM)) == program.parent_path()
     );
 
     const std::filesystem::path common_library =

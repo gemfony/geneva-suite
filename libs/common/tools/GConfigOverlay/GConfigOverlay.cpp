@@ -60,7 +60,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 
-int main(int argc, char **argv) {
+int main(int argc, char *const *argv) {
     if(argc != 3) {
         std::cerr << "Usage: " << (argc > 0 ? argv[0] : "GConfigOverlay")
                   << " <config-dir> <config-overrides.json>\n";

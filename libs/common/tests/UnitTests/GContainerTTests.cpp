@@ -37,6 +37,7 @@
 #include <deque>
 #include <list>
 #include <memory>
+#include <numbers>
 #include <ranges>
 #include <sstream>
 #include <type_traits>
@@ -123,12 +124,10 @@ struct TestBase : Gem::Common::gemfony_common_interface_indicator {
     template <typename target_type>
     [[nodiscard]] std::unique_ptr<target_type> clone() const {
         std::unique_ptr<TestBase> base = this->clone();
-        auto *converted = dynamic_cast<target_type *>(base.get());
-        if(converted == nullptr) {
+        if(dynamic_cast<target_type *>(base.get()) == nullptr) {
             throw std::runtime_error("TestBase::clone<target_type>(): dynamic_cast failed");
         }
-        base.release();
-        return std::unique_ptr<target_type>(converted);
+        return std::unique_ptr<target_type>(dynamic_cast<target_type *>(base.release()));
     }
 
     void load(const std::shared_ptr<TestBase> &cp) {
@@ -153,30 +152,28 @@ struct TestBase : Gem::Common::gemfony_common_interface_indicator {
                 throw Gem::Common::g_expectation_violation("TestBase::compare: values differ");
             }
         }
-        else if(e == Gem::Common::expectation::INEQUALITY) {
-            if(val == cp.val) {
-                throw Gem::Common::g_expectation_violation("TestBase::compare: values are equal");
-            }
+        else if((e == Gem::Common::expectation::INEQUALITY) && (val == cp.val)) {
+            throw Gem::Common::g_expectation_violation("TestBase::compare: values are equal");
         }
     }
 };
 
 struct TestDerived : TestBase {
-    int derivedVal = 0;
+    int derived_val = 0;
 
     TestDerived() = default;
     explicit TestDerived(int v, int dv)
       : TestBase(v)
-      , derivedVal(dv) {
+      , derived_val(dv) {
     }
 
     bool operator==(const TestBase &o) const override {
         const auto *od = dynamic_cast<const TestDerived *>(&o);
-        return od && TestBase::operator==(o) && derivedVal == od->derivedVal;
+        return (od != nullptr) && TestBase::operator==(o) && derived_val == od->derived_val;
     }
 
     [[nodiscard]] std::unique_ptr<TestBase> clone() const override {
-        return std::make_unique<TestDerived>(val, derivedVal);
+        return std::make_unique<TestDerived>(val, derived_val);
     }
 };
 
@@ -294,11 +291,11 @@ TEST_CASE(
 
     SECTION("Move construction") {
         ConcreteValueVec src(4, 1);
-        const int *const data = &src[0];
+        const int *const data = src.data();
         ConcreteValueVec dst(std::move(src));
         CHECK(dst.size() == 4u);
         CHECK(dst[0] == 1);
-        CHECK(&dst[0] == data); // the elements were moved, not copied
+        CHECK(dst.data() == data); // the elements were moved, not copied
     }
 
     SECTION("Copy assignment") {
@@ -311,11 +308,11 @@ TEST_CASE(
 
     SECTION("Move assignment") {
         ConcreteValueVec src(3, 5);
-        const int *const data = &src[0];
+        const int *const data = src.data();
         ConcreteValueVec dst;
         dst = std::move(src);
         CHECK(dst.size() == 3u);
-        CHECK(&dst[0] == data); // the elements were moved, not copied
+        CHECK(dst.data() == data); // the elements were moved, not copied
     }
 
     SECTION("assign() — count + value") {
@@ -363,7 +360,7 @@ TEST_CASE(
     SECTION("insert — single") {
         ConcreteValueVec c;
         c.assign({1, 3});
-        auto it = c.insert(c.begin() + 1, 2);
+        auto const it = c.insert(c.begin() + 1, 2);
         REQUIRE(c.size() == 3u);
         CHECK(*it == 2);
         CHECK(c[1] == 2);
@@ -399,7 +396,7 @@ TEST_CASE(
     SECTION("emplace") {
         ConcreteValueVec c;
         c.assign({1, 3});
-        auto it = c.emplace(c.begin() + 1, 2);
+        auto const it = c.emplace(c.begin() + 1, 2);
         REQUIRE(c.size() == 3u);
         CHECK(*it == 2);
     }
@@ -407,7 +404,7 @@ TEST_CASE(
     SECTION("erase — single element") {
         ConcreteValueVec c;
         c.assign({1, 2, 3});
-        auto it = c.erase(c.begin() + 1);
+        auto const it = c.erase(c.begin() + 1);
         REQUIRE(c.size() == 2u);
         CHECK(*it == 3);
         CHECK(c[0] == 1);
@@ -627,8 +624,8 @@ TEST_CASE(
         ConcreteValueVec c;
         c.assign({1, 2, 3});
         // std::ranges::range satisfied
-        auto rb = std::ranges::begin(c);
-        auto re = std::ranges::end(c);
+        auto const rb = std::ranges::begin(c);
+        auto const re = std::ranges::end(c);
         CHECK(std::ranges::distance(rb, re) == 3);
         CHECK(std::ranges::size(c) == 3u);
     }
@@ -642,7 +639,7 @@ TEST_CASE(
         ConcreteValueVec c;
         c.assign({1, 2, 3});
         // The copy-assignment operator guards against self-assignment (if-branch)
-        auto *self = &c;
+        auto const *self = &c;
         c = *self;
         REQUIRE(c.size() == 3u);
         CHECK(c[0] == 1);
@@ -816,7 +813,7 @@ TEST_CASE(
 
     SECTION("Copy construction — deep clone") {
         ConcretePtrVec src;
-        auto item = std::make_shared<TestBase>(42);
+        auto const item = std::make_shared<TestBase>(42);
         src.push_back_noclone(item);
         ConcretePtrVec dst(src);
         REQUIRE(dst.size() == 1u);
@@ -839,7 +836,7 @@ TEST_CASE(
 
     SECTION("push_backClone — independence") {
         ConcretePtrVec c;
-        auto item = std::make_shared<TestBase>(10);
+        auto const item = std::make_shared<TestBase>(10);
         c.push_back_clone(item);
         item->val = 99;         // Change after push
         CHECK(c[0]->val == 10); // Clone is unaffected
@@ -847,7 +844,7 @@ TEST_CASE(
 
     SECTION("push_backNoclone — shared ownership") {
         ConcretePtrVec c;
-        auto item = std::make_shared<TestBase>(10);
+        auto const item = std::make_shared<TestBase>(10);
         c.push_back_noclone(item);
         item->val = 99;         // Change after push
         CHECK(c[0]->val == 99); // Reflects change (shared)
@@ -869,7 +866,7 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(3));
-        auto item = std::make_shared<TestBase>(2);
+        auto const item = std::make_shared<TestBase>(2);
         c.insert_clone(c.begin() + 1, item);
         REQUIRE(c.size() == 3u);
         CHECK(c[1]->val == 2);
@@ -881,7 +878,7 @@ TEST_CASE(
     SECTION("insertClone — count") {
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(0));
-        auto item = std::make_shared<TestBase>(5);
+        auto const item = std::make_shared<TestBase>(5);
         c.insert_clone(c.begin() + 1, 3u, item);
         REQUIRE(c.size() == 4u);
         CHECK(c[1]->val == 5);
@@ -900,7 +897,7 @@ TEST_CASE(
     SECTION("insertNoclone — single") {
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
-        auto item = std::make_shared<TestBase>(2);
+        auto const item = std::make_shared<TestBase>(2);
         c.insert_noclone(c.begin(), item);
         REQUIRE(c.size() == 2u);
         CHECK(c[0]->val == 2);
@@ -921,7 +918,7 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(0));
         c.push_back_noclone(std::make_shared<TestBase>(9));
-        auto item = std::make_shared<TestBase>(5);
+        auto const item = std::make_shared<TestBase>(5);
 
         c.insert_clone(c.begin() + 1, 3u, item);
 
@@ -948,7 +945,7 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(2));
-        auto item = std::make_shared<TestBase>(99);
+        auto const item = std::make_shared<TestBase>(99);
         const std::size_t before = c.size();
 
         CHECK_NOTHROW(c.insert_clone(c.begin() + 1, std::size_t(0), item));
@@ -965,7 +962,7 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(0));
         c.push_back_noclone(std::make_shared<TestBase>(9));
-        auto item = std::make_shared<TestBase>(7);
+        auto const item = std::make_shared<TestBase>(7);
 
         c.insert_noclone(c.begin() + 1, 3u, item);
 
@@ -973,9 +970,10 @@ TEST_CASE(
         // Same address as `item` appears exactly once, and at the insertion position.
         CHECK(c[1].get() == item.get());
         std::size_t same_addr = 0;
-        for(auto &i : c) {
-            if(i.get() == item.get())
+        for(auto const &i : c) {
+            if(i.get() == item.get()) {
                 ++same_addr;
+            }
         }
         CHECK(same_addr == 1u);
         // All inserted slots compare equal by value; the trailing original is preserved.
@@ -992,7 +990,7 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(2));
-        auto item = std::make_shared<TestBase>(99);
+        auto const item = std::make_shared<TestBase>(99);
         const std::size_t before = c.size();
 
         CHECK_NOTHROW(c.insert_noclone(c.begin() + 1, std::size_t(0), item));
@@ -1001,7 +999,7 @@ TEST_CASE(
         CHECK(c[0]->val == 1);
         CHECK(c[1]->val == 2);
         // `item` must NOT have been inserted into the container.
-        for(auto &i : c) {
+        for(auto const &i : c) {
             CHECK(i.get() != item.get());
         }
     }
@@ -1015,7 +1013,7 @@ TEST_CASE(
 
     SECTION("resizeClone") {
         ConcretePtrVec c;
-        auto item = std::make_shared<TestBase>(7);
+        auto const item = std::make_shared<TestBase>(7);
         c.resize_clone(3u, item);
         REQUIRE(c.size() == 3u);
         CHECK(c[0]->val == 7);
@@ -1032,7 +1030,7 @@ TEST_CASE(
 
     SECTION("resizeNoclone") {
         ConcretePtrVec c;
-        auto item = std::make_shared<TestBase>(8);
+        auto const item = std::make_shared<TestBase>(8);
         c.resize_noclone(3u, item);
         REQUIRE(c.size() == 3u);
         CHECK(c[0]->val == 8);
@@ -1040,7 +1038,7 @@ TEST_CASE(
 
     SECTION("resizeNoclone — shrink path") {
         ConcretePtrVec c;
-        auto item = std::make_shared<TestBase>(8);
+        auto const item = std::make_shared<TestBase>(8);
         c.resize_noclone(4u, item);
         REQUIRE(c.size() == 4u);
         // Now shrink: the dataCnt_.resize(amount) branch
@@ -1077,13 +1075,13 @@ TEST_CASE(
 
     SECTION("count — value comparison") {
         ConcretePtrVec c;
-        auto a = std::make_shared<TestBase>(5);
-        auto b = std::make_shared<TestBase>(5);
-        auto d = std::make_shared<TestBase>(9);
+        auto const a = std::make_shared<TestBase>(5);
+        auto const b = std::make_shared<TestBase>(5);
+        auto const d = std::make_shared<TestBase>(9);
         c.push_back_noclone(a);
         c.push_back_noclone(b);
         c.push_back_noclone(d);
-        auto ref = std::make_shared<TestBase>(5);
+        auto const ref = std::make_shared<TestBase>(5);
         CHECK(c.count<TestBase>(ref) == 2u);
     }
 
@@ -1091,7 +1089,7 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(2));
-        auto ref = std::make_shared<TestBase>(2);
+        auto const ref = std::make_shared<TestBase>(2);
         auto it = c.find<TestBase>(ref);
         REQUIRE(it != c.end());
         CHECK((*it)->val == 2);
@@ -1192,37 +1190,37 @@ TEST_CASE(
     SECTION("attachViewTo — filters by DerivedType") {
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
-        auto d = std::make_shared<TestDerived>();
+        auto const d = std::make_shared<TestDerived>();
         d->val = 2;
-        d->derivedVal = 10;
+        d->derived_val = 10;
         c.push_back_noclone(d);
         c.push_back_noclone(std::make_shared<TestBase>(3));
 
         std::vector<std::shared_ptr<TestDerived>> view;
         c.attachViewTo<TestDerived>(view);
         REQUIRE(view.size() == 1u);
-        CHECK(view[0]->derivedVal == 10);
+        CHECK(view[0]->derived_val == 10);
     }
 
     SECTION("filteredView — range over derived type only") {
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
-        auto d1 = std::make_shared<TestDerived>();
-        d1->derivedVal = 42;
+        auto const d1 = std::make_shared<TestDerived>();
+        d1->derived_val = 42;
         c.push_back_noclone(d1);
         c.push_back_noclone(std::make_shared<TestBase>(3));
-        auto d2 = std::make_shared<TestDerived>();
-        d2->derivedVal = 99;
+        auto const d2 = std::make_shared<TestDerived>();
+        d2->derived_val = 99;
         c.push_back_noclone(d2);
 
         auto view = c.filteredView<TestDerived>();
-        std::vector<int> derivedVals;
-        for(auto ptr : view) {
-            derivedVals.push_back(ptr->derivedVal);
+        std::vector<int> derived_vals;
+        for(auto const ptr : view) {
+            derived_vals.push_back(ptr->derived_val);
         }
-        REQUIRE(derivedVals.size() == 2u);
-        CHECK(derivedVals[0] == 42);
-        CHECK(derivedVals[1] == 99);
+        REQUIRE(derived_vals.size() == 2u);
+        CHECK(derived_vals[0] == 42);
+        CHECK(derived_vals[1] == 99);
     }
 }
 
@@ -1304,7 +1302,7 @@ TEST_CASE(
         ConcreteValueList c;
         c.assign(4u, 99);
         REQUIRE(c.size() == 4u);
-        for(auto v : c) {
+        for(auto const v : c) {
             CHECK(v == 99);
         }
     }
@@ -1312,8 +1310,8 @@ TEST_CASE(
     SECTION("insert single and erase") {
         ConcreteValueList c;
         c.assign({1, 3});
-        auto it = std::next(c.begin(), 1); // points to 3
-        c.insert(it, 2);                   // now {1, 2, 3}
+        auto const it = std::next(c.begin(), 1); // points to 3
+        c.insert(it, 2);                         // now {1, 2, 3}
         REQUIRE(c.size() == 3u);
         CHECK(*std::next(c.begin(), 1) == 2);
         // erase the inserted element
@@ -1325,8 +1323,8 @@ TEST_CASE(
     SECTION("erase range") {
         ConcreteValueList c;
         c.assign({1, 2, 3, 4, 5});
-        auto first = std::next(c.begin(), 1);
-        auto last = std::next(c.begin(), 4);
+        auto const first = std::next(c.begin(), 1);
+        auto const last = std::next(c.begin(), 4);
         c.erase(first, last); // removes {2, 3, 4}
         REQUIRE(c.size() == 2u);
         CHECK(c.front() == 1);
@@ -1352,8 +1350,9 @@ TEST_CASE(
         CHECK(*c.rbegin() == 3);
         CHECK(*c.crbegin() == 3);
         int sum = 0;
-        for(int const &it : c)
+        for(int const &it : c) {
             sum += it;
+        }
         CHECK(sum == 6);
     }
 
@@ -1574,14 +1573,14 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     }
 
     SECTION("SharedPtrStorage emplaceBack not available — checked via type trait") {
-        constexpr bool podHasEmplace = std::same_as<
+        constexpr bool POD_HAS_EMPLACE = std::same_as<
             Gem::Common::ValueStorage<int>::StoredType,
             Gem::Common::ValueStorage<int>::ValueType>;
-        constexpr bool ptrHasEmplace = std::same_as<
+        constexpr bool PTR_HAS_EMPLACE = std::same_as<
             Gem::Common::SharedPtrStorage<TestBase>::StoredType,
             Gem::Common::SharedPtrStorage<TestBase>::ValueType>;
-        CHECK(podHasEmplace);
-        CHECK_FALSE(ptrHasEmplace);
+        CHECK(POD_HAS_EMPLACE);
+        CHECK_FALSE(PTR_HAS_EMPLACE);
     }
 
     SECTION("const compare_base — double instantiation") {
@@ -1686,7 +1685,7 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
 
     SECTION("GValueContainerT<double> — binary archive round-trip") {
         ConcreteValueVecDouble src(3, 3.14);
-        src[1] = 2.718;
+        src[1] = std::numbers::e;
 
         std::string blob;
         {
@@ -1701,7 +1700,7 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
         }
         REQUIRE(loaded.size() == 3u);
         CHECK(loaded[0] == Catch::Approx(3.14));
-        CHECK(loaded[1] == Catch::Approx(2.718));
+        CHECK(loaded[1] == Catch::Approx(std::numbers::e));
         CHECK(loaded[2] == Catch::Approx(3.14));
     }
 
@@ -1832,7 +1831,7 @@ TEST_CASE(
         auto *dcd = dynamic_cast<TestDerived *>(dc.get());
         REQUIRE(dcd != nullptr); // polymorphic clone, not sliced
         CHECK(dcd->val == 3);
-        CHECK(dcd->derivedVal == 9);
+        CHECK(dcd->derived_val == 9);
         CHECK(dc.get() != d.get()); // independent object
     }
 
@@ -1908,7 +1907,7 @@ TEST_CASE(
         auto *d = dynamic_cast<TestDerived *>(dst[0].get());
         REQUIRE(d != nullptr);
         CHECK(d->val == 4);
-        CHECK(d->derivedVal == 8);
+        CHECK(d->derived_val == 8);
         dst[0]->val = 100; // mutating the copy must not touch the source
         CHECK(src[0]->val == 4);
     }
@@ -1941,7 +1940,7 @@ TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT
         auto *dv = dynamic_cast<TestDerived *>(v[0].get());
         REQUIRE(dv != nullptr);
         CHECK(dv->val == 5);
-        CHECK(dv->derivedVal == 6);
+        CHECK(dv->derived_val == 6);
     }
 
     SECTION("deep copy construction is independent") {
@@ -1993,7 +1992,7 @@ TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT
         CHECK(!v.empty());
         v.clear();
         CHECK(v.empty());
-        CHECK(v.size() == 0);
+        CHECK(v.empty());
     }
 }
 
@@ -2150,7 +2149,7 @@ TEST_CASE(
     auto *stored = dynamic_cast<TestDerived *>(v[0].get());
     REQUIRE(stored != nullptr); // the dynamic type, not a slice
     CHECK(stored->val == 4);
-    CHECK(stored->derivedVal == 5);
+    CHECK(stored->derived_val == 5);
     CHECK(stored != shared.get());  // a clone, not the shared object
     CHECK(shared.use_count() == 1); // nothing kept a reference
 
@@ -2179,8 +2178,7 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
     SECTION("deque: push_front of a moved value") {
         ConcreteValueDeque c;
         c.push_back(2);
-        int v = 1;
-        c.push_front(std::move(v));
+        c.push_front(1); // an rvalue
         REQUIRE(c.size() == 2);
         CHECK(c.front() == 1);
     }
@@ -2241,7 +2239,7 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
         std::vector<std::shared_ptr<TestDerived>> target;
         u.attachViewTo(target);
         REQUIRE(target.size() == 1);
-        CHECK(target[0]->derivedVal == 3);
+        CHECK(target[0]->derived_val == 3);
 
         std::size_t n = 0;
         for(auto const &d : std::as_const(u).filteredView<TestDerived>()) {

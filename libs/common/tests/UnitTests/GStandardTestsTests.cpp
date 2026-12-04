@@ -248,13 +248,13 @@ class WithDouble : public GReflectiveInterfaceT<WithDouble, GCommonInterfaceT<Wi
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("d_", self.d_));
+        return std::make_tuple(make_member("d_", self.d));
     }
 
 public:
     static constexpr std::string_view class_name = "WithDouble";
 
-    double d_ = 1.0;
+    double d = 1.0;
 };
 
 /******************************************************************************/
@@ -363,7 +363,7 @@ TEST_CASE(
 ) {
     WithDouble const x;
     WithDouble y;
-    y.d_ += 1e-3;
+    y.d += 1e-3;
     GEqualityPrinter const wide("wide", 1e-2, not CE_WITH_MESSAGES);
     GEqualityPrinter const narrow_printer("narrow", 1e-6, not CE_WITH_MESSAGES);
     CHECK(wide.isSimilar(x, y));

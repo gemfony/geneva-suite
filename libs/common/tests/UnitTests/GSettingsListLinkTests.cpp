@@ -44,10 +44,13 @@
 #include "common/GHmsDuration.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GSettings.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
 
 namespace {
+
+using Gem::Common::Testing::CommandLine;
 
 /** The struct a run-time description reads into: one value of the type under test */
 template <typename value_type>
@@ -58,7 +61,7 @@ struct One {
 /** The text given on the command line for the type under test, and the value it must give */
 template <typename value_type>
 struct Sample {
-    static std::string text() {
+    static std::string_view text() {
         return "7";
     }
     static value_type value() {
@@ -67,7 +70,7 @@ struct Sample {
 };
 template <>
 struct Sample<bool> {
-    static std::string text() {
+    static std::string_view text() {
         return "true";
     }
     static bool value() {
@@ -76,44 +79,21 @@ struct Sample<bool> {
 };
 template <>
 struct Sample<std::string> {
-    static std::string text() {
+    static std::string_view text() {
         return "seven";
     }
-    static std::string value() {
+    static std::string_view value() {
         return "seven";
     }
 };
 template <>
 struct Sample<GHmsDuration> {
-    static std::string text() {
+    static std::string_view text() {
         return "01:02:03";
     }
     static GHmsDuration value() {
         return GHmsDuration{.value = std::chrono::seconds(3723)};
     }
-};
-
-/** An argv for parseCommandLine(): "prog" followed by @p args; the strings live as long as it does */
-class Argv {
-public:
-    explicit Argv(std::vector<std::string> args)
-      : args_(std::move(args)) {
-        args_.insert(args_.begin(), "prog");
-        for(auto &arg : args_) {
-            pointers_.push_back(arg.data());
-        }
-        pointers_.push_back(nullptr);
-    }
-    [[nodiscard]] int argc() const {
-        return static_cast<int>(args_.size());
-    }
-    [[nodiscard]] char **argv() {
-        return pointers_.data();
-    }
-
-private:
-    std::vector<std::string> args_;
-    std::vector<char *> pointers_;
 };
 
 } // namespace
@@ -154,7 +134,7 @@ TEMPLATE_TEST_CASE(
     One<value_type> one;
     GParserBuilder gpb;
     registerCLSettings(gpb, one, list);
-    Argv argv({"--value", Sample<value_type>::text()});
+    CommandLine argv({"--value", std::string(Sample<value_type>::text())});
     (void)gpb.parseCommandLine(argv.argc(), argv.argv());
     CHECK(one.value == Sample<value_type>::value());
 }

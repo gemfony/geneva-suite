@@ -54,6 +54,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GMemberReflectionT.hpp" // the load policies
+#include "common/testing/GTestSupport.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
 using Catch::Approx;
@@ -77,9 +78,9 @@ struct TOther : TBase {
 };
 
 enum class ScopedColor : unsigned {
-    Red = 0,
-    Green = 1,
-    Blue = 2
+    RED = 0,
+    GREEN = 1,
+    BLUE = 2
 };
 
 // Underlying type std::uint8_t (range 0..255) is used to exercise the
@@ -177,7 +178,7 @@ TEST_CASE(
 }
 
 TEST_CASE("ptrDifferenceCheck raw: same pointer throws", "[common][helper][ptrDifferenceCheck]") {
-    int a = 1;
+    int const a = 1;
     REQUIRE_THROWS_AS(Gem::Common::ptrDifferenceCheck(&a, &a), Gem::Common::gem_exception);
 }
 
@@ -185,7 +186,7 @@ TEST_CASE(
     "ptrDifferenceCheck shared_ptr: aliasing shared_ptrs throw",
     "[common][helper][ptrDifferenceCheck]"
 ) {
-    auto p = std::make_shared<int>(42);
+    auto const p = std::make_shared<int>(42);
     REQUIRE_THROWS_AS(Gem::Common::ptrDifferenceCheck(p, p), Gem::Common::gem_exception);
 }
 
@@ -193,8 +194,8 @@ TEST_CASE(
     "ptrDifferenceCheck shared_ptr: distinct objects do not throw",
     "[common][helper][ptrDifferenceCheck]"
 ) {
-    auto p1 = std::make_shared<int>(1);
-    auto p2 = std::make_shared<int>(2);
+    auto const p1 = std::make_shared<int>(1);
+    auto const p2 = std::make_shared<int>(2);
     REQUIRE_NOTHROW(Gem::Common::ptrDifferenceCheck(p1, p2));
 }
 
@@ -247,7 +248,7 @@ TEST_CASE(
     "g_ptr_conversion: a conversion that holds allocates nothing",
     "[common][helper][g_ptr_conversion]"
 ) {
-    auto shared = std::make_shared<TDerived>();
+    auto const shared = std::make_shared<TDerived>();
     const std::shared_ptr<TBase> shared_base = shared;
     std::unique_ptr<TBase> unique_base = std::make_unique<TDerived>();
     TDerived d;
@@ -258,7 +259,7 @@ TEST_CASE(
     allocationControl().counting = true;
     TDerived *raw = Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr);
     const TDerived *const_raw = Gem::Common::g_ptr_conversion<TBase, TDerived>(const_base_ptr);
-    auto shared_derived = Gem::Common::g_ptr_conversion<TBase, TDerived>(shared_base);
+    auto const shared_derived = Gem::Common::g_ptr_conversion<TBase, TDerived>(shared_base);
     auto unique_derived = Gem::Common::g_ptr_conversion<TBase, TDerived>(std::move(unique_base));
     allocationControl().counting = false;
 
@@ -273,8 +274,8 @@ TEST_CASE(
     "g_ptr_conversion shared_ptr: valid downcast returns non-null",
     "[common][helper][g_ptr_conversion]"
 ) {
-    auto sp = std::make_shared<TDerived>();
-    auto base_sp = std::static_pointer_cast<TBase>(sp);
+    auto const sp = std::make_shared<TDerived>();
+    auto const base_sp = std::static_pointer_cast<TBase>(sp);
     auto derived_sp = Gem::Common::g_ptr_conversion<TBase, TDerived>(base_sp);
     REQUIRE(derived_sp != nullptr);
     REQUIRE(derived_sp.get() == sp.get());
@@ -294,8 +295,8 @@ TEST_CASE(
     "g_ptr_conversion shared_ptr: wrong dynamic type throws without NDEBUG",
     "[common][helper][g_ptr_conversion]"
 ) {
-    auto sp = std::make_shared<TOther>();
-    auto base_sp = std::static_pointer_cast<TBase>(sp);
+    auto const sp = std::make_shared<TOther>();
+    auto const base_sp = std::static_pointer_cast<TBase>(sp);
     REQUIRE_THROWS_AS(
         (Gem::Common::g_ptr_conversion<TBase, TDerived>(base_sp)),
         Gem::Common::gem_exception
@@ -352,8 +353,8 @@ TEST_CASE(
     "g_convert_and_compare: converts and refuses an alias of the compared object",
     "[common][helper][g_convert_and_compare]"
 ) {
-    auto derived = std::make_shared<TDerived>();
-    auto other = std::make_shared<TDerived>();
+    auto const derived = std::make_shared<TDerived>();
+    auto const other = std::make_shared<TDerived>();
     const std::shared_ptr<TBase> base = derived;
 
     // shared_ptr overload
@@ -397,11 +398,11 @@ TEST_CASE(
     }
     for(std::size_t i = 0; i < first.size(); ++i) {
         if(i != 8 && i != 13 && i != 18 && i != 23) {
-            CHECK(std::string_view("0123456789abcdef").find(first[i]) != std::string_view::npos);
+            CHECK(std::string_view("0123456789abcdef").contains(first[i]));
         }
     }
-    CHECK(first[14] == '4');                                                   // the version
-    CHECK(std::string_view("89ab").find(first[19]) != std::string_view::npos); // the variant
+    CHECK(first[14] == '4');                             // the version
+    CHECK(std::string_view("89ab").contains(first[19])); // the variant
     CHECK(Gem::Common::generate_uuid_v4() != first);
 }
 
@@ -414,6 +415,7 @@ TEST_CASE(
     std::vector<std::vector<std::string>> uuids(N_THREADS);
     {
         std::vector<std::jthread> threads;
+        threads.reserve(uuids.size());
         for(auto &mine : uuids) {
             threads.emplace_back([&mine] {
                 for(std::size_t i = 0; i < N_UUIDS; ++i) {
@@ -428,7 +430,7 @@ TEST_CASE(
         for(const auto &uuid : mine) {
             all.insert(uuid);
             if(uuid.size() == 36 && uuid[14] == '4' &&
-               std::string_view("89ab").find(uuid[19]) != std::string_view::npos) {
+               std::string_view("89ab").contains(uuid[19])) {
                 ++well_formed;
             }
         }
@@ -685,9 +687,9 @@ TEST_CASE(
 }
 
 TEST_CASE("to_string: scoped enum yields its underlying integer", "[common][helper][to_string]") {
-    REQUIRE(Gem::Common::to_string(ScopedColor::Red) == "0");
-    REQUIRE(Gem::Common::to_string(ScopedColor::Green) == "1");
-    REQUIRE(Gem::Common::to_string(ScopedColor::Blue) == "2");
+    REQUIRE(Gem::Common::to_string(ScopedColor::RED) == "0");
+    REQUIRE(Gem::Common::to_string(ScopedColor::GREEN) == "1");
+    REQUIRE(Gem::Common::to_string(ScopedColor::BLUE) == "2");
 }
 
 // --- parseWhole / from_string --------------------------------------------
@@ -779,7 +781,8 @@ TEST_CASE(
     "environmentVariableAs: missing variable returns empty optional",
     "[common][helper][environmentVariableAs]"
 ) {
-    auto result = Gem::Common::environmentVariableAs<int>("GEM_TEST_NONEXISTENT_VAR_XYZ_12345");
+    auto const result =
+        Gem::Common::environmentVariableAs<int>("GEM_TEST_NONEXISTENT_VAR_XYZ_12345");
     REQUIRE_FALSE(result.has_value());
 }
 
@@ -787,35 +790,32 @@ TEST_CASE(
     "environmentVariableAs: existing variable is read and converted",
     "[common][helper][environmentVariableAs]"
 ) {
-    ::setenv("GEM_TEST_VAR", "42", 1);
+    Gem::Common::Testing::GScopedEnvironmentVariable const env("GEM_TEST_VAR", "42");
     auto result = Gem::Common::environmentVariableAs<int>("GEM_TEST_VAR");
     REQUIRE(result.has_value());
     REQUIRE(result.value() == 42);
-    ::unsetenv("GEM_TEST_VAR");
 }
 
 TEST_CASE(
     "environmentVariableAs: string variable is returned verbatim",
     "[common][helper][environmentVariableAs]"
 ) {
-    ::setenv("GEM_TEST_STR", "hello", 1);
+    Gem::Common::Testing::GScopedEnvironmentVariable const env("GEM_TEST_STR", "hello");
     auto result = Gem::Common::environmentVariableAs<std::string>("GEM_TEST_STR");
     REQUIRE(result.has_value());
     REQUIRE(result.value() == "hello");
-    ::unsetenv("GEM_TEST_STR");
 }
 
 TEST_CASE(
     "environmentVariableAs: a value that is not one of the type throws and names the variable",
     "[common][helper][environmentVariableAs]"
 ) {
-    ::setenv("GEM_TEST_BAD_INT", "12abc", 1);
+    Gem::Common::Testing::GScopedEnvironmentVariable const env("GEM_TEST_BAD_INT", "12abc");
     CHECK_THROWS_WITH(
         Gem::Common::environmentVariableAs<int>("GEM_TEST_BAD_INT"),
         Catch::Matchers::ContainsSubstring("GEM_TEST_BAD_INT") &&
             Catch::Matchers::ContainsSubstring("\"12abc\"")
     );
-    ::unsetenv("GEM_TEST_BAD_INT");
 }
 
 // --- narrow ---------------------------------------------------------
@@ -946,15 +946,15 @@ TEST_CASE(
 ) {
     // int32_max (2^31-1) IS exactly representable as a double, so equality at
     // the boundary is legitimate (the max_is_exact path).
-    constexpr double i32max = static_cast<double>(std::numeric_limits<std::int32_t>::max());
-    REQUIRE(Gem::Common::narrow<std::int32_t>(i32max) == std::numeric_limits<std::int32_t>::max());
+    constexpr auto I32MAX = static_cast<double>(std::numeric_limits<std::int32_t>::max());
+    REQUIRE(Gem::Common::narrow<std::int32_t>(I32MAX) == std::numeric_limits<std::int32_t>::max());
 }
 
 TEST_CASE("narrow: int64/double boundary (2^63) is rejected", "[common][helper][narrow]") {
     // int64_max == 2^63-1 is NOT exactly representable as a double;
     // static_cast<double>(int64_max) rounds up to 2^63, which is out of range
     // for int64_t. narrow must reject it rather than convert.
-    const double i64max_as_double = static_cast<double>(std::numeric_limits<std::int64_t>::max());
+    const auto i64max_as_double = static_cast<double>(std::numeric_limits<std::int64_t>::max());
     REQUIRE_THROWS_AS(
         Gem::Common::narrow<std::int64_t>(i64max_as_double),
         Gem::Common::GNarrowingError

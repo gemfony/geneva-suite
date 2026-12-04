@@ -36,6 +36,7 @@
 #include <sys/wait.h>
 
 #include <csignal>
+#include <tuple>
 
 #include "common/GStopRequest.hpp"
 
@@ -104,14 +105,16 @@ TEST_CASE(
     const int status = inChild([] {
         // The default to start from: a process started in the background may inherit an ignored
         // signal, which installStopHandlers() is not to change either
-        std::signal(SIGTERM, SIG_DFL);
+        if(std::signal(SIGTERM, SIG_DFL) == SIG_ERR) {
+            return CHILD_FAILED;
+        }
         auto *const interrupt = handlerOf(SIGINT);
         installStopHandlers();
         if(handlerOf(SIGTERM) != SIG_DFL || handlerOf(SIGINT) != interrupt) {
             return CHILD_FAILED;
         }
-        std::raise(SIGTERM);
-        return CHILD_FAILED; // not reached: SIGTERM ends the process
+        std::ignore = std::raise(SIGTERM); // a failed raise() reaches the failure below
+        return CHILD_FAILED;               // not reached: SIGTERM ends the process
     });
     REQUIRE(WIFSIGNALED(status));
     CHECK(WTERMSIG(status) == SIGTERM);

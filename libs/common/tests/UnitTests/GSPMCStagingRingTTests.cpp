@@ -43,12 +43,12 @@ using namespace Gem::Common::Concurrency;
 namespace {
 
 // Small geometry keeps the tests fast: 8 words/chunk, 4 chunks/pool, 4 pools.
-constexpr std::size_t kChunkWords = 8;
-constexpr std::size_t kChunksPerPool = 4;
-constexpr int kNPools = 4;
-using Ring = GSPMCStagingRingT<kChunkWords, kChunksPerPool, kNPools>;
+constexpr std::size_t K_CHUNK_WORDS = 8;
+constexpr std::size_t K_CHUNKS_PER_POOL = 4;
+constexpr int K_N_POOLS = 4;
+using Ring = GSPMCStagingRingT<K_CHUNK_WORDS, K_CHUNKS_PER_POOL, K_N_POOLS>;
 
-constexpr std::uint64_t kSentinel = 0xA5A5A5A5DEADBEEFULL;
+constexpr std::uint64_t K_SENTINEL = 0xA5A5A5A5DEADBEEFULL;
 
 /**
  * @brief A fill that paints every word of a pool with the same sentinel. With this fill EVERY word
@@ -56,11 +56,11 @@ constexpr std::uint64_t kSentinel = 0xA5A5A5A5DEADBEEFULL;
  * and a torn old-or-new word mixes two sentinels -- still the sentinel. So any non-sentinel word is a
  * genuine bug (garbage / wrong offset / uninitialised), giving a zero-flake validity oracle.
  */
-auto sentinel_fill = [](std::uint64_t *dst, std::size_t n) {
+void sentinelFill(std::uint64_t *dst, std::size_t n) {
     for(std::size_t i = 0; i < n; ++i) {
-        dst[i] = kSentinel;
+        dst[i] = K_SENTINEL;
     }
-};
+}
 
 } // namespace
 
@@ -86,11 +86,11 @@ TEST_CASE(
         Ring const ring([&fill_calls](std::uint64_t *dst, std::size_t n) {
             fill_calls.fetch_add(1, std::memory_order_relaxed);
             for(std::size_t i = 0; i < n; ++i) {
-                dst[i] = kSentinel;
+                dst[i] = K_SENTINEL;
             }
         });
         // The constructor fills NPools generations before the producer thread even starts.
-        CHECK(fill_calls.load() >= kNPools);
+        CHECK(fill_calls.load() >= K_N_POOLS);
     }
 }
 
@@ -101,18 +101,18 @@ TEST_CASE(
     "GSPMCStagingRingT: claimSpan and copyChunkInto both yield filled words",
     "[common][spmc-ring]"
 ) {
-    Ring ring(sentinel_fill);
+    Ring ring(sentinelFill);
 
     for(int c = 0; c < 32; ++c) {
         const std::uint64_t *span = ring.claimSpan();
-        for(std::size_t i = 0; i < kChunkWords; ++i) {
-            CHECK(span[i] == kSentinel);
+        for(std::size_t i = 0; i < K_CHUNK_WORDS; ++i) {
+            CHECK(span[i] == K_SENTINEL);
         }
 
-        std::uint64_t buf[kChunkWords] = {0};
+        std::uint64_t buf[K_CHUNK_WORDS] = {0};
         ring.copyChunkInto(buf);
-        for(std::size_t i = 0; i < kChunkWords; ++i) {
-            CHECK(buf[i] == kSentinel);
+        for(unsigned long const i : buf) {
+            CHECK(i == K_SENTINEL);
         }
     }
 }
@@ -126,18 +126,18 @@ TEST_CASE(
 ) {
     // A fill that paints each word with its absolute index within the pool, so we can see the offset
     // decode walk chunk slots 0,1,2,... within a pool (each generation re-paints the same pattern).
-    auto index_fill = [](std::uint64_t *dst, std::size_t n) {
+    auto const index_fill = [](std::uint64_t *dst, std::size_t n) {
         for(std::size_t i = 0; i < n; ++i) {
             dst[i] = i;
         }
     };
     Ring ring(index_fill);
 
-    // The first kChunksPerPool claims map to offsets 0, W, 2W, ... within generation-0's pool.
-    for(std::size_t chunk = 0; chunk < kChunksPerPool; ++chunk) {
+    // The first K_CHUNKS_PER_POOL claims map to offsets 0, W, 2W, ... within generation-0's pool.
+    for(std::size_t chunk = 0; chunk < K_CHUNKS_PER_POOL; ++chunk) {
         const std::uint64_t *span = ring.claimSpan();
-        const std::uint64_t expected_base = chunk * kChunkWords;
-        for(std::size_t i = 0; i < kChunkWords; ++i) {
+        const std::uint64_t expected_base = chunk * K_CHUNK_WORDS;
+        for(std::size_t i = 0; i < K_CHUNK_WORDS; ++i) {
             // Words are consecutive within the chunk and start at the chunk's offset in the pool.
             REQUIRE(span[i] == expected_base + i);
         }
@@ -152,34 +152,34 @@ TEST_CASE(
     "GSPMCStagingRingT: concurrent readers only ever see valid words",
     "[common][spmc-ring][concurrency]"
 ) {
-    Ring ring(sentinel_fill);
+    Ring ring(sentinelFill);
 
-    constexpr int kReaders = 8;
-    constexpr int kClaimsPerReader = 50000;
+    constexpr int K_READERS = 8;
+    constexpr int K_CLAIMS_PER_READER = 50000;
     std::atomic<long> bad{0};
     std::latch go{1};
 
     std::vector<std::thread> readers;
-    readers.reserve(kReaders);
-    for(int r = 0; r < kReaders; ++r) {
+    readers.reserve(K_READERS);
+    for(int r = 0; r < K_READERS; ++r) {
         // Half the readers use the in-place span, half copy out -- exercise both read modes.
         const bool copy_out = (r % 2 == 0);
         readers.emplace_back([&ring, &bad, &go, copy_out] {
             go.wait();
-            std::uint64_t buf[kChunkWords];
-            for(int c = 0; c < kClaimsPerReader; ++c) {
+            std::uint64_t buf[K_CHUNK_WORDS];
+            for(int c = 0; c < K_CLAIMS_PER_READER; ++c) {
                 if(copy_out) {
                     ring.copyChunkInto(buf);
                     for(unsigned long long const w : buf) {
-                        if(w != kSentinel) {
+                        if(w != K_SENTINEL) {
                             bad.fetch_add(1, std::memory_order_relaxed);
                         }
                     }
                 }
                 else {
                     const std::uint64_t *span = ring.claimSpan();
-                    for(std::size_t i = 0; i < kChunkWords; ++i) {
-                        if(span[i] != kSentinel) {
+                    for(std::size_t i = 0; i < K_CHUNK_WORDS; ++i) {
+                        if(span[i] != K_SENTINEL) {
                             bad.fetch_add(1, std::memory_order_relaxed);
                         }
                     }
