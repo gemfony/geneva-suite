@@ -383,6 +383,9 @@ std::vector<std::pair<double, double>>
 std::vector<bool> g_scan_bool_samples; ///< every value the bool probe saw
 std::vector<std::pair<bool, double>>
     g_scan_bool_double_samples; ///< every (b, x) the bool-and-double probe was evaluated at
+std::vector<std::tuple<double, std::int32_t, bool>>
+    g_scan_mixed_samples; ///< every (x, i, b) the mixed probe was evaluated at
+std::vector<std::array<double, 4>> g_scan_wide_samples; ///< every point the four-double probe saw
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /** @brief A single-int32 probe (genome bound [-10, 10]) recording each evaluated int value. */
@@ -482,6 +485,66 @@ protected:
             s += x * x;
         }
         return {s};
+    }
+};
+
+/**
+ * @brief A probe with a double in [-2, 3), an int32 in [-60, 60] and a boolean, recording each
+ * evaluated triple (its full grid: 100 x 121 x 2 points).
+ */
+class ScanMixedProbe : public Genome::GGenomeT<ScanMixedProbe> {
+public:
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanMixedProbe";
+
+    ScanMixedProbe() {
+        Genome::GGenomeBuilder b;
+        b.addDoubles(1, Genome::Bounds{-2., 3.}).init(0.);
+        b.addInt32s(1, Genome::Bounds{-60, 60}).init(2);
+        b.addBools(1).init(false);
+        this->setGenome(b.build());
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        double const x = this->parameterValues<double>()[0];
+        std::int32_t const i = this->parameterValues<std::int32_t>()[0];
+        bool const flag = this->parameterValues<bool>()[0];
+        {
+            std::scoped_lock const lock(g_scan_probe_mutex);
+            g_scan_mixed_samples.emplace_back(x, i, flag);
+        }
+        return {x * x + std::abs(i) + (flag ? 1. : 0.)};
+    }
+};
+
+/**
+ * @brief A probe with three bounded doubles in [-1, 1), [10, 20) and [-5, -4) and one without bounds
+ * (initialization range [100, 101)), recording each evaluated point: its full grid (100^4 points) is
+ * too large to be scanned whole.
+ */
+class ScanWideProbe : public Genome::GGenomeT<ScanWideProbe> {
+public:
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
+    static constexpr std::string_view class_name = "ScanWideProbe";
+
+    ScanWideProbe() {
+        Genome::GGenomeBuilder b;
+        b.addDouble(Genome::Bounds{-1., 1.}).init(0.);
+        b.addDouble(Genome::Bounds{10., 20.}).init(15.);
+        b.addDouble(Genome::Bounds{-5., -4.}).init(-4.5);
+        b.addDouble(Genome::Unbounded{.init_range = {100., 101.}}).init(100.5);
+        this->setGenome(b.build());
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        auto const v = this->parameterValues<double>();
+        {
+            std::scoped_lock const lock(g_scan_probe_mutex);
+            g_scan_wide_samples.push_back({v[0], v[1], v[2], v[3]});
+        }
+        return {v[0] * v[0]};
     }
 };
 
@@ -3518,6 +3581,105 @@ TEST_CASE("Parameter scan with no scanned parameters does not crash", "[flat][oa
     pop->settings().parameter_options = "s(0)"; // neither scanned parameters nor random scans
     pop->push_back(SphereOA().clone());
     CHECK_NOTHROW(pop->optimize());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Parameter scan without a specification and random scans off covers its full grid in the "
+    "bounds",
+    "[flat][oa][ps]"
+) {
+    // Without parameter_options and with scan_randomly false every parameter is scanned on its full
+    // grid within its declared bounds: 100 doubles from the lower bound to just below the upper one,
+    // every one of the 121 values of the int32 and both of the boolean, each of the 24200 points
+    // once. Guards against a default that scans fixed ranges, only some of the parameters, or a grid
+    // cut to a size limit.
+    CHECK(OA::GParameterScanSettings{}.parameter_options.empty());
+    {
+        std::scoped_lock const lock(g_scan_probe_mutex);
+        g_scan_mixed_samples.clear();
+    }
+
+    auto const pop = std::make_shared<OA::GParameterScan>();
+    pop->settings().scan_randomly = false;
+    pop->settings().population_size = 1000;
+    pop->settings().max_iterations = 100000;
+    pop->settings().report_interval = 0;
+    pop->push_back(ScanMixedProbe().clone());
+    pop->optimize();
+    CHECK(pop->getNEvaluations() == 24200);
+
+    std::scoped_lock const lock(g_scan_probe_mutex);
+    REQUIRE(g_scan_mixed_samples.size() == 24200);
+    std::set<std::tuple<double, std::int32_t, bool>> const points(
+        g_scan_mixed_samples.begin(),
+        g_scan_mixed_samples.end()
+    );
+    CHECK(points.size() == 24200);
+    std::set<double> xs;
+    std::set<std::int32_t> is;
+    std::set<bool> flags;
+    for(auto const &[x, i, flag] : g_scan_mixed_samples) {
+        xs.insert(x);
+        is.insert(i);
+        flags.insert(flag);
+    }
+    CHECK(xs.size() == 100);
+    CHECK(*xs.begin() == -2.);
+    CHECK(*xs.rbegin() < 3.);
+    CHECK(*xs.rbegin() > 2.99);
+    CHECK(is.size() == 121);
+    CHECK(*is.begin() == -60);
+    CHECK(*is.rbegin() == 60);
+    CHECK(flags == std::set<bool>{false, true});
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Parameter scan without a specification draws 10000 random points within the bounds",
+    "[flat][oa][ps]"
+) {
+    // Without parameter_options and with scan_randomly true (the default) the scan draws 10000
+    // points, each drawing every parameter anew within its bounds (the unbounded one within its
+    // initialization range), spread over all of it. Guards against parameters left unscanned,
+    // scanned outside their ranges, or drawn fewer times than there are points.
+    CHECK(OA::GParameterScanSettings{}.scan_randomly);
+    {
+        std::scoped_lock const lock(g_scan_probe_mutex);
+        g_scan_wide_samples.clear();
+    }
+
+    auto const pop = std::make_shared<OA::GParameterScan>();
+    pop->settings().max_iterations = 100000;
+    pop->settings().report_interval = 0;
+    pop->push_back(ScanWideProbe().clone());
+    pop->optimize();
+    CHECK(pop->getNEvaluations() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+
+    std::scoped_lock const lock(g_scan_probe_mutex);
+    REQUIRE(g_scan_wide_samples.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    constexpr std::array<std::pair<double, double>, 4> RANGES{
+        {{-1., 1.}, {10., 20.}, {-5., -4.}, {100., 101.}}
+    };
+    for(std::size_t k = 0; k < RANGES.size(); ++k) {
+        CAPTURE(k);
+        auto const [lower, upper] = RANGES.at(k);
+        auto const values =
+            g_scan_wide_samples | std::views::transform([k](auto const &p) { return p.at(k); });
+        auto const [lowest, highest] = std::ranges::minmax(values);
+        // Every point draws the parameter anew (continuous draws do not repeat)
+        CHECK(
+            std::set<double>(values.begin(), values.end()).size() ==
+            Gem::Geneva::DEFAULTPARSCANPOINTS
+        );
+        CHECK(lowest >= lower);
+        CHECK(highest < upper);
+        // Spread over the range: both of its outer tenths are reached
+        CHECK(lowest < lower + 0.1 * (upper - lower));
+        CHECK(highest > upper - 0.1 * (upper - lower));
+    }
 }
 
 /******************************************************************************/

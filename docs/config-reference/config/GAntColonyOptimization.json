@@ -202,8 +202,8 @@
         "comment": [
             "The number of ants m constructed (and evaluated) per iteration"
         ],
-        "default": 2,
-        "value": 2
+        "default": 10,
+        "value": 10
     },
     "q": {
         "comment": [

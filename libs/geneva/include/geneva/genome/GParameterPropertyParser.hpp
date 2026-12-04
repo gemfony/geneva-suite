@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <cstddef>
 #include <iostream>
 #include <string>
 #include <tuple>
@@ -48,6 +49,12 @@
 #include "common/GLogger.hpp"
 
 namespace Gem::Geneva::Genome {
+
+/**
+ * The number of steps of a parameter whose specification gives none, and the number of grid points
+ * per floating-point parameter of a parameter scan without a specification of its own
+ */
+constexpr std::size_t GPP_DEF_NSTEPS = 100;
 
 /******************************************************************************/
 /**

@@ -39,6 +39,7 @@
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeLayout.hpp"
 #include "geneva/genome/GParameterPropertyParser.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
@@ -65,8 +66,6 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GFScanPar)     // N
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GParameterScan) // NOLINT
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-
-using Gem::Common::checkThat;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -659,18 +658,91 @@ void GParameterScan::evaluatePopulation_() {
 
 /******************************************************************************/
 /**
- * @brief Refuses settings that do not fit: the base's, and a parameter specification that is empty
- * or cannot be parsed.
+ * @brief Refuses settings that do not fit: the base's, and a parameter specification that cannot be
+ * parsed (an empty one scans every parameter within its bounds).
  */
 void GParameterScanSettings::check() const {
     GOptimizationAlgorithmSettings::check();
-    checkThat(
-        not parameter_options.empty(),
-        "The parameter specification parameter_options is empty"
-    );
-    // Throws if the specification cannot be parsed
-    static_cast<void>(Genome::GParameterPropertyParser(parameter_options));
+    if(not parameter_options.empty()) {
+        // Throws if the specification cannot be parsed
+        static_cast<void>(Genome::GParameterPropertyParser(parameter_options));
+    }
 }
+
+/******************************************************************************/
+namespace {
+/**
+ * @brief The scan of each active parameter of one channel within its bounds (a parameter without
+ * bounds: its initialization range), with the step count of its full grid: GPP_DEF_NSTEPS for floating
+ * point, every value of an integer parameter, two for a boolean. An integer parameter that can take a
+ * single value only is left out.
+ *
+ * @tparam T The value type of the channel
+ * @param ch The layout of the channel
+ * @return One specification per scanned parameter, addressed by its position in the channel
+ */
+template <typename T>
+std::vector<Genome::parPropSpec<T>> specsFromBounds(Genome::ChannelLayout<T> const &ch) {
+    std::vector<Genome::parPropSpec<T>> specs;
+    for(std::size_t k = 0; k < ch.size(); ++k) {
+        if(0 == ch.active[k]) {
+            continue;
+        }
+        Genome::parPropSpec<T> spec;
+        spec.index = k;
+        spec.nSteps = Genome::GPP_DEF_NSTEPS;
+        if constexpr(std::is_same_v<T, bool>) {
+            spec.lowerBoundary = false;
+            spec.upperBoundary = true;
+            spec.nSteps = 2;
+        }
+        else {
+            T const one_end = ch.fold[k] ? ch.lower[k] : ch.init_lower[k];
+            T const other_end = ch.fold[k] ? ch.upper[k] : ch.init_upper[k];
+            spec.lowerBoundary = std::min(one_end, other_end);
+            spec.upperBoundary = std::max(one_end, other_end);
+            if constexpr(std::is_integral_v<T>) {
+                auto const n_values = static_cast<std::int64_t>(spec.upperBoundary) -
+                                      static_cast<std::int64_t>(spec.lowerBoundary) + 1;
+                if(n_values < 2) {
+                    continue;
+                }
+                spec.nSteps = static_cast<std::size_t>(n_values);
+            }
+        }
+        specs.push_back(spec);
+    }
+    return specs;
+}
+
+/**
+ * @brief Appends a scan parameter per specification
+ * @param cnt The scan parameters of one type
+ * @param specs The specifications
+ * @param random Whether the parameters are drawn randomly (or scanned on a grid)
+ */
+template <typename scan_par_type, typename T>
+void appendScanParameters(
+    std::vector<std::shared_ptr<scan_par_type>> &cnt,
+    std::vector<Genome::parPropSpec<T>> const &specs,
+    bool random
+) {
+    for(auto const &spec : specs) {
+        cnt.push_back(std::make_shared<scan_par_type>(spec, random));
+    }
+}
+
+/**
+ * @brief The specifications of one type a parser holds
+ * @param ppp The parser
+ * @return Its specifications of type T
+ */
+template <typename T>
+std::vector<Genome::parPropSpec<T>> specsOf(Genome::GParameterPropertyParser const &ppp) {
+    auto const [begin, end] = ppp.getIterators<T>();
+    return {begin, end};
+}
+} // namespace
 
 /******************************************************************************/
 /**
@@ -679,78 +751,63 @@ void GParameterScanSettings::check() const {
  * definitions are cleared.
  */
 void GParameterScan::buildScanParameters_() {
-    const std::string &par_str = settings_.parameter_options;
-
-    //---------------------------------------------------------------------------
-    // Clear the parameter vectors
     d_cnt_.clear();
     f_cnt_.clear();
     int32_cnt_.clear();
     b_cnt_.clear();
+    simple_scan_items_ = 0;
 
-    // Parse the parameter string
-    Genome::GParameterPropertyParser const ppp(par_str);
-
-    //---------------------------------------------------------------------------
-    // Assign the parameter definitions to our internal parameter vectors.
-    // We distinguish between a simple scan, where only a number of work items
-    // will be initialized randomly repeatedly, and scans of individual variables.
-    simple_scan_items_ = ppp.getNSimpleScanItems();
-    if(0 == simple_scan_items_) { // Only act if no "simple scan" was requested
-        // Retrieve double parameters
-        std::tuple<
-            std::vector<Genome::parPropSpec<double>>::const_iterator,
-            std::vector<Genome::parPropSpec<double>>::const_iterator>
-            t_d = ppp.getIterators<double>();
-
-        auto d_cit = std::get<0>(t_d);
-        const auto d_end = std::get<1>(t_d);
-        for(; d_cit != d_end;
-            ++d_cit) { // Note: d_cit is already set to the begin of the double parameter arrays
-            d_cnt_.push_back(std::make_shared<GDScanPar>(*d_cit, settings_.scan_randomly));
-        }
-
-        // Retrieve float parameters
-        std::tuple<
-            std::vector<Genome::parPropSpec<float>>::const_iterator,
-            std::vector<Genome::parPropSpec<float>>::const_iterator>
-            t_f = ppp.getIterators<float>();
-
-        auto f_cit = std::get<0>(t_f);
-        const auto f_end = std::get<1>(t_f);
-        for(; f_cit != f_end;
-            ++f_cit) { // Note: f_cit is already set to the begin of the float parameter arrays
-            f_cnt_.push_back(std::make_shared<GFScanPar>(*f_cit, settings_.scan_randomly));
-        }
-
-        // Retrieve integer parameters
-        std::tuple<
-            std::vector<Genome::parPropSpec<std::int32_t>>::const_iterator,
-            std::vector<Genome::parPropSpec<std::int32_t>>::const_iterator>
-            t_i = ppp.getIterators<std::int32_t>();
-
-        auto i_cit = std::get<0>(t_i);
-        const auto i_end = std::get<1>(t_i);
-        for(; i_cit != i_end;
-            ++i_cit) { // Note: i_cit is already set to the begin of the double parameter arrays
-            int32_cnt_.push_back(std::make_shared<GInt32ScanPar>(*i_cit, settings_.scan_randomly));
-        }
-
-        // Retrieve boolean parameters
-        std::tuple<
-            std::vector<Genome::parPropSpec<bool>>::const_iterator,
-            std::vector<Genome::parPropSpec<bool>>::const_iterator>
-            t_b = ppp.getIterators<bool>();
-
-        auto b_cit = std::get<0>(t_b);
-        const auto b_end = std::get<1>(t_b);
-        for(; b_cit != b_end;
-            ++b_cit) { // Note: b_cit is already set to the begin of the double parameter arrays
-            b_cnt_.push_back(std::make_shared<GBScanPar>(*b_cit, settings_.scan_randomly));
-        }
+    if(settings_.parameter_options.empty()) {
+        this->buildScanParametersFromBounds_();
+        return;
     }
 
-    //---------------------------------------------------------------------------
+    // A "simple scan" initializes whole individuals randomly; otherwise the specification names the
+    // parameters to be scanned
+    Genome::GParameterPropertyParser const ppp(settings_.parameter_options);
+    simple_scan_items_ = ppp.getNSimpleScanItems();
+    if(0 == simple_scan_items_) {
+        bool const random = settings_.scan_randomly;
+        appendScanParameters(d_cnt_, specsOf<double>(ppp), random);
+        appendScanParameters(f_cnt_, specsOf<float>(ppp), random);
+        appendScanParameters(int32_cnt_, specsOf<std::int32_t>(ppp), random);
+        appendScanParameters(b_cnt_, specsOf<bool>(ppp), random);
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Builds the parameters to be scanned without a specification of its own: every active
+ * parameter of the first individual within its bounds, with DEFAULTPARSCANPOINTS random points if the
+ * setting scan_randomly is set, otherwise on its full grid.
+ */
+void GParameterScan::buildScanParametersFromBounds_() {
+    const Genome::GGenomeLayout &layout = *this->at(0)->getLayout();
+    auto d_specs = specsFromBounds(layout.d);
+    auto f_specs = specsFromBounds(layout.f);
+    auto i_specs = specsFromBounds(layout.i);
+    auto b_specs = specsFromBounds(layout.b);
+
+    // A random scan draws as many points as the product of the step counts: the first parameter
+    // takes DEFAULTPARSCANPOINTS draws, every other one draws once per visit, so each of the
+    // DEFAULTPARSCANPOINTS points draws every parameter anew
+    bool const random = settings_.scan_randomly;
+    if(random) {
+        std::size_t first_n_steps = DEFAULTPARSCANPOINTS;
+        const auto set_draws = [&first_n_steps](auto &specs) {
+            for(auto &spec : specs) {
+                spec.nSteps = std::exchange(first_n_steps, 1);
+            }
+        };
+        set_draws(d_specs);
+        set_draws(f_specs);
+        set_draws(i_specs);
+        set_draws(b_specs);
+    }
+    appendScanParameters(d_cnt_, d_specs, random);
+    appendScanParameters(f_cnt_, f_specs, random);
+    appendScanParameters(int32_cnt_, i_specs, random);
+    appendScanParameters(b_cnt_, b_specs, random);
 }
 
 /******************************************************************************/
