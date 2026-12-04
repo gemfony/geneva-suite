@@ -259,6 +259,12 @@ constexpr double DEFAULTLATERETURNCAPFACTOR = 2.0;
  */
 constexpr std::uint32_t DEFAULTMAXPARSCANSTALLIT = 0;
 
+/**
+ * The most points a parameter scan without a specification of its own evaluates: it scans its grid
+ * if the grid has at most this many points, and otherwise this many random points.
+ */
+constexpr std::size_t DEFAULTPARSCANPOINTS = 10000;
+
 /******************************************************************************/
 /**
  * The default quality threshold

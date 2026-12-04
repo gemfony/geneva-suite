@@ -405,6 +405,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `getCLParameterSpecs()`, `resetCLParameterSpecs()`; the scan's factory is the scaffold
   `GOptimizationAlgorithmFactoryT<GParameterScan>`) and the hook that registered an algorithm's
   options, `GProviderT::addCLOptions()`.
+- **The parameter scan's default scans every parameter within its bounds:** `parameter_options` is
+  empty by default (was `"d(0, -10., 10., 100), d(1, -10., 10., 100)"`, the first two doubles from
+  -10 to 10 whatever their bounds); empty scans every active parameter within its declared bounds
+  (without bounds: its initialization range), on a grid of 100 points per floating-point parameter,
+  every integer value (at most 100) and both booleans if it has at most 10000 points
+  (`DEFAULTPARSCANPOINTS`), otherwise 10000 random points; `scan_randomly` applies only to an own
+  specification, which is used as before.
 - **A Geneva program ends on an error nobody handles with a message and the exit code 1**, not
   with an abort and a core dump: the constructor of Geneva's description
   (`GOptimizationDescription`, built by `runOptimization()`) makes

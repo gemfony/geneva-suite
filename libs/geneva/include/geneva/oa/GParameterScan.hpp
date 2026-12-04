@@ -684,10 +684,12 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     std::size_t population_size = DEFAULTPOPULATIONSIZE; ///< The size of the population
     /**
      * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
-     * to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters
+     * to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters. Empty: every active
+     * parameter within its bounds (see GParameterScan, "Scan without a specification")
      */
-    std::string parameter_options = "d(0, -10., 10., 100), d(1, -10., 10., 100)";
-    bool scan_randomly = true; ///< Whether the parameters are scanned randomly (or on a grid)
+    std::string parameter_options;
+    /// Whether the parameters of a specification are scanned randomly (or on a grid)
+    bool scan_randomly = true;
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
 
@@ -708,13 +710,17 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "The parameters to be scanned, a comma-separated list of entries such as\n"
                     "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100\n"
                     "steps). The single entry \"s(1000)\" scans all parameters randomly, with\n"
-                    "up to 1000 individuals"
+                    "up to 1000 individuals. Empty: every active parameter within its bounds\n"
+                    "(without bounds: its initialization range), on a grid of 100 points per\n"
+                    "floating-point parameter, every value of an integer one (at most 100) and\n"
+                    "both of a boolean one if that grid has at most 10000 points, otherwise\n"
+                    "10000 random points"
                 ),
                 setting(
                     "scan_randomly",
                     &S::scan_randomly,
                     "Indicates whether scans of individual variables should be done randomly\n"
-                    "(true) or on a grid (false)"
+                    "(true) or on a grid (false); applies to a non-empty parameter_options"
                 ),
                 setting(
                     "max_failed_retries",
@@ -776,6 +782,16 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * @par Simple scan
  * In simple-scan mode (the specification "s(N)" of the setting parameter_options) the per-parameter specification is ignored: the @e whole
  * individual is randomly (re-)initialized \f$ N \f$ times, sampling the entire active parameter space.
+ *
+ * @par Scan without a specification
+ * With an empty setting parameter_options, every active parameter of the individual is scanned within
+ * its declared bounds (floating point \f$ [l_j, u_j) \f$, integer \f$ [l_j, u_j] \f$, boolean both
+ * values); a parameter without bounds is scanned within its declared initialization range, and an
+ * integer one that can take a single value only is left as it is. The grid has
+ * Genome::GPP_DEF_NSTEPS (100) points per floating-point parameter, every value of an integer one (at
+ * most Genome::GPP_DEF_NSTEPS, evenly spaced) and two per boolean one. If it has at most
+ * DEFAULTPARSCANPOINTS (10000) points, it is scanned; otherwise DEFAULTPARSCANPOINTS points are drawn
+ * at random within the same ranges. The setting scan_randomly does not apply.
  *
  * In every mode the work is spread across iterations of the configured population size, the best result
  * seen is retained, and the run halts automatically once all combinations / samples have been evaluated.
@@ -962,8 +978,13 @@ private:
     }
 
     /***************************************************************************/
-    /** @brief Builds the parameters to be scanned from the setting parameter_options */
+    /**
+     * @brief Builds the parameters to be scanned from the setting parameter_options, or, if it is
+     * empty, from the bounds of the first individual's parameters
+     */
     void buildScanParameters_();
+    /** @brief Builds the parameters to be scanned from the bounds of the first individual's parameters */
+    void buildScanParametersFromBounds_();
     /** @brief Resets all parameter objects */
     void resetParameterObjects();
 
