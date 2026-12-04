@@ -48,7 +48,7 @@
 //     same item gives the same value at every launch.
 //
 // The fitness measure is a compile-time constant: the marshaller passes MONALISA_FITNESS_MEASURE
-// (GMonaLisaProblem.hpp, FitnessMeasure: 0 pixel, 1 multi_resolution, 2 ssim) when the consumer
+// (GMonaLisaProblem.hpp, FitnessMeasure: 0 pixel, 1 multi_resolution, 2 ssim, 3 ms_ssim) when the consumer
 // compiles the kernel, so a measure costs nothing in another one. multi_resolution adds to step 4
 // the deviations of the 2x2 and 4x4 block means (the steps of the host's scoreMultiResolution()):
 // each block lies inside a tile; its sum is formed by shuffles inside a warp (two rows of the
@@ -66,27 +66,37 @@
 // column; then it adds 1 - SSIM of its window, channel by channel (windowDissimilarity()). A window counts only if
 // it lies wholly inside the image; a tile without such a window is skipped.
 //
+// ms_ssim (3) takes the steps of ssim at five scales (the host's scoreMsSsim()), its parts one per
+// channel. Pass 1 is ssim's tile loop over the image (scale 1), its windows adding 1 - c s; no tile is
+// skipped, as each tile then halves its own 16 x 16 pixels four times (2x2 means, quadSum() * 1/4:
+// 8 x 8, 4 x 4, 2 x 2 and 1 pixel of scales 2 to 5) into the item's own device memory (scratch).
+// Pass 2 visits scales 2 to 5 as pass 1 visits scale 1, its regions loaded from that memory instead of
+// rendered; scale 5 adds 1 - SSIM. After each scale the parts of each channel are joined; thread 0
+// combines the 15 sums as the host does (msSsimDissimilarity()).
+//
 // Only nvcc's contraction of a multiply and an add into one fused operation in the per-pixel steps,
 // and the device sine and cosine, can make a pixel's value differ from the host's.
 //
 // problem-constant blob (floats): [W, H, target(W*H*3)], for multi_resolution followed by
 // [weight1, weight2, level1((W/2)*(H/2)*3), level2((W/4)*(H/4)*3)] (the target's block means), for
 // ssim by [window weights along one axis(11), per window centre (W-10)*(H-10) and channel the
-// target's mean and variance] (the host's SsimStatistics).
+// target's mean and variance] (the host's SsimStatistics), for ms_ssim by the same for scale 1 and
+// then per scale 2..5 [the target at that scale(Wj*Hj*3), its window statistics] (MsSsimStatistics).
+// scratch (ms_ssim only): per item the rendered image at scales 2..5, one after the other.
 // per-item parameters (dim = 10*NT + 3): per triangle [cx cy radius a1 a2 a3 r g b alpha], then bg[3].
 //
 // Shared memory (dynamic, sized at launch by GMonaLisaGPUMarshaller::sharedMemoryPerBlock()):
 // 8 doubles for the warp sums, the tile's bit mask (one 32-bit word per 32 triangles, padded to an
 // even number of words), 9 floats per triangle (cx, cy, r^2, x1, y1, x2, y2, x3, y3), then for
 // multi_resolution the lower halves of the tile's 4x4 block sums (COARSE_SCALARS floats), for
-// ssim the colours of the tile's region (REGION_PIXELS * 3 floats) and the three moments of its
-// rows of one channel (ROW_MOMENTS * 3 floats).
+// ssim and ms_ssim the colours of the tile's region (REGION_PIXELS * 3 floats) and the three
+// moments of its rows of one channel (ROW_MOMENTS * 3 floats).
 //
 // The GPU consumer launches one block per item of the 256 threads the marshaller asks for
 // (parallelWorkPerItem()) and refuses, before the launch, more shared memory than a block gets. A
 // launch without them anyway, or with a problem-constant blob of another size than the layout of
-// the compiled measure gives, scores nothing: every item gets NaN, which Geneva treats as an
-// evaluation error.
+// the compiled measure gives, or for ms_ssim with less device memory per item than its scales take,
+// scores nothing: every item gets NaN, which Geneva treats as an evaluation error.
 
 #define TILE           16
 #define TILE_PARTS     (TILE * TILE)
@@ -98,16 +108,20 @@
 #define REGION_PIXELS  (REGION * REGION)
 #define ROW_MOMENTS    (REGION * TILE) // the region's rows, per window column
 #define TRI_SCALARS    9
+#define MS_SCALES      5 // the scales of ms_ssim
 
 #ifndef MONALISA_FITNESS_MEASURE
 #error "MONALISA_FITNESS_MEASURE is not defined: the marshaller passes it (kernelDefinitions())"
 #endif
-#if MONALISA_FITNESS_MEASURE != 0 && MONALISA_FITNESS_MEASURE != 1 && MONALISA_FITNESS_MEASURE != 2
-#error "This kernel computes the fitness measures pixel (0), multi_resolution (1) and ssim (2) only"
+#if MONALISA_FITNESS_MEASURE < 0 || MONALISA_FITNESS_MEASURE > 3
+#error                                                                                             \
+    "This kernel computes the fitness measures pixel (0), multi_resolution (1), ssim (2) and ms_ssim (3) only"
 #endif
 #define MULTI_RESOLUTION (MONALISA_FITNESS_MEASURE == 1)
 #define SSIM             (MONALISA_FITNESS_MEASURE == 2)
-#define HALO             (SSIM ? SSIM_RADIUS : 0) // the pixels around a tile its list covers
+#define MS_SSIM          (MONALISA_FITNESS_MEASURE == 3)
+#define WINDOWS          (SSIM || MS_SSIM)           // a measure of windows
+#define HALO             (WINDOWS ? SSIM_RADIUS : 0) // the pixels around a tile its list covers
 
 __device__ __forceinline__ void circleOf(const float *tri, int W, int H, float *out) {
     const float radius = __fmul_rn(tri[2], (float)(W < H ? W : H));
@@ -202,7 +216,7 @@ __device__ __forceinline__ void colourOf(
 }
 //! [monalisa-colour-of]
 
-#if SSIM
+#if WINDOWS
 // The slot of the image column x in the ring of the region's columns
 __device__ __forceinline__ int slotOf(int x) {
     return (x + REGION) % REGION;
@@ -247,6 +261,141 @@ windowDissimilarity(float md, float edd, float edy, float my, float vy) {
     const float d_term = __fadd_rn(b_term, vd);
     return __fadd_rn(__fmul_rn(__fmul_rn(md, md), d_term), __fmul_rn(a_term, vd)) /
            __fmul_rn(c_term, d_term);
+}
+
+// 1 - c s of one window and channel (contrast and structure without the luminance): var(d) / D, with
+// D as in windowDissimilarity() (the host's windowContrastDissimilarity())
+__device__ __forceinline__ float
+windowContrastDissimilarity(float md, float edd, float edy, float my, float vy) {
+    const float C2 = (float)0.0009;
+    const float vd = __fsub_rn(edd, __fmul_rn(md, md));
+    const float cdy = __fsub_rn(edy, __fmul_rn(md, my));
+    const float sxy = __fadd_rn(vy, cdy);
+    const float b_term = __fadd_rn(__fmul_rn(2.0f, sxy), C2);
+    return vd / __fadd_rn(b_term, vd);
+}
+
+// The windows centred in the tile (x0, y0) of a W x H image whose region (s_img, columns in the ring)
+// is in shared memory, against the target tgt with the window statistics stats: per channel the row
+// moments into s_h, then each thread's window, its term added to parts[c * stride] (1 - SSIM, or 1 - c s
+// if not luminance). Called by every thread of the block (it synchronizes).
+__device__ __forceinline__ void addWindows(
+    const float *s_img,
+    float *s_h,
+    const float *tgt,
+    const float *stats,
+    int W,
+    int H,
+    int x0,
+    int y0,
+    const float *gw,
+    float *parts,
+    int stride,
+    bool luminance
+) {
+    const int tid = threadIdx.x;
+    const int tx = tid % TILE;
+    const int ty = tid / TILE;
+    const int x = x0 + tx - SSIM_RADIUS; // the window's top left pixel
+    const int y = y0 + ty - SSIM_RADIUS;
+    const int CW = W - 2 * SSIM_RADIUS; // the window centres along a row
+    const bool valid = x >= 0 && y >= 0 && x < CW && y < H - 2 * SSIM_RADIUS;
+    for(int c = 0; c < 3; ++c) {
+        // The three moments of the region's rows for each window column of the tile; a row segment
+        // that leaves the image belongs to no window and is not summed
+        for(int k = tid; k < ROW_MOMENTS; k += TILE_PARTS) {
+            const int row = k / TILE;
+            const int xs = x0 - SSIM_RADIUS + k % TILE;
+            const int ys = y0 - SSIM_RADIUS + row;
+            if(xs >= 0 && xs < CW && ys >= 0 && ys < H) {
+                rowMoments(
+                    s_img + row * REGION * 3,
+                    tgt + (long long)ys * W * 3,
+                    xs,
+                    c,
+                    gw,
+                    s_h + k * 3
+                );
+            }
+        }
+        __syncthreads();
+        if(valid) {
+            float m[3] = {0.0f, 0.0f, 0.0f};
+#pragma unroll
+            for(int u = 0; u < SSIM_EDGE; ++u) {
+                const float *h = s_h + ((ty + u) * TILE + tx) * 3;
+#pragma unroll
+                for(int q = 0; q < 3; ++q) {
+                    m[q] = __fadd_rn(m[q], __fmul_rn(gw[u], h[q]));
+                }
+            }
+            const float *s = stats + ((long long)y * CW + x) * 6;
+            parts[c * stride] +=
+                luminance ? windowDissimilarity(m[0], m[1], m[2], s[2 * c], s[2 * c + 1])
+                          : windowContrastDissimilarity(m[0], m[1], m[2], s[2 * c], s[2 * c + 1]);
+        }
+        __syncthreads(); // the next channel overwrites s_h
+    }
+}
+#endif
+
+#if MS_SSIM
+// The tile (x0, y0) of the image (W x H, its region in s_img) halved four times into the item's
+// scales 2..5 (scale, one after the other): each pixel of a scale the mean of a 2x2 block of the
+// scale before, wholly inside it, (top left + top right) + (bottom left + bottom right) times 1/4
+// (the host's halved()). The blocks of the tile's pixels lie inside the tile. Called by every thread
+// of the block (it synchronizes).
+__device__ __forceinline__ void
+halveTile(const float *s_img, float *scale, int W, int H, int x0, int y0) {
+    const int tid = threadIdx.x;
+    int w = W, h = H;      // the edges of the scale halved
+    int e = TILE;          // the tile's pixels along an edge at that scale
+    const float *from = 0; // the scale halved (0: the region in shared memory)
+    for(int j = 1; j < MS_SCALES; ++j) {
+        const int hw = w / 2, hh = h / 2;
+        e /= 2;
+        const int bx0 = x0 >> j, by0 = y0 >> j; // the tile's first pixel at scale j + 1
+        if(tid < e * e * 3) {
+            const int c = tid % 3;
+            const int X = bx0 + (tid / 3) % e;
+            const int Y = by0 + (tid / 3) / e;
+            if(X < hw && Y < hh) {
+                float a, b, cc, d;
+                if(from == 0) {
+                    const float *r0 = s_img + (2 * Y - (y0 - SSIM_RADIUS)) * REGION * 3;
+                    const float *r1 = r0 + REGION * 3;
+                    a = r0[slotOf(2 * X) * 3 + c];
+                    b = r0[slotOf(2 * X + 1) * 3 + c];
+                    cc = r1[slotOf(2 * X) * 3 + c];
+                    d = r1[slotOf(2 * X + 1) * 3 + c];
+                }
+                else {
+                    const float *r0 = from + ((long long)(2 * Y) * w + 2 * X) * 3 + c;
+                    const float *r1 = r0 + (long long)w * 3;
+                    a = r0[0];
+                    b = r0[3];
+                    cc = r1[0];
+                    d = r1[3];
+                }
+                scale[((long long)Y * hw + X) * 3 + c] =
+                    __fmul_rn(__fadd_rn(__fadd_rn(a, b), __fadd_rn(cc, d)), 0.25f);
+            }
+        }
+        __syncthreads(); // the next scale reads this one
+        from = scale;
+        scale += (long long)hw * hh * 3;
+        w = hw;
+        h = hh;
+    }
+}
+
+// The bytes of the item's scales 2..5 of a W x H image
+__device__ __forceinline__ long long scaleBytes(int W, int H) {
+    long long n = 0;
+    for(int j = 1; j < MS_SCALES; ++j) {
+        n += 3LL * (W >> j) * (H >> j);
+    }
+    return n * (long long)sizeof(float);
 }
 #endif
 
@@ -341,13 +490,37 @@ __device__ __forceinline__ double joinGroups(double *w) {
     return w[0];
 }
 
+// The parts of the block joined in double in the fixed tree: within each warp by shuffles at the
+// distances 16 ... 1, then the warp sums (s_warp) by joinGroups(); the sum in thread 0. Called by every
+// thread of the block (it synchronizes).
+__device__ __forceinline__ double joinBlock(float part, double *s_warp) {
+    const int tid = threadIdx.x;
+    double sum = part;
+    for(int s = 16; s > 0; s /= 2) {
+        sum += __shfl_down_sync(0xffffffffu, sum, s);
+    }
+    if(tid % 32 == 0) {
+        s_warp[tid / 32] = sum;
+    }
+    __syncthreads();
+    const double total = tid == 0 ? joinGroups(s_warp) : 0.0;
+    __syncthreads(); // s_warp is free again
+    return total;
+}
+
 // The bytes of the problem-constant blob of a W x H target in the layout of the compiled measure
 __device__ __forceinline__ long long constantBytes(int W, int H) {
-    const long long CW = W > 2 * SSIM_RADIUS ? W - 2 * SSIM_RADIUS : 0;
-    const long long CH = H > 2 * SSIM_RADIUS ? H - 2 * SSIM_RADIUS : 0;
+    long long windows = 0; // the window centres of the scales, times 6 (two statistics per channel)
+    long long scales = 0;  // the target's scales 2.. of ms_ssim
+    for(int j = 0; j < (MS_SSIM ? MS_SCALES : 1); ++j) {
+        const long long w = W >> j, h = H >> j;
+        windows += 6LL * (w > 2 * SSIM_RADIUS ? w - 2 * SSIM_RADIUS : 0) *
+                   (h > 2 * SSIM_RADIUS ? h - 2 * SSIM_RADIUS : 0);
+        scales += j > 0 ? 3LL * w * h : 0LL;
+    }
     return (2LL + 3LL * W * H +
             (MULTI_RESOLUTION ? 2LL + 3LL * (W / 2) * (H / 2) + 3LL * (W / 4) * (H / 4) : 0LL) +
-            (SSIM ? SSIM_EDGE + 6LL * CW * CH : 0LL)) *
+            (WINDOWS ? SSIM_EDGE + windows + scales : 0LL)) *
            (long long)sizeof(float);
 }
 
@@ -357,7 +530,7 @@ __device__ __forceinline__ long long sharedBytes(int NT) {
     return 8LL * sizeof(double) + (long long)(words + words % 2) * 4 +
            (long long)NT * TRI_SCALARS * sizeof(float) +
            (MULTI_RESOLUTION ? COARSE_SCALARS * (long long)sizeof(float) : 0LL) +
-           (SSIM ? (REGION_PIXELS + ROW_MOMENTS) * 3 * (long long)sizeof(float) : 0LL);
+           (WINDOWS ? (REGION_PIXELS + ROW_MOMENTS) * 3 * (long long)sizeof(float) : 0LL);
 }
 
 extern "C" __global__ void evaluate(
@@ -367,7 +540,9 @@ extern "C" __global__ void evaluate(
     const unsigned char *pconst,
     int pconst_size,
     float *fitness,
-    int threads_per_item
+    int threads_per_item,
+    unsigned char *scratch,
+    unsigned long long scratch_bytes_per_item
 ) {
     if(threads_per_item < 1) {
         threads_per_item = 1;
@@ -383,9 +558,17 @@ extern "C" __global__ void evaluate(
 #if MULTI_RESOLUTION
     const float *coarse = target + (long long)W * H * 3;
 #endif
-#if SSIM
+#if WINDOWS
     const float *weights = target + (long long)W * H * 3;
     const float *stats = weights + SSIM_EDGE;
+#endif
+#if MS_SSIM
+    // A scale 5 without a window, or less device memory than the scales take, is not scored
+    const bool scaled = (W >> (MS_SCALES - 1)) >= SSIM_EDGE &&
+                        (H >> (MS_SCALES - 1)) >= SSIM_EDGE && scratch != 0 &&
+                        (long long)scratch_bytes_per_item >= scaleBytes(W, H);
+#else
+    const bool scaled = true;
 #endif
 
     // The bytes of dynamic shared memory this launch gave each block (the PTX special register)
@@ -394,7 +577,7 @@ extern "C" __global__ void evaluate(
 
     if(blockDim.x != TILE_PARTS || threads_per_item != TILE_PARTS ||
        sharedBytes(NT) > (long long)cache_bytes || W < 1 || H < 1 ||
-       constantBytes(W, H) != pconst_size) {
+       constantBytes(W, H) != pconst_size || !scaled) {
         const long long gid = (long long)blockIdx.x * blockDim.x + threadIdx.x;
         if(gid % threads_per_item == 0 && gid / threads_per_item < n_items) {
             fitness[gid / threads_per_item] = __int_as_float(0x7fc00000); // NaN
@@ -418,7 +601,7 @@ extern "C" __global__ void evaluate(
 #if MULTI_RESOLUTION
     float *const s_coarse = s_tri + NT * TRI_SCALARS;
 #endif
-#if SSIM
+#if WINDOWS
     float *const s_img = s_tri + NT * TRI_SCALARS; // the colours of the tile's region
     float *const s_h = s_img + REGION_PIXELS * 3;  // the row moments of one channel
     float gw[SSIM_EDGE];                           // the window's weights along one axis
@@ -433,7 +616,12 @@ extern "C" __global__ void evaluate(
     }
     __syncthreads();
 
+#if MS_SSIM
+    float parts[3] = {0.0f, 0.0f, 0.0f}; // one part per channel
+    float *const scales = reinterpret_cast<float *>(scratch + item * scratch_bytes_per_item);
+#else
     float part = 0.0f;
+#endif
     for(int y0 = 0; y0 < H; y0 += TILE) {
         for(int x0 = 0; x0 < W; x0 += TILE) {
 #if SSIM
@@ -453,7 +641,7 @@ extern "C" __global__ void evaluate(
             }
             __syncthreads();
 
-#if SSIM
+#if WINDOWS
             // The region's columns this tile renders: all for the first tile of a row, else the 16
             // right ones; the 10 left ones are the previous tile's right ones
             const int first = x0 == 0 ? 0 : 2 * SSIM_RADIUS;
@@ -471,48 +659,12 @@ extern "C" __global__ void evaluate(
                 px[2] = b;
             }
             __syncthreads();
-            {
-                const int tx = tid % TILE;
-                const int ty = tid / TILE;
-                const int x = x0 + tx - SSIM_RADIUS; // the window's top left pixel
-                const int y = y0 + ty - SSIM_RADIUS;
-                const int CW = W - 2 * SSIM_RADIUS; // the window centres along a row
-                const bool valid = x >= 0 && y >= 0 && x < CW && y < H - 2 * SSIM_RADIUS;
-                for(int c = 0; c < 3; ++c) {
-                    // The three moments of the region's rows for each window column of the tile; a
-                    // row segment that leaves the image belongs to no window and is not summed
-                    for(int k = tid; k < ROW_MOMENTS; k += TILE_PARTS) {
-                        const int row = k / TILE;
-                        const int xs = x0 - SSIM_RADIUS + k % TILE;
-                        const int ys = y0 - SSIM_RADIUS + row;
-                        if(xs >= 0 && xs < CW && ys >= 0 && ys < H) {
-                            rowMoments(
-                                s_img + row * REGION * 3,
-                                target + (long long)ys * W * 3,
-                                xs,
-                                c,
-                                gw,
-                                s_h + k * 3
-                            );
-                        }
-                    }
-                    __syncthreads();
-                    if(valid) {
-                        float m[3] = {0.0f, 0.0f, 0.0f};
-#pragma unroll
-                        for(int u = 0; u < SSIM_EDGE; ++u) {
-                            const float *h = s_h + ((ty + u) * TILE + tx) * 3;
-#pragma unroll
-                            for(int q = 0; q < 3; ++q) {
-                                m[q] = __fadd_rn(m[q], __fmul_rn(gw[u], h[q]));
-                            }
-                        }
-                        const float *s = stats + ((long long)y * CW + x) * 6;
-                        part += windowDissimilarity(m[0], m[1], m[2], s[2 * c], s[2 * c + 1]);
-                    }
-                    __syncthreads(); // the next channel overwrites s_h
-                }
-            }
+#if SSIM
+            addWindows(s_img, s_h, target, stats, W, H, x0, y0, gw, &part, 0, true);
+#else
+            addWindows(s_img, s_h, target, stats, W, H, x0, y0, gw, parts, 1, false);
+            halveTile(s_img, scales, W, H, x0, y0);
+#endif
 #else
             const int x = x0 + tid % TILE;
             const int y = y0 + tid / TILE;
@@ -529,15 +681,77 @@ extern "C" __global__ void evaluate(
         }
     }
 
-    double sum = part;
-    for(int s = 16; s > 0; s /= 2) {
-        sum += __shfl_down_sync(0xffffffffu, sum, s);
+#if MS_SSIM
+    double sums[MS_SCALES][3]; // thread 0's sums per scale and channel
+    for(int c = 0; c < 3; ++c) {
+        sums[0][c] = joinBlock(parts[c], s_warp);
     }
-    if(lane == 0) {
-        s_warp[warp] = sum;
+    const float *level =
+        stats + 6LL * (W - 2 * SSIM_RADIUS) * (H - 2 * SSIM_RADIUS); // the target at scale 2
+    const float *img = scales;                                       // the image at scale 2
+    for(int j = 1; j < MS_SCALES; ++j) {
+        const int w = W >> j, h = H >> j;
+        const float *level_stats = level + 3LL * w * h;
+        for(int c = 0; c < 3; ++c) {
+            parts[c] = 0.0f;
+        }
+        for(int y0 = 0; y0 < h - SSIM_RADIUS; y0 += TILE) {
+            for(int x0 = 0; x0 < w - SSIM_RADIUS; x0 += TILE) {
+                // The tile's region from the item's scale (0 outside it), in the ring's slots
+                for(int k = tid; k < REGION_PIXELS; k += TILE_PARTS) {
+                    const int x = x0 - SSIM_RADIUS + k % REGION;
+                    const int y = y0 - SSIM_RADIUS + k / REGION;
+                    const bool inside = x >= 0 && x < w && y >= 0 && y < h;
+                    float *const px = s_img + (k / REGION * REGION + slotOf(x)) * 3;
+                    for(int c = 0; c < 3; ++c) {
+                        px[c] = inside ? img[((long long)y * w + x) * 3 + c] : 0.0f;
+                    }
+                }
+                __syncthreads();
+                addWindows(
+                    s_img,
+                    s_h,
+                    level,
+                    level_stats,
+                    w,
+                    h,
+                    x0,
+                    y0,
+                    gw,
+                    parts,
+                    1,
+                    j == MS_SCALES - 1
+                );
+            }
+        }
+        for(int c = 0; c < 3; ++c) {
+            sums[j][c] = joinBlock(parts[c], s_warp);
+        }
+        level = level_stats + 6LL * (w - 2 * SSIM_RADIUS) * (h - 2 * SSIM_RADIUS);
+        img += 3LL * w * h;
     }
-    __syncthreads();
     if(tid == 0) {
-        fitness[item] = (float)joinGroups(s_warp);
+        // The host's msSsimDissimilarity(): per channel 1 - prod (1 - mean)^exponent, by logarithms
+        const double exponents[MS_SCALES] = {0.0448, 0.2856, 0.3001, 0.2363, 0.1333};
+        double total = 0.0;
+        for(int c = 0; c < 3; ++c) {
+            double log_ms = 0.0;
+            bool none = false;
+            for(int j = 0; j < MS_SCALES; ++j) {
+                const double windows =
+                    (double)((W >> j) - 2 * SSIM_RADIUS) * (double)((H >> j) - 2 * SSIM_RADIUS);
+                const double mean = sums[j][c] / windows;
+                none = none || mean >= 1.0;
+                log_ms += none ? 0.0 : exponents[j] * log1p(-mean);
+            }
+            total += none ? 1.0 : -expm1(log_ms);
+        }
+        fitness[item] = (float)total;
     }
+#else
+    const double sum = joinBlock(part, s_warp);
+    if(tid == 0) {
+        fitness[item] = (float)sum;
+    }
+#endif
 }

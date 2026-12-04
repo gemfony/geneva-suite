@@ -56,7 +56,8 @@ namespace Gem::Geneva::MonaLisa {
  * problemConstants()  packs, as scalars, [W, H, target(W*H*3)] -- the loaded target image; for
  *                     multi_resolution followed by [weight1, weight2, level1, level2] (Pyramid),
  *                     for ssim by [window weights, the target's window statistics]
- *                     (SsimStatistics).
+ *                     (SsimStatistics), for ms_ssim by the same for scale 1 and then per scale
+ *                     2..5 [the target at that scale, its window statistics] (MsSsimStatistics).
  *                     Built and uploaded once. NT and the background come from the per-item
  *                     parameters.
  * kernelDefinitions() MONALISA_FITNESS_MEASURE, the run's fitness measure (FitnessMeasure), so the
@@ -64,6 +65,7 @@ namespace Gem::Geneva::MonaLisa {
  * parallelWorkPerItem() 256 cooperating threads per individual, one pixel of a tile each.
  * sharedMemoryPerBlock() the kernel's cache of the individual's triangles and the list of the
  *                     current tile, sized for the triangles of the batch.
+ * scratchBytesPerItem() for ms_ssim the device memory of the individual's image at scales 2..5.
  *
  * The GPU consumer is device-only; a CPU run uses the individual's own evaluate() through a CPU
  * consumer (e.g. --consumer stc), whose score() takes the same steps as the device kernel.
@@ -79,7 +81,11 @@ class GMonaLisaGPUMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<gim
 public:
     //! [monalisa-marshaller]
     [[nodiscard]] std::vector<std::byte> problemConstants() const override {
-        const Target &t = target();
+        return problemConstantsOf(target());
+    }
+
+    /** @brief The problem constants of the target @p t in the layout of its fitness measure */
+    [[nodiscard]] static std::vector<std::byte> problemConstantsOf(const Target &t) {
         std::vector<gimage_fp_t> blob;
         blob.reserve(2 + t.rgb.size());
         blob.push_back(static_cast<gimage_fp_t>(t.width));
@@ -95,6 +101,17 @@ public:
         if(t.measure == FitnessMeasure::SSIM) {
             blob.insert(blob.end(), t.ssim.weights.begin(), t.ssim.weights.end());
             blob.insert(blob.end(), t.ssim.target.begin(), t.ssim.target.end());
+        }
+        if(t.measure == FitnessMeasure::MS_SSIM) {
+            const auto &w = t.ms_ssim.windows;
+            blob.insert(blob.end(), w[0].weights.begin(), w[0].weights.end());
+            blob.insert(blob.end(), w[0].target.begin(), w[0].target.end());
+            for(int j = 1; j < MS_SSIM_SCALES; ++j) {
+                const auto &scale = t.ms_ssim.scales[static_cast<std::size_t>(j - 1)];
+                blob.insert(blob.end(), scale.begin(), scale.end());
+                const auto &stats = w[static_cast<std::size_t>(j)].target;
+                blob.insert(blob.end(), stats.begin(), stats.end());
+            }
         }
 
         const auto bytes = std::as_bytes(std::span(blob));
@@ -123,12 +140,36 @@ public:
         return kernelSharedBytes((dim - 3) / 10, target().measure);
     }
 
+    /** @brief The device memory of an individual the kernel needs; see kernelScratchBytes(). */
+    [[nodiscard]] std::size_t scratchBytesPerItem(std::size_t /*dim*/) const override {
+        const Target &t = target();
+        return kernelScratchBytes(t.width, t.height, t.measure);
+    }
+
+    /**
+     * @brief The device memory per individual the kernel needs for a @p width x @p height target
+     * and the fitness measure @p measure: for ms_ssim the rendered image at scales 2 to 5 (each
+     * halved, 3 scalars per pixel), none for the other measures.
+     */
+    [[nodiscard]] static constexpr std::size_t
+    kernelScratchBytes(int width, int height, FitnessMeasure measure) {
+        if(measure != FitnessMeasure::MS_SSIM) {
+            return 0;
+        }
+        std::size_t scalars = 0;
+        for(int j = 1; j < MS_SSIM_SCALES; ++j) {
+            scalars +=
+                static_cast<std::size_t>(width >> j) * static_cast<std::size_t>(height >> j) * 3;
+        }
+        return scalars * sizeof(gimage_fp_t);
+    }
+
     /**
      * @brief The shared memory the kernel needs for @p n_triangles triangles: the eight warp sums
      * (double), the tile's bit mask (one 32-bit word per 32 triangles, padded to an even number of
      * words), per triangle 9 scalars (its circumcircle and corners), and for the fitness measure
      * multi_resolution the lower halves of the tile's 4x4 block sums (3 scalars per block), for ssim
-     * the colours of the tile's region (its window centres and their halo, 3 scalars per pixel) and
+     * and ms_ssim the colours of the tile's region (its window centres and their halo, 3 scalars per pixel) and
      * the three moments of its rows of one channel (3 scalars per row and window column).
      * Sized for the triangles in use rather than the most the individual allows, more blocks fit
      * on a multiprocessor. The most triangles an individual may have (500) fit with every measure.
@@ -146,7 +187,9 @@ public:
         return (TILE_PARTS / PART_GROUP) * sizeof(double) + (words + words % 2) * 4 +
                n_triangles * SCALARS_PER_TRIANGLE * sizeof(T) +
                (measure == FitnessMeasure::MULTI_RESOLUTION ? COARSE_SCALARS * sizeof(T) : 0) +
-               (measure == FitnessMeasure::SSIM ? REGION_SCALARS * sizeof(T) : 0);
+               (measure == FitnessMeasure::SSIM || measure == FitnessMeasure::MS_SSIM
+                    ? REGION_SCALARS * sizeof(T)
+                    : 0);
     }
 };
 
