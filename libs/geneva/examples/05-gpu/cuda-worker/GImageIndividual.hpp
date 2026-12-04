@@ -81,20 +81,25 @@ constexpr double GII_DEF_MAXSIZE = 0.3;
 constexpr double GII_DEF_MINOPAQUENESS = 0.3;
 constexpr double GII_DEF_MAXOPAQUENESS = 0.6;
 
-constexpr double GII_DEF_ADPROB = 0.05;
-constexpr double GII_DEF_ADAPTADPROB = 0.1;
-constexpr double GII_DEF_MINADPROB = 0.05;
+// The adaption settings are those the meta-optimization of this example found best (README,
+// "Meta-optimization"), rounded to two significant digits: candidates within the spread of the runs
+// differ in the second digit already. The upper bounds and loc_adapt_ad_prob were not searched.
+constexpr double GII_DEF_ADPROB = 0.0041;
+constexpr double GII_DEF_ADAPTADPROB = 0.018;
+constexpr double GII_DEF_MINADPROB = 0.00041;
 constexpr double GII_DEF_MAXADPROB = 0.2;
-constexpr double GII_DEF_SIGMA = 0.1;
-constexpr double GII_DEF_MINSIGMA = 0.05;
+constexpr double GII_DEF_SIGMA = 0.11;
+constexpr double GII_DEF_SIGMASIGMA = 0.074;
+constexpr double GII_DEF_MINSIGMA = 0.0025;
 constexpr double GII_DEF_MAXSIGMA = 0.2;
 
-constexpr double GII_DEF_LOC_ADPROB = 0.1;
+constexpr double GII_DEF_LOC_ADPROB = 0.0017;
 constexpr double GII_DEF_LOC_ADAPTADPROB = 0.1;
-constexpr double GII_DEF_LOC_MINADPROB = 0.1;
+constexpr double GII_DEF_LOC_MINADPROB = 0.00043;
 constexpr double GII_DEF_LOC_MAXADPROB = 0.3;
-constexpr double GII_DEF_LOC_SIGMA = 0.2;
-constexpr double GII_DEF_LOC_MINSIGMA = 0.1;
+constexpr double GII_DEF_LOC_SIGMA = 0.015;
+constexpr double GII_DEF_LOC_SIGMASIGMA = 0.096;
+constexpr double GII_DEF_LOC_MINSIGMA = 0.0025;
 constexpr double GII_DEF_LOC_MAXSIGMA = 0.4;
 
 constexpr std::size_t GII_DEF_COLORDEPTH = 8;
@@ -187,7 +192,7 @@ public:
         bool change_bg_color = GII_DEF_CHBGCOLOR;
         bool mutate_alpha_channel = GII_DEF_MUTATE_ALPHA_CHANNEL;
         double sigma = GII_DEF_SIGMA;
-        Gem::Common::GNumberOrAuto sigma_sigma = Gem::Common::automatic;
+        Gem::Common::GNumberOrAuto sigma_sigma = GII_DEF_SIGMASIGMA;
         double min_sigma = GII_DEF_MINSIGMA;
         double max_sigma = GII_DEF_MAXSIGMA;
         double ad_prob = GII_DEF_ADPROB;
@@ -195,7 +200,7 @@ public:
         double min_ad_prob = GII_DEF_MINADPROB;
         double max_ad_prob = GII_DEF_MAXADPROB;
         double loc_sigma = GII_DEF_LOC_SIGMA;
-        Gem::Common::GNumberOrAuto loc_sigma_sigma = Gem::Common::automatic;
+        Gem::Common::GNumberOrAuto loc_sigma_sigma = GII_DEF_LOC_SIGMASIGMA;
         double loc_min_sigma = GII_DEF_LOC_MINSIGMA;
         double loc_max_sigma = GII_DEF_LOC_MAXSIGMA;
         double loc_ad_prob = GII_DEF_LOC_ADPROB;

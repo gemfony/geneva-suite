@@ -112,8 +112,9 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUD
 # picture until it stalls), and a single Mona-Lisa evaluation is expensive enough that the default
 # run takes minutes. Two generations still cover the whole path -- module load, adapt, evaluate,
 # select -- which is what this test is for (Inv 22). The budget lives in a file of the test rather
-# than in config-overrides.json so the SHIPPED example keeps producing a picture; the shipped EA
-# configuration has the defaults, which the keys the file leaves out take. Two generations come
+# than in config-overrides.json so the SHIPPED example keeps producing a picture. The keys the file
+# leaves out take the EA's code defaults, not config-overrides.json: a population of 42, not the
+# shipped 768, which keeps the CPU run short. Two generations come
 # nowhere near a known optimum, so the result is checked against the run's start: one of 3 runs
 # must end with a best result below that of its first iteration (a working run improves it by some
 # per cent in the second).

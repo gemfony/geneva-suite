@@ -153,15 +153,15 @@ TEST_CASE(
         {"max_opaqueness", 1.5},
         {"min_ad_prob", 0.3},
         {"ad_prob", 0.5},
-        {"loc_ad_prob", 0.01},
+        {"loc_ad_prob", GII_DEF_LOC_MINADPROB / 2.}, // below its floor
         {"adapt_ad_prob", 2.},
         {"sigma", 5.},
         {"min_sigma", -0.1},
-        {"max_sigma", 0.01},
+        {"max_sigma", GII_DEF_MINSIGMA / 2.}, // below min_sigma
         {"sigma_sigma", 2.},
         {"loc_sigma", 1.5},
         {"loc_min_sigma", -0.1},
-        {"loc_max_sigma", 0.05},
+        {"loc_max_sigma", GII_DEF_LOC_MINSIGMA / 2.}, // below loc_min_sigma
         {"loc_sigma_sigma", 2.},
         {"bg_red", 2.}
     };
