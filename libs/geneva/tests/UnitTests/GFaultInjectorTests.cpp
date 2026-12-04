@@ -236,14 +236,14 @@ private:
         iterations.emplace_back();
         for(std::size_t i = 0; i < n_members_; ++i) {
             auto const &ind = goa->at((neighborhood_ * n_members_) + i);
-            auto const traits = ind->getPersonalityTraits<
+            auto const &traits = ind->getPersonalityTraits<
                 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits>();
             iterations.back().push_back(
                 Member{
                     .parameters = ind->parameterValues<double>(),
                     .fitness = ind->raw_fitness(0),
-                    .personal_best = std::get<0>(traits->getPersonalBestQuality()),
-                    .neighborhood = traits->getNeighborhood(),
+                    .personal_best = std::get<0>(traits.getPersonalBestQuality()),
+                    .neighborhood = traits.getNeighborhood(),
                 }
             );
         }

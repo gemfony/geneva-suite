@@ -714,12 +714,12 @@ void GType::measureOffspringSuccess_() {
     std::size_t n_children = 0;
     std::size_t n_success = 0;
     for(std::size_t ci = np; ci < this->size(); ++ci) {
-        const auto traits =
+        const auto &traits =
             this->at(ci)->template getPersonalityTraits<GBaseParChildPersonalityTraits>();
-        if(not traits->parentIdSet()) {
+        if(not traits.parentIdSet()) {
             continue; // no recorded lineage (e.g. a cross-over child) -- leave it out of the estimate
         }
-        const std::size_t parent_id = traits->getParentId();
+        const std::size_t parent_id = traits.getParentId();
         if(parent_id >= np) {
             continue; // defensive: a stale/out-of-range id cannot be scored against a current parent
         }

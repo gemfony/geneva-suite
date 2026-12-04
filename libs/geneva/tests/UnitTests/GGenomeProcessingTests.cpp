@@ -1542,8 +1542,7 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
         // The scratch and the parent id are those of the best parent; the child is due for processing
         CHECK(child->is_due_for_processing());
         CHECK(child->scratch().getNAdaptions() == 9);
-        REQUIRE(child->getPersonalityTraits<ParChild>());
-        CHECK(child->getPersonalityTraits<ParChild>()->getParentId() == 3);
+        CHECK(child->getPersonalityTraits<ParChild>().getParentId() == 3);
 
         // The copying form gives the same
         auto const copy = best.crossOverWith(*other);

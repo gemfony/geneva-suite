@@ -1055,6 +1055,20 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   smart-pointer `operator<<` overloads of the example/library individuals take a
   `const std::unique_ptr<T>&`, and `GExternalEvaluatorIndividual::archive()` takes a
   `std::vector<std::unique_ptr<GExternalEvaluatorIndividual>>`.
+- **`GGenome::getPersonalityTraits()` returns a reference** (source-breaking): the typed form
+  `getPersonalityTraits<T>()` returns `T &` and the untyped form `GPersonalityTraits &`, each with a
+  const overload; they returned a `std::shared_ptr` by value, which every call copied (an atomic
+  count, e.g. in each comparison of a sort). The traits stay owned by the individual: the reference
+  is valid until the personality is replaced or reset or the individual is destroyed. *Migration*:
+  `->` after the call becomes `.`; a variable bound with `auto` becomes `auto &`; a check for an
+  empty pointer goes, as the call throws when no personality is set.
+- **The archives of the bests can be read without copies** (new): every optimization algorithm
+  offers `visitBestGlobalIndividuals(visitor)` and `visitBestIterationIndividuals(visitor)`, which
+  call the visitor with each entry as a `const GGenome &`, best first, in the order of the copies
+  `getBest...Individuals()` return; a visitor that returns `bool` ends the visit with `false`. The
+  entries are the archive's own individuals and carry the algorithm's scratch (personality,
+  adaption state), which the copies do not. The library's monitors read the bests this way; the
+  copying accessors stay for a caller that keeps individuals.
 - **`GOptimizer::getBestGlobalIndividual(s)()` return the bests of the whole run** (behaviour change):
   with `copy_best_individuals_only` set to `false` they returned the best of the last algorithm's
   last population, which with comma selection, annealing or a swarm need not hold the best found.

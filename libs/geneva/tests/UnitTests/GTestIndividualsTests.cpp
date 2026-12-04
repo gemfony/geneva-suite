@@ -221,18 +221,43 @@ TEST_CASE("GTestIndividual1: the personality can be set read and reset", "[genev
 
     CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>()));
     CHECK(ind.getPersonality() == "GBaseParChildPersonalityTraits");
-    CHECK(ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>());
-    CHECK(ind.getPersonalityTraits());
+    CHECK(
+        ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>().name() ==
+        "GBaseParChildPersonalityTraits"
+    );
+    CHECK(
+        &ind.getPersonalityTraits() ==
+        &ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>()
+    );
 
     CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GPositionPersonalityTraits>()));
     CHECK(ind.getPersonality() == "GPositionPersonalityTraits");
-    CHECK(ind.getPersonalityTraits<OA::GPositionPersonalityTraits>());
-    CHECK(ind.getPersonalityTraits());
+    CHECK(
+        ind.getPersonalityTraits<OA::GPositionPersonalityTraits>().name() ==
+        "GPositionPersonalityTraits"
+    );
+    CHECK(
+        &ind.getPersonalityTraits() == &ind.getPersonalityTraits<OA::GPositionPersonalityTraits>()
+    );
 
     CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GSwarmAlgorithm_PersonalityTraits>()));
     CHECK(ind.getPersonality() == "GSwarmAlgorithm_PersonalityTraits");
-    CHECK(ind.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>());
-    CHECK(ind.getPersonalityTraits());
+    CHECK(
+        ind.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>().name() ==
+        "GSwarmAlgorithm_PersonalityTraits"
+    );
+    CHECK(
+        &ind.getPersonalityTraits() ==
+        &ind.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>()
+    );
+
+    // The const overloads give the same object; the reference names the traits the individual owns
+    const auto &const_ind = ind;
+    CHECK(&const_ind.getPersonalityTraits() == &ind.getPersonalityTraits());
+    CHECK(
+        &const_ind.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>() ==
+        &ind.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>()
+    );
 
     CHECK_NOTHROW(ind.resetPersonality());
     CHECK(ind.getPersonality() == "PERSONALITY_NONE");
@@ -259,6 +284,12 @@ TEST_CASE(
         Gem::Common::gem_exception
     );
     CHECK_THROWS_AS(ind.getPersonalityTraits(), Gem::Common::gem_exception);
+    const auto &const_ind = ind;
+    CHECK_THROWS_AS(
+        const_ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>(),
+        Gem::Common::gem_exception
+    );
+    CHECK_THROWS_AS(const_ind.getPersonalityTraits(), Gem::Common::gem_exception);
 
 #ifndef NDEBUG // a personality of another type is found by GEM_DEBUG_CHECK (g_ptr_conversion)
     CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GSwarmAlgorithm_PersonalityTraits>()));

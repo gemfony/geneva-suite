@@ -304,7 +304,7 @@ void GParChild::copyParentsIntoChildrenParallel(const std::vector<std::size_t> &
             std::unique_ptr<Genome::GGenome> &child =
                 GOptimizationAlgorithmBase::data_cnt_[child_idx];
             child->load(GOptimizationAlgorithmBase::data_cnt_[pp]);
-            child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setParentId(pp);
+            child->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setParentId(pp);
         }));
     }
     tp->wait();
@@ -392,7 +392,7 @@ void GParChild::duplicateForChild(
 ) {
     const std::size_t parent_pos = selectParentForChild(threshold);
     child->load(*(GOptimizationAlgorithmBase::data_cnt_.begin() + parent_pos));
-    child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setParentId(parent_pos);
+    child->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setParentId(parent_pos);
 }
 
 /******************************************************************************/
@@ -489,7 +489,7 @@ void GParChild::fixAfterJobSubmission() {
     // Make sure that parents are at the beginning of the array. The sort is stable: the parents keep
     // their order (position 0 is the best parent, and a child's parent id is a position).
     std::ranges::stable_sort(*this, std::ranges::greater{}, [](const auto &p) {
-        return p->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->isParent();
+        return p->template getPersonalityTraits<GBaseParChildPersonalityTraits>().isParent();
     });
 
     // Attach all surviving old work items to the end of the current population and clear the array of old
@@ -538,10 +538,10 @@ void GParChild::fixAfterJobSubmission() {
 
     // Mark the first np individuals as parents and the rest as children, so we have a sane population.
     for(auto it = this->begin(); it != this->begin() + np; ++it) {
-        (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setIsParent();
+        (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setIsParent();
     }
     for(auto it = this->begin() + np; it != this->end(); ++it) {
-        (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setIsChild();
+        (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setIsChild();
     }
 
     // We care for too many returned individuals in selectBest(). Older individuals might nevertheless
@@ -606,7 +606,7 @@ void GParChild::markParents() {
     for(it = GOptimizationAlgorithmBase::data_cnt_.begin();
         it != GOptimizationAlgorithmBase::data_cnt_.begin() + this->settings().n_parents;
         ++it) {
-        (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setIsParent();
+        (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setIsParent();
     }
 }
 
@@ -617,7 +617,7 @@ void GParChild::markParents() {
 void GParChild::markChildren() {
     for(auto const &child :
         GOptimizationAlgorithmBase::data_cnt_ | std::views::drop(this->settings().n_parents)) {
-        child->template getPersonalityTraits<GBaseParChildPersonalityTraits>()->setIsChild();
+        child->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setIsChild();
     }
 }
 

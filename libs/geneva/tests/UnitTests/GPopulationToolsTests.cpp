@@ -221,7 +221,7 @@ struct GParChildTestAccess {
         for(auto it = alg.begin() + alg.settings().n_parents; it != alg.end(); ++it) {
             alg.duplicateForChild(*it, threshold);
             ++counts[0].at(
-                (*it)->getPersonalityTraits<GBaseParChildPersonalityTraits>()->getParentId()
+                (*it)->getPersonalityTraits<GBaseParChildPersonalityTraits>().getParentId()
             );
         }
         for(std::size_t const p :
@@ -957,7 +957,7 @@ private:
             personalities.insert(goa->at(i)->getPersonality());
             if(goa->at(i)
                    ->getPersonalityTraits<OA::GPositionPersonalityTraits>()
-                   ->getPopulationPosition() != i) {
+                   .getPopulationPosition() != i) {
                 ++n_misplaced;
             }
         }

@@ -388,10 +388,10 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     shapeStore(particle.scratch(), 2, 3.F, false);
     particle.setPersonality(std::make_shared<Swarm>());
     particle.process();
-    auto traits = particle.getPersonalityTraits<Swarm>();
-    traits->registerPersonalBest(particle); // the first: a clone, there is no best yet
-    REQUIRE(traits->getPersonalBest());
-    const auto *const stored = traits->getPersonalBest().get();
+    auto &traits = particle.getPersonalityTraits<Swarm>();
+    traits.registerPersonalBest(particle); // the first: a clone, there is no best yet
+    REQUIRE(traits.getPersonalBest());
+    const auto *const stored = traits.getPersonalBest().get();
 
     const auto allocations_of = [](auto &&f) {
         allocationControl().counted = 0;
@@ -404,17 +404,17 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
         std::ignore = particle.clone<Gem::Geneva::Genome::GGenome>();
     });
     const std::size_t registration =
-        allocations_of([&traits, &particle] { traits->registerPersonalBest(particle); });
+        allocations_of([&traits, &particle] { traits.registerPersonalBest(particle); });
     CHECK(registration < clone);
 
     // The same result as before: the stored best equals the particle, without a personality
-    const auto best = traits->getPersonalBest();
+    const auto best = traits.getPersonalBest();
     CHECK(best.get() == stored); // loaded in place
     CHECK(best->getPersonality() == "PERSONALITY_NONE");
     CHECK(std::ranges::equal(best->internalDoubleValues(), particle.internalDoubleValues()));
     CHECK(std::ranges::equal(best->internalFloatValues(), particle.internalFloatValues()));
     CHECK(std::ranges::equal(best->internalInt32Values(), particle.internalInt32Values()));
     CHECK(std::ranges::equal(best->internalBoolValues(), particle.internalBoolValues()));
-    CHECK(traits->getPersonalBestQuality() == particle.getFitnessTuple());
-    CHECK(particle.getPersonalityTraits<Swarm>() == traits); // the particle keeps its personality
+    CHECK(traits.getPersonalBestQuality() == particle.getFitnessTuple());
+    CHECK(&particle.getPersonalityTraits<Swarm>() == &traits); // the particle keeps its personality
 }

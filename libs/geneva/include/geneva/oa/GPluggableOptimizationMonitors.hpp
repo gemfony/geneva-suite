@@ -40,6 +40,7 @@
 #include <chrono>
 #include <format>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string>
@@ -780,9 +781,10 @@ private:
 
         case Gem::Geneva::infoMode::INFOPROCESSING:
             if(monitor_best_only_) { // Monitor the best individual only
-                auto const p = goa->Interface::GOptimizerIT<
-                    OA::GOptimizationAlgorithmBase>::getBestGlobalIndividual<Genome::GGenome>();
-                this->logIndividual_(*goa, *p);
+                goa->visitBestGlobalIndividuals([&](Genome::GGenome const &best) {
+                    this->logIndividual_(*goa, best);
+                    return false; // the best only
+                });
             }
             else { // Monitor all individuals
                 for(const auto &ind_ptr : *goa) {
@@ -940,12 +942,15 @@ private:
     [[nodiscard]] std::vector<std::array<double, 3>>
     scanLandscape_(OA::GOptimizationAlgorithmBase const &goa) const {
         std::vector<std::array<double, 3>> grid;
-        auto const best = goa.Interface::GOptimizerIT<
-            OA::GOptimizationAlgorithmBase>::getBestGlobalIndividual<Genome::GGenome>();
-        if(not best) {
+        std::unique_ptr<Genome::GGenome> probe;
+        goa.visitBestGlobalIndividuals([&probe](Genome::GGenome const &best) {
+            probe = best.clone<Genome::GGenome>();
+            return false; // the best only
+        });
+        if(not probe) {
             return grid;
         }
-        auto probe = best->clone();
+        probe->resetPersonality(); // the probe is evaluated here, outside the algorithm
         if(probe->template countParameters<fp_type>() == 0) {
             return grid; // the genome has no parameters of the profiled type
         }
@@ -994,7 +999,7 @@ private:
      * @param goa The algorithm, for the name and the iteration of the row
      * @param ind The individual whose profiled variables are recorded
      */
-    void logIndividual_(OA::GOptimizationAlgorithmBase const &goa, Genome::GGenome &ind) {
+    void logIndividual_(OA::GOptimizationAlgorithmBase const &goa, Genome::GGenome const &ind) {
         if(monitor_valid_only_ && not ind.isValid()) {
             return;
         }
@@ -1326,6 +1331,13 @@ private:
      * adaptions at INFOPROCESSING
      */
     void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
+    /**
+     * @brief Records the numbers of adaptions of the best individual or of all individuals, each
+     * row beside the best fitness
+     * @param goa The algorithm
+     * @param best The best individual of the algorithm's archive
+     */
+    void recordAdaptions_(OA::GOptimizationAlgorithmBase const &goa, Genome::GGenome const &best);
 
     std::string stream_name_ = "n_adaptions"; ///< The name of the stream
 
@@ -1637,8 +1649,7 @@ private:
      *
      * The per-group adaption state (sigma, ...) is OA-owned scratch carried on each population slot
      * and read via readAdaptionSigmas(); only the "sigma" property is exposed by the flat genome. The
-     * "best only" path reads the globally best individual from the OA's archive, which holds pure
-     * individual clones detached from any slot, so the live sigma is not available there: it
+     * "best only" path reads the fitness of the globally best individual from the OA's archive and
      * records the configured SEED sigma (a freshly seeded scratch). The "all individuals" path reads
      * the live evolved sigma straight from the population slots. A non-adapting algorithm has no
      * adaption config, and nothing is recorded.
@@ -1646,17 +1657,19 @@ private:
      * @param goa The algorithm
      */
     void recordProperty_(OA::GOptimizationAlgorithmBase const &goa) {
-        auto const best = goa.Interface::GOptimizerIT<
-            OA::GOptimizationAlgorithmBase>::getBestGlobalIndividual<Genome::GGenome>();
-        const double best_fitness = best->raw_fitness(0);
+        std::optional<double> best_fitness;
+        goa.visitBestGlobalIndividuals([&best_fitness](Genome::GGenome const &best) {
+            best_fitness = best.raw_fitness(0);
+            return false; // the best only
+        });
         std::shared_ptr<const OA::GAdaptionConfig> const cfg_ptr = goa.getAdaptionConfig();
-        if(property_ != "sigma" || not cfg_ptr) {
+        if(property_ != "sigma" || not cfg_ptr || not best_fitness) {
             return;
         }
         auto const record = [&](double value) {
             Gem::Common::Record::GRow row = stream_.row(goa);
             row.emplace_back(value);
-            row.emplace_back(best_fitness);
+            row.emplace_back(*best_fitness);
             stream_.append(std::move(row));
         };
         if(monitor_best_only_) {
