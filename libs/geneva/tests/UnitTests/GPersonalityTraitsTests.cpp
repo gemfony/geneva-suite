@@ -122,7 +122,7 @@ TEST_CASE(
     }
 
     // An unset id survives the serialization as unset
-    OA::GBaseParChildPersonalityTraits unset;
+    OA::GBaseParChildPersonalityTraits const unset;
     OA::GBaseParChildPersonalityTraits restored;
     restored.setParentId(5);
     restored.fromString(

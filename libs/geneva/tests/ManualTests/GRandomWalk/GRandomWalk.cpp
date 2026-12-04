@@ -53,7 +53,7 @@ using namespace Gem::Geneva::Individuals;
 const std::size_t NPOINTS = 1000;
 
 // NOLINTNEXTLINE(readability-function-size) -- main() of a manual plotting demo: sets up one GPlotDesigner canvas and its per-parameter-object graphs, then runs the shared random-walk/adaption loop for each; splitting would scatter one linear demo script
-int main(int argc, char **argv) {
+int main() {
     std::string const caption = "Random walks by adaption of different FP-based parameter objects";
     GPlotDesigner gpd(caption, 2, 3);
 

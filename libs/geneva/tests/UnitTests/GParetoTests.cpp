@@ -85,6 +85,7 @@ criteriaAt(paretoBenchmark problem, std::vector<double> const &x, std::size_t n_
     ind.assignValueVector<double>(x);
     ind.process();
     std::vector<double> f;
+    f.reserve(ind.numberOfResults());
     for(std::size_t c = 0; c < ind.numberOfResults(); ++c) {
         f.push_back(ind.raw_fitness(c));
     }
@@ -110,7 +111,6 @@ public:
         this->setNumberOfResults(criteria.size());
         this->process();
     }
-    CriteriaPoint(const CriteriaPoint &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -143,6 +143,7 @@ struct TradeOffs {
 std::vector<std::vector<double>>
 criteriaOf(std::vector<Gem::Geneva::Genome::GGenome const *> const &members) {
     std::vector<std::vector<double>> points;
+    points.reserve(members.size());
     for(auto const *m : members) {
         points.push_back(m->parameterValues<double>());
     }
@@ -650,6 +651,7 @@ MemberList trimComputingEveryShare(MemberList members, std::size_t n_keep) {
         std::vector<double> const reference = OA::Detail::trimReference(points, room);
         while(finite.size() > room) {
             std::vector<double> share;
+            share.reserve(points.size());
             for(std::size_t i = 0; i < points.size(); ++i) {
                 share.push_back(OA::Detail::exclusiveHypervolume(points, i, reference));
             }

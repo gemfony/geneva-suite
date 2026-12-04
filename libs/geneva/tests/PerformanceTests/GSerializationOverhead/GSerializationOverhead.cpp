@@ -65,7 +65,7 @@ using namespace Gem::Geneva;
 using namespace Gem::Geneva::Individuals;
 
 // NOLINTNEXTLINE(readability-function-size) -- single benchmark main measuring adaption and serialization timings for one individual across the configured measurement sweep
-int main(int argc, char **argv) {
+int main() {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string const caption = "Times for adaption and serialization (" +
                                 Gem::Common::to_string(NMEASUREMENTS) +
@@ -134,7 +134,7 @@ int main(int argc, char **argv) {
     gcdc_ser_ptr->setYAxisLabel("Time (s)");
 
     for(std::size_t s = 1; s <= MAXOBJECTSIZE; s += (s < 10 ? 1 : STEPSIZE)) {
-        std::cout << "Starting measurement for object size " << s << std::endl;
+        std::cout << "Starting measurement for object size " << s << '\n';
 
         for(std::size_t o = 0; o < NPERFOBJECTTYPES; o++) {
             // Create a GTestIndividual2 object of the desired size
@@ -168,43 +168,43 @@ int main(int argc, char **argv) {
             std::chrono::system_clock::time_point const post_serialization =
                 std::chrono::system_clock::now();
 
-            std::chrono::duration<double> const adaptionTime = post_adapt - pre_adapt;
-            std::chrono::duration<double> const serializationTime =
+            std::chrono::duration<double> const adaption_time = post_adapt - pre_adapt;
+            std::chrono::duration<double> const serialization_time =
                 post_serialization - pre_serialization;
 
-            double const adaptionTimeD = adaptionTime.count();
-            double const serializationTimeD = serializationTime.count();
+            double const adaption_time_d = adaption_time.count();
+            double const serialization_time_d = serialization_time.count();
 
             switch(o) {
             case 0:
-                gdo_adapt_ptr->add(static_cast<double>(s), adaptionTimeD);
-                gdo_ser_ptr->add(static_cast<double>(s), serializationTimeD);
+                gdo_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
+                gdo_ser_ptr->add(static_cast<double>(s), serialization_time_d);
                 break;
 
             case 1:
-                gcdo_adapt_ptr->add(static_cast<double>(s), adaptionTimeD);
-                gcdo_ser_ptr->add(static_cast<double>(s), serializationTimeD);
+                gcdo_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
+                gcdo_ser_ptr->add(static_cast<double>(s), serialization_time_d);
                 break;
 
             case 2:
-                gcdoc_adapt_ptr->add(static_cast<double>(s), adaptionTimeD);
-                gcdoc_ser_ptr->add(static_cast<double>(s), serializationTimeD);
+                gcdoc_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
+                gcdoc_ser_ptr->add(static_cast<double>(s), serialization_time_d);
                 break;
 
             case 3:
-                gdc_adapt_ptr->add(static_cast<double>(s), adaptionTimeD);
-                gdc_ser_ptr->add(static_cast<double>(s), serializationTimeD);
+                gdc_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
+                gdc_ser_ptr->add(static_cast<double>(s), serialization_time_d);
                 break;
 
             case 4:
-                gcdc_adapt_ptr->add(static_cast<double>(s), adaptionTimeD);
-                gcdc_ser_ptr->add(static_cast<double>(s), serializationTimeD);
+                gcdc_adapt_ptr->add(static_cast<double>(s), adaption_time_d);
+                gcdc_ser_ptr->add(static_cast<double>(s), serialization_time_d);
                 break;
 
             default:
                 throw gem_exception(
                     g_error_streamer()
-                    << "Error in main(): Incorrect object type requested: " << o << std::endl
+                    << "Error in main(): Incorrect object type requested: " << o << '\n'
                 );
                 break;
             }

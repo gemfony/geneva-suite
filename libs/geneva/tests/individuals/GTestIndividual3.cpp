@@ -86,19 +86,14 @@ GTestIndividual3::GTestIndividual3() {
 /******************************************************************************/
 /**
  * @brief The copy constructor
- *
- * @param cp A constant reference to another GTestIndividual3 object
  */
-GTestIndividual3::GTestIndividual3(const GTestIndividual3 &cp)
-  : Genome::GGenomeT<GTestIndividual3>(cp) { /* nothing */
-}
+GTestIndividual3::GTestIndividual3(const GTestIndividual3 &) = default;
 
 /******************************************************************************/
 /**
  * @brief The standard destructor
  */
-GTestIndividual3::~GTestIndividual3() { /* nothing */
-}
+GTestIndividual3::~GTestIndividual3() = default;
 
 /******************************************************************************/
 /**

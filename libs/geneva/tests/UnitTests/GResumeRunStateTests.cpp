@@ -64,7 +64,7 @@
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 
-namespace fs = std::filesystem;
+namespace Fs = std::filesystem;
 namespace Individuals = Gem::Geneva::Individuals;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -72,7 +72,7 @@ namespace {
 
 /******************************************************************************/
 /** @brief Thrown by GSetupProbe when the setup of a run is complete. */
-struct setup_done {};
+struct SetupDone {};
 
 /**
  * @brief An algorithm whose run ends right after its setup (population, personalities, init()). Its
@@ -83,13 +83,14 @@ struct setup_done {};
 template <typename oa_type>
 class GSetupProbe final : public oa_type {
 public:
-    std::optional<oa_type> afterSetup; ///< The algorithm as its setup left it
+    std::optional<oa_type> after_setup; ///< The algorithm as its setup left it
 
 private:
     /** @brief Keeps the algorithm and ends the run. @return Never returns */
     std::tuple<double, double> cycleLogic_() override {
-        afterSetup.emplace(static_cast<oa_type const &>(*this));
-        throw setup_done{};
+        after_setup.emplace(static_cast<oa_type const &>(*this));
+        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal that ends the run, which no error handler may take
+        throw SetupDone{};
     }
 };
 
@@ -102,9 +103,9 @@ private:
 template <typename oa_type>
 oa_type setupOf(GSetupProbe<oa_type> &probe, std::uint32_t offset) {
     probe.settings().report_interval = 0;
-    REQUIRE_THROWS_AS(probe.optimize(offset), setup_done);
-    REQUIRE(probe.afterSetup);
-    return *probe.afterSetup;
+    REQUIRE_THROWS_AS(probe.optimize(offset), SetupDone);
+    REQUIRE(probe.after_setup);
+    return probe.after_setup.value();
 }
 
 /** @brief The first member named key in a JSON document (depth first), or nullptr */
@@ -151,8 +152,8 @@ void collectNumbers(boost::json::value const &v, std::vector<double> &numbers) {
         }
     }
     else if(v.is_object()) {
-        for(auto const &[name, e] : v.as_object()) {
-            collectNumbers(e, numbers);
+        for(auto const &member : v.as_object()) {
+            collectNumbers(member.value(), numbers);
         }
     }
     else if(v.is_string()) {
@@ -226,8 +227,8 @@ Individuals::GLineFitIndividual lineFit() {
  * @return The final checkpoint, in a directory of its own
  */
 template <typename oa_type>
-fs::path runToCheckpoint(oa_type &alg) {
-    fs::path const cp_dir = fs::temp_directory_path() /
+Fs::path runToCheckpoint(oa_type &alg) {
+    Fs::path const cp_dir = Fs::temp_directory_path() /
                             ("geneva-resume-test-" + std::to_string(std::random_device{}()));
     alg.push_back(lineFit().clone());
     alg.settings().max_iterations = 4;
@@ -238,8 +239,8 @@ fs::path runToCheckpoint(oa_type &alg) {
     alg.settings().cp_base_name = "resume.cp";
     alg.optimize();
 
-    for(auto const &entry : fs::directory_iterator(cp_dir)) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
             return entry.path();
         }
     }
@@ -255,7 +256,7 @@ fs::path runToCheckpoint(oa_type &alg) {
  */
 template <typename oa_type>
 oa_type resumedSetupOf(
-    fs::path const &cp,
+    Fs::path const &cp,
     std::type_identity_t<std::function<void(oa_type &)>> const &configure = [](oa_type &) {}
 ) {
     GSetupProbe<oa_type> probe;
@@ -353,7 +354,7 @@ public:
  */
 template <typename oa_type>
 oa_type oneMoreIteration(
-    fs::path const &cp,
+    Fs::path const &cp,
     std::type_identity_t<std::function<void(oa_type &)>> const &configure,
     std::size_t &evaluations
 ) {
@@ -431,7 +432,7 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
     // A swarm of another size cannot go on with this state
     OA::GStandardPSO2011 other_size;
     other_size.loadCheckpoint(cp);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
     other_size.settings().swarm_size = 6;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
@@ -465,7 +466,7 @@ TEST_CASE(
     // Another number of chains cannot go on with these clocks
     OA::GGeneralizedSimulatedAnnealing other_size;
     other_size.loadCheckpoint(cp);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
     other_size.settings().n_chains = 4;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
@@ -508,7 +509,7 @@ TEST_CASE("A resumed ant colony optimization goes on with its archive", "[oa][re
     // Another archive size cannot go on with this archive
     OA::GAntColonyOptimization other_size;
     other_size.loadCheckpoint(cp);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
     other_size.settings().archive_size = 6;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
@@ -539,7 +540,7 @@ TEST_CASE(
     REQUIRE(numbers(run, "p_sigma_") != std::vector<double>{0.}); // the controller has moved
 
     auto const resumed = resumedSetupOf<OA::GEvolutionaryAlgorithm>(cp, configure);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
     CHECK(resumed.getGlobalSigma() == run.getGlobalSigma());
     CHECK(member(resumed, "p_sigma_") == member(run, "p_sigma_"));
     checkRoundTrips(resumed);
@@ -574,7 +575,7 @@ TEST_CASE(
     // The parents of the checkpoint were evaluated in the run that wrote it
     std::size_t evaluations = 0;
     oneMoreIteration<OA::GEvolutionaryAlgorithm>(cp, configure, evaluations);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
     CHECK(evaluations == 6);
 }
 
@@ -590,7 +591,7 @@ TEST_CASE("A resumed swarm goes on with its neighborhood bests", "[oa][resume]")
 
     std::size_t evaluations = 0;
     auto resumed = oneMoreIteration<OA::GSwarmAlgorithm>(cp, [](auto &) {}, evaluations);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
 
     // No neighborhood best gets worse (starting them anew from this iteration would lose them)
     for(std::size_t n = 0; n < 2; ++n) {
@@ -630,7 +631,7 @@ TEST_CASE(
     // Another number of starting points cannot go on with this population
     OA::GConjugateGradientDescent other_size;
     other_size.loadCheckpoint(cp);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
     other_size.settings().n_starting_points = 2;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
@@ -658,7 +659,7 @@ TEST_CASE("A resumed Nelder-Mead goes on with its simplices", "[oa][resume]") {
     // Another number of simplices cannot go on with this population
     OA::GNelderMead other_size;
     other_size.loadCheckpoint(cp);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
     other_size.settings().n_simplices = 3;
     CHECK_THROWS_WITH(
         other_size.optimize(other_size.getIteration() + 1),
@@ -680,7 +681,7 @@ TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume
     REQUIRE(run.getNScansPerformed() > 0);
 
     auto const resumed = resumedSetupOf<OA::GParameterScan>(cp);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
     CHECK(resumed.getNScansPerformed() == run.getNScansPerformed());
 
     // A new run counts from zero
@@ -706,7 +707,7 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     auto const cp = runToCheckpoint(run);
     GRunStateCounter<OA::GStandardPSO2011> resumed;
     resumed.loadCheckpoint(cp);
-    fs::remove_all(cp.parent_path());
+    Fs::remove_all(cp.parent_path());
     resumed.settings().cp_interval = 0;
     resumed.settings().report_interval = 0;
     resumed.settings().max_iterations = resumed.getIteration() + 2; // one iteration

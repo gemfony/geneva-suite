@@ -57,7 +57,7 @@ namespace {
 /** @brief A representative per-group EA-Gauss metadata record (POD). */
 struct AuxGaussRecord {
     float sigma = 0.f;
-    float adProb = 0.f;
+    float ad_prob = 0.f;
     std::uint32_t counter = 0;
 };
 
@@ -76,7 +76,7 @@ TEST_CASE(
     s.installAuxBlock<AuxGaussRecord>(KEY, 3);
     REQUIRE(s.hasAux(KEY));
 
-    auto recs = s.metaRecords<AuxGaussRecord>(KEY);
+    auto const recs = s.metaRecords<AuxGaussRecord>(KEY);
     REQUIRE(recs.size() == 3);
     CHECK(recs[0].sigma == 0.f); // zero-initialised
     CHECK(recs[0].counter == 0u);
@@ -160,9 +160,9 @@ TEST_CASE(
 ) {
     using Gem::Geneva::Individuals::GTestIndividual3;
     using mode = Gem::Common::serializationMode;
-    namespace c2 = Gem::Courtier;
+    namespace Courtier = Gem::Courtier;
 
-    auto withScratch = []() {
+    auto const with_scratch = [] {
         auto ind = std::make_shared<GTestIndividual3>();
         ind->scratch().installAuxBlock<AuxGaussRecord>(KEY, 2);
         ind->scratch().metaRecords<AuxGaussRecord>(KEY)[0].sigma = 1.5f;
@@ -172,7 +172,7 @@ TEST_CASE(
 
     // --- checkpoint / file (no wire scope): the scratch travels by value ---
     {
-        auto original = withScratch();
+        auto const original = with_scratch();
         GTestIndividual3 restored;
         restored.fromString(original->toString(mode::GEM_BINARY), mode::GEM_BINARY);
         REQUIRE(restored.scratch().hasAux(KEY)); // scratch survived the checkpoint
@@ -183,27 +183,27 @@ TEST_CASE(
     //     (non-null, empty) store -- NOT null. scratch() below would crash if the omitted member had
     //     nulled scratch_, so this pins the non-null invariant the wire-omitted-ptr policy preserves. ---
     {
-        auto original = withScratch();
+        auto const original = with_scratch();
 
-        c2::GWireBlobRegistry send_reg;
-        c2::GWireSerializationContext send_ctx;
+        Courtier::GWireBlobRegistry send_reg;
+        Courtier::GWireSerializationContext send_ctx;
         send_ctx.enabled = true;
         send_ctx.registry = &send_reg;
         std::string wire;
         {
-            c2::GWireSerializationScope const scope(&send_ctx);
+            Courtier::GWireSerializationScope const scope(&send_ctx);
             wire = original->toString(
                 mode::GEM_BINARY
             ); // first send: carries the layout, omits the scratch
         }
 
-        c2::GWireBlobRegistry recv_reg;
-        c2::GWireSerializationContext recv_ctx;
+        Courtier::GWireBlobRegistry recv_reg;
+        Courtier::GWireSerializationContext recv_ctx;
         recv_ctx.enabled = true;
         recv_ctx.registry = &recv_reg;
         GTestIndividual3 restored;
         {
-            c2::GWireSerializationScope const scope(&recv_ctx);
+            Courtier::GWireSerializationScope const scope(&recv_ctx);
             restored.fromString(wire, mode::GEM_BINARY);
         }
         CHECK_FALSE(
@@ -236,7 +236,7 @@ void shapeStore(GAuxiliaryStore &s, std::size_t n_blocks, float seed, bool with_
     for(std::size_t k = 0; k < n_blocks; ++k) {
         const auto key = static_cast<AuxKey>(KEY + k);
         s.installAuxBlock<AuxGaussRecord>(key, 3);
-        auto recs = s.metaRecords<AuxGaussRecord>(key);
+        auto const recs = s.metaRecords<AuxGaussRecord>(key);
         for(std::size_t r = 0; r < recs.size(); ++r) {
             recs[r].sigma = seed + static_cast<float>(k) + (0.1F * static_cast<float>(r));
             recs[r].counter = static_cast<std::uint32_t>(k + r);
@@ -347,7 +347,7 @@ TEST_CASE("Individual scratch: a load into a same-shaped store keeps its storage
     using Gem::Geneva::Individuals::GTestIndividual3;
 
     // The number of allocations of a reload, for scratch of n_blocks POD blocks and a personality
-    const auto reloadAllocations = [](std::size_t n_blocks) {
+    const auto reload_allocations = [](std::size_t n_blocks) {
         GTestIndividual3 src;
         GTestIndividual3 dst;
         shapeStore(src.scratch(), n_blocks, 3.F, true);
@@ -374,7 +374,7 @@ TEST_CASE("Individual scratch: a load into a same-shaped store keeps its storage
 
     // The reload allocates nothing for the scratch (not the store, a POD block or the personality
     // anew), so its count does not depend on its size
-    CHECK(reloadAllocations(4) == reloadAllocations(1));
+    CHECK(reload_allocations(4) == reload_allocations(1));
 }
 
 TEST_CASE("Swarm: a personal best is registered for less than a clone of the particle", "[aux]") {
@@ -393,18 +393,18 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     REQUIRE(traits->getPersonalBest());
     const auto *const stored = traits->getPersonalBest().get();
 
-    const auto allocationsOf = [](auto &&f) {
+    const auto allocations_of = [](auto &&f) {
         allocationControl().counted = 0;
         allocationControl().counting = true;
         f();
         allocationControl().counting = false;
         return allocationControl().counted;
     };
-    const std::size_t clone = allocationsOf([&particle] {
+    const std::size_t clone = allocations_of([&particle] {
         std::ignore = particle.clone<Gem::Geneva::Genome::GGenome>();
     });
     const std::size_t registration =
-        allocationsOf([&traits, &particle] { traits->registerPersonalBest(particle); });
+        allocations_of([&traits, &particle] { traits->registerPersonalBest(particle); });
     CHECK(registration < clone);
 
     // The same result as before: the stored best equals the particle, without a personality

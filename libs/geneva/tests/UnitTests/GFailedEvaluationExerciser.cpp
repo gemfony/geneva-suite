@@ -84,7 +84,6 @@ public:
         b.addDoubles(2, Genome::Bounds{-5., 5.}).init(1.0);
         this->setGenome(b.build());
     }
-    FailedEvaluationSphere(const FailedEvaluationSphere &) = default;
 
 protected:
     /** @brief The sphere @return Its value */
@@ -167,7 +166,7 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
         auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         ea->settings().population_size = 8;
         ea->settings().n_parents = 2;
-        auto cfg = OA::makeAdaptionConfig(FailedEvaluationSphere());
+        auto const cfg = OA::makeAdaptionConfig(FailedEvaluationSphere());
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         ea->setAdaptionConfig(cfg);
         return ea;
@@ -189,14 +188,14 @@ int main(int argc, char **argv) {
     gpb.registerCLParameter(
         "retries",
         retries,
-        std::size_t(0),
+        static_cast<std::size_t>(0),
         "max_failed_retries of nm, cgd and ps"
     );
     if(gpb.parseCommandLine(argc, argv) == Gem::Common::GCL_HELP_REQUESTED) {
         return 0;
     }
 
-    auto algo = makeAlgorithm(algorithm, retries);
+    auto const algo = makeAlgorithm(algorithm, retries);
     if(not algo) {
         std::cerr << "Unknown or missing --algorithm (nm | cgd | ps | ea-parent | ea-all)\n";
         return 2;

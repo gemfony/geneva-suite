@@ -71,7 +71,7 @@ inline void provideNeuralNetworkTrainingData() {
 
 /******************************************************************************/
 /** @brief One series of a figure's data description: its header line and its rows of numbers. */
-struct plotSeries {
+struct PlotSeries {
     std::string header;                    ///< the "# series ..." line
     std::vector<std::vector<double>> rows; ///< one row of values per point
 };
@@ -83,10 +83,10 @@ struct plotSeries {
  * @param gpd The figure
  * @return Its series, in their order
  */
-inline std::vector<plotSeries> seriesOf(Gem::Dietrich::GPlotDesigner gpd) {
+inline std::vector<PlotSeries> seriesOf(Gem::Dietrich::GPlotDesigner gpd) {
     gpd.setDataFormat(Gem::Dietrich::dataFormat::CSV);
     std::istringstream csv(gpd.plot());
-    std::vector<plotSeries> series;
+    std::vector<PlotSeries> series;
     for(std::string line; std::getline(csv, line);) {
         if(line.starts_with("# series")) {
             series.push_back({line, {}});

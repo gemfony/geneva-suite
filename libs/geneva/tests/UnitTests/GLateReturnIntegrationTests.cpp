@@ -73,13 +73,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "LRSphere";
 
-public:
     LRSphere() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
-    LRSphere(const LRSphere &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -100,13 +98,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "LRThrower";
 
-public:
     LRThrower() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
-    LRThrower(const LRThrower &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -116,7 +112,7 @@ protected:
 
 /******************************************************************************/
 /** @brief A freshly-evaluated (PROCESSED) sphere with an explicitly-set submission UUID. */
-std::unique_ptr<Genome::GGenome> make_processed(SUBMISSION_UUID_TYPE uuid) {
+std::unique_ptr<Genome::GGenome> makeProcessed(SUBMISSION_UUID_TYPE uuid) {
     auto p = std::make_unique<LRSphere>();
     p->process(); // DO_PROCESS -> PROCESSED
     p->setSubmissionUuid(uuid);
@@ -124,25 +120,22 @@ std::unique_ptr<Genome::GGenome> make_processed(SUBMISSION_UUID_TYPE uuid) {
 }
 
 /** @brief An errored (EXCEPTION_CAUGHT) work item with an explicitly-set submission UUID. */
-std::unique_ptr<Genome::GGenome> make_errored(SUBMISSION_UUID_TYPE uuid) {
+std::unique_ptr<Genome::GGenome> makeErrored(SUBMISSION_UUID_TYPE uuid) {
     auto p = std::make_unique<LRThrower>();
-    try {
-        p->process(); // throws; process() leaves the item in EXCEPTION_CAUGHT and rethrows
-    }
-    catch(...) { /* expected */
-    }
+    // process() leaves the item in EXCEPTION_CAUGHT and rethrows
+    REQUIRE_THROWS(p->process());
     p->setSubmissionUuid(uuid);
     return p;
 }
 
 /** @brief An unprocessed (DO_PROCESS) work item with an explicitly-set submission UUID. */
-std::unique_ptr<Genome::GGenome> make_unprocessed(SUBMISSION_UUID_TYPE uuid) {
+std::unique_ptr<Genome::GGenome> makeUnprocessed(SUBMISSION_UUID_TYPE uuid) {
     auto p = std::make_unique<LRSphere>(); // setGenome() leaves it DO_PROCESS
     p->setSubmissionUuid(uuid);
     return p;
 }
 
-constexpr SUBMISSION_UUID_TYPE U(std::uint64_t a, std::uint64_t b) {
+constexpr SUBMISSION_UUID_TYPE uuid(std::uint64_t a, std::uint64_t b) {
     return SUBMISSION_UUID_TYPE{{a, b}};
 }
 
@@ -165,41 +158,43 @@ TEST_CASE(
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent test of a single retainIntegrableLateReturns() call, checked from several angles (survivors, order, processed/error state, seen-set membership)
 TEST_CASE("late-return gate: validity filter keeps only clean successes", "[lateret][validity]") {
     std::vector<std::unique_ptr<Genome::GGenome>> items;
-    items.push_back(make_processed(U(1, 1)));   // keep
-    items.push_back(make_errored(U(2, 2)));     // drop -- errored
-    items.push_back(make_unprocessed(U(3, 3))); // drop -- not processed
-    items.push_back(make_processed(U(4, 4)));   // keep
+    items.push_back(makeProcessed(uuid(1, 1)));   // keep
+    items.push_back(makeErrored(uuid(2, 2)));     // drop -- errored
+    items.push_back(makeUnprocessed(uuid(3, 3))); // drop -- not processed
+    items.push_back(makeProcessed(uuid(4, 4)));   // keep
 
     std::set<SUBMISSION_UUID_TYPE> seen;
     GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 2);
-    CHECK(items[0]->getSubmissionUuid() == U(1, 1));
-    CHECK(items[1]->getSubmissionUuid() == U(4, 4));
+    CHECK(items[0]->getSubmissionUuid() == uuid(1, 1));
+    CHECK(items[1]->getSubmissionUuid() == uuid(4, 4));
     for(const auto &p : items) {
         CHECK(p->is_processed());
         CHECK(not p->has_errors());
     }
     // The survivors' UUIDs were registered in the seen set.
-    CHECK(seen.count(U(1, 1)) == 1);
-    CHECK(seen.count(U(4, 4)) == 1);
+    CHECK(seen.contains(uuid(1, 1)));
+    CHECK(seen.contains(uuid(4, 4)));
     // A dropped (invalid) item's UUID must NOT have been registered.
-    CHECK(seen.count(U(2, 2)) == 0);
-    CHECK(seen.count(U(3, 3)) == 0);
+    CHECK_FALSE(seen.contains(uuid(2, 2)));
+    CHECK_FALSE(seen.contains(uuid(3, 3)));
 }
 
 /******************************************************************************/
 TEST_CASE("late-return gate: a lineage already live is rejected", "[lateret][dedup]") {
     std::vector<std::unique_ptr<Genome::GGenome>> items;
-    items.push_back(make_processed(U(7, 7))); // already represented in the live population -> drop
-    items.push_back(make_processed(U(8, 8))); // fresh -> keep
+    items.push_back(
+        makeProcessed(uuid(7, 7))
+    ); // already represented in the live population -> drop
+    items.push_back(makeProcessed(uuid(8, 8))); // fresh -> keep
 
     // Pre-load the seen set with the UUID of an individual still in the live population.
-    std::set<SUBMISSION_UUID_TYPE> seen{U(7, 7)};
+    std::set<SUBMISSION_UUID_TYPE> seen{uuid(7, 7)};
     GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 1);
-    CHECK(items[0]->getSubmissionUuid() == U(8, 8));
+    CHECK(items[0]->getSubmissionUuid() == uuid(8, 8));
 }
 
 /******************************************************************************/
@@ -208,23 +203,24 @@ TEST_CASE(
     "[lateret][dedup]"
 ) {
     std::vector<std::unique_ptr<Genome::GGenome>> items;
-    items.push_back(make_processed(U(5, 5))); // first occurrence -> keep
-    items.push_back(make_processed(U(5, 5))); // duplicate lineage -> drop
-    items.push_back(make_processed(U(6, 6))); // distinct -> keep
+    items.push_back(makeProcessed(uuid(5, 5))); // first occurrence -> keep
+    items.push_back(makeProcessed(uuid(5, 5))); // duplicate lineage -> drop
+    items.push_back(makeProcessed(uuid(6, 6))); // distinct -> keep
 
     std::set<SUBMISSION_UUID_TYPE> seen;
     GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 2);
-    CHECK(items[0]->getSubmissionUuid() == U(5, 5));
-    CHECK(items[1]->getSubmissionUuid() == U(6, 6));
+    CHECK(items[0]->getSubmissionUuid() == uuid(5, 5));
+    CHECK(items[1]->getSubmissionUuid() == uuid(6, 6));
 }
 
 /******************************************************************************/
 TEST_CASE("late-return gate: distinct clean lineages all survive", "[lateret][dedup]") {
     std::vector<std::unique_ptr<Genome::GGenome>> items;
+    items.reserve(5);
     for(std::uint64_t i = 0; i < 5; ++i) {
-        items.push_back(make_processed(U(100 + i, 0)));
+        items.push_back(makeProcessed(uuid(100 + i, 0)));
     }
 
     std::set<SUBMISSION_UUID_TYPE> seen;
@@ -241,13 +237,13 @@ TEST_CASE(
     // An errored item shares a lineage with a later clean item: the errored one is removed by the
     // validity filter BEFORE dedup, so the clean item must still be admitted (its UUID is not yet seen).
     std::vector<std::unique_ptr<Genome::GGenome>> items;
-    items.push_back(make_errored(U(9, 9)));   // drop (errored) -- must not reserve U(9,9)
-    items.push_back(make_processed(U(9, 9))); // keep -- the only clean carrier of this lineage
+    items.push_back(makeErrored(uuid(9, 9)));   // drop (errored) -- must not reserve uuid(9, 9)
+    items.push_back(makeProcessed(uuid(9, 9))); // keep -- the only clean carrier of this lineage
 
     std::set<SUBMISSION_UUID_TYPE> seen;
     GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 1);
-    CHECK(items[0]->getSubmissionUuid() == U(9, 9));
+    CHECK(items[0]->getSubmissionUuid() == uuid(9, 9));
     CHECK(items[0]->is_processed());
 }

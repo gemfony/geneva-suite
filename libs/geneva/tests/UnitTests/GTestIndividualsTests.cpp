@@ -57,14 +57,14 @@ TEST_CASE(
     "GTestIndividual3: repeated extraction of the plain data gives the same output",
     "[geneva][individuals]"
 ) {
-    constexpr std::size_t ntests = 100;
+    constexpr std::size_t NTESTS = 100;
 
     auto const p = std::make_shared<Individuals::GTestIndividual3>();
     std::size_t const n_items = p->countParameters<double>();
     REQUIRE(n_items > 0);
 
     std::shared_ptr<float[]> const result_old = p->getPlainData();
-    for(std::size_t i = 0; i < ntests; i++) {
+    for(std::size_t i = 0; i < NTESTS; i++) {
         std::shared_ptr<float[]> const result_new = p->getPlainData();
         for(std::size_t m = 0; m < n_items; m++) {
             CHECK(result_old[m] == result_new[m]);
@@ -80,10 +80,10 @@ namespace {
 
 /** @brief Adapts an individual's values with the kernels alone: it is not marked for processing. */
 void runKernelsOnly(Individuals::GTestIndividual1 &ind) {
-    auto cfg = ind.getAdaptionConfig();
+    auto const cfg = ind.getAdaptionConfig();
     Genome::GAuxiliaryStore scratch;
     cfg->installInto(scratch);
-    auto gr_lease = Gem::Hap::randomLeasePool().acquire();
+    auto const gr_lease = Gem::Hap::randomLeasePool().acquire();
     OA::runAdaptionKernels(ind, scratch, *cfg, *gr_lease);
 }
 

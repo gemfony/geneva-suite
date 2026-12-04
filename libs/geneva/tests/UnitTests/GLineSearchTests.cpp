@@ -77,7 +77,13 @@ TEST_CASE(
     const double g0_dot_dir = 2. * -2. + 2. * -2.; // grad . dir = -8
 
     GLineSearch const ls;
-    auto r = ls.search(batchOf(sphere), x0, dir, f0, g0_dot_dir);
+    auto const r = Gem::Geneva::OptimizationAlgorithms::GLineSearch::search(
+        batchOf(sphere),
+        x0,
+        dir,
+        f0,
+        g0_dot_dir
+    );
 
     REQUIRE(r.success);
     CHECK(r.alpha > 0.);
@@ -91,7 +97,13 @@ TEST_CASE(
 TEST_CASE("GLineSearch: rejects a non-descent direction", "[geneva][linesearch]") {
     // grad . dir > 0 -- an ascent direction; no positive step can satisfy Armijo.
     GLineSearch const ls;
-    auto r = ls.search(batchOf(sphere), {1., 1.}, {2., 2.}, sphere({1., 1.}), +8.);
+    auto const r = Gem::Geneva::OptimizationAlgorithms::GLineSearch::search(
+        batchOf(sphere),
+        {1., 1.},
+        {2., 2.},
+        sphere({1., 1.}),
+        +8.
+    );
 
     CHECK_FALSE(r.success);
     CHECK(r.alpha == 0.);
@@ -106,7 +118,13 @@ TEST_CASE("GLineSearch: finds a decreasing step along a Rosenbrock ray", "[genev
     const double g0_dot_dir = -4. * 4. + 0. * 0.; // = -16
 
     GLineSearch const ls;
-    auto r = ls.search(batchOf(rosenbrock), x0, dir, f0, g0_dot_dir);
+    auto r = Gem::Geneva::OptimizationAlgorithms::GLineSearch::search(
+        batchOf(rosenbrock),
+        x0,
+        dir,
+        f0,
+        g0_dot_dir
+    );
 
     REQUIRE(r.success);
     CHECK(r.f_new < f0);
@@ -129,7 +147,14 @@ TEST_CASE(
 
     GLineSearchOptions const opts; // alpha_init = 1
     GLineSearch const ls;
-    auto r = ls.search(batchOf(sphere), x0, dir, f0, g0_dot_dir, opts);
+    auto const r = Gem::Geneva::OptimizationAlgorithms::GLineSearch::search(
+        batchOf(sphere),
+        x0,
+        dir,
+        f0,
+        g0_dot_dir,
+        opts
+    );
 
     REQUIRE(r.success);
     // f(10 - 1) = 81 <= 100 + 1e-4 * 1 * (-20) = 99.998 -> the full step passes immediately.

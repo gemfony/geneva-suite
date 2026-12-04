@@ -54,13 +54,18 @@ TEST_CASE("GHesseError: parameter-fixed errors on a separable quadratic", "[gene
     // f(x) = 0.5*(a x0^2 + b x1^2); Hessian = diag(a, b); minimum at the origin.
     const double a = 2.;
     const double b = 8.;
-    auto f = [a, b](std::vector<double> const &x) {
+    auto const f = [a, b](std::vector<double> const &x) {
         return 0.5 * (a * x[0] * x[0] + b * x[1] * x[1]);
     };
 
     const std::vector<double> x_min{0., 0.};
     GHesseError const he;
-    const auto r = he.estimate(batchOf(f), x_min, f(x_min), {1.e-2, 1.e-2});
+    const auto r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+        batchOf(f),
+        x_min,
+        f(x_min),
+        {1.e-2, 1.e-2}
+    );
 
     REQUIRE(r.valid);
     // sigma_j = sqrt(2 * UP / H_jj), UP defaults to 1.
@@ -74,14 +79,20 @@ TEST_CASE("GHesseError: parameter-fixed errors on a separable quadratic", "[gene
 TEST_CASE("GHesseError: full covariance captures correlations", "[geneva][hesse]") {
     // f(x) = 0.5*(x0^2 + x1^2 + x0 x1); Hessian H = [[1, 0.5], [0.5, 1]].
     // H^-1 = (4/3) * [[1, -0.5], [-0.5, 1]]; V = 2 * H^-1 = [[8/3, -4/3], [-4/3, 8/3]].
-    auto f = [](std::vector<double> const &x) {
+    auto const f = [](std::vector<double> const &x) {
         return 0.5 * (x[0] * x[0] + x[1] * x[1] + x[0] * x[1]);
     };
 
     const std::vector<double> x_min{0., 0.};
     GHesseErrorOptions opts;
     opts.full_covariance = true;
-    const auto r = GHesseError{}.estimate(batchOf(f), x_min, f(x_min), {1.e-2, 1.e-2}, opts);
+    const auto r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+        batchOf(f),
+        x_min,
+        f(x_min),
+        {1.e-2, 1.e-2},
+        opts
+    );
 
     REQUIRE(r.valid);
     REQUIRE(r.covariance_valid);
@@ -95,11 +106,22 @@ TEST_CASE("GHesseError: full covariance captures correlations", "[geneva][hesse]
 
 TEST_CASE("GHesseError: UP scales the errors", "[geneva][hesse]") {
     // For -logL-like objectives UP = 0.5; the error scales as sqrt(UP).
-    auto f = [](std::vector<double> const &x) { return 0.5 * (x[0] * x[0]); };
+    auto const f = [](std::vector<double> const &x) { return 0.5 * (x[0] * x[0]); };
     GHesseErrorOptions up_half;
     up_half.up = 0.5;
-    const auto r1 = GHesseError{}.estimate(batchOf(f), {0.}, f({0.}), {1.e-2});
-    const auto r2 = GHesseError{}.estimate(batchOf(f), {0.}, f({0.}), {1.e-2}, up_half);
+    const auto r1 = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+        batchOf(f),
+        {0.},
+        f({0.}),
+        {1.e-2}
+    );
+    const auto r2 = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+        batchOf(f),
+        {0.},
+        f({0.}),
+        {1.e-2},
+        up_half
+    );
     REQUIRE(r1.valid);
     REQUIRE(r2.valid);
     CHECK(std::abs(r2.parameter_errors[0] / r1.parameter_errors[0] - std::sqrt(0.5)) < 1.e-6);
@@ -107,8 +129,13 @@ TEST_CASE("GHesseError: UP scales the errors", "[geneva][hesse]") {
 
 TEST_CASE("GHesseError: flat / non-minimum directions are flagged", "[geneva][hesse]") {
     // A saddle in x1 (negative curvature): no usable error for that parameter.
-    auto f = [](std::vector<double> const &x) { return 0.5 * (x[0] * x[0] - x[1] * x[1]); };
-    const auto r = GHesseError{}.estimate(batchOf(f), {0., 0.}, f({0., 0.}), {1.e-2, 1.e-2});
+    auto const f = [](std::vector<double> const &x) { return 0.5 * (x[0] * x[0] - x[1] * x[1]); };
+    const auto r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+        batchOf(f),
+        {0., 0.},
+        f({0., 0.}),
+        {1.e-2, 1.e-2}
+    );
     REQUIRE(r.valid); // x0 has positive curvature
     CHECK(r.parameter_errors[0] > 0.);
     CHECK(r.parameter_errors[1] == 0.); // x1 curvature non-positive -> no error
@@ -124,13 +151,19 @@ TEST_CASE(
     // the MINOS bounds equal the symmetric HESSE error sqrt(2*UP/H_jj) on both sides.
     const double a = 2.;
     const double b = 8.;
-    auto f = [a, b](std::vector<double> const &x) {
+    auto const f = [a, b](std::vector<double> const &x) {
         return 0.5 * (a * x[0] * x[0] + b * x[1] * x[1]);
     };
 
     GHesseErrorOptions opts;
     opts.minos = true;
-    const auto r = GHesseError{}.estimate(batchOf(f), {0., 0.}, 0., {1.e-2, 1.e-2}, opts);
+    const auto r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+        batchOf(f),
+        {0., 0.},
+        0.,
+        {1.e-2, 1.e-2},
+        opts
+    );
 
     REQUIRE(r.valid);
     REQUIRE(r.minos_valid);
@@ -148,13 +181,19 @@ TEST_CASE(
     // f = 0.5*(x0^2 + x1^2 + x0 x1). The PROFILED error along x0 (re-minimising x1) is sqrt(V_00) =
     // sqrt(8/3) ~ 1.633, strictly larger than the parameter-fixed sqrt(2). MINOS must recover the
     // profiled bound -- this verifies the inner re-minimiser actually runs.
-    auto f = [](std::vector<double> const &x) {
+    auto const f = [](std::vector<double> const &x) {
         return 0.5 * (x[0] * x[0] + x[1] * x[1] + x[0] * x[1]);
     };
 
     GHesseErrorOptions opts;
     opts.minos = true;
-    const auto r = GHesseError{}.estimate(batchOf(f), {0., 0.}, 0., {1.e-2, 1.e-2}, opts);
+    const auto r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+        batchOf(f),
+        {0., 0.},
+        0.,
+        {1.e-2, 1.e-2},
+        opts
+    );
 
     REQUIRE(r.valid);
     REQUIRE(r.minos_valid);
@@ -170,13 +209,19 @@ TEST_CASE(
 ) {
     // f(x) = 0.5 x^2 + 0.1 x^3 (single parameter). The cubic makes f rise FASTER for x>0 than for x<0,
     // so the high-side MINOS bound is smaller than the low-side one (symmetric HESSE would miss this).
-    auto f = [](std::vector<double> const &x) {
+    auto const f = [](std::vector<double> const &x) {
         return 0.5 * x[0] * x[0] + 0.1 * x[0] * x[0] * x[0];
     };
 
     GHesseErrorOptions opts;
     opts.minos = true;
-    const auto r = GHesseError{}.estimate(batchOf(f), {0.}, 0., {1.e-2}, opts);
+    const auto r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+        batchOf(f),
+        {0.},
+        0.,
+        {1.e-2},
+        opts
+    );
 
     REQUIRE(r.valid);
     REQUIRE(r.minos_valid);
@@ -195,11 +240,19 @@ TEST_CASE(
     // the crossing. Such a result is reported INVALID: a best-effort distance marked minos_valid ==
     // true would be a fabricated confidence interval.
     const double c = 0.3;
-    auto f = [c](std::vector<double> const &x) { return c * x[0] * x[0] / (1. + x[0] * x[0]); };
+    auto const f = [c](std::vector<double> const &x) {
+        return c * x[0] * x[0] / (1. + x[0] * x[0]);
+    };
 
     GHesseErrorOptions opts;
     opts.minos = true;
-    const auto r = GHesseError{}.estimate(batchOf(f), {0.}, 0., {1.e-2}, opts);
+    const auto r = Gem::Geneva::OptimizationAlgorithms::GHesseError::estimate(
+        batchOf(f),
+        {0.},
+        0.,
+        {1.e-2},
+        opts
+    );
 
     REQUIRE(r.valid); // positive curvature at the minimum -> a symmetric error exists
     CHECK(r.parameter_errors[0] > 0.);

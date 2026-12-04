@@ -78,14 +78,12 @@ public:
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"RastriginGSA", N_DIM>();
 
-public:
     RastriginGSA() {
         Genome::GGenomeBuilder b;
         b.addDoubles(N_DIM, Genome::Bounds{-5.12, 5.12})
             .init(3.0); // structure only; GSA needs no adaptor
         this->setGenome(b.build());
     }
-    RastriginGSA(const RastriginGSA &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -123,8 +121,8 @@ TEST_CASE(
     // a few chains for a few iterations must run, halt at the iteration limit and end below the
     // f = 5 * 9 = 45 start. Best of three runs: the search is stochastic.
     constexpr std::uint32_t ITER = 50;
-    auto run = []() {
-        auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    auto const run = [] {
+        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 4;
         pop->settings().max_iterations = ITER;
         pop->settings().max_stall_iterations = 0;
@@ -147,7 +145,7 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Generalized Simulated Annealing optimizes a 5-dim flat sphere", "[gsa]") {
-    auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
     pop->settings().n_chains = 8;
     pop->settings().max_iterations = 3000;
     pop->settings().max_stall_iterations =
@@ -164,7 +162,7 @@ TEST_CASE("Generalized Simulated Annealing optimizes a 5-dim flat sphere", "[gsa
 /******************************************************************************/
 
 TEST_CASE("Generalized Simulated Annealing optimizes a 10-dim flat sphere", "[gsa]") {
-    auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
     pop->settings().n_chains = 10;
     pop->settings().max_iterations = 4000;
     pop->settings().max_stall_iterations =
@@ -191,8 +189,8 @@ TEST_CASE("Generalized Simulated Annealing: cooling timescale rescues a high-dim
     constexpr std::size_t N = 25;
     constexpr std::uint32_t ITER = 8000;
 
-    auto run = [](double timescale) {
-        auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    auto const run = [](double timescale) {
+        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 16;
         pop->settings().cooling_timescale = timescale;
         pop->settings().max_iterations = ITER;
@@ -220,8 +218,8 @@ TEST_CASE(
     // earlier 12 x 4000 the achieved value clustered right at the bound and the < 10.0 check flaked ~50%.
     // Soft bound: the 3.0 start sits at f ~ 5*(9 - 10*cos(6pi)) + 50 = 50 (a high local plateau); a good
     // run should drop well into the low-lying basins, escaping the lattice of local minima. One full run:
-    auto run = []() {
-        auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    auto const run = [] {
+        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 24;
         pop->settings().max_iterations = 12000;
         pop->settings().max_stall_iterations = 0; // run the full budget
@@ -297,7 +295,7 @@ public:
         this->optimize();
         // The end of a run takes the personalities away; an accepted proposal records its position in one
         for(std::size_t i = 0; i < this->size(); ++i) {
-            auto personality = std::make_shared<OA::GPositionPersonalityTraits>();
+            auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
             personality->setPopulationPosition(i);
             this->at(i)->setPersonality(personality);
         }

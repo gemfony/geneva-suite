@@ -52,8 +52,7 @@ namespace Gem::Geneva::Individuals {
 /**
  * @brief The default constructor -- private, as it is only needed for (de-)serialization purposes
  */
-GTestIndividual2::GTestIndividual2() { /* nothing */
-}
+GTestIndividual2::GTestIndividual2() = default;
 
 /******************************************************************************/
 /**
@@ -115,19 +114,14 @@ GTestIndividual2::GTestIndividual2(const std::size_t &n_objects, const PERFOBJEC
 /******************************************************************************/
 /**
  * @brief The copy constructor
- *
- * @param cp A constant reference to another GTestIndividual2 object
  */
-GTestIndividual2::GTestIndividual2(const GTestIndividual2 &cp)
-  : Genome::GGenomeT<GTestIndividual2>(cp) { /* nothing */
-}
+GTestIndividual2::GTestIndividual2(const GTestIndividual2 &) = default;
 
 /******************************************************************************/
 /**
  * @brief The standard destructor
  */
-GTestIndividual2::~GTestIndividual2() { /* nothing */
-}
+GTestIndividual2::~GTestIndividual2() = default;
 
 /******************************************************************************/
 /**

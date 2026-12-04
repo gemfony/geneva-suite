@@ -50,7 +50,7 @@ using Gem::Geneva::Tests::FlatSphere;
 /******************************************************************************/
 
 TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
-    auto pop = std::make_shared<OA::GStandardPSO2011>();
+    auto const pop = std::make_shared<OA::GStandardPSO2011>();
     pop->settings().swarm_size = 40;
     pop->settings().max_iterations = 300;
     pop->settings().max_stall_iterations =
@@ -67,7 +67,7 @@ TEST_CASE("Standard PSO 2011 optimizes a 5-dim flat sphere", "[spso2011]") {
 /******************************************************************************/
 
 TEST_CASE("Standard PSO 2011 optimizes a 10-dim flat sphere", "[spso2011]") {
-    auto pop = std::make_shared<OA::GStandardPSO2011>();
+    auto const pop = std::make_shared<OA::GStandardPSO2011>();
     pop->settings().swarm_size = 40;
     pop->settings().max_iterations = 600;
     pop->settings().max_stall_iterations =

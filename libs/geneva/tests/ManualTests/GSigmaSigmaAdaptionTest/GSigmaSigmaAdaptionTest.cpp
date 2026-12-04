@@ -32,8 +32,6 @@
  ********************************************************************************/
 
 // Standard header files go here
-#include <math.h>
-
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -55,23 +53,22 @@ using namespace Gem::Hap;
 const std::size_t NPOINTS = 10000;
 const std::size_t NBINS = 100;
 
-const double sigmaStart = 0.025; // The start value
-const double minSigma = 0.;
-const double maxSigma = 1.;
-
-std::bernoulli_distribution uniform_bool;
-std::normal_distribution<double> normal_distribution;
+const double SIGMA_START = 0.025; // The start value
+const double MIN_SIGMA = 0.;
+const double MAX_SIGMA = 1.;
 
 /******************************************************************************/
 /**
  * First distribution:
  * std::exp(normal_distribution(*gr_ptr, std::normal_distribution<double>::param_type(0., std::abs(sigmaSigma)))*(uniform_bool(*gr_ptr)?1.:-1.));
  */
-double dist1(const std::shared_ptr<Gem::Hap::GRandomBase> &gr_ptr, const double &sigmaSigma) {
+double dist1(const std::shared_ptr<Gem::Hap::GRandomBase> &gr_ptr, const double &sigma_sigma) {
+    std::bernoulli_distribution uniform_bool;
+    std::normal_distribution<double> normal_distribution;
     return std::exp(
         normal_distribution(
             *gr_ptr,
-            std::normal_distribution<double>::param_type(0., std::abs(sigmaSigma))
+            std::normal_distribution<double>::param_type(0., std::abs(sigma_sigma))
         ) *
         (uniform_bool(*gr_ptr) ? 1. : -1.)
     );
@@ -81,10 +78,11 @@ double dist1(const std::shared_ptr<Gem::Hap::GRandomBase> &gr_ptr, const double 
  * Second distribution:
  * std::exp(normal_distribution(*gr_ptr, std::normal_distribution<double>::param_type(0.,std::abs(sigmaSigma))));
  */
-double dist2(const std::shared_ptr<Gem::Hap::GRandomBase> &gr_ptr, const double &sigmaSigma) {
+double dist2(const std::shared_ptr<Gem::Hap::GRandomBase> &gr_ptr, const double &sigma_sigma) {
+    std::normal_distribution<double> normal_distribution;
     return std::exp(normal_distribution(
         *gr_ptr,
-        std::normal_distribution<double>::param_type(0., std::abs(sigmaSigma))
+        std::normal_distribution<double>::param_type(0., std::abs(sigma_sigma))
     ));
 }
 
@@ -96,14 +94,14 @@ double dist2(const std::shared_ptr<Gem::Hap::GRandomBase> &gr_ptr, const double 
  */
 // NOLINTNEXTLINE(readability-function-size) -- main() of a manual plotting demo: drives the same sigma-adaption random-walk loop over eight (distribution, sigmaSigma) parameter combinations and plots the results; splitting would scatter one linear demo script
 int main() {
-    double sigma_1_02 = sigmaStart;
-    double sigma_1_04 = sigmaStart;
-    double sigma_1_06 = sigmaStart;
-    double sigma_1_08 = sigmaStart;
-    double sigma_2_02 = sigmaStart;
-    double sigma_2_04 = sigmaStart;
-    double sigma_2_06 = sigmaStart;
-    double sigma_2_08 = sigmaStart;
+    double sigma_1_02 = SIGMA_START;
+    double sigma_1_04 = SIGMA_START;
+    double sigma_1_06 = SIGMA_START;
+    double sigma_1_08 = SIGMA_START;
+    double sigma_2_02 = SIGMA_START;
+    double sigma_2_04 = SIGMA_START;
+    double sigma_2_06 = SIGMA_START;
+    double sigma_2_08 = SIGMA_START;
 
     double fact_1_02 = NAN;
     double fact_1_04 = NAN;

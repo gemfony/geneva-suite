@@ -43,12 +43,9 @@
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
 
-namespace {
-Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
-}
-
 /******************************************************************************/
 TEST_CASE("adaptGaussGroup: mode NEVER leaves values and state untouched", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::NEVER;
     GaussState<double> st;
@@ -62,6 +59,7 @@ TEST_CASE("adaptGaussGroup: mode NEVER leaves values and state untouched", "[ker
 
 /******************************************************************************/
 TEST_CASE("adaptGaussGroup: mode ALWAYS adapts every value (ULP-guaranteed change)", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.min_sigma = 1e-6;
@@ -80,6 +78,7 @@ TEST_CASE("adaptGaussGroup: mode ALWAYS adapts every value (ULP-guaranteed chang
 
 /******************************************************************************/
 TEST_CASE("adaptGaussGroup: WITHPROBABILITY honours the ad_prob extremes", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::WITHPROBABILITY;
 
@@ -103,6 +102,7 @@ TEST_CASE("adaptGaussGroup: WITHPROBABILITY honours the ad_prob extremes", "[ker
 
 /******************************************************************************/
 TEST_CASE("adaptGaussGroup: sigma self-adapts and stays within its min and max", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.adaption_threshold = 1;
@@ -128,6 +128,7 @@ TEST_CASE("adaptGaussGroup: sigma self-adapts and stays within its min and max",
 
 /******************************************************************************/
 TEST_CASE("adaptGaussGroup: ad_prob self-adapts and stays within its min and max", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.adaption_threshold = 1;
@@ -147,6 +148,7 @@ TEST_CASE("adaptGaussGroup: ad_prob self-adapts and stays within its min and max
 
 /******************************************************************************/
 TEST_CASE("adaptGaussGroup: works in float precision", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<float> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.min_sigma = 1e-4f;
@@ -167,6 +169,7 @@ TEST_CASE("adaptGaussGroup: works in float precision", "[kernel]") {
 /******************************************************************************/
 
 TEST_CASE("adaptFlipIntGroup: mode NEVER leaves values untouched", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     FlipConfig cfg;
     cfg.mode = adaptionMode::NEVER;
     FlipState st;
@@ -179,6 +182,7 @@ TEST_CASE("adaptFlipIntGroup: mode NEVER leaves values untouched", "[kernel]") {
 
 /******************************************************************************/
 TEST_CASE("adaptFlipIntGroup: mode ALWAYS flips every value by exactly +/-1", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     FlipConfig cfg;
     cfg.mode = adaptionMode::ALWAYS;
     FlipState st;
@@ -193,6 +197,7 @@ TEST_CASE("adaptFlipIntGroup: mode ALWAYS flips every value by exactly +/-1", "[
 
 /******************************************************************************/
 TEST_CASE("adaptFlipIntGroup: WITHPROBABILITY honours the ad_prob extremes", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     FlipConfig cfg;
     cfg.mode = adaptionMode::WITHPROBABILITY;
 
@@ -214,6 +219,7 @@ TEST_CASE("adaptFlipIntGroup: WITHPROBABILITY honours the ad_prob extremes", "[k
 
 /******************************************************************************/
 TEST_CASE("adaptFlipBoolGroup: mode ALWAYS toggles every value", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     FlipConfig cfg;
     cfg.mode = adaptionMode::ALWAYS;
     FlipState st;
@@ -228,6 +234,7 @@ TEST_CASE("adaptFlipBoolGroup: mode ALWAYS toggles every value", "[kernel]") {
 
 /******************************************************************************/
 TEST_CASE("adaptFlipBoolGroup: WITHPROBABILITY ad_prob == 0 toggles nothing", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     FlipConfig cfg;
     cfg.mode = adaptionMode::WITHPROBABILITY;
     FlipState st;
@@ -241,6 +248,7 @@ TEST_CASE("adaptFlipBoolGroup: WITHPROBABILITY ad_prob == 0 toggles nothing", "[
 
 /******************************************************************************/
 TEST_CASE("adaptFlip*Group: ad_prob self-adapts and stays within its min and max", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     FlipConfig cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.adapt_ad_prob = 0.1;
@@ -262,6 +270,7 @@ TEST_CASE("adaptFlip*Group: ad_prob self-adapts and stays within its min and max
 /******************************************************************************/
 
 TEST_CASE("adaptBiGaussGroup: mode NEVER leaves values untouched", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     BiGaussConfig<double> cfg;
     cfg.mode = adaptionMode::NEVER;
     BiGaussState<double> st;
@@ -274,6 +283,7 @@ TEST_CASE("adaptBiGaussGroup: mode NEVER leaves values untouched", "[kernel]") {
 
 /******************************************************************************/
 TEST_CASE("adaptBiGaussGroup: mode ALWAYS adapts every value (ULP-guaranteed change)", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     BiGaussConfig<double> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.min_sigma1 = 1e-6;
@@ -298,6 +308,7 @@ TEST_CASE(
     "adaptBiGaussGroup: a step too small to change a value nudges it in its own direction",
     "[kernel]"
 ) {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     // When a step is lost in the value's precision, both the bi-gaussian and the Gauss kernel move
     // the value one ULP in the direction of the step (not always upwards).
     BiGaussConfig<double> cfg;
@@ -312,13 +323,14 @@ TEST_CASE(
     const auto n_down = std::ranges::count_if(v, [](double x) { return x < 1e20; });
     const auto n_up = std::ranges::count_if(v, [](double x) { return x > 1e20; });
     CHECK(n_up + n_down == static_cast<std::ptrdiff_t>(v.size()));
-    CHECK(n_down > static_cast<std::ptrdiff_t>(v.size() / 4));
-    CHECK(n_up > static_cast<std::ptrdiff_t>(v.size() / 4));
+    CHECK(std::cmp_greater(n_down, v.size() / 4));
+    CHECK(std::cmp_greater(n_up, v.size() / 4));
 }
 
 /******************************************************************************/
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent kernel test: the 200-rep self-adaption loop checks sigma1/sigma2/delta bounds together against the SAME evolving state
 TEST_CASE("adaptBiGaussGroup: sigma1/sigma2/delta self-adapt within their bounds", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     BiGaussConfig<double> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.adaption_threshold = 1;
@@ -354,6 +366,7 @@ TEST_CASE("adaptBiGaussGroup: sigma1/sigma2/delta self-adapt within their bounds
 
 /******************************************************************************/
 TEST_CASE("adaptBiGaussGroup: works in float precision", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     BiGaussConfig<float> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.min_sigma1 = 1e-4f;
@@ -378,6 +391,7 @@ TEST_CASE("adaptBiGaussGroup: works in float precision", "[kernel]") {
 /******************************************************************************/
 
 TEST_CASE("adaptGaussIntGroup: mode NEVER leaves values and state untouched", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::NEVER;
     GaussState<double> st;
@@ -394,6 +408,7 @@ TEST_CASE(
     "adaptGaussIntGroup: mode ALWAYS changes every value (minimal +/-1 guarantee)",
     "[kernel]"
 ) {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     GaussState<double> st;
@@ -410,6 +425,7 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("adaptGaussIntGroup: WITHPROBABILITY honours the ad_prob extremes", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::WITHPROBABILITY;
 
@@ -435,6 +451,7 @@ TEST_CASE(
     "adaptGaussIntGroup: a range as wide as int32 gives a symmetric step and an int32 value",
     "[kernel]"
 ) {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     // The step range * N(0, sigma) is computed in 64 bits and the sum saturates at the limits of
     // int32. Converted to int32 and added in int32, about a third of the steps for a range near
     // INT32_MAX would not fit (an undefined conversion) and the addition would overflow.
@@ -462,7 +479,7 @@ TEST_CASE(
         return x == std::numeric_limits<std::int32_t>::max() ||
                x == std::numeric_limits<std::int32_t>::min();
     });
-    CHECK(n_at_limits > static_cast<std::ptrdiff_t>(v.size() / 5));
+    CHECK(std::cmp_greater(n_at_limits, v.size() / 5));
 
     // Next to the upper limit, a step upwards ends at INT32_MAX instead of wrapping around
     std::vector<std::int32_t> w(200, std::numeric_limits<std::int32_t>::max() - 1);
@@ -472,6 +489,7 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("adaptGaussIntGroup: sigma self-adapts and stays within its min and max", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = adaptionMode::ALWAYS;
     cfg.sigma_sigma = 0.3;
