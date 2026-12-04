@@ -846,11 +846,11 @@ public:
         const double *params,
         int n_items,
         int dim,
-        const std::byte * /*pconst*/,
-        std::size_t /*pconst_size*/,
+        std::span<const std::byte> /*pconst*/,
         double *fitness_out,
         int /*threads_per_item*/,
-        std::size_t /*shared_memory_per_block*/
+        std::size_t /*shared_memory_per_block*/,
+        std::size_t /*scratch_bytes_per_item*/
     ) override {
         supplied_evaluation_log.order.emplace_back("device");
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -903,11 +903,11 @@ public:
         const double * /*params*/,
         int /*n_items*/,
         int /*dim*/,
-        const std::byte * /*pconst*/,
-        std::size_t /*pconst_size*/,
+        std::span<const std::byte> /*pconst*/,
         double * /*fitness_out*/,
         int /*threads_per_item*/,
-        std::size_t /*shared_memory_per_block*/
+        std::size_t /*shared_memory_per_block*/,
+        std::size_t /*scratch_bytes_per_item*/
     ) override {
         throw std::runtime_error("device failed");
     }

@@ -31,6 +31,7 @@
 
 // Standard headers
 #include <cstddef>
+#include <span>
 #include <string>
 
 // Geneva headers
@@ -82,22 +83,23 @@ public:
      * @param params Pointer to the flattened parameter buffer (n_items * dim, row-major)
      * @param n_items Number of work items in the batch
      * @param dim Number of parameters per item
-     * @param pconst Pointer to the opaque problem-constant blob (may be ignored by a kernel)
-     * @param pconst_size Size in bytes of the problem-constant blob
+     * @param pconst The opaque problem-constant blob (may be empty, may be ignored by a kernel)
      * @param results_out Output buffer receiving n_items result values
      * @param threads_per_item Requested intra-item parallelism (1 == one thread per item)
      * @param shared_memory_per_block The dynamic shared memory of each block, in bytes (0 == none;
      *        GGPUEvaluableI::sharedMemoryPerBlock())
+     * @param scratch_bytes_per_item The device memory of each item for the kernel's own use, in
+     *        bytes (0 == none; GGPUEvaluableI::scratchBytesPerItem())
      */
     virtual void evaluate(
         const scalar_type *params,
         int n_items,
         int dim,
-        const std::byte *pconst,
-        std::size_t pconst_size,
+        std::span<const std::byte> pconst,
         scalar_type *results_out,
         int threads_per_item,
-        std::size_t shared_memory_per_block
+        std::size_t shared_memory_per_block,
+        std::size_t scratch_bytes_per_item
     ) = 0;
 
     /**

@@ -270,11 +270,11 @@ private:
             params_.data(),
             n,
             dim,
-            pconst_.data(),
-            pconst_.size(),
+            pconst_,
             results_.data(),
             threads_per_item,
-            shared_memory_per_block
+            shared_memory_per_block,
+            marshaller_->scratchBytesPerItem(dim_sz)
         );
         const double evaluation_time = evaluation.elapsedSeconds();
 

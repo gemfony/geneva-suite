@@ -8,8 +8,9 @@ candidate is a GImageIndividual: N triangles (10 parameters each: centre, radius
 alpha) plus a background colour. The fitness measures how far the rendered candidate is from the
 target image -- the smaller, the closer the resemblance. What it measures is chosen with the key
 fitness_measure (see below): by default the per-pixel, per-channel deviation, passed through a
-rational saturation function; in addition that of the 2x2 and 4x4 block means; or the structural
-dissimilarity (1 - SSIM) of the 11 x 11 windows. The CPU and the GPU compute the same measure.
+rational saturation function; in addition that of the 2x2 and 4x4 block means; the structural
+dissimilarity (1 - SSIM) of the 11 x 11 windows; or that at the image and four halvings of it
+(1 - MS-SSIM). The CPU and the GPU compute the same measure.
 
 What is new
 -----------
@@ -31,7 +32,9 @@ triangles, the more candidates are evaluated at once. With the fitness measures 
 multi_resolution, at 300 triangles the kernel evaluates six candidates at once on each
 multiprocessor (768 on an RTX 4090, the size of one "wave"), at 500 triangles (the most an
 individual may have) five. ssim also keeps the 26 x 26 pixels around a tile and their row sums in
-shared memory: four candidates at 300 triangles (512 on an RTX 4090), three at 500. The GPU consumer launches one block of 256 threads
+shared memory: four candidates at 300 triangles (512 on an RTX 4090), three at 500. ms_ssim takes
+the shared memory of ssim, and each candidate also gets device memory of its own for its image at the
+four coarser scales (1.45 MB for the 633 x 577 target: 1.1 GB for 768 candidates). The GPU consumer launches one block of 256 threads
 per candidate whatever block size (block_x) its configuration sets, and refuses triangles whose
 shared memory a block cannot get.
 
@@ -74,7 +77,10 @@ Example-specific settings are config-file keys in config/GImageGeneral.json (edi
   log_images       Write the best candidate image per iteration (default true)
   emit_best_only   Only emit an image when the best result improved (default true)
   parity_check_n   If > 0: run a GPU/CPU parity check over this many random individuals and exit
-  fitness_measure  pixel (default), multi_resolution or ssim (an image of at least 11 x 11 pixels)
+  fitness_measure  pixel (default), multi_resolution, ssim (an image of at least 11 x 11 pixels) or
+                   ms_ssim (at least 176 x 176 pixels: the five scales of Wang, Simoncelli and
+                   Bovik 2003, each further scale the 2x2 means of the one before; per channel
+                   1 - MS-SSIM, summed, so 0 to 3)
   start_population A file of start individuals, one per line; if it exists the run starts from
                    them, if not the run writes its own start population there (with log_images and
                    a report_interval other than 0), so further runs start alike

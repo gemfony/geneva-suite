@@ -196,9 +196,11 @@ struct GCUDABackend<scalar_type>::Impl {
     CUdeviceptr d_params = 0;
     CUdeviceptr d_pconst = 0;
     CUdeviceptr d_results = 0;
+    CUdeviceptr d_scratch = 0; // the items' memory for the kernel's own use
     std::size_t cap_params = 0;
     std::size_t cap_pconst = 0;
     std::size_t cap_results = 0;
+    std::size_t cap_scratch = 0;
 
     // The problem-constant blob on the device, as the host last sent it: an unchanged blob (e.g. a
     // fixed target image) is not sent again. Compared by content, not by its address: a caller's
@@ -224,6 +226,9 @@ struct GCUDABackend<scalar_type>::Impl {
             }
             if(d_results) {
                 drv.memFree(d_results);
+            }
+            if(d_scratch) {
+                drv.memFree(d_scratch);
             }
             if(module) {
                 drv.moduleUnload(module);
@@ -433,24 +438,25 @@ std::size_t GCUDABackend<scalar_type>::itemsPerWave(
  * @param n_items Number of work items in this batch (no-op if <= 0)
  * @param dim Number of parameters per work item
  * @param pconst Opaque problem-constant blob the kernel also receives (e.g. function id, target
- *   image); may be unchanged across calls, and may be null when pconst_size is 0
- * @param pconst_size Size in bytes of @p pconst (0 means no problem constants)
+ *   image); may be unchanged across calls, and empty (no problem constants)
  * @param results_out Host output buffer receiving one result value per item (size n_items)
  * @param threads_per_item GPU threads cooperating on one item (clamped to a minimum of 1); >1
  *   launches one block of this many threads per item
  * @param shared_memory_per_block The dynamic shared memory of each block of the launch, in bytes
  *   (0 for a kernel without `extern __shared__` memory)
+ * @param scratch_bytes_per_item The device memory of each item for the kernel's own use, in bytes
+ *   (0 for none): one buffer of n_items times this, grown lazily like the others
  */
 template <typename scalar_type>
 void GCUDABackend<scalar_type>::evaluate(
     const scalar_type *params,
     int n_items,
     int dim,
-    const std::byte *pconst,
-    std::size_t pconst_size,
+    std::span<const std::byte> pconst,
     scalar_type *results_out,
     int threads_per_item,
-    std::size_t shared_memory_per_block
+    std::size_t shared_memory_per_block,
+    std::size_t scratch_bytes_per_item
 ) {
     if(n_items <= 0) {
         return;
@@ -462,22 +468,27 @@ void GCUDABackend<scalar_type>::evaluate(
     const std::size_t param_bytes =
         static_cast<std::size_t>(n_items) * static_cast<std::size_t>(dim) * sizeof(scalar_type);
     const std::size_t result_bytes = static_cast<std::size_t>(n_items) * sizeof(scalar_type);
-    const std::size_t pconst_bytes = pconst_size > 0 ? pconst_size : 1; // avoid a 0-byte allocation
+    const std::size_t pconst_bytes =
+        pconst.empty() ? 1 : pconst.size(); // avoid a 0-byte allocation
 
     p_->ensure(p_->d_params, p_->cap_params, param_bytes);
     p_->ensure(p_->d_results, p_->cap_results, result_bytes);
     p_->ensure(p_->d_pconst, p_->cap_pconst, pconst_bytes);
+    if(scratch_bytes_per_item > 0) {
+        p_->ensure(
+            p_->d_scratch,
+            p_->cap_scratch,
+            static_cast<std::size_t>(n_items) * scratch_bytes_per_item
+        );
+    }
 
     cuCheck(drv.memcpyHtoD(p_->d_params, params, param_bytes), "cuMemcpyHtoD(params)");
     // Upload the problem constants only when they changed: comparing them on the host costs far
     // less than re-sending e.g. a multi-MB target image for every batch.
-    if(pconst_size > 0) {
-        const std::span<const std::byte> blob(pconst, pconst_size);
-        if(not std::ranges::equal(blob, p_->last_pconst)) {
-            p_->last_pconst.clear(); // a failed upload leaves no blob that counts as sent
-            cuCheck(drv.memcpyHtoD(p_->d_pconst, pconst, pconst_size), "cuMemcpyHtoD(pconst)");
-            p_->last_pconst.assign(blob.begin(), blob.end());
-        }
+    if(not pconst.empty() && not std::ranges::equal(pconst, p_->last_pconst)) {
+        p_->last_pconst.clear(); // a failed upload leaves no blob that counts as sent
+        cuCheck(drv.memcpyHtoD(p_->d_pconst, pconst.data(), pconst.size()), "cuMemcpyHtoD(pconst)");
+        p_->last_pconst.assign(pconst.begin(), pconst.end());
     }
     // Zero the result buffer, so that an item the kernel leaves unwritten reads 0, not the value
     // of an earlier batch.
@@ -485,8 +496,13 @@ void GCUDABackend<scalar_type>::evaluate(
 
     // Kernel ABI: evaluate(const scalar_type* params, int n_items, int dim,
     //                      const unsigned char* pconst, int pconst_size, scalar_type* results,
-    //                      int threads_per_item)
-    int pconst_size_arg = static_cast<int>(pconst_size);
+    //                      int threads_per_item, unsigned char* scratch,
+    //                      unsigned long long scratch_bytes_per_item)
+    // The driver reads only the arguments a kernel declares, so a kernel without scratch memory may
+    // end after threads_per_item.
+    int pconst_size_arg = static_cast<int>(pconst.size());
+    CUdeviceptr scratch = scratch_bytes_per_item > 0 ? p_->d_scratch : 0;
+    auto scratch_bytes_arg = static_cast<unsigned long long>(scratch_bytes_per_item);
     void *args[] = {
         &p_->d_params,
         &n_items,
@@ -494,7 +510,9 @@ void GCUDABackend<scalar_type>::evaluate(
         &p_->d_pconst,
         &pconst_size_arg,
         &p_->d_results,
-        &threads_per_item
+        &threads_per_item,
+        &scratch,
+        &scratch_bytes_arg
     };
 
     // One block per item with more than one thread per item, otherwise one thread per item.

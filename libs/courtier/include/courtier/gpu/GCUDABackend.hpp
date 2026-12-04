@@ -72,11 +72,11 @@ public:
         const scalar_type *params,
         int n_items,
         int dim,
-        const std::byte *pconst,
-        std::size_t pconst_size,
+        std::span<const std::byte> pconst,
         scalar_type *results_out,
         int threads_per_item,
-        std::size_t shared_memory_per_block
+        std::size_t shared_memory_per_block,
+        std::size_t scratch_bytes_per_item
     ) override;
     /**
      * @brief The items one wave of the device holds, from the kernel's occupancy at this launch
