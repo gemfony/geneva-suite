@@ -375,7 +375,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   file and on the command line, with a message that names the key or the option; the help shows no
   default for such an option. What a program meets: `GOptimizationDescription::checkpointFile()`
   returns a `std::optional<std::string>`; `GOptimizationAlgorithmSettings::termination_file` is a
-  `std::optional<std::string>`, and `terminate_on_file_modification` without a file is refused; the
+  `std::optional<std::string>` that acts whenever it is set; the
   constants `DEFAULTTERMINATIONFILE`, `GEEI_DEF_CUSTOMOPTIONS` and `GEEI_DEF_RUNID` are gone; the
   keys `individual_module_path` and `algorithms` are `null` when not set. A file written before holds `""`
   or `"empty"` for these keys: `""` is refused, `"empty"` would now name a file of that name;
@@ -423,6 +423,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   a specification naming a parameter the individual does not have): such points were evaluated
   elsewhere than asked, a double clamped to its bound (several points at one value), an integer folded
   back into its range. A floating-point range may still end on the upper bound.
+- **A quality threshold and a termination file act when they are set** (no switch beside them):
+  `quality_threshold` is a `std::optional<double>` (`null` in a file: no threshold) and
+  `termination_file` a `std::optional<std::string>`; the keys stand directly in an algorithm's file.
+  `has_quality_threshold`, `terminate_on_file_modification`, the groups `quality_termination` and
+  `touched_termination` and the constant `DEFAULTQUALITYTHRESHOLD` are gone; a file that still names
+  them is refused.
 - **Ant colony optimization constructs 10 ants per iteration by default** (`n_ants`, was 2): with the
   shared stall limit of 20 iterations, 2 ants stopped 115 of 300 runs on a 2-D bowl early, far from its
   minimum; 10 ants met the tolerance in 300 of 300.
@@ -1671,8 +1677,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `Gem::Common::tribool`, `indeterminate()` | `std::optional<bool>` (no value: indeterminate) |
   | `time_point_to_milliseconds(tp)` | `std::chrono::duration_cast<std::chrono::milliseconds>(tp.time_since_epoch()).count()` |
   | `milliseconds_to_time_point(ms)` | `clock::time_point(std::chrono::milliseconds(ms))` |
-  | `double getQualityThreshold(bool &has_quality_threshold)` | `settings().quality_threshold` and `settings().has_quality_threshold` |
-  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `settings().termination_file` and `settings().terminate_on_file_modification` |
+  | `double getQualityThreshold(bool &has_quality_threshold)` | `settings().quality_threshold`, a `std::optional<double>` (no value: no threshold) |
+  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `settings().termination_file`, a `std::optional<std::string>` (no value: no file) |
   | `bool GGenomeFixedSizePriorityQueue::allClean(std::size_t &pos)` | `std::optional<std::size_t> firstDirtyPosition()` (no value: all clean) |
 - **common: `getMinMax()` answers a vector of one element.** Its one element (for a vector of
   tuples, its one entry) is both the minimum and the maximum; before, a vector of fewer than two
@@ -1825,12 +1831,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | the long options in camelCase or with hyphens: `--showAll`, `--update-configs`, `--ignore-unknown-keys`, `--waitForClients`, `--clientWaitLimit`, `--recordDir`, `--nWorkerThreads`, `--optimizationAlgorithms`, the consumers' `--beast_serializationMode`, `--beast_listenAddress`, `--beast_nListenerThreads`, `--beast_prefetchDepth`, ... (`mqtt_`, `mpi_` alike; they are keys of the files as well), and the options of the examples, benchmarks and test programs | snake_case: `--show_all`, `--update_configs`, `--ignore_unknown_keys`, `--wait_for_clients`, `--client_wait_limit`, `--record_dir`, `--n_worker_threads`, `--optimization_algorithms`, `--beast_serialization_mode`, `--beast_listen_address`, `--beast_n_listener_threads`, `--beast_prefetch_depth`, ...; an option that is a key has the key's name; the short forms `-a -c -i -m -f -h` stay |
   | the keys `useDiagonalCMA`, `paretoMode`, `initialSigma` of sep-CMA-ES | `use_diagonal_cma`, `pareto_mode`, `initial_sigma` |
   | key `n_adaption_threads`, member `n_threads` | `n_adaption_threads` (key and member) |
-  | key `touched_termination/touched_termination_active` | `touched_termination/terminate_on_file_modification` (as the member) |
+  | keys `touched_termination/termination_file`, `touched_termination/touched_termination_active` | `termination_file` (null: none; set, it acts), no switch |
   | key `individual_update_stall_counter_threshold` | `stall_counter_threshold` (as the member) |
   | member `n_recordbest_global_individuals` | `n_record_best_individuals` (as the key) |
   | member `cp_remove` | `cp_overwrite` (as the key) |
   | key `cp_ser_mode` | `cp_serialization_mode` (as the member) |
-  | keys `quality_termination/threshold`, `quality_termination/threshold_active` | `quality_termination/quality_threshold`, `quality_termination/has_quality_threshold` (as the members) |
+  | keys `quality_termination/threshold`, `quality_termination/threshold_active` | `quality_threshold` (null: none; set, it acts), no switch |
   | key `sorting_method` | `sorting_mode` (as the member) |
   | key `maxmode` | `max_mode` (as the member) |
   | member `error_up` of conjugate gradient descent | `error_definition` (as the key) |

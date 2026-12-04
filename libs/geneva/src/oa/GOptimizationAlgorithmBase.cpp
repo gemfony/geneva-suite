@@ -63,6 +63,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <set>
 #include <span>
@@ -109,11 +110,6 @@ void GOptimizationAlgorithmSettings::check() const {
         "The late-return capacity factor ",
         late_return_cap_factor,
         " is negative"
-    );
-    checkThat(
-        not terminate_on_file_modification || termination_file.has_value(),
-        "terminate_on_file_modification is true, but termination_file is null: name the file whose "
-        "modification ends the run"
     );
     checkThat(not cp_base_name.empty(), "Invalid cp_base_name: \"", cp_base_name, "\"");
     checkThat(not cp_directory.empty(), "Invalid cp_directory: \"", cp_directory, "\"");
@@ -1649,6 +1645,11 @@ bool GOptimizationAlgorithmBase::minTimePassed() const {
  * @return A boolean indicating whether the best quality found has reached the threshold
  */
 bool GOptimizationAlgorithmBase::qualityHalt() const {
+    // Without a threshold there is nothing to reach
+    const std::optional<double> threshold = this->settings().quality_threshold;
+    if(not threshold) {
+        return false;
+    }
     // We assume the same maxMode for all individuals
     const auto m = this->at(0)->settings().max_mode;
     if(isBetterOrEqual(
@@ -1656,13 +1657,12 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
                best_known_primary_fitness_
            ) // note: we use the raw fitness so users do not have to specify "transformed" thresholds
            ,
-           this->settings().quality_threshold,
+           *threshold,
            m
        )) {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << "quality threshold " << this->settings().quality_threshold
-                       << " has been reached." << '\n'
+                       << "quality threshold " << *threshold << " has been reached." << '\n'
                        << "Best untransformed quality found was "
                        << std::get<G_RAW_FITNESS>(best_known_primary_fitness_) << '\n'
                        << "with termination in iteration " << iteration_ << '\n'
@@ -1895,8 +1895,8 @@ bool GOptimizationAlgorithmBase::halt() const {
         return true;
     }
 
-    // Are we supposed to stop when a file was modified after the start of the optimization run ?
-    if(this->settings().terminate_on_file_modification && touchHalt()) {
+    // Was the termination file (if one is set) modified after the start of the run ?
+    if(touchHalt()) {
         return true;
     }
 
@@ -1998,7 +1998,7 @@ bool GOptimizationAlgorithmBase::maxDurationHaltSet() const {
  * @return A boolean indicating whether the quality-threshold halt-criterion has been set
  */
 bool GOptimizationAlgorithmBase::qualityThresholdHaltSet() const {
-    return this->settings().has_quality_threshold;
+    return this->settings().quality_threshold.has_value();
 }
 
 /******************************************************************************/

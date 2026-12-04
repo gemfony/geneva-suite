@@ -279,12 +279,6 @@ constexpr double DEFAULTPARSCANFLIPPROB = 0.1;
 
 /******************************************************************************/
 /**
- * The default quality threshold
- */
-constexpr double DEFAULTQUALITYTHRESHOLD = 0.;
-
-/******************************************************************************/
-/**
  * Selection of policy for validity-check combiner
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)

@@ -262,7 +262,6 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_i
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -279,7 +278,6 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public repo
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable double q = DEFAULTACORQ
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable double xi = DEFAULTACORXI
@@ -299,7 +297,6 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public c
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -316,7 +313,6 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public r
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable bool central_differences = false
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double error_definition = 1.
@@ -343,7 +339,6 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_o
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public growth_rate (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -365,7 +360,6 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public repo
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable bool recombine_sigma = true
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable double learning_rate_c = 1.
@@ -385,7 +379,6 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -402,7 +395,6 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double cooling_timescale = DEFAULTGSACOOLING
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double qa = DEFAULTGSAQA
@@ -430,7 +422,6 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_interval (fr
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -447,7 +438,6 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public report_interval
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double alpha = DEFAULTNMALPHA
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double gamma = DEFAULTNMGAMMA
@@ -642,11 +632,9 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool cp_overwrite = true
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool emit_termination_reason = DEFAULTEMITTERMINATIONREASON
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool has_quality_threshold = false
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool terminate_on_file_modification
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable double late_return_cap_factor = DEFAULTLATERETURNCAPFACTOR
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable double quality_threshold = DEFAULTQUALITYTHRESHOLD
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::int32_t cp_interval = DEFAULTCHECKPOINTIT
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::optional<double> quality_threshold
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::optional<std::string> termination_file
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::string cp_base_name
@@ -668,7 +656,6 @@ Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_interval (from
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -685,7 +672,6 @@ Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public report_interval (
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable double amalgamation_likelihood = DEFAULTAMALGAMATIONLIKELIHOOD
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable duplicationScheme recombination_method = duplicationScheme::RANDOMDUPLICATIONSCHEME
@@ -706,7 +692,6 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_interval 
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -723,7 +708,6 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public report_inter
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable ScanMode scan_mode = ScanMode::RANDOM
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable bool scan_sigma_absolute = false
@@ -746,7 +730,6 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -763,7 +746,6 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public re
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable bool pareto_mode = false
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable bool use_diagonal_cma = true
@@ -786,7 +768,6 @@ Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_over
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public growth_rate (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -808,7 +789,6 @@ Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public report_
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public variable double alpha = SA_ALPHA
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public variable double t0 = SA_T0
@@ -826,7 +806,6 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_interva
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -843,7 +822,6 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public report_int
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t n_informants
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t swarm_size = DEFAULTSPSOSWARMSIZE
@@ -861,7 +839,6 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_interval
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -878,7 +855,6 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public report_inte
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable bool random_fill_up = true
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double c_global = DEFAULTCGLOBAL

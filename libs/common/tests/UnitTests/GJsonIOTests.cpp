@@ -209,7 +209,7 @@ TEST_CASE("parseJsonFile: throws a gem_exception for a missing file", "[common][
 
 namespace {
 // A representative generated configuration: a scalar parameter, an array-valued parameter,
-// a parameter left at its default, and a nested group (mirroring touched_termination).
+// a parameter left at its default, and a nested group (mirroring checkpoint_location).
 Json::value sampleConfig() {
     return Json::parse(R"({
         "consumer": {
@@ -227,14 +227,14 @@ Json::value sampleConfig() {
             "default": 1000,
             "value": 1000
         },
-        "touched_termination": {
-            "termination_file": {
-                "comment": ["A file to touch"],
-                "default": "empty",
-                "value": "empty"
+        "checkpoint_location": {
+            "cp_directory": {
+                "comment": ["The directory of the checkpoints"],
+                "default": "checkpoints",
+                "value": "checkpoints"
             },
-            "terminate_on_file_modification": {
-                "comment": ["Activates the touched termination"],
+            "cp_overwrite": {
+                "comment": ["Whether a new checkpoint replaces the last one"],
                 "default": false,
                 "value": false
             }
@@ -284,13 +284,13 @@ TEST_CASE(
 TEST_CASE("applyConfigOverrides: recurses into a group node", "[common][json-io][override]") {
     Json::value cfg = sampleConfig();
     applyConfigOverrides(cfg, Json::parse(R"({
-        "touched_termination": { "terminate_on_file_modification": true }
+        "checkpoint_location": { "cp_overwrite": true }
     })"));
 
-    auto const &group = cfg.get_object().at("touched_termination").get_object();
-    CHECK(group.at("terminate_on_file_modification").get_object().at("value").as_bool() == true);
+    auto const &group = cfg.get_object().at("checkpoint_location").get_object();
+    CHECK(group.at("cp_overwrite").get_object().at("value").as_bool() == true);
     // The sibling parameter in the group is left untouched.
-    CHECK(group.at("termination_file").get_object().at("value").as_string() == "empty");
+    CHECK(group.at("cp_directory").get_object().at("value").as_string() == "checkpoints");
 }
 
 TEST_CASE(
@@ -321,9 +321,9 @@ TEST_CASE(
     "[common][json-io][override][error]"
 ) {
     Json::value cfg = sampleConfig();
-    // touched_termination is a group; a scalar override cannot target it.
+    // checkpoint_location is a group; a scalar override cannot target it.
     CHECK_THROWS_AS(
-        applyConfigOverrides(cfg, Json::parse(R"({ "touched_termination": 3 })")),
+        applyConfigOverrides(cfg, Json::parse(R"({ "checkpoint_location": 3 })")),
         gem_exception
     );
 }
