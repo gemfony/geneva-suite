@@ -64,7 +64,7 @@
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "weft/GPolymorphicRegistry.hpp"
 
-namespace fs = std::filesystem;
+namespace Fs = std::filesystem;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Gem::Common::serializationMode;
 using Gem::Geneva::Genome::GGenome;
@@ -154,13 +154,13 @@ TEST_CASE("A GGenomeT class with a class_name registers itself under it", "[self
 
 /******************************************************************************/
 TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint]") {
-    fs::path const cp_dir = fs::temp_directory_path() /
+    Fs::path const cp_dir = Fs::temp_directory_path() /
                             ("geneva-selfreg-test-" + std::to_string(std::random_device{}()));
     OA::GEvolutionaryAlgorithm alg;
     for(std::size_t i = 0; i < 4; ++i) {
         alg.push_back(std::make_shared<GSelfRegisteredProblem>());
     }
-    auto config = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
+    auto const config = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
     config->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     alg.setAdaptionConfig(config);
     alg.settings().population_size = 4;
@@ -173,9 +173,9 @@ TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint
     alg.settings().cp_base_name = "selfreg.cp";
     alg.optimize();
 
-    fs::path final_cp;
-    for(auto const &entry : fs::directory_iterator(cp_dir)) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    Fs::path final_cp;
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
             final_cp = entry.path();
         }
     }
@@ -189,19 +189,22 @@ TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint
     }
     CHECK(sortedParameters(restored) == sortedParameters(alg));
 
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 }
 
 /******************************************************************************/
 TEST_CASE("A self-registered class crosses the wire", "[selfreg][wire]") {
-    namespace c2 = Gem::Courtier;
+    namespace Courtier = Gem::Courtier;
     GSelfRegisteredProblem const original;
 
-    c2::GCommandContainerT<GGenome> work{c2::GFrameKind::WORK, original.clone<GGenome>()};
-    c2::GCommandContainerT<GGenome> received{c2::GFrameKind::NONE};
+    Courtier::GCommandContainerT<GGenome> const work{
+        Courtier::GFrameKind::WORK,
+        original.clone<GGenome>()
+    };
+    Courtier::GCommandContainerT<GGenome> received{Courtier::GFrameKind::NONE};
     REQUIRE_NOTHROW(
-        c2::container_from_string(
-            c2::container_to_string(work, serializationMode::GEM_BINARY),
+        Courtier::container_from_string(
+            Courtier::container_to_string(work, serializationMode::GEM_BINARY),
             received,
             serializationMode::GEM_BINARY
         )
@@ -237,22 +240,22 @@ TEST_CASE(
     "A self-registered class runs over a websocket consumer and resumes from its checkpoint",
     "[selfreg][checkpoint][net]"
 ) {
-    namespace c2 = Gem::Courtier;
-    namespace ccons = Gem::Courtier::Consumers;
+    namespace Courtier = Gem::Courtier;
+    namespace Consumers = Gem::Courtier::Consumers;
 
-    c2::GWebsocketConsumerConfig config{
+    Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serializationMode = serializationMode::GEM_BINARY,
         .nThreads = 2,
     };
-    auto consumer = std::make_shared<c2::GWebsocketConsumerT<GGenome>>(config);
+    auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
     config.port = consumer->getPort();
-    std::vector<std::shared_ptr<ccons::GWebsocketClientT<GGenome>>> clients;
+    std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GGenome>>> clients;
     std::vector<std::thread> client_threads;
     std::atomic<bool> any_threw{false};
     for(std::size_t c = 0; c < 2; ++c) {
-        auto client = std::make_shared<ccons::GWebsocketClientT<GGenome>>(config);
+        auto const client = std::make_shared<Consumers::GWebsocketClientT<GGenome>>(config);
         clients.push_back(client);
         client_threads.emplace_back([client, &any_threw] {
             try {
@@ -263,11 +266,11 @@ TEST_CASE(
             }
         });
     }
-    c2::GConsumerRegistryT<GGenome>::instance().setConsumer(consumer);
+    Courtier::GConsumerRegistryT<GGenome>::instance().setConsumer(consumer);
 
-    fs::path const cp_dir = fs::temp_directory_path() /
+    Fs::path const cp_dir = Fs::temp_directory_path() /
                             ("geneva-selfreg-net-" + std::to_string(std::random_device{}()));
-    auto config_of = [] {
+    auto const config_of = [] {
         auto cfg = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
         cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
         return cfg;
@@ -289,9 +292,9 @@ TEST_CASE(
     first.settings().cp_base_name = "selfreg-net.cp";
     first.optimize();
 
-    fs::path final_cp;
-    for(auto const &entry : fs::directory_iterator(cp_dir)) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    Fs::path final_cp;
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
             final_cp = entry.path();
         }
     }
@@ -309,15 +312,15 @@ TEST_CASE(
         resumed_ok = true;
     }
 
-    for(auto &client : clients) {
+    for(auto const &client : clients) {
         client->flagCloseRequested();
     }
     for(auto &t : client_threads) {
         t.join();
     }
     consumer->stopServer();
-    c2::GConsumerRegistryT<GGenome>::instance().clear();
-    fs::remove_all(cp_dir);
+    Courtier::GConsumerRegistryT<GGenome>::instance().clear();
+    Fs::remove_all(cp_dir);
 
     REQUIRE_FALSE(final_cp.empty());
     REQUIRE(resumed_ok);

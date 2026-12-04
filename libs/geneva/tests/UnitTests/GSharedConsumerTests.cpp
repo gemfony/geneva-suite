@@ -69,13 +69,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "InnerSphere";
 
-public:
     InnerSphere() {
         Genome::GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
-    InnerSphere(const InnerSphere &) = default;
 
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
@@ -105,13 +103,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "MetaSphere";
 
-public:
     MetaSphere() {
         Genome::GGenomeBuilder b;
         b.addDoubles(1, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
-    MetaSphere(const MetaSphere &) = default;
 
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
@@ -121,7 +117,7 @@ public:
 
 protected:
     std::vector<double> evaluate() override {
-        auto inner = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const inner = std::make_shared<OA::GEvolutionaryAlgorithm>();
         inner->settings().population_size = 4;
         inner->settings().n_parents = 2;
         inner->settings().max_iterations = 2;
@@ -158,7 +154,7 @@ TEST_CASE("Consumer registry holds one consumer", "[consumer][sharing][registry]
 
     // ensureConsumer builds exactly once; later (and concurrent-shaped) calls share the same consumer.
     std::size_t factory_calls = 0;
-    auto factory = [&factory_calls]() -> Registry::consumer_ptr {
+    auto const factory = [&factory_calls] -> Registry::consumer_ptr {
         ++factory_calls;
         return std::make_shared<consumer_t>();
     };
@@ -201,8 +197,8 @@ TEST_CASE(
     std::vector<std::thread> threads;
     threads.reserve(K);
     for(int t = 0; t < K; ++t) {
-        threads.emplace_back([t, &results]() {
-            auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        threads.emplace_back([t, &results] {
+            auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
             ea->settings().population_size = 12;
             ea->settings().n_parents = 4;
             ea->settings().max_iterations = 40;
@@ -252,7 +248,7 @@ TEST_CASE(
     Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
     StcConsumer::instances_constructed().store(0);
 
-    auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 1;

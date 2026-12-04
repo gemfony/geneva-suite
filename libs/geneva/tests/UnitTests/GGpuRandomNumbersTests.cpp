@@ -77,6 +77,7 @@ struct GParsedDescription {
         geneva.addEarlyOptions(gpb);
         geneva.addOptions(gpb);
         std::vector<char *> argv;
+        argv.reserve(args.size());
         for(auto &a : args) {
             argv.push_back(a.data());
         }
@@ -115,7 +116,7 @@ void drawMany() {
 TEST_CASE("The key is read from the file and the option overrides it", "[option-parsed]") {
     CHECK_FALSE(GParsedDescription("{}", {"p"}).geneva.gpuRandomNumbers());
     CHECK(GParsedDescription("{}", {"p", "--gpu_random_numbers"}).geneva.gpuRandomNumbers());
-    auto const on = R"({ "gpu_random_numbers": { "value": true } })";
+    const auto *const on = R"({ "gpu_random_numbers": { "value": true } })";
     CHECK(GParsedDescription(on, {"p"}).geneva.gpuRandomNumbers());
     CHECK_FALSE(
         GParsedDescription(on, {"p", "--gpu_random_numbers=false"}).geneva.gpuRandomNumbers()

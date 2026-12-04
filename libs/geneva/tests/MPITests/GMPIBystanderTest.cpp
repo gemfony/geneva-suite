@@ -168,7 +168,7 @@ int runTest(int argc, char **argv) {
     int result = 0;
     {
         const auto environment =
-            Gem::Courtier::mpiEnvironmentOn([base]() -> MPI_Comm { return base; });
+            Gem::Courtier::mpiEnvironmentOn([base] -> MPI_Comm { return base; });
 
         constexpr std::array<processRole, 3> EXPECTED{
             processRole::SUBMITTER,

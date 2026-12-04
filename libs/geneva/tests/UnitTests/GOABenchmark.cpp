@@ -78,9 +78,9 @@ namespace {
 /******************************************************************************/
 // The three benchmark objective functions (all minimised, global optimum 0).
 enum class BenchFn : int {
-    Sphere = 0,
-    Rastrigin = 1,
-    Rosenbrock = 2
+    SPHERE = 0,
+    RASTRIGIN = 1,
+    ROSENBROCK = 2
 };
 
 } // namespace
@@ -88,9 +88,9 @@ enum class BenchFn : int {
 namespace Gem::Common {
 template <>
 inline constexpr auto enum_names_v<BenchFn> = std::to_array<std::pair<BenchFn, std::string_view>>(
-    {{BenchFn::Sphere, "Sphere"},
-     {BenchFn::Rastrigin, "Rastrigin"},
-     {BenchFn::Rosenbrock, "Rosenbrock"}}
+    {{BenchFn::SPHERE, "Sphere"},
+     {BenchFn::RASTRIGIN, "Rastrigin"},
+     {BenchFn::ROSENBROCK, "Rosenbrock"}}
 );
 } /* namespace Gem::Common */
 
@@ -104,19 +104,19 @@ namespace {
 double objective(BenchFn fn, const std::vector<double> &x) {
     long double s = 0.L;
     switch(fn) {
-    case BenchFn::Sphere:
+    case BenchFn::SPHERE:
         for(double const v : x) {
             s += static_cast<long double>(v) * static_cast<long double>(v);
         }
         return static_cast<double>(s);
-    case BenchFn::Rastrigin:
+    case BenchFn::RASTRIGIN:
         s = 10.L * static_cast<long double>(x.size());
         for(double const v : x) {
             const long double lv = v;
             s += lv * lv - 10.L * std::cos(2.L * std::numbers::pi_v<long double> * lv);
         }
         return static_cast<double>(s);
-    case BenchFn::Rosenbrock:
+    case BenchFn::ROSENBROCK:
         for(std::size_t i = 0; i + 1 < x.size(); ++i) {
             const long double a = static_cast<long double>(x[i + 1]) -
                                   static_cast<long double>(x[i]) * static_cast<long double>(x[i]);
@@ -143,10 +143,9 @@ public:
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"BenchIndividual", N, FN>();
 
-public:
     BenchIndividual() {
         Genome::GGenomeBuilder b;
-        if constexpr(FN == BenchFn::Rosenbrock) {
+        if constexpr(FN == BenchFn::ROSENBROCK) {
             b.addDoubles(N, Genome::Bounds{-5., 10.}).init(-1.0);
         }
         else {
@@ -154,7 +153,6 @@ public:
         }
         this->setGenome(b.build());
     }
-    BenchIndividual(const BenchIndividual &) = default;
 
     /** @brief A Gauss adaption config (only the EA and classic SA consume one; the others own their update). */
     [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
@@ -183,7 +181,8 @@ struct Row {
  * Running one algorithm per process isolates each run.
  */
 bool want(const char *tag) {
-    const char *sel = std::getenv("GBENCH_ALGO");
+    const char *sel =
+        std::getenv("GBENCH_ALGO"); // NOLINT(concurrency-mt-unsafe): nothing sets the environment
     if(sel == nullptr) {
         return true;
     }
@@ -215,7 +214,7 @@ void runMatrix(double budget_s) {
     Ind const proto;
     std::vector<Row> rows;
 
-    auto record = [&](const std::string &name, auto pop) {
+    auto const record = [&](const std::string &name, auto pop) {
         std::size_t iters = 0;
         const double secs = timedRun(pop, budget_s, iters);
         auto best = pop->template getBestGlobalIndividual<Ind>();
@@ -228,7 +227,7 @@ void runMatrix(double budget_s) {
 
     // --- Existing algorithms ---
     if(want("ea")) {
-        auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 256;
         pop->settings().n_parents = 64; // (total, nParents)
         pop->push_back(proto.clone());
@@ -236,20 +235,20 @@ void runMatrix(double budget_s) {
         record("EA", pop);
     }
     if(want("sepcma")) {
-        auto pop =
+        auto const pop =
             std::make_shared<OA::GSepCmaEvolutionStrategy>(); // owns its distribution; auto lambda
         pop->push_back(proto.clone());
         record("sep-CMA-ES", pop);
     }
     if(want("swarm")) {
-        auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 8;
         pop->settings().n_neighborhood_members = 32; // 8 neighborhoods x 32 members
         pop->push_back(proto.clone());
         record("swarm (classic)", pop);
     }
     if(want("sa")) {
-        auto pop = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
         pop->settings().population_size = 256;
         pop->settings().n_parents = 64; // (total, nParents)
         pop->push_back(proto.clone());
@@ -258,20 +257,20 @@ void runMatrix(double budget_s) {
     }
     // --- New clean-room algorithms ---
     if(want("spso")) {
-        auto pop = std::make_shared<OA::GStandardPSO2011>();
+        auto const pop = std::make_shared<OA::GStandardPSO2011>();
         pop->settings().swarm_size = 128;
         pop->push_back(proto.clone());
         record("SPSO-2011", pop);
     }
     if(want("acor")) {
-        auto pop = std::make_shared<OA::GAntColonyOptimization>();
+        auto const pop = std::make_shared<OA::GAntColonyOptimization>();
         pop->settings().archive_size = 100;
         pop->settings().n_ants = 20;
         pop->push_back(proto.clone());
         record("ACOR", pop);
     }
     if(want("gsa")) {
-        auto pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 64;
         // Stretch the Tsallis cooling so the chains keep making useful moves across a long,
         // high-dimensional, time-bounded run instead of freezing within the first ~100 steps.
@@ -310,20 +309,21 @@ TEST_CASE(
     "OA benchmark: high-dimensional synthetic functions with an equal time budget",
     "[.oabench]"
 ) {
-    const char *budget_env = std::getenv("GBENCH_BUDGET");
-    const double BUDGET =
-        (budget_env != nullptr) ? std::atof(budget_env) : 5.0; // seconds per algorithm per problem
+    const char *budget_env =
+        std::getenv("GBENCH_BUDGET"); // NOLINT(concurrency-mt-unsafe): nothing sets the environment
+    const double budget =
+        (budget_env != nullptr) ? std::stod(budget_env) : 5.0; // seconds per algorithm per problem
 
     std::cout << "\n#### Geneva OA benchmark -- equal wall-clock budget per algorithm (timed halt) "
                  "####\n";
 
-    runMatrix<100, BenchFn::Sphere>(BUDGET);
-    runMatrix<100, BenchFn::Rastrigin>(BUDGET);
-    runMatrix<100, BenchFn::Rosenbrock>(BUDGET);
+    runMatrix<100, BenchFn::SPHERE>(budget);
+    runMatrix<100, BenchFn::RASTRIGIN>(budget);
+    runMatrix<100, BenchFn::ROSENBROCK>(budget);
 
-    runMatrix<200, BenchFn::Sphere>(BUDGET);
-    runMatrix<200, BenchFn::Rastrigin>(BUDGET);
-    runMatrix<200, BenchFn::Rosenbrock>(BUDGET);
+    runMatrix<200, BenchFn::SPHERE>(budget);
+    runMatrix<200, BenchFn::RASTRIGIN>(budget);
+    runMatrix<200, BenchFn::ROSENBROCK>(budget);
 
     SUCCEED("benchmark completed");
 }

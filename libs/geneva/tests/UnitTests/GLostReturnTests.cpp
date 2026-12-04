@@ -75,7 +75,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
-namespace fs = std::filesystem;
+namespace Fs = std::filesystem;
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Gem::Courtier::GFrameKind;
@@ -94,7 +94,7 @@ constexpr std::size_t PARENTS = 2;
 
 /******************************************************************************/
 /// The parameter values of every evaluation of a LostReturnSphere in this process
-std::mutex evaluated_mutex;
+std::mutex evaluated_mutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 std::vector<std::vector<double>>
     evaluated; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
@@ -109,7 +109,6 @@ public:
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(2.);
         this->setGenome(b.build());
     }
-    LostReturnSphere(LostReturnSphere const &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -126,10 +125,10 @@ protected:
 
 /******************************************************************************/
 /** @brief What happens to a return that arrives at the server */
-enum class fate {
-    deliver, ///< it reaches the session
-    lose,    ///< it is lost
-    hold ///< it is kept back and reaches the session before a later one (LossScript::releaseBefore)
+enum class Fate {
+    DELIVER, ///< it reaches the session
+    LOSE,    ///< it is lost
+    HOLD ///< it is kept back and reaches the session before a later one (LossScript::releaseBefore)
 };
 
 /**
@@ -162,16 +161,16 @@ public:
     template <typename deliver_type>
     void arrived(std::string &&message, deliver_type &deliver) {
         std::optional<std::string> released;
-        fate what = fate::deliver;
+        Fate what = Fate::DELIVER;
         {
             const std::scoped_lock lock(mutex_);
             const std::size_t n = n_returns_++;
             if(std::ranges::find(lost_, n) != lost_.end()) {
-                what = fate::lose;
+                what = Fate::LOSE;
                 ++n_lost_;
             }
             else if(held_ && *held_ == n) {
-                what = fate::hold;
+                what = Fate::HOLD;
                 kept_ = std::move(message);
             }
             if(kept_ && release_before_ && n == *release_before_) {
@@ -183,7 +182,8 @@ public:
         if(released) {
             deliver(std::move(*released));
         }
-        if(what == fate::deliver) {
+        if(what == Fate::DELIVER) {
+            // NOLINTNEXTLINE(bugprone-use-after-move): message is moved only when its fate is HOLD
             deliver(std::move(message));
         }
     }
@@ -236,7 +236,7 @@ public:
 
     /** @brief Installs the handlers on the wrapped end, the returns through the script */
     void start(GPeerHandlers handlers) override {
-        auto inner = inner_.lock();
+        auto const inner = inner_.lock();
         if(not inner) {
             return;
         }
@@ -259,19 +259,19 @@ public:
     }
     /** @brief Forwards @param message The message */
     void send(Gem::Courtier::Consumers::GMessage message) override {
-        if(auto inner = inner_.lock()) {
+        if(auto const inner = inner_.lock()) {
             inner->send(std::move(message));
         }
     }
     /** @brief Forwards @param how See GPeerI */
     void close(Gem::Courtier::Consumers::GPeerClose how) override {
-        if(auto inner = inner_.lock()) {
+        if(auto const inner = inner_.lock()) {
             inner->close(how);
         }
     }
     /** @brief Forwards */
     void abort() override {
-        if(auto inner = inner_.lock()) {
+        if(auto const inner = inner_.lock()) {
             inner->abort();
         }
     }
@@ -396,8 +396,8 @@ private:
 
 /******************************************************************************/
 /** @brief A directory of its own for the checkpoints of one case @param name The case */
-fs::path checkpointDirectory(std::string const &name) {
-    return fs::temp_directory_path() /
+Fs::path checkpointDirectory(std::string const &name) {
+    return Fs::temp_directory_path() /
            ("geneva-lost-return-" + name + "-" + std::to_string(std::random_device{}()));
 }
 
@@ -409,7 +409,7 @@ fs::path checkpointDirectory(std::string const &name) {
  * @return The EA
  */
 std::shared_ptr<OA::GEvolutionaryAlgorithm>
-checkpointingEA(std::uint32_t iterations, fs::path const &cp_dir) {
+checkpointingEA(std::uint32_t iterations, Fs::path const &cp_dir) {
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = POPULATION;
     ea->settings().n_parents = PARENTS;
@@ -428,9 +428,9 @@ checkpointingEA(std::uint32_t iterations, fs::path const &cp_dir) {
  * @brief @param cp_dir A checkpoint directory @param iteration An iteration @return The checkpoint
  * of that iteration
  */
-fs::path checkpointOf(fs::path const &cp_dir, std::uint32_t iteration) {
+Fs::path checkpointOf(Fs::path const &cp_dir, std::uint32_t iteration) {
     std::string const prefix = "checkpoint-ea-" + std::to_string(iteration) + "-";
-    for(auto const &entry : fs::directory_iterator(cp_dir)) {
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
         if(entry.path().filename().string().starts_with(prefix)) {
             return entry.path();
         }
@@ -444,7 +444,7 @@ fs::path checkpointOf(fs::path const &cp_dir, std::uint32_t iteration) {
  * one iteration (on the local consumer) evaluates none of them again: only the children it makes.
  * @param cp The checkpoint
  */
-void checkCheckpoint(fs::path const &cp) {
+void checkCheckpoint(Fs::path const &cp) {
     INFO("checkpoint " << cp.filename());
     OA::GEvolutionaryAlgorithm resumed;
     resumed.loadCheckpoint(cp);
@@ -471,18 +471,18 @@ void checkCheckpoint(fs::path const &cp) {
 }
 
 /// The checkpoint directory of the case that ends the process (see the atexit handler below)
-fs::path ending_case_directory; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+Fs::path ending_case_directory; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 /** @brief Says how many checkpoints the case that ends the process has written */
 void reportCheckpointsAtExit() {
     std::size_t n = 0;
-    if(fs::exists(ending_case_directory)) {
-        for([[maybe_unused]] auto const &entry : fs::directory_iterator(ending_case_directory)) {
+    if(Fs::exists(ending_case_directory)) {
+        for([[maybe_unused]] auto const &entry : Fs::directory_iterator(ending_case_directory)) {
             ++n;
         }
-        fs::remove_all(ending_case_directory);
+        Fs::remove_all(ending_case_directory);
     }
-    std::cout << "checkpoints written before the end: " << n << std::endl;
+    std::cout << "checkpoints written before the end: " << n << '\n';
 }
 
 } // anonymous namespace
@@ -492,9 +492,9 @@ void reportCheckpointsAtExit() {
 TEST_CASE("an EA whose lost return the reclaim lease repairs", "[oa][lostreturn]") {
     // The return of slot 3 (a child) of the first iteration is lost; the reclaim lease hands the
     // item out again and its second return arrives
-    auto script = std::make_shared<LossScript>();
+    auto const script = std::make_shared<LossScript>();
     script->lose(3);
-    fs::path const cp_dir = checkpointDirectory("lease");
+    Fs::path const cp_dir = checkpointDirectory("lease");
     {
         LossyNetwork const network(script, {.reclaim_lease = 300ms});
         checkpointingEA(2, cp_dir)->optimize();
@@ -503,15 +503,15 @@ TEST_CASE("an EA whose lost return the reclaim lease repairs", "[oa][lostreturn]
     }
     checkCheckpoint(checkpointOf(cp_dir, 0));
     checkCheckpoint(checkpointOf(cp_dir, 1));
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 }
 
 TEST_CASE("an EA whose child's return is given up takes a substitute", "[oa][lostreturn]") {
     // The return of slot 3 (a child) of the first iteration is lost; the give-up window ends the
     // batch, and the EA's tolerant policy (no resubmission) fills the slot with a substitute
-    auto script = std::make_shared<LossScript>();
+    auto const script = std::make_shared<LossScript>();
     script->lose(3);
-    fs::path const cp_dir = checkpointDirectory("substitute");
+    Fs::path const cp_dir = checkpointDirectory("substitute");
     {
         LossyNetwork const network(script, {.give_up_window = 300ms});
         checkpointingEA(2, cp_dir)->optimize();
@@ -519,7 +519,7 @@ TEST_CASE("an EA whose child's return is given up takes a substitute", "[oa][los
     }
     checkCheckpoint(checkpointOf(cp_dir, 0));
     checkCheckpoint(checkpointOf(cp_dir, 1));
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 }
 
 TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostreturn]") {
@@ -527,9 +527,9 @@ TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostret
     // the batch with a substitute. It arrives before the first return of the second iteration
     // (number POPULATION: the first iteration has POPULATION returns, the kept one among them),
     // the consumer parks it, and the EA takes it at the end of that iteration.
-    auto script = std::make_shared<LossScript>();
+    auto const script = std::make_shared<LossScript>();
     script->hold(3, POPULATION);
-    fs::path const cp_dir = checkpointDirectory("late");
+    Fs::path const cp_dir = checkpointDirectory("late");
     {
         LossyNetwork const network(script, {.give_up_window = 300ms});
         checkpointingEA(3, cp_dir)->optimize();
@@ -539,25 +539,25 @@ TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostret
     checkCheckpoint(checkpointOf(cp_dir, 0));
     checkCheckpoint(checkpointOf(cp_dir, 1));
     checkCheckpoint(checkpointOf(cp_dir, 2));
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 }
 
 TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostreturn]") {
     // A seed marked ignorable is neither due nor processed: the consumer refuses the batch before
     // anything is sent, and the run ends before its first checkpoint
-    auto script = std::make_shared<LossScript>();
-    fs::path const cp_dir = checkpointDirectory("ignorable");
+    auto const script = std::make_shared<LossScript>();
+    Fs::path const cp_dir = checkpointDirectory("ignorable");
     {
         LossyNetwork const network(script, {});
-        auto ea = checkpointingEA(2, cp_dir);
+        auto const ea = checkpointingEA(2, cp_dir);
         ea->at(0)->mark_as_ignorable();
         CHECK_THROWS_WITH(
             ea->optimize(),
             Catch::Matchers::ContainsSubstring("neither due for processing nor processed")
         );
     }
-    CHECK(not fs::exists(cp_dir));
-    fs::remove_all(cp_dir);
+    CHECK(not Fs::exists(cp_dir));
+    Fs::remove_all(cp_dir);
 }
 
 /******************************************************************************/
@@ -569,10 +569,10 @@ TEST_CASE(
 ) {
     // The return of slot 0 (a parent, which may not be substituted) of the first iteration is
     // lost and given up: the run ends, and no checkpoint has been written
-    auto script = std::make_shared<LossScript>();
+    auto const script = std::make_shared<LossScript>();
     script->lose(0);
     ending_case_directory = checkpointDirectory("parent");
-    std::atexit(reportCheckpointsAtExit);
+    REQUIRE(std::atexit(reportCheckpointsAtExit) == 0);
     LossyNetwork const network(script, {.give_up_window = 300ms});
     checkpointingEA(2, ending_case_directory)->optimize();
     FAIL("the run went on after the return of a parent was given up");

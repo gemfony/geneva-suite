@@ -95,14 +95,12 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "NewSphere";
 
-public:
     NewSphere() {
         buildGenome(3, 2, 4);
     }
     NewSphere(std::size_t nd, std::size_t ni, std::size_t nb) {
         buildGenome(nd, ni, nb);
     }
-    NewSphere(const NewSphere &) = default;
 
     /** @brief Rebuilds this individual's genome with a different structure (re-keys the count cache). */
     void rebuild(std::size_t nd, std::size_t ni, std::size_t nb) {
@@ -152,13 +150,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "SeamSphere";
 
-public:
     SeamSphere() {
         GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
     }
-    SeamSphere(const SeamSphere &) = default;
 
 protected:
     /** @brief The evaluation hook: the sum of squares of the genome's external parameters (size-1 vector). */
@@ -185,14 +181,12 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "SeamMulti";
 
-public:
     SeamMulti() {
         GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
         this->setNumberOfResults(3); // three evaluation criteria
     }
-    SeamMulti(const SeamMulti &) = default;
 
 protected:
     /**
@@ -471,20 +465,20 @@ TEST_CASE("GProblemStoreT: loads once and reads immutably", "[candidate][store]"
     CHECK_FALSE(store.loaded());
     CHECK_THROWS(store.get()); // read before load is a programming error
 
-    int fillCount = 0;
-    const auto fill = [&fillCount]() {
-        ++fillCount;
+    int fill_count = 0;
+    const auto fill = [&fill_count] {
+        ++fill_count;
         return std::vector<double>{1.5, 2.5, 3.5};
     };
 
     store.ensureLoaded(fill);
     REQUIRE(store.loaded());
-    REQUIRE(fillCount == 1);
+    REQUIRE(fill_count == 1);
     CHECK(store.get() == std::vector<double>{1.5, 2.5, 3.5});
 
     // A second ensureLoaded() is a no-op: the payload is immutable after the first fill.
-    store.ensureLoaded([]() { return std::vector<double>{9.9}; });
-    CHECK(fillCount == 1);
+    store.ensureLoaded([] { return std::vector<double>{9.9}; });
+    CHECK(fill_count == 1);
     CHECK(store.get() == std::vector<double>{1.5, 2.5, 3.5});
 }
 
@@ -503,13 +497,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "ErrorFlaggingSphere";
 
-public:
     ErrorFlaggingSphere() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
-    ErrorFlaggingSphere(const ErrorFlaggingSphere &) = default;
 
 protected:
     /** @brief Flags a user error mid-evaluation, as a real fitness function would on invalid input. */
@@ -553,13 +545,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "NaNSphere";
 
-public:
     NaNSphere() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
-    NaNSphere(const NaNSphere &) = default;
 
 protected:
     /** @brief A fitness function that divides zero by zero, as a simulation may for some input. */
@@ -636,14 +626,12 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "OneBoolSphere";
 
-public:
     OneBoolSphere() {
         GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0);
         b.addBool().init(true);
         this->setGenome(b.build());
     }
-    OneBoolSphere(const OneBoolSphere &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -655,7 +643,7 @@ protected:
 } // namespace Gem::Tests
 
 TEST_CASE("GGenome: cross-over with a single value of one type", "[candidate]") {
-    Gem::Tests::OneBoolSphere a;
+    Gem::Tests::OneBoolSphere const a;
     Gem::Tests::OneBoolSphere b;
     b.assignValueVector<double>(std::vector<double>{2., 2., 2.});
     b.assignValueVector<bool>(std::vector<bool>{false});
@@ -687,12 +675,12 @@ namespace Gem::Tests {
  * and the order in which the pre-processor and the supplied evaluation ran.
  */
 struct SuppliedEvaluationLog {
-    std::size_t evaluateCalls = 0;
+    std::size_t evaluate_calls = 0;
     std::vector<std::string> order;
 };
 // Observed by single-threaded test cases only.
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-SuppliedEvaluationLog suppliedEvaluationLog;
+SuppliedEvaluationLog supplied_evaluation_log;
 
 /**
  * A single-criterion flat individual (three doubles, all 1.0) whose evaluate() counts its calls in
@@ -712,7 +700,7 @@ public:
 protected:
     /** @brief Counts the call; the sum of squares of the double channel. */
     std::vector<double> evaluate() override {
-        ++suppliedEvaluationLog.evaluateCalls;
+        ++supplied_evaluation_log.evaluate_calls;
         auto const v = this->parameterValues<double>();
         return {std::ranges::fold_left(
             v | std::views::transform([](double x) { return x * x; }),
@@ -729,7 +717,7 @@ public:
 
 protected:
     bool process_(GGenome &p) override {
-        suppliedEvaluationLog.order.emplace_back("pre");
+        supplied_evaluation_log.order.emplace_back("pre");
         p.assignValueVector<double>(std::vector<double>(p.countParameters<double>(), 2.0));
         return true;
     }
@@ -751,9 +739,9 @@ TEST_CASE(
     using Gem::Courtier::g_processing_exception;
     using Gem::Courtier::processingStatus;
     using Gem::Tests::CountingSphere;
-    using Gem::Tests::suppliedEvaluationLog;
+    using Gem::Tests::supplied_evaluation_log;
 
-    suppliedEvaluationLog = {};
+    supplied_evaluation_log = {};
     std::size_t evaluation_calls = 0;
 
     CountingSphere ind;
@@ -768,19 +756,19 @@ TEST_CASE(
         CHECK(ind.getProcessingStatus() == processingStatus::PROCESSED);
         CHECK(ind.raw_fitness(0) == 42.);
         CHECK(evaluation_calls == 1);
-        CHECK(suppliedEvaluationLog.evaluateCalls == 0);
+        CHECK(supplied_evaluation_log.evaluate_calls == 0);
     }
 
     SECTION("pre-processing comes first") {
         ind.registerPreProcessor(std::make_shared<Gem::Tests::ParameterSettingPreProcessor>());
         std::vector<double> seen;
         ind.process([&seen](const GGenome &candidate) {
-            suppliedEvaluationLog.order.emplace_back("evaluation");
+            supplied_evaluation_log.order.emplace_back("evaluation");
             seen = candidate.parameterValues<double>();
             return std::vector<double>{1.};
         });
         CHECK(seen == std::vector<double>(3, 2.0));
-        CHECK(suppliedEvaluationLog.order == std::vector<std::string>{"pre", "evaluation"});
+        CHECK(supplied_evaluation_log.order == std::vector<std::string>{"pre", "evaluation"});
     }
 
     SECTION("the feasibility gate") {
@@ -864,7 +852,7 @@ public:
         int /*threads_per_item*/,
         std::size_t /*shared_memory_per_block*/
     ) override {
-        suppliedEvaluationLog.order.emplace_back("device");
+        supplied_evaluation_log.order.emplace_back("device");
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
         const std::span<const double> all(
             params,
@@ -872,8 +860,10 @@ public:
         );
         for(int i = 0; i < n_items; ++i) {
             double sum = 0.;
-            for(const double x :
-                all.subspan(static_cast<std::size_t>(i * dim), static_cast<std::size_t>(dim))) {
+            for(const double x : all.subspan(
+                    static_cast<std::size_t>(i) * static_cast<std::size_t>(dim),
+                    static_cast<std::size_t>(dim)
+                )) {
                 sum += x * x;
             }
             fitness_out[i] = sum;
@@ -892,7 +882,7 @@ public:
 
 protected:
     bool process_(GGenome &p) override {
-        suppliedEvaluationLog.order.emplace_back(p.is_processed() ? "post" : "post-unprocessed");
+        supplied_evaluation_log.order.emplace_back(p.is_processed() ? "post" : "post-unprocessed");
         return true;
     }
 
@@ -1053,10 +1043,11 @@ TEST_CASE(
 ) {
     using Gem::Courtier::processingStatus;
     using Gem::Tests::CountingSphere;
-    using Gem::Tests::suppliedEvaluationLog;
+    using Gem::Tests::supplied_evaluation_log;
 
-    suppliedEvaluationLog = {};
+    supplied_evaluation_log = {};
     std::vector<std::unique_ptr<GGenome>> batch;
+    batch.reserve(3);
     for(int i = 0; i < 3; ++i) {
         batch.push_back(std::make_unique<CountingSphere>());
     }
@@ -1081,7 +1072,7 @@ TEST_CASE(
         consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
 
         CHECK(
-            suppliedEvaluationLog.order ==
+            supplied_evaluation_log.order ==
             std::vector<std::string>{"pre", "pre", "pre", "device", "post", "post", "post"}
         );
         for(const auto &item : batch) {
@@ -1089,7 +1080,7 @@ TEST_CASE(
             CHECK(item->raw_fitness(0) == 12.); // the device saw the pre-processed 2.0, not 1.0
             CHECK(std::get<1>(item->getProcessingTimes()) >= 0.02); // covers the device evaluation
         }
-        CHECK(suppliedEvaluationLog.evaluateCalls == 0);
+        CHECK(supplied_evaluation_log.evaluate_calls == 0);
     }
 
     SECTION("the processing time is the batch's evaluation, not the other items' processing") {
@@ -1136,7 +1127,7 @@ TEST_CASE(
             Gem::Common::gem_exception
         );
         CHECK(
-            suppliedEvaluationLog.order == std::vector<std::string>{"pre", "pre", "pre"}
+            supplied_evaluation_log.order == std::vector<std::string>{"pre", "pre", "pre"}
         ); // not run a second time
         CHECK(batch[0]->getProcessingStatus() == processingStatus::DO_PROCESS);
         CHECK_NOTHROW(batch[0]->completeProcessing({individual_processing_result(12.)}));
@@ -1170,10 +1161,10 @@ TEST_CASE(
         );
 
         // A working device processes the resubmitted batch: each item is begun anew
-        suppliedEvaluationLog = {};
+        supplied_evaluation_log = {};
         consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
         CHECK(
-            suppliedEvaluationLog.order == std::vector<std::string>{"pre", "pre", "pre", "device"}
+            supplied_evaluation_log.order == std::vector<std::string>{"pre", "pre", "pre", "device"}
         );
         for(const auto &item : batch) {
             CHECK(item->getProcessingStatus() == processingStatus::PROCESSED);
@@ -1287,7 +1278,6 @@ public:
         b.addFloats(n + 1, Genome::Bounds{-5.f, 5.f});
         this->setGenome(b.build());
     }
-    MixedGenome(const MixedGenome &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -1344,15 +1334,16 @@ inline std::vector<std::unique_ptr<GGenome>> mixedBatch(std::size_t n_items, std
 template <typename scalar_type>
 void checkParallelGatherEqualsSerialGather() {
     const GBaseGPUMarshallerT<scalar_type> marshaller;
-    constexpr std::size_t n = 1000;
+    constexpr std::size_t N = 1000;
     for(const std::size_t n_items : {1UZ, 7UZ, 100UZ, 333UZ}) {
         CAPTURE(n_items);
-        auto batch = mixedBatch(n_items, n);
+        auto batch = mixedBatch(n_items, N);
         const auto threads = std::make_shared<PreProcessingThreads>();
         for(auto &item : batch) {
             item->registerPreProcessor(std::make_shared<ThreadRecordingPreProcessor>(threads));
         }
         std::vector<std::unique_ptr<GGenome>> singles;
+        singles.reserve(batch.size());
         for(const auto &item : batch) {
             singles.push_back(item->clone());
         }
@@ -1453,7 +1444,6 @@ public:
         b.addBools(4);
         this->setGenome(b.build());
     }
-    AllChannels(const AllChannels &) = default;
 
     /** @brief Gives every value of every channel its own value, derived from @p seed. */
     void fill(int seed) {
@@ -1470,8 +1460,8 @@ public:
         for(std::size_t k = 0; k < i.size(); ++k) {
             i[k] = static_cast<std::int32_t>((seed + (2 * static_cast<int>(k))) % 21);
         }
-        for(std::size_t k = 0; k < b.size(); ++k) {
-            b[k] = (seed % 2 == 0);
+        for(auto &&k : b) {
+            k = (seed % 2 == 0);
         }
         this->assignValueVector(d);
         this->assignValueVector(f);
@@ -1526,7 +1516,7 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
 
     AllChannels best;
     best.fill(1);
-    auto parent_traits = std::make_shared<ParChild>();
+    auto const parent_traits = std::make_shared<ParChild>();
     parent_traits->setParentId(3);
     best.setPersonality(parent_traits);
     best.scratch().setNAdaptions(9);

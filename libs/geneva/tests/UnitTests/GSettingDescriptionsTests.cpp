@@ -35,6 +35,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <string>
 #include <vector>
@@ -88,7 +89,7 @@ void collectLines(
             for(const auto &line : value.as_array()) {
                 const std::string text(line.as_string());
                 if(not text.empty() and text.back() == ';') {
-                    found.push_back(where + ": " + text);
+                    found.push_back(std::format("{}: {}", where, text));
                 }
             }
         }
@@ -158,7 +159,7 @@ TEST_CASE("No comment line of a library setting ends in a semicolon", "[geneva][
                 provider
             );
         REQUIRE(factory != nullptr);
-        auto copy = factory->clone();
+        auto const copy = factory->clone();
         const auto path = scratchPath(provider->getMnemonic() + ".json");
         copy->setConfigFile(path.string());
         copy->writeConfigFile("");

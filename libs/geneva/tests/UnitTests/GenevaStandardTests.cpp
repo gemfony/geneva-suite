@@ -96,7 +96,7 @@ template <>
 inline std::shared_ptr<Individuals::GTestIndividual2>
 makeTestObject<Individuals::GTestIndividual2>() {
     return std::make_shared<Individuals::GTestIndividual2>(
-        std::size_t(100),
+        static_cast<std::size_t>(100),
         Individuals::PERFOBJECTTYPE::PERFGDOUBLEOBJECT
     );
 }
@@ -155,18 +155,18 @@ using registered_algorithm_types = std::tuple<
     OA::GSwarmAlgorithm>;
 
 /** @brief A list of types with every type once, in the order of first appearance. */
-template <typename result_type, typename... types>
-struct unique_types {
+template <typename result_type, typename... Ts>
+struct UniqueTypes {
     using type = result_type;
 };
-template <typename... done_types, typename T, typename... rest_types>
-struct unique_types<std::tuple<done_types...>, T, rest_types...> {
-    using type = typename unique_types<
+template <typename... done_type, typename T, typename... rest_type>
+struct UniqueTypes<std::tuple<done_type...>, T, rest_type...> {
+    using type = UniqueTypes<
         std::conditional_t<
-            (std::is_same_v<T, done_types> || ...),
-            std::tuple<done_types...>,
-            std::tuple<done_types..., T>>,
-        rest_types...>::type;
+            (std::is_same_v<T, done_type> || ...),
+            std::tuple<done_type...>,
+            std::tuple<done_type..., T>>,
+        rest_type...>::type;
 };
 
 /**
@@ -174,12 +174,11 @@ struct unique_types<std::tuple<done_types...>, T, rest_types...> {
  * GPositionPersonalityTraits).
  */
 template <typename list_type>
-struct personality_traits_of;
-template <typename... algorithm_types>
-struct personality_traits_of<std::tuple<algorithm_types...>> {
+struct PersonalityTraitsOf;
+template <typename... algorithm_type>
+struct PersonalityTraitsOf<std::tuple<algorithm_type...>> {
     using type =
-        typename unique_types<std::tuple<>, typename algorithm_types::personality_traits_type...>::
-            type;
+        UniqueTypes<std::tuple<>, typename algorithm_type::personality_traits_type...>::type;
 };
 
 /**
@@ -193,7 +192,7 @@ using algorithm_types = decltype(std::tuple_cat(
 ));
 
 /** @brief The personality traits of all registered algorithms (MetaEA's are the EA's). */
-using trait_types = personality_traits_of<registered_algorithm_types>::type;
+using trait_types = PersonalityTraitsOf<registered_algorithm_types>::type;
 
 /** @brief The individuals under the standard tests. */
 using individual_types = std::tuple<
@@ -233,26 +232,25 @@ using monitor_types = std::tuple<
  * @brief The mnemonics of the registered algorithms, sorted.
  * @return One mnemonic per algorithm of registered_algorithm_types
  */
-template <typename... algorithm_types>
-std::vector<std::string> mnemonicsOf(std::tuple<algorithm_types...> const * /* list */) {
-    std::vector<std::string> mnemonics{std::string(algorithm_types::oa_mnemonic)...};
+template <typename... algorithm_type>
+std::vector<std::string> mnemonicsOf(std::tuple<algorithm_type...> const * /* list */) {
+    std::vector<std::string> mnemonics{std::string(algorithm_type::oa_mnemonic)...};
     std::ranges::sort(mnemonics);
     return mnemonics;
 }
 
 /** @brief Every type of a list can be changed for the standard tests, so their round-trips run. */
 template <typename list_type>
-struct all_modifiable_for_test;
-template <typename... types>
-struct all_modifiable_for_test<std::tuple<types...>> {
-    static constexpr bool value = (Gem::Common::Testing::ModifiableForTest<types> && ...);
-};
+constexpr bool all_modifiable_for_test_v = false;
+template <typename... Ts>
+constexpr bool all_modifiable_for_test_v<std::tuple<Ts...>> =
+    (Gem::Common::Testing::ModifiableForTest<Ts> && ...);
 
-static_assert(all_modifiable_for_test<trait_types>::value);
-static_assert(all_modifiable_for_test<individual_types>::value);
-static_assert(all_modifiable_for_test<constraint_types>::value);
-static_assert(all_modifiable_for_test<algorithm_types>::value);
-static_assert(all_modifiable_for_test<monitor_types>::value);
+static_assert(all_modifiable_for_test_v<trait_types>);
+static_assert(all_modifiable_for_test_v<individual_types>);
+static_assert(all_modifiable_for_test_v<constraint_types>);
+static_assert(all_modifiable_for_test_v<algorithm_types>);
+static_assert(all_modifiable_for_test_v<monitor_types>);
 
 } // anonymous namespace
 
@@ -372,7 +370,7 @@ TEST_CASE(
     "[geneva][standard][individual-kit]"
 ) {
     using meta_type = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
-    auto sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
+    auto const sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
         Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
     );
     Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
@@ -442,7 +440,7 @@ TEMPLATE_LIST_TEST_CASE(
 TEST_CASE("GDoubleSumConstraint round-trips in BINARY/JSON", "[geneva][serialization]") {
     using Gem::Common::serializationMode;
 
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         // Non-default value so the round-trip actually exercises the member
         // (the default is 1.0; a serialize that dropped it would still pass at 1.0).
         Individuals::GDoubleSumConstraint const original(3.5);
@@ -462,7 +460,7 @@ TEST_CASE("GDoubleSumConstraint round-trips in BINARY/JSON", "[geneva][serializa
 TEST_CASE("GSphereConstraint round-trips in BINARY/JSON", "[geneva][serialization]") {
     using Gem::Common::serializationMode;
 
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         // Non-default value (default 1.0): GSphereConstraint::serialize() must store diameter_.
         Individuals::GSphereConstraint const original(3.5);
         Individuals::GSphereConstraint restored(2.0);
@@ -481,7 +479,7 @@ TEST_CASE("GSphereConstraint round-trips in BINARY/JSON", "[geneva][serializatio
 TEST_CASE("GDoubleSumGapConstraint round-trips in BINARY/JSON", "[geneva][serialization]") {
     using Gem::Common::serializationMode;
 
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         // Non-default values (defaults 1.0 / 0.5) so both members are exercised.
         Individuals::GDoubleSumGapConstraint const original(3.5, 1.25);
         Individuals::GDoubleSumGapConstraint restored(2.0, 0.25);
@@ -505,7 +503,7 @@ TEST_CASE(
 ) {
     using Gem::Common::serializationMode;
 
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         Individuals::GExternalEvaluatorIndividual original;
         original.setRunId("custom-run-id-xyz");
         Individuals::GExternalEvaluatorIndividual restored;
@@ -534,7 +532,7 @@ TEST_CASE(
 ) {
     using Gem::Common::serializationMode;
 
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         OA::GEvolutionaryAlgorithm original;
         // Set several OA::GOptimizationAlgorithmBase settings to non-default values through settings().
         // "." is an always-existing directory, so the checkpoint location creates nothing.
@@ -583,7 +581,7 @@ TEST_CASE(
 ) {
     using Gem::Common::serializationMode;
 
-    auto make_original = []() {
+    auto const make_original = [] {
         Individuals::GTestIndividual1 ind;
         ind.setAssignedIteration(7);
         ind.settings().max_mode = maxMode::MAXIMIZE;
@@ -609,7 +607,7 @@ TEST_CASE(
     }
 
     // --- wire round-trip in both modes ---
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         Individuals::GTestIndividual1 const original = make_original();
         Individuals::GTestIndividual1 restored; // defaults
 
@@ -635,7 +633,7 @@ TEST_CASE(
 ) {
     using Gem::Common::serializationMode;
 
-    auto makeOriginal = []() {
+    auto const make_original = [] {
         OA::GSwarmAlgorithm a;
         // Non-default values for several of the localMembers()-tied members.
         a.settings().c_personal = 1.75;
@@ -649,7 +647,7 @@ TEST_CASE(
         return a;
     };
 
-    auto checkGetters = [](const OA::GSwarmAlgorithm &restored) {
+    auto const check_getters = [](const OA::GSwarmAlgorithm &restored) {
         CHECK(restored.settings().c_personal == 1.75);
         CHECK(restored.settings().c_neighborhood == 2.25);
         CHECK(restored.settings().c_global == 3.5);
@@ -662,13 +660,13 @@ TEST_CASE(
 
     // --- in-memory load() (clone path) ---
     {
-        OA::GSwarmAlgorithm const original = makeOriginal();
+        OA::GSwarmAlgorithm const original = make_original();
         OA::GSwarmAlgorithm restored;
         restored.settings().c_personal = 0.1;
         restored.settings().random_fill_up = true;
 
         REQUIRE_NOTHROW(restored.load(original));
-        checkGetters(restored);
+        check_getters(restored);
 
         GEqualityPrinter const gep(
             "GSwarmAlgorithm-load-roundtrip",
@@ -679,14 +677,14 @@ TEST_CASE(
     }
 
     // --- wire round-trip in both modes ---
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
-        OA::GSwarmAlgorithm const original = makeOriginal();
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+        OA::GSwarmAlgorithm const original = make_original();
         OA::GSwarmAlgorithm restored;
         restored.settings().c_personal = 0.1;
         restored.settings().random_fill_up = true;
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
-        checkGetters(restored);
+        check_getters(restored);
 
         GEqualityPrinter const gep(
             "GSwarmAlgorithm-roundtrip",
@@ -708,7 +706,7 @@ TEST_CASE(
 ) {
     using Gem::Common::serializationMode;
 
-    auto makeOriginal = []() {
+    auto const make_original = [] {
         OA::GParameterScan a;
         // Non-default values for the localMembers()-tied plain members.
         a.settings().scan_randomly = false;      // default is true
@@ -716,19 +714,19 @@ TEST_CASE(
         return a;
     };
 
-    auto checkGetters = [](const OA::GParameterScan &restored) {
+    auto const check_getters = [](const OA::GParameterScan &restored) {
         CHECK(restored.settings().scan_randomly == false);
         CHECK(restored.settings().parameter_options == "s(7)");
     };
 
     // --- in-memory load() (clone path) ---
     {
-        OA::GParameterScan const original = makeOriginal();
+        OA::GParameterScan const original = make_original();
         OA::GParameterScan restored;
         restored.settings().scan_randomly = true;
 
         REQUIRE_NOTHROW(restored.load(original));
-        checkGetters(restored);
+        check_getters(restored);
 
         GEqualityPrinter const gep(
             "GParameterScan-load-roundtrip",
@@ -739,13 +737,13 @@ TEST_CASE(
     }
 
     // --- wire round-trip in both modes ---
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
-        OA::GParameterScan const original = makeOriginal();
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+        OA::GParameterScan const original = make_original();
         OA::GParameterScan restored;
         restored.settings().scan_randomly = true;
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
-        checkGetters(restored);
+        check_getters(restored);
 
         GEqualityPrinter const gep(
             "GParameterScan-roundtrip",
@@ -769,7 +767,7 @@ TEST_CASE(
 ) {
     using Gem::Common::serializationMode;
 
-    auto makeOriginal = []() {
+    auto const make_original = [] {
         OA::GParameterScan a;
         a.settings().scan_randomly =
             false; // GRID scan -> each leaf pre-computes a data grid that must survive too
@@ -780,7 +778,7 @@ TEST_CASE(
 
     // --- in-memory load() (clone path: the mixin-generated clone_/load_ over each leaf) ---
     {
-        OA::GParameterScan const original = makeOriginal();
+        OA::GParameterScan const original = make_original();
         OA::GParameterScan restored;
         REQUIRE_NOTHROW(restored.load(original));
         GEqualityPrinter const gep(
@@ -792,8 +790,8 @@ TEST_CASE(
     }
 
     // --- wire round-trip in both modes (polymorphic serialize of every leaf) ---
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
-        OA::GParameterScan const original = makeOriginal();
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+        OA::GParameterScan const original = make_original();
         OA::GParameterScan restored;
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
         GEqualityPrinter const gep(
@@ -821,9 +819,9 @@ class GPolicyProbe
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("plain_", self.plain_),
-            Gem::Common::make_load_only_member("loadonly_", self.loadonly_),
-            Gem::Common::make_transient_member("transient_", self.transient_)
+            Gem::Common::make_member("plain_", self.plain),
+            Gem::Common::make_load_only_member("loadonly_", self.loadonly),
+            Gem::Common::make_transient_member("transient_", self.transient)
         );
     }
 
@@ -831,9 +829,9 @@ public:
     static constexpr std::string_view class_name = "GPolicyProbe";
     GPolicyProbe() = default;
 
-    int plain_ = 0;     ///< serialized + loaded + compared
-    int loadonly_ = 0;  ///< loaded only (skipped by both serialize and compare)
-    int transient_ = 0; ///< loaded + compared, but NOT serialized
+    int plain = 0;     ///< serialized + loaded + compared
+    int loadonly = 0;  ///< loaded only (skipped by both serialize and compare)
+    int transient = 0; ///< loaded + compared, but NOT serialized
 
 protected:
 };
@@ -848,44 +846,44 @@ TEST_CASE(
     using Gem::Common::serializationMode;
 
     GPolicyProbe a;
-    a.plain_ = 1;
-    a.loadonly_ = 2;
-    a.transient_ = 3;
+    a.plain = 1;
+    a.loadonly = 2;
+    a.transient = 3;
 
     // --- load(): every kind is copied in memory ---
     {
         GPolicyProbe b;
         b.load(a);
-        CHECK(b.plain_ == 1);
-        CHECK(b.loadonly_ == 2);  // load-only IS loaded
-        CHECK(b.transient_ == 3); // transient IS loaded
+        CHECK(b.plain == 1);
+        CHECK(b.loadonly == 2);  // load-only IS loaded
+        CHECK(b.transient == 3); // transient IS loaded
     }
 
     // --- compare: plain and transient are part of identity; load-only is not ---
     GEqualityPrinter const gep("policy-probe", 0., Gem::Common::CE_WITH_MESSAGES);
     {
         GPolicyProbe c = a;
-        c.loadonly_ = 999;        // differs only in the load-only member ...
+        c.loadonly = 999;         // differs only in the load-only member ...
         CHECK(gep.isEqual(c, a)); // ... yet still equal: load-only is skipped by compare
     }
     {
         GPolicyProbe c = a;
-        c.transient_ = 999;           // differs only in the transient member ...
+        c.transient = 999;            // differs only in the transient member ...
         CHECK(not gep.isEqual(c, a)); // ... NOT equal: a transient member IS compared
     }
     {
         GPolicyProbe c = a;
-        c.plain_ = 999;
+        c.plain = 999;
         CHECK(not gep.isEqual(c, a)); // a plain member is compared
     }
 
     // --- serialize: only the plain member travels; load-only and transient are skipped ---
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         GPolicyProbe restored; // members default to 0
         restored.fromString(a.toString(mode), mode);
-        CHECK(restored.plain_ == 1);     // serialized -> survives the wire
-        CHECK(restored.loadonly_ == 0);  // skipped -> stays at its default
-        CHECK(restored.transient_ == 0); // skipped -> stays at its default
+        CHECK(restored.plain == 1);     // serialized -> survives the wire
+        CHECK(restored.loadonly == 0);  // skipped -> stays at its default
+        CHECK(restored.transient == 0); // skipped -> stays at its default
     }
 }
 
@@ -895,11 +893,11 @@ TEST_CASE(
 // which is the tool the GGenome fold uses for its GProcessable base.
 namespace {
 struct GProbeBase {
-    int base_val_ = 0;
+    int base_val = 0;
     /** @brief Serialization of the base slice (public so base_object can reach it). */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named(ar, "base_val_", base_val_);
+        Gem::Common::archive_named(ar, "base_val_", base_val);
     }
 };
 
@@ -914,7 +912,7 @@ class GBaseObjectProbe
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::make_base_object_member<GProbeBase>("GProbeBase", self),
-            Gem::Common::make_member("d_", self.d_)
+            Gem::Common::make_member("d_", self.d)
         );
     }
 
@@ -928,7 +926,7 @@ public:
     static constexpr std::string_view class_name = "GBaseObjectProbe";
     GBaseObjectProbe() = default;
 
-    int d_ = 0; ///< a plain derived member (serialized + loaded + compared)
+    int d = 0; ///< a plain derived member (serialized + loaded + compared)
 
 protected:
 };
@@ -943,36 +941,36 @@ TEST_CASE(
     using Gem::Common::serializationMode;
 
     GBaseObjectProbe a;
-    a.base_val_ = 7; // in the GProbeBase slice
-    a.d_ = 3;        // in the derived
+    a.base_val = 7; // in the GProbeBase slice
+    a.d = 3;        // in the derived
 
     // --- load(): both the base slice and the derived member are copied ---
     {
         GBaseObjectProbe b;
         b.load(a);
-        CHECK(b.base_val_ == 7); // base slice loaded via load_base_slice (Base::operator=)
-        CHECK(b.d_ == 3);
+        CHECK(b.base_val == 7); // base slice loaded via load_base_slice (Base::operator=)
+        CHECK(b.d == 3);
     }
 
     // --- compare: the base is NOT part of comparable identity (cmp_skip); the derived member IS ---
     GEqualityPrinter const gep("base-object-probe", 0., Gem::Common::CE_WITH_MESSAGES);
     {
         GBaseObjectProbe c = a;
-        c.base_val_ = 999;        // differs only in the base slice ...
+        c.base_val = 999;         // differs only in the base slice ...
         CHECK(gep.isEqual(c, a)); // ... still equal: the base is cmp_skip
     }
     {
         GBaseObjectProbe c = a;
-        c.d_ = 999;
+        c.d = 999;
         CHECK(not gep.isEqual(c, a)); // the derived member is compared
     }
 
     // --- serialize: the base slice travels via base_object ---
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         GBaseObjectProbe restored;
         restored.fromString(a.toString(mode), mode);
-        CHECK(restored.base_val_ == 7); // base slice survived via base_object
-        CHECK(restored.d_ == 3);
+        CHECK(restored.base_val == 7); // base slice survived via base_object
+        CHECK(restored.d == 3);
     }
 }
 
@@ -986,7 +984,7 @@ TEST_CASE(
     "GSwarmAlgorithm_PersonalityTraits: an assigned copy does not share the personal best",
     "[geneva][copy]"
 ) {
-    auto best = std::make_shared<Individuals::GTestIndividual1>();
+    auto const best = std::make_shared<Individuals::GTestIndividual1>();
     best->process(); // registerPersonalBest() wants a processed individual
 
     OA::GSwarmAlgorithm_PersonalityTraits source;
@@ -1005,7 +1003,7 @@ TEST_CASE(
     "GCollectiveMonitor: an assigned copy does not share the registered monitors",
     "[geneva][copy]"
 ) {
-    auto member = std::make_shared<GFitnessMonitor>();
+    auto const member = std::make_shared<GFitnessMonitor>();
 
     GCollectiveMonitor source;
     source.registerMonitor(member); // registration shares the monitor with the caller
@@ -1058,9 +1056,9 @@ TEST_CASE(
     "[geneva][meta]"
 ) {
     using Meta = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
-    namespace n = OA::ea_tunable;
+    namespace Knob = OA::ea_tunable;
 
-    auto p = std::make_shared<Meta>();
+    auto const p = std::make_shared<Meta>();
     const auto manifest = OA::GEvolutionaryAlgorithm::tunableManifest();
     Meta::addContent(*p, manifest);
 
@@ -1076,7 +1074,7 @@ TEST_CASE(
     // A reordered / re-valued manifest still reads back correctly by name: build with custom values and
     // confirm the named getters follow the values, not any fixed position.
     auto custom = manifest;
-    auto setKnob = [&custom](const char *name, double init, double lo, double hi) {
+    auto const set_knob = [&custom](const char *name, double init, double lo, double hi) {
         for(auto &tp : custom) {
             if(tp.name == name) {
                 tp.init = init;
@@ -1085,12 +1083,12 @@ TEST_CASE(
             }
         }
     };
-    setKnob(n::n_parents, 3, 1, 6);
-    setKnob(n::n_children, 42, 5, 250);
-    setKnob(n::min_sigma, 0.01, 0.001, 0.1);
-    setKnob(n::sigma_sigma, 0.5, 0., 1.);
+    set_knob(Knob::n_parents, 3, 1, 6);
+    set_knob(Knob::n_children, 42, 5, 250);
+    set_knob(Knob::min_sigma, 0.01, 0.001, 0.1);
+    set_knob(Knob::sigma_sigma, 0.5, 0., 1.);
 
-    auto q = std::make_shared<Meta>();
+    auto const q = std::make_shared<Meta>();
     Meta::addContent(*q, custom);
     CHECK(q->getNParents() == 3);
     CHECK(q->getNChildren() == 42);
@@ -1106,14 +1104,14 @@ TEST_CASE(
 // ============================================================================
 
 TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "[geneva][meta]") {
-    namespace n = OA::ea_tunable;
+    namespace Knob = OA::ea_tunable;
     double max_parents = 0.;
     double min_children = 0.;
     for(const auto &tp : OA::GEvolutionaryAlgorithm::tunableManifest()) {
-        if(tp.name == std::string(n::n_parents)) {
+        if(tp.name == std::string(Knob::n_parents)) {
             max_parents = tp.upper;
         }
-        if(tp.name == std::string(n::n_children)) {
+        if(tp.name == std::string(Knob::n_children)) {
             min_children = tp.lower;
         }
     }
@@ -1148,7 +1146,7 @@ struct MetaSearchSpace {
 
 /** @brief Produces one meta individual from the configuration file @p config_file */
 MetaSearchSpace producedSearchSpace(std::filesystem::path const &config_file) {
-    auto sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
+    auto const sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
         config_file.parent_path() / "GFunctionIndividual.json"
     );
     Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
@@ -1430,7 +1428,7 @@ TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
 
     // The meta-optimizer's report and an individual's JSON carry the names
     using Meta = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
-    auto p = std::make_shared<Meta>();
+    auto const p = std::make_shared<Meta>();
     Meta::addContent(*p, OA::GEvolutionaryAlgorithm::tunableManifest());
     CHECK(p->print(false).contains("Optimization target: \"best fitness\""));
     CHECK(p->toJSON().at("transformationPolicy").as_string() == "USESIMPLEEVALUATION");

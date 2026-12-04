@@ -84,13 +84,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "FISphere";
 
-public:
     FISphere() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
-    FISphere(const FISphere &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -328,7 +326,7 @@ TEST_CASE("fault injector: what get() returned stays usable after a clear", "[fa
     CHECK(GFaultInjectorRegistry::get() == nullptr);
 
     FISphere const ind;
-    auto lease = Gem::Hap::randomLeasePool().acquire();
+    auto const lease = Gem::Hap::randomLeasePool().acquire();
     CHECK(held->evaluate(ind, *lease) == GFaultInjector::Fault::FLAG_ERROR);
 }
 
@@ -355,7 +353,7 @@ TEST_CASE("sep-CMA-ES keeps its lambda offspring when evaluations fail", "[fault
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
     GFaultInjectorRegistry::set(std::make_unique<EveryNthInjector>(3));
 
-    auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().lambda = 12;
     pop->settings().max_iterations = 15;
     pop->settings().max_stall_iterations = 0;
@@ -384,7 +382,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         const NeighborhoodInjector *const watch = injector.get();
         GFaultInjectorRegistry::set(std::move(injector));
 
-        auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
         pop->settings().n_neighborhood_members = 4; // 3 neighborhoods x 4 members
         pop->settings().max_iterations = 6;
@@ -405,9 +403,9 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
     SECTION("the members it lost are copies of its best, each a particle of its own") {
         // Guards against refilling a lost neighborhood from copies of the last iteration's particles
         GFaultInjectorRegistry::set(std::make_unique<NeighborhoodInjector>(2, 2));
-        auto recorder = std::make_shared<NeighborhoodRecorder>(2, 4);
+        auto const recorder = std::make_shared<NeighborhoodRecorder>(2, 4);
 
-        auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
         pop->settings().n_neighborhood_members = 4;
         pop->settings().max_iterations = 4;
@@ -439,7 +437,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
     SECTION("in the first iteration there is nothing to seed its best with: an error says so") {
         GFaultInjectorRegistry::set(std::make_unique<NeighborhoodInjector>(2, 0));
 
-        auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
         pop->settings().n_neighborhoods = 3;
         pop->settings().n_neighborhood_members = 4;
         pop->settings().max_iterations = 3;
@@ -463,7 +461,7 @@ TEST_CASE("the EA forbids a substitute for its parents only", "[faultinj][oa]") 
     const SubstitutableCounter *const watch = injector.get();
     GFaultInjectorRegistry::set(std::move(injector));
 
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 8;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 2; // iterations 0 and 1
@@ -472,7 +470,7 @@ TEST_CASE("the EA forbids a substitute for its parents only", "[faultinj][oa]") 
     pop->settings().emit_termination_reason = false;
     FISphere const src;
     pop->push_back(src.clone());
-    auto cfg = OA::makeAdaptionConfig(src);
+    auto const cfg = OA::makeAdaptionConfig(src);
     cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
     pop->setAdaptionConfig(cfg);
     CHECK_NOTHROW(pop->optimize());

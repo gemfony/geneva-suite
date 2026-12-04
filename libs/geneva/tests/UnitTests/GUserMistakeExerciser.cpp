@@ -52,7 +52,7 @@
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
 #include "geneva/oa/GAdaptionConfig.hpp"
 
-namespace geneva = Gem::Geneva;
+namespace Geneva = Gem::Geneva;
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -86,7 +86,6 @@ public:
         }
         this->setGenome(builder.build());
     }
-    GMistakenProblem(const GMistakenProblem &) = default;
 
 protected:
     /** @brief The bowl -- or the mistake @return One result */
@@ -119,10 +118,10 @@ using Gem::Tests::UserMistakes::GMistakenProblem;
  * @param go The optimizer
  * @return The exit code
  */
-int solve(geneva::GOptimizer &go) {
+int solve(Geneva::GOptimizer &go) {
     auto const problem = std::make_shared<GMistakenProblem>();
     if(g_mistake == "wrong_group") {
-        auto config = OA::makeAdaptionConfig(*problem);
+        auto const config = OA::makeAdaptionConfig(*problem);
         config->groupDouble(1).gauss(0.5, 0.8, 1e-3, 2., 1.);
         go.registerAdaptionConfig("ea", config);
     }
@@ -142,9 +141,9 @@ int main(int argc, char **argv) {
     g_mistake = argv[1];
     // The program sees its options without the mistake
     argv[1] = argv[0];
-    return geneva::runOptimization(
+    return Geneva::runOptimization(
         argc - 1,
         argv + 1,
-        {.produce = [](geneva::GOptimizer &go, const auto &) { return solve(go); }}
+        {.produce = [](Geneva::GOptimizer &go, const auto &) { return solve(go); }}
     );
 }

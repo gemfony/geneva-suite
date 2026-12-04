@@ -61,7 +61,6 @@
 
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
-namespace Individuals = Gem::Geneva::Individuals;
 using Gem::Common::Record::recorder;
 
 namespace {
@@ -77,13 +76,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "Sphere3";
 
-public:
     Sphere3() {
         Genome::GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-5., 5.}).init(2.0);
         this->setGenome(b.build());
     }
-    Sphere3(const Sphere3 &) = default;
 
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
@@ -147,7 +144,7 @@ void runUnder(
     std::size_t parents = 4,
     Gem::Geneva::sortingMode sorting = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL
 ) {
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = population;
     p->settings().n_parents = parents;
     p->settings().max_iterations = 4;
@@ -171,7 +168,7 @@ TEST_CASE(
 ) {
     RecordDirectory const dir("progress");
     // One profiled floating-point variable (parameter index 0) -> a 2D "fitness vs. parameter" graph.
-    auto monitor = std::make_shared<Gem::Geneva::GProgressPlotterT<double>>();
+    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotterT<double>>();
     monitor->setProfileSpec("d(0, -10, 10, 100)");
     REQUIRE(monitor->nProfileVars() == 1);
     REQUIRE(monitor->getStreamName() == "progress");
@@ -195,13 +192,14 @@ TEST_CASE(
     "[monitor][plot][oa]"
 ) {
     RecordDirectory const dir("landscape");
-    auto monitor = std::make_shared<Gem::Geneva::GProgressPlotterT<double>>();
+    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotterT<double>>();
     monitor->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
     monitor->setVariableNames({"x", "y"});
     monitor->setLandscapeResolution(7);
     REQUIRE(monitor->getVariableNames() == std::vector<std::string>{"x", "y"});
 
     // The settings belong to the monitor's configuration, so a copy carries them.
+    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy constructor is under test
     Gem::Geneva::GProgressPlotterT<double> const copy(*monitor);
     CHECK(copy.getVariableNames() == monitor->getVariableNames());
     CHECK(copy.getLandscapeResolution() == 7);
@@ -236,7 +234,7 @@ TEST_CASE(
     const std::string label = "Progress of the title check";
     for(const std::string spec :
         {"d(0, -5, 5)", "d(0, -5, 5), d(1, -5, 5)", "d(0, -5, 5), d(1, -5, 5), d(2, -5, 5)"}) {
-        auto monitor = std::make_shared<Gem::Geneva::GProgressPlotterT<double>>();
+        auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotterT<double>>();
         monitor->setProfileSpec(spec);
         monitor->setCanvasLabel(label);
         monitor->setStreamName("title");
@@ -256,7 +254,7 @@ TEST_CASE(
     "[monitor][plot][oa]"
 ) {
     RecordDirectory const dir("unprofiled");
-    auto monitor = std::make_shared<Gem::Geneva::GProgressPlotterT<double>>();
+    auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotterT<double>>();
     REQUIRE(monitor->nProfileVars() == 0);
     runUnder(monitor, 8, 2);
 
@@ -270,7 +268,7 @@ TEST_CASE(
 
 TEST_CASE("GFitnessMonitor records the best fitness per rank", "[monitor][oa]") {
     RecordDirectory const dir("fitness");
-    auto monitor = std::make_shared<Gem::Geneva::GFitnessMonitor>();
+    auto const monitor = std::make_shared<Gem::Geneva::GFitnessMonitor>();
     monitor->setNMonitorIndividuals(2);
     runUnder(monitor);
 
@@ -286,7 +284,7 @@ TEST_CASE("GFitnessMonitor survives a Pareto run (varying best count)", "[monito
     // A Pareto sorting scheme can vary the number of best individuals per iteration; the monitor
     // records as many ranks as there are, up to the number it monitors.
     RecordDirectory const dir("pareto");
-    auto monitor = std::make_shared<Gem::Geneva::GFitnessMonitor>();
+    auto const monitor = std::make_shared<Gem::Geneva::GFitnessMonitor>();
     monitor->setNMonitorIndividuals(3);
     runUnder(monitor, 16, 5, Gem::Geneva::sortingMode::MUPLUSNU_PARETO);
 
@@ -305,7 +303,7 @@ TEST_CASE(
     // Monitor all: the n-adaptions plot is a 2-d histogram, one bin per recorded iteration and per
     // number of adaptions; the fitness plot is a curve.
     RecordDirectory const dir("nadaptions_all");
-    auto monitor = std::make_shared<Gem::Geneva::GNAdpationsLogger>();
+    auto const monitor = std::make_shared<Gem::Geneva::GNAdpationsLogger>();
     monitor->setMonitorBestOnly(false);
     runUnder(monitor);
 
@@ -325,7 +323,7 @@ TEST_CASE(
     "[monitor][plot][oa]"
 ) {
     RecordDirectory const dir("nadaptions_best");
-    auto monitor = std::make_shared<Gem::Geneva::GNAdpationsLogger>();
+    auto const monitor = std::make_shared<Gem::Geneva::GNAdpationsLogger>();
     monitor->setMonitorBestOnly(true);
     runUnder(monitor);
 
@@ -347,7 +345,7 @@ TEST_CASE(
     // histogram of it over the iterations, a fitness curve beside it. Its default stream name is not
     // that of GNAdpationsLogger (both once defaulted to NAdaptions.C).
     RecordDirectory const dir("adaptor_property");
-    auto monitor = std::make_shared<Gem::Geneva::GAdaptorPropertyLoggerT<double>>();
+    auto const monitor = std::make_shared<Gem::Geneva::GAdaptorPropertyLoggerT<double>>();
     CHECK(monitor->getStreamName() != Gem::Geneva::GNAdpationsLogger().getStreamName());
     runUnder(monitor);
 
@@ -369,7 +367,7 @@ TEST_CASE(
     // One plot: four auto-ranged 1-d timing histograms (TH1D) and four 2-d timing-vs-iteration
     // histograms (TH2D).
     RecordDirectory const dir("processing_times");
-    auto monitor = std::make_shared<Gem::Geneva::GProcessingTimesLogger>(20, 20);
+    auto const monitor = std::make_shared<Gem::Geneva::GProcessingTimesLogger>(20, 20);
     runUnder(monitor);
 
     const auto rows = linesOf(dir / "processing_times.csv");
@@ -386,7 +384,7 @@ TEST_CASE(
 
 TEST_CASE("GAllSolutionFileLogger records every candidate with its parameters", "[monitor][oa]") {
     RecordDirectory const dir("all_solutions");
-    auto monitor = std::make_shared<Gem::Geneva::GAllSolutionFileLogger>();
+    auto const monitor = std::make_shared<Gem::Geneva::GAllSolutionFileLogger>();
     monitor->setPrintInitial();
     runUnder(monitor);
 
@@ -412,17 +410,17 @@ TEST_CASE(
     // a valid individual differs from its raw fitness, so two monitors of one run, one raw and one
     // transformed, record different values.
     RecordDirectory const dir("fitness_only");
-    auto raw = std::make_shared<Gem::Geneva::GAllSolutionFileLogger>();
+    auto const raw = std::make_shared<Gem::Geneva::GAllSolutionFileLogger>();
     raw->setFitnessOnly();
     raw->setUseTrueFitness(true);
     raw->setStreamName("raw");
-    auto transformed = std::make_shared<Gem::Geneva::GAllSolutionFileLogger>();
+    auto const transformed = std::make_shared<Gem::Geneva::GAllSolutionFileLogger>();
     transformed->setFitnessOnly();
     transformed->setUseTrueFitness(false);
     transformed->setStreamName("transformed");
     CHECK(transformed->getFitnessOnly());
 
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 8;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;
@@ -448,7 +446,7 @@ TEST_CASE(
 
 TEST_CASE("Two monitors of one class need different stream names", "[monitor][oa]") {
     RecordDirectory const dir("twice");
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 8;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;

@@ -64,7 +64,7 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
-namespace fs = std::filesystem;
+namespace Fs = std::filesystem;
 
 /******************************************************************************/
 /**
@@ -75,16 +75,16 @@ class GScratchDirectory {
 public:
     /** @brief Creates the directory and makes it the working directory */
     explicit GScratchDirectory(std::string const &name)
-      : previous_(fs::current_path())
-      , path_(fs::temp_directory_path() / (name + "-" + Gem::Common::generate_uuid_v4())) {
-        fs::create_directories(path_);
-        fs::current_path(path_);
+      : previous_(Fs::current_path())
+      , path_(Fs::temp_directory_path() / (name + "-" + Gem::Common::generate_uuid_v4())) {
+        Fs::create_directories(path_);
+        Fs::current_path(path_);
     }
     /** @brief Returns to the previous working directory and removes the directory */
     ~GScratchDirectory() {
         std::error_code ignored;
-        fs::current_path(previous_, ignored);
-        fs::remove_all(path_, ignored);
+        Fs::current_path(previous_, ignored);
+        Fs::remove_all(path_, ignored);
     }
     GScratchDirectory(GScratchDirectory const &) = delete;
     GScratchDirectory(GScratchDirectory &&) = delete;
@@ -92,21 +92,21 @@ public:
     GScratchDirectory &operator=(GScratchDirectory &&) = delete;
 
     /** @brief The absolute path of the directory */
-    [[nodiscard]] fs::path const &path() const {
+    [[nodiscard]] Fs::path const &path() const {
         return path_;
     }
     /** @brief The names of the entries of the directory */
     [[nodiscard]] std::set<std::string> entries() const {
         std::set<std::string> names;
-        for(auto const &entry : fs::directory_iterator(path_)) {
+        for(auto const &entry : Fs::directory_iterator(path_)) {
             names.insert(entry.path().filename().string());
         }
         return names;
     }
 
 private:
-    fs::path previous_; ///< the working directory before
-    fs::path path_;     ///< the directory
+    Fs::path previous_; ///< the working directory before
+    Fs::path path_;     ///< the directory
 };
 
 /******************************************************************************/
@@ -129,7 +129,7 @@ struct GEvaluatorScript {
  * @brief Writes the script as dir/evaluator.sh and makes it executable
  * @return The absolute path of the script
  */
-fs::path writeEvaluator(fs::path const &dir, GEvaluatorScript const &s) {
+Fs::path writeEvaluator(Fs::path const &dir, GEvaluatorScript const &s) {
     std::string vars;
     for(std::size_t i = 0; i < s.n_vars_listed; ++i) {
         vars += std::string(i == 0 ? "" : ",") + R"({"name":"x)" + std::to_string(i) +
@@ -183,7 +183,7 @@ fs::path writeEvaluator(fs::path const &dir, GEvaluatorScript const &s) {
             << s.archive << "\n;;\nfinalize)\n"
             << s.finalize << "\n;;\nesac\n";
     }
-    fs::permissions(program, fs::perms::owner_all, fs::perm_options::add);
+    Fs::permissions(program, Fs::perms::owner_all, Fs::perm_options::add);
     return program;
 }
 
@@ -192,7 +192,7 @@ fs::path writeEvaluator(fs::path const &dir, GEvaluatorScript const &s) {
  * @param more Further entries, each "key": { "value": ... }, separated by commas
  * @return The path of the file
  */
-fs::path writeConfig(fs::path const &dir, fs::path const &program, std::string const &more = "") {
+Fs::path writeConfig(Fs::path const &dir, Fs::path const &program, std::string const &more = "") {
     auto const config = dir / "evaluator.json";
     std::ofstream out(config);
     out << R"({ "program_name": { "value": ")" << program.string() << R"(" })"
@@ -393,7 +393,7 @@ TEST_CASE(
     } // the destructor runs --finalize
 
     // Still here: the failure was reported, in the error log of the working directory
-    CHECK(fs::exists(marker));
+    CHECK(Fs::exists(marker));
     std::ifstream log(scratch.path() / "GEM-EXCEPTION.log");
     std::string const text{std::istreambuf_iterator<char>(log), std::istreambuf_iterator<char>()};
     CHECK_THAT(text, ContainsSubstring("--finalize"));
@@ -521,7 +521,7 @@ TEST_CASE(
             REQUIRE_NOTHROW(ind->process());
         }
 
-        std::vector<fs::path> runs;
+        std::vector<Fs::path> runs;
         for(auto const &name : scratch.entries()) {
             if(not before.contains(name) and name != "cwd") {
                 runs.push_back(scratch.path() / name);
@@ -529,15 +529,15 @@ TEST_CASE(
         }
         REQUIRE(runs.size() == 2);
         for(auto const &run : runs) {
-            CHECK(fs::is_directory(run));
-            CHECK(fs::exists(run / "params.json"));
-            CHECK(fs::exists(run / "result.json"));
+            CHECK(Fs::is_directory(run));
+            CHECK(Fs::exists(run / "params.json"));
+            CHECK(Fs::exists(run / "result.json"));
         }
 
         std::ifstream cwd_in(cwd_file);
         std::string cwd;
         std::getline(cwd_in, cwd);
-        CHECK(fs::equivalent(cwd, scratch.path()));
+        CHECK(Fs::equivalent(cwd, scratch.path()));
     }
 
     SECTION("removed") {

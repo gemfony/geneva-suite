@@ -51,7 +51,7 @@ using Gem::Geneva::Tests::FlatSphere;
 /******************************************************************************/
 
 TEST_CASE("Ant Colony Optimization optimizes a 5-dim flat sphere", "[acor]") {
-    auto pop = std::make_shared<OA::GAntColonyOptimization>();
+    auto const pop = std::make_shared<OA::GAntColonyOptimization>();
     pop->settings().archive_size = 50;
     pop->settings().n_ants = 2;
     pop->settings().max_iterations = 2000;
@@ -69,7 +69,7 @@ TEST_CASE("Ant Colony Optimization optimizes a 5-dim flat sphere", "[acor]") {
 /******************************************************************************/
 
 TEST_CASE("Ant Colony Optimization optimizes a 10-dim flat sphere", "[acor]") {
-    auto pop = std::make_shared<OA::GAntColonyOptimization>();
+    auto const pop = std::make_shared<OA::GAntColonyOptimization>();
     pop->settings().archive_size = 50;
     pop->settings().n_ants = 2;
     pop->settings().max_iterations = 3000;

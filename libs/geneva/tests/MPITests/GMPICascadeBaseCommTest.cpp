@@ -211,15 +211,10 @@ int runTest(int argc, char **argv) {
             result = 1;
         }
 
-        int rc = 0;
-        switch(cascade.role()) {
-        case processRole::BYSTANDER:
-            rc = cascade.serve(member);
-            break;
-        default: // the submitter and the leads
-            rc = runOnLauncher(argc, argv, cascade);
-            break;
-        }
+        // A bystander serves; the submitter and the leads run the launcher
+        int const rc = cascade.role() == processRole::BYSTANDER
+                         ? cascade.serve(member)
+                         : runOnLauncher(argc, argv, cascade);
         if(rc != 0) {
             std::println(
                 "FAIL: world rank {} (base rank {}) ended with {}",

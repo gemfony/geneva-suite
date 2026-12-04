@@ -50,7 +50,7 @@ namespace {
 const GemContribution CONTRIBUTION{
     .kind = "geneva.individual",
     .name_or_mnemonic = "StaleAbi",
-    .make_factory = []() -> void * { return nullptr; }
+    .make_factory = [] -> void * { return nullptr; }
 };
 
 const GemModuleManifest MANIFEST{

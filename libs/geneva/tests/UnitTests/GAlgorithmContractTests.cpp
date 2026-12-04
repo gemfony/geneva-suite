@@ -75,7 +75,6 @@ public:
         this->setGenome(builder.build());
         this->settings().max_mode = mode;
     }
-    ContractBowl(const ContractBowl &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -100,12 +99,12 @@ struct ContractResult {
  * capped for a short run, no adaption configuration.
  */
 ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode mode) {
-    namespace fs = std::filesystem;
-    const fs::path settings =
+    namespace Fs = std::filesystem;
+    const Fs::path settings =
         Gem::Common::Testing::processScratchPath("geneva-algorithm-contract") /
         (mnemonic + ".json");
-    fs::create_directories(settings.parent_path());
-    fs::remove(settings); // written anew: a file of an earlier run may hold keys of another version
+    Fs::create_directories(settings.parent_path());
+    Fs::remove(settings); // written anew: a file of an earlier run may hold keys of another version
 
     Gem::Geneva::GOptimizer go;
     go.push_back(std::make_shared<ContractBowl>(mode));

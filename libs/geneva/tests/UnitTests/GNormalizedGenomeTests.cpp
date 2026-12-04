@@ -80,14 +80,12 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "NgBoxIndividual";
 
-public:
     NgBoxIndividual() {
         build(3, -10., 10.);
     }
     NgBoxIndividual(std::size_t n, double lo, double hi) {
         build(n, lo, hi);
     }
-    NgBoxIndividual(const NgBoxIndividual &) = default;
 
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
@@ -123,14 +121,12 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "NgFpIndividual";
 
-public:
     NgFpIndividual() {
         build(1, 0);
     }
     NgFpIndividual(std::size_t n_double, std::size_t n_float) {
         build(n_double, n_float);
     }
-    NgFpIndividual(const NgFpIndividual &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -159,11 +155,9 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "NgMixedIndividual";
 
-public:
     NgMixedIndividual() {
         build();
     }
-    NgMixedIndividual(const NgMixedIndividual &) = default;
 
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
@@ -206,12 +200,10 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "NgErgoIndividual";
 
-public:
     NgErgoIndividual() = default;
     explicit NgErgoIndividual(const GenomeData &g) {
         this->setGenome(g);
     }
-    NgErgoIndividual(const NgErgoIndividual &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -258,7 +250,7 @@ TEST_CASE(
     // Every out-of-range value folds into the half-open range and is idempotent
     // (external-value-preserving: folding an already-folded value is a no-op).
     for(double const x : {-37.3, -11., 9.999, 100.25, 10.0, 25.0}) {
-        const double f = foldConstrainedFP<double>(x, -10., 10.);
+        const auto f = foldConstrainedFP<double>(x, -10., 10.);
         CHECK(f >= -10.);
         CHECK(f < 10.);
         CHECK(foldConstrainedFP<double>(f, -10., 10.) == f);
@@ -266,7 +258,7 @@ TEST_CASE(
 
     // Closed integer range, also idempotent.
     for(std::int32_t const x : {-100, -11, 11, 250}) {
-        const std::int32_t f = foldConstrainedInt<std::int32_t>(x, -10, 10);
+        const auto f = foldConstrainedInt<std::int32_t>(x, -10, 10);
         CHECK(f >= -10);
         CHECK(f <= 10);
         CHECK(foldConstrainedInt<std::int32_t>(f, -10, 10) == f);
@@ -351,7 +343,7 @@ struct Box {
     double lo;
     double hi;
 };
-const std::vector<Box> kBoxes = {
+const std::vector<Box> K_BOXES = {
     {0., 1.},
     {-5., 5.},
     {1e6, 1e6 + 1.},
@@ -364,15 +356,15 @@ TEST_CASE(
     "normalized-genome: affine internal<->external round-trip is faithful and centered",
     "[normalized-genome]"
 ) {
-    for(const auto &bx : kBoxes) {
+    for(const auto &bx : K_BOXES) {
         const double scale = bx.hi - bx.lo;
         const double anchor = (bx.lo + bx.hi) / 2.;
         for(double const frac : {-0.5, -0.25, 0.0, 0.25, 0.499}) {
             const double x = anchor + frac * scale; // an in-range external value
-            const double u = ngExternalToInternal<double>(x, scale, anchor);
+            const auto u = ngExternalToInternal<double>(x, scale, anchor);
             CHECK(u >= -0.5);
             CHECK(u < 0.5); // in-range external maps into the canonical interval
-            const double x2 = ngInternalToExternal<double>(u, scale, anchor);
+            const auto x2 = ngInternalToExternal<double>(u, scale, anchor);
             CHECK(faithful(x2, x)); // faithful round-trip, incl. offset/narrow boxes
         }
     }
@@ -392,17 +384,17 @@ TEST_CASE(
     // catastrophic cancellation in either framing -- so for far-out inputs only range-membership is
     // meaningful; that is covered by the fold-contract test.)
     const std::vector<double> fracs = {-2.7, -1.5, -1.0, -0.5, 0.0, 0.25, 0.499, 0.9, 1.5, 2.7};
-    for(const auto &bx : kBoxes) {
+    for(const auto &bx : K_BOXES) {
         const double scale = bx.hi - bx.lo;
         const double anchor = (bx.lo + bx.hi) / 2.;
         for(double const frac : fracs) {
             const double x = anchor + frac * scale;
-            const double ext_old = foldConstrainedFP<double>(x, bx.lo, bx.hi);
+            const auto ext_old = foldConstrainedFP<double>(x, bx.lo, bx.hi);
 
-            const double u = ngExternalToInternal<double>(x, scale, anchor);
-            const double uf = ngFoldInternal<double>(u);
+            const auto u = ngExternalToInternal<double>(x, scale, anchor);
+            const auto uf = ngFoldInternal<double>(u);
             // affine map back, then enforce the half-open contract in external coordinates
-            const double ext_new = ngClampHalfOpen<double>(
+            const auto ext_new = ngClampHalfOpen<double>(
                 ngInternalToExternal<double>(uf, scale, anchor),
                 bx.lo,
                 bx.hi
@@ -570,7 +562,7 @@ TEST_CASE(
             xs.push_back(hi + 1);
         }
         for(std::int32_t const x : xs) {
-            const std::int32_t f = foldConstrainedInt<std::int32_t>(x, lo, hi);
+            const auto f = foldConstrainedInt<std::int32_t>(x, lo, hi);
             CHECK(f >= lo);
             CHECK(f <= hi);
         }

@@ -67,7 +67,6 @@ public:
         b.addDoubles(N_DIM, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
-    FlatSphere(const FlatSphere &) = default;
 
 protected:
     std::vector<double> evaluate() override {

@@ -65,11 +65,9 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "AdaptCfgIndividual";
 
-public:
     AdaptCfgIndividual() {
         buildGenome();
     }
-    AdaptCfgIndividual(const AdaptCfgIndividual &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -156,7 +154,7 @@ TEST_CASE(
     "[flat][adaptcfg]"
 ) {
     AdaptCfgIndividual const ind;
-    auto cfg = authoredConfig(ind);
+    auto const cfg = authoredConfig(ind);
 
     // Same structure -> ok.
     CHECK_NOTHROW(cfg.checkConsistency(ind));
@@ -179,7 +177,7 @@ TEST_CASE(
     // Robust over repeats -- stochastic adaption must keep producing in-bounds changes.
     for(int rep = 0; rep < 20; ++rep) {
         AdaptCfgIndividual ind;
-        auto cfg = authoredConfig(ind);
+        auto const cfg = authoredConfig(ind);
 
         // The per-group adaption STATE is OA-owned scratch (on the slot in a live run); here a standalone
         // store, seeded from the config.
@@ -237,7 +235,7 @@ TEST_CASE("GAdaption: readAdaptionSigmas + resetAdaptionState round-trip", "[fla
     Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
 
     AdaptCfgIndividual ind;
-    auto cfg = authoredConfig(ind);
+    auto const cfg = authoredConfig(ind);
 
     // The per-group adaption STATE is OA-owned scratch (on the slot in a live run); here a standalone
     // store, seeded from the config.
