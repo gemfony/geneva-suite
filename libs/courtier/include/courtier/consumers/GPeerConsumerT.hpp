@@ -196,7 +196,8 @@ public:
      * not before the end of the run. Such a client that connects again is counted twice until then:
      * a client carries no identity of its own across connections, so its new session cannot
      * know that it replaces another. getNActiveSessions() counts all sessions, the silent ones
-     * too.
+     * too -- a session a moment after its client has spoken: it enters the registry after its
+     * peer's start, and the peer may read the first message before that.
      * @return The count
      */
     [[nodiscard]] std::optional<std::size_t> connectedClients() const override {

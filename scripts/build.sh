@@ -310,7 +310,6 @@ _check_tristate BUILDGPUCONSUMER "${BUILDGPUCONSUMER}"
 _check_bool BUILDMQTTCONSUMER "${BUILDMQTTCONSUMER}"
 _check_bool SKIPALLCUDA      "${SKIPALLCUDA}"
 _check_bool FORCECUDA        "${FORCECUDA}"
-_check_bool GIMAGE_USE_FLOAT "${GIMAGE_USE_FLOAT}"
 _check_bool WITHCOVERAGE     "${WITHCOVERAGE}"
 
 case "${RANDOMSOURCE}" in
@@ -415,7 +414,6 @@ _print_preset() {
 	[ -n "${MPIROOT}" ] && _preset_add "MPI_HOME" "PATH" "${MPIROOT}"
 	_preset_add "GEM_SKIP_CUDA"                "BOOL"   "${SKIPALLCUDA}"
 	_preset_add "GEM_FORCE_CUDA"               "BOOL"   "${FORCECUDA}"
-	_preset_add "GIMAGE_USE_FLOAT"             "BOOL"   "${GIMAGE_USE_FLOAT}"
 	_preset_add "HAP_RANDOM_SOURCE"            "STRING" "${RANDOMSOURCE}"
 	_preset_add "GEM_BUILD_WITH_COVERAGE"      "BOOL"   "${WITHCOVERAGE}"
 	_preset_add "GEM_SANITIZER"                "STRING" "${SANITIZER}"
@@ -496,7 +494,6 @@ cmake_args+=(
 	"-DGEM_USE_CUDA_RNG=${USECUDARNG}"
 	"-DGEM_SKIP_CUDA=${SKIPALLCUDA}"
 	"-DGEM_FORCE_CUDA=${FORCECUDA}"
-	"-DGIMAGE_USE_FLOAT=${GIMAGE_USE_FLOAT}"
 	"-DHAP_RANDOM_SOURCE=${RANDOMSOURCE}"
 	"-DGEM_BUILD_WITH_COVERAGE=${WITHCOVERAGE}"
 	"-DGEM_SANITIZER=${SANITIZER}"

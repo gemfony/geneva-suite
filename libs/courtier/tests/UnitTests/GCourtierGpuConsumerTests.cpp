@@ -818,6 +818,42 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     CHECK(backend->itemsPerWave(1, 8) == 32 * small);
 }
 
+// The CUDA backend on a device: each launch reads the problem constants it is given, also when
+// they lie where the previous launch's lay and have its size (guards against a blob that is sent
+// once and recognized by its address, so that new constants in a reused buffer go unseen).
+// Registered only where this host has a CUDA device.
+TEST_CASE(
+    "courtier(gpu): the CUDA backend reads changed problem constants at the same address",
+    "[courtier][gpu][cuda]"
+) {
+    const std::filesystem::path kernel =
+        std::filesystem::current_path() / "GCourtierProblemConstantsKernel.cu";
+    std::ofstream(kernel) << R"(
+extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
+    const unsigned char *pconst, int pconst_size, double *results, int threads_per_item) {
+    const int item = blockIdx.x * blockDim.x + threadIdx.x;
+    if(item < n_items) {
+        results[item] = reinterpret_cast<const double *>(pconst)[0];
+    }
+}
+)";
+    auto backend = Gem::Courtier::GPU::makeBackend<double>(Gem::Courtier::GPU::BackendKind::CUDA);
+    KernelSpec spec;
+    spec.path = kernel.string();
+    spec.launch.block_x = 32;
+    backend->initialize(spec);
+
+    const std::vector<double> params(2, 0.);
+    std::vector<double> blob{1.};
+    for(const double value : {1., 2., 2., 3.}) {
+        blob[0] = value; // the same buffer, the same size
+        const auto bytes = std::as_bytes(std::span(blob));
+        std::vector<double> results(2, -1.);
+        backend->evaluate(params.data(), 2, 1, bytes.data(), bytes.size(), results.data(), 1, 0);
+        CHECK(results == std::vector<double>(2, value));
+    }
+}
+
 // The CUDA backend on a device: with more than one thread per item, each item gets one block of
 // exactly that many threads, whatever block size the configuration sets, and the kernel joins the
 // parts of its item inside the block in a fixed order. Registered only where this host has a CUDA

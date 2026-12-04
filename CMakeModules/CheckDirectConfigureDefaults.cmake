@@ -17,8 +17,8 @@
 # limitations under the License.
 # Driver of the test DirectConfigureAsDefaultConfig: a direct cmake call without settings builds what
 # build.sh builds without a .gcfg, i.e. what scripts/genevaConfig.gcfg says. Every switch of the
-# cmake call build.sh --dryrun prints (the build type, the installation prefix, GEM_*, HAP_*,
-# GIMAGE_*) must have the same value in the cache of a direct configure of the sources, which is
+# cmake call build.sh --dryrun prints (the build type, the installation prefix, GEM_*, HAP_*)
+# must have the same value in the cache of a direct configure of the sources, which is
 # given only the compiler and Boost's package directory. Two values are the same when they are
 # the same text or the same truth value (1/ON/TRUE/YES and 0/OFF/FALSE/NO).
 # Inputs (via -D): SCRIPT (scripts/build.sh), SOURCE_DIR, WORK_DIR (removed and created anew),
@@ -41,7 +41,7 @@ ENDIF()
 SEPARATE_ARGUMENTS(_call UNIX_COMMAND "${CMAKE_MATCH_1}")
 SET(_switches "")
 FOREACH(_arg IN LISTS _call)
-	IF(_arg MATCHES "^-D((GEM_|HAP_|GIMAGE_)[A-Z0-9_]+|CMAKE_BUILD_TYPE|CMAKE_INSTALL_PREFIX|CMAKE_VERBOSE_MAKEFILE)=(.*)$"
+	IF(_arg MATCHES "^-D((GEM_|HAP_)[A-Z0-9_]+|CMAKE_BUILD_TYPE|CMAKE_INSTALL_PREFIX|CMAKE_VERBOSE_MAKEFILE)=(.*)$"
 			AND NOT CMAKE_MATCH_1 STREQUAL "GEM_CLANG_FORMAT")
 		LIST(APPEND _switches "${CMAKE_MATCH_1}")
 		SET(_gcfg_${CMAKE_MATCH_1} "${CMAKE_MATCH_3}")

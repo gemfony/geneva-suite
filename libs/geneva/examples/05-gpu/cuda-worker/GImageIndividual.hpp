@@ -113,9 +113,8 @@ constexpr int GII_DEF_IMAGE_HEIGHT = 768;
 typedef std::tuple<std::size_t, std::size_t> SCREENSIZE_t;
 
 // Circle-based triangle model. A host-side inspection/representation (off the fitness/GPU path;
-// populated by getTriangleData()). Its members follow the build's parameter precision
-// (gimage_fp_t = float by default, double when GIMAGE_USE_FLOAT is OFF), so getTriangleData() does
-// not narrow the genome values.
+// populated by getTriangleData()). Its members have the genome's scalar (gimage_fp_t), so
+// getTriangleData() does not narrow the genome values.
 struct CircleTriangle {
     gimage_fp_t r, g, b, a;             // Colors & transparency (0..1)
     gimage_fp_t cx, cy;                 // Middle-coordinates of the circle
@@ -221,21 +220,26 @@ public:
                 setting(
                     "min_size",
                     &Config::min_size,
-                    "The minimum size of the triangle in percent of the canvas\n"
-                    "The allowed value range is [0,maxSize["
+                    "The smallest radius of a triangle's circumcircle,\n"
+                    "as a fraction of the shorter canvas side\n"
+                    "(a triangle spans at most twice its radius)\n"
+                    "The allowed value range is [0,max_size["
                 ),
                 setting(
                     "max_size",
                     &Config::max_size,
-                    "The maximum size of the triangle in percent of the canvas\n"
-                    "The allowed value range is ]minSize,1]"
+                    "The largest radius of a triangle's circumcircle,\n"
+                    "as a fraction of the shorter canvas side\n"
+                    "(a triangle spans at most twice its radius)\n"
+                    "The allowed value range is ]min_size,1]"
                 ),
                 setting(
                     "start_size",
                     &Config::start_size,
-                    "The size every triangle starts with, in percent of the canvas\n"
+                    "The radius of its circumcircle every triangle starts with,\n"
+                    "as a fraction of the shorter canvas side\n"
                     "The allowed value range is [min_size,max_size[\n"
-                    "A value < 0 (the default) draws each size at random in [min_size,max_size["
+                    "A value < 0 (the default) draws each radius at random in [min_size,max_size["
                 ),
                 setting(
                     "min_opaqueness",
@@ -377,7 +381,7 @@ public:
                     &Config::n_triangles,
                     "The number of triangles that will constitute "
                     "each candidate image\n"
-                    "Allowed value range [1,1000]"
+                    "Allowed value range [1,500]"
                 ),
                 setting(
                     "alpha_sort",

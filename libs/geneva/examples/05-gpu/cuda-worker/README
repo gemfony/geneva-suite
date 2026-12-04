@@ -18,7 +18,7 @@ This example is evaluated through the unified courtier GPU consumer
 gemfony-courtier when GEM_BUILD_WITH_GPU_CONSUMER is ON): run with `--consumer gpu` to evaluate on
 the device, or with any other consumer (e.g. the default `--consumer stc`) to evaluate on the CPU through
 the individual's own evaluate(). A whole generation is flattened and scored in ONE bulk kernel launch.
-The kernel (kernels/monalisa_eval_{double,float}.cu) is compiled at RUN TIME (NVRTC), so:
+The kernel (kernels/monalisa_eval.cu) is compiled at RUN TIME (NVRTC), so:
 
   * the example builds with an ordinary C++ toolchain -- no CUDA language is enabled at build time;
   * the kernel is chosen in config/GGPUConsumer.json, so you can switch it without recompiling.
@@ -27,10 +27,13 @@ The kernel is pixel-parallel: one block of 256 threads per candidate, one pixel 
 16 x 16 pixels, so even a modest population fills the GPU. Per tile it first lists the triangles that
 can touch the tile, so a pixel tests only those. Each candidate's triangles are cached in shared
 memory sized for the triangles it has (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()): the fewer
-triangles, the more candidates are evaluated at once. At 300 triangles the float kernel evaluates six
-candidates at once on each multiprocessor (768 on an RTX 4090, the size of one "wave"), at 1000
-triangles two. The GPU consumer launches one block of 256 threads per candidate whatever block size
-(block_x) its configuration sets, and refuses triangles whose shared memory a block cannot get.
+triangles, the more candidates are evaluated at once. With the fitness measures pixel and
+multi_resolution, at 300 triangles the kernel evaluates six candidates at once on each
+multiprocessor (768 on an RTX 4090, the size of one "wave"), at 500 triangles (the most an
+individual may have) five. ssim also keeps the 26 x 26 pixels around a tile and their row sums in
+shared memory: four candidates at 300 triangles (512 on an RTX 4090), three at 500. The GPU consumer launches one block of 256 threads
+per candidate whatever block size (block_x) its configuration sets, and refuses triangles whose
+shared memory a block cannot get.
 
 The CPU (GImageIndividual::evaluate() and the host renderer in GMonaLisaProblem.hpp) takes the same
 steps as the kernel, and both sum the pixels in the same fixed order, so the same candidate always
@@ -53,8 +56,8 @@ per-iteration PNG output).
 Building
 --------
 The example is built automatically when libpng is available (it is skipped otherwise) and the GPU
-consumer is enabled. The launcher and the module share the compile-time scalar (float by default, or
-double when GIMAGE_USE_FLOAT is OFF).
+consumer is enabled. The whole example computes in float: a consumer GPU runs FP64 at a fraction of
+its FP32 rate, and an 8-bit image needs no more.
 
 Running
 -------
@@ -161,7 +164,7 @@ Files
   GMonaLisaProblem.hpp         the host renderer and score, shared by CPU and the parity check
   GImagePOM.hpp                the monitor that writes the best image of each iteration
   GImageHelperFunctions.{hpp,cpp}  reading and writing RGB images (PNG)
-  GImageScalar.hpp             the compile-time choice of float or double for the whole example
-  kernels/                     the CUDA kernels, compiled at run time (NVRTC)
+  GImageScalar.hpp             the scalar of the whole example (float)
+  kernels/                     the CUDA kernel, compiled at run time (NVRTC)
   meta-optimization/           the meta-optimization of the example's settings (see above)
 

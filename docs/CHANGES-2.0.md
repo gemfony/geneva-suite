@@ -216,6 +216,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   with; the random initialization drew every radius anew, so the key had no effect. Its
   default is now -1, a random radius in `[min_size, max_size)`, which is what the example
   did before.
+- **Example cuda-worker builds in float only.** The option `GIMAGE_USE_FLOAT` and the double
+  kernel are gone: a consumer GPU runs FP64 at a fraction of its FP32 rate, and an 8-bit image
+  needs no more than float. Its GPU consumer reads `config/GGPUConsumer.json`.
+- **Example cuda-worker's `n_triangles` is at most 500** (it was 1000), so that the kernel holds
+  the triangles of an individual in the shared memory of a block with every fitness measure. A
+  configuration with 501 to 1000 triangles is refused when it is loaded.
 
 ## 4. Configuration files
 
@@ -1333,7 +1339,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   CMake support stamps an executable with the commit of the project's own sources or a text of
   one's own; the quick start's template stamps its programs. An option of the program that
   changes what it sends (float or double parameters, say) is not seen in the commit: such a
-  program names it in its `IDENTITY` (example cuda-worker stamps its float or double build so). A
+  program names it in its `IDENTITY`. A
   client asks for one item with `PULL`, the server answers with one `WORK`, and a client returns an
   item with `RESULT`, which asks for nothing. The frame kinds `NO_WORK`, `RETURN` and `UNREADABLE`
   are gone, and so are the client's files of results it could not deliver (`--beast_undeliveredDir`,

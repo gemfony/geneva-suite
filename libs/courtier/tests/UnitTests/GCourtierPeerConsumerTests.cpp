@@ -418,7 +418,9 @@ TEST_CASE(
             REQUIRE(eventually([&] { return not dying->open(); }));
             living->connect(connector, clients.executor());
             REQUIRE(eventually([&] { return shell.connectedClients() == 2U; }));
-            CHECK(shell.getNActiveSessions() == 2);
+            // A session enters the registry after its peer has started, and the peer may read the
+            // client's first message before that: the count of sessions can lag a moment behind
+            CHECK(eventually([&] { return shell.getNActiveSessions() == 2U; }));
             shell.stopServer();
         }
     }
