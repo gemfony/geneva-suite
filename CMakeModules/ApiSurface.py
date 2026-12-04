@@ -41,10 +41,16 @@ difference and the command that accepts it). Each part is one sorted list, one e
   keys.txt             each key path of each standard configuration file with its type, an
                        enumeration with its names (the files --update_configs writes, of which the
                        configuration reference is made)
-  build-interface.txt  each function of the installed CMake modules with its arguments and keywords
-  members.txt          the public and protected members of the classes CLASSES names, with their
-                       signatures, their bases, and the names of the members they inherit (Doxygen's
-                       XML)
+  build-interface.txt  each function of the installed CMake modules with its arguments and keywords,
+                       the package with the variables it sets, the targets it exports (that of a
+                       consumer compared only when the consumer is built), the program
+                       geneva-optimize
+  (the guide)          each C++ and CMake block of the guide that --guide names is the marked region
+                       of a program of the tree, which is built and run (compared, nothing written)
+  members.txt          the public and protected members of the classes ENTRIES names (or those of
+                       their members it names), with their signatures, their bases, and the names
+                       of the members they inherit; the functions, enumerations and constants of
+                       the namespaces it names (Doxygen's XML)
 
 What a list of names cannot show -- the behaviour behind an unchanged name -- is held by the tests
 of that behaviour, not here.
@@ -58,6 +64,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import textwrap
 import xml.etree.ElementTree as ElementTree
 
 TIMEOUT = 120  # seconds for one run of a program; a run here takes about one
@@ -142,10 +149,11 @@ def consumer_lists(program, work):
 
 
 def keep_unbuilt(generated, tracked, built):
-    """The tracked lines of a consumer this build does not have are kept as they are (its section is
-    not compared)."""
+    """The tracked lines of a consumer this build does not have -- its options and its library -- are
+    kept as they are (they are not compared)."""
     def unbuilt(line):
-        match = re.match(r"Consumer options \[([\w-]+)\]:", line)
+        match = (re.match(r"Consumer options \[([\w-]+)\]:", line)
+                 or re.match(r"\w+Targets\.cmake: \w+::courtier-([\w-]+) ", line))
         return match is not None and match.group(1) not in built
     return generated + [line for line in tracked if unbuilt(line)]
 
@@ -190,11 +198,39 @@ def config_keys(generator, work):
 
 # -- Part 4: the public members of the classes a user's program names -----------------------------
 
-# The classes of the list. The slice holds the optimizer a program runs; the other classes a user's
-# program names (the genome and its builder, the individual factory, the algorithms and their
-# settings, the adaption configuration, the enumerations) are still to be added here.
-CLASSES = ["Gem::Geneva::GOptimizer", "Gem::Geneva::Interface::GOptimizerIT"]
-
+# The classes and namespaces of the list, each with the members it lists: None lists every public and
+# protected member, a tuple only those of these names (a class that also carries what the algorithms
+# and courtier use, an algorithm of which a program names only its identity, a namespace of which only
+# these functions, enumerations and constants are a user's).
+GENEVA, GENOME, OA = "Gem::Geneva", "Gem::Geneva::Genome", "Gem::Geneva::OptimizationAlgorithms"
+ALGORITHM = ("class_name", "oa_mnemonic", "oa_algorithm_name", "settings_type")
+ALGORITHMS = ["GEvolutionaryAlgorithm", "GSimulatedAnnealing", "GSwarmAlgorithm", "GStandardPSO2011",
+              "GAntColonyOptimization", "GConjugateGradientDescent", "GNelderMead", "GParameterScan",
+              "GSepCmaEvolutionStrategy", "GGeneralizedSimulatedAnnealing"]
+ENTRIES = {
+    f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
+    f"{GENEVA}::GOptimizationProgram": None, f"{GENEVA}::GOptimizationDescription": None,
+    GENEVA: ("runOptimization", "individualManifest", "maxMode", "activityMode", "adaptionMode",
+             "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule"),
+    f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::ParamHandle": None, f"{GENOME}::Bounds": None,
+    f"{GENOME}::Unbounded": None, f"{GENOME}::GenomeData": None, f"{GENOME}::GGenomeT": None,
+    f"{GENOME}::GGenomeSettings": None, f"{GENOME}::GIndividualFactory": None,
+    f"{GENOME}::GGenome": ("setGenome", "parameterValues", "parameters", "fpParameterValues",
+                           "countParameters", "assignValueVector", "boundaries", "randomInit",
+                           "raw_fitness", "transformed_fitness", "getFitnessTuple", "settings",
+                           "setSettings", "setNumberOfResults", "numberOfResults",
+                           "registerConstraint", "evaluate"),
+    "Gem::Common": ("setting", "settingPair", "make_member", "enum_names_v", "automatic",
+                    "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASENAME_ENV"),
+    "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,
+    OA: ("makeAdaptionConfig", "defaultAdaptionConfig", "automatic", "stepControl"),
+    f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
+    f"{OA}::GParChildSettings": None, f"{OA}::AdaptionDefaults": None, f"{OA}::GAdaptionConfig": None,
+    f"{OA}::GroupConfigHandle": None, f"{OA}::GLabelConfigHandle": None,
+    f"{OA}::StandaloneAdapter": None,
+    **{f"{OA}::{a}": ALGORITHM for a in ALGORITHMS},
+    **{f"{OA}::{a}Settings": None for a in ALGORITHMS},
+}
 
 def text(element):
     """The text of a Doxygen XML element with its references, its blanks normalized."""
@@ -233,6 +269,9 @@ def signature(member):
         line += "(" + ", ".join(t for t in types if t) + ")" + " ".join([""] + args[end:].split())
     elif kind == "enum":
         line += " {" + ", ".join(v.findtext("name") for v in member.findall("enumvalue")) + "}"
+    elif kind == "variable" and "\n" not in "".join(member.find("initializer").itertext()
+                                                     if member.find("initializer") is not None else "\n"):
+        line += " " + text(member.find("initializer"))
     return line
 
 
@@ -248,32 +287,92 @@ def members(doxygen, doxyfile, inputs, work):
     run([doxygen, str(config)], pathlib.Path(doxyfile).parent)
     index = ElementTree.parse(out / "xml" / "index.xml").getroot()
     refids = {c.findtext("name"): c.get("refid") for c in index.iter("compound")
-              if c.get("kind") in ("class", "struct")}
+              if c.get("kind") in ("class", "struct", "namespace")}
     names = {refid: name for name, refid in refids.items()}
     found = []
-    for cls in CLASSES:
-        if cls not in refids:
-            sys.exit(f"api-surface: Doxygen documents no class {cls} (renamed or removed?)")
-        compound = ElementTree.parse(out / "xml" / f"{refids[cls]}.xml").getroot().find("compounddef")
+    for compound_name, wanted in ENTRIES.items():
+        if compound_name not in refids:
+            sys.exit(f"api-surface: Doxygen documents no {compound_name} (renamed or removed? Then "
+                     "ENTRIES in CMakeModules/ApiSurface.py follows, and the lists are accepted)")
+        compound = ElementTree.parse(out / "xml" / f"{refids[compound_name]}.xml").getroot().find(
+            "compounddef")
+        listed = set()
+
+        def add(name, entry):
+            if wanted is None or name in wanted:
+                found.append(f"{compound_name}: {entry}")
+                listed.add(name)
         for base in compound.findall("basecompoundref"):
-            found.append(f"{cls}: base {base.get('prot')} {text(base)}")
+            found.append(f"{compound_name}: base {base.get('prot')} {text(base)}")
         for member in compound.iter("memberdef"):
             if member.get("prot") in ("public", "protected") and member.get("kind") != "friend":
-                found.append(f"{cls}: {signature(member)}")
+                add(member.findtext("name"), signature(member))
         for member in compound.iter("member"):  # inherited: by name (its base's list has more)
             base = member.get("refid").rsplit("_1", 1)[0]
-            if member.get("prot") in ("public", "protected") and base != refids[cls]:
-                found.append(f"{cls}: {member.get('prot')} {member.findtext('name')} "
-                             f"(from {names.get(base, base)})")
+            if member.get("prot") in ("public", "protected") and base != refids[compound_name]:
+                add(member.findtext("name"),
+                    f"{member.get('prot')} {member.findtext('name')} (from {names.get(base, base)})")
+        if wanted is not None and set(wanted) - listed:
+            sys.exit(f"api-surface: {compound_name} has no public member "
+                     f"{', '.join(sorted(set(wanted) - listed))} (renamed or removed? Then ENTRIES in "
+                     "CMakeModules/ApiSurface.py follows, and the lists are accepted)")
     return found
+
+
+# -- Part 5: the code blocks of the guide, compiled -----------------------------------------------
+
+MARKER = re.compile(r"^\s*<!-- compiled: (\S+) \[([\w-]+)\] -->$")
+FENCE = re.compile(r"^(\s*)```(cpp|cmake)$")
+REGION = re.compile(r"^\s*(?://|#)! \[([\w-]+)\]$")
+
+
+def region(path, anchor):
+    """The lines between the two markers @p anchor of a file, dedented; markers of other regions
+    inside it are left out. None if the file does not have the region."""
+    lines = path.read_text().splitlines() if path.is_file() else []
+    marks = [i for i, line in enumerate(lines)
+             if (match := REGION.match(line)) and match.group(1) == anchor]
+    if len(marks) != 2:
+        return None
+    inner = [line for line in lines[marks[0] + 1:marks[1]] if not REGION.match(line)]
+    return textwrap.dedent("\n".join(inner)).splitlines()
+
+
+def guide_blocks(guide, source):
+    """Part 5: every C++ and CMake block of the guide is the region of a program of the tree that is
+    built and run, named by the comment line before the block. Returns the differences."""
+    lines = guide.read_text().splitlines()
+    differences = []
+    for i, line in enumerate(lines):
+        fence = FENCE.match(line)
+        if not fence:
+            continue
+        end = next(j for j in range(i + 1, len(lines)) if lines[j].strip() == "```")
+        block = textwrap.dedent("\n".join(lines[i + 1:end])).splitlines()
+        where = f"{guide.name}:{i + 1}"
+        marker = MARKER.match(lines[i - 1]) if i > 0 else None
+        if not marker:
+            differences.append(f"{where}: a {fence.group(2)} block without the line "
+                               "'<!-- compiled: <file> [<anchor>] -->' before it (compiled nowhere)")
+            continue
+        compiled = region(source / marker.group(1), marker.group(2))
+        if compiled is None:
+            differences.append(f"{where}: {marker.group(1)} has no region [{marker.group(2)}]")
+        elif compiled != block:
+            differences += difflib.unified_diff(block, compiled, where,
+                                                f"{marker.group(1)} [{marker.group(2)}]",
+                                                lineterm="", n=1)
+    return differences
 
 
 # -- Part 6: the build interface ------------------------------------------------------------------
 
-def build_interface(modules):
+def build_interface(modules, package, exported, program):
     """Part 6: each function the installed CMake modules define, with the number of its leading
-    arguments and the keywords it parses. That a project uses them against an installation is held
-    by the test GenevaInstalledPackageProbes (the quickstart built against an installation)."""
+    arguments ("more" if it takes further ones) and the keywords it parses; the package, with the
+    variables its configuration file sets; the targets it exports; the program geneva-optimize. That
+    a project uses them against an installation is held by the test GenevaInstalledPackageProbes
+    (the quickstart built against an installation)."""
     found = []
     for module in modules:
         source = pathlib.Path(module).read_text()
@@ -283,8 +382,19 @@ def build_interface(modules):
             for call in re.finditer(r"CMAKE_PARSE_ARGUMENTS\s*\(([^)]*)\)", match.group(3), re.I):
                 for quoted in re.findall(r'"([^"]*)"', call.group(1)):
                     words.update(word for word in quoted.split(";") if word)
+            more = ", more" if re.search(r"\$\{ARG[NV]\}", match.group(3)) and not words else ""
             found.append(f"{pathlib.Path(module).name}: {match.group(1)}"
-                         f"({len(match.group(2).split())} arguments) {' '.join(sorted(words))}".rstrip())
+                         f"({len(match.group(2).split())} arguments{more}) {' '.join(sorted(words))}".rstrip())
+    if package:
+        name = package.name.removesuffix("Config.cmake")
+        found.append(f"{package.name}: package {name}")
+        found += [f"{package.name}: variable {variable}" for variable in
+                  re.findall(rf"^\s*set\(({name.upper()}_\w+)", package.read_text(), re.M | re.I)]
+    for targets in sorted(exported.glob("*/*Targets.cmake")) if exported else []:
+        found += [f"{targets.name}: {target} {kind.lower()}" for target, kind in
+                  re.findall(r"^add_library\((\S+) (\w+) IMPORTED\)", targets.read_text(), re.M)]
+    if program:
+        found.append(f"program {pathlib.Path(program).name}")
     return found
 
 
@@ -300,9 +410,16 @@ def main():
     parser.add_argument("--config-generator",
                         help="a program whose --update_configs writes the standard configuration")
     parser.add_argument("--cmake-modules", help="the installed CMake modules, separated by commas")
+    parser.add_argument("--package-config", type=pathlib.Path,
+                        help="the package's configuration file in the build tree (part 6)")
+    parser.add_argument("--exported-targets", type=pathlib.Path,
+                        help="the directory where CMake writes the export file it installs "
+                             "(<build>/CMakeFiles/Export; part 6)")
+    parser.add_argument("--guide", type=pathlib.Path,
+                        help="a guide whose code blocks are regions of programs (part 5, check only)")
     parser.add_argument("--doxygen", help="the doxygen program (part 4)")
     parser.add_argument("--doxyfile", help="the Doxyfile of doc-geneva in the build tree")
-    parser.add_argument("--doxygen-input", help="the header directories, separated by commas")
+    parser.add_argument("--doxygen-input", nargs="+", help="the header directories")
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
 
@@ -313,18 +430,20 @@ def main():
     if args.config_generator:
         lists["keys.txt"] = config_keys(args.config_generator, args.work / "keys")
     if args.cmake_modules:
-        lists["build-interface.txt"] = build_interface(args.cmake_modules.split(","))
+        lists["build-interface.txt"] = build_interface(args.cmake_modules.split(","),
+                                                       args.package_config, args.exported_targets,
+                                                       args.optimizer)
     if args.doxygen:
         lists["members.txt"] = members(args.doxygen, args.doxyfile,
-                                       args.doxygen_input.split(","), args.work)
-    if not lists:
+                                       args.doxygen_input, args.work)
+    if not lists and not args.guide:
         sys.exit("api-surface: no part selected")
 
     differences = []
     for name, generated in lists.items():
         tracked_file = args.dest / name
         tracked = tracked_file.read_text().splitlines() if tracked_file.exists() else []
-        if name == "options.txt":
+        if name in ("options.txt", "build-interface.txt"):
             generated = keep_unbuilt(generated, tracked, built)
         generated = sorted(set(generated))
         if args.mode == "generate":
@@ -334,12 +453,21 @@ def main():
         elif generated != tracked:
             differences += difflib.unified_diff(tracked, generated, f"tracked {name}",
                                                 f"from this build {name}", lineterm="", n=0)
+    guide = guide_blocks(args.guide, args.dest.parent.parent) if args.guide and args.mode == "check" else []
+    if guide:
+        print("\n".join(guide))
     if differences:
         print("\n".join(differences))
         sys.exit("api-surface: the public surface differs from docs/api-surface/ (above: - tracked,"
                  " + this build).\nIf the change is intended, accept it with\n  " + args.accept +
                  "\nand commit the changed lists with it.")
+    if guide:
+        sys.exit(f"api-surface: the code blocks of {args.guide.name} differ from the programs that "
+                 "compile them (above: - the guide, + the program).\nEdit the guide and the program "
+                 "together, so that they agree.")
     if args.mode == "check":
+        if args.guide:
+            lists[args.guide.name] = []
         print(f"api-surface: unchanged ({', '.join(lists)}"
               + (f"; consumers built: {', '.join(built)})" if built else ")"))
 

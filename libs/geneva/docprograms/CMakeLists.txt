@@ -95,4 +95,7 @@ SET_TESTS_PROPERTIES ( geneva_docprogram_titles PROPERTIES LABELS "geneva;docpro
 	FIXTURES_REQUIRED geneva_docprogram_figures )
 GEM_TEST_SIZE ( geneva_docprogram_titles S )
 
+# The code blocks of docs/writing-optimization-problems.md, built and run
+ADD_SUBDIRECTORY ( guide )
+
 GEM_AGGREGATE_TARGET( "docprograms-geneva" )

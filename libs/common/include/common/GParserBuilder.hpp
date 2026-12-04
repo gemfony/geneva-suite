@@ -53,6 +53,7 @@
 #include <source_location>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -1526,6 +1527,13 @@ private:
 };
 
 /******************************************************************************/
+/**
+ * The name of the environment variable that names a directory below which GParserBuilder places the
+ * configuration files of a process (see the comment of GParserBuilder)
+ */
+inline constexpr std::string_view CONFIG_BASENAME_ENV = "GEM_CONFIG_BASENAME";
+
+/******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
@@ -1542,7 +1550,7 @@ private:
  * A program that registers command-line options includes common/GCommandLineParser.hpp, which holds
  * the command-line proxies and Boost.ProgramOptions; the configuration files need only this header.
  *
- * The environment variable GEM_CONFIG_BASENAME, if it is set and not empty when a GParserBuilder is
+ * The environment variable GEM_CONFIG_BASENAME (CONFIG_BASENAME_ENV), if it is set and not empty when a GParserBuilder is
  * constructed, names a directory below which parseConfigFile(), updateConfigFile() and
  * writeConfigFile() place their files: a relative path is resolved against it, an absolute one is
  * used as given. The directory is created if it does not exist. It lets the processes of a job keep

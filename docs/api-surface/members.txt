@@ -1,3 +1,64 @@
+Gem::Common: public template<typename T> member_t<T> make_member(const char*, T&)
+Gem::Common: public template<typename enum_type> variable auto enum_names_v = std::array<std::pair<enum_type, std::string_view>, 0>{}
+Gem::Common: public template<typename first_type, typename second_type> GSettingPairT<first_type, second_type> settingPair(std::string, first_type, second_type)
+Gem::Common: public template<typename struct_type, typename value_type> GSettingT<struct_type, value_type> setting(std::string, value_type struct_type::*, std::string)
+Gem::Common: public variable GNumberOrAuto automatic {}
+Gem::Common: public variable const char* GEM_MODULE_MANIFEST_SYMBOL = "gem_module_manifest"
+Gem::Common: public variable std::string_view CONFIG_BASENAME_ENV = "GEM_CONFIG_BASENAME"
+Gem::Common: public variable std::string_view CONFIG_REFERENCE_ENV = "GEM_CONFIG_REFERENCE"
+Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> auto members(T&)
+Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> bool constructs()
+Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> std::unique_ptr<T> construct()
+Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> variable bool has_members = requires(T&t) { t.localMembers_(); }
+Gem::Common::GReflectiveInterfaceAccess: public static template<typename T> void postLoad(T&)
+Gem::Common::GSettingT: public GSettingT commandLineDefault(value_type) const
+Gem::Common::GSettingT: public GSettingT hidden() const
+Gem::Common::GSettingT: public GSettingT implicitValue(value_type) const
+Gem::Common::GSettingT: public GSettingT secondary() const
+Gem::Common::GSettingT: public GSettingT(std::string, value_type struct_type::*, std::string)
+Gem::Common::GSettingT: public bool isEssential() const
+Gem::Common::GSettingT: public bool isHidden() const
+Gem::Common::GSettingT: public const std::optional<value_type>& commandLineDefault() const
+Gem::Common::GSettingT: public const std::string& comment() const
+Gem::Common::GSettingT: public const std::string& key() const
+Gem::Common::GSettingT: public template<typename archive_type, typename target_type> void serialize(archive_type&, target_type&) const
+Gem::Common::GSettingT: public template<typename target_type> void merge(const GParserBuilder&, const target_type&, target_type&, const std::string&) const
+Gem::Common::GSettingT: public template<typename target_type> void registerCL(GParserBuilder&, target_type&, const std::string&) const
+Gem::Common::GSettingT: public template<typename target_type> void registerFile(GParserBuilder&, target_type&, const target_type&) const
+Gem::Common::GSettingT: public typedef struct_type owner_type
+Gem::Common::GSettingT: public typedef value_type member_type
+Gem::Common::GSettingT: public value_type struct_type::* member() const
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE activityMode {ACTIVEONLY, ALLPARAMETERS, INACTIVEONLY, DEFAULTACTIVITYMODE}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE adaptionMode {ALWAYS, WITHPROBABILITY, NEVER}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE duplicationScheme {RANDOMDUPLICATIONSCHEME, VALUEDUPLICATIONSCHEME, DUPLICATIONSCHEME_LAST}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE evaluationPolicy {USESIMPLEEVALUATION, USEWORSTCASEFORINVALID, USESIGMOID, EVALUATIONPOLICY_LAST}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE maxMode {MINIMIZE, MAXIMIZE}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE sortingMode {MUPLUSNU_SINGLEEVAL, MUCOMMANU_SINGLEEVAL, MUNU1PRETAIN_SINGLEEVAL, MUPLUSNU_PARETO, MUCOMMANU_PARETO, SORTINGMODE_LAST}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE updateRule {SWARM_UPDATERULE_LINEAR, SWARM_UPDATERULE_CLASSIC, UPDATERULE_LAST}
+Gem::Geneva: public int runOptimization(int, char**, GOptimizationProgram)
+Gem::Geneva: public template<typename factory_type, GFixedString, GFixedString> const GemModuleManifest* individualManifest()
+Gem::Geneva::GOptimizationDescription: base public Gem::Courtier::GProducerDescriptionI
+Gem::Geneva::GOptimizationDescription: public GIndividualFactoryPtr loadedIndividual() const
+Gem::Geneva::GOptimizationDescription: public GOptimizationDescription()
+Gem::Geneva::GOptimizationDescription: public bool copyBestIndividualsOnly() const
+Gem::Geneva::GOptimizationDescription: public bool gpuRandomNumbers() const
+Gem::Geneva::GOptimizationDescription: public bool recordBestFitness() const
+Gem::Geneva::GOptimizationDescription: public const std::optional<std::string>& checkpointFile() const
+Gem::Geneva::GOptimizationDescription: public std::string algorithmsSource() const
+Gem::Geneva::GOptimizationDescription: public std::uint16_t nProducerThreads() const
+Gem::Geneva::GOptimizationDescription: public std::vector<GAlgorithmEntry> algorithms() const
+Gem::Geneva::GOptimizationDescription: public virtual std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override
+Gem::Geneva::GOptimizationDescription: public virtual std::vector<Gem::Common::GContributionHandler> moduleHandlers() override
+Gem::Geneva::GOptimizationDescription: public virtual std::vector<std::filesystem::path> modulesToLoad() override
+Gem::Geneva::GOptimizationDescription: public virtual void addConfiguration(Gem::Common::GParserBuilder&) override
+Gem::Geneva::GOptimizationDescription: public virtual void addEarlyOptions(Gem::Common::GParserBuilder&) override
+Gem::Geneva::GOptimizationDescription: public virtual void addOptions(Gem::Common::GParserBuilder&) override
+Gem::Geneva::GOptimizationDescription: public virtual void configure(Gem::Courtier::processRole) override
+Gem::Geneva::GOptimizationDescription: public ~GProducerDescriptionI (from Gem::Courtier::GProducerDescriptionI)
+Gem::Geneva::GOptimizationProgram: public variable std::filesystem::path configFile = GOPTIMIZERCONFIGFILE
+Gem::Geneva::GOptimizationProgram: public variable std::move_only_function<int(GOptimizer&, const GOptimizationDescription&)> produce
+Gem::Geneva::GOptimizationProgram: public variable std::move_only_function<std::optional<int>(Gem::Courtier::processRole)> prepare
+Gem::Geneva::GOptimizationProgram: public variable std::move_only_function<void(Gem::Common::GParserBuilder&)> userOptions
 Gem::Geneva::GOptimizer: base public Gem::Geneva::Interface::GOptimizerIT<GOptimizer>
 Gem::Geneva::GOptimizer: protected ~GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public GOptimizer()
@@ -34,6 +95,104 @@ Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(std::string const&
 Gem::Geneva::GOptimizer: public void registerMonitor(const std::shared_ptr<OA::GBasePluggableOM>&)
 Gem::Geneva::GOptimizer: public void resetMonitors()
 Gem::Geneva::GOptimizer: public void setCopyBestIndividualsOnly(bool)
+Gem::Geneva::Genome::Bounds: public variable T lower
+Gem::Geneva::Genome::Bounds: public variable T upper
+Gem::Geneva::Genome::GGenome: base public Gem::Common::GReflectiveInterfaceBaseT<GGenome, Gem::Common::GCommonInterfaceT<GGenome>>
+Gem::Geneva::Genome::GGenome: base public Gem::Courtier::GTypedProcessableT<GGenome, individual_processing_result>
+Gem::Geneva::Genome::GGenome: base public Gem::Geneva::Interface::GRateableI
+Gem::Geneva::Genome::GGenome: protected pure-virtual std::vector<double> evaluate() =0
+Gem::Geneva::Genome::GGenome: protected setNumberOfResults (from Gem::Courtier::GTypedProcessableT)
+Gem::Geneva::Genome::GGenome: public GGenomeSettings& settings()
+Gem::Geneva::Genome::GGenome: public bool randomInit(activityMode const&)
+Gem::Geneva::Genome::GGenome: public const GGenomeSettings& settings() const
+Gem::Geneva::Genome::GGenome: public numberOfResults (from Gem::Courtier::GTypedProcessableT)
+Gem::Geneva::Genome::GGenome: public raw_fitness (from Gem::Geneva::Interface::GRateableI)
+Gem::Geneva::Genome::GGenome: public std::tuple<double, double> getFitnessTuple(std::uint32_t = 0) const
+Gem::Geneva::Genome::GGenome: public std::vector<double> fpParameterValues(activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type, std::size_t> std::array<par_type, N> parameters(activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> std::size_t countParameters(activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> void assignValueVector(std::vector<par_type> const&, activityMode const& = activityMode::DEFAULTACTIVITYMODE)
+Gem::Geneva::Genome::GGenome: public template<typename par_type> void boundaries(std::vector<par_type>&, std::vector<par_type>&, activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
+Gem::Geneva::Genome::GGenome: public transformed_fitness (from Gem::Geneva::Interface::GRateableI)
+Gem::Geneva::Genome::GGenome: public void registerConstraint(const std::shared_ptr<GPreEvaluationValidityCheckT<GGenome>>&)
+Gem::Geneva::Genome::GGenome: public void setGenome(GenomeData const&)
+Gem::Geneva::Genome::GGenome: public void setSettings(const GGenomeSettings&)
+Gem::Geneva::Genome::GGenomeBuilder: public GenomeData build() const
+Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<bool> addBool()
+Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<bool> addBools(ParameterCount auto)
+Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<double> addDouble(const ParameterSpec<double> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<double> addDoubles(ParameterCount auto, const ParameterSpec<double> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<float> addFloat(const ParameterSpec<float> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<float> addFloats(ParameterCount auto, const ParameterSpec<float> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<std::int32_t> addInt32(const ParameterSpec<std::int32_t> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<std::int32_t> addInt32s(ParameterCount auto, const ParameterSpec<std::int32_t> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public std::shared_ptr<const GGenomeLayout> buildLayout() const
+Gem::Geneva::Genome::GGenomeSettings: public bool operator==(const GGenomeSettings&) const =default
+Gem::Geneva::Genome::GGenomeSettings: public static auto settings()
+Gem::Geneva::Genome::GGenomeSettings: public template<typename archive_type> void serialize(archive_type&, const unsigned int)
+Gem::Geneva::Genome::GGenomeSettings: public variable double barrier = Gem::Geneva::WORSTALLOWEDVALIDFITNESS
+Gem::Geneva::Genome::GGenomeSettings: public variable double steepness = Gem::Geneva::FITNESSSIGMOIDSTEEPNESS
+Gem::Geneva::Genome::GGenomeSettings: public variable evaluationPolicy eval_policy = evaluationPolicy::USESIMPLEEVALUATION
+Gem::Geneva::Genome::GGenomeSettings: public variable maxMode max_mode = maxMode::MINIMIZE
+Gem::Geneva::Genome::GGenomeSettings: public void check() const
+Gem::Geneva::Genome::GGenomeT: base public Gem::Common::GReflectiveInterfaceT<derived_type, GGenome>
+Gem::Geneva::Genome::GGenomeT: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GGenomeT: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GGenomeT: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GGenomeT: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GGenomeT: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GGenomeT: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =default
+Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =default
+Gem::Geneva::Genome::GGenomeT: public GGenomeT() =default
+Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT const&) =default
+Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT&&) =default
+Gem::Geneva::Genome::GGenomeT: public static std::string_view archiveTag()
+Gem::Geneva::Genome::GGenomeT: public ~GGenomeT() override
+Gem::Geneva::Genome::GIndividualFactory: base public Gem::Geneva::Genome::GGenomeFactory
+Gem::Geneva::Genome::GIndividualFactory: protected get_ (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactory: protected init_ (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: protected postProcess_ (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: protected post_processor_ (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactory: protected pre_processor_ (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactory: protected virtual void configurationLoaded_() override
+Gem::Geneva::Genome::GIndividualFactory: protected virtual void describeLocalOptions_(Gem::Common::GParserBuilder&) override
+Gem::Geneva::Genome::GIndividualFactory: protected void postProcess_(std::unique_ptr<GGenome>&) override
+Gem::Geneva::Genome::GIndividualFactory: public GFactoryT (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactory: public GIndividualFactory(const GIndividualFactory<derived_type>&)
+Gem::Geneva::Genome::GIndividualFactory: public GIndividualFactory(std::filesystem::path const&)
+Gem::Geneva::Genome::GIndividualFactory: public get (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public getConfigFileName (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public getConfigFilePath (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public get_as (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public load (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public operator() (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public operator= (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public registerPostProcessor (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactory: public registerPreProcessor (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactory: public setConfigFile (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public virtual std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override
+Gem::Geneva::Genome::GIndividualFactory: public virtual std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> getAdaptionConfig(const GGenome&) const override
+Gem::Geneva::Genome::GIndividualFactory: public writeConfigFile (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public ~GFactoryT (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactory: public ~GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactory: public ~GIndividualFactory() override
+Gem::Geneva::Genome::GenomeData: public variable std::shared_ptr<const GGenomeLayout> layout
+Gem::Geneva::Genome::GenomeData: public variable std::vector<double> dv
+Gem::Geneva::Genome::GenomeData: public variable std::vector<float> fv
+Gem::Geneva::Genome::GenomeData: public variable std::vector<std::int32_t> iv
+Gem::Geneva::Genome::GenomeData: public variable std::vector<std::uint8_t> bv
+Gem::Geneva::Genome::ParamHandle: public ParamHandle& adaptionMode(Gem::Geneva::adaptionMode)
+Gem::Geneva::Genome::ParamHandle: public ParamHandle& init(T)
+Gem::Geneva::Genome::ParamHandle: public ParamHandle& init(const std::vector<T>&)
+Gem::Geneva::Genome::ParamHandle: public ParamHandle& label(const std::string&)
+Gem::Geneva::Genome::ParamHandle: public ParamHandle& perimeter(T, T)
+Gem::Geneva::Genome::ParamHandle: public ParamHandle& separateGroups()
+Gem::Geneva::Genome::ParamHandle: public ParamHandle(ChannelLayout<T>*, std::vector<T>*, std::size_t, std::size_t = 1, GGenomeLayout* = nullptr)
+Gem::Geneva::Genome::ParamHandle: public typedef adaption_fp_t<T> adfp
+Gem::Geneva::Genome::Unbounded: public variable T init_range
 Gem::Geneva::Interface::GOptimizerIT: protected GOptimizerIT() =default
 Gem::Geneva::Interface::GOptimizerIT: protected GOptimizerIT(GOptimizerIT<optimizer_type> const&) =default
 Gem::Geneva::Interface::GOptimizerIT: protected GOptimizerIT<optimizer_type>& operator=(GOptimizerIT<optimizer_type> const&) =default
@@ -47,3 +206,693 @@ Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> 
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::unique_ptr<individual_type> getBestIterationIndividual() const
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::vector<std::unique_ptr<individual_type>> getBestGlobalIndividuals() const
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::vector<std::unique_ptr<individual_type>> getBestIterationIndividuals() const
+Gem::Geneva::OptimizationAlgorithms: public enum std::uint8_t stepControl {SELF_ADAPT, SELF_ADAPT_SCALED, ONE_FIFTH, CSA}
+Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(const Detail::GGenome&, const AdaptionDefaults& = {})
+Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Detail::GGenome&)
+Gem::Geneva::OptimizationAlgorithms: public variable GNumberOrAuto automatic
+Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable GNumberOrAuto sigma_sigma = automatic
+Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double ad_prob = DEFAULTADPROB
+Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double flip_ad_prob = DEFAULTFLIPADPROB
+Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double max_sigma = DEFAULTMAXSIGMA
+Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double min_sigma = DEFAULTMINSIGMA
+Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double sigma = DEFAULTSIGMA
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: protected void initFrom(const GGenomeLayout&)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public AdaptionRateCounts resolveAutomaticRates(std::optional<double> = std::nullopt)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig& operator=(GAdaptionConfig&&) =default
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig& operator=(const GAdaptionConfig&) =default
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig(GAdaptionConfig&&) =default
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig(const GAdaptionConfig&) =default
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig(const GGenome&)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig(const GGenomeLayout&)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GLabelConfigHandle forLabel(const std::string&)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<bool> groupBool(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<double> groupDouble(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<float> groupFloat(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<std::int32_t> groupInt32(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<bool>>& boolGroups() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<double>>& doubleGroups() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<float>>& floatGroups() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<std::int32_t>>& int32Groups() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<std::string>& labels() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public double scaledSelfAdaptionRate(double, std::uint32_t) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::int32_t labelId(const std::string&) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t adaptedDimension() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t getMaxRetriesUntilValid() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t getMaxUnsuccessfulAdaptions() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::vector<GroupRef> groupsForLabel(const std::string&) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public virtual ~GAdaptionConfig() =default
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void applyScaledSelfAdaptionRate(double)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void checkActiveGroupsHaveAdaptors(std::string_view) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void checkConsistency(const GGenome&) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void checkConsistency(const GGenomeLayout&) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void installInto(GAuxiliaryStore&) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxRetriesUntilValid(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxUnsuccessfulAdaptions(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void suppressPerGroupSigmaSelfAdaption()
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GAntColonyOptimization>
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view class_name = "GAntColonyOptimization"
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view oa_algorithm_name = "Ant Colony Optimization (continuous)"
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view oa_mnemonic = "acor"
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public typedef GAntColonyOptimizationSettings settings_type
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public bool operator==(const GAntColonyOptimizationSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable double q = DEFAULTACORQ
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable double xi = DEFAULTACORXI
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable std::size_t archive_size = DEFAULTACORARCHIVESIZE
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable std::size_t n_ants = DEFAULTACORNANTS
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GConjugateGradientDescent>
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public static variable std::string_view class_name = "GConjugateGradientDescent"
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public static variable std::string_view oa_algorithm_name = "Conjugate Gradient Descent"
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public static variable std::string_view oa_mnemonic = "cgd"
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public typedef GConjugateGradientDescentSettings settings_type
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public bool operator==(const GConjugateGradientDescentSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable bool central_differences = false
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double error_definition = 1.
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double finite_step = DEFAULTCGDFINITESTEP
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double step_size = DEFAULTCGDSTEPSIZE
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable errorEstimationMode error_estimation = errorEstimationMode::NONE
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable gradientMethod gradient_method = gradientMethod::CONJUGATE_PR_PLUS
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable std::size_t lbfgs_memory = DEFAULTCGDLBFGSMEMORY
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable std::size_t max_failed_retries = 0
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable std::size_t n_starting_points = DEFAULTCGDSTARTINGPOINTS
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GEvolutionaryAlgorithm, GParChild>
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public static variable std::string_view class_name = "GEvolutionaryAlgorithm"
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public static variable std::string_view oa_algorithm_name = "Evolutionary Algorithm"
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public static variable std::string_view oa_mnemonic = "ea"
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public typedef GEvolutionaryAlgorithmSettings settings_type
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: base public Gem::Geneva::OptimizationAlgorithms::GParChildSettings
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public amalgamation_likelihood (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public bool operator==(const GEvolutionaryAlgorithmSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public growth_rate (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_population_size (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public n_parents (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public population_size (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public recombination_method (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable bool recombine_sigma = true
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable double learning_rate_c = 1.
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable sortingMode sorting_mode = DEFAULTEASORTINGMODE
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable stepControl step_control = stepControl::SELF_ADAPT_SCALED
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public static variable std::string_view class_name = "GGeneralizedSimulatedAnnealing"
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public static variable std::string_view oa_algorithm_name = "Generalized Simulated Annealing"
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public static variable std::string_view oa_mnemonic = "gsa"
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public typedef GGeneralizedSimulatedAnnealingSettings settings_type
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public bool operator==(const GGeneralizedSimulatedAnnealingSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double cooling_timescale = DEFAULTGSACOOLING
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double qa = DEFAULTGSAQA
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double qv = DEFAULTGSAQV
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double t0 = DEFAULTGSAT0
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable std::size_t n_chains = DEFAULTGSANCHAINS
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable std::uint32_t reannealing_steps = DEFAULTGSAREANNEAL
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& biGauss(double, GNumberOrAuto, double, double, double, GNumberOrAuto, double, double, double, GNumberOrAuto, double, double, double, bool = false, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& flip(double, double = 0., double = 0., double = 1., adaptionMode = adaptionMode::WITHPROBABILITY)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& gauss(double, GNumberOrAuto, double, double, double, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& intGauss(double, GNumberOrAuto, double, double, double, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle(GroupConfigHandle<double>, GroupConfigHandle<float>, GroupConfigHandle<std::int32_t>, GroupConfigHandle<bool>)
+Gem::Geneva::OptimizationAlgorithms::GNelderMead: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GNelderMead>
+Gem::Geneva::OptimizationAlgorithms::GNelderMead: public static variable std::string_view class_name = "GNelderMead"
+Gem::Geneva::OptimizationAlgorithms::GNelderMead: public static variable std::string_view oa_algorithm_name = "Nelder-Mead Simplex"
+Gem::Geneva::OptimizationAlgorithms::GNelderMead: public static variable std::string_view oa_mnemonic = "nm"
+Gem::Geneva::OptimizationAlgorithms::GNelderMead: public typedef GNelderMeadSettings settings_type
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public bool operator==(const GNelderMeadSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double alpha = DEFAULTNMALPHA
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double gamma = DEFAULTNMGAMMA
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double initial_edge = DEFAULTNMINITIALEDGE
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double rho = DEFAULTNMRHO
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double sigma = DEFAULTNMSIGMA
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::size_t max_failed_retries = 0
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::size_t n_simplices = DEFAULTNMSIMPLICES
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::uint32_t restart_threshold = DEFAULTNMRESTARTTHRESHOLD
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Common::GContainerT<T, UniquePtrStorage<T, container_type>>
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Common::GReflectiveInterfaceBaseT<GOptimizationAlgorithmBase, Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Geneva::Interface::GOptimizerIT<GOptimizationAlgorithmBase>
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Gem::Courtier::submission_status_t workOn(std::vector<std::unique_ptr<Genome::GGenome>>&, std::size_t, std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Gem::Courtier::submission_status_t workOnPopulation(std::size_t, std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected compare_ (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected data_cnt_ (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected load_ (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable Gem::Hap::GRandom gr_
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::uniform_real_distribution<double> uniform_real_distribution_
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::unique_ptr<Gem::Common::Concurrency::GThreadPool> tp_ptr_
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool reapsLateReturns() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual std::uint32_t lateReturnMaxAge() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void finalize()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void init()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void initRunState_()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void resetToOptimizationStart_()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void countEvaluations_(std::uint64_t)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void discardUnusableItems_(const Gem::Courtier::submission_status_t&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void markIteration()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resetIndividualPersonalities()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resetStallCounter()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resizePopulation_(std::size_t, SlotFill)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setDefaultPopulationSize(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setIndividualPersonalities()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ContainerType (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GContainerT (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase() =default
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase(GOptimizationAlgorithmBase const&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public StoredType (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ValueType (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public assign (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public at (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public attachViewTo (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public back (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public begin (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool afterFirstIteration() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool cp_mnemonic_fits(const std::filesystem::path&) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool halted() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool hasMonitors() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool inFirstIteration() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool modifyForTest()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool progress() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool resumedFromCheckpoint() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public capacity (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public cbegin (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public cend (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clear (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clone_at (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clone_into_stored (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public compare_base (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public const_iterator (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public const_reference (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public const_reverse_iterator (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public count (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public crbegin (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public crend (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public crossOver (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public data (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public difference_type (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public emplace (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public emplace_back (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public emplace_front (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public empty (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public end (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public erase (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public filteredView (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public find (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public front (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getAlgorithmName (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestGlobalIndividual (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestGlobalIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestIterationIndividual (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestIterationIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getDataCopy (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getIteration (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public insert (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public insert_clone (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public insert_noclone (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public iterator (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public max_size (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator!= (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator<=> (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator= (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator= (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator== (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator[] (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public optimize (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pop_back (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pop_front (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pure-virtual GOptimizationAlgorithmSettings& settings() =0
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pure-virtual const GOptimizationAlgorithmSettings& settings() const =0
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public push_back (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public push_back_clone (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public push_back_noclone (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public push_front (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public rbegin (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public reference (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public rend (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public reserve (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public resize (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public resize_clone (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public resize_empty (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public resize_noclone (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public reverse_iterator (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public shrink_to_fit (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public size (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public size_type (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static variable std::string_view class_name = "GOptimizationAlgorithmBase"
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static void retainIntegrableLateReturns(std::vector<std::unique_ptr<Genome::GGenome>>&, std::set<Gem::Courtier::SUBMISSION_UUID_TYPE>&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getDefaultPopulationSize() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getNProcessableItems() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getPopulationSize() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string getAlgorithmMnemonic() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::tuple<double, double> getBestCurrentPrimaryFitness() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::tuple<double, double> getBestKnownPrimaryFitness() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getChainOffset() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getStallCounter() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getStartIteration() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint64_t getNEvaluations() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template<typename target_type> std::shared_ptr<target_type> individual_cast(std::size_t) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public value_type (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public viewCast_ (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual bool hasAdaptionConfig() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual void setAdaptionConfig(std::shared_ptr<GAdaptionConfig>)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void addCleanStoredBests(Genome::GGenomeFixedSizePriorityQueue&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkSettings() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkpoint(bool) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void informationUpdate(const infoMode&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void loadCheckpoint(std::filesystem::path const&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void registerMonitor(const std::shared_ptr<GBasePluggableOM>&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void resetMonitors()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void resetToOptimizationStart()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void saveCheckpoint(std::filesystem::path const&) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void setChainOffset(std::uint32_t)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ~GContainerT (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ~GOptimizationAlgorithmBase() override=default
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: protected void check() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public bool operator==(const GOptimizationAlgorithmSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::GHmsDuration max_duration {}
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::GHmsDuration min_duration {}
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool cp_overwrite = true
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool emit_termination_reason = DEFAULTEMITTERMINATIONREASON
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool has_quality_threshold = false
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool terminate_on_file_modification
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable double late_return_cap_factor = DEFAULTLATERETURNCAPFACTOR
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable double quality_threshold = DEFAULTQUALITYTHRESHOLD
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::int32_t cp_interval = DEFAULTCHECKPOINTIT
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::optional<std::string> termination_file
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::string cp_base_name
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::string cp_directory = DEFAULTCPDIR
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint16_t n_adaption_threads = 0
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t max_iterations = DEFAULTMAXIT
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t max_stall_iterations = DEFAULTMAXSTALLIT
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t min_iterations = DEFAULTMINIT
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t report_interval = DEFAULTREPORTITER
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t stall_counter_threshold = DEFAULTSTALLCOUNTERTHRESHOLD
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint64_t late_return_ttl = DEFAULTLATERETURNTTL
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: protected void check() const
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public bool operator==(const GParChildSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable double amalgamation_likelihood = DEFAULTAMALGAMATIONLIKELIHOOD
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable duplicationScheme recombination_method = duplicationScheme::RANDOMDUPLICATIONSCHEME
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable std::size_t growth_rate = 0
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable std::size_t max_population_size = 0
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable std::size_t n_parents = DEFAULTEANPARENTS
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable std::size_t population_size = DEFAULTEAPOPULATIONSIZE
+Gem::Geneva::OptimizationAlgorithms::GParameterScan: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GParameterScan>
+Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std::string_view class_name = "GParameterScan"
+Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std::string_view oa_algorithm_name = "Parameter Scan"
+Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std::string_view oa_mnemonic = "ps"
+Gem::Geneva::OptimizationAlgorithms::GParameterScan: public typedef GParameterScanSettings settings_type
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public bool operator==(const GParameterScanSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable bool scan_randomly = true
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::size_t max_failed_retries = 0
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::size_t population_size = DEFAULTPOPULATIONSIZE
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::string parameter_options = "d(0, -10., 10., 100), d(1, -10., 10., 100)"
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public static variable std::string_view class_name = "GSepCmaEvolutionStrategy"
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public static variable std::string_view oa_algorithm_name = "Separable CMA / CSA Evolution Strategy"
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public static variable std::string_view oa_mnemonic = "sepcma"
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public typedef GSepCmaEvolutionStrategySettings settings_type
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public bool operator==(const GSepCmaEvolutionStrategySettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable bool pareto_mode = false
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable bool use_diagonal_cma = true
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable double initial_sigma = 0.3
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable std::size_t lambda = DEFAULTSEPCMALAMBDA
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable std::size_t mu = 0
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GSimulatedAnnealing, GParChild>
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public static variable std::string_view class_name = "GSimulatedAnnealing"
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public static variable std::string_view oa_algorithm_name = "Simulated Annealing"
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public static variable std::string_view oa_mnemonic = "sa"
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public typedef GSimulatedAnnealingSettings settings_type
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: base public Gem::Geneva::OptimizationAlgorithms::GParChildSettings
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public amalgamation_likelihood (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public bool operator==(const GSimulatedAnnealingSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public growth_rate (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_population_size (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public n_parents (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public population_size (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public recombination_method (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public variable double alpha = SA_ALPHA
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public variable double t0 = SA_T0
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GStandardPSO2011>
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public static variable std::string_view class_name = "GStandardPSO2011"
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public static variable std::string_view oa_algorithm_name = "Standard PSO 2011"
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public static variable std::string_view oa_mnemonic = "spso2011"
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public typedef GStandardPSO2011Settings settings_type
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public bool operator==(const GStandardPSO2011Settings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t n_informants
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t swarm_size = DEFAULTSPSOSWARMSIZE
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GSwarmAlgorithm>
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public static variable std::string_view class_name = "GSwarmAlgorithm"
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public static variable std::string_view oa_algorithm_name = "Swarm Algorithm"
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public static variable std::string_view oa_mnemonic = "swarm"
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public typedef GSwarmAlgorithmSettings settings_type
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public bool operator==(const GSwarmAlgorithmSettings&) const =default
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public has_quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable bool random_fill_up = true
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double c_global = DEFAULTCGLOBAL
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double c_neighborhood = DEFAULTCNEIGHBORHOOD
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double c_personal = DEFAULTCPERSONAL
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double c_velocity = DEFAULTCVELOCITY
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double velocity_range_percentage = DEFAULTVELOCITYRANGEPERCENTAGE
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable std::size_t n_neighborhood_members = DEFAULTNNEIGHBORHOODMEMBERS
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable std::size_t n_neighborhoods = DEFAULTNNEIGHBORHOODS
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable std::uint32_t repulsion_threshold = DEFREPULSIONTHRESHOLD
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable updateRule update_rule = DEFAULTUPDATERULE
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& biGauss(adfp, GNumberOrAuto, adfp, adfp, adfp, GNumberOrAuto, adfp, adfp, adfp, GNumberOrAuto, adfp, adfp, adfp, bool = false, adfp = static_cast<adfp>(0), std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, adfp = static_cast<adfp>(0), adfp = static_cast<adfp>(1))
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& flip(double, double = 0., double = 0., double = 1., adaptionMode = adaptionMode::WITHPROBABILITY)
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& gauss(adfp, GNumberOrAuto, adfp, adfp, adfp, adfp = static_cast<adfp>(0), std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, adfp = static_cast<adfp>(0), adfp = static_cast<adfp>(1))
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& intGauss(double, GNumberOrAuto, double, double, double, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle(std::vector<GroupSpec<T>*>)
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public std::size_t size() const
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public typedef adaption_fp_t<T> adfp
+Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public StandaloneAdapter(const Detail::GGenome&, const std::shared_ptr<GAdaptionConfig>&)
+Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public std::size_t adapt(Detail::GGenome&)
