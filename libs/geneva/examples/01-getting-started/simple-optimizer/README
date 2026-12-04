@@ -17,7 +17,11 @@ o The option "-a <algorithm-mnemonic>". It lets you choose from the registered o
   descent, "ps" for parameter scans). A comma-separated list such as -a "ea,cgd" chains
   the algorithms: the same set of individuals is optimized by each of them in turn. An
   entry may name files of its own in parentheses, each as name=path, e.g. its settings
-  file, -a "ea(settings=./my-ea.json),cgd" (the file must exist). By default, the executable uses an evolutionary algorithm.
+  file, -a "ea(settings=./my-ea.json),cgd" (the file must exist). By default, the
+  executable uses an evolutionary algorithm. How it changes the parameters is given
+  with the algorithm as its adaption file: -a "ea(adaption=config/GSimpleOptimizerAdaption.json)"
+  starts every parameter with a sigma of 10% of its range (the build places the
+  file in config/); without one, the algorithm derives the library default and says so.
 o The option "-c <consumer-mnemonic>" selects where the evaluations run. The default,
   "stc", uses all cores of the local machine ("--n_worker_threads 1" makes it serial).
   "beast" distributes the work over the network (websocket), "mpi" over an MPI job, and

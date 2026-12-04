@@ -112,13 +112,14 @@ ENDFOREACH ()
 SET ( PROGRAM_MODE_CONFIG ${CMAKE_CURRENT_BINARY_DIR}/program-mode/config )
 FILE ( GENERATE OUTPUT ${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json CONTENT "{
   \"program\": \"$<TARGET_FILE:GSimpleOptimizer>\",
+  \"arguments\": [ \"-a\", \"ea(adaption=config/GSimpleOptimizerAdaption.json)\" ],
   \"base_config_directory\": \"$<TARGET_FILE_DIR:GSimpleOptimizer>/config\",
   \"fixed\": { \"GEvolutionaryAlgorithm.json\":
     { \"max_stall_iterations\": 0, \"cp_interval\": 0, \"report_interval\": 1 } },
   \"knobs\": [
     { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"population/size\", \"type\": \"int\",
       \"lower\": 6, \"upper\": 30, \"init\": 12 },
-    { \"file\": \"GFunctionIndividual.json\", \"key\": \"sigma1\", \"type\": \"double\",
+    { \"file\": \"GSimpleOptimizerAdaption.json\", \"key\": \"defaults/double/sigma\", \"type\": \"double\",
       \"lower\": 0.001, \"upper\": 0.5, \"init\": 0.025 } ],
   \"budget\": { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"max_iterations\",
     \"start\": 2, \"factor\": 1.5, \"cap\": 10 }
@@ -144,7 +145,7 @@ SET ( FIRST_STOP_DIR ${CMAKE_CURRENT_BINARY_DIR}/program-mode-first-stop )
 FILE ( GENERATE OUTPUT ${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json CONTENT "{
   \"program\": \"/bin/sh\", \"arguments\": [ \"-c\", \"kill -USR1 $PPID; exec sleep 30\" ],
   \"base_config_directory\": \"$<TARGET_FILE_DIR:GSimpleOptimizer>/config\",
-  \"knobs\": [ { \"file\": \"GFunctionIndividual.json\", \"key\": \"sigma1\", \"type\": \"double\",
+  \"knobs\": [ { \"file\": \"GSimpleOptimizerAdaption.json\", \"key\": \"defaults/double/sigma\", \"type\": \"double\",
       \"lower\": 0.001, \"upper\": 0.5, \"init\": 0.025 } ],
   \"budget\": { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"max_iterations\",
     \"start\": 2, \"factor\": 1, \"cap\": 2 }

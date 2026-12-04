@@ -71,10 +71,6 @@
 #include "geneva/genome/GIndividualFactory.hpp"
 #include "hap/GRandomT.hpp"
 
-namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace Gem::Geneva::OptimizationAlgorithms
-
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
@@ -391,13 +387,6 @@ using GDatStore = Gem::Common::GSingletonT<Gem::Geneva::Individuals::networkData
 // "training_data_file" is set in neuralNetworkOptions() -- as when the generic optimizer loads the
 // individual as a module; example neural-network writes it into ./DataSets of its build directory.
 const std::string GNN_DEF_DATAFILE = "./DataSets/hyper_cube.dat";
-constexpr double GNN_DEF_ADPROB = 0.05;
-constexpr double GNN_DEF_ADAPTADPROB = 0.1;
-constexpr double GNN_DEF_MINADPROB = 0.05;
-constexpr double GNN_DEF_MAXADPROB = 1.;
-constexpr double GNN_DEF_SIGMA = 0.1;
-constexpr double GNN_DEF_MINSIGMA = 0.01;
-constexpr double GNN_DEF_MAXSIGMA = 0.2;
 constexpr double GNN_DEF_MINVAR = -10.;
 constexpr double GNN_DEF_MAXVAR = 10.;
 constexpr transferFunction GNN_DEF_TRANSFER = transferFunction::SIGMOID;
@@ -618,32 +607,13 @@ public:
      */
     GNeuralNetworkIndividual(
         [[maybe_unused]] const double &min,
-        [[maybe_unused]] const double &max,
-        [[maybe_unused]] const double &sigma,
-        [[maybe_unused]] const Gem::Common::GNumberOrAuto &sigma_sigma,
-        [[maybe_unused]] const double &min_sigma,
-        [[maybe_unused]] const double &max_sigma,
-        [[maybe_unused]] const double &ad_prob,
-        [[maybe_unused]] const double &adapt_ad_prob,
-        [[maybe_unused]] const double &min_ad_prob,
-        [[maybe_unused]] const double &max_ad_prob
+        [[maybe_unused]] const double &max
     );
 
     /**
      * @brief Initialization according to user-specifications.
      */
-    void init(
-        [[maybe_unused]] const double &min,
-        [[maybe_unused]] const double &max,
-        [[maybe_unused]] const double &sigma,
-        [[maybe_unused]] const Gem::Common::GNumberOrAuto &sigma_sigma,
-        [[maybe_unused]] const double &min_sigma,
-        [[maybe_unused]] const double &max_sigma,
-        [[maybe_unused]] const double &ad_prob,
-        [[maybe_unused]] const double &adapt_ad_prob,
-        [[maybe_unused]] const double &min_ad_prob,
-        [[maybe_unused]] const double &max_ad_prob
-    );
+    void init([[maybe_unused]] const double &min, [[maybe_unused]] const double &max);
 
     /**
      * @brief Sets the type of the transfer function.
@@ -998,14 +968,6 @@ public:
      * the per-weight Gauss-adaptor settings plus the parameter init range and transfer function.
      */
     struct Config {
-        double ad_prob = GNN_DEF_ADPROB;
-        double adapt_ad_prob = GNN_DEF_ADAPTADPROB;
-        double min_ad_prob = GNN_DEF_MINADPROB;
-        double max_ad_prob = GNN_DEF_MAXADPROB;
-        double sigma = GNN_DEF_SIGMA;
-        Gem::Common::GNumberOrAuto sigma_sigma = Gem::Common::automatic;
-        double min_sigma = GNN_DEF_MINSIGMA;
-        double max_sigma = GNN_DEF_MAXSIGMA;
         double min_var = GNN_DEF_MINVAR;
         double max_var = GNN_DEF_MAXVAR;
         transferFunction t_f = GNN_DEF_TRANSFER;
@@ -1017,38 +979,6 @@ public:
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
-                setting(
-                    "ad_prob",
-                    &Config::ad_prob,
-                    "The probability for random adaptions of values in evolutionary algorithms"
-                ),
-                setting(
-                    "adapt_ad_prob",
-                    &Config::adapt_ad_prob,
-                    "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this "
-                    "feature"
-                ),
-                setting(
-                    "min_ad_prob",
-                    &Config::min_ad_prob,
-                    "The lower allowed boundary for ad_prob-variation"
-                ),
-                setting(
-                    "max_ad_prob",
-                    &Config::max_ad_prob,
-                    "The upper allowed boundary for ad_prob-variation"
-                ),
-                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES"),
-                setting(
-                    "sigma_sigma",
-                    &Config::sigma_sigma,
-                    "The self-adaption rate of sigma: "
-                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
-                    "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2)"
-                ),
-                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma"),
-                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma"),
                 setting(
                     "min_var",
                     &Config::min_var,
@@ -1072,11 +1002,6 @@ public:
      * @brief Builds the flat weight genome (structure only) for the geometry in the global data store.
      */
     static Genome::GenomeData buildGenome(const Config &c);
-    /**
-     * @brief The OA-owned Gauss adaption config: every weight group gets the configured Gauss adaptor.
-     */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     /**
      * @brief Per-object post-config hook: applies the (non-genome) transfer function to a produced individual.
      */
@@ -1145,8 +1070,8 @@ private:
 /**
  * A factory for GNeuralNetworkIndividual objects: an alias for the generic, config-driven
  * GIndividualFactory, for which GNeuralNetworkIndividual supplies Config::settings() and the static
- * buildGenome / buildAdaptionConfig / applyConfig hooks. Call sites use ctor(path),
- * get_as<>(), getAdaptionConfig() and registerContentCreator().
+ * buildGenome / applyConfig hooks. Call sites use ctor(path), get_as<>() and
+ * registerContentCreator().
  */
 using GNeuralNetworkIndividualFactory =
     Gem::Geneva::Genome::GIndividualFactory<GNeuralNetworkIndividual>;

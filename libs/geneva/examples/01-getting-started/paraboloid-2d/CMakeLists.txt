@@ -38,8 +38,7 @@
 #     bespoke driver. Configuration is auto-created from code defaults on first run.
 #
 # One source serves both: the individual supplies the config-driven factory hooks (Config with its settings() /
-# buildGenome / buildAdaptionConfig) the module path needs while keeping its constructor and one-argument
-# buildAdaptionConfig for the compiled-in driver. The two artifacts are separate binaries (one process each),
+# buildGenome) the module path needs while keeping its constructor for the compiled-in driver. The two artifacts are separate binaries (one process each),
 # so the single archive registration is never duplicated.
 
 # (1) The compiled-in variant -> executable GParaboloid2D-fixed.

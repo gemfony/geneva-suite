@@ -717,3 +717,17 @@ TEST_CASE(
     in_code.forLabel("fine").gauss({.sigma = 0.01, .max_sigma = 0.7});
     CHECK(*rules.resolve(ind) == in_code);
 }
+
+TEST_CASE(
+    "Every adaption file Geneva ships for its individuals reads",
+    "[adaptcfg][adaptionfile]"
+) {
+    // Guards against a shipped file that a renamed key or a typo breaks: it is read only by a user
+    std::size_t n_files = 0;
+    for(auto const &entry : std::filesystem::directory_iterator(GENEVA_ADAPTION_DIR)) {
+        INFO(entry.path().string());
+        CHECK_NOTHROW(OA::GAdaptionRules(entry.path()));
+        ++n_files;
+    }
+    CHECK(n_files == 6);
+}

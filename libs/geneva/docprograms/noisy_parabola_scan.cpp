@@ -350,7 +350,12 @@ int main() {
     for(std::size_t p = 1; p < N_PARENTS; ++p) {
         pop->push_back(makeIndividual(problem));
     }
-    pop->setAdaptionConfig(Individuals::GFunctionIndividual::buildAdaptionConfig(*parent, problem));
+    pop->setAdaptionConfig(
+        OA::defaultAdaptionConfig(
+            *parent,
+            {.adapt_adaption_probability = 0.1, .min_adaption_probability = 0.05}
+        )
+    );
     pop->registerMonitor(monitor);
 
     // One consumer per process (Invariant 5); a single thread is plenty for 720 evaluations.

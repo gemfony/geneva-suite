@@ -55,10 +55,6 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 
-namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace Gem::Geneva::OptimizationAlgorithms
-
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
@@ -109,11 +105,6 @@ public:
      */
     std::tuple<double, double> getLine() const;
 
-    /**
-     * @brief The OA-owned adaption config authoring this genome's two Gauss groups (offset + slope).
-     */
-    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> getAdaptionConfig() const;
-
     //---------------------------------------------------------------------------
     // GIndividualFactory<GLineFitIndividual> hooks. These make GLineFitIndividual a
     // config-driven flat individual, hence packageable as a runtime-loadable module: the generic factory
@@ -148,11 +139,6 @@ public:
      * each its own Gauss group. Independent of the data points.
      */
     static Genome::GenomeData buildGenome(const Config &c);
-    /**
-     * @brief The OA-owned adaption config: the offset a and slope b each get the line-fit Gauss settings.
-     */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     /**
      * @brief Per-object post-config hook: opens the config-named data file at runtime and loads the (x,y)
      * points into the produced individual. An empty path leaves the point set empty.

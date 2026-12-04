@@ -84,12 +84,8 @@ Gem::Geneva::GOptimizer: public virtual ~GOptimizer() =default
 Gem::Geneva::GOptimizer: public void addAlgorithm(const std::shared_ptr<GOABase>&)
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&)
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, OA::GAlgorithmFiles const&)
-Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, std::filesystem::path const&, std::shared_ptr<OA::GAdaptionConfig> = {})
-Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, std::shared_ptr<OA::GAdaptionConfig>)
 Gem::Geneva::GOptimizer: public void clear() noexcept
 Gem::Geneva::GOptimizer: public void push_back(std::shared_ptr<Genome::GGenome>)
-Gem::Geneva::GOptimizer: public void registerAdaptionConfig(const std::string&, std::shared_ptr<OA::GAdaptionConfig>)
-Gem::Geneva::GOptimizer: public void registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfig>)
 Gem::Geneva::GOptimizer: public void registerContentCreator(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>>&)
 Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(const std::shared_ptr<GOABase>&)
 Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(std::string const&)
@@ -175,7 +171,6 @@ Gem::Geneva::Genome::GIndividualFactory: public registerPostProcessor (from Gem:
 Gem::Geneva::Genome::GIndividualFactory: public registerPreProcessor (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactory: public setConfigFile (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactory: public virtual std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override
-Gem::Geneva::Genome::GIndividualFactory: public virtual std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> getAdaptionConfig(const GGenome&) const override
 Gem::Geneva::Genome::GIndividualFactory: public writeConfigFile (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactory: public ~GFactoryT (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactory: public ~GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
@@ -643,9 +638,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toStream
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public value_type (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public viewCast_ (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual bool hasAdaptionConfig() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual void setAdaptionConfig(std::shared_ptr<GAdaptionConfig>)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void addCleanStoredBests(Genome::GGenomeFixedSizePriorityQueue&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkSettings() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkpoint(bool) const

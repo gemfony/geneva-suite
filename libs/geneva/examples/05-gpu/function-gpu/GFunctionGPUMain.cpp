@@ -284,8 +284,8 @@ int main(int argc, char **argv) {
             auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
                 Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
             );
-            // The adapting algorithms (EA / SA) take the adaption configuration the factory authors by
-            // themselves.
+            // How the adapting algorithms (EA / SA) change the individuals is given with the algorithm,
+            // -a "ea(adaption=GFunctionIndividual.json)" (the file Geneva ships, placed beside the program).
             go.registerContentCreator(gfi_ptr);
 
             // Default algorithm is "ea"; override on the command line (e.g. --optimization_algorithms "sa").

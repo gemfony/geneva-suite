@@ -101,6 +101,12 @@ FILE ( COPY ${CMAKE_CURRENT_SOURCE_DIR}/pictures DESTINATION ${CMAKE_CURRENT_BIN
 ADD_DEPENDENCIES ( ${EXECUTABLENAME} GImageIndividual )
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker/config
 	--module $<TARGET_FILE:GImageIndividual> )
+# The adaption file joins the materialized configuration (after it, as POST_BUILD steps run in
+# order), so that the key algorithms of GOptimizer.json finds it as config/GImageAdaption.json and
+# the meta-optimization's sub-runs get it with the other files
+ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/GImageAdaption.json
+		${CMAKE_CURRENT_BINARY_DIR}/config/GImageAdaption.json )
 
 # Device-free end-to-end test: the launcher loads the module and optimizes the loaded individual on the CPU
 # (--consumer stc uses the individual's own evaluate()). This exercises the module load (individual +
@@ -125,7 +131,7 @@ ENDFOREACH ()
 GEM_ADD_BEST_OF_TEST ( NAME GCUDAWorker_CPU ATTEMPTS 3 IMPROVES
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer stc
-		-a "ea(settings=${_test_settings}/ea-2-iterations.json)" )
+		-a "ea(settings=${_test_settings}/ea-2-iterations.json, adaption=config/GImageAdaption.json)" )
 SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
 GEM_TEST_SIZE(GCUDAWorker_CPU L)
 
@@ -205,7 +211,7 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 4
 			${MPIEXEC_PREFLAGS} $<TARGET_FILE:${EXECUTABLENAME}> ${MPIEXEC_POSTFLAGS}
 			--module $<TARGET_FILE:GImageIndividual> --consumer mpi
-			-a "ea(settings=${_test_settings}/ea-1-iterations.json)"
+			-a "ea(settings=${_test_settings}/ea-1-iterations.json, adaption=config/GImageAdaption.json)"
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	)
 	SET_TESTS_PROPERTIES ( GCUDAWorker_NetworkedClient PROPERTIES

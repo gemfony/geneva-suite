@@ -254,12 +254,17 @@ std::vector<Showcase> showcases() {
          .start = std::nullopt,
          .iterations = ITERATIONS,
          .make =
-             [](Ind const &proto, Cfg const &c) {
+             [](Ind const &proto, Cfg const &) {
                  auto const oa = std::make_shared<OA::GEvolutionaryAlgorithm>();
                  oa->settings().population_size = 30;
                  oa->settings().n_parents = 6;
                  oa->push_back(proto.clone());
-                 oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));
+                 oa->setAdaptionConfig(
+                     OA::defaultAdaptionConfig(
+                         proto,
+                         {.adapt_adaption_probability = 0.1, .min_adaption_probability = 0.05}
+                     )
+                 );
                  return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
              }},
         {.mnemonic = "sepcma",
@@ -283,12 +288,17 @@ std::vector<Showcase> showcases() {
          .start = std::array<double, 2>{2.75, 2.75},
          .iterations = 100,
          .make =
-             [](Ind const &proto, Cfg const &c) {
+             [](Ind const &proto, Cfg const &) {
                  auto const oa = std::make_shared<OA::GSimulatedAnnealing>();
                  oa->settings().population_size = 30;
                  oa->settings().n_parents = 6;
                  oa->push_back(proto.clone());
-                 oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));
+                 oa->setAdaptionConfig(
+                     OA::defaultAdaptionConfig(
+                         proto,
+                         {.adapt_adaption_probability = 0.1, .min_adaption_probability = 0.05}
+                     )
+                 );
                  return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
              }},
         {.mnemonic = "gsa",

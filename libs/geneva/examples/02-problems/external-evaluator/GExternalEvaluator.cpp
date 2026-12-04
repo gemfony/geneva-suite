@@ -66,9 +66,10 @@ int main(int argc, char **argv) {
             Individuals::GEXTERNALEVALUATORINDIVIDUALCONFIGFILE
         );
 
-        // Add a content creator so GOptimizer can generate its own individuals, if necessary^
-        // The adapting algorithms (EA / SA) take the Gauss / bi-Gauss adaptor the factory authors for the
-        // active variables by themselves (fixed variables stay un-adapted).
+        // Add a content creator so GOptimizer can generate its own individuals, if necessary. How the
+        // adapting algorithms (EA / SA) change the active variables is given with the algorithm,
+        // -a "ea(adaption=GExternalEvaluatorIndividual.json)" (the file Geneva ships, placed beside the
+        // program); fixed variables stay un-adapted.
         go.registerContentCreator(geei_ptr);
 
         // Add a default optimization algorithm to the GOptimizer object

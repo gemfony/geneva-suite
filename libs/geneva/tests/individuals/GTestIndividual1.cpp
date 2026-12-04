@@ -81,7 +81,7 @@ GTestIndividual1::GTestIndividual1() {
  *         settings (sigma 0.025, sigma_sigma 0.1, min_sigma 1e-3, max_sigma 1.0, ad_prob 1.0)
  */
 std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GTestIndividual1::getAdaptionConfig() const {
+GTestIndividual1::testAdaptionConfig() const {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
     auto cfg = OA::makeAdaptionConfig(*this);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
@@ -124,7 +124,8 @@ std::vector<double> GTestIndividual1::evaluate() {
  */
 bool GTestIndividual1::modifyForTest() {
     Genome::GGenome::modifyForTest();
-    Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter(*this, getAdaptionConfig()).adapt(*this);
+    Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter(*this, testAdaptionConfig())
+        .adapt(*this);
     return true;
 }
 

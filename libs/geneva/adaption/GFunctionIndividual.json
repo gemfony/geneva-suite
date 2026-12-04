@@ -1,0 +1,22 @@
+// The adaption file of GFunctionIndividual: the numbers an adapting algorithm (EA, SA) was tuned
+// with for it, e.g. geneva-optimize --individual GFunctionIndividual
+//   -a "ea(adaption=<geneva data directory>/adaption/GFunctionIndividual.json)"
+// Every double parameter gets a Gauss adaptor. For the bi-Gauss adaptor, write
+// "adaptor": { "value": "bigauss" } with the numbers sigma1, sigma2 and delta (0.025, 0.025 and
+// 0.05 were tuned for it) instead.
+{
+  "defaults": {
+    "double": {
+      "adaptor": { "value": "gauss" },
+      "sigma": { "value": 0.025 },
+      "sigma_sigma": { "value": "auto" },
+      "min_sigma": { "value": 0.001 },
+      "max_sigma": { "value": 1.0 },
+      "adaption_probability": { "value": 1.0 },
+      "adapt_adaption_probability": { "value": 0.1 },
+      "min_adaption_probability": { "value": 0.05 },
+      "max_adaption_probability": { "value": 1.0 },
+      "adaption_threshold": { "value": 1 }
+    }
+  }
+}

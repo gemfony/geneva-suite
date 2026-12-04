@@ -146,13 +146,33 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Migration:* replace `double fitnessCalculation()` with
   `std::vector<double> evaluate()` returning the raw vector.
 - **The genome is pure data; mutation lives on the algorithm.** Adaptors are no longer
-  attached to parameters. Author them on an **OA-owned `GAdaptionConfig`** (via
-  `OA::makeAdaptionConfig(genome)` and the fluent API) and distribute it
-  (`setAdaptionConfig`, `GOptimizer::addAlgorithm(mnemonic, ..., cfg)`,
-  `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)`, or `OA::StandaloneAdapter`); the most specific
-  wins, then the problem's own (`GGenomeFactory::getAdaptionConfig()`). An adapting algorithm with
-  **no** config derives the default from the genome (`OA::defaultAdaptionConfig()`) and logs that it
-  does; a given config that leaves an active group without an adaptor is refused at the start.
+  attached to parameters, and the problem knows nothing of them. An adapting algorithm (EA, SA)
+  takes its **adaption file** with it, `-a "ea(adaption=mut.json)"` (or the key `algorithms`, or
+  `GOptimizer::addAlgorithm(mnemonic, files)`): rules per value type and per label
+  (`OA::GAdaptionRules`), resolved for the genome when the run starts. In code a typed algorithm
+  object takes a `GAdaptionConfig` (`OA::makeAdaptionConfig(genome)` and the fluent API) with
+  `setAdaptionConfig()`, or the rules of a file with `setAdaptionRules()`; `OA::StandaloneAdapter`
+  adapts a genome without an algorithm. An adapting algorithm with **no** configuration derives the
+  default from the genome (`OA::defaultAdaptionConfig()`) and logs that it does; a configuration
+  that leaves an active group without an adaptor is refused at the start. Gone, each a second way to
+  the same result: `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)` with its registry,
+  `addAlgorithm(mnemonic, cfg)` and `addAlgorithm(mnemonic, settings_file, cfg)`, the algorithm
+  base's `setAdaptionConfig()` / `hasAdaptionConfig()` (they stay on `GParChild`), the problem's hook
+  `GGenomeFactory::getAdaptionConfig()` with the individuals' `buildAdaptionConfig()` /
+  `getAdaptionConfig()`, and the mutation keys of the individuals' files (`sigma*`, `ad_prob*`,
+  `delta*`, `use_bi_gaussian`, `adaption_threshold`; the Mona Lisa's `loc_*`).
+  *Migration:* move such keys into an adaption file (the files Geneva ships for its individuals lie
+  in `libs/geneva/adaption/`, installed into `adaption/` below the data prefix) and name it with
+  the algorithm; a program with an algorithm object sets the configuration on it.
+- **The adaptors take their numbers as named settings.** `gauss()`, `biGauss()`, `intGauss()` and
+  `flip()` take one aggregate each, `GaussSettings`, `BiGaussSettings`, `Int32GaussSettings`,
+  `FlipSettings`, whose fields carry the library defaults: `gauss({.sigma = 0.1})`. The positional
+  overloads are gone, and `OA::AdaptionDefaults` with them (`defaultAdaptionConfig(genome, gauss,
+  flip)` takes the aggregates). The probabilities are spelled out: `adaption_probability`,
+  `adapt_adaption_probability`, `min_adaption_probability`, `max_adaption_probability`; an adaption
+  file has the same keys. A sigma (and a bi-Gauss delta) is a fraction of the parameter's range.
+  *Migration:* `gauss(s, ss, lo, hi, p)` becomes `gauss({.sigma = s, .sigma_sigma = ss,
+  .min_sigma = lo, .max_sigma = hi, .adaption_probability = p})`.
 - **A given self-adaption rate is used; one left out is chosen by the algorithm.** A rate
   (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`, `sigma_delta` of `biGauss()`) is a number or
   automatic: `OA::automatic` in place of the number in `gauss()`, `biGauss()`, `intGauss()` (a
@@ -162,8 +182,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `SELF_ADAPT_SCALED`, SA, a loaded algorithm, `StandaloneAdapter`). An automatic rate gets the number
   used before: the dimension-scaled rate under `SELF_ADAPT_SCALED` (`learning_rate_c` acts on it
   only), 0.2 otherwise and on int32 groups; the start of a run states it. The derived default
-  (`OA::AdaptionDefaults`) and the rate keys of the library's individuals, the quickstart and the
-  examples are automatic, so a program that gives no rate searches as before. Under `ONE_FIFTH` /
+  (`OA::defaultAdaptionConfig()`) and the rates of the adaption files shipped with the individuals,
+  the quickstart and the examples are automatic, so a program that gives no rate searches as before. Under `ONE_FIFTH` /
   `CSA` a log line counts the given rates the global step width does not use, and a bi-Gauss group,
   which neither self-adapted nor followed it, is refused. `GAdaptionConfig::setStepControl()`,
   `getStepControl()`, `setLearningRateConstant()` and `getLearningRateConstant()` are gone (the EA
@@ -206,7 +226,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   into `[lo, hi)` on every write; an out-of-range **external assignment throws**.
 - **Mutation parameters are dimensionless fractions of a parameter's range** (σ, σ
   bounds, the GD/CGD step, the PSO velocity fraction): `1.0` = the full range. The same
-  default works for any range. Rates/probabilities (`sigma_sigma`, `ad_prob`, …) are
+  default works for any range. Rates/probabilities (`sigma_sigma`, `adaption_probability`, …) are
   unchanged.
 - **The EA recombines σ per Gauss group.** With `recombine_sigma` (the default) and several
   parents, a child's σ in each Gauss group is the mean of the parents' σ in that group,
@@ -935,9 +955,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   change do not load. `GMetaEvolutionaryAlgorithm` now reports its own name.
 - **The mnemonic replaces the personality type.** `oa_personality_type` and
   `getAlgorithmPersonalityType()` are gone; everything that read them reads the mnemonic.
-  Users change the key of `GOptimizer::registerAdaptionConfig()`: `"PERSONALITY_EA"` becomes
-  `"ea"`, `"PERSONALITY_SA"` becomes `"sa"`, and so on (the meta-EA still shares the EA's key,
-  `"ea"`). A checkpoint's first field and its file name carry the mnemonic
+  An algorithm is named by its mnemonic: `"PERSONALITY_EA"` becomes `"ea"`, `"PERSONALITY_SA"`
+  becomes `"sa"`, and so on (the meta-EA still shares the EA's key, `"ea"`). A checkpoint's first field and its file name carry the mnemonic
   (`checkpoint-ea-<iteration>-...`), so checkpoints written before this change do not load. The check whether a
   checkpoint fits an algorithm is called `cp_mnemonic_fits()` (was `cp_personality_fits()`).
 

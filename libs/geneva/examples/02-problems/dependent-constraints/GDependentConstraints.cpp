@@ -169,13 +169,9 @@ int main(int argc, char **argv) {
 
              //---------------------------------------------------------------------------
 
-             // The genome carries only structure; the configured adaptor lives on an OA-owned config the factory
-             // authors. Register it for the adapting algorithms (EA / SA): the individuals were added one
-             // by one, so there is no content creator they could take it from.
-             {
-                 auto const sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
-                 go.registerAdaptionConfig(gfi_ptr->getAdaptionConfig(*sample));
-             }
+             // How the parameters change is the adapting algorithm's, given with it as its adaption
+             // file: -a "ea(adaption=GFunctionIndividual.json)" (the file of Geneva's adaption
+             // directory, which the build places beside the program).
 
              // Perform the actual optimization
              auto const p =

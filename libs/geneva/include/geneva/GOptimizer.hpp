@@ -81,7 +81,7 @@ using GOABase = OA::GOptimizationAlgorithmBase;
  * GOptimizer() serves code that only chains algorithms.
  *
  * A GOptimizer is built once per run: a program adds and registers what the run needs (the
- * algorithms, a default algorithm, a content creator and seeds, adaption configurations, monitors)
+ * algorithms, a default algorithm, a content creator and seeds, monitors)
  * and then calls optimize(). The add and register calls therefore have no remove or unregister
  * counterpart on purpose; a run that needs another set-up builds another GOptimizer.
  *
@@ -158,21 +158,6 @@ public:
      */
     void addAlgorithm(std::string const &mn);
     /**
-     * @brief Adds an algorithm through its mnemonic, with an adaption configuration of its own (it
-     * wins over every configuration registered with registerAdaptionConfig())
-     */
-    void addAlgorithm(std::string const &mnemonic, std::shared_ptr<OA::GAdaptionConfig> adaption);
-    /**
-     * @brief Adds an algorithm through its mnemonic, with its settings from @p settings_file
-     * (written with the defaults if absent, read if present) and optionally an adaption
-     * configuration of its own
-     */
-    void addAlgorithm(
-        std::string const &mnemonic,
-        std::filesystem::path const &settings_file,
-        std::shared_ptr<OA::GAdaptionConfig> adaption = {}
-    );
-    /**
      * @brief Adds an algorithm through its mnemonic, with files given by name as an entry of -a
      * gives them, e.g. {{"adaption", "./mut.json"}, {"settings", "./ea1.json"}}: only the
      * algorithm's factory knows the names it takes (GOAFactoryT::fileNames()) and refuses others.
@@ -197,7 +182,7 @@ public:
     /**
      * @brief @return The registered content-creator factory (compiled-in or loaded from a module), or an
      *  empty pointer if none. A generic optimizer program uses it to learn whether a problem was loaded at
-     *  all; the adapting algorithms take the problem's adaption configuration from it by themselves.
+     *  all.
      */
     [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>>
     getContentCreator() const {
@@ -231,25 +216,6 @@ public:
      * @brief Retrieves the algorithms that were registered with this class.
      */
     std::vector<std::shared_ptr<GOABase>> getRegisteredAlgorithms();
-
-    /**
-     * @brief Registers an OA-owned adaption configuration for every algorithm with the given
-     * mnemonic (e.g. "ea") that runs in the chain without one of its own. Passing a null config
-     * clears the entry. See registerAdaptionConfig(config) for the order in which configurations win.
-     * optimize() refuses a mnemonic that no available algorithm has.
-     */
-    void registerAdaptionConfig(
-        const std::string &oa_mnemonic,
-        std::shared_ptr<OA::GAdaptionConfig> config
-    );
-    /**
-     * @brief Registers an OA-owned adaption configuration for every adapting algorithm of the chain.
-     * The most specific configuration wins: one given to the algorithm itself (addAlgorithm(mnemonic,
-     * ..., adaption), setAdaptionConfig()), then one registered for its mnemonic, then this one, then
-     * the problem's own (the content creator's getAdaptionConfig()); without any, the algorithm
-     * derives the default from the genome and logs that it does. Passing a null config clears it.
-     */
-    void registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfig> config);
 
 private:
     /***************************************************************************/
@@ -359,22 +325,6 @@ private:
     static void refuseIndividualsIn_(GOABase const &alg);
     /** @brief The provider of a mnemonic from oaFactoryStore(); an unknown mnemonic throws */
     static std::shared_ptr<Gem::Common::GProviderT<GOABase>> provider_(std::string const &mnemonic);
-    /** @brief Refuses an adaption configuration registered for a mnemonic no algorithm has */
-    void checkAdaptionConfigMnemonics_() const;
-    /**
-     * @brief The adaption configuration GOptimizer hands to an algorithm without one of its own,
-     * or null (the algorithm then derives the default)
-     */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> adaptionConfigFor_(
-        GOABase const &alg,
-        std::shared_ptr<OA::GAdaptionConfig> const &problem_config
-    ) const;
-    /**
-     * @brief The problem's own adaption configuration (the content creator's
-     * getAdaptionConfig() for the population's genome), or null
-     */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> problemAdaptionConfig_() const;
-
     /**
      * @brief Makes the chain of -a (or the key algorithms) the chain of the run: the algorithms
      * set in code (added, the default algorithm) are dropped with a log line that names them, and
@@ -406,12 +356,6 @@ private:
     //---------------------------------------------------------------------------
     // The list of "chained" optimization algorithms
     std::vector<std::shared_ptr<GOABase>> algorithms_cnt_;
-    // OA-owned adaption configs keyed by algorithm mnemonic ("ea", …). Installed on the matching
-    // algorithm before it runs in the chain, unless it holds one of its own; an adapting algorithm
-    // that runs without any derives the default from the genome and logs that it does.
-    std::map<std::string, std::shared_ptr<OA::GAdaptionConfig>> adaption_config_registry_;
-    // The OA-owned adaption config for every adapting algorithm (registerAdaptionConfig(config))
-    std::shared_ptr<OA::GAdaptionConfig> adaption_config_for_all_;
     // The default algorithm (if any)
     std::shared_ptr<GOABase> default_algorithm_;
     // A string representation of the default algorithm

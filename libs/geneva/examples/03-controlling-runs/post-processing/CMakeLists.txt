@@ -52,13 +52,17 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
+# The adaption file shipped for GFunctionIndividual, beside the program
+CONFIGURE_FILE ( ${PROJECT_SOURCE_DIR}/libs/geneva/adaption/GFunctionIndividual.json
+	${CMAKE_CURRENT_BINARY_DIR}/GFunctionIndividual.json COPYONLY )
+
 # Without --use_post_processor; the shipped config-overrides.json caps the post-optimization EA (the
 # test below) at 10 iterations.
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
 # minimum 0).
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME})
+	COMMAND ${EXECUTABLENAME} -a "ea(adaption=GFunctionIndividual.json)")
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
@@ -66,7 +70,7 @@ GEM_TEST_SIZE(${EXECUTABLENAME} S)
 # evolutionary algorithm of config/GPostEvolutionaryAlgorithm.json (about 2 s in Debug).
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-post ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME} --use_post_processor)
+	COMMAND ${EXECUTABLENAME} --use_post_processor -a "ea(adaption=GFunctionIndividual.json)")
 SET_TESTS_PROPERTIES(${EXECUTABLENAME}-post PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME}-post M)
 

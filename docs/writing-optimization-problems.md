@@ -1,4 +1,4 @@
-# Writing an optimization problem in Geneva (flat genome + OA-owned adaption config)
+# Writing an optimization problem in Geneva (flat genome + the algorithm's adaption configuration)
 
 Geneva separates **what** is optimized (the problem's genome — a flat list of parameters with a
 fixed structure) from **how** it is mutated (the adaptors — owned by the optimization algorithm, not
@@ -106,13 +106,51 @@ deal with the internal coordinate directly; the model only changes how you think
 - **Mutation magnitudes are fractions of the parameter's range.** The Gauss σ (and σ-bounds), the
   GD/CGD finite step and the PSO velocity fraction are dimensionless fractions of the range: `σ = 0.1`
   means "10% of this parameter's range" for *every* parameter and *every* problem, so re-ranging a
-  parameter never requires re-tuning its σ. Rates and probabilities (`sigma_sigma`, `ad_prob`, ACO `xi`)
+  parameter never requires re-tuning its σ. Rates and probabilities (`sigma_sigma`,
+  `adaption_probability`, ACO `xi`)
   are dimensionless and unaffected.
 
-## 3. Author adaptors on the OA-owned `GAdaptionConfig`
+## 3. How the parameters change: an adaption file, or a configuration in code
 
-Adaptors are configured **per optimization algorithm**, on a `GAdaptionConfig` built from the
-genome's structure. Use the fluent API to attach a kernel to a group (by index or label):
+How the parameters change is configured **per optimization algorithm**, never by the problem: the
+genome knows nothing of it, so that one problem runs under every algorithm. An adapting algorithm (EA,
+SA) takes it from an **adaption file**, named with the algorithm (`-a`, the key `algorithms` of
+`GOptimizer.json`, or `go.addAlgorithm("ea", OA::GAlgorithmFiles{{"adaption", "mut.json"}})`):
+
+```
+-a "ea(adaption=./mut.json, settings=./ea.json),nm"
+```
+
+The file gives rules, not group positions; they are resolved for the genome the algorithm meets at
+the start of its run (`OA::GAdaptionRules`):
+
+```json
+{
+  "defaults": {
+    "double": { "sigma": { "value": 0.025 }, "sigma_sigma": { "value": "auto" } },
+    "int32":  { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.1 } },
+    "bool":   { "adaption_probability": { "value": 0.05 } }
+  },
+  "labels": {
+    "position": { "sigma": { "value": 0.11 }, "adaption_probability": { "value": 0.0041 } }
+  },
+  "max_unsuccessful_adaptions": { "value": 1000 },
+  "max_retries_until_valid": { "value": 10 }
+}
+```
+
+`defaults` holds an entry per value type (`double`, `float`, `int32`, `bool`), `labels` one per label
+of the genome; a group takes the defaults of its type, overridden by the entry of its label. An entry
+names its adaptor (`gauss` or `bigauss` for floating-point groups, `gauss` or `flip` for int32 groups,
+`flip` for bool groups; without one `gauss`, or `flip` for bool groups) and its numbers under the
+field names of the adaptor's settings aggregate (below). What the file leaves out is the library
+default; an unknown key is refused with the nearest one, a label the genome does not have when the
+run starts. The files Geneva ships for its individuals lie in `libs/geneva/adaption/` (installed into
+`adaption/` below the data prefix).
+
+In code, the same numbers go into the settings aggregates -- `GaussSettings`, `BiGaussSettings`,
+`Int32GaussSettings`, `FlipSettings`, each field with the library default as its initializer -- on a
+`GAdaptionConfig` built from the genome's structure, by group index or label:
 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-adaption] -->
 ```cpp
@@ -120,37 +158,33 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 MyProblem const proto;                                             // a prototype: the structure of section 2
 auto cfg = OA::makeAdaptionConfig(proto);
-cfg->groupDouble(0).gauss({.sigma = 0.5, .sigma_sigma = OA::automatic, .min_sigma = 1e-3, .max_sigma = 2., .adaption_probability = 1.});       // sigma, sigma_sigma, min, max, ad_prob
-cfg->groupInt32(0).intGauss({.sigma = 0.5, .sigma_sigma = OA::automatic, .min_sigma = 1e-3, .max_sigma = 2., .adaption_probability = 1.});    // integer Gaussian
-cfg->groupBool(0).flip({.adaption_probability = 1.});                                        // bit-flip
-cfg->forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4, .min_sigma = 1e-3, .max_sigma = 1., .adaption_probability = 1.});          // configure by structural label
+cfg->groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
+cfg->groupInt32(0).intGauss({.sigma = 0.5, .max_sigma = 2.});      // integer Gaussian
+cfg->groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
+cfg->forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
 ```
 
 The self-adaption rate of a step width (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`,
 `sigma_delta` of `biGauss()`) is given as a number, which every algorithm that self-adapts per group
-uses as written, or left to the algorithm with `OA::automatic` (`"auto"` in a configuration file):
-the EA's default step control `SELF_ADAPT_SCALED` then chooses the dimension-scaled rate, every other
-case 0.2, and the start of a run states the value chosen.
+uses as written, or left to the algorithm with `OA::automatic` (`"auto"` in a file): the EA's default
+step control `SELF_ADAPT_SCALED` then chooses the dimension-scaled rate, every other case 0.2, and the
+start of a run states the value chosen.
 
 `makeAdaptionConfig(genome)` returns a `shared_ptr<GAdaptionConfig>` sized to the genome's groups.
 The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
 every active group an adaptor: a group left without one is refused at the start, naming the group and
 both ways out -- an adaptor, or `.adaptionMode(adaptionMode::NEVER)` for a group meant to stay fixed.
 
-## 4. Distribute the config to the optimization algorithm
+## 4. Giving the configuration to the algorithm
 
 None is needed: an adapting algorithm that is given none derives the default (section 5). To give
-one, the most specific way wins:
+one:
 
-- **To the algorithm itself** — `go.addAlgorithm("ea", cfg);`, `go.addAlgorithm("ea", "my-ea.json", cfg);`
-  (with the algorithm's settings from that file: written with the defaults if absent, read if present),
-  or `oa_ptr->setAdaptionConfig(cfg);` on an algorithm object configured in code (`go.addAlgorithm(oa_ptr)`).
-- **Through GOptimizer, for one mnemonic** — `go.registerAdaptionConfig("ea", cfg);`: every EA of the
-  chain without a configuration of its own adopts it, also one chosen at start-up with `-a`.
-- **Through GOptimizer, for every adapting algorithm** — `go.registerAdaptionConfig(cfg);`.
-- **The problem's own** — a content creator whose individual provides the `buildAdaptionConfig` hook
-  (section 6; `GGenomeFactory::getAdaptionConfig()`): GOptimizer hands it to an adapting algorithm that
-  has none of the above, so a loaded problem brings its configuration without a line in `main()`.
+- **An adaption file** -- named with the algorithm (section 3); the way for a program driven by its
+  command line or its files, and for a problem loaded as a module.
+- **A configuration in code** -- `oa_ptr->setAdaptionConfig(cfg);` on an algorithm object configured
+  in `main()` (`go.addAlgorithm(oa_ptr)`), or `oa_ptr->setAdaptionRules(...)` with the rules of a
+  file. The one given last counts.
 - **Self-driven adaption (no OA)** — to adapt a genome outside an algorithm:
   <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-standalone] -->
   ```cpp
@@ -192,17 +226,19 @@ program without it calls it in the first line of `main()`.
 ## 5. Adapting without a config: the default is derived, and said so
 
 An adapting algorithm (EA, SA, or a loaded one deriving from `GParChild`) that has **no** adaption
-config from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
+configuration from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
 adaptor on every bool group, with the library defaults (`DEFAULTSIGMA` = 0.025 of the range and its
 neighbours in `GOptimizationEnums.hpp`, `DEFAULTFLIPADPROB` = 0.05) and automatic self-adaption rates
 (section 3); a group marked `NEVER` stays fixed.
-It logs at the start of its run that it does so. The same function with numbers of one's own
-(`OA::AdaptionDefaults`) is a quick way to a configuration to register:
+It logs at the start of its run that it does so. The same function with numbers of one's own (a
+`GaussSettings` and a `FlipSettings`) is a quick way to a configuration for an algorithm object:
 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-defaults] -->
 ```cpp
-go.registerAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
+auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
+go.addAlgorithm(ea);
 ```
 
 ## Why this split?
@@ -236,8 +272,10 @@ of `GIndividualFactory.hpp` and the `GFunctionIndividual` / `GLineFitIndividual`
   each key once (`Gem::Common::setting(key, &Config::member, comment)`, common/GSettings.hpp) and
   whose optional `check()` refuses values that do not fit,
 - `static GenomeData buildGenome(const Config&)` — builds the structure-only genome,
-- optionally `static void applyConfig(derived_type&, const Config&)` and
-  `static std::shared_ptr<...GAdaptionConfig> buildAdaptionConfig(const GGenome&, const Config&)`.
+- optionally `static void applyConfig(derived_type&, const Config&)`.
+
+How the parameters change is no part of the individual: it ships an adaption file beside it, which
+the user names with the algorithm (section 3).
 
 **External data is no obstacle.** A loaded `.so` runs in the host process with full, unsandboxed
 runtime access: name the resource (data file, URL, database, helper program) in `Config`, and open it

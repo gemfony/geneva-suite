@@ -57,7 +57,6 @@
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GGlobalOptionsT.hpp"
-#include "common/GNumberOrAuto.hpp"
 #include "common/GSettings.hpp"
 #include "common/GSingletonT.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -70,37 +69,12 @@
 
 namespace Gem::Geneva {
 
-namespace OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace OptimizationAlgorithms
-
 constexpr std::size_t GII_DEF_NTRIANGLES = static_cast<std::size_t>(300);
 constexpr double GII_DEF_STARTSIZE = -1.; // < 0: random in [min_size, max_size[
 constexpr double GII_DEF_MINSIZE = 0.;
 constexpr double GII_DEF_MAXSIZE = 0.3;
 constexpr double GII_DEF_MINOPAQUENESS = 0.3;
 constexpr double GII_DEF_MAXOPAQUENESS = 0.6;
-
-// The adaption settings are those the meta-optimization of this example found best (README,
-// "Meta-optimization"), rounded to two significant digits: candidates within the spread of the runs
-// differ in the second digit already. The upper bounds and loc_adapt_ad_prob were not searched.
-constexpr double GII_DEF_ADPROB = 0.0041;
-constexpr double GII_DEF_ADAPTADPROB = 0.018;
-constexpr double GII_DEF_MINADPROB = 0.00041;
-constexpr double GII_DEF_MAXADPROB = 0.2;
-constexpr double GII_DEF_SIGMA = 0.11;
-constexpr double GII_DEF_SIGMASIGMA = 0.074;
-constexpr double GII_DEF_MINSIGMA = 0.0025;
-constexpr double GII_DEF_MAXSIGMA = 0.2;
-
-constexpr double GII_DEF_LOC_ADPROB = 0.0017;
-constexpr double GII_DEF_LOC_ADAPTADPROB = 0.1;
-constexpr double GII_DEF_LOC_MINADPROB = 0.00043;
-constexpr double GII_DEF_LOC_MAXADPROB = 0.3;
-constexpr double GII_DEF_LOC_SIGMA = 0.015;
-constexpr double GII_DEF_LOC_SIGMASIGMA = 0.096;
-constexpr double GII_DEF_LOC_MINSIGMA = 0.0025;
-constexpr double GII_DEF_LOC_MAXSIGMA = 0.4;
 
 constexpr std::size_t GII_DEF_COLORDEPTH = 8;
 constexpr std::size_t GII_DEF_NCOLORS = Gem::Common::PowSmallPosInt<2, GII_DEF_COLORDEPTH>();
@@ -173,9 +147,9 @@ public:
     //---------------------------------------------------------------------------
     // GIndividualFactory<GImageIndividual> hooks. The individual supplies the static hooks the generic
     // factory needs: Config::settings() (the configurable values), buildGenome
-    // (the labelled triangle + background genome structure), applyConfig (the per-object members + the
-    // random init) and buildAdaptionConfig (the OA-owned main/location Gauss adaption config, authored
-    // from the labelled genome layout -- NOT stored on the individual).
+    // (the labelled triangle + background genome structure) and applyConfig (the per-object members +
+    // the random init). How the labelled groups change is the adapting algorithm's: the adaption file
+    // GImageAdaption.json gives the "loc" and the "main" groups their numbers.
 
     /** @brief The configurable values parsed from the config file. */
     struct Config {
@@ -191,22 +165,6 @@ public:
         bool alpha_sort = GII_DEF_ALPHASORT;
         bool change_bg_color = GII_DEF_CHBGCOLOR;
         bool mutate_alpha_channel = GII_DEF_MUTATE_ALPHA_CHANNEL;
-        double sigma = GII_DEF_SIGMA;
-        Gem::Common::GNumberOrAuto sigma_sigma = GII_DEF_SIGMASIGMA;
-        double min_sigma = GII_DEF_MINSIGMA;
-        double max_sigma = GII_DEF_MAXSIGMA;
-        double ad_prob = GII_DEF_ADPROB;
-        double adapt_ad_prob = GII_DEF_ADAPTADPROB;
-        double min_ad_prob = GII_DEF_MINADPROB;
-        double max_ad_prob = GII_DEF_MAXADPROB;
-        double loc_sigma = GII_DEF_LOC_SIGMA;
-        Gem::Common::GNumberOrAuto loc_sigma_sigma = GII_DEF_LOC_SIGMASIGMA;
-        double loc_min_sigma = GII_DEF_LOC_MINSIGMA;
-        double loc_max_sigma = GII_DEF_LOC_MAXSIGMA;
-        double loc_ad_prob = GII_DEF_LOC_ADPROB;
-        double loc_adapt_ad_prob = GII_DEF_LOC_ADAPTADPROB;
-        double loc_min_ad_prob = GII_DEF_LOC_MINADPROB;
-        double loc_max_ad_prob = GII_DEF_LOC_MAXADPROB;
 
         /** @brief Checks the parsed values against the ranges settings() documents (after every read) */
         void check() const;
@@ -254,108 +212,6 @@ public:
                     &Config::max_opaqueness,
                     "The maximum allowed opaqueness of triangles\n"
                     "The allowed value range is ]minOpaqueness,1]"
-                ),
-                setting(
-                    "adapt_ad_prob",
-                    &Config::adapt_ad_prob,
-                    "Determines the rate of adaption of adProb. Set to 0, if you do not need this "
-                    "feature"
-                ),
-                setting(
-                    "loc_adapt_ad_prob",
-                    &Config::loc_adapt_ad_prob,
-                    "Determines the rate of adaption of location-adProb. Set to 0, if you do not "
-                    "need "
-                    "this feature"
-                ),
-                setting(
-                    "min_ad_prob",
-                    &Config::min_ad_prob,
-                    "The lower allowed boundary for adProb-variation"
-                ),
-                setting(
-                    "max_ad_prob",
-                    &Config::max_ad_prob,
-                    "The upper allowed boundary for adProb-variation"
-                ),
-                setting(
-                    "loc_min_ad_prob",
-                    &Config::loc_min_ad_prob,
-                    "The lower allowed boundary for loc_adProb-variation"
-                ),
-                setting(
-                    "loc_max_ad_prob",
-                    &Config::loc_max_ad_prob,
-                    "The upper allowed boundary for loc_adProb-variation"
-                ),
-                setting(
-                    "ad_prob",
-                    &Config::ad_prob,
-                    "The probability for random adaptions of values in evolutionary algorithms\n"
-                    "The allowed value range is [0,1]"
-                ),
-                setting(
-                    "loc_ad_prob",
-                    &Config::loc_ad_prob,
-                    "The probability for random adaptions of location parameters of values in "
-                    "evolutionary algorithms\n"
-                    "The allowed value range is [0,1]"
-                ),
-                setting(
-                    "sigma",
-                    &Config::sigma,
-                    "The sigma for gauss-adaption in ES\n"
-                    "sigma must be positive\n"
-                    "Recommended value range [0,1]"
-                ),
-                setting(
-                    "min_sigma",
-                    &Config::min_sigma,
-                    "The minimum value of sigma\n"
-                    "minSigma must be positive and smaller than maxSigma"
-                ),
-                setting(
-                    "max_sigma",
-                    &Config::max_sigma,
-                    "The maximum value of sigma\n"
-                    "maxSigma must be positive and larger than minSigma"
-                ),
-                setting(
-                    "sigma_sigma",
-                    &Config::sigma_sigma,
-                    "The self-adaption rate of sigma: a number in [0,1], used as written, or "
-                    "\"auto\":\nan automatic rate is chosen by the algorithm and stated at the "
-                    "start "
-                    "of a run (the EA's SELF_ADAPT_SCALED: the dimension-scaled rate, otherwise "
-                    "0.2)"
-                ),
-                setting(
-                    "loc_sigma",
-                    &Config::loc_sigma,
-                    "The sigma for gauss-adaption of location parameters in ES\n"
-                    "loc_sigma must be positive\n"
-                    "Recommended value range [0,1]"
-                ),
-                setting(
-                    "loc_min_sigma",
-                    &Config::loc_min_sigma,
-                    "The minimum value of sigma for location parameters\n"
-                    "loc_minSigma must be positive and smaller than loc_maxSigma"
-                ),
-                setting(
-                    "loc_max_sigma",
-                    &Config::loc_max_sigma,
-                    "The maximum value of sigma for location parameters\n"
-                    "loc_maxSigma must be positive and larger than loc_minSigma"
-                ),
-                setting(
-                    "loc_sigma_sigma",
-                    &Config::loc_sigma_sigma,
-                    "The self-adaption rate of loc_sigma: a number in [0,1], used as written, or "
-                    "\"auto\":\nan automatic rate is chosen by the algorithm and stated at the "
-                    "start "
-                    "of a run (the EA's SELF_ADAPT_SCALED: the dimension-scaled rate, otherwise "
-                    "0.2)"
                 ),
                 setting(
                     "bg_red",
@@ -412,12 +268,6 @@ public:
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: sets the local members and random-inits the active parameters */
     static void applyConfig(GImageIndividual &ind, const Config &c);
-    /**
-     * @brief The OA-owned main/location Gauss adaption config, authored from the labelled genome layout.
-     * Authored from the Config -- no adaptor data resides on the individual.
-     */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
 
     /** @brief Retrieves the number of triangles */
     std::size_t getNTriangles() const;
@@ -485,8 +335,7 @@ protected:
 /**
      * A factory for GImageIndividual objects: an alias for the generic, config-driven
      * GIndividualFactory, for which GImageIndividual supplies Config::settings() and the static
-     * buildGenome / applyConfig / buildAdaptionConfig hooks. Call sites use ctor(path), get_as<>()
-     * and the factory's getAdaptionConfig(sample).
+     * buildGenome / applyConfig hooks. Call sites use ctor(path) and get_as<>().
      */
 using GImageIndividualFactory = Gem::Geneva::Genome::GIndividualFactory<GImageIndividual>;
 

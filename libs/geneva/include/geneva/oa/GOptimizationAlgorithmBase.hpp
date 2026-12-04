@@ -571,31 +571,6 @@ public:
     void saveCheckpoint(std::filesystem::path const &output_file) const;
 
     /**
-     * @brief Hands this algorithm an OA-owned adaption configuration to use for the run.
-     * GOptimizer installs the config it holds for this algorithm before the algorithm runs in a
-     * chain, unless the algorithm holds one already (hasAdaptionConfig()); an adapting algorithm
-     * (EA / SA) adopts it (validating that it matches the population's genome and gives every active
-     * group an adaptor) instead of deriving the default from the genome. The base does nothing --
-     * non-adapting algorithms (swarm, gradient descent, scan) have no adaption config.
-     *
-     * The argument is the OA-owned adaption configuration to adopt for this run.
-     */
-    // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink, the overrides keep the pointer
-    virtual void setAdaptionConfig(std::shared_ptr<GAdaptionConfig> /* config */) { /* no-op */
-    }
-
-    /**
-     * @brief Whether this algorithm was given an adaption configuration with setAdaptionConfig().
-     * GOptimizer hands over a configuration of its own only when this is false, so a configuration
-     * given to the algorithm itself wins. The base (non-adapting algorithms) returns false.
-     *
-     * @return true if an adaption configuration was given to this algorithm
-     */
-    [[nodiscard]] virtual bool hasAdaptionConfig() const {
-        return false;
-    }
-
-    /**
      * @brief The OA-owned adaption configuration in effect for this run, or null. Adapting algorithms
      * (EA / SA) build it at init() and return it here so telemetry (e.g. the adaptor-property monitor) can
      * read each group's adaptor settings without snapshotting the structure-only genome layout. The base

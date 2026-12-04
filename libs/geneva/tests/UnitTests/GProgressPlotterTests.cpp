@@ -82,7 +82,7 @@ public:
         this->setGenome(b.build());
     }
 
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(
             {.sigma = 0.05,
@@ -158,7 +158,7 @@ void runUnder(
     p->settings().sorting_mode = sorting;
     Sphere3 const src;
     p->push_back(src.clone());
-    p->setAdaptionConfig(src.buildAdaptionConfig());
+    p->setAdaptionConfig(src.testAdaptionConfig());
     p->registerMonitor(monitor);
     REQUIRE_NOTHROW(p->optimize());
     recorder().closeAll();
@@ -434,7 +434,7 @@ TEST_CASE(
     Sphere3 src;
     src.settings().eval_policy = Gem::Geneva::evaluationPolicy::USESIGMOID;
     p->push_back(src.clone());
-    p->setAdaptionConfig(src.buildAdaptionConfig());
+    p->setAdaptionConfig(src.testAdaptionConfig());
     p->registerMonitor(raw);
     p->registerMonitor(transformed);
     REQUIRE_NOTHROW(p->optimize());
@@ -459,7 +459,7 @@ TEST_CASE("Two monitors of one class need different stream names", "[monitor][oa
     p->settings().report_interval = 1;
     Sphere3 const src;
     p->push_back(src.clone());
-    p->setAdaptionConfig(src.buildAdaptionConfig());
+    p->setAdaptionConfig(src.testAdaptionConfig());
     p->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
     p->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
     try {

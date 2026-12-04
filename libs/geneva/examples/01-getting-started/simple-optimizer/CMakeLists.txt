@@ -53,12 +53,19 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 # config/config-overrides.json), instead of copying a hand-maintained set of shipped config files.
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
+# The adaption file of the example joins the materialized configuration (after it, as POST_BUILD
+# steps run in order): -a "ea(adaption=config/GSimpleOptimizerAdaption.json)". The meta-optimizer's
+# process mode (example meta-optimizer) searches its numbers there.
+ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/GSimpleOptimizerAdaption.json
+		${CMAKE_CURRENT_BINARY_DIR}/config/GSimpleOptimizerAdaption.json )
+
 # End-to-end test on the materialized default configuration: the stall criterion halts the run after a
 # few dozen iterations, well inside a second. The result is checked: one of 3 runs ends with a best
 # result of at most 1e-2 (a parabola with its minimum 0).
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME})
+	COMMAND ${EXECUTABLENAME} -a "ea(adaption=config/GSimpleOptimizerAdaption.json)")
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 

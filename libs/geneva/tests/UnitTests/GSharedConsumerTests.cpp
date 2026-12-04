@@ -75,7 +75,7 @@ public:
         this->setGenome(b.build());
     }
 
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -115,7 +115,7 @@ public:
         this->setGenome(b.build());
     }
 
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -136,7 +136,7 @@ protected:
         inner->settings().report_interval = 100000;
         InnerSphere const src;
         inner->push_back(src.clone());
-        inner->setAdaptionConfig(src.buildAdaptionConfig());
+        inner->setAdaptionConfig(src.testAdaptionConfig());
         // Deliberately NO setLocalConsumer(): init() defaults to the thread-pool consumer, which is the
         // un-injected path the registry must funnel into the single shared consumer.
         inner->optimize();
@@ -217,7 +217,7 @@ TEST_CASE(
             ea->settings().report_interval = 100000;
             InnerSphere const src;
             ea->push_back(src.clone());
-            ea->setAdaptionConfig(src.buildAdaptionConfig());
+            ea->setAdaptionConfig(src.testAdaptionConfig());
             // No setLocalConsumer(): the default thread-pool consumer is resolved (and shared) via the registry.
             ea->optimize();
 
@@ -268,7 +268,7 @@ TEST_CASE(
     meta->setNOrchestrationThreads(2);
     MetaSphere const src;
     meta->push_back(src.clone());
-    meta->setAdaptionConfig(src.buildAdaptionConfig());
+    meta->setAdaptionConfig(src.testAdaptionConfig());
     meta->optimize();
 
     auto best = meta->getBestGlobalIndividual<MetaSphere>();

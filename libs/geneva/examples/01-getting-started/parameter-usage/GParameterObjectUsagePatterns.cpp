@@ -76,7 +76,7 @@ public:
 
     GDemoIndividual() {
         // The builder declares only the genome's STRUCTURE; the adaptors live on an OA-owned config
-        // (getAdaptionConfig()), authored from the same parameters.
+        // of the program (demoAdaptionConfig()).
         Genome::GGenomeBuilder b;
         b.addDoubles(
             2,
@@ -86,22 +86,6 @@ public:
         this->setGenome(b.build());
         this->randomInit(activityMode::ALLPARAMETERS);
     }
-
-    /** @brief The OA-owned adaption config: a Gauss adaptor on the double group, a flip adaptor on the int. */
-    //! [adaptors-mixed-channels]
-    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(
-            {.sigma = 0.5,
-             .sigma_sigma = 0.8,
-             .min_sigma = 1e-3,
-             .max_sigma = 2.,
-             .adaption_probability = 1.}
-        );
-        cfg->groupInt32(0).flip({.adaption_probability = 1.});
-        return cfg;
-    }
-    //! [adaptors-mixed-channels]
 
 protected:
     std::vector<double> evaluate() override {
@@ -113,6 +97,27 @@ protected:
         )};
     }
 };
+
+/******************************************************************************/
+/**
+ * The adaption configuration this program uses for a GDemoIndividual: a Gauss adaptor on the double
+ * group, a flip adaptor on the int. It belongs to the program (the algorithm's side), not to the
+ * individual, which describes only its parameters.
+ */
+//! [adaptors-mixed-channels]
+std::shared_ptr<OA::GAdaptionConfig> demoAdaptionConfig(const GDemoIndividual &ind) {
+    auto cfg = OA::makeAdaptionConfig(ind);
+    cfg->groupDouble(0).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    cfg->groupInt32(0).flip({.adaption_probability = 1.});
+    return cfg;
+}
+//! [adaptors-mixed-channels]
 
 /******************************************************************************/
 /**
@@ -191,9 +196,9 @@ int main(int argc, char *const *argv) {
     // The genome carries only structure. The GGenomeBuilder declares the parameter groups and tunes
     // the init policy (.init / .perimeter / .adaptionMode); the *adaptors* live on an OA-owned
     // GAdaptionConfig built from the finished genome and authored through a fluent API that mirrors the
-    // builder one-to-one (groupDouble(i).gauss(...) / groupInt32(i).flip({.adaption_probability = ...}) / forLabel(...)). The
-    // optimization algorithm is then handed that config (via setAdaptionConfig /
-    // GOptimizer::registerAdaptionConfig).
+    // builder one-to-one (groupDouble(i).gauss(...) / groupInt32(i).flip({...}) / forLabel(...)). The
+    // optimization algorithm is then handed that config: setAdaptionConfig() on a typed algorithm, or
+    // the same numbers in an adaption file, -a "ea(adaption=<file>)".
     //
     // Every parameter type has the same calls, and a call says what its numbers are:
     //   addDoubles(n, Genome::Bounds{lower, upper})               -- n bounded parameters, ONE adaption group
@@ -363,7 +368,7 @@ int main(int argc, char *const *argv) {
         // Mutate the parameters. The adaption state + logic are OA-owned; a standalone
         // individual drives them via a self-owned scratch + the config it authors (StandaloneAdapter).
         // We expect changes.
-        OA::StandaloneAdapter(ind, ind.getAdaptionConfig()).adapt(ind);
+        OA::StandaloneAdapter(ind, demoAdaptionConfig(ind)).adapt(ind);
         auto const after = ind.parameterValues<double>();
         std::cout << "GDemoIndividual double values after adapt(): ";
         for(double const v : after) {

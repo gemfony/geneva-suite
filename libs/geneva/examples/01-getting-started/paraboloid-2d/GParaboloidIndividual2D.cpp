@@ -33,9 +33,6 @@
 
 #include "GParaboloidIndividual2D.hpp"
 
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
-
 #include <algorithm>
 #include <functional>
 #include <ranges>
@@ -65,32 +62,8 @@ GParaboloidIndividual2D::GParaboloidIndividual2D() {
 
 /********************************************************************************************/
 /**
- * Builds the OA-owned adaption configuration for this genome: each of the two double parameters is its
- * own Gauss group, configured with the default GDoubleGaussAdaptor settings. The adaptor settings live
- * solely on the returned (OA-owned) config -- none reside on the individual.
- *
- * @param sample A sample flat genome whose group structure the config mirrors
- * @return A shared pointer to the populated OA-owned adaption config
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GParaboloidIndividual2D::buildAdaptionConfig(const Genome::GGenome &sample) {
-    auto cfg = OptimizationAlgorithms::makeAdaptionConfig(sample);
-    for(std::size_t npar = 0; npar < 2; npar++) {
-        cfg->groupDouble(npar).gauss(
-            {.sigma = DEFAULTSIGMA,
-             .sigma_sigma = OptimizationAlgorithms::automatic,
-             .min_sigma = DEFAULTMINSIGMA,
-             .max_sigma = DEFAULTMAXSIGMA,
-             .adaption_probability = DEFAULTADPROB}
-        );
-    }
-    return cfg;
-}
-
-/********************************************************************************************/
-/**
  * Builds the flat genome structure: two constrained doubles in [par_min, par_max[, each its own Gauss group
- * (the same structure the constructor builds; the adaptor settings live on the OA-owned adaption config).
+ * (the same structure the constructor builds; how the values change is the adapting algorithm's).
  *
  * @param c The configuration providing the parameter bounds
  * @return The structure-only genome data
@@ -103,23 +76,6 @@ Genome::GenomeData GParaboloidIndividual2D::buildGenome(const Config &c) {
         ); // structure only; the adaptor lives on the OA config
     }
     return b.build();
-}
-
-/********************************************************************************************/
-/**
- * The factory's adaption-config hook. The Config carries no adaptor settings, so this delegates to the
- * one-argument form (single-sourcing the Gauss configuration).
- *
- * @param sample A sample flat genome whose group structure the config mirrors
- * @param c The configuration (unused; the Gauss settings are the individual's fixed defaults)
- * @return A shared pointer to the populated OA-owned adaption config
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GParaboloidIndividual2D::buildAdaptionConfig(
-    const Genome::GGenome &sample,
-    [[maybe_unused]] const Config &c
-) {
-    return buildAdaptionConfig(sample);
 }
 
 /********************************************************************************************/

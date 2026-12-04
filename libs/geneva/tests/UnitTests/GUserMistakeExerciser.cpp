@@ -129,7 +129,6 @@ int solve(Geneva::GOptimizer &go) {
              .max_sigma = 2.,
              .adaption_probability = 1.}
         );
-        go.registerAdaptionConfig("ea", config);
     }
     if(g_mistake != "no_individual") {
         go.push_back(problem);

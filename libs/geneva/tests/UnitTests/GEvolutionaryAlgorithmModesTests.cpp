@@ -120,7 +120,7 @@ public:
      * @param sigma_sigma The rate @return The config
      */
     [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig>
-    buildAdaptionConfig(OA::GNumberOrAuto sigma_sigma = 0.8) const {
+    testAdaptionConfig(OA::GNumberOrAuto sigma_sigma = 0.8) const {
         auto cfg = OA::makeAdaptionConfig(*this);
         // sigma, sigma_sigma, min_sigma, max_sigma, ad_prob. The shared step per dimension is
         // range * N(0, sigma) with range = 10 (the [-5,5) span), so a modest sigma keeps the per-dim
@@ -162,7 +162,7 @@ double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) 
     p->settings().step_control = stepControl::SELF_ADAPT; // fixed-rate sigma self-adaption
     HighDimSphere<N> const src;
     p->push_back(src.clone());
-    p->setAdaptionConfig(src.buildAdaptionConfig());
+    p->setAdaptionConfig(src.testAdaptionConfig());
     p->optimize();
     auto best = p->template getBestGlobalIndividual<HighDimSphere<N>>();
     REQUIRE(best);
@@ -191,7 +191,7 @@ double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iteration
     p->push_back(src.clone());
     // SELF_ADAPT with the classic fixed rate (the stock EA), the other modes with the rate left to
     // them (a given 0.8 would be used as written by SELF_ADAPT_SCALED too)
-    p->setAdaptionConfig(src.buildAdaptionConfig(
+    p->setAdaptionConfig(src.testAdaptionConfig(
         sc == stepControl::SELF_ADAPT ? OA::GNumberOrAuto(0.8) : OA::automatic
     ));
     p->optimize();
@@ -229,7 +229,7 @@ double runEAmode(
     HighDimSphere<N> const src;
     p->push_back(src.clone());
     // SELF_ADAPT with the classic fixed rate, the other modes with the rate left to them
-    p->setAdaptionConfig(src.buildAdaptionConfig(
+    p->setAdaptionConfig(src.testAdaptionConfig(
         sc == stepControl::SELF_ADAPT ? OA::GNumberOrAuto(0.8) : OA::automatic
     ));
     p->optimize();
@@ -486,7 +486,7 @@ TEST_CASE("ea Pareto modes still work on a single-objective problem", "[ea][oa][
         p->settings().sorting_mode = mode;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
-        p->setAdaptionConfig(src.buildAdaptionConfig());
+        p->setAdaptionConfig(src.testAdaptionConfig());
         CHECK_NOTHROW(p->optimize());
         auto best = p->getBestGlobalIndividual<HighDimSphere<5>>();
         REQUIRE(best);
@@ -655,7 +655,7 @@ TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[e
     HighDimSphere<2> src;
     src.registerConstraint(std::make_shared<ThrowingConstraint>());
     p->push_back(src.clone());
-    p->setAdaptionConfig(src.buildAdaptionConfig());
+    p->setAdaptionConfig(src.testAdaptionConfig());
 
     bool caught_typed = false;
     try {
@@ -723,7 +723,7 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
     p->registerMonitor(std::make_shared<GBestOfIterationMonitor>());
     HighDimSphere<5> const src;
     p->push_back(src.clone());
-    p->setAdaptionConfig(src.buildAdaptionConfig());
+    p->setAdaptionConfig(src.testAdaptionConfig());
     p->optimize();
 
     REQUIRE(best_of_iteration.size() == 80);
@@ -1206,7 +1206,7 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
         p->settings().report_interval = 1;
         HighDimSphere<2> const src;
         p->push_back(src.clone());
-        p->setAdaptionConfig(src.buildAdaptionConfig());
+        p->setAdaptionConfig(src.testAdaptionConfig());
         p->optimize();
     }
 

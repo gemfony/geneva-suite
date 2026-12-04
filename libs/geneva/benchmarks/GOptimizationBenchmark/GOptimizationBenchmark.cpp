@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
 
             // Read the GFunctionIndividual configuration once. GFunctionIndividual is a flat individual driven by
             // the generic GIndividualFactory; this benchmark needs a different genome DIMENSION per row, so it
-            // builds individuals directly through the static hooks (buildGenome / applyConfig / buildAdaptionConfig)
+            // builds individuals directly through the static hooks (buildGenome / applyConfig)
             // rather than through the factory (whose par_dim comes fixed from the config file).
             // The file also holds the base GGenome options, which buildConfigured() reads; they are
             // bound here as well, so that they are not unknown keys of this read.
@@ -135,13 +135,6 @@ int main(int argc, char **argv) {
 
                     // Make an individual known to the optimizer
                     go_loop.push_back(g);
-
-                    // The genome carries only structure; the adaptor lives on an OA-owned config built from the
-                    // same parameters (rebuilt here from g, whose dimension varies per measurement). Register it
-                    // for the adapting algorithms (EA / SA).
-                    go_loop.registerAdaptionConfig(
-                        Individuals::GFunctionIndividual::buildAdaptionConfig(*g, gfi_cfg)
-                    );
 
                     // Start recording of time
                     start_time = std::chrono::system_clock::now();

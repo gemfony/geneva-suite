@@ -59,6 +59,7 @@
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GenevaInitializer.hpp"
+#include "geneva/oa/GAdaption.hpp" // defaultAdaptionConfig()
 #include "geneva/oa/GSimulatedAnnealing.hpp"
 
 // The individual that should be optimized
@@ -328,10 +329,15 @@ int main(int argc, char **argv) {
         pop_ptr->push_back(ind->clone());
     }
 
-    // The genome carries only structure; the configured Gauss / bi-Gauss adaptor lives
-    // on an OA-owned config the factory authors. Hand it to the simulated-annealing
-    // population directly.
-    pop_ptr->setAdaptionConfig(gfi.getAdaptionConfig(*parent_individuals[0]));
+    // The genome carries only structure; how the annealing changes it is a configuration
+    // of its own: a Gauss adaptor on every group, with the numbers tuned for GFunctionIndividual
+    // (the library defaults, a self-adapting adaption probability of at least 0.05).
+    pop_ptr->setAdaptionConfig(
+        OA::defaultAdaptionConfig(
+            *parent_individuals[0],
+            {.adapt_adaption_probability = 0.1, .min_adaption_probability = 0.05}
+        )
+    );
     //! [sa-direct-setup#1]
 
     // Build and register the ONE process-wide consumer, depending on the parallelisation mode.

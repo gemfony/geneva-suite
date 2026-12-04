@@ -47,6 +47,7 @@
 #include <string>
 #include <vector>
 
+#include "GAdaptionFiles.hpp"
 #include "common/GCommandLineParser.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -299,7 +300,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         const Gem::Geneva::Individuals::GLineFitIndividual src(points);
         OA::GEvolutionaryAlgorithm ea;
         ea.push_back(src.clone());
-        ea.setAdaptionConfig(src.getAdaptionConfig());
+        ea.setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
         ea.settings().report_interval = 0;
         ea.settings().amalgamation_likelihood = -0.5;
         CHECK_THROWS_WITH(ea.optimize(), ContainsSubstring("amalgamation"));
@@ -361,7 +362,7 @@ TEST_CASE(
     const Gem::Geneva::Individuals::GLineFitIndividual src(points);
     OA::GSimulatedAnnealing sa;
     sa.push_back(src.clone());
-    sa.setAdaptionConfig(src.getAdaptionConfig());
+    sa.setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
     sa.settings().population_size = 6;
     sa.settings().n_parents = 2;
     sa.settings().max_iterations = 2;

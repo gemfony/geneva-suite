@@ -49,8 +49,6 @@
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig()
-#include "geneva/oa/GAdaptionConfig.hpp"
 #include "weft/GArchivePolymorphic.hpp"
 
 /******************************************************************************/
@@ -66,7 +64,7 @@
  * marshaller flattens the batch and the device kernel evaluates it.
  *
  * It follows the config-driven flat-individual pattern GIndividualFactory<Derived> drives (a @c Config of
- * tunables, @c Config::settings() / @c buildGenome / @c buildAdaptionConfig / @c evaluate; its serialize() is
+ * tunables, @c Config::settings() / @c buildGenome / @c evaluate; its serialize() is
  * generated from the @c genome_only marker).
  */
 class GGPUParaboloid : public Gem::Geneva::Genome::GGenomeT<GGPUParaboloid> {
@@ -83,7 +81,6 @@ public:
         std::size_t par_dim = 4; ///< the number of parameters (dimensions)
         double min = -10.;       ///< the lower boundary of each parameter
         double max = 10.;        ///< the upper boundary of each parameter
-        double sigma = 0.5;      ///< the initial Gauss mutation width (a fraction of the range)
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -94,8 +91,7 @@ public:
             return std::make_tuple(
                 setting("par_dim", &Config::par_dim, "Number of parameters"),
                 setting("min", &Config::min, "Lower bound"),
-                setting("max", &Config::max, "Upper bound"),
-                setting("sigma", &Config::sigma, "Initial Gauss sigma")
+                setting("max", &Config::max, "Upper bound")
             );
         }
     };
@@ -108,26 +104,6 @@ public:
             Genome::Bounds{.lower = c.min, .upper = c.max}
         ); // structure only; the adaptor lives on the OA config
         return b.build();
-    }
-
-    /**
-     * @brief The OA-owned Gauss adaption config for a genome this problem produces. Reached generically
-     * through GGenomeFactory::getAdaptionConfig(), so the launcher need not know this type.
-     */
-    static std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
-        namespace OA = Gem::Geneva::OptimizationAlgorithms;
-        auto cfg = OA::makeAdaptionConfig(sample);
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-            cfg->groupDouble(i).gauss(
-                {.sigma = c.sigma,
-                 .sigma_sigma = OA::automatic,
-                 .min_sigma = 1e-3,
-                 .max_sigma = 2.,
-                 .adaption_probability = 1.}
-            );
-        }
-        return cfg;
     }
 
 protected:

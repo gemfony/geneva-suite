@@ -260,7 +260,7 @@ public:
      * every active group an adaptor) instead of deriving the default from the genome. Transient run
      * scratch -- NOT serialized.
      */
-    void setAdaptionConfig(std::shared_ptr<GAdaptionConfig> config) override;
+    void setAdaptionConfig(std::shared_ptr<GAdaptionConfig> config);
     /**
      * @brief Hands this algorithm the rules of an adaption file (-a "ea(adaption=<file>)"), which
      * adjustPopulation_() resolves for the population's genome at the start of a run. In place of a
@@ -274,7 +274,7 @@ public:
      * adaption file with setAdaptionRules()
      * @return true if one was given (it is then adopted in place of the derived default)
      */
-    [[nodiscard]] bool hasAdaptionConfig() const override {
+    [[nodiscard]] bool hasAdaptionConfig() const {
         return provided_adaption_config_ != nullptr or adaption_rules_ != nullptr;
     }
 
@@ -414,7 +414,7 @@ protected:
 
     /**
      * @brief transient: an optionally externally-supplied adaption configuration (set via
-     * setAdaptionConfig() -- GOptimizer installs the one it holds for this algorithm's type). When
+     * setAdaptionConfig(), for a typed algorithm object). When
      * present, adjustPopulation_() uses it (validating it against the population's genome) in place
      * of the layout-derived default.
      * Transient run scratch: NOT serialized, NOT compared, NOT part of localMembers().

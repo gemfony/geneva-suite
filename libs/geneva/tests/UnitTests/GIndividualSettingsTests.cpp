@@ -72,9 +72,9 @@ TEST_CASE("The library individuals' Configs round-trip through their files", "[g
     {
         Individuals::GFunctionIndividual::Config c;
         c.par_dim = 7;
-        c.sigma1 = 0.125;
+        c.min_var = -3.;
         CHECK(roundTrip("function", c).par_dim == 7);
-        CHECK(roundTrip("function", c).sigma1 == 0.125);
+        CHECK(roundTrip("function", c).min_var == -3.);
     }
     {
         Individuals::GDelayIndividual::Config c;
@@ -106,8 +106,8 @@ TEST_CASE("The library individuals' Configs round-trip through their files", "[g
     }
     {
         Individuals::GNeuralNetworkIndividual::Config c;
-        c.sigma = 0.25;
-        CHECK(roundTrip("network", c).sigma == 0.25);
+        c.min_var = -0.25;
+        CHECK(roundTrip("network", c).min_var == -0.25);
     }
 }
 

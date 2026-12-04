@@ -58,8 +58,6 @@ int optimize(GOptimizer &go) {
     auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
         Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
     );
-    // The evolutionary algorithm takes the adaption configuration the factory authors by itself
-    // (gradient descent does not adapt).
     go.registerContentCreator(gfi_ptr);
 
     //---------------------------------------------------------------------------
@@ -67,9 +65,11 @@ int optimize(GOptimizer &go) {
     // Chain two optimization algorithms, one addAlgorithm() each: the evolutionary
     // algorithm runs first (global exploration), then a conjugate gradient descent
     // refines its best result (local exploitation). Each algorithm runs its own full
-    // iteration budget; the best individuals are passed from one to the next.
+    // iteration budget; the best individuals are passed from one to the next. The evolutionary
+    // algorithm takes the adaption file shipped for GFunctionIndividual (gradient descent does not
+    // adapt), as -a "ea(adaption=GFunctionIndividual.json),cgd" would give it.
     //! [goptimizer-chain#1]
-    go.addAlgorithm("ea");
+    go.addAlgorithm("ea", OA::GAlgorithmFiles{{"adaption", "GFunctionIndividual.json"}});
     go.addAlgorithm("cgd");
     //! [goptimizer-chain#1]
     //! [algo-overview-chaining#1]

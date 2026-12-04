@@ -74,6 +74,7 @@
 #include <boost/json/serialize.hpp>
 #include <boost/json/value.hpp>
 
+#include "GAdaptionFiles.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GGemCommit.hpp" // gemCommit()
@@ -154,7 +155,7 @@ public:
     }
 
     /** @brief The OA-owned Gauss adaption config for this genome's single double group. */
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -250,7 +251,7 @@ public:
     }
 
     /** @brief The OA-owned bi-gaussian adaption config for this genome's single double group. */
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         // sigma1, sigmaSigma1, minSigma1, maxSigma1, sigma2, sigmaSigma2, minSigma2, maxSigma2,
         // delta, sigmaDelta, minDelta, maxDelta, adProb
@@ -304,7 +305,7 @@ public:
     }
 
     /** @brief The OA-owned flip adaption config for this genome's single int32 group. */
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupInt32(0).flip({.adaption_probability = 1.0});
         return cfg;
@@ -341,7 +342,7 @@ public:
     }
 
     /** @brief The OA-owned flip adaption config for this genome's single bool group. */
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupBool(0).flip({.adaption_probability = 0.25});
         return cfg;
@@ -714,7 +715,7 @@ TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
     pop->settings().report_interval = 100000;
     SphereOA const src;
     pop->push_back(src.clone());
-    pop->setAdaptionConfig(src.buildAdaptionConfig());
+    pop->setAdaptionConfig(src.testAdaptionConfig());
     pop->optimize();
 
     auto best = pop->getBestGlobalIndividual<SphereOA>();
@@ -734,7 +735,7 @@ TEST_CASE("the progress line of a run leaves the precision of std::cout as it wa
     pop->settings().report_interval = 1;
     SphereOA const src;
     pop->push_back(src.clone());
-    pop->setAdaptionConfig(src.buildAdaptionConfig());
+    pop->setAdaptionConfig(src.testAdaptionConfig());
 
     auto const precision_before = std::cout.precision();
     pop->optimize();
@@ -756,7 +757,7 @@ TEST_CASE("EA in a PARETO mode degenerates safely on a single-objective individu
         Gem::Geneva::sortingMode::MUPLUSNU_PARETO; // multi-objective mode, single-objective problem
     SphereOA const src;
     pop->push_back(src.clone());
-    pop->setAdaptionConfig(src.buildAdaptionConfig());
+    pop->setAdaptionConfig(src.testAdaptionConfig());
     CHECK_NOTHROW(pop->optimize());
 
     auto best = pop->getBestGlobalIndividual<SphereOA>();
@@ -785,7 +786,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
 
     auto &ind0 = pop->at(0);
     // The Gauss adaptor lives on the OA-owned config the individual authors (the genome is structure-only).
-    auto const cfg = dynamic_cast<Individuals::GLineFitIndividual &>((*ind0)).getAdaptionConfig();
+    auto const cfg = Gem::Tests::lineFitAdaption(*ind0);
     cfg->installInto(ind0->scratch());
     auto const states = ind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
     REQUIRE(not states.empty());
@@ -817,9 +818,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     resumed->settings().report_interval = 100000;
     // The resumed algorithm adapts through the OA-owned config (the genome is structure-only); the
     // restored per-individual scratch is preserved, not re-seeded, by the resume path.
-    resumed->setAdaptionConfig(
-        dynamic_cast<Individuals::GLineFitIndividual &>((*resumed->at(0))).getAdaptionConfig()
-    );
+    resumed->setAdaptionConfig(Gem::Tests::lineFitAdaption(*resumed->at(0)));
     resumed->optimize();
 
     auto best = resumed->getBestGlobalIndividual<Individuals::GLineFitIndividual>();
@@ -902,9 +901,7 @@ TEST_CASE(
         pop->settings().n_parents = 6;
         pop->settings().max_iterations = 5;
         pop->settings().report_interval = 100000;
-        pop->setAdaptionConfig(
-            dynamic_cast<Individuals::GLineFitIndividual &>((*pop->at(0))).getAdaptionConfig()
-        );
+        pop->setAdaptionConfig(Gem::Tests::lineFitAdaption(*pop->at(0)));
         pop->settings().cp_interval = cp_interval;
         pop->settings().cp_directory = cp_dir.string();
         pop->settings().cp_base_name = "lazy.cp";
@@ -961,7 +958,7 @@ TEST_CASE(
     ea.settings().n_parents = 2;
     ea.settings().max_iterations = 2;
     ea.settings().report_interval = 0;
-    ea.setAdaptionConfig(SphereOA().buildAdaptionConfig());
+    ea.setAdaptionConfig(SphereOA().testAdaptionConfig());
     ea.settings().cp_interval = 1;
     ea.settings().cp_directory = cp_dir.string();
     ea.settings().cp_base_name = "unregistered.cp";
@@ -993,9 +990,7 @@ TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 3; // iterations 0, 1 and 2
     ea->settings().report_interval = 0;
-    ea->setAdaptionConfig(
-        dynamic_cast<Individuals::GLineFitIndividual &>((*ea->at(0))).getAdaptionConfig()
-    );
+    ea->setAdaptionConfig(Gem::Tests::lineFitAdaption(*ea->at(0)));
     ea->settings().cp_interval = 1;
     ea->settings().cp_overwrite = false; // keep the numbered checkpoints beside the final one
     ea->settings().cp_directory = cp_dir.string();
@@ -1041,7 +1036,7 @@ TEST_CASE(
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
-    const auto adaption_config = proto.getAdaptionConfig();
+    const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
     const Fs::path base =
         Gem::Common::Testing::processScratchPath("geneva-job-settings-resume-test");
     Fs::remove_all(base);
@@ -1082,12 +1077,12 @@ TEST_CASE(
         );
         const int code = launcher.run(geneva, {.produce = [&] {
                                           Gem::Geneva::GOptimizer go(geneva);
-                                          go.registerAdaptionConfig("ea", adaption_config);
                                           job2->settings().population_size = 4;
                                           job2->settings().n_parents = 2;
                                           job2->settings().max_iterations = 6;
                                           job2->settings().report_interval = 0;
                                           job2->settings().cp_interval = 0;
+                                          job2->setAdaptionConfig(adaption_config);
                                           go.addAlgorithm(job2);
                                           REQUIRE_NOTHROW(go.optimize());
                                           return 0;
@@ -1149,7 +1144,7 @@ TEST_CASE(
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
-    const auto adaption_config = proto.getAdaptionConfig();
+    const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
     const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-monitors-resume-test");
     Fs::remove_all(base);
     // The stream of a recording monitor goes on in the resumed run: its file is appended to
@@ -1212,7 +1207,6 @@ TEST_CASE(
         const int code =
             launcher.run(geneva, {.produce = [&] {
                              Gem::Geneva::GOptimizer go(geneva);
-                             go.registerAdaptionConfig("ea", adaption_config);
                              go.registerMonitor(std::make_shared<GResumeCountingMonitor>());
                              go.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
                              job2->settings().population_size = 4;
@@ -1220,6 +1214,7 @@ TEST_CASE(
                              job2->settings().max_iterations = 6;
                              job2->settings().report_interval = 1;
                              job2->settings().cp_interval = 0;
+                             job2->setAdaptionConfig(adaption_config);
                              go.addAlgorithm(job2);
                              REQUIRE_NOTHROW(go.optimize());
                              return 0;
@@ -1265,7 +1260,7 @@ TEST_CASE(
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
-    const auto adaption_config = proto.getAdaptionConfig();
+    const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
     const Fs::path base =
         Gem::Common::Testing::processScratchPath("geneva-monitors-older-checkpoint-test");
     Fs::remove_all(base);
@@ -1310,13 +1305,13 @@ TEST_CASE(
         REQUIRE(
             launcher.run(geneva, {.produce = [&] {
                              Gem::Geneva::GOptimizer go(geneva);
-                             go.registerAdaptionConfig("ea", adaption_config);
                              go.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
                              auto const job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
                              job2->settings().population_size = 4;
                              job2->settings().n_parents = 2;
                              job2->settings().max_iterations = 5;
                              job2->settings().report_interval = 1;
+                             job2->setAdaptionConfig(adaption_config);
                              go.addAlgorithm(job2);
                              REQUIRE_NOTHROW(go.optimize());
                              return 0;
@@ -1355,7 +1350,7 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
-    const auto adaption_config = proto.getAdaptionConfig();
+    const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
     const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-monitors-chain-test");
     Fs::remove_all(base);
     auto &recorder = Gem::Common::Record::recorder();
@@ -1374,7 +1369,6 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
             launcher.run(geneva, {.produce = [&] {
                              Gem::Geneva::GOptimizer go(geneva);
                              go.push_back(proto.clone());
-                             go.registerAdaptionConfig(adaption_config);
                              auto const plotter = std::make_shared<Gem::Geneva::GProgressPlotter>();
                              plotter->setProfileSpec("d(0, -10, 10)");
                              go.registerMonitor(plotter);
@@ -1388,7 +1382,9 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
                              sa->settings().n_parents = 2;
                              sa->settings().max_iterations = 2;
                              sa->settings().report_interval = 1;
+                             ea->setAdaptionConfig(adaption_config);
                              go.addAlgorithm(ea);
+                             sa->setAdaptionConfig(adaption_config);
                              go.addAlgorithm(sa);
                              REQUIRE_NOTHROW(go.optimize());
                              return 0;
@@ -1453,7 +1449,7 @@ TEST_CASE(
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
-    const auto adaption_config = proto.getAdaptionConfig();
+    const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
     const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-chain-resume-test");
     Fs::remove_all(base);
     auto &recorder = Gem::Common::Record::recorder();
@@ -1481,7 +1477,6 @@ TEST_CASE(
                                     if(cp_file.empty()) {
                                         go.push_back(proto.clone());
                                     }
-                                    go.registerAdaptionConfig(adaption_config);
                                     go.registerMonitor(
                                         std::make_shared<Gem::Geneva::GFitnessMonitor>()
                                     );
@@ -1492,7 +1487,8 @@ TEST_CASE(
                                     return 0;
                                 }});
         };
-    const auto algorithm = [](auto alg, std::uint32_t max_iterations) {
+    const auto algorithm = [&adaption_config](auto alg, std::uint32_t max_iterations) {
+        alg->setAdaptionConfig(adaption_config);
         alg->settings().population_size = 4;
         alg->settings().n_parents = 2;
         alg->settings().max_iterations = max_iterations;
@@ -1566,7 +1562,6 @@ TEST_CASE(
     const Individuals::GLineFitIndividual proto(data_points);
     Gem::Geneva::GOptimizer go;
     go.push_back(proto.clone());
-    go.registerAdaptionConfig(proto.getAdaptionConfig());
     auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
     sa->settings().population_size = 4;
     sa->settings().n_parents = 2;
@@ -1577,7 +1572,9 @@ TEST_CASE(
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;
     ea->settings().report_interval = 0;
+    sa->setAdaptionConfig(Gem::Tests::lineFitAdaption(proto));
     go.addAlgorithm(sa);
+    ea->setAdaptionConfig(Gem::Tests::lineFitAdaption(proto));
     go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
     // The EA was handed more individuals than its population size, and ran to its end
@@ -1588,19 +1585,19 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE(
-    "each algorithm of a GOptimizer chain adapts with its own copy of the registered configuration",
+    "each algorithm of a GOptimizer chain adapts with its own copy of a configuration given to "
+    "both",
     "[oa][goptimizer]"
 ) {
-    // GOptimizer hands one registered adaption configuration to every algorithm of a chain. An EA
-    // installs its step control on the configuration it works with (CSA sets every sigma_sigma to
-    // 0), not the registered object itself: the user's object stays as it is, and the SA after it
-    // runs with its own step control and adapts its sigma.
+    // One adaption configuration is given to both algorithms of a chain. An EA installs its step
+    // control on the configuration it works with (CSA sets every sigma_sigma to 0), not the given
+    // object itself: the user's object stays as it is, and the SA after it runs with its own step
+    // control and adapts its sigma.
     const SphereOA src;
-    auto const registered = src.buildAdaptionConfig();
-    auto const authored = src.buildAdaptionConfig(); // the same, untouched
+    auto const registered = src.testAdaptionConfig();
+    auto const authored = src.testAdaptionConfig(); // the same, untouched
     Gem::Geneva::GOptimizer go;
     go.push_back(src.clone());
-    go.registerAdaptionConfig(registered);
     auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
@@ -1612,7 +1609,9 @@ TEST_CASE(
     sa->settings().n_parents = 2;
     sa->settings().max_iterations = 2;
     sa->settings().report_interval = 0;
+    ea->setAdaptionConfig(registered);
     go.addAlgorithm(ea);
+    sa->setAdaptionConfig(registered);
     go.addAlgorithm(sa);
     REQUIRE_NOTHROW(go.optimize());
 
@@ -1696,39 +1695,6 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-
-TEST_CASE(
-    "GOptimizer refuses an adaption configuration registered for a mnemonic no algorithm has",
-    "[oa][goptimizer]"
-) {
-    // A misspelled mnemonic ("EA" for "ea") was accepted and never used: the algorithm derived the
-    // default configuration instead. A known algorithm outside the chain stays allowed (one chosen
-    // with -a at start-up may need it).
-    using Catch::Matchers::ContainsSubstring;
-    const SphereOA src;
-    Gem::Geneva::GOptimizer go;
-    go.push_back(src.clone());
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().population_size = 4;
-    ea->settings().n_parents = 2;
-    ea->settings().max_iterations = 1;
-    ea->settings().report_interval = 0;
-    go.addAlgorithm(ea);
-
-    SECTION("a mnemonic no algorithm has") {
-        go.registerAdaptionConfig("EA", src.buildAdaptionConfig());
-        CHECK_THROWS_WITH(
-            go.optimize(),
-            ContainsSubstring("registerAdaptionConfig") && ContainsSubstring("\"EA\"") &&
-                ContainsSubstring("ea, ")
-        );
-    }
-
-    SECTION("an algorithm that is not in the chain") {
-        go.registerAdaptionConfig("sa", src.buildAdaptionConfig());
-        REQUIRE_NOTHROW(go.optimize());
-    }
-}
 
 /******************************************************************************/
 
@@ -1859,8 +1825,8 @@ TEST_CASE(
             Gem::Geneva::GOptimizer go;
             go.setCopyBestIndividualsOnly(copy_best_only);
             go.push_back(src.clone());
-            go.registerAdaptionConfig("ea", largeFixedStep(src));
             auto const ea = makeCommaEA();
+            ea->setAdaptionConfig(largeFixedStep(src));
             go.addAlgorithm(ea);
             // optimize() returns the optimizer itself, so a result is read in the same expression
             auto const go_bests = go.optimize().getBestGlobalIndividuals<SphereOA>();
@@ -1913,15 +1879,15 @@ TEST_CASE(
     SECTION("GOptimizer") {
         Gem::Geneva::GOptimizer go;
         go.push_back(src.clone());
-        go.registerAdaptionConfig("ea", largeFixedStep(src));
         auto const ea = makeCommaEA();
+        ea->setAdaptionConfig(largeFixedStep(src));
         go.addAlgorithm(ea);
         CHECK(&go.optimize() == &go);
 
         Gem::Geneva::GOptimizer chained;
         chained.push_back(src.clone());
-        chained.registerAdaptionConfig("ea", largeFixedStep(src));
         auto const chained_ea = makeCommaEA();
+        chained_ea->setAdaptionConfig(largeFixedStep(src));
         chained.addAlgorithm(chained_ea);
         auto const best = chained.optimize().getBestGlobalIndividual<SphereOA>();
         REQUIRE(best);
@@ -1946,10 +1912,11 @@ TEST_CASE(
             Gem::Geneva::GOptimizer go;
             go.setCopyBestIndividualsOnly(copy_best_only);
             go.push_back(src.clone());
-            go.registerAdaptionConfig("ea", largeFixedStep(src));
             auto const first = makeCommaEA();
             auto const second = makeCommaEA();
+            first->setAdaptionConfig(largeFixedStep(src));
             go.addAlgorithm(first);
+            second->setAdaptionConfig(largeFixedStep(src));
             go.addAlgorithm(second);
             go.optimize();
 
@@ -1985,12 +1952,13 @@ TEST_CASE(
     SphereOA const src;
     Gem::Geneva::GOptimizer go;
     go.push_back(src.clone());
-    go.registerAdaptionConfig("ea", largeFixedStep(src));
     auto const first = makeCommaEA();
     auto const second = makeCommaEA();
     second->settings().population_size = 6;
     second->settings().n_parents = 2; // two parents: an iteration archive of two
+    first->setAdaptionConfig(largeFixedStep(src));
     go.addAlgorithm(first);
+    second->setAdaptionConfig(largeFixedStep(src));
     go.addAlgorithm(second);
     CHECK_THROWS(go.getBestIterationIndividual<SphereOA>());
     CHECK_THROWS(go.getBestGlobalIndividual<SphereOA>());
@@ -2028,7 +1996,7 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     ea->settings().max_iterations = 2;
     ea->settings().report_interval = 0;
     ea->settings().n_record_best_individuals = N_RECORD;
-    ea->setAdaptionConfig(src.getAdaptionConfig());
+    ea->setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
     const Fs::path cp_dir = Gem::Common::Testing::processScratchPath("geneva-record-capacity-test");
     Fs::remove_all(cp_dir);
     ea->settings().cp_interval = 1;
@@ -2042,7 +2010,7 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     auto const one_more_iteration = [&src](OA::GEvolutionaryAlgorithm &alg) {
         alg.settings().cp_interval = 0;
         alg.settings().max_iterations = alg.getIteration() + 2;
-        alg.setAdaptionConfig(src.getAdaptionConfig());
+        alg.setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
         alg.optimize(alg.getIteration() + 1);
         return alg.getBestIterationIndividuals<Genome::GGenome>().size();
     };
@@ -2076,7 +2044,7 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
-    const auto adaption_config = proto.getAdaptionConfig();
+    const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
 
     auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
@@ -2139,7 +2107,7 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     const Individuals::GLineFitIndividual proto(
         data_points
     ); // no line fits: the squared error is > 0
-    const auto adaption_config = proto.getAdaptionConfig();
+    const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
 
     auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
@@ -2443,7 +2411,7 @@ TEST_CASE(
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
-    const auto adaption_config = proto.getAdaptionConfig();
+    const auto adaption_config = Gem::Tests::lineFitAdaption(proto);
 
     const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-goptimizer-resume-test");
     Fs::remove_all(base);
@@ -2483,13 +2451,13 @@ TEST_CASE(
             launcher.run(geneva, {.produce = [&] {
                              Gem::Geneva::GOptimizer go(geneva);
                              go.push_back(proto.clone());
-                             go.registerAdaptionConfig("ea", adaption_config);
                              auto const job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
                              job2->settings().population_size = 4;
                              job2->settings().n_parents = 2;
                              job2->settings().max_iterations =
                                  3; // job 2's own limit: one iteration after job 1's last
                              job2->settings().report_interval = 0;
+                             job2->setAdaptionConfig(adaption_config);
                              go.addAlgorithm(job2);
                              REQUIRE_NOTHROW(go.optimize());
                              CHECK(go.getBestGlobalIndividual<Individuals::GLineFitIndividual>());
@@ -2639,7 +2607,7 @@ TEST_CASE("Simulated annealing optimizes a flat individual", "[flat][oa]") {
     pop->settings().report_interval = 100000;
     SphereOA const src;
     pop->push_back(src.clone());
-    pop->setAdaptionConfig(src.buildAdaptionConfig());
+    pop->setAdaptionConfig(src.testAdaptionConfig());
     pop->optimize();
 
     auto best = pop->getBestGlobalIndividual<SphereOA>();
@@ -2663,7 +2631,7 @@ TEST_CASE(
     pop->settings().report_interval = 100000;
     SphereOA const src;
     pop->push_back(src.clone());
-    pop->setAdaptionConfig(src.buildAdaptionConfig());
+    pop->setAdaptionConfig(src.testAdaptionConfig());
     CHECK_THROWS_WITH(
         pop->optimize(),
         Catch::Matchers::ContainsSubstring("at least as many children as parents")
@@ -2676,7 +2644,7 @@ TEST_CASE(
     smallest->settings().max_iterations = 3;
     smallest->settings().report_interval = 100000;
     smallest->push_back(src.clone());
-    smallest->setAdaptionConfig(src.buildAdaptionConfig());
+    smallest->setAdaptionConfig(src.testAdaptionConfig());
     CHECK_NOTHROW(smallest->optimize());
 }
 
@@ -2729,7 +2697,7 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
         pop->settings().report_interval = 100000;
         SphereOA const src;
         pop->push_back(src.clone());
-        pop->setAdaptionConfig(src.buildAdaptionConfig());
+        pop->setAdaptionConfig(src.testAdaptionConfig());
         pop->optimize();
 
         const double t = pop->getT();
@@ -2752,7 +2720,7 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
         pop->settings().report_interval = 100000;
         SphereOA const src;
         pop->push_back(src.clone());
-        pop->setAdaptionConfig(src.buildAdaptionConfig());
+        pop->setAdaptionConfig(src.testAdaptionConfig());
         pop->optimize();
 
         const double t = pop->getT();
@@ -4296,7 +4264,7 @@ TEST_CASE("EA optimizes a flat individual with a BI-GAUSSIAN adaptor", "[flat][o
     pop->settings().report_interval = 100000;
     BiGaussSphereOA const src;
     pop->push_back(src.clone());
-    pop->setAdaptionConfig(src.buildAdaptionConfig());
+    pop->setAdaptionConfig(src.testAdaptionConfig());
     pop->optimize();
 
     auto best = pop->getBestGlobalIndividual<BiGaussSphereOA>();
@@ -4321,7 +4289,7 @@ TEST_CASE("EA optimizes a flat INTEGER individual with a FLIP adaptor", "[flat][
     pop->settings().report_interval = 100000;
     IntSphereOA const src;
     pop->push_back(src.clone());
-    pop->setAdaptionConfig(src.buildAdaptionConfig());
+    pop->setAdaptionConfig(src.testAdaptionConfig());
     pop->optimize();
 
     auto best = pop->getBestGlobalIndividual<IntSphereOA>();
@@ -4348,7 +4316,7 @@ TEST_CASE("EA optimizes a flat BOOLEAN OneMax with a FLIP adaptor", "[flat][oa][
         pop->settings().report_interval = 100000;
         OneMaxOA const src;
         pop->push_back(src.clone());
-        pop->setAdaptionConfig(src.buildAdaptionConfig());
+        pop->setAdaptionConfig(src.testAdaptionConfig());
         pop->optimize();
 
         auto best = pop->getBestGlobalIndividual<OneMaxOA>();
@@ -4388,7 +4356,7 @@ TEST_CASE("EA fits a line with the migrated (flat) GLineFitIndividual", "[flat][
     pop->settings().report_interval = 100000;
     Individuals::GLineFitIndividual const src(data_points);
     pop->push_back(src.clone());
-    pop->setAdaptionConfig(src.getAdaptionConfig());
+    pop->setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
     pop->optimize();
 
     auto best = pop->getBestGlobalIndividual<Individuals::GLineFitIndividual>();
@@ -4423,7 +4391,7 @@ public:
     }
 
     /** @brief Gauss adaption config for the stock EA (sepcma needs none -- it owns its own distribution). */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -4475,7 +4443,7 @@ public:
     }
 
     /** @brief A Gauss adaption config for the EA (sep-CMA needs none). */
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         cfg->groupDouble(0).gauss(
             {.sigma = 0.5,
@@ -4605,7 +4573,7 @@ TEST_CASE("Separable CMA-ES out-converges the stock EA at high dimension", "[fla
         pop->settings().report_interval = 100000;
         Ind const src;
         pop->push_back(src.clone());
-        pop->setAdaptionConfig(src.buildAdaptionConfig());
+        pop->setAdaptionConfig(src.testAdaptionConfig());
         pop->optimize();
         auto best = pop->getBestGlobalIndividual<Ind>();
         REQUIRE(best);
@@ -4728,7 +4696,7 @@ TEST_CASE(
         BiObjective corner_f2; // x == 2 everywhere -> (f1, f2) = (20, 0)
         corner_f2.assignValueVector<double>(std::vector<double>(N_DIM, 2.0));
         pop->push_back(corner_f2.clone());
-        pop->setAdaptionConfig(src.buildAdaptionConfig());
+        pop->setAdaptionConfig(src.testAdaptionConfig());
         pop->optimize();
 
         // Read the non-dominated members of the final population. It holds the mu survivors of the
@@ -5141,19 +5109,6 @@ TEST_CASE(
 /******************************************************************************/
 
 namespace {
-/** @brief A Gauss configuration for SphereOA whose start sigma tells where it came from */
-std::shared_ptr<OA::GAdaptionConfig> sphereConfigWithSigma(double sigma) {
-    auto cfg = OA::makeAdaptionConfig(SphereOA());
-    cfg->groupDouble(0).gauss(
-        {.sigma = sigma,
-         .sigma_sigma = 0.8,
-         .min_sigma = 1e-3,
-         .max_sigma = 2.,
-         .adaption_probability = 1.}
-    );
-    return cfg;
-}
-
 /** @brief A short EA: it shows that the machinery runs, not that it converges */
 std::shared_ptr<OA::GEvolutionaryAlgorithm> shortEA() {
     auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -5174,210 +5129,7 @@ std::shared_ptr<OA::GSimulatedAnnealing> shortSA() {
     return sa;
 }
 
-/** @brief The start sigma of an algorithm's first double group, after its run */
-double startSigmaOf(OA::GOptimizationAlgorithmBase const &alg) {
-    auto const cfg = alg.getAdaptionConfig();
-    REQUIRE(cfg);
-    return cfg->doubleGroups().at(0).start_sigma;
-}
-
-/**
- * A content creator for SphereOA whose own adaption configuration (the problem's) has the given
- * start sigma, or none for a sigma of 0.
- */
-class SphereFactoryOA final : public Genome::GGenomeFactory {
-public:
-    SphereFactoryOA(std::filesystem::path const &config_file, double sigma)
-      : Genome::GGenomeFactory(config_file)
-      , sigma_(sigma) { /* nothing */
-    }
-
-    std::shared_ptr<OA::GAdaptionConfig>
-    getAdaptionConfig([[maybe_unused]] const Genome::GGenome &sample) const override {
-        return sigma_ > 0. ? sphereConfigWithSigma(sigma_) : nullptr;
-    }
-
-protected:
-    /** @brief A settings file needs one parameter at least */
-    void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
-        gpb.registerFileParameter<double>(
-            "unused",
-            unused_,
-            0.,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Not used"
-        );
-    }
-    std::unique_ptr<Genome::GGenome> getObject_(Gem::Common::GParserBuilder &) override {
-        return std::make_unique<SphereOA>();
-    }
-    void postProcess_(std::unique_ptr<Genome::GGenome> &) override { /* nothing */
-    }
-
-private:
-    double sigma_;
-    double unused_ = 0.;
-};
 } /* anonymous namespace */
-
-TEST_CASE("GOptimizer hands each algorithm the most specific adaption config", "[oa][goptimizer]") {
-    // Own (given to the algorithm) > registered for its mnemonic > registered for all
-    Gem::Geneva::GOptimizer go;
-    go.push_back(SphereOA().clone());
-    go.registerAdaptionConfig("ea", sphereConfigWithSigma(0.11));
-    go.registerAdaptionConfig(sphereConfigWithSigma(0.22));
-    auto const own = shortEA();
-    own->setAdaptionConfig(sphereConfigWithSigma(0.33));
-    auto const by_mnemonic = shortEA();
-    auto const for_all = shortSA();
-    go.addAlgorithm(own);
-    go.addAlgorithm(by_mnemonic);
-    go.addAlgorithm(for_all);
-    REQUIRE_NOTHROW(go.optimize());
-    CHECK(startSigmaOf(*own) == 0.33);
-    CHECK(startSigmaOf(*by_mnemonic) == 0.11);
-    CHECK(startSigmaOf(*for_all) == 0.22);
-}
-
-TEST_CASE(
-    "GOptimizer takes the problem's adaption config before the derived default",
-    "[oa][goptimizer]"
-) {
-    namespace Fs = std::filesystem;
-    const Fs::path config_file =
-        Gem::Common::Testing::processScratchPath("geneva-u208-sphere-factory.json");
-
-    for(double const problem_sigma : {0.44, 0.}) {
-        CAPTURE(problem_sigma);
-        Gem::Geneva::GOptimizer go;
-        go.registerContentCreator(std::make_shared<SphereFactoryOA>(config_file, problem_sigma));
-        auto const ea = shortEA();
-        go.addAlgorithm(ea);
-        REQUIRE_NOTHROW(go.optimize());
-        // The problem's own, or (without one) the default derived from the genome
-        CHECK(
-            startSigmaOf(*ea) == (problem_sigma > 0. ? problem_sigma : Gem::Geneva::DEFAULTSIGMA)
-        );
-    }
-
-    // A configuration registered for all adapting algorithms wins over the problem's
-    Gem::Geneva::GOptimizer go;
-    go.registerContentCreator(std::make_shared<SphereFactoryOA>(config_file, 0.44));
-    go.registerAdaptionConfig(sphereConfigWithSigma(0.22));
-    auto const ea = shortEA();
-    go.addAlgorithm(ea);
-    REQUIRE_NOTHROW(go.optimize());
-    CHECK(startSigmaOf(*ea) == 0.22);
-    Fs::remove(config_file);
-}
-
-/******************************************************************************/
-// A run resumed from a checkpoint keeps the problem's adaption config: the configuration is not
-// taken from the seeds only, which a resumed run does not have (else the resumed algorithm would
-// run with the default derived from the genome).
-namespace {
-/** A content creator of line fits whose own adaption configuration has the given start sigma */
-class LineFitFactoryOA final : public Genome::GGenomeFactory {
-public:
-    LineFitFactoryOA(std::filesystem::path const &config_file, double sigma)
-      : Genome::GGenomeFactory(config_file)
-      , sigma_(sigma) { /* nothing */
-    }
-
-    std::shared_ptr<OA::GAdaptionConfig>
-    getAdaptionConfig(const Genome::GGenome &sample) const override {
-        auto cfg = OA::defaultAdaptionConfig(sample);
-        cfg->groupDouble(0).gauss(
-            {.sigma = sigma_,
-             .sigma_sigma = 0.8,
-             .min_sigma = 1e-3,
-             .max_sigma = 2.,
-             .adaption_probability = 1.}
-        );
-        return cfg;
-    }
-
-protected:
-    /** @brief A settings file needs one parameter at least */
-    void describeLocalOptions_(Gem::Common::GParserBuilder &gpb) override {
-        gpb.registerFileParameter<double>(
-            "unused",
-            unused_,
-            0.,
-            Gem::Common::VAR_IS_ESSENTIAL,
-            "Not used"
-        );
-    }
-    std::unique_ptr<Genome::GGenome> getObject_(Gem::Common::GParserBuilder &) override {
-        const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
-        return std::make_unique<Gem::Geneva::Individuals::GLineFitIndividual>(data_points);
-    }
-    void postProcess_(std::unique_ptr<Genome::GGenome> &) override { /* nothing */
-    }
-
-private:
-    double sigma_;
-    double unused_ = 0.;
-};
-} /* anonymous namespace */
-
-TEST_CASE("A resumed run keeps the problem's adaption config", "[oa][goptimizer][resume]") {
-    namespace Fs = std::filesystem;
-    const Fs::path base =
-        Gem::Common::Testing::processScratchPath("geneva-resume-problem-config-test");
-    Fs::remove_all(base);
-    Fs::create_directories(base);
-    constexpr double PROBLEM_SIGMA = 0.44;
-
-    // One job of GOptimizer: the problem from the content creator, one EA, and (if given) a
-    // checkpoint to resume. Returns the EA's start sigma after the run.
-    const auto run_job = [&](std::string const &cp_file) {
-        std::vector<std::string> args{"--consumer", "stc"};
-        if(not cp_file.empty()) {
-            args.insert(args.end(), {"--cp_file", cp_file});
-        }
-        Gem::Common::Testing::CommandLine command_line(std::move(args));
-        auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        ea->settings().population_size = 4;
-        ea->settings().n_parents = 1;
-        ea->settings().max_iterations = 3;
-        ea->settings().report_interval = 0;
-        ea->settings().cp_interval = 1;
-        ea->settings().cp_directory = base.string();
-        ea->settings().cp_base_name = "problem-config.cp";
-        ea->settings().cp_overwrite = false;
-        Gem::Geneva::GOptimizationDescription geneva;
-        Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            command_line.argc(),
-            command_line.argv(),
-            base / "GOptimizer.json"
-        );
-        REQUIRE(launcher.run(geneva, {.produce = [&] {
-                                 Gem::Geneva::GOptimizer go(geneva);
-                                 go.registerContentCreator(
-                                     std::make_shared<LineFitFactoryOA>(
-                                         base / "GLineFitFactory.json",
-                                         PROBLEM_SIGMA
-                                     )
-                                 );
-                                 go.addAlgorithm(ea);
-                                 REQUIRE_NOTHROW(go.optimize());
-                                 return 0;
-                             }}) == 0);
-        return startSigmaOf(*ea);
-    };
-
-    CHECK(run_job("") == PROBLEM_SIGMA);
-    Fs::path checkpoint; // the one of iteration 1
-    for(const auto &entry : Fs::directory_iterator(base)) {
-        if(entry.path().filename().string().starts_with("checkpoint-ea-1-")) {
-            checkpoint = entry.path();
-        }
-    }
-    REQUIRE(not checkpoint.empty());
-    CHECK(run_job(checkpoint.string()) == PROBLEM_SIGMA);
-    Fs::remove_all(base);
-}
 
 /******************************************************************************/
 // Individuals given with push_back() are seeds; the content creator fills the rest of the start
@@ -5497,24 +5249,19 @@ TEST_CASE("GOptimizer refuses an algorithm object that carries individuals", "[o
     CHECK(go.getNAlgorithms() == 0);
 }
 
-TEST_CASE(
-    "addAlgorithm() by mnemonic takes a settings file and an adaption config",
-    "[oa][goptimizer]"
-) {
+TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][goptimizer]") {
     namespace Fs = std::filesystem;
     const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-u208-settings-file");
     Fs::remove_all(dir);
     Fs::create_directories(dir);
     const Fs::path settings = dir / "my-ea.json";
 
-    // Absent: written with the defaults; the configuration is the algorithm's own
+    // Absent: written with the defaults
     {
         Gem::Geneva::GOptimizer go;
-        go.addAlgorithm("ea", settings, sphereConfigWithSigma(0.33));
+        go.addAlgorithm("ea", OA::GAlgorithmFiles{{"settings", settings}});
         REQUIRE(Fs::exists(settings));
-        auto const alg = go.getRegisteredAlgorithms().at(0);
-        CHECK(alg->hasAdaptionConfig());
-        CHECK(alg->settings().max_iterations == 1000);
+        CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iterations == 1000);
     }
 
     // Present: read
@@ -5529,14 +5276,12 @@ TEST_CASE(
         std::ofstream(settings) << text;
     }
     Gem::Geneva::GOptimizer go;
-    go.addAlgorithm("ea", settings);
-    go.addAlgorithm("sa", sphereConfigWithSigma(0.33));
+    go.addAlgorithm("ea", OA::GAlgorithmFiles{{"settings", settings}});
+    go.addAlgorithm("sa", OA::GAlgorithmFiles{});
     auto const algs = go.getRegisteredAlgorithms();
     REQUIRE(algs.size() == 2);
     CHECK(algs[0]->settings().max_iterations == 7);
-    CHECK_FALSE(algs[0]->hasAdaptionConfig());
     CHECK(algs[1]->getAlgorithmMnemonic() == "sa");
-    CHECK(algs[1]->hasAdaptionConfig());
 
     // The mnemonic's own factory still reads its own file
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
@@ -5546,7 +5291,10 @@ TEST_CASE(
     REQUIRE(factory);
     CHECK(factory->getConfigFilePath() != settings);
 
-    CHECK_THROWS_AS(go.addAlgorithm("no-such-algorithm", settings), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(
+        go.addAlgorithm("no-such-algorithm", OA::GAlgorithmFiles{{"settings", settings}}),
+        Gem::Common::gem_exception
+    );
     Fs::remove_all(dir);
 }
 
@@ -6091,7 +5839,7 @@ evaluationLimitedEA(std::uint64_t max_evaluations, std::uint32_t max_iterations 
     ea->settings().max_evaluations = max_evaluations;
     ea->settings().report_interval = 0;
     ea->push_back(proto.clone());
-    ea->setAdaptionConfig(proto.getAdaptionConfig());
+    ea->setAdaptionConfig(Gem::Tests::lineFitAdaption(proto));
     return ea;
 }
 } // namespace
@@ -6191,7 +5939,7 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
              auto const a = sphere(std::make_shared<OA::GEvolutionaryAlgorithm>());
              a->settings().population_size = 8;
              a->settings().n_parents = 2;
-             a->setAdaptionConfig(SphereOA().buildAdaptionConfig());
+             a->setAdaptionConfig(SphereOA().testAdaptionConfig());
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
         {"sa",
@@ -6199,7 +5947,7 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
              auto const a = sphere(std::make_shared<OA::GSimulatedAnnealing>());
              a->settings().population_size = 8;
              a->settings().n_parents = 2;
-             a->setAdaptionConfig(SphereOA().buildAdaptionConfig());
+             a->setAdaptionConfig(SphereOA().testAdaptionConfig());
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
         {"swarm",

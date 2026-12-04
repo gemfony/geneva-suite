@@ -240,7 +240,6 @@ public:
         std::size_t par_dim = 5;
         double min = -10.;
         double max = 10.;
-        double sigma = 0.5;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -251,8 +250,7 @@ public:
             return std::make_tuple(
                 setting("par_dim", &Config::par_dim, "Number of parameters"),
                 setting("min", &Config::min, "Lower bound"),
-                setting("max", &Config::max, "Upper bound"),
-                setting("sigma", &Config::sigma, "Gauss sigma")
+                setting("max", &Config::max, "Upper bound")
             );
         }
     };
@@ -265,25 +263,6 @@ public:
             Genome::Bounds{c.min, c.max}
         ); // structure only; the adaptor lives on the OA config
         return b.build();
-    }
-
-    /**
-     * @brief Optional hook: the OA-owned Gauss adaption config for a genome this individual produces.
-     * Exercised through GIndividualFactory::getAdaptionConfig().
-     */
-    static std::shared_ptr<OA::GAdaptionConfig>
-    buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
-        auto cfg = OA::makeAdaptionConfig(sample);
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(
-                {.sigma = c.sigma,
-                 .sigma_sigma = 0.8,
-                 .min_sigma = 1e-3,
-                 .max_sigma = 2.,
-                 .adaption_probability = 1.}
-            );
-        }
-        return cfg;
     }
 
 protected:
@@ -1881,31 +1860,6 @@ TEST_CASE(
     auto const v1_after = inds[1]->parameterValues<double>();
     CHECK(v0_after != v0_before); // inds[0] changed
     CHECK(v1_after == v1_before); // inds[1] untouched -> independent value storage
-
-    Fs::remove(cfg);
-}
-
-/******************************************************************************/
-TEST_CASE(
-    "GIndividualFactory::getAdaptionConfig delegates to buildAdaptionConfig",
-    "[flat][factory]"
-) {
-    // The factory's getAdaptionConfig() forwards to the individual's optional buildAdaptionConfig hook
-    // and returns the OA-owned config matching the produced genome (used with registerAdaptionConfig).
-    namespace Fs = std::filesystem;
-    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
-    Fs::create_directories(base);
-    const Fs::path cfg = base / "FactorySphereAdaption.json";
-
-    GIndividualFactory<FactorySphere> f(cfg);
-    f.writeConfigFile("FactorySphere adaption-config test");
-
-    auto sample = f.get_as<FactorySphere>();
-    REQUIRE(sample);
-
-    auto ac = f.getAdaptionConfig(*sample);
-    REQUIRE(ac);                           // the hook is present -> a real config (not null)
-    CHECK(ac->doubleGroups().size() == 1); // one double group, matching the par_dim==5 genome
 
     Fs::remove(cfg);
 }

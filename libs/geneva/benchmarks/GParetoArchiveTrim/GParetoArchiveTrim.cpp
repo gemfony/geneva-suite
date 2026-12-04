@@ -166,7 +166,7 @@ RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     ea->settings().sorting_mode = sortingMode::MUPLUSNU_PARETO;
     ea->settings().n_record_best_individuals = t.bounded ? archive_size : 0;
     ea->push_back(src.clone());
-    ea->setAdaptionConfig(src.buildAdaptionConfig());
+    ea->setAdaptionConfig(OA::defaultAdaptionConfig(src, {.sigma = 0.1, .max_sigma = 0.5}));
     ea->optimize();
 
     std::vector<std::vector<double>> points;

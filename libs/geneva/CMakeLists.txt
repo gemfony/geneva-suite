@@ -65,6 +65,10 @@ ADD_SUBDIRECTORY ( src )
 # The programs installed into bin/ (geneva-optimize)
 ADD_SUBDIRECTORY ( apps )
 
+# The adaption files of Geneva's individuals: the numbers an adapting algorithm was tuned with for
+# each, given with it, e.g. -a "ea(adaption=<prefix>/adaption/GFunctionIndividual.json)"
+INSTALL ( DIRECTORY adaption/ DESTINATION ${INSTALL_PREFIX_DATA}/adaption )
+
 # The test individuals serve the unit tests and a benchmark, so they are declared for either.
 IF ( GEM_BUILD_TESTS OR GEM_BUILD_BENCHMARKS )
 	ADD_SUBDIRECTORY ( tests/individuals )

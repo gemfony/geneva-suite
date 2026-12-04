@@ -754,7 +754,7 @@ void GParChild::adjustPopulation_() {
     // Adopt the OA-owned adaption configuration for this run (all individuals share the same genome
     // layout, so the first one stands for all). It drives the data-oriented adaption free functions
     // and is transient run scratch, adopted anew at every start of a run. A configuration that was
-    // given (setAdaptionConfig(), e.g. by GOptimizer) must fit the population's genome and must give
+    // given (setAdaptionConfig()) must fit the population's genome and must give
     // every active group an adaptor; the rules of an adaption file are resolved for the genome and
     // must give every active group one as well; without either, the default is derived from the
     // genome, and the log says so.

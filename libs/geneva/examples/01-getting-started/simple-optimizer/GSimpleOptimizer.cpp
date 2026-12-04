@@ -38,13 +38,11 @@
 
 // Geneva header files go here
 #include "geneva/GOptimizer.hpp"
-#include "geneva/oa/GAdaption.hpp" // defaultAdaptionConfig()
 
 // The individual that should be optimized
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
 using namespace Gem::Geneva;
-namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 // The short form of a main(): Geneva's runOptimization() hands Geneva's description to courtier's
 // launcher, which owns the command line, the consumer and the role of this process; the lambda runs
@@ -63,17 +61,9 @@ int main(int argc, char **argv) {
         // Add a content creator so GOptimizer can generate its own individuals, if necessary
         go.registerContentCreator(gfi_ptr);
 
-        // The genome carries only structure; how the algorithms change it is an OA-owned adaption
-        // configuration. GOptimizer takes the problem's own from the content creator by itself. A
-        // program that wants another registers it -- here one derived from the genome with a start
-        // sigma of 10% of each range -- with one call for every adapting algorithm (EA / SA), or
-        // with registerAdaptionConfig("ea", cfg) for one of them.
-        {
-            //! [adaptors-goptimizer-register]
-            auto const sample = gfi_ptr->get_as<Individuals::GFunctionIndividual>();
-            go.registerAdaptionConfig(OA::defaultAdaptionConfig(*sample, {.sigma = 0.1}));
-            //! [adaptors-goptimizer-register]
-        }
+        // How the algorithms change the genome is no part of the problem: an adapting algorithm
+        // takes it from an adaption file, -a "ea(adaption=config/GSimpleOptimizerAdaption.json)" (a start
+        // sigma of 10% of each range), and else derives the library default from the genome.
 
         // Add a default optimization algorithm to the GOptimizer object. This is optional.
         // Indeed "ea" is the default setting anyway. However, if you do not like it, you

@@ -51,6 +51,10 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
+# The adaption file shipped for GFunctionIndividual, beside the program
+CONFIGURE_FILE ( ${PROJECT_SOURCE_DIR}/libs/geneva/adaption/GFunctionIndividual.json
+	${CMAKE_CURRENT_BINARY_DIR}/GFunctionIndividual.json COPYONLY )
+
 # End-to-end test of the algorithm CHAIN: each algorithm halts on the stall criterion and hands its
 # best individuals to the next, so the whole chain finishes in well under a second. This is the only
 # in-tree exercise of GOptimizationAlgorithmBase::addCleanStoredBests() -- the hand-over path.

@@ -42,8 +42,6 @@
 #include "common/GSingletonT.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -491,46 +489,15 @@ GNeuralNetworkIndividual::GNeuralNetworkIndividual()
  * also loads the training data from file.
  *
  * The arguments are forwarded to init(), which builds the flat weight genome for the network
- * geometry held in the global training-data store with the given init range and Gauss settings.
+ * geometry held in the global training-data store with the given init range.
  *
  * @param min The lower boundary of the initialization range for the weight parameters
  * @param max The upper boundary of the initialization range for the weight parameters
- * @param sigma The sigma (step width) for the Gauss adaptor
- * @param sigma_sigma The self-adaption rate of sigma: a number, or automatic
- * @param min_sigma The lower allowed boundary for sigma
- * @param max_sigma The upper allowed boundary for sigma
- * @param ad_prob The probability for random adaptions of weight values
- * @param adapt_ad_prob The rate of adaption of ad_prob (0 disables ad_prob self-adaption)
- * @param min_ad_prob The lower allowed boundary for ad_prob variation
- * @param max_ad_prob The upper allowed boundary for ad_prob variation
  */
-// NOLINTNEXTLINE(readability-function-size) -- forwarding constructor whose 10 parameters mirror GNeuralNetworkIndividual::Config's fields and delegate verbatim to init(); reducing the parameter count would require an API change, not a body split
-GNeuralNetworkIndividual::GNeuralNetworkIndividual(
-    const double &min,
-    const double &max,
-    const double &sigma,
-    const Gem::Common::GNumberOrAuto &sigma_sigma,
-    const double &min_sigma,
-    const double &max_sigma,
-    const double &ad_prob,
-    const double &adapt_ad_prob,
-    const double &min_ad_prob,
-    const double &max_ad_prob
-)
+GNeuralNetworkIndividual::GNeuralNetworkIndividual(const double &min, const double &max)
   : t_f_(GNN_DEF_TRANSFER)
   , n_d_(nnTrainingDataStore()) {
-    this->init(
-        min,
-        max,
-        sigma,
-        sigma_sigma,
-        min_sigma,
-        max_sigma,
-        ad_prob,
-        adapt_ad_prob,
-        min_ad_prob,
-        max_ad_prob
-    );
+    this->init(min, max);
 }
 
 /******************************************************************************/
@@ -543,44 +510,16 @@ GNeuralNetworkIndividual::GNeuralNetworkIndividual(
  *
  * @param min The lower boundary of the initialization range for the weight parameters
  * @param max The upper boundary of the initialization range for the weight parameters
- * @param sigma The sigma (step width) for the Gauss adaptor
- * @param sigma_sigma The self-adaption rate of sigma: a number, or automatic
- * @param min_sigma The lower allowed boundary for sigma
- * @param max_sigma The upper allowed boundary for sigma
- * @param ad_prob The probability for random adaptions of weight values
- * @param adapt_ad_prob The rate of adaption of ad_prob (0 disables ad_prob self-adaption)
- * @param min_ad_prob The lower allowed boundary for ad_prob variation
- * @param max_ad_prob The upper allowed boundary for ad_prob variation
  */
-// NOLINTNEXTLINE(readability-function-size) -- fills the Config from all 10 constructor parameters and calls buildGenome(); the parameter list matches the Config struct it populates, so splitting the body would not reduce the parameter count
-void GNeuralNetworkIndividual::init(
-    const double &min,
-    const double &max,
-    const double &sigma,
-    const Gem::Common::GNumberOrAuto &sigma_sigma,
-    const double &min_sigma,
-    const double &max_sigma,
-    const double &ad_prob,
-    const double &adapt_ad_prob,
-    const double &min_ad_prob,
-    const double &max_ad_prob
-) {
+void GNeuralNetworkIndividual::init(const double &min, const double &max) {
     Gem::Common::checkThat(nullptr != n_d_, "No network data appears to have been registered.");
 
     // Build the flat weight genome for the network geometry held in the global data store, with the
-    // supplied init range / Gauss settings. The genome construction is shared with the factory path
+    // supplied init range. The genome construction is shared with the factory path
     // through the static buildGenome() hook; here we additionally (re)build the cached architecture.
     Config c;
     c.min_var = min;
     c.max_var = max;
-    c.sigma = sigma;
-    c.sigma_sigma = sigma_sigma;
-    c.min_sigma = min_sigma;
-    c.max_sigma = max_sigma;
-    c.ad_prob = ad_prob;
-    c.adapt_ad_prob = adapt_ad_prob;
-    c.min_ad_prob = min_ad_prob;
-    c.max_ad_prob = max_ad_prob;
 
     this->setGenome(buildGenome(c));
 
@@ -1055,8 +994,8 @@ double GNeuralNetworkIndividual::transfer(const double &value) const {
  * @brief Builds the flat weight genome (structure only) for the network geometry held in the global training-
  * data store. Each weight is an unbounded double, random-initialised in [min_var, max_var) with that
  * perimeter (the OA re-randomises every population member within it). The per-layer / per-weight meaning
- * is provided by GNeuralNetworkArchitecture, not by the genome layout; the Gauss adaptor lives on the
- * OA-owned config (buildAdaptionConfig), authored from the same sigma / ad_prob parameters.
+ * is provided by GNeuralNetworkArchitecture, not by the genome layout. How the weights change is the
+ * adapting algorithm's (the adaption file GNeuralNetworkIndividual.json).
  *
  * @param c The Config providing the [min_var, max_var) init range / perimeter for each weight
  * @return The built flat genome (GenomeData) holding one double per network weight, layer-concatenated
@@ -1104,36 +1043,6 @@ Genome::GenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
     }
 
     return gb.build();
-}
-
-/******************************************************************************/
-/**
- * @brief Builds the OA-owned adaption configuration for a network genome: every weight (one double group each)
- * gets a Gauss adaptor with the configured parameters.
- *
- * @param sample A sample genome whose double-group structure the config is derived from
- * @param c The Config providing the Gauss adaptor parameters (sigma, ad_prob and their bounds)
- * @return A std::shared_ptr to the populated OA-owned adaption config
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GNeuralNetworkIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
-    namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig(sample);
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        cfg->groupDouble(i).gauss(
-            {.sigma = c.sigma,
-             .sigma_sigma = c.sigma_sigma,
-             .min_sigma = c.min_sigma,
-             .max_sigma = c.max_sigma,
-             .adaption_probability = c.ad_prob,
-             .adapt_adaption_probability = c.adapt_ad_prob,
-             .adaption_threshold = 1,
-             .mode = Gem::Geneva::adaptionMode::WITHPROBABILITY,
-             .min_adaption_probability = c.min_ad_prob,
-             .max_adaption_probability = c.max_ad_prob}
-        );
-    }
-    return cfg;
 }
 
 /******************************************************************************/

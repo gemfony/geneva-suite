@@ -87,33 +87,15 @@ GEvolutionaryAlgorithm.json: stall_counter_threshold integer
 GEvolutionaryAlgorithm.json: step_control enum SELF_ADAPT|SELF_ADAPT_SCALED|ONE_FIFTH|CSA
 GEvolutionaryAlgorithm.json: touched_termination.terminate_on_file_modification bool
 GEvolutionaryAlgorithm.json: touched_termination.termination_file null
-GFunctionIndividual.json: ad_prob number
-GFunctionIndividual.json: adapt_ad_prob number
-GFunctionIndividual.json: adaption_threshold integer
 GFunctionIndividual.json: barrier number
-GFunctionIndividual.json: delta number
 GFunctionIndividual.json: demo_function enum PARABOLA|NOISYPARABOLA|ROSENBROCK|ACKLEY|RASTRIGIN|SCHWEFEL|SALOMON|NEGPARABOLA|ACKLEY_CANONICAL|GRIEWANK|LEVY|STYBLINSKI_TANG|ELLIPSOID|MICHALEWICZ|ZAKHAROV
 GFunctionIndividual.json: eval_policy enum USESIMPLEEVALUATION|USEWORSTCASEFORINVALID|USESIGMOID
-GFunctionIndividual.json: max_ad_prob number
-GFunctionIndividual.json: max_delta number
 GFunctionIndividual.json: max_mode enum MINIMIZE|MAXIMIZE
-GFunctionIndividual.json: max_sigma1 number
-GFunctionIndividual.json: max_sigma2 number
 GFunctionIndividual.json: max_var number
-GFunctionIndividual.json: min_ad_prob number
-GFunctionIndividual.json: min_delta number
-GFunctionIndividual.json: min_sigma1 number
-GFunctionIndividual.json: min_sigma2 number
 GFunctionIndividual.json: min_var number
 GFunctionIndividual.json: par_dim integer
 GFunctionIndividual.json: parameter_type enum UNBOUNDED_SHARED|BOUNDED_SHARED|UNBOUNDED_PER_PARAMETER|BOUNDED_PER_PARAMETER
-GFunctionIndividual.json: sigma1 number
-GFunctionIndividual.json: sigma2 number
-GFunctionIndividual.json: sigma_delta string
-GFunctionIndividual.json: sigma_sigma1 string
-GFunctionIndividual.json: sigma_sigma2 string
 GFunctionIndividual.json: steepness number
-GFunctionIndividual.json: use_bi_gaussian bool
 GGeneralizedSimulatedAnnealing.json: checkpoint_location.cp_base_name string
 GGeneralizedSimulatedAnnealing.json: checkpoint_location.cp_directory string
 GGeneralizedSimulatedAnnealing.json: cooling_timescale number

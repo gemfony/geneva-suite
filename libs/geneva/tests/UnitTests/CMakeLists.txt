@@ -139,6 +139,8 @@ FOREACH(_bad_module ${GENEVA_BAD_MODULES})
 ENDFOREACH()
 
 TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
+	# The adaption files of Geneva's individuals: the tests run with the numbers shipped for them
+	"GENEVA_ADAPTION_DIR=\"${PROJECT_SOURCE_DIR}/libs/geneva/adaption\""
 	"GENEVA_TEST_MODULE_STALE_ABI=\"$<TARGET_FILE:GStaleAbiModule>\""
 	"GENEVA_TEST_MODULE_UNKNOWN_KIND=\"$<TARGET_FILE:GUnknownKindModule>\""
 	"GENEVA_TEST_MODULE_NO_CONTRIBUTIONS=\"$<TARGET_FILE:GNoContributionsModule>\""

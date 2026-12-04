@@ -56,9 +56,13 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # two-dimensional parabola has its minimum 0 outside the constraints; inside them (x + y in
 # [0.95, 1)) its smallest value is 0.45125, at x = y = 0.475. Most runs end below 0.475, about one in
 # eight above 0.5.
+# The adaption file tuned for GFunctionIndividual, beside the program
+CONFIGURE_FILE ( ${PROJECT_SOURCE_DIR}/libs/geneva/adaption/GFunctionIndividual.json
+	${CMAKE_CURRENT_BINARY_DIR}/GFunctionIndividual.json COPYONLY )
+
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 0.5
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME})
+	COMMAND ${EXECUTABLENAME} -a "ea(adaption=GFunctionIndividual.json)")
 SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 

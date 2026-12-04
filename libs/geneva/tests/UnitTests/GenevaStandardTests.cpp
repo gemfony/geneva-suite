@@ -119,15 +119,7 @@ inline std::shared_ptr<Individuals::GNeuralNetworkIndividual>
 makeTestObject<Individuals::GNeuralNetworkIndividual>() {
     return std::make_shared<Individuals::GNeuralNetworkIndividual>(
         Individuals::GNN_DEF_MINVAR,
-        Individuals::GNN_DEF_MAXVAR,
-        Individuals::GNN_DEF_SIGMA,
-        Gem::Common::automatic,
-        Individuals::GNN_DEF_MINSIGMA,
-        Individuals::GNN_DEF_MAXSIGMA,
-        Individuals::GNN_DEF_ADPROB,
-        Individuals::GNN_DEF_ADAPTADPROB,
-        Individuals::GNN_DEF_MINADPROB,
-        Individuals::GNN_DEF_MAXADPROB
+        Individuals::GNN_DEF_MAXVAR
     );
 }
 

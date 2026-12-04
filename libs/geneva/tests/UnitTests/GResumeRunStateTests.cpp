@@ -51,6 +51,7 @@
 
 #include <boost/json.hpp>
 
+#include "GAdaptionFiles.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "geneva/GFaultInjector.hpp"
@@ -527,7 +528,7 @@ TEST_CASE(
     "A resumed evolutionary algorithm goes on with its global step size and evolution path",
     "[oa][resume]"
 ) {
-    auto const adaption_config = lineFit().getAdaptionConfig();
+    auto const adaption_config = Gem::Tests::lineFitAdaption(lineFit());
     auto const configure = [&adaption_config](OA::GEvolutionaryAlgorithm &alg) {
         alg.setAdaptionConfig(adaption_config);
     };
@@ -562,7 +563,7 @@ TEST_CASE(
     "The first iteration of a resumed evolutionary algorithm evaluates only the children",
     "[oa][resume]"
 ) {
-    auto const adaption_config = lineFit().getAdaptionConfig();
+    auto const adaption_config = Gem::Tests::lineFitAdaption(lineFit());
     auto const configure = [&adaption_config](OA::GEvolutionaryAlgorithm &alg) {
         alg.setAdaptionConfig(adaption_config);
     };

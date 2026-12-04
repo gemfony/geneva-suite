@@ -64,18 +64,7 @@ namespace {
 /** @brief A network individual over the test's training data, with the default settings. */
 GNeuralNetworkIndividual makeIndividual() {
     Individuals::Testing::provideNeuralNetworkTrainingData();
-    return {
-        Individuals::GNN_DEF_MINVAR,
-        Individuals::GNN_DEF_MAXVAR,
-        Individuals::GNN_DEF_SIGMA,
-        Gem::Common::automatic,
-        Individuals::GNN_DEF_MINSIGMA,
-        Individuals::GNN_DEF_MAXSIGMA,
-        Individuals::GNN_DEF_ADPROB,
-        Individuals::GNN_DEF_ADAPTADPROB,
-        Individuals::GNN_DEF_MINADPROB,
-        Individuals::GNN_DEF_MAXADPROB
-    };
+    return {Individuals::GNN_DEF_MINVAR, Individuals::GNN_DEF_MAXVAR};
 }
 
 } // namespace

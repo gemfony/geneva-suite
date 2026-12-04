@@ -36,8 +36,6 @@
 #include "common/GParserBuilder.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -74,23 +72,9 @@ GLineFitIndividual::GLineFitIndividual(const std::vector<std::tuple<double, doub
 
 /******************************************************************************/
 /**
- * @brief Builds the OA-owned adaption configuration: the line's offset a and slope b are each their own
- * Gauss group, configured with the settings below.
- *
- * @return A shared pointer to a freshly built adaption config whose double groups each carry the Gauss
- *         adaptor settings (sigma 0.025, sigma_sigma automatic, min_sigma 0.0001, max_sigma 0.4, ad_prob 1.0)
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GLineFitIndividual::getAdaptionConfig() const {
-    // Single-sourced with the factory hook (Inv 14): both build the identical line-fit Gauss config.
-    return buildAdaptionConfig(*this, Config{});
-}
-
-/******************************************************************************/
-/**
  * @brief Builds the flat genome structure: two unbounded double parameters (the line's offset a and slope
- * b), each its own Gauss group, with a default unbounded init range of [0, 1]. The Gauss adaptor settings
- * live on the OA-owned config (see buildAdaptionConfig()), not the genome layout. Data-independent.
+ * b), each its own adaption group, with a default unbounded init range of [0, 1]. How they change is
+ * the adapting algorithm's (the adaption file GLineFitIndividual.json). Data-independent.
  *
  * @param c The configuration (unused for the genome structure; the data path drives applyConfig instead)
  * @return The structure-only genome data
@@ -101,34 +85,6 @@ Genome::GenomeData GLineFitIndividual::buildGenome([[maybe_unused]] const Config
         b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.);
     }
     return b.build();
-}
-
-/******************************************************************************/
-/**
- * @brief Builds the OA-owned adaption configuration: the line's offset a and slope b are each their own
- * Gauss group, configured with the fixed line-fit settings.
- *
- * @param sample A sample flat genome whose group structure the config mirrors
- * @param c The configuration (unused; the Gauss settings are the individual's fixed defaults)
- * @return A shared pointer to a freshly built adaption config whose double groups each carry the Gauss
- *         adaptor settings (sigma 0.025, sigma_sigma automatic, min_sigma 0.0001, max_sigma 0.4, ad_prob 1.0)
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> GLineFitIndividual::buildAdaptionConfig(
-    const Genome::GGenome &sample,
-    [[maybe_unused]] const Config &c
-) {
-    auto cfg = OptimizationAlgorithms::makeAdaptionConfig(sample);
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        // sigma, sigma_sigma (chosen by the algorithm), min_sigma, max_sigma, ad_prob
-        cfg->groupDouble(i).gauss(
-            {.sigma = 0.025,
-             .sigma_sigma = OptimizationAlgorithms::automatic,
-             .min_sigma = 0.0001,
-             .max_sigma = 0.4,
-             .adaption_probability = 1.}
-        );
-    }
-    return cfg;
 }
 
 /******************************************************************************/

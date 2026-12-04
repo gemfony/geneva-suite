@@ -185,7 +185,7 @@ public:
 
     // NOTE: the builder attaches no adaptors: the genome layout carries only STRUCTURE. Adaptors are
     // authored on the OA-owned GAdaptionConfig via its fluent API (groupDouble(i).gauss(...) /
-    // groupInt32(i).intGauss(...) / groupBool(i).flip({.adaption_probability = ...}) / forLabel(...)), built from the finished
+    // groupInt32(i).intGauss(...) / groupBool(i).flip({...}) / forLabel(...)), built from the finished
     // genome. Only the structural tuning (init / separateGroups / perimeter / adaptionMode / label) is
     // on the builder handle.
 
