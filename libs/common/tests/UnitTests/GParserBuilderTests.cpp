@@ -62,6 +62,7 @@
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 extern char **environ; // posix_spawn wants it
 
@@ -70,11 +71,7 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
-std::filesystem::path scratch(std::string const &tag) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
-    std::filesystem::create_directories(base);
-    return base / (tag + ".json");
-}
+using Gem::Common::Testing::scratchPath;
 
 /** An argv for parseCommandLine(): "prog" followed by @p args; the strings live as long as it does */
 class Argv {
@@ -186,7 +183,7 @@ TEST_CASE(
     "(missing file → default values written)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("rt_default");
+    auto cfg = scratchPath("rt_default.json");
     std::filesystem::remove(cfg);
 
     {
@@ -229,7 +226,7 @@ TEST_CASE(
     "GParserBuilder: config numbers do not follow the global locale",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("rt_locale");
+    auto cfg = scratchPath("rt_locale.json");
     std::filesystem::remove(cfg);
     {
         GParserBuilder gpb;
@@ -267,7 +264,7 @@ TEST_CASE(
     "GParserBuilder: vector file-parameter with an empty default round-trips",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("rt_empty_vector");
+    auto cfg = scratchPath("rt_empty_vector.json");
     std::filesystem::remove(cfg);
 
     {
@@ -312,7 +309,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (callback form) fires after parse",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("callback");
+    auto cfg = scratchPath("callback.json");
     std::filesystem::remove(cfg);
 
     int sink = 0;
@@ -370,7 +367,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (reference + non-empty comment)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("ref_with_comment");
+    auto cfg = scratchPath("ref_with_comment.json");
     std::filesystem::remove(cfg);
 
     GParserBuilder gpb;
@@ -385,7 +382,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (callback + non-empty comment)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("cb_with_comment");
+    auto cfg = scratchPath("cb_with_comment.json");
     std::filesystem::remove(cfg);
 
     int sink = 0;
@@ -409,7 +406,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (two-parameter combined form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("combined");
+    auto cfg = scratchPath("combined.json");
     std::filesystem::remove(cfg);
 
     int captured_int = 0;
@@ -440,7 +437,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (vector callback form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("vec_cb");
+    auto cfg = scratchPath("vec_cb.json");
     std::filesystem::remove(cfg);
 
     std::vector<int> received;
@@ -462,7 +459,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (vector reference form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("vec_ref");
+    auto cfg = scratchPath("vec_ref.json");
     std::filesystem::remove(cfg);
 
     std::vector<double> sink;
@@ -481,7 +478,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (std::array callback form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("arr_cb");
+    auto cfg = scratchPath("arr_cb.json");
     std::filesystem::remove(cfg);
 
     constexpr std::size_t N = 4;
@@ -505,7 +502,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (std::array reference form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("arr_ref");
+    auto cfg = scratchPath("arr_ref.json");
     std::filesystem::remove(cfg);
 
     constexpr std::size_t N = 3;
@@ -574,7 +571,7 @@ TEST_CASE(
 // resetFileParameterDefaults (single + vector + array shapes).
 
 TEST_CASE("GParserBuilder::resetFileParameterDefaults (single value)", "[common][parser-builder]") {
-    auto cfg = scratch("reset_single");
+    auto cfg = scratchPath("reset_single.json");
     std::filesystem::remove(cfg);
 
     GParserBuilder gpb;
@@ -588,7 +585,7 @@ TEST_CASE("GParserBuilder::resetFileParameterDefaults (single value)", "[common]
 }
 
 TEST_CASE("GParserBuilder::resetFileParameterDefaults (vector value)", "[common][parser-builder]") {
-    auto cfg = scratch("reset_vec");
+    auto cfg = scratchPath("reset_vec.json");
     std::filesystem::remove(cfg);
 
     GParserBuilder gpb;
@@ -602,7 +599,7 @@ TEST_CASE("GParserBuilder::resetFileParameterDefaults (vector value)", "[common]
 }
 
 TEST_CASE("GParserBuilder::resetFileParameterDefaults (array value)", "[common][parser-builder]") {
-    auto cfg = scratch("reset_arr");
+    auto cfg = scratchPath("reset_arr.json");
     std::filesystem::remove(cfg);
 
     constexpr std::size_t N = 2;
@@ -646,7 +643,7 @@ TEST_CASE(
 // writeConfigFile
 
 TEST_CASE("GParserBuilder::writeConfigFile produces a parseable JSON", "[common][parser-builder]") {
-    auto cfg = scratch("write_only");
+    auto cfg = scratchPath("write_only.json");
     std::filesystem::remove(cfg);
 
     {
@@ -692,7 +689,7 @@ TEST_CASE(
     "GParserBuilder::writeConfigFile throws when target file already exists",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("already_exists");
+    auto cfg = scratchPath("already_exists.json");
     {
         std::ofstream ofs(cfg);
         ofs << "{}";
@@ -773,7 +770,7 @@ TEST_CASE(
 ) {
     // The document is built before the file is opened, so the refusal of an empty option set leaves
     // no empty file that the next parseConfigFile() would fail to parse.
-    auto cfg = scratch("write_no_options");
+    auto cfg = scratchPath("write_no_options.json");
     std::filesystem::remove(cfg);
 
     GParserBuilder gpb;
@@ -790,7 +787,7 @@ TEST_CASE(
     "GParserBuilder::writeConfigFile with writeAll=false omits secondary parameters",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("write_not_all");
+    auto cfg = scratchPath("write_not_all.json");
     std::filesystem::remove(cfg);
 
     {
@@ -882,7 +879,7 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     namespace json = boost::json;
-    auto cfg = scratch("update_inplace");
+    auto cfg = scratchPath("update_inplace.json");
     std::filesystem::remove(cfg);
 
     // Write a v1 config by hand: a CUSTOMIZED "answer" value (13, not the default 42), a normal
@@ -933,7 +930,7 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     namespace json = boost::json;
-    auto cfg = scratch("vec_newkey");
+    auto cfg = scratchPath("vec_newkey.json");
     std::filesystem::remove(cfg);
 
     // A config with a scalar but WITHOUT the vector key "vints".
@@ -973,7 +970,7 @@ TEST_CASE(
     "[common][parser-builder][regression]"
 ) {
     namespace json = boost::json;
-    auto cfg = scratch("vec_roundtrip");
+    auto cfg = scratchPath("vec_roundtrip.json");
     std::filesystem::remove(cfg);
 
     // Hand-write a config whose vector "value" is a 4-element JSON array of non-default values.
@@ -1010,7 +1007,7 @@ TEST_CASE(
     "[common][parser-builder][regression]"
 ) {
     namespace json = boost::json;
-    auto cfg = scratch("native_scalars");
+    auto cfg = scratchPath("native_scalars.json");
     std::filesystem::remove(cfg);
 
     // parseConfigFile on a non-existent file creates it from the registered defaults.
@@ -1112,7 +1109,7 @@ TEST_CASE(
     "[common][parser-builder][regression]"
 ) {
     namespace json = boost::json;
-    auto cfg = scratch("uint8_roundtrip");
+    auto cfg = scratchPath("uint8_roundtrip.json");
     std::filesystem::remove(cfg);
 
     // A freshly created config stores the uint8_t value 1 as the NUMBER 1 (not 49).
@@ -1181,8 +1178,8 @@ TEST_CASE(
     "GParserBuilder::setEmitTimestamp toggles the header creation timestamp",
     "[common][parser-builder]"
 ) {
-    auto with_ts = scratch("ts_on");
-    auto without_ts = scratch("ts_off");
+    auto with_ts = scratchPath("ts_on.json");
+    auto without_ts = scratchPath("ts_off.json");
     std::filesystem::remove(with_ts);
     std::filesystem::remove(without_ts);
 
@@ -1231,7 +1228,7 @@ TEST_CASE(
     "GParserBuilder::writeConfigFile keeps the semicolons of a description and of the header",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("comment_semicolons");
+    auto cfg = scratchPath("comment_semicolons.json");
     std::filesystem::remove(cfg);
 
     std::string const description =
@@ -1324,7 +1321,7 @@ TEST_CASE(
     CHECK_FALSE(gpb.file_at<GFileParsableI>("secondary_option")->isEssential());
 
     // ... and an essential-only config write must omit the secondary parameter.
-    const auto path = scratch("essential_only");
+    const auto path = scratchPath("essential_only.json");
     gpb.writeConfigFile(path, "essential-only test", /*write_all=*/false);
 
     std::ifstream in(path);
@@ -1510,7 +1507,7 @@ TEST_CASE(
     CHECK(gpb.numberOfFileOptions() == 2);
 
     // What was registered is written once each, under its own key
-    auto cfg = scratch("taken_keys");
+    auto cfg = scratchPath("taken_keys.json");
     std::filesystem::remove(cfg);
     gpb.writeConfigFile(cfg);
     boost::json::value const doc = Gem::Common::parseJsonFile(cfg);
@@ -1529,7 +1526,7 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    auto cfg = scratch("flat_entry");
+    auto cfg = scratchPath("flat_entry.json");
     {
         std::ofstream out(cfg);
         out << R"({ "scan_randomly": false })" << '\n';
@@ -1947,7 +1944,7 @@ TEST_CASE(
     "GParserBuilder::parseConfigFile hands the parsed document to the caller",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("captured");
+    auto cfg = scratchPath("captured.json");
     std::filesystem::remove(cfg);
     {
         std::ofstream out(cfg);
@@ -2017,7 +2014,7 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     GProcessSettingsGuard const guard;
-    auto cfg = scratch("update_in_place");
+    auto cfg = scratchPath("update_in_place.json");
     auto write = [&cfg] {
         std::filesystem::remove(cfg);
         std::ofstream out(cfg);
@@ -2048,7 +2045,7 @@ TEST_CASE(
     "GParserBuilder::resetFileParameterDefaults (combined form) resets both defaults",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratch("reset_combined");
+    auto cfg = scratchPath("reset_combined.json");
     std::filesystem::remove(cfg);
     GParserBuilder gpb;
     int first = 0;
@@ -2391,7 +2388,7 @@ TEST_CASE(
 ) {
     using Gem::Common::serializationMode;
     namespace json = boost::json;
-    auto cfg = scratch("enum_names");
+    auto cfg = scratchPath("enum_names.json");
     std::filesystem::remove(cfg);
     {
         GParserBuilder gpb;

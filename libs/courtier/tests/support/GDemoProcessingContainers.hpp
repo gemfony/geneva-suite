@@ -40,8 +40,10 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <memory>
 #include <vector>
 
 // Boost headers go here
@@ -279,6 +281,21 @@ private:
     fault_mode fault_mode_ = fault_mode::NONE; ///< The fault to exhibit during process_()
     unsigned int sleep_ms_ = 0;                ///< Sleep length for fault_mode::SLEEP
 };
+
+/**********************************************************************************************/
+/**
+ * @brief A batch of @p n items, numbered from @p first; the items at the positions @p faulty
+ * exhibit @p fm, the others none
+ */
+std::vector<std::unique_ptr<GFaultyContainer>> makeBatch(
+    std::size_t n,
+    std::size_t first = 0,
+    const std::vector<std::size_t> &faulty = {},
+    fault_mode fm = fault_mode::THROW_PROCESSING
+);
+
+/** @brief @return How many items of @p items are there and processed */
+std::size_t countProcessed(const std::vector<std::unique_ptr<GFaultyContainer>> &items);
 
 /**********************************************************************************************/
 

@@ -30,7 +30,6 @@
 #pragma once
 
 // Standard headers go here
-#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -51,8 +50,7 @@
 /**
  * @file
  * What the tests of the roles over the in-process transport (GInProcessPeer.hpp) share: an io
- * context with threads of its own, a hold on the one thread of an executor, a bounded wait for a
- * condition, and the names of the ends and closes for messages.
+ * context with threads of its own and a hold on the one thread of an executor.
  */
 
 namespace Gem::Courtier::Tests {
@@ -128,24 +126,6 @@ private:
     std::shared_ptr<latch_type> released_ = std::make_shared<latch_type>(1); ///< It may go on
     bool done_ = false; ///< release() was called
 };
-
-/******************************************************************************/
-/**
- * @brief Polls @p condition until it holds or @p patience has passed
- * @param condition What is waited for @param patience How long at most
- * @return Whether the condition held in time
- */
-template <typename condition_type>
-bool eventually(condition_type condition, std::chrono::milliseconds patience) {
-    const auto give_up_at = std::chrono::steady_clock::now() + patience;
-    while(std::chrono::steady_clock::now() < give_up_at) {
-        if(condition()) {
-            return true;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-    return condition();
-}
 
 /******************************************************************************/
 

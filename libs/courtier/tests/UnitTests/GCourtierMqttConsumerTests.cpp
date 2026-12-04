@@ -49,9 +49,9 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
-#include "GInProcessTestSupport.hpp"
 #include "GMqttTestSupport.hpp"
 #include "GTcpRelay.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GMqttConsumerT.hpp"
 
@@ -72,11 +72,7 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
 
 constexpr auto PATIENCE = 20s; // how long a case waits for what is due within a few seconds
 
-/** @brief Waits, at most PATIENCE, for @p condition @return Whether it held in time */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    return Gem::Courtier::Tests::eventually(condition, PATIENCE);
-}
+using Gem::Common::Testing::eventually;
 
 /**
  * @brief @return The configuration of a server and its clients on the tests' broker, under a
@@ -236,7 +232,7 @@ TEST_CASE(
     std::vector<item_ptr> items = itemsOf(4, fault_mode::SLEEP, 1000);
     {
         const RunningClient dying(through_relay);
-        REQUIRE(eventually([&] { return consumer->connectedClients() == 1U; }));
+        REQUIRE(eventually([&] { return consumer->connectedClients() == 1U; }, PATIENCE));
         BoundedBatch batch(*consumer, items);
         std::this_thread::sleep_for(300ms); // it holds an item and evaluates it
         relay.setAccepting(false);
@@ -268,10 +264,10 @@ TEST_CASE(
     const auto dying = startedServer(through_relay);
 
     const RunningClient client(config);
-    REQUIRE(eventually([&] { return dying->connectedClients() == 1U; }));
+    REQUIRE(eventually([&] { return dying->connectedClients() == 1U; }, PATIENCE));
     relay.setAccepting(false);
     relay.cutAll();
-    REQUIRE(eventually([&] { return client.client().losses() == 1; }));
+    REQUIRE(eventually([&] { return client.client().losses() == 1; }, PATIENCE));
 
     const auto next = startedServer(config);
     auto items = itemsOf(8);
@@ -294,7 +290,7 @@ TEST_CASE("MQTT consumer: a run goes on when its broker restarts", "[courtier][m
     const auto consumer = startedServer(config);
     const RunningClient first(config);
     const RunningClient second(config);
-    REQUIRE(eventually([&] { return consumer->connectedClients() == 2U; }));
+    REQUIRE(eventually([&] { return consumer->connectedClients() == 2U; }, PATIENCE));
 
     auto items = itemsOf(8, fault_mode::SLEEP, 500);
     BoundedBatch batch(*consumer, items);

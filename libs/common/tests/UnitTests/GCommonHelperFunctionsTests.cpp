@@ -61,26 +61,19 @@
 
 #include "GChildProcess.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
 using namespace Gem::Common::Tests;
 
-// Each filesystem TEST_CASE uses a unique path inside the system temp dir so
+// Each filesystem TEST_CASE uses a path of its own in the scratch directory of this process, so
 // concurrent runs do not collide.
 namespace {
-std::filesystem::path scratch(std::string const &tag) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_helper_tests");
-    std::filesystem::create_directories(base);
-    return base / tag;
-}
-} // namespace
-
-namespace {
+using Gem::Common::Testing::scratchPath;
 
 /** @brief A fresh, empty directory for one test case */
 std::filesystem::path freshDir(std::string const &tag) {
-    auto const dir = scratch(tag);
-    std::filesystem::remove_all(dir);
+    auto const dir = scratchPath(tag);
     std::filesystem::create_directories(dir);
     return dir;
 }
@@ -196,8 +189,7 @@ TEST_CASE(
 // touch_time / loadTextDataFromFile / loadTextLinesFromFile
 
 TEST_CASE("touch_time: creates a file with the given content", "[common][helper-nonT][file]") {
-    auto p = scratch("touch_create.txt");
-    std::filesystem::remove(p);
+    auto p = scratchPath("touch_create.txt");
 
     auto t = touch_time(p, "hello world", false);
     REQUIRE(std::filesystem::exists(p));
@@ -213,8 +205,7 @@ TEST_CASE(
 ) {
     // Touching an existing file keeps its content, also with the default empty content (a file
     // opened in the default mode would be truncated)
-    auto p = scratch("touch_keeps.txt");
-    std::filesystem::remove(p);
+    auto p = scratchPath("touch_keeps.txt");
 
     touch_time(p, "before", false);
     REQUIRE(loadTextDataFromFile(p) == "before");
@@ -230,8 +221,7 @@ TEST_CASE(
     "touch_time: touching an existing file moves its time forward",
     "[common][helper-nonT][file]"
 ) {
-    auto p = scratch("touch_time_moves.txt");
-    std::filesystem::remove(p);
+    auto p = scratchPath("touch_time_moves.txt");
     touch_time(p, "x", false);
     auto const old_time = std::filesystem::last_write_time(p) - std::chrono::hours(1);
     std::filesystem::last_write_time(p, old_time);
@@ -246,15 +236,14 @@ TEST_CASE(
     "touch_time: a file that cannot be written is a gem_exception",
     "[common][helper-nonT][file]"
 ) {
-    CHECK_THROWS_AS(touch_time(scratch("absent-directory") / "file.txt"), gem_exception);
+    CHECK_THROWS_AS(touch_time(scratchPath("absent-directory") / "file.txt"), gem_exception);
 }
 
 TEST_CASE(
     "touch_time: remove_if_not_present cleans up newly-created files",
     "[common][helper-nonT][file]"
 ) {
-    auto p = scratch("touch_remove.txt");
-    std::filesystem::remove(p);
+    auto p = scratchPath("touch_remove.txt");
 
     touch_time(p, "x", true); // path did not exist, so this should remove it
     CHECK_FALSE(std::filesystem::exists(p));
@@ -264,7 +253,7 @@ TEST_CASE(
     "loadTextLinesFromFile: returns one entry per non-empty line",
     "[common][helper-nonT][file]"
 ) {
-    auto p = scratch("lines.txt");
+    auto p = scratchPath("lines.txt");
     {
         std::ofstream o(p);
         o << "first\nsecond\nthird\n";
@@ -760,22 +749,13 @@ TEST_CASE(
 // their own as an ordinary program; "sh" is given without a directory, so the PATH lookup is
 // exercised too.
 
-namespace {
-std::string fileContent(std::filesystem::path const &p) {
-    std::ifstream in(p);
-    std::ostringstream content;
-    content << in.rdbuf();
-    return content.str();
-}
-} // anonymous namespace
-
 TEST_CASE(
     "runExternalCommand: an argument with spaces arrives as one argument",
     "[common][helper-nonT][external-command]"
 ) {
     // The arguments reach the program one by one; joined into one string for system(), the shell
     // would split "two  words here" into three arguments
-    auto const out = scratch("external-command-spaces.txt");
+    auto const out = scratchPath("external-command-spaces.txt");
     auto const run = runExternalCommand(
         "sh",
         {"-c", R"(printf '%s|%s' "$#" "$1")", "sh", "two  words here"},
@@ -783,7 +763,7 @@ TEST_CASE(
     );
     CHECK(run.end == ProgramEnd::EXITED);
     CHECK(run.code == 0);
-    CHECK(fileContent(out) == "1|two  words here");
+    CHECK(loadTextDataFromFile(out) == "1|two  words here");
     // Shown as a shell would need it: words with spaces or quotes in single quotes
     CHECK(run.command.starts_with(
         "sh -c 'printf '\\''%s|%s'\\'' \"$#\" \"$1\"' sh 'two  words here' > "
@@ -795,14 +775,14 @@ TEST_CASE(
     "runExternalCommand: standard output and standard error go to the emptied output file",
     "[common][helper-nonT][external-command]"
 ) {
-    auto const out = scratch("external-command-output.txt");
+    auto const out = scratchPath("external-command-output.txt");
     {
         std::ofstream old(out);
         old << "content of an earlier run that must be gone";
     }
     auto const run = runExternalCommand("sh", {"-c", "echo to-stdout; echo to-stderr >&2"}, out);
     CHECK(run.code == 0);
-    CHECK(fileContent(out) == "to-stdout\nto-stderr\n");
+    CHECK(loadTextDataFromFile(out) == "to-stdout\nto-stderr\n");
     std::filesystem::remove(out);
 }
 
@@ -900,7 +880,8 @@ TEST_CASE(
     CHECK(run.end == ProgramEnd::EXITED);
     CHECK(run.code == 0);
     CHECK(
-        std::filesystem::path(trimWhitespace(fileContent(out))) == std::filesystem::canonical(work)
+        std::filesystem::path(trimWhitespace(loadTextDataFromFile(out))) ==
+        std::filesystem::canonical(work)
     );
 
     std::filesystem::remove_all(dir);
@@ -965,7 +946,8 @@ TEST_CASE(
         std::vector<std::jthread> threads;
         for(int t = 0; t < n_threads; ++t) {
             threads.emplace_back([t, &failures] {
-                auto const out = scratch("external-command-thread-" + std::to_string(t) + ".txt");
+                auto const out =
+                    scratchPath("external-command-thread-" + std::to_string(t) + ".txt");
                 std::string const word = "thread " + std::to_string(t) + " says hello";
                 for(int i = 0; i < calls_per_thread; ++i) {
                     auto const run = runExternalCommand(
@@ -973,7 +955,9 @@ TEST_CASE(
                         {"-c", R"(printf '%s' "$1"; exit "$2")", "sh", word, std::to_string(t % 3)},
                         out
                     );
-                    if(run.code != t % 3 or fileContent(out) != word) {
+                    // A missing output is a failure of this call, not an exception in a worker thread
+                    if(run.code != t % 3 or not std::filesystem::exists(out) or
+                       loadTextDataFromFile(out) != word) {
                         ++failures[static_cast<std::size_t>(t)];
                     }
                 }

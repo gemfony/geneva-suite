@@ -62,6 +62,7 @@
 #include "GInProcessTestSupport.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GThreadBudget.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/GWireCodec.hpp"
@@ -72,6 +73,7 @@
 using Gem::Courtier::GCommandContainerT;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GFrameKind;
+using Gem::Courtier::makeBatch;
 using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
@@ -90,11 +92,7 @@ namespace {
 constexpr auto PATIENCE = 5s; // how long a test waits for something that is due at once
 constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
 
-/** @brief Waits, at most PATIENCE, for @p condition @return Whether it held in time */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    return Gem::Courtier::Tests::eventually(condition, PATIENCE);
-}
+using Gem::Common::Testing::eventually;
 
 /******************************************************************************/
 /** @brief The shell under test, on the in-process listener */
@@ -293,16 +291,6 @@ private:
     std::atomic<std::size_t> n_work_{0};
     std::atomic<std::size_t> n_frames_{0};
 };
-
-/** @brief @param n How many @return n items, numbered from 0 */
-std::vector<std::unique_ptr<GFaultyContainer>> makeBatch(std::size_t n) {
-    std::vector<std::unique_ptr<GFaultyContainer>> items;
-    items.reserve(n);
-    for(std::size_t i = 0; i < n; ++i) {
-        items.push_back(std::make_unique<GFaultyContainer>(i));
-    }
-    return items;
-}
 
 /** @brief @param since A moment @return The milliseconds since then */
 long long msSince(std::chrono::steady_clock::time_point since) {
@@ -798,7 +786,7 @@ TEST_CASE(
     auto a = std::make_shared<ScriptedClient>(1, false);
     a->connect(connector, clients.executor());
     const bool a_has_it = eventually([&] { return a->nWork() == 1; });
-    const bool put_back = Gem::Courtier::Tests::eventually(
+    const bool put_back = eventually(
         [&] { return shell.requeuedCount() == 1; },
         std::chrono::milliseconds(3 * LEASE_MS)
     );

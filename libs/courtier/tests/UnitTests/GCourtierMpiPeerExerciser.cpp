@@ -62,11 +62,11 @@
 
 #include <mpi.h>
 
-#include "GInProcessTestSupport.hpp"
 #include "GPeerTestRole.hpp"
 #include "common/GCommandLineParser.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/mpi/GMPICalls.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
@@ -151,7 +151,7 @@ int submitter(const std::shared_ptr<GMPIEnvironment> &environment, bool session_
         });
         // Every client that is served says something: here, it opens and sends "hello"
         const std::size_t expected = session_fails ? n_clients - 1 : n_clients;
-        ok = Gem::Courtier::Tests::eventually(
+        ok = Gem::Common::Testing::eventually(
             [&] {
                 const std::scoped_lock lock(mutex);
                 std::size_t n = 0;

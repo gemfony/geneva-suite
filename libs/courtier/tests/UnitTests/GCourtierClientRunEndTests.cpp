@@ -44,16 +44,15 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GPeerClientT.hpp"
 #include "courtier/transport/GWebsocketPeerTransport.hpp"
 
-#include "GInProcessTestSupport.hpp"
-
 using Gem::Common::Concurrency::GCompletionLatch;
+using Gem::Common::Testing::eventually;
 using Gem::Courtier::GFaultyContainer;
-using Gem::Courtier::Tests::eventually;
 using namespace std::chrono_literals;
 
 namespace {

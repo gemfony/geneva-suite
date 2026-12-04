@@ -68,6 +68,7 @@
 #endif
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/transport/GIoContext.hpp"
 #include "courtier/transport/GMPIPeerTransport.hpp"
 #include "courtier/transport/GMPIPollCore.hpp"
@@ -107,11 +108,7 @@ namespace {
 
 constexpr auto PATIENCE = 5s; // how long a test waits for something that is due at once
 
-/** @brief Waits, at most PATIENCE, for @p condition @return Whether it held in time */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    return Gem::Courtier::Tests::eventually(condition, PATIENCE);
-}
+using Gem::Common::Testing::eventually;
 
 /** @brief Two ends on one executor, with the given faults */
 auto pairOn(

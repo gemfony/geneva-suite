@@ -2869,16 +2869,6 @@ std::string rejectionMessage(const std::filesystem::path &path) {
 }
 
 /**
- * @brief Whether @p haystack contains @p needle (the diagnostics are checked by content, not by shape).
- * @param haystack The diagnostic text
- * @param needle The phrase the user needs to see
- * @return true if the phrase is present
- */
-bool mentions(const std::string &haystack, const std::string &needle) {
-    return haystack.find(needle) != std::string::npos;
-}
-
-/**
  * @brief Loads the consumer module @p path as a launcher of GGenome does, requires that it
  * throws, and returns the diagnostic text.
  * @param path The module
@@ -2912,9 +2902,9 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][module
         // Geneva's own library: perfectly loadable, but it exports no manifest entry point.
         const std::string msg = rejectionMessage(GENEVA_TEST_NOT_A_MODULE);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "is not a Geneva module"));
-        CHECK(mentions(msg, "gem_module_manifest"));
-        CHECK(mentions(msg, GENEVA_TEST_NOT_A_MODULE)); // names the file the user actually passed
+        CHECK(msg.contains("is not a Geneva module"));
+        CHECK(msg.contains("gem_module_manifest"));
+        CHECK(msg.contains(GENEVA_TEST_NOT_A_MODULE)); // names the file the user actually passed
     }
 
     SECTION("a module built against a different module ABI") {
@@ -2922,11 +2912,11 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][module
         // which is the whole reason the stamp exists (GEM_VERSION alone cannot see this).
         const std::string msg = rejectionMessage(GENEVA_TEST_MODULE_STALE_ABI);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "different Geneva module ABI"));
+        CHECK(msg.contains("different Geneva module ABI"));
         // Kinds are names since module ABI 6
-        CHECK(mentions(msg, "the names of the contribution kinds"));
-        CHECK(mentions(msg, "Rebuild the module"));
-        CHECK(mentions(msg, GENEVA_TEST_MODULE_STALE_ABI));
+        CHECK(msg.contains("the names of the contribution kinds"));
+        CHECK(msg.contains("Rebuild the module"));
+        CHECK(msg.contains(GENEVA_TEST_MODULE_STALE_ABI));
     }
 
     SECTION("a module whose manifest has another size than this program's") {
@@ -2935,8 +2925,8 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][module
         // fail loudly.
         const std::string msg = rejectionMessage(GENEVA_TEST_MODULE_MANIFEST_SIZE);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "carries a manifest of"));
-        CHECK(mentions(msg, GENEVA_TEST_MODULE_MANIFEST_SIZE));
+        CHECK(msg.contains("carries a manifest of"));
+        CHECK(msg.contains(GENEVA_TEST_MODULE_MANIFEST_SIZE));
     }
 
     SECTION("a module whose contributions have another size than this program's") {
@@ -2944,37 +2934,37 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][module
         // not. The module's factory ends the process, so passing the gate would fail loudly.
         const std::string msg = rejectionMessage(GENEVA_TEST_MODULE_CONTRIBUTION_SIZE);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "carries contributions of"));
-        CHECK(mentions(msg, GENEVA_TEST_MODULE_CONTRIBUTION_SIZE));
+        CHECK(msg.contains("carries contributions of"));
+        CHECK(msg.contains(GENEVA_TEST_MODULE_CONTRIBUTION_SIZE));
     }
 
     SECTION("a contribution of a kind this program does not accept") {
         const std::string msg = rejectionMessage(GENEVA_TEST_MODULE_UNKNOWN_KIND);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "\"nowhere.something\"")); // names the offending kind
-        CHECK(mentions(msg, "GUnknownKindModule"));    // ... and the module, by its own name
-        CHECK(mentions(msg, "SomethingElse"));         // ... and the contribution
-        CHECK(mentions(msg, "Supported kinds"));       // ... and what this program does accept
+        CHECK(msg.contains("\"nowhere.something\"")); // names the offending kind
+        CHECK(msg.contains("GUnknownKindModule"));    // ... and the module, by its own name
+        CHECK(msg.contains("SomethingElse"));         // ... and the contribution
+        CHECK(msg.contains("Supported kinds"));       // ... and what this program does accept
         // ... namely Geneva's three kinds, each with its noun (consumers are the launcher's)
-        CHECK(mentions(msg, "\"geneva.individual\" (individual)"));
-        CHECK(mentions(msg, "\"geneva.oa\" (optimization algorithm)"));
-        CHECK(mentions(msg, "\"geneva.marshaller\" (GPU marshaller)"));
-        CHECK_FALSE(mentions(msg, "\"courtier.consumer\""));
+        CHECK(msg.contains("\"geneva.individual\" (individual)"));
+        CHECK(msg.contains("\"geneva.oa\" (optimization algorithm)"));
+        CHECK(msg.contains("\"geneva.marshaller\" (GPU marshaller)"));
+        CHECK_FALSE(msg.contains("\"courtier.consumer\""));
     }
 
     SECTION("a manifest that advertises nothing") {
         const std::string msg = rejectionMessage(GENEVA_TEST_MODULE_NO_CONTRIBUTIONS);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "contributes nothing"));
-        CHECK(mentions(msg, "GNoContributionsModule"));
+        CHECK(msg.contains("contributes nothing"));
+        CHECK(msg.contains("GNoContributionsModule"));
     }
 
     SECTION("a contribution without its factory entry point") {
         const std::string msg = rejectionMessage(GENEVA_TEST_MODULE_NULL_FACTORY);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "no factory entry point"));
-        CHECK(mentions(msg, "nofactory"));
-        CHECK(mentions(msg, "GNullFactoryModule"));
+        CHECK(msg.contains("no factory entry point"));
+        CHECK(msg.contains("nofactory"));
+        CHECK(msg.contains("GNullFactoryModule"));
     }
 
     // A consumer contribution names the item type its provider distributes. One for another item
@@ -2984,27 +2974,27 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][module
     SECTION("a consumer contribution for another item type") {
         const std::string msg = consumerRejectionMessage(GENEVA_TEST_MODULE_FOREIGN_SUBJECT);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "GForeignSubjectModule"));
-        CHECK(mentions(msg, "Gem::Tests::GForeignItem"));     // the item type found, demangled
-        CHECK(mentions(msg, "Gem::Geneva::Genome::GGenome")); // ... and the one expected
+        CHECK(msg.contains("GForeignSubjectModule"));
+        CHECK(msg.contains("Gem::Tests::GForeignItem"));     // the item type found, demangled
+        CHECK(msg.contains("Gem::Geneva::Genome::GGenome")); // ... and the one expected
         CHECK_FALSE(knownConsumer("foreign"));
     }
 
     SECTION("a consumer contribution that names no item type") {
         const std::string msg = consumerRejectionMessage(GENEVA_TEST_MODULE_NULL_SUBJECT);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "GNullSubjectModule"));
-        CHECK(mentions(msg, "no item type"));
-        CHECK(mentions(msg, "Gem::Geneva::Genome::GGenome"));
+        CHECK(msg.contains("GNullSubjectModule"));
+        CHECK(msg.contains("no item type"));
+        CHECK(msg.contains("Gem::Geneva::Genome::GGenome"));
         CHECK_FALSE(knownConsumer("nosubject"));
     }
 
     SECTION("a consumer whose provider has another mnemonic than its manifest entry") {
         const std::string msg = consumerRejectionMessage(GENEVA_TEST_MODULE_MNEMONIC_MISMATCH);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "GMnemonicMismatchModule"));
-        CHECK(mentions(msg, "'manifest-says'"));
-        CHECK(mentions(msg, "'provider-says'"));
+        CHECK(msg.contains("GMnemonicMismatchModule"));
+        CHECK(msg.contains("'manifest-says'"));
+        CHECK(msg.contains("'provider-says'"));
         CHECK_FALSE(knownConsumer("manifest-says"));
         CHECK_FALSE(knownConsumer("provider-says"));
     }
@@ -3012,7 +3002,7 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][module
     SECTION("a consumer module given to Geneva's own loader") {
         const std::string msg = rejectionMessage(GENEVA_TEST_MODULE_MNEMONIC_MISMATCH);
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "\"courtier.consumer\""));
+        CHECK(msg.contains("\"courtier.consumer\""));
     }
 
     SECTION("a path that does not exist") {
@@ -3020,8 +3010,8 @@ TEST_CASE("Module loader refuses a broken module and says why", "[genome][module
             std::filesystem::temp_directory_path() / "geneva_no_such_module_xyz.so"
         );
         REQUIRE_FALSE(msg.empty());
-        CHECK(mentions(msg, "Could not load the module"));
-        CHECK(mentions(msg, "geneva_no_such_module_xyz.so"));
+        CHECK(msg.contains("Could not load the module"));
+        CHECK(msg.contains("geneva_no_such_module_xyz.so"));
     }
 }
 
@@ -3318,8 +3308,8 @@ TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][module
             );
         CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
         const std::string msg = takeRefusal(handler, manifest->contributions[0]);
-        CHECK(mentions(msg, "'x190-stated'"));
-        CHECK(mentions(msg, "'x190-provider'"));
+        CHECK(msg.contains("'x190-stated'"));
+        CHECK(msg.contains("'x190-provider'"));
         CHECK_FALSE(oaFactoryStore()->contains("x190-stated"));
         CHECK_FALSE(oaFactoryStore()->contains("x190-provider"));
         (void)oaFactoryStore()->remove("x190-provider"); // as found, if the refusal failed
@@ -3333,8 +3323,8 @@ TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][module
                 [] { return std::make_shared<ProbeOAProvider>(); }
             );
         const std::string msg = checkRefusal(handler, manifest->contributions[0]);
-        CHECK(mentions(msg, "'ea'"));
-        CHECK(mentions(msg, "already registered"));
+        CHECK(msg.contains("'ea'"));
+        CHECK(msg.contains("already registered"));
     }
 
     SECTION("a module that does not share the program's store") {
@@ -3345,7 +3335,7 @@ TEST_CASE("The algorithm handler makes the checks of a store kind", "[oa][module
                 [] { return std::make_shared<UnsharedOAProvider>(); }
             );
         CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
-        CHECK(mentions(takeRefusal(handler, manifest->contributions[0]), "exported symbols"));
+        CHECK(takeRefusal(handler, manifest->contributions[0]).contains("exported symbols"));
         CHECK_FALSE(oaFactoryStore()->contains("x190-unshared"));
     }
     CHECK(taken.oa_count == 0);
@@ -3374,8 +3364,8 @@ TEST_CASE(
             );
         CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
         const std::string msg = takeRefusal(handler, manifest->contributions[0]);
-        CHECK(mentions(msg, "'x190-stated'"));
-        CHECK(mentions(msg, "'x190-provider'"));
+        CHECK(msg.contains("'x190-stated'"));
+        CHECK(msg.contains("'x190-provider'"));
         CHECK_FALSE(store->contains("x190-stated"));
         CHECK_FALSE(store->contains("x190-provider"));
         (void)store->remove("x190-provider"); // as found, if the refusal failed
@@ -3395,8 +3385,8 @@ TEST_CASE(
                 }
             );
         const std::string msg = checkRefusal(handler, manifest->contributions[0]);
-        CHECK(mentions(msg, "'x190-taken'"));
-        CHECK(mentions(msg, "already registered"));
+        CHECK(msg.contains("'x190-taken'"));
+        CHECK(msg.contains("already registered"));
         CHECK(store->remove("x190-taken"));
     }
 
@@ -3408,7 +3398,7 @@ TEST_CASE(
                 [] { return std::make_shared<UnsharedMarshallerProvider>(); }
             );
         CHECK(checkRefusal(handler, manifest->contributions[0]).empty());
-        CHECK(mentions(takeRefusal(handler, manifest->contributions[0]), "exported symbols"));
+        CHECK(takeRefusal(handler, manifest->contributions[0]).contains("exported symbols"));
         CHECK_FALSE(store->contains("x190-unshared"));
     }
     CHECK(taken.marshaller_count == 0);

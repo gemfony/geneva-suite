@@ -41,16 +41,13 @@
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
 namespace json = boost::json;
 
 namespace {
-std::filesystem::path scratch(std::string const &tag) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_json_io_tests");
-    std::filesystem::create_directories(base);
-    return base / tag;
-}
+using Gem::Common::Testing::scratchPath;
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -156,7 +153,7 @@ TEST_CASE(
 // File I/O: writeJsonFile then parseJsonFile round-trips and appends a newline.
 
 TEST_CASE("writeJsonFile / parseJsonFile round-trip", "[common][json-io][file]") {
-    const auto path = scratch("roundtrip.json");
+    const auto path = scratchPath("roundtrip.json");
     json::value v = json::object{{"k", "v"}, {"list", json::array{"a", "b"}}};
 
     writeJsonFile(path, v);
@@ -202,7 +199,7 @@ TEST_CASE("writeJsonFile: a failed write is a gem_exception", "[common][json-io]
 }
 
 TEST_CASE("parseJsonFile: throws a gem_exception for a missing file", "[common][json-io][error]") {
-    CHECK_THROWS_AS(parseJsonFile(scratch("does_not_exist.json")), gem_exception);
+    CHECK_THROWS_AS(parseJsonFile(scratchPath("does_not_exist.json")), gem_exception);
 }
 
 // ---------------------------------------------------------------------------

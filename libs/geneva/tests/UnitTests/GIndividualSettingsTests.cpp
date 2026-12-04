@@ -43,6 +43,7 @@
 #include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/individuals/GDelayIndividual.hpp"
 #include "geneva/individuals/GExternalEvaluatorIndividual.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -55,19 +56,12 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
-/** A fresh path below the temporary directory */
-std::filesystem::path scratch(const std::string &tag) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_individual_settings_tests");
-    std::filesystem::create_directories(base);
-    auto path = base / (tag + ".json");
-    std::filesystem::remove(path);
-    return path;
-}
+using Gem::Common::Testing::scratchPath;
 
 /** Writes @p config to a file and reads it back into a default-constructed Config */
 template <typename config_type>
 config_type roundTrip(const std::string &tag, const config_type &config) {
-    const auto path = scratch(tag);
+    const auto path = scratchPath(tag + ".json");
     Gem::Common::writeSettings(path, config);
     return Gem::Common::readSettings<config_type>(path);
 }
@@ -121,7 +115,7 @@ TEST_CASE(
     "GDelayIndividual refuses a throw likelihood below zero or above one",
     "[geneva][settings]"
 ) {
-    const auto path = scratch("delay-likelihood");
+    const auto path = scratchPath("delay-likelihood.json");
     std::ofstream(path) << R"({ "throw_behaviour": { "may_throw": { "value": true },
                                 "throw_likelihood": { "value": 1.5 } } })";
     CHECK_THROWS_WITH(
@@ -142,9 +136,9 @@ TEST_CASE(
 ) {
     // The first file sets par_dim; the second file has no par_dim, the third does not exist: both
     // must give the Config's own default, not the first file's value
-    const auto first = scratch("rekey-first");
-    const auto second = scratch("rekey-second");
-    const auto third = scratch("rekey-third");
+    const auto first = scratchPath("rekey-first.json");
+    const auto second = scratchPath("rekey-second.json");
+    const auto third = scratchPath("rekey-third.json");
     std::ofstream(first) << R"({ "par_dim": { "value": 7 } })";
     std::ofstream(second) << R"({ "min_var": { "value": -5.0 } })";
     const std::size_t def_dim = Individuals::GFunctionIndividual::Config{}.par_dim;

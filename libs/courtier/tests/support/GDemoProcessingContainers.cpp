@@ -41,6 +41,7 @@
 #include <chrono>
 #include <cstddef>
 #include <iostream>
+#include <memory>
 #include <random>
 #include <ranges>
 #include <thread>
@@ -245,6 +246,44 @@ fault_mode GFaultyContainer::get_fault_mode() const {
  */
 std::size_t GFaultyContainer::get_stored_number() const {
     return stored_number_;
+}
+
+/********************************************************************************************/
+/**
+ * @brief A batch of numbered items, some of them faulty
+ *
+ * @param n How many items
+ * @param first The number of the first item; the others follow it
+ * @param faulty The positions in the batch of the items that exhibit @p fm
+ * @param fm The fault of those items
+ * @return The items
+ */
+std::vector<std::unique_ptr<GFaultyContainer>>
+makeBatch(std::size_t n, std::size_t first, const std::vector<std::size_t> &faulty, fault_mode fm) {
+    std::vector<std::unique_ptr<GFaultyContainer>> items;
+    items.reserve(n);
+    for(std::size_t i = 0; i < n; ++i) {
+        items.push_back(
+            std::make_unique<GFaultyContainer>(
+                first + i,
+                std::ranges::contains(faulty, i) ? fm : fault_mode::NONE
+            )
+        );
+    }
+    return items;
+}
+
+/********************************************************************************************/
+/**
+ * @brief Counts the processed items of a batch
+ *
+ * @param items The batch; an empty slot counts as not processed
+ * @return How many items are there and processed
+ */
+std::size_t countProcessed(const std::vector<std::unique_ptr<GFaultyContainer>> &items) {
+    return static_cast<std::size_t>(std::ranges::count_if(items, [](const auto &item) {
+        return item && item->is_processed();
+    }));
 }
 
 /********************************************************************************************/
