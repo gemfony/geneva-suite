@@ -46,13 +46,6 @@ namespace Genome = Gem::Geneva::Genome;
 
 namespace Gem::Geneva::MonaLisa {
 
-/**
- * @brief The GPU consumer's configuration of the example (backend, kernel, launch sizes): read by
- * the marshaller the module registers and named by the program's default gpu_config, so that both
- * read the same file
- */
-inline constexpr const char *GPU_CONSUMER_CONFIG = "./config/GGPUConsumer.json";
-
 /******************************************************************************/
 /**
  * GPU marshaller for the Mona-Lisa problem of the example cuda-worker.
@@ -84,6 +77,7 @@ inline constexpr const char *GPU_CONSUMER_CONFIG = "./config/GGPUConsumer.json";
  */
 class GMonaLisaGPUMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<gimage_fp_t> {
 public:
+    //! [monalisa-marshaller]
     [[nodiscard]] std::vector<std::byte> problemConstants() const override {
         const Target &t = target();
         std::vector<gimage_fp_t> blob;
@@ -111,6 +105,7 @@ public:
     [[nodiscard]] std::vector<std::string> kernelDefinitions() const override {
         return {"MONALISA_FITNESS_MEASURE=" + std::to_string(std::to_underlying(target().measure))};
     }
+    //! [monalisa-marshaller]
 
     /**
      * @brief One block of TILE_PARTS (256) threads per individual, one pixel of a tile each, so a

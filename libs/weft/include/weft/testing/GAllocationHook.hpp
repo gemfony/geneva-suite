@@ -52,7 +52,8 @@
  * The standard forbids an inline replacement, so the definitions are ordinary ones: a test program
  * includes this header in exactly one translation unit. A second translation unit of the same program
  * that includes it, or a definition of a global allocation function of its own, fails to link
- * ("multiple definition"). No library includes this header.
+ * ("multiple definition"). No library includes this header. A definition of a global allocation
+ * function anywhere else in the tree fails the test GlobalAllocationFunctionsInHookOnly.
  */
 /******************************************************************************/
 

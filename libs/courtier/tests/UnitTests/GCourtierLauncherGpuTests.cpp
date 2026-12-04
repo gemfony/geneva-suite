@@ -98,7 +98,7 @@ public:
     }
 
 private:
-    std::string file_ = "./config/GGPUConsumer.json";
+    std::string file_{Gem::Courtier::GGPUCONSUMERCONFIGFILE};
 };
 
 /** @brief Runs --consumer gpu up to prepare() @return What it throws; empty if nothing */

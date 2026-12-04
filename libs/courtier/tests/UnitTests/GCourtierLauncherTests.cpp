@@ -673,7 +673,7 @@ TEST_CASE("Launcher: --update_configs runs the program on the default consumer",
     CHECK(processed == 8);
     CHECK_FALSE(lastNeedyConfig().has_value()); // the default consumer, not the one asked for
     CHECK(std::filesystem::exists("./config/GLauncher.json"));
-    CHECK(std::filesystem::exists("./config/GNetworkedConsumer.json"));
+    CHECK(std::filesystem::exists(Gem::Courtier::GNETWORKEDCONSUMERCONFIGFILE));
 }
 
 /******************************************************************************/

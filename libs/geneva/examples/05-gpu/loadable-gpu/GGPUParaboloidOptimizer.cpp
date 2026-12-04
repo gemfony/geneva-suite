@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
             // below then refreshes GOptimizer's own and the loaded individual's configs, and exits.
             if(Gem::Common::GParserBuilder::updateInPlace()) {
                 (void)Gem::Common::readSettings<Gem::Courtier::GPU::GGPUConsumerConfig>(
-                    "./config/GGPUConsumer.json"
+                    Gem::Courtier::GGPUCONSUMERCONFIGFILE
                 );
                 go.optimize();
             }

@@ -154,7 +154,7 @@ int main(int argc, char **argv) {
         GAlgorithmBenchmarkRunner(cfg).emitConfigs();
         auto marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
         Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome>(
-            "./config/GGPUConsumer.json",
+            std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
             marshaller
         );
         Gem::Common::finishConfigEmission();
@@ -207,7 +207,7 @@ int main(int argc, char **argv) {
     // device-only).
     auto marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
     auto consumer = std::make_shared<Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome>>(
-        "./config/GGPUConsumer.json",
+        std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
         marshaller
     );
     Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(consumer);

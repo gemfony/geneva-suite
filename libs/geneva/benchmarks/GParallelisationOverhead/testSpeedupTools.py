@@ -69,7 +69,8 @@ Usage:
       a command that runs into its limit is ended, and the check's failure names what still ran
       and the end of its output
   testSpeedupTools.py refusal <GParallelisationOverhead> <workdir>
-      a serial reference of two measurements is refused with a message that says why
+      a serial reference of two measurements, and one of a single evaluation time, is refused
+      before it measures, with a message that says why
   testSpeedupTools.py gate <GParallelisationOverhead> <workdir> <reference dir>
       the server waits for its clients before the first run: a client started seconds after the
       other is waited for; with one client too few the server ends at the limit, non-zero, and
@@ -250,11 +251,12 @@ def run_bounded(command, limit, env=None, capture=True):
     return job.returncode, out or ''
 
 
-def run_script(program, workdir, consumer, rows, reference_delays, env=None, options=None):
+def run_script(program, workdir, consumer, rows, reference_delays, env=None, options=None,
+               measurements='1'):
     """Runs runWithClients.sh with two clients and returns its exit code and its output; options
     follow the nine arguments."""
     status, out = run_bounded(['bash', os.path.join(HERE, 'runWithClients.sh'), program, workdir,
-                               consumer, '2', '4', '2', rows, reference_delays, '1']
+                               consumer, '2', '4', '2', rows, reference_delays, measurements]
                               + (options or []), 240, env=dict(os.environ, **(env or {})))
     sys.stdout.write(out)
     return status, out
@@ -880,16 +882,22 @@ def check_bounded():
 
 
 def check_refusal(program, workdir):
-    """A reference of two measurements cannot give its line an error and must be refused."""
+    """A reference of two measurements cannot give its line an error, and one of a single
+    evaluation time gives its line no slope: both must be refused, before they measure."""
     os.makedirs(workdir, exist_ok=True)
-    for name in ('referenceLine.txt', 'reference.log'):
-        if os.path.exists(os.path.join(workdir, name)):
-            os.remove(os.path.join(workdir, name))
-    status, _ = run_script(program, workdir, 'beast', '(0,10)', '(0,10), (0,20)')
-    log = open(os.path.join(workdir, 'reference.log'), encoding='utf-8').read()
-    if status == 0 or 'it needs at least 3' not in log:
-        fail(f'a reference of two measurements was not refused (exit {status}): {log[-300:]}')
-    print('a reference of two measurements is refused')
+    for reference_delays, measurements, expected, what in (
+            ('(0,10), (0,20)', '1', 'it needs at least 3', 'two measurements'),
+            ('(0,10)', '3', 'it needs at least 2 different', 'a single evaluation time')):
+        for name in ('referenceLine.txt', 'reference.log'):
+            if os.path.exists(os.path.join(workdir, name)):
+                os.remove(os.path.join(workdir, name))
+        status, _ = run_script(program, workdir, 'beast', '(0,10)', reference_delays,
+                               measurements=measurements)
+        log = open(os.path.join(workdir, 'reference.log'), encoding='utf-8').read()
+        if status == 0 or expected not in log or 'Serial measurement' in log:
+            fail(f'a reference of {what} was not refused before it measured (exit {status}): '
+                 f'{log[-300:]}')
+        print(f'a reference of {what} is refused')
 
 
 def gate_run(program, workdir, reference_dir, env):
