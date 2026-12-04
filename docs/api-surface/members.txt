@@ -272,6 +272,7 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxRetriesU
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxUnsuccessfulAdaptions(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void suppressPerGroupSigmaSelfAdaption()
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(std::filesystem::path)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptorSettings settingsFor(const std::string&, const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public const std::filesystem::path& file() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public std::shared_ptr<GAdaptionConfig> resolve(const Genome::GGenome&) const
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GAntColonyOptimization>

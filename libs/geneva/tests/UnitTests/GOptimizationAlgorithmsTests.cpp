@@ -5716,6 +5716,17 @@ TEST_CASE(
         CHECK(log->messagesWith({from_file}).size() == 1);
     }
 
+    SECTION("simulated annealing takes it as well") {
+        auto const [cfg, log] = run([&](Gem::Geneva::GOptimizer &go) {
+            go.addAlgorithm("sa", OA::GAlgorithmFiles{{"adaption", adaption}});
+            auto const sa = go.getRegisteredAlgorithms().at(0);
+            sa->settings().max_iterations = 1;
+            sa->settings().report_interval = 0;
+        });
+        CHECK(cfg.doubleGroups().at(0).start_sigma == 0.11);
+        CHECK(log->messagesWith({"Algorithm \"sa\"", from_file}).size() == 1);
+    }
+
     SECTION("without adaption= the default is derived from the genome, and the log says so") {
         auto const [cfg, log] =
             run([](auto &) {}, {"-a", "ea(settings=" + settings.string() + ")"});

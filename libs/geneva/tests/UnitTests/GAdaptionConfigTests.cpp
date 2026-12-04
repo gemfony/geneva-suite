@@ -39,6 +39,7 @@
 #include <limits>
 #include <ranges>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "common/GExceptions.hpp"
@@ -404,6 +405,25 @@ protected:
     }
 };
 
+/** @brief A genome of two float groups, the second labelled "fine" */
+class FloatRuleIndividual : public GGenomeT<FloatRuleIndividual> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "FloatRuleIndividual";
+
+    FloatRuleIndividual() {
+        GGenomeBuilder b;
+        b.addFloats(2, Genome::Bounds<float>{-1.f, 1.f});
+        b.addFloats(3, Genome::Bounds<float>{-1.f, 1.f}).label("fine");
+        this->setGenome(b.build());
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
 } // namespace Gem::Tests
 
 namespace {
@@ -532,11 +552,13 @@ TEST_CASE(
                 "has the unknown key \"dobule\" under \"defaults\". Did you mean \"double\"?"
             )
         );
+        // A label's entry is read when it meets its groups in a genome
+        const OA::GAdaptionRules entry(adaptionFile(
+            "entry.json",
+            R"({ "labels": { "position": { "sigam": { "value": 0.1 } } } })"
+        ));
         CHECK_THROWS_WITH(
-            OA::GAdaptionRules(adaptionFile(
-                "entry.json",
-                R"({ "labels": { "position": { "sigam": { "value": 0.1 } } } })"
-            )),
+            entry.resolve(ind),
             ContainsSubstring("is wrong under \"labels/position\"") and
                 ContainsSubstring("the unknown key \"sigam\"") and
                 ContainsSubstring("Did you mean \"sigma\"?")
@@ -560,16 +582,15 @@ TEST_CASE(
         );
     }
 
-    SECTION("a key a bool group's flip adaptor does not take, another adaptor") {
+    SECTION("a key the adaptor does not take, an adaptor the value type does not have") {
+        // A flip adaptor has no sigma: the parser names the key and the nearest one it takes
         CHECK_THROWS_WITH(
             OA::GAdaptionRules(adaptionFile(
                 "bool.json",
                 R"({ "defaults": { "bool": { "sigma": { "value": 0.1 } } } })"
             )),
-            ContainsSubstring(
-                "gives \"sigma\" under \"defaults/bool\" to bool groups, whose flip "
-                "adaptor takes only adaptor, adaption_probability"
-            )
+            ContainsSubstring("is wrong under \"defaults/bool\"") and
+                ContainsSubstring("the unknown key \"sigma\"")
         );
         CHECK_THROWS_WITH(
             OA::GAdaptionRules(adaptionFile(
@@ -577,9 +598,20 @@ TEST_CASE(
                 R"({ "defaults": { "double": { "adaptor": { "value": "flip" } } } })"
             )),
             ContainsSubstring(
-                "gives the adaptor \"flip\" under \"defaults/double\", but double "
-                "groups take \"gauss\""
+                "gives the adaptor \"flip\" under \"defaults/double\" to double groups, which "
+                "take gauss or bigauss"
             )
+        );
+        // A Gauss key under a label that switches to the bi-Gauss adaptor
+        const OA::GAdaptionRules switched(adaptionFile(
+            "switched.json",
+            R"({ "labels": { "position": { "adaptor": { "value": "bigauss" },
+                                            "sigma": { "value": 0.1 } } } })"
+        ));
+        CHECK_THROWS_WITH(
+            switched.resolve(ind),
+            ContainsSubstring("is wrong under \"labels/position\"") and
+                ContainsSubstring("the unknown key \"sigma\"")
         );
         // A label's entry meets the type of its groups only in the genome
         const OA::GAdaptionRules label_rules(adaptionFile(
@@ -588,7 +620,8 @@ TEST_CASE(
         ));
         CHECK_THROWS_WITH(
             label_rules.resolve(ind),
-            ContainsSubstring("gives \"max_sigma\" under \"labels/flags\" to bool groups")
+            ContainsSubstring("is wrong under \"labels/flags\"") and
+                ContainsSubstring("the unknown key \"max_sigma\"")
         );
     }
 
@@ -606,18 +639,6 @@ TEST_CASE(
         );
     }
 
-    SECTION("a value type an adaption file does not configure yet") {
-        CHECK_THROWS_WITH(
-            OA::GAdaptionRules(adaptionFile("int.json", R"({ "defaults": { "int32": {} } })")),
-            ContainsSubstring("an adaption file configures double and bool groups only, as yet")
-        );
-        const OA::GAdaptionRules rules(adaptionFile("none.json", "{}"));
-        CHECK_THROWS_WITH(
-            rules.resolve(AdaptCfgIndividual()), // it has an int32 group
-            ContainsSubstring("cannot configure the 0 float and 1 int32 groups of the genome")
-        );
-    }
-
     SECTION("a file that does not exist, or holds no object") {
         CHECK_THROWS_WITH(
             OA::GAdaptionRules(adaptionFile("x.json", "{}").parent_path() / "missing.json"),
@@ -628,4 +649,71 @@ TEST_CASE(
             ContainsSubstring("holds no JSON object at its root")
         );
     }
+}
+
+TEST_CASE(
+    "GAdaptionRules: an adaption file configures every value type and adaptor",
+    "[flat][adaptcfg][adaptionfile]"
+) {
+    // AdaptCfgIndividual: double groups 0 and 1 labelled "position", an unlabelled double group 2,
+    // an int32 group labelled "count", an unlabelled bool group
+    const AdaptCfgIndividual ind;
+    const OA::GAdaptionRules rules(adaptionFile("all.json", R"({
+      "defaults": {
+        "double": { "sigma": { "value": 0.3 } },
+        "int32": { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.2 } },
+        "bool": { "mode": { "value": "ALWAYS" } }
+      },
+      "labels": {
+        "position": { "adaptor": { "value": "bigauss" }, "delta": { "value": 0.2 },
+                      "use_symmetric_sigmas": { "value": true } },
+        "count": { "adaptor": { "value": "gauss" }, "sigma": { "value": 0.4 } }
+      }
+    })"));
+
+    OA::GAdaptionConfig in_code(ind);
+    // The label switches the adaptor: its entry starts from the bi-Gauss defaults
+    in_code.forLabel("position").biGauss({.delta = 0.2, .use_symmetric_sigmas = true});
+    in_code.groupDouble(2).gauss({.sigma = 0.3});
+    in_code.forLabel("count").intGauss({.sigma = 0.4});
+    in_code.groupBool(0).flip({.mode = adaptionMode::ALWAYS});
+    CHECK(*rules.resolve(ind) == in_code);
+
+    // One group is resolved from its value type and label alone, as one met later in a run would be
+    CHECK(std::get<OA::BiGaussSettings>(rules.settingsFor("double", "position")).delta == 0.2);
+    CHECK(std::get<OA::GaussSettings>(rules.settingsFor("double", "")).sigma == 0.3);
+    CHECK(std::get<OA::FlipSettings>(rules.settingsFor("int32", "")).adaption_probability == 0.2);
+    CHECK(
+        std::get<OA::GaussSettings>(rules.settingsFor("float", "unknown")).sigma ==
+        OA::GaussSettings{}.sigma
+    );
+
+    // Without the label's entry the int32 group takes the flip adaptor of its defaults
+    const OA::GAdaptionRules flipped(adaptionFile(
+        "int-flip.json",
+        R"({ "defaults": { "int32": { "adaptor": { "value": "flip" },
+                                       "adaption_probability": { "value": 0.2 } } } })"
+    ));
+    OA::GAdaptionConfig expected(ind);
+    expected.groupDouble(0).gauss({});
+    expected.groupDouble(1).gauss({});
+    expected.groupDouble(2).gauss({});
+    expected.groupInt32(0).flip({.adaption_probability = 0.2});
+    expected.groupBool(0).flip({});
+    CHECK(*flipped.resolve(ind) == expected);
+}
+
+TEST_CASE(
+    "GAdaptionRules: float groups take the numbers narrowed",
+    "[flat][adaptcfg][adaptionfile]"
+) {
+    const Gem::Tests::FloatRuleIndividual ind;
+    const OA::GAdaptionRules rules(adaptionFile("float.json", R"({
+      "defaults": { "float": { "sigma": { "value": 0.2 }, "max_sigma": { "value": 0.7 } } },
+      "labels": { "fine": { "sigma": { "value": 0.01 } } }
+    })"));
+    OA::GAdaptionConfig in_code(ind);
+    in_code.groupFloat(0).gauss({.sigma = 0.2, .max_sigma = 0.7});
+    in_code.forLabel("fine").gauss({.sigma = 0.01, .max_sigma = 0.7});
+    CHECK(*rules.resolve(ind) == in_code);
 }
