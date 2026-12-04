@@ -171,7 +171,7 @@ private:
  * stored in the item and survives serialization, so it triggers identically whether the item
  * is processed locally (GStdThread/GSerial consumer) or on a remote client over the wire.
  */
-enum class fault_mode : std::uint8_t {
+enum class FaultMode : std::uint8_t {
     NONE = 0,       ///< Normal: register a result, no fault
     SLEEP = 1,      ///< Sleep for sleep_ms_ then register a result (slow worker)
     FLAG_ERROR = 2, ///< Call force_set_error() (clean error flag, no throw)
@@ -207,13 +207,13 @@ class GFaultyContainer : public Gem::Courtier::GProcessingContainerT<GFaultyCont
         archive_named(ar, "fault_mode_", fault_mode_);
         archive_named(ar, "sleep_ms_", sleep_ms_);
         if constexpr(not Gem::Common::archive_is_saving_v<archive_type>) {
-            if(fault_mode_ == fault_mode::THROW_LOADING && consumeLoadFault()) {
+            if(fault_mode_ == FaultMode::THROW_LOADING && consumeLoadFault()) {
                 throw std::runtime_error("GFaultyContainer: injected failure while loading");
             }
         }
         else {
-            if((fault_mode_ == fault_mode::THROW_SAVING ||
-                (fault_mode_ == fault_mode::THROW_SAVING_RESULT && this->is_processed())) &&
+            if((fault_mode_ == FaultMode::THROW_SAVING ||
+                (fault_mode_ == FaultMode::THROW_SAVING_RESULT && this->is_processed())) &&
                consumeSaveFault()) {
                 throw std::runtime_error("GFaultyContainer: injected failure while saving");
             }
@@ -226,11 +226,11 @@ public:
      * @brief Standard constructor -- an id, the fault to exhibit, and an optional sleep length
      * @param stored_number An id used by tests to check item conservation
      * @param fm The fault mode to exhibit during process_() (defaults to NONE = normal behaviour)
-     * @param sleep_ms The sleep length in milliseconds used by fault_mode::SLEEP (defaults to 0)
+     * @param sleep_ms The sleep length in milliseconds used by FaultMode::SLEEP (defaults to 0)
      */
     explicit GFaultyContainer(
         std::size_t stored_number,
-        fault_mode fm = fault_mode::NONE,
+        FaultMode fm = FaultMode::NONE,
         unsigned int sleep_ms = 0
     );
     GFaultyContainer(const GFaultyContainer &) = default;
@@ -243,7 +243,7 @@ public:
      * @brief Retrieves the configured fault mode
      * @return The fault mode this container will exhibit during process_()
      */
-    [[nodiscard]] fault_mode get_fault_mode() const;
+    [[nodiscard]] FaultMode get_fault_mode() const;
     /**
      * @brief Retrieves the stored id/number
      * @return The id/number stored in this container
@@ -252,14 +252,14 @@ public:
 
     /**
      * @brief Arms load faults in this process: the next @p n loads of an item with
-     * fault_mode::THROW_LOADING throw. Without it such an item loads like any other, so the
+     * FaultMode::THROW_LOADING throw. Without it such an item loads like any other, so the
      * process that submits the items and takes their results back is not affected.
      * @param n How many loads are to fail
      */
     static void armLoadFaults(std::size_t n) noexcept;
     /**
      * @brief Arms save faults in this process: the next @p n saves of an item with
-     * fault_mode::THROW_SAVING (or of a processed item with THROW_SAVING_RESULT) throw.
+     * FaultMode::THROW_SAVING (or of a processed item with THROW_SAVING_RESULT) throw.
      * @param n How many saves are to fail
      */
     static void armSaveFaults(std::size_t n) noexcept;
@@ -277,9 +277,9 @@ private:
      */
     void process_(const std::vector<bool> &res_vec) final;
 
-    std::size_t stored_number_ = 0;            ///< Identifies the item (for conservation checks)
-    fault_mode fault_mode_ = fault_mode::NONE; ///< The fault to exhibit during process_()
-    unsigned int sleep_ms_ = 0;                ///< Sleep length for fault_mode::SLEEP
+    std::size_t stored_number_ = 0;          ///< Identifies the item (for conservation checks)
+    FaultMode fault_mode_ = FaultMode::NONE; ///< The fault to exhibit during process_()
+    unsigned int sleep_ms_ = 0;              ///< Sleep length for FaultMode::SLEEP
 };
 
 /**********************************************************************************************/
@@ -291,7 +291,7 @@ std::vector<std::unique_ptr<GFaultyContainer>> makeBatch(
     std::size_t n,
     std::size_t first = 0,
     const std::vector<std::size_t> &faulty = {},
-    fault_mode fm = fault_mode::THROW_PROCESSING
+    FaultMode fm = FaultMode::THROW_PROCESSING
 );
 
 /** @brief @return How many items of @p items are there and processed */

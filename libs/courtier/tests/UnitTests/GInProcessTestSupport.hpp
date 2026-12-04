@@ -104,6 +104,7 @@ public:
         held_->wait();
     }
     /** @brief Releases the thread, if release() has not */
+    // NOLINTNEXTLINE(bugprone-exception-escape): release() counts the latch down once only, so its check cannot fail
     ~ExecutorHold() {
         this->release();
     }

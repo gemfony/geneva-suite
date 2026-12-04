@@ -109,14 +109,14 @@ public:
         GWebsocketConsumerConfig config = serverConfig(1);
         config.port = port;
         for(std::size_t c = 0; c < n; ++c) {
-            auto client = std::make_shared<client_type>(config);
+            const auto client = std::make_shared<client_type>(config);
             client->setItemProcessor([this, duration](GFaultyContainer &item) {
                 n_evaluating_.fetch_add(1);
                 std::this_thread::sleep_for(duration);
                 item.markAsProcessedWith({true});
             });
             clients_.push_back(client);
-            auto done = std::make_shared<std::atomic<bool>>(false);
+            const auto done = std::make_shared<std::atomic<bool>>(false);
             done_.push_back(done);
             threads_.emplace_back([client, done] {
                 client->run();
@@ -191,7 +191,7 @@ TEST_CASE(
     "courtier(websocket): a client that evaluates at the stop is told the run has ended",
     "[courtier][websocket][stop]"
 ) {
-    auto consumer = startedServer(serverConfig(2), 1s);
+    const auto consumer = startedServer(serverConfig(2), 1s);
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.push_back(std::make_unique<GFaultyContainer>(0));
     {

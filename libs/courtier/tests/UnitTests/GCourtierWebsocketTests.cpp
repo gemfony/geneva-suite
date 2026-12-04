@@ -59,11 +59,11 @@
 
 #include "GTcpRelay.hpp"
 
-using Gem::Courtier::fault_mode;
+using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::makeBatch;
-namespace c2 = Gem::Courtier;
-namespace ccons = Gem::Courtier::Consumers;
+namespace Courtier = Gem::Courtier;
+namespace Consumers = Gem::Courtier::Consumers;
 
 namespace {
 
@@ -72,27 +72,28 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
 // default). This carries a GEM-encoded work item end-to-end through the beast consumer/session path.
 constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
 
-void run_over_sockets(
+void runOverSockets(
     std::vector<item_ptr> &items,
-    const c2::GSubmissionPolicy &policy,
+    const Courtier::GSubmissionPolicy &policy,
     std::size_t n_clients = 1,
     std::size_t prefetch_depth = 1
 ) {
-    c2::GWebsocketConsumerConfig config{
+    Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serializationMode = BIN,
         .nThreads = 2,
         .clientPrefetchDepth = prefetch_depth,
     };
-    auto consumer = std::make_shared<c2::GWebsocketConsumerT<GFaultyContainer>>(config);
+    const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
     config.port = consumer->getPort(); // the server chose a free port; its clients are told
 
-    std::vector<std::shared_ptr<ccons::GWebsocketClientT<GFaultyContainer>>> clients;
+    std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GFaultyContainer>>> clients;
     std::vector<std::jthread> client_threads;
     std::atomic<bool> any_threw{false};
     for(std::size_t c = 0; c < n_clients; ++c) {
-        auto client = std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(config);
+        const auto client =
+            std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
         clients.push_back(client);
         client_threads.emplace_back([client, &any_threw] {
             try {
@@ -106,7 +107,7 @@ void run_over_sockets(
 
     consumer->processBatch(std::span<item_ptr>(items.data(), items.size()), policy);
 
-    for(auto &client : clients) {
+    for(const auto &client : clients) {
         client->flagCloseRequested();
     }
     for(auto &t : client_threads) {
@@ -128,14 +129,14 @@ TEST_CASE(
     "[courtier][websocket][net]"
 ) {
     auto items = makeBatch(120);
-    run_over_sockets(items, c2::GSubmissionPolicy::full_success_or_fatal());
+    runOverSockets(items, Courtier::GSubmissionPolicy::full_success_or_fatal());
     CHECK(items.size() == 120);
     CHECK(countProcessed(items) == 120);
 }
 
 TEST_CASE("courtier(websocket): several clients share the batch", "[courtier][websocket][net]") {
     auto items = makeBatch(200);
-    run_over_sockets(items, c2::GSubmissionPolicy::full_success_or_fatal(), /*n_clients=*/4);
+    runOverSockets(items, Courtier::GSubmissionPolicy::full_success_or_fatal(), /*n_clients=*/4);
     CHECK(countProcessed(items) == 200);
 }
 
@@ -143,8 +144,8 @@ TEST_CASE(
     "courtier(websocket): throwing items are refilled under clone-on-partial-return",
     "[courtier][websocket][net]"
 ) {
-    auto items = makeBatch(60, 0, {3, 11, 27, 48}, fault_mode::THROW_PROCESSING);
-    run_over_sockets(items, c2::GSubmissionPolicy::clone_on_partial_return(), /*n_clients=*/2);
+    auto items = makeBatch(60, 0, {3, 11, 27, 48}, FaultMode::THROW_PROCESSING);
+    runOverSockets(items, Courtier::GSubmissionPolicy::clone_on_partial_return(), /*n_clients=*/2);
     CHECK(items.size() == 60);
     CHECK(countProcessed(items) == 60);
 }
@@ -157,9 +158,9 @@ TEST_CASE(
     // must still come back exactly once. Fewer clients than the prefetch depth, so the depth genuinely
     // multiplexes work onto each connection.
     auto items = makeBatch(200);
-    run_over_sockets(
+    runOverSockets(
         items,
-        c2::GSubmissionPolicy::full_success_or_fatal(),
+        Courtier::GSubmissionPolicy::full_success_or_fatal(),
         /*n_clients=*/2,
         /*prefetch_depth=*/8
     );
@@ -173,10 +174,10 @@ TEST_CASE(
 ) {
     // Combine prefetch with faulty items: the multi-item CheckoutLease and the reconciliation must
     // cooperate so failed slots are refilled and the batch comes back full.
-    auto items = makeBatch(120, 0, {5, 17, 39, 64, 88, 103}, fault_mode::THROW_PROCESSING);
-    run_over_sockets(
+    auto items = makeBatch(120, 0, {5, 17, 39, 64, 88, 103}, FaultMode::THROW_PROCESSING);
+    runOverSockets(
         items,
-        c2::GSubmissionPolicy::clone_on_partial_return(),
+        Courtier::GSubmissionPolicy::clone_on_partial_return(),
         /*n_clients=*/3,
         /*prefetch_depth=*/4
     );
@@ -203,13 +204,13 @@ struct AtOnce {
  * and counts how many ran at once @param config The family's configuration (depth and m)
  * @return The largest number of evaluations at once
  */
-std::size_t mostAtOnce(c2::GWebsocketConsumerConfig config) {
+std::size_t mostAtOnce(Courtier::GWebsocketConsumerConfig config) {
     constexpr std::size_t ITEMS = 18;
-    auto consumer = std::make_shared<c2::GWebsocketConsumerT<GFaultyContainer>>(config);
+    const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
     config.port = consumer->getPort();
-    auto at_once = std::make_shared<AtOnce>();
-    auto client = std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(config);
+    const auto at_once = std::make_shared<AtOnce>();
+    const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
     client->setItemProcessor([at_once](GFaultyContainer &item) {
         {
             const std::scoped_lock lock(at_once->mutex);
@@ -226,7 +227,7 @@ std::size_t mostAtOnce(c2::GWebsocketConsumerConfig config) {
     auto items = makeBatch(ITEMS);
     consumer->processBatch(
         std::span<item_ptr>(items.data(), items.size()),
-        c2::GSubmissionPolicy::full_success_or_fatal()
+        Courtier::GSubmissionPolicy::full_success_or_fatal()
     );
     client->flagCloseRequested();
     runner.join();
@@ -242,9 +243,9 @@ TEST_CASE(
     "courtier(websocket): a client evaluates one item at a time unless told otherwise",
     "[courtier][websocket][net]"
 ) {
-    const c2::GWebsocketConsumerConfig defaults;
+    const Courtier::GWebsocketConsumerConfig defaults;
     CHECK(defaults.clientParallelEvaluations == 1);
-    c2::GWebsocketConsumerConfig config{
+    Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serializationMode = BIN,
         .nThreads = 2,
@@ -266,19 +267,19 @@ TEST_CASE(
 ) {
     // Guards against a processed item of a submitted range being sent over the wire again.
     constexpr std::size_t ITEMS = 8;
-    c2::GWebsocketConsumerConfig config{
+    Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serializationMode = BIN,
         .nThreads = 2,
     };
-    auto consumer = std::make_shared<c2::GWebsocketConsumerT<GFaultyContainer>>(config);
+    auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
     config.port = consumer->getPort();
 
     // The client counts every item it is sent, by the item's number
-    auto received = std::make_shared<std::vector<std::size_t>>(ITEMS, 0);
-    auto received_mutex = std::make_shared<std::mutex>();
-    auto client = std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(config);
+    const auto received = std::make_shared<std::vector<std::size_t>>(ITEMS, 0);
+    const auto received_mutex = std::make_shared<std::mutex>();
+    const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
     client->setItemProcessor([received, received_mutex](GFaultyContainer &item) {
         {
             const std::scoped_lock lock(*received_mutex);
@@ -292,7 +293,7 @@ TEST_CASE(
     const auto submit = [&consumer, &items] {
         consumer->processBatch(
             std::span<item_ptr>(items.data(), items.size()),
-            c2::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     };
     submit();
@@ -325,7 +326,7 @@ TEST_CASE(
     // pull, closes its acceptor and hard-closes the TCP socket without a websocket close handshake. The
     // client connects again, is refused, and its run() must return BY ITSELF at its reconnect
     // limit (no flagCloseRequested from the outside).
-    namespace bws = boost::beast::websocket;
+    namespace Websocket = boost::beast::websocket;
     using boost::asio::ip::tcp;
 
     boost::asio::io_context server_ioc;
@@ -341,7 +342,7 @@ TEST_CASE(
         if(ec) {
             return;
         }
-        bws::stream<tcp::socket> ws(std::move(sock));
+        Websocket::stream<tcp::socket> ws(std::move(sock));
         ws.accept(ec); // the server side of the websocket handshake
         if(ec) {
             return;
@@ -349,30 +350,31 @@ TEST_CASE(
         ws.binary(true);
         ws.write(
             boost::asio::buffer(
-                c2::buildHello<GFaultyContainer>(BIN, std::chrono::milliseconds::zero())
+                Courtier::buildHello<GFaultyContainer>(BIN, std::chrono::milliseconds::zero())
             ),
             ec
         );
         boost::beast::flat_buffer buf;
-        ws.read(buf, ec);                 // the client's first PULL frame
+        std::ignore = ws.read(buf, ec);   // the client's first PULL frame
         std::ignore = acceptor.close(ec); // the server process is gone: connects are refused
         // No close frame: slam the TCP connection shut like a killed server process.
-        ws.next_layer().close(ec);
+        std::ignore = ws.next_layer().close(ec);
     });
 
-    auto client =
-        std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(c2::GWebsocketConsumerConfig{
+    const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(
+        Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = port,
             .serializationMode = BIN,
             .clientReconnectLimit = std::chrono::seconds(2)
-        });
+        }
+    );
     std::atomic<bool> returned{false};
     std::jthread const client_thread([client, &returned] {
         try {
             client->run();
         }
-        catch(...) { /* a throw still counts as returning */
+        catch(...) { // NOLINT(bugprone-empty-catch) -- a throw still counts as returning
         }
         returned.store(true);
     });
@@ -402,8 +404,12 @@ TEST_CASE(
     "[courtier][websocket][net]"
 ) {
     using boost::asio::ip::tcp;
-    c2::GWebsocketConsumerConfig config{.ip = "127.0.0.1", .serializationMode = BIN, .nThreads = 2};
-    auto consumer = std::make_shared<c2::GWebsocketConsumerT<GFaultyContainer>>(config);
+    Courtier::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .serializationMode = BIN,
+        .nThreads = 2
+    };
+    auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
     config.port = consumer->getPort();
 
@@ -421,7 +427,7 @@ TEST_CASE(
     REQUIRE(until([&] { return consumer->getNActiveSessions() == 1; }));
     CHECK(consumer->connectedClients() == std::optional<std::size_t>{0});
 
-    auto client = std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(config);
+    const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
     std::jthread client_thread([client] { client->run(); });
     REQUIRE(until([&] { return consumer->connectedClients() == 1U; }));
     CHECK(consumer->getNActiveSessions() == 2);
@@ -450,20 +456,22 @@ TEST_CASE(
     constexpr std::size_t ITEMS = 40;
 
     for(const std::size_t prefetch_depth : {std::size_t{1}, std::size_t{3}}) {
-        c2::GWebsocketConsumerConfig config{
+        Courtier::GWebsocketConsumerConfig config{
             .ip = "127.0.0.1",
             .serializationMode = BIN,
             .nThreads = 2,
             .clientPrefetchDepth = prefetch_depth,
         };
-        auto consumer = std::make_shared<c2::GWebsocketConsumerT<GFaultyContainer>>(config);
+        auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
         consumer->startServer();
         config.port = consumer->getPort(); // the server chose a free port; its clients are told
 
-        std::vector<std::shared_ptr<ccons::GWebsocketClientT<GFaultyContainer>>> clients;
+        std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GFaultyContainer>>> clients;
         std::vector<std::jthread> client_threads;
         for(std::size_t c = 0; c < CLIENTS; ++c) {
-            clients.push_back(std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(config));
+            clients.push_back(
+                std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config)
+            );
             client_threads.emplace_back([client = clients.back()] { client->run(); });
         }
 
@@ -482,16 +490,16 @@ TEST_CASE(
         // On a thread of its own and with a limit: if the parked sessions were not woken, the
         // batch would wait forever, and the test is to fail, not to hang.
         auto items = makeBatch(ITEMS);
-        auto batch = std::async(std::launch::async, [&] {
+        const auto batch = std::async(std::launch::async, [&] {
             consumer->processBatch(
                 std::span<item_ptr>(items.data(), items.size()),
-                c2::GSubmissionPolicy::full_success_or_fatal()
+                Courtier::GSubmissionPolicy::full_success_or_fatal()
             );
         });
         if(batch.wait_for(std::chrono::seconds(15)) != std::future_status::ready) {
             consumer->stopServer(); // releases the waiting batch
             batch.wait();
-            for(auto &client : clients) {
+            for(const auto &client : clients) {
                 client->flagCloseRequested();
             }
             FAIL("the batch was not served");
@@ -501,7 +509,7 @@ TEST_CASE(
         CHECK(all_parked()); // each client's last result was a request for more
         CHECK(consumer->emptyCheckoutCount() == 0);
 
-        for(auto &client : clients) {
+        for(const auto &client : clients) {
             client->flagCloseRequested();
         }
         client_threads.clear(); // joins
@@ -517,7 +525,8 @@ TEST_CASE(
         // Their entries are still in the list of parked callers, ahead of the client that comes
         // now. One item means one wake-up, and it must not be spent on a session that has ended.
         CHECK(consumer->parkedCount() == CLIENTS);
-        auto late_client = std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(config);
+        const auto late_client =
+            std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
         std::jthread late_thread([late_client] { late_client->run(); });
         const auto late_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         while(consumer->parkedCount() != CLIENTS + 1 &&
@@ -527,10 +536,10 @@ TEST_CASE(
         REQUIRE(consumer->parkedCount() == CLIENTS + 1);
 
         auto one_item = makeBatch(1);
-        auto one_batch = std::async(std::launch::async, [&] {
+        const auto one_batch = std::async(std::launch::async, [&] {
             consumer->processBatch(
                 std::span<item_ptr>(one_item.data(), one_item.size()),
-                c2::GSubmissionPolicy::full_success_or_fatal()
+                Courtier::GSubmissionPolicy::full_success_or_fatal()
             );
         });
         if(one_batch.wait_for(std::chrono::seconds(15)) != std::future_status::ready) {
@@ -564,12 +573,13 @@ TEST_CASE(
         server_ioc,
         tcp::endpoint(boost::asio::ip::address_v4::loopback(), /*port=*/0)
     );
-    auto client =
-        std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(c2::GWebsocketConsumerConfig{
+    const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(
+        Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = acceptor.local_endpoint().port(),
             .serializationMode = BIN
-        });
+        }
+    );
     std::atomic<bool> returned{false};
     std::jthread const client_thread([client, &returned] {
         client->run();
@@ -591,14 +601,18 @@ TEST_CASE(
     "courtier(websocket): a client started while nothing accepts connects later",
     "[courtier][websocket][net]"
 ) {
-    c2::GWebsocketConsumerConfig config{.ip = "127.0.0.1", .serializationMode = BIN, .nThreads = 2};
-    auto consumer = std::make_shared<c2::GWebsocketConsumerT<GFaultyContainer>>(config);
+    Courtier::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .serializationMode = BIN,
+        .nThreads = 2
+    };
+    auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
     Gem::Courtier::Tests::GTcpRelay relay(consumer->getPort());
     relay.setAccepting(false);
     config.port = relay.port();
 
-    auto client = std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(config);
+    const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
     std::atomic<bool> returned{false};
     std::jthread client_thread([client, &returned] {
         client->run();
@@ -613,7 +627,7 @@ TEST_CASE(
     auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<item_ptr>(items.data(), items.size()),
-            c2::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
     const bool done = batch.wait_for(std::chrono::seconds(20)) == std::future_status::ready;

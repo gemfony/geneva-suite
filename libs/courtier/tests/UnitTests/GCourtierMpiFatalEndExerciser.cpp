@@ -75,7 +75,7 @@ void applyWrongEntry() {
 
 } // namespace
 
-int main(int argc, char **argv) {
+int main(int argc, char *const *argv) {
     Gem::Common::installFatalReport();
     const std::string scenario = argc > 1 ? argv[1] : "config";
 

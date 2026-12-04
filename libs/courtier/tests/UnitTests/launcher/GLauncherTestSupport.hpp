@@ -57,7 +57,7 @@ struct GNeedyConsumerConfig {
     /// The mnemonic of the family
     static constexpr std::string_view MNEMONIC = "needy";
     /// A number, set with --needy_threads
-    unsigned int nThreads = 1;
+    unsigned int n_threads = 1;
     /// A text, set with --needy_label
     std::string label = "plain";
 
@@ -70,7 +70,7 @@ struct GNeedyConsumerConfig {
         using Gem::Common::setting;
         using config_type = GNeedyConsumerConfig;
         return std::make_tuple(
-            setting("needy_threads", &config_type::nThreads, "[needy] threads"),
+            setting("needy_threads", &config_type::n_threads, "[needy] threads"),
             setting("needy_label", &config_type::label, "[needy] a label").hidden()
         );
     }
@@ -110,6 +110,7 @@ class GNeedyConsumerProviderT final
     using base_type = GConfiguredConsumerProviderT<processable_type, GNeedyConsumerConfig>;
 
 public:
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
     [[nodiscard]] std::string getName() const override {
         return "GNeedyConsumer";
     }
@@ -119,14 +120,14 @@ public:
     [[nodiscard]] std::string missingPrerequisite() const override {
         return needySupplied() ? std::string() : std::string("the test has supplied nothing");
     }
-    typename base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
+    base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
         const auto config = configOf<GNeedyConsumerConfig>(spec);
         lastNeedyConfig() = config;
         return std::make_shared<GStdThreadConsumerT<processable_type>>(
-            GStdThreadConsumerConfig{.nThreads = config.nThreads}
+            GStdThreadConsumerConfig{.nThreads = config.n_threads}
         );
     }
-    [[nodiscard]] typename base_type::client_ptr buildClient(const ConsumerSpec &) const override {
+    [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &) const override {
         return nullptr;
     }
 };

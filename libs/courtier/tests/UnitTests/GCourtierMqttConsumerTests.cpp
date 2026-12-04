@@ -55,7 +55,7 @@
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GMqttConsumerT.hpp"
 
-using Gem::Courtier::fault_mode;
+using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GMqttConsumerConfig;
 using Gem::Courtier::GMqttConsumerT;
@@ -129,8 +129,9 @@ private:
  * @return Work items
  */
 std::vector<item_ptr>
-itemsOf(std::size_t n, fault_mode mode = fault_mode::NONE, unsigned int sleep_ms = 0) {
+itemsOf(std::size_t n, FaultMode mode = FaultMode::NONE, unsigned int sleep_ms = 0) {
     std::vector<item_ptr> items;
+    items.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
         items.push_back(std::make_unique<GFaultyContainer>(i, mode, sleep_ms));
     }
@@ -229,7 +230,7 @@ TEST_CASE(
     GMqttConsumerConfig through_relay = config;
     through_relay.port = relay.port();
 
-    std::vector<item_ptr> items = itemsOf(4, fault_mode::SLEEP, 1000);
+    std::vector<item_ptr> items = itemsOf(4, FaultMode::SLEEP, 1000);
     {
         const RunningClient dying(through_relay);
         REQUIRE(eventually([&] { return consumer->connectedClients() == 1U; }, PATIENCE));
@@ -292,7 +293,7 @@ TEST_CASE("MQTT consumer: a run goes on when its broker restarts", "[courtier][m
     const RunningClient second(config);
     REQUIRE(eventually([&] { return consumer->connectedClients() == 2U; }, PATIENCE));
 
-    auto items = itemsOf(8, fault_mode::SLEEP, 500);
+    auto items = itemsOf(8, FaultMode::SLEEP, 500);
     BoundedBatch batch(*consumer, items);
     std::this_thread::sleep_for(300ms); // both clients hold an item
     broker.stop();

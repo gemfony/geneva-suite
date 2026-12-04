@@ -107,7 +107,7 @@ public:
     void offer(const std::vector<std::size_t> &numbers) {
         {
             const std::scoped_lock lock(mutex_);
-            for(auto number : numbers) {
+            for(const auto number : numbers) {
                 pending_.push_back(number);
             }
         }
@@ -136,7 +136,7 @@ public:
 
     /** @brief @return The hooks of one session */
     session_type::SessionHooks hooks() {
-        auto lease = std::make_shared<Lease>(*this);
+        const auto lease = std::make_shared<Lease>(*this);
         return session_type::SessionHooks{
             .getPayloadItem =
                 [this, lease](GWakeFn wake) {
@@ -274,7 +274,7 @@ public:
     /** @brief Starts @p peer for this end @param peer The client's end of the pair */
     void start(const std::shared_ptr<GPeerI> &peer) {
         peer_ = peer;
-        auto self = this->shared_from_this();
+        const auto self = this->shared_from_this();
         peer->start(
             GPeerHandlers{
                 .onOpen = {},
@@ -331,8 +331,8 @@ public:
 
     /** @brief Sends a message as it is (on the peer's executor) @param bytes The message */
     void sendBytes(std::string bytes) {
-        if(auto peer = peer_.lock()) {
-            boost::asio::post(peer->executor(), [peer, bytes = std::move(bytes)]() mutable {
+        if(const auto peer = peer_.lock()) {
+            boost::asio::post(peer->executor(), [peer, bytes = std::move(bytes)] mutable {
                 peer->send(Gem::Courtier::Consumers::makeMessage(std::move(bytes)));
             });
         }
@@ -340,7 +340,7 @@ public:
 
     /** @brief Closes this end @param how What the session is told */
     void close(GPeerClose how) {
-        if(auto peer = peer_.lock()) {
+        if(const auto peer = peer_.lock()) {
             peer->close(how);
         }
     }
@@ -349,7 +349,7 @@ public:
     [[nodiscard]] std::size_t count(GFrameKind kind) const {
         const std::scoped_lock lock(mutex_);
         std::size_t n = 0;
-        for(auto k : kinds_) {
+        for(const auto k : kinds_) {
             n += (k == kind) ? 1 : 0;
         }
         return n;
@@ -389,8 +389,8 @@ private:
 /** @brief One session and its client, on the given executors */
 struct Connection {
     std::shared_ptr<ClientEnd> client = std::make_shared<ClientEnd>(); ///< The client's role
-    std::shared_ptr<GPeerI> clientPeer; ///< Held by the test so that it can be closed
-    std::weak_ptr<GPeerI> serverPeer;   ///< The session's end
+    std::shared_ptr<GPeerI> client_peer; ///< Held by the test so that it can be closed
+    std::weak_ptr<GPeerI> server_peer;   ///< The session's end
 };
 
 /**
@@ -414,8 +414,8 @@ Connection connect(
     auto [server_end, client_end] =
         GInProcessPeer::makePair(server_executor, {}, client_executor, {});
     Connection connection;
-    connection.clientPeer = client_end;
-    connection.serverPeer = server_end;
+    connection.client_peer = client_end;
+    connection.server_peer = server_end;
     std::make_shared<session_type>(consumer.hooks(), mode, registry, peer_id)->start(server_end);
     connection.client->setMode(mode);
     connection.client->start(client_end);
@@ -469,7 +469,7 @@ TEST_CASE(
     // threads are joined before that context goes.
     boost::asio::io_context server_ctx;
     IoThreads client;
-    auto first = connect(consumer, server_ctx.get_executor(), client.executor(), nullptr, 1);
+    const auto first = connect(consumer, server_ctx.get_executor(), client.executor(), nullptr, 1);
     auto second = connect(consumer, server_ctx.get_executor(), client.executor(), nullptr, 2);
 
     const auto drive_until = [&](auto condition) {
@@ -489,7 +489,7 @@ TEST_CASE(
     // The first client closes; its close waits on the sessions' context, not handled yet.
     first.client->close(GPeerClose::NORMAL);
     std::atomic<bool> close_sent{false};
-    boost::asio::post(first.clientPeer->executor(), [&] { close_sent.store(true); });
+    boost::asio::post(first.client_peer->executor(), [&] { close_sent.store(true); });
     REQUIRE(eventually([&] { return close_sent.load(); }));
 
     // One item: the first session, parked longest, is woken for it, behind its close.
@@ -595,7 +595,8 @@ TEST_CASE(
     IoThreads server;
     IoThreads client;
     {
-        auto connection = connect(consumer, server.executor(), client.executor(), &registry, PEER);
+        const auto connection =
+            connect(consumer, server.executor(), client.executor(), &registry, PEER);
         REQUIRE(eventually([&] { return consumer.nSessions() == 1; }));
         registry.markPeerHasBlob(PEER, blob);
         REQUIRE(registry.peerHasBlob(PEER, blob));
@@ -758,19 +759,19 @@ TEST_CASE(
         consumer.offer({1, 2});
         connection.client->send(GFrameKind::PULL);
         REQUIRE(eventually([&] { return connection.client->count(GFrameKind::WORK) == 1; }));
-        auto server_end = connection.serverPeer.lock();
+        auto server_end = connection.server_peer.lock();
         REQUIRE(server_end);
 
         // The strand of the session's end is held while the client sends a message whose head
         // cannot be read (the session closes with ERROR on it), a RESULT and a PULL: all three
         // have arrived before the session's close goes out.
         const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-        boost::asio::post(server_end->executor(), [held = release]() { held->wait_for(PATIENCE); });
+        boost::asio::post(server_end->executor(), [held = release] { held->wait_for(PATIENCE); });
         connection.client->sendBytes("x");
         connection.client->send(GFrameKind::RESULT);
         connection.client->send(GFrameKind::PULL);
         const auto sent = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-        boost::asio::post(connection.clientPeer->executor(), [sent] { sent->count_down(); });
+        boost::asio::post(connection.client_peer->executor(), [sent] { sent->count_down(); });
         REQUIRE(sent->wait_for(PATIENCE));
         release->count_down();
 
@@ -801,13 +802,13 @@ TEST_CASE(
         auto [server_end, client_end] = GInProcessPeer::makePair(
             server.executor(),
             // the HELLO fits, every WORK is longer
-            {.maxMessageBytes = Gem::Courtier::buildHello<GFaultyContainer>(BIN, 0ms).size()},
+            {.max_message_bytes = Gem::Courtier::buildHello<GFaultyContainer>(BIN, 0ms).size()},
             client.executor(),
             {}
         );
         Connection connection;
-        connection.clientPeer = client_end;
-        connection.serverPeer = server_end;
+        connection.client_peer = client_end;
+        connection.server_peer = server_end;
         std::make_shared<session_type>(consumer.hooks(), BIN, nullptr, 1)->start(server_end);
         connection.client->start(client_end);
 
@@ -838,7 +839,7 @@ TEST_CASE(
     IoThreads server;
     IoThreads client;
     {
-        auto connection = connect(consumer, server.executor(), client.executor());
+        const auto connection = connect(consumer, server.executor(), client.executor());
         GCommandContainerT<GFaultyContainer> hello{GFrameKind::NONE};
         hello.setHello("0123456789abcdef-other", "", 0ms, "0.0.1-other");
         connection.client->sendBytes(Gem::Courtier::wireEncode(hello, nullptr, BIN));

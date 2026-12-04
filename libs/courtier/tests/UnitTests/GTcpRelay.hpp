@@ -65,7 +65,7 @@ namespace Gem::Courtier::Tests {
 
 /******************************************************************************/
 /** @brief The two directions in which a relay copies bytes */
-enum class relayDirection : std::uint8_t {
+enum class RelayDirection : std::uint8_t {
     TO_SERVER = 0, ///< From the client to the server
     TO_CLIENT = 1  ///< From the server to the client
 };
@@ -92,7 +92,11 @@ public:
         threads_.create_thread([this] { ctx_.run(); });
     }
 
-    /** @brief Closes every connection and the acceptor, then joins its thread */
+    /**
+     * @brief Closes every connection and the acceptor, then joins its thread. A failure to stop
+     * the relay's own thread leaves no state a test could go on with, so it ends the process.
+     */
+    // NOLINTNEXTLINE(bugprone-exception-escape)
     ~GTcpRelay() {
         this->call_([this] {
             error_code ignored;
@@ -168,7 +172,7 @@ public:
      * @brief The open connections are cut (as by cutAll()) after @p n more bytes in @p direction:
      * exactly n of them are forwarded @param direction Which direction counts @param n How many
      */
-    void cutAfter(relayDirection direction, std::size_t n) {
+    void cutAfter(RelayDirection direction, std::size_t n) {
         this->call_([this, direction, n] {
             for(const auto &pair : pairs_) {
                 pair->cut_after.at(index_(direction)) = n;
@@ -206,13 +210,13 @@ public:
         return n_open_->load();
     }
     /** @brief @param direction Which direction @return Bytes forwarded in it since the start */
-    [[nodiscard]] std::uint64_t bytes(relayDirection direction) const {
+    [[nodiscard]] std::uint64_t bytes(RelayDirection direction) const {
         return bytes_->at(index_(direction)).load();
     }
 
 private:
     /** @brief @param direction A direction @return Its index */
-    static std::size_t index_(relayDirection direction) {
+    static std::size_t index_(RelayDirection direction) {
         return static_cast<std::size_t>(direction);
     }
 
@@ -384,9 +388,9 @@ private:
      */
     template <typename work_type>
     void call_(work_type work) {
-        auto latch = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-        auto failure = std::make_shared<std::exception_ptr>();
-        boost::asio::post(ctx_, [latch, failure, work = std::move(work)]() mutable {
+        const auto latch = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
+        const auto failure = std::make_shared<std::exception_ptr>();
+        boost::asio::post(ctx_, [latch, failure, work = std::move(work)] mutable {
             try {
                 work();
             }
@@ -422,7 +426,7 @@ private:
                 std::ignore = socket.close(ignored);
             }
             else {
-                auto pair = std::make_shared<Pair>(ctx_, std::move(socket), bytes_, n_open_);
+                const auto pair = std::make_shared<Pair>(ctx_, std::move(socket), bytes_, n_open_);
                 pairs_.push_back(pair);
                 pair->up.async_connect(
                     tcp::endpoint(boost::asio::ip::address_v4::loopback(), upstream_),

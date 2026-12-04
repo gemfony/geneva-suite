@@ -59,7 +59,7 @@
 #include "courtier/gpu/GGPUBackendFactory.hpp"
 #include "courtier/gpu/GGPUConsumer.hpp"
 
-using Gem::Courtier::fault_mode;
+using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::makeBatch;
@@ -77,12 +77,12 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
 /** @brief What the stand-ins observe, shared with the test. */
 struct Observations {
     std::atomic<int> inside{0};             ///< Callers currently inside the backend
-    std::atomic<int> maxInside{0};          ///< The largest number of callers seen inside at once
+    std::atomic<int> max_inside{0};         ///< The largest number of callers seen inside at once
     std::atomic<std::size_t> mismatches{0}; ///< Results that did not belong to their item
-    std::atomic<std::size_t> foreignThreadCalls{
+    std::atomic<std::size_t> foreign_thread_calls{
         0
     }; ///< evaluate() calls not made by the first caller's thread
-    std::atomic<std::thread::id> deviceThread; ///< The thread of the first evaluate() call
+    std::atomic<std::thread::id> device_thread; ///< The thread of the first evaluate() call
 };
 
 /**
@@ -109,13 +109,13 @@ public:
         std::size_t /*shared_memory_per_block*/
     ) override {
         std::thread::id expected{}; // no thread yet
-        if(not seen_->deviceThread.compare_exchange_strong(expected, std::this_thread::get_id()) &&
+        if(not seen_->device_thread.compare_exchange_strong(expected, std::this_thread::get_id()) &&
            expected != std::this_thread::get_id()) {
-            seen_->foreignThreadCalls.fetch_add(1);
+            seen_->foreign_thread_calls.fetch_add(1);
         }
         const int now = seen_->inside.fetch_add(1) + 1;
-        int seen_max = seen_->maxInside.load();
-        while(now > seen_max && not seen_->maxInside.compare_exchange_weak(seen_max, now)) {
+        int seen_max = seen_->max_inside.load();
+        while(now > seen_max && not seen_->max_inside.compare_exchange_weak(seen_max, now)) {
             /* retry */
         }
         std::this_thread::sleep_for(20ms);
@@ -229,7 +229,7 @@ public:
         params_out.resize(items.size());
         for(std::size_t i = 0; i < items.size(); ++i) {
             if(not items[i]) {
-                ++nullItemsSeen;
+                ++null_items_seen;
                 params_out[i] = 0.;
                 continue;
             }
@@ -244,10 +244,10 @@ public:
     ) const override {
         for(const auto &item : items) {
             if(not item) {
-                ++nullItemsSeen;
+                ++null_items_seen;
                 continue;
             }
-            const std::size_t visits = ++scatterVisits[item->get_stored_number()];
+            const std::size_t visits = ++scatter_visits[item->get_stored_number()];
             if(item->get_stored_number() == missing_ && visits == 1) {
                 continue; // stays DO_PROCESS: missing, resubmitted by the consumer
             }
@@ -256,8 +256,8 @@ public:
         }
     }
 
-    mutable std::size_t nullItemsSeen = 0; ///< Null slots handed to the marshaller
-    mutable std::map<std::size_t, std::size_t> scatterVisits; ///< Scatters per stored number
+    mutable std::size_t null_items_seen = 0; ///< Null slots handed to the marshaller
+    mutable std::map<std::size_t, std::size_t> scatter_visits; ///< Scatters per stored number
 
 private:
     std::size_t missing_;
@@ -340,8 +340,8 @@ public:
             try {
                 items[i]->beginProcessing();
             }
+            // NOLINTNEXTLINE(bugprone-empty-catch): recorded on the item; it fails alone
             catch(const Gem::Courtier::g_processing_exception &) {
-                // recorded on the item; it fails alone
             }
             params_out[i] = static_cast<double>(items[i]->get_stored_number());
         }
@@ -359,8 +359,8 @@ public:
             try {
                 item->completeProcessing({true}, evaluation_time);
             }
+            // NOLINTNEXTLINE(bugprone-empty-catch): recorded on the item; it fails alone
             catch(const Gem::Courtier::g_processing_exception &) {
-                // recorded on the item; it fails alone
             }
         }
     }
@@ -505,7 +505,7 @@ struct WarningCapture final : Gem::Common::GBaseLogTarget {
     /** @brief The messages that name waves @return Their number */
     [[nodiscard]] std::size_t waveWarnings() const {
         return static_cast<std::size_t>(std::ranges::count_if(messages, [](const std::string &m) {
-            return m.find(" waves of ") != std::string::npos;
+            return m.contains(" waves of ");
         }));
     }
     mutable std::vector<std::string> messages;
@@ -521,7 +521,7 @@ TEST_CASE(
     constexpr std::size_t N = 64;
     constexpr int ROUNDS = 5;
 
-    auto seen = std::make_shared<Observations>();
+    const auto seen = std::make_shared<Observations>();
     GGPUConsumerT<GFaultyContainer, double> consumer(
         std::make_unique<StandInBackend>(seen),
         std::make_shared<StandInMarshaller>(seen)
@@ -534,7 +534,7 @@ TEST_CASE(
     // Both submitters start together and submit several rounds each, as two algorithms sharing the
     // one process consumer would.
     Gem::Common::Concurrency::GCompletionLatch start{1};
-    auto submit = [&](std::vector<item_ptr> &batch) {
+    const auto submit = [&](std::vector<item_ptr> &batch) {
         start.wait();
         for(int r = 0; r < ROUNDS; ++r) {
             consumer.processBatch(
@@ -549,9 +549,9 @@ TEST_CASE(
         start.count_down();
     }
 
-    CHECK(seen->maxInside.load() == 1);          // never two batches on the device at once
-    CHECK(seen->foreignThreadCalls.load() == 0); // and always from the same thread
-    CHECK(seen->deviceThread.load() != std::this_thread::get_id());
+    CHECK(seen->max_inside.load() == 1);           // never two batches on the device at once
+    CHECK(seen->foreign_thread_calls.load() == 0); // and always from the same thread
+    CHECK(seen->device_thread.load() != std::this_thread::get_id());
     CHECK(seen->mismatches.load() == 0); // every result reached the item it was computed for
     for(const auto &batch : {std::cref(batch_a), std::cref(batch_b)}) {
         for(const auto &it : batch.get()) {
@@ -569,8 +569,8 @@ TEST_CASE(
 ) {
     constexpr std::size_t MISSING = 2;
 
-    auto n_evaluated = std::make_shared<std::size_t>(0);
-    auto marshaller = std::make_shared<SelectiveMarshaller>(MISSING);
+    const auto n_evaluated = std::make_shared<std::size_t>(0);
+    const auto marshaller = std::make_shared<SelectiveMarshaller>(MISSING);
     GGPUConsumerT<GFaultyContainer, double> consumer(
         std::make_unique<CountingBackend>(n_evaluated),
         marshaller
@@ -580,9 +580,9 @@ TEST_CASE(
     // the second round has a null slot, two processed slots and one due slot.
     std::vector<item_ptr> batch;
     batch.push_back(nullptr);
-    batch.push_back(std::make_unique<GFaultyContainer>(1, fault_mode::NONE));
-    batch.push_back(std::make_unique<GFaultyContainer>(MISSING, fault_mode::NONE));
-    batch.push_back(std::make_unique<GFaultyContainer>(3, fault_mode::NONE));
+    batch.push_back(std::make_unique<GFaultyContainer>(1, FaultMode::NONE));
+    batch.push_back(std::make_unique<GFaultyContainer>(MISSING, FaultMode::NONE));
+    batch.push_back(std::make_unique<GFaultyContainer>(3, FaultMode::NONE));
     const GFaultyContainer *const first_address = batch[1].get();
 
     consumer.processBatch(
@@ -591,7 +591,7 @@ TEST_CASE(
     );
 
     CHECK(*n_evaluated == 4); // three items in the first round, the missing one in the second
-    CHECK(marshaller->nullItemsSeen == 0);
+    CHECK(marshaller->null_items_seen == 0);
     CHECK(batch[0] == nullptr);
     CHECK(batch[1].get() == first_address); // the items stay in their slots
     for(std::size_t slot = 1; slot < batch.size(); ++slot) {
@@ -600,7 +600,7 @@ TEST_CASE(
         // Evaluated once only: a processed slot was not evaluated again in the second round.
         CHECK(batch[slot]->getStoredResult() == true);
         CHECK(
-            marshaller->scatterVisits[batch[slot]->get_stored_number()] ==
+            marshaller->scatter_visits[batch[slot]->get_stored_number()] ==
             (slot == MISSING ? 2U : 1U)
         );
     }
@@ -664,7 +664,7 @@ TEST_CASE(
     // A marshaller that does not ask for shared memory gets none
     CHECK(StandInMarshaller(std::make_shared<Observations>()).sharedMemoryPerBlock(7) == 0);
 
-    auto launches = std::make_shared<launch_log>();
+    const auto launches = std::make_shared<launch_log>();
     GGPUConsumerT<GFaultyContainer, double> consumer(
         std::make_unique<LaunchLoggingBackend>(launches),
         std::make_shared<SharedMemoryMarshaller>()
@@ -703,8 +703,8 @@ TEST_CASE(
             GSubmissionPolicy::full_success_or_fatal()
         );
     };
-    constexpr std::size_t max_shared = 48 * 1024;
-    auto launches = std::make_shared<launch_log>();
+    constexpr std::size_t MAX_SHARED = 48UZ * 1024UZ;
+    const auto launches = std::make_shared<launch_log>();
 
     CHECK_THROWS_WITH(
         run(launches, 16, std::make_shared<SharedMemoryMarshaller>(32)),
@@ -712,15 +712,15 @@ TEST_CASE(
             ContainsSubstring("a block of this kernel holds at most 16")
     );
     CHECK_THROWS_WITH(
-        run(launches, 0, std::make_shared<SharedMemoryMarshaller>(32, max_shared / 3 + 1)),
-        ContainsSubstring("asks for " + std::to_string(3 * (max_shared / 3 + 1)) + " bytes") &&
+        run(launches, 0, std::make_shared<SharedMemoryMarshaller>(32, MAX_SHARED / 3 + 1)),
+        ContainsSubstring("asks for " + std::to_string(3 * (MAX_SHARED / 3 + 1)) + " bytes") &&
             ContainsSubstring("more than the 49152 bytes a launch gets")
     );
     CHECK(launches->empty()); // nothing reached the device
 
-    CHECK_NOTHROW(run(launches, 32, std::make_shared<SharedMemoryMarshaller>(32, max_shared / 3)));
+    CHECK_NOTHROW(run(launches, 32, std::make_shared<SharedMemoryMarshaller>(32, MAX_SHARED / 3)));
     CHECK_NOTHROW(run(launches, 0, std::make_shared<SharedMemoryMarshaller>(1024)));
-    CHECK(*launches == launch_log{{32, max_shared}, {1024, 300}});
+    CHECK(*launches == launch_log{{32, MAX_SHARED}, {1024, 300}});
 }
 
 // A batch larger than the items the device evaluates at once takes several waves: the consumer
@@ -729,7 +729,7 @@ TEST_CASE(
     "courtier(gpu): a batch above the device's wave is reported once and one within it not at all",
     "[courtier][gpu]"
 ) {
-    auto capture = std::make_shared<WarningCapture>();
+    const auto capture = std::make_shared<WarningCapture>();
     GEM_LOGGER.addLogTarget(capture);
     const auto run = [](GGPUConsumerT<GFaultyContainer, double> &consumer, std::size_t n) {
         std::vector<item_ptr> batch = makeBatch(n, 1);
@@ -740,7 +740,7 @@ TEST_CASE(
     };
 
     {
-        auto asked = std::make_shared<launch_log>();
+        const auto asked = std::make_shared<launch_log>();
         GGPUConsumerT<GFaultyContainer, double> fits(
             std::make_unique<FourPerWaveBackend>(asked),
             std::make_shared<SharedMemoryMarshaller>()
@@ -762,8 +762,8 @@ TEST_CASE(
 
     REQUIRE(capture->waveWarnings() == 1);
     for(const auto &m : capture->messages) {
-        if(m.find(" waves of ") != std::string::npos) {
-            CHECK(m.find("population 9 needs 3 waves of 4 candidates") != std::string::npos);
+        if(m.contains(" waves of ")) {
+            CHECK(m.contains("population 9 needs 3 waves of 4 candidates"));
         }
     }
 }
@@ -888,27 +888,27 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     CHECK(backend->maxThreadsPerBlock() >= 256);
     CHECK(backend->maxThreadsPerBlock() <= 1024);
 
-    constexpr int n_items = 5;
-    constexpr int dim = 2;
-    std::vector<double> params(n_items * dim, 0.);
-    for(int i = 0; i < n_items; ++i) {
-        params[static_cast<std::size_t>(i * dim)] = i + 1.;
+    constexpr std::size_t N_ITEMS = 5;
+    constexpr std::size_t DIM = 2;
+    std::vector<double> params(N_ITEMS * DIM, 0.);
+    for(std::size_t i = 0; i < N_ITEMS; ++i) {
+        params[i * DIM] = static_cast<double>(i) + 1.;
     }
     for(const int threads : {64, 256}) {
         INFO(threads << " threads per item");
-        std::vector<double> results(n_items, -1.);
+        std::vector<double> results(N_ITEMS, -1.);
         backend->evaluate(
             params.data(),
-            n_items,
-            dim,
+            static_cast<int>(N_ITEMS),
+            static_cast<int>(DIM),
             nullptr,
             0,
             results.data(),
             threads,
             static_cast<std::size_t>(threads) * sizeof(double)
         );
-        for(int i = 0; i < n_items; ++i) {
-            CHECK(results[static_cast<std::size_t>(i)] == (i + 1.) * threads * (threads + 1) / 2);
+        for(std::size_t i = 0; i < N_ITEMS; ++i) {
+            CHECK(results[i] == (static_cast<double>(i) + 1.) * threads * (threads + 1) / 2);
         }
     }
 
@@ -991,7 +991,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     std::ofstream(config) << R"({ "kernel_path": { "value": ")" << kernel.string()
                           << R"(" }, "block_x": { "value": 32 } })";
 
-    auto marshaller = std::make_shared<DefinitionsMarshaller>();
+    const auto marshaller = std::make_shared<DefinitionsMarshaller>();
     GGPUConsumerT<GFaultyContainer, double> consumer(config.string(), marshaller);
     std::vector<item_ptr> batch = makeBatch(4, 1);
     consumer.processBatch(

@@ -100,7 +100,7 @@ public:
     startSend(int rank, int tag, std::string_view bytes) override;
     std::size_t testSome(std::span<Gem::Courtier::Consumers::GMPIRequest> requests) override;
     void giveUp(
-        Gem::Courtier::Consumers::GMPIRequest request,
+        Gem::Courtier::Consumers::GMPIRequest handle,
         std::shared_ptr<const std::string> bytes
     ) override;
     void noteLostRank(int rank) override;
@@ -118,11 +118,11 @@ class GMPIFakeWorld final : public std::enable_shared_from_this<GMPIFakeWorld> {
 public:
     /** @brief What happened on one rank so far */
     struct GCounts {
-        std::uint64_t probes = 0;    ///< Calls of probe()
-        std::uint64_t receives = 0;  ///< Messages received
-        std::uint64_t sends = 0;     ///< Sends started
-        std::uint64_t givenUp = 0;   ///< Sends given up
-        std::uint64_t testSomes = 0; ///< Calls of testSome() with at least one send under way
+        std::uint64_t probes = 0;     ///< Calls of probe()
+        std::uint64_t receives = 0;   ///< Messages received
+        std::uint64_t sends = 0;      ///< Sends started
+        std::uint64_t given_up = 0;   ///< Sends given up
+        std::uint64_t test_somes = 0; ///< Calls of testSome() with at least one send under way
     };
 
     /** @brief @param n_ranks The size of the communicator */
@@ -373,21 +373,21 @@ inline std::string GMPIFakeCalls::receive(const Gem::Courtier::Consumers::GMPIPr
     }
     me.probed.reset();
     GMPIFakeWorld::strike_(me, GMPIFakeWorld::GFault::RECEIVE);
-    auto queue = me.mailbox.find(probed.source);
+    const auto queue = me.mailbox.find(probed.source);
     if(queue == me.mailbox.end()) { // the sender gave the message up between the probe and now
         world_->violation_(
             "the message probed on rank " + std::to_string(rank_) + " was taken back"
         );
         throw std::logic_error("GMPIFakeCalls::receive(): the message is gone");
     }
-    GMPIFakeWorld::GMessage message = std::move(queue->second.front());
+    const GMPIFakeWorld::GMessage message = std::move(queue->second.front());
     queue->second.pop_front();
     if(queue->second.empty()) {
         me.mailbox.erase(queue);
     }
     ++me.counts.receives;
     if(message.request != 0) {
-        if(auto request = world_->requests_.find(message.request);
+        if(const auto request = world_->requests_.find(message.request);
            request != world_->requests_.end()) {
             request->second.done = true;
         }
@@ -427,7 +427,7 @@ GMPIFakeCalls::testSome(std::span<Gem::Courtier::Consumers::GMPIRequest> request
         GMPIFakeWorld::GFault::TEST_SOME
     );
     if(not requests.empty()) {
-        ++world_->ranks_.at(static_cast<std::size_t>(rank_)).counts.testSomes;
+        ++world_->ranks_.at(static_cast<std::size_t>(rank_)).counts.test_somes;
     }
     std::size_t n_completed = 0;
     for(auto &handle : requests) {
@@ -467,7 +467,7 @@ inline void GMPIFakeCalls::giveUp(
     // The cancel succeeds: a message that has not been received leaves the mailbox before its bytes
     // go.
     auto &destination = world_->ranks_.at(static_cast<std::size_t>(request->second.destination));
-    if(auto queue = destination.mailbox.find(rank_); queue != destination.mailbox.end()) {
+    if(const auto queue = destination.mailbox.find(rank_); queue != destination.mailbox.end()) {
         std::erase_if(queue->second, [id](const GMPIFakeWorld::GMessage &m) {
             return m.request == id;
         });
@@ -476,7 +476,7 @@ inline void GMPIFakeCalls::giveUp(
         }
     }
     world_->requests_.erase(request);
-    ++world_->ranks_.at(static_cast<std::size_t>(rank_)).counts.givenUp;
+    ++world_->ranks_.at(static_cast<std::size_t>(rank_)).counts.given_up;
 }
 
 inline void GMPIFakeCalls::noteLostRank(int rank) {
