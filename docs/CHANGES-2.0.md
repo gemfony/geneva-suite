@@ -324,8 +324,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   refused at the start. In a chain each algorithm has its own limit.
 - **A parameter entry of the wrong form is refused.** Each parameter is an object with a
   `"value"` -- a list for a vector or array parameter -- as in
-  `"scan_randomly": { "value": false }`; a combined parameter is an object of such entries. A
-  known key in another form (the flat `"scan_randomly": false`, an object without `"value"`, a
+  `"cp_overwrite": { "value": false }`; a combined parameter is an object of such entries. A
+  known key in another form (the flat `"cp_overwrite": false`, an object without `"value"`, a
   list where one value belongs) was skipped without a word, leaving the default in force; it is
   now an error that names the key and the form it needs. An absent key keeps its default.
   An array parameter refuses a list of another length than its own; a longer list lost its
@@ -408,10 +408,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The parameter scan's default scans every parameter within its bounds:** `parameter_options` is
   empty by default (was `"d(0, -10., 10., 100), d(1, -10., 10., 100)"`, the first two doubles from
   -10 to 10 whatever their bounds); empty scans every active parameter within its declared bounds
-  (without bounds: its initialization range): with `scan_randomly` true (the default) 10000 random
-  points (`DEFAULTPARSCANPOINTS`), each drawing every parameter, with `false` the full grid, whatever
-  its size -- 100 points per floating-point parameter, every integer value, both booleans. An own
-  specification is used as before.
+  (without bounds: its initialization range): in the modes that draw their points (`scan_mode`
+  `random`, the default, and `around_start`) 10000 points (`DEFAULTPARSCANPOINTS`), each drawing
+  every parameter, on a `grid` the full grid, whatever its size -- 100 points per floating-point
+  parameter, every integer value, both booleans. An own specification is used as before.
+- **The parameter scan's `scan_mode` replaces `scan_randomly`** (`ScanMode`; in a file `random`,
+  `grid` or `around_start`): `around_start` scatters the points around the start individual -- the
+  first one given, the best of those a chain hands over -- a numeric parameter normally distributed
+  with the standard deviation `scan_sigma` (0.05 of its range; with `scan_sigma_absolute` in its own
+  units, for bounds that are only nominal; integers at least 0.5, rounded), reflected at the ends of
+  its range, a boolean one flipped with `scan_flip_probability` (0.1). A parameter without bounds
+  takes its standard deviation from its initialization range and is not reflected.
 - **The parameter scan refuses a range beyond the bounds of its parameter** when the run starts (and
   a specification naming a parameter the individual does not have): such points were evaluated
   elsewhere than asked, a double clamped to its bound (several points at one value), an integer folded

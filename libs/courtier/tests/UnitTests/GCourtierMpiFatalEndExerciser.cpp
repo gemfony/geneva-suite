@@ -68,9 +68,9 @@ namespace {
 /** @brief Applies a configuration entry of the wrong form, which throws */
 void applyWrongEntry() {
     Gem::Common::GParserBuilder gpb;
-    bool scan_randomly = true;
-    gpb.registerFileParameter<bool>("scan_randomly", scan_randomly, true);
-    gpb.loadFromDocument(boost::json::parse(R"({ "scan_randomly": false })"));
+    bool enabled = true;
+    gpb.registerFileParameter<bool>("enabled", enabled, true);
+    gpb.loadFromDocument(boost::json::parse(R"({ "enabled": false })"));
 }
 
 } // namespace

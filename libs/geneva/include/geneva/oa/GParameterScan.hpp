@@ -34,10 +34,16 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard headers go here
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
+#include <string_view>
 #include <utility>
 
 // Boost headers go here
@@ -49,11 +55,45 @@
 #include "common/GExceptions.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeLayout.hpp" // foldConstrainedFP(), foldConstrainedInt()
 #include "geneva/genome/GParameterPropertyParser.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "hap/GRandomT.hpp"
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+
+/**
+ * @brief How a parameter scan chooses its points (the setting scan_mode).
+ */
+enum class ScanMode : std::uint8_t {
+    RANDOM =
+        0,    ///< Every point draws each scanned parameter uniformly within its range (the default)
+    GRID = 1, ///< The points of the full grid, each once
+    /// Every point scatters each scanned parameter around the value of the start individual
+    AROUND_START = 2
+};
+
+} /* namespace Gem::Geneva::OptimizationAlgorithms */
+
+namespace Gem::Common {
+/** @brief ScanMode streams as its underlying numeric value (see numeric_enum_values_v) */
+template <>
+inline constexpr auto numeric_enum_values_v<Gem::Geneva::OptimizationAlgorithms::ScanMode> =
+    numeric_enum_range<
+        Gem::Geneva::OptimizationAlgorithms::ScanMode::RANDOM,
+        Gem::Geneva::OptimizationAlgorithms::ScanMode::AROUND_START>();
+
+/** @brief The names of the scan modes, as a configuration file holds them (see enum_names_v) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::ScanMode> =
+    std::to_array<std::pair<Gem::Geneva::OptimizationAlgorithms::ScanMode, std::string_view>>(
+        {{Gem::Geneva::OptimizationAlgorithms::ScanMode::RANDOM, "random"},
+         {Gem::Geneva::OptimizationAlgorithms::ScanMode::GRID, "grid"},
+         {Gem::Geneva::OptimizationAlgorithms::ScanMode::AROUND_START, "around_start"}}
+    );
+} /* namespace Gem::Common */
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -205,7 +245,9 @@ class GBaseScanParT
             Gem::Common::make_member("n_steps_", self.n_steps_),
             Gem::Common::make_member("lower_", self.lower_),
             Gem::Common::make_member("upper_", self.upper_),
-            Gem::Common::make_member("random_scan_", self.random_scan_),
+            Gem::Common::make_member("mode_", self.mode_),
+            Gem::Common::make_member("centre_", self.centre_),
+            Gem::Common::make_member("spread_", self.spread_),
             Gem::Common::make_member("type_description_", self.type_description_)
         );
     }
@@ -235,17 +277,22 @@ public:
      * @brief The standard constructor.
      *
      * Stores the variable index, boundaries and step count from the property
-     * specification. For a (non-random) grid scan the grid points are pre-computed
-     * via fillWithData<T>().
+     * specification. For a grid scan the grid points are pre-computed via fillWithData<T>().
      *
-     * @param pps The parameter property specification (variable index, boundaries, number of steps)
-     * @param random_scan If true, items are drawn randomly; if false, a grid is pre-filled
+     * @param pps The parameter property specification (variable index, boundaries, number of steps).
+     *        In mode AROUND_START the boundaries are the range a draw is reflected into.
+     * @param mode How the items are chosen
      * @param t A textual identifier for the parameter type (stored as type_description_)
+     * @param centre The value the draws of mode AROUND_START scatter around
+     * @param spread Mode AROUND_START: the standard deviation of a numeric parameter, in its own
+     *        units, or the probability with which a boolean one is flipped
      */
     GBaseScanParT(
         const Genome::parPropSpec<T> &pps,
-        bool random_scan,
-        std::string t // type_description_
+        ScanMode mode,
+        std::string t, // type_description_
+        T centre,
+        double spread
     )
       : Gem::Common::GValueContainerT<T>()
       , index_(pps.index)
@@ -253,9 +300,11 @@ public:
       , n_steps_(pps.nSteps)
       , lower_(pps.lowerBoundary)
       , upper_(pps.upperBoundary)
-      , random_scan_(random_scan)
+      , mode_(mode)
+      , centre_(centre)
+      , spread_(spread)
       , type_description_(std::move(t)) {
-        if(not random_scan_) {
+        if(ScanMode::GRID == mode_) {
             // Fill the object with data
             this->data_cnt_ = fillWithData<T>(n_steps_, lower_, upper_);
         }
@@ -304,15 +353,20 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Retrieve the current item -- a grid point or, in random mode, a random draw.
-     * @param gr A reference to a random number generator (used in random-scan mode)
+     * @brief Retrieve the current item -- a grid point, a uniform draw, or a draw around the centre.
+     * @param gr A reference to a random number generator (used by the modes that draw)
      * @return The current parameter value
      */
     T getCurrentItem(Gem::Hap::GRandomBase &gr) const {
-        if(random_scan_) {
-            return getRandomItem(gr);
+        switch(mode_) {
+        case ScanMode::GRID:
+            return this->at(step_);
+        case ScanMode::AROUND_START:
+            return getItemAroundCentre(gr);
+        case ScanMode::RANDOM:
+            break;
         }
-        return this->at(step_);
+        return getRandomItem(gr);
     }
 
     /***************************************************************************/
@@ -385,7 +439,10 @@ protected:
     std::size_t n_steps_; ///< Requested steps (random draws or grid points)
     T lower_;             ///< The lower boundary of an item
     T upper_;             ///< The upper boundary of an item
-    bool random_scan_;    ///< Indicates whether we are dealing with a random scan or not
+    ScanMode mode_;       ///< How the items are chosen
+    T centre_;            ///< Mode AROUND_START: the value the draws scatter around
+    /// Mode AROUND_START: the standard deviation (numeric types) or the flip probability (bool)
+    double spread_;
     std::string type_description_; ///< Holds an identifier for the type described by this class
 
     /***************************************************************************/
@@ -396,7 +453,9 @@ protected:
       , n_steps_(2)
       , lower_(T(0))
       , upper_(T(1))
-      , random_scan_(true) { /* nothing */
+      , mode_(ScanMode::RANDOM)
+      , centre_(T(0))
+      , spread_(0.) { /* nothing */
     }
 
     /***************************************************************************/
@@ -417,20 +476,52 @@ protected:
         return T(0);
     }
 
+    /***************************************************************************/
+    /**
+     * @brief Retrieves an item around the centre: a numeric one normally distributed with the standard
+     * deviation spread_ (an integer one rounded to the nearest integer), reflected into
+     * [lower_, upper_) (floating point) or [lower_, upper_] (integer) as often as it overshoots; a
+     * boolean one flipped with the probability spread_.
+     *
+     * @param gr A reference to a random number generator
+     * @return The drawn parameter value
+     */
+    T getItemAroundCentre(Gem::Hap::GRandomBase &gr) const {
+        if constexpr(std::is_same_v<T, bool>) {
+            return uniform_bool_(gr, std::bernoulli_distribution::param_type(spread_)) != centre_;
+        }
+        else {
+            double const x = static_cast<double>(centre_) + spread_ * normal_distribution_(gr);
+            if constexpr(std::is_integral_v<T>) {
+                // Integers far beyond any range are reflected the same way; the limit keeps the
+                // rounding defined
+                constexpr double LIMIT = 0x1p62;
+                return static_cast<T>(Genome::foldConstrainedInt<std::int64_t>(
+                    std::llround(std::clamp(x, -LIMIT, LIMIT)),
+                    lower_,
+                    upper_
+                ));
+            }
+            else {
+                return static_cast<T>(Genome::foldConstrainedFP<double>(x, lower_, upper_));
+            }
+        }
+    }
+
 private:
     /***************************************************************************/
     /**
      * @brief The number of positions a traversal steps through.
      *
-     * A random scan draws n_steps_ items. A grid scan visits the items of its pre-computed
-     * grid, whose size is the number of values fillWithData() produced -- equal to n_steps_
-     * for the numeric types, but always two for a boolean, whatever step count its spec
+     * A scan that draws its items draws n_steps_ of them. A grid scan visits the items of its
+     * pre-computed grid, whose size is the number of values fillWithData() produced -- equal to
+     * n_steps_ for the numeric types, but always two for a boolean, whatever step count its spec
      * carries.
      *
      * @return The number of positions before the traversal wraps
      */
     [[nodiscard]] std::size_t nPositions() const {
-        return random_scan_ ? n_steps_ : this->size();
+        return ScanMode::GRID == mode_ ? this->size() : n_steps_;
     }
 
     /// transient: boolean random numbers with an even distribution, stateless between draws
@@ -441,6 +532,8 @@ private:
     mutable std::uniform_real_distribution<double> uniform_double_distribution_;
     /// transient: uniformly distributed integer numbers, stateless between draws
     mutable std::uniform_int_distribution<std::int32_t> uniform_int_distribution_;
+    /// transient: standard normally distributed numbers (may keep a second draw of its pair)
+    mutable std::normal_distribution<double> normal_distribution_;
 };
 
 /******************************************************************************/
@@ -520,15 +613,20 @@ class GScanParT // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<derived_type, GBaseScanParT<T>> {
 public:
     /**
-     * @brief Construction from a parameter property specification and a random-scan flag.
+     * @brief Construction from a parameter property specification and a scan mode.
      * @param pps The parameter property specification (variable index, boundaries, steps)
-     * @param random_scan If true, items are drawn randomly; if false, a grid is pre-filled
+     * @param mode How the items are chosen
+     * @param centre Mode AROUND_START: the value the draws scatter around
+     * @param spread Mode AROUND_START: the standard deviation of a numeric parameter, in its own
+     *        units, or the probability with which a boolean one is flipped
      */
-    GScanParT(const Genome::parPropSpec<T> &pps, bool random_scan)
+    GScanParT(const Genome::parPropSpec<T> &pps, ScanMode mode, T centre = T(0), double spread = 0.)
       : Gem::Common::GReflectiveInterfaceT<derived_type, GBaseScanParT<T>>(
             pps,
-            random_scan,
-            derived_type::scanTypeDescriptor()
+            mode,
+            derived_type::scanTypeDescriptor(),
+            centre,
+            spread
         ) { /* nothing */
     }
     /** @brief Copy constructor (deep-copies the base, including the pre-computed grid) */
@@ -688,8 +786,17 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
      * parameter within its bounds (see GParameterScan, "Scan without a specification")
      */
     std::string parameter_options;
-    /// Whether the parameters are scanned randomly (or on a grid)
-    bool scan_randomly = true;
+    /// How the points are chosen: drawn uniformly, on the grid, or scattered around the start
+    ScanMode scan_mode = ScanMode::RANDOM;
+    /**
+     * Mode around_start: the standard deviation of each numeric parameter, a fraction of its range
+     * (or, with scan_sigma_absolute, in its own units); integers at least 0.5 (> 0)
+     */
+    double scan_sigma = DEFAULTPARSCANSIGMA;
+    /// Mode around_start: whether scan_sigma is in the parameters' own units (or relative to the ranges)
+    bool scan_sigma_absolute = false;
+    /// Mode around_start: the probability with which each boolean parameter is flipped (in [0, 1])
+    double scan_flip_probability = DEFAULTPARSCANFLIPPROB;
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
 
@@ -711,16 +818,41 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100\n"
                     "steps). The single entry \"s(1000)\" scans all parameters randomly, with\n"
                     "up to 1000 individuals. Empty: every active parameter within its bounds\n"
-                    "(without bounds: its initialization range), with 10000 random points if\n"
-                    "scan_randomly is true, otherwise on the full grid: 100 points per\n"
-                    "floating-point parameter, every value of an integer one and both of a\n"
-                    "boolean one, whatever its size"
+                    "(without bounds: its initialization range), 10000 points if scan_mode\n"
+                    "draws them, otherwise the full grid: 100 points per floating-point\n"
+                    "parameter, every value of an integer one and both of a boolean one,\n"
+                    "whatever its size"
                 ),
                 setting(
-                    "scan_randomly",
-                    &S::scan_randomly,
-                    "Indicates whether scans of individual variables should be done randomly\n"
-                    "(true) or on a grid (false)"
+                    "scan_mode",
+                    &S::scan_mode,
+                    "How the points are chosen. Options\n"
+                    "random: each point draws every scanned parameter uniformly in its range\n"
+                    "grid: the points of the full grid, each once\n"
+                    "around_start: each point scatters every scanned parameter around the\n"
+                    "   start individual: a numeric one normally distributed (scan_sigma),\n"
+                    "   reflected at the ends of its range, a boolean one flipped with\n"
+                    "   scan_flip_probability"
+                ),
+                setting(
+                    "scan_sigma",
+                    &S::scan_sigma,
+                    "around_start: the standard deviation of each numeric parameter, a\n"
+                    "fraction of its range (or, with scan_sigma_absolute, in its own\n"
+                    "units); integers at least 0.5"
+                ),
+                setting(
+                    "scan_sigma_absolute",
+                    &S::scan_sigma_absolute,
+                    "around_start: whether scan_sigma is in the parameters' own units (true)\n"
+                    "or a fraction of each parameter's range (false). Use true when the bounds\n"
+                    "are only nominal (e.g. +/-1e100)"
+                ),
+                setting(
+                    "scan_flip_probability",
+                    &S::scan_flip_probability,
+                    "around_start: the probability with which each boolean parameter is\n"
+                    "flipped"
                 ),
                 setting(
                     "max_failed_retries",
@@ -753,9 +885,10 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  *
  * @details
  * A single registered individual defines the genome; it is duplicated and its scanned parameters are
- * overwritten with each combination to be tested. The algorithm runs in one of three modes.
+ * overwritten with each combination to be tested. The setting scan_mode chooses how the points of
+ * a specification are chosen (grid, random, around_start); a simple scan replaces the specification.
  *
- * @par Grid scan
+ * @par Grid scan (scan_mode grid)
  * Each scanned coordinate \f$ j \f$ is given an (inclusive) range \f$ [l_j, u_j] \f$ and a step count
  * \f$ s_j \f$; its grid points are spread evenly over the range,
  * \f[
@@ -777,13 +910,28 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * The range of a specification lies within the bounds of its parameter; a floating-point range may end
  * on the upper bound, which (the bounds being half open) is evaluated at the largest value below it.
  * A specification whose range leaves the bounds, or that names a parameter the individual does not
- * have, is refused when the run starts, in grid and random mode alike.
+ * have, is refused when the run starts, in every mode.
  *
- * @par Random scan
+ * @par Random scan (scan_mode random, the default)
  * In random mode each scanned coordinate's value is instead drawn uniformly at random from its range on
  * every visit (floating point: \f$ [l_j, u_j) \f$; integer: the inclusive \f$ [l_j, u_j] \f$; boolean:
  * a fair coin). The per-coordinate step count then bounds how many random draws are taken, scattering
  * sample points throughout the chosen subspace.
+ *
+ * @par Scan around the start (scan_mode around_start)
+ * The points scatter around the start individual: the first individual the scan is given, which is the
+ * best of a population handed over by a preceding algorithm of a chain (individuals are handed over
+ * best first). The number of points follows the rule of the random scan. On every visit a scanned
+ * coordinate with the start value \f$ c_j \f$ takes
+ * \f[
+ *   x_j = c_j + \sigma_j z,\qquad z \sim N(0, 1),\qquad \sigma_j = \text{scan\_sigma}\,(u_j - l_j)
+ * \f]
+ * (with the setting scan_sigma_absolute, \f$ \sigma_j = \text{scan\_sigma} \f$ in the parameter's own
+ * units -- the form to use when the bounds are only nominal, e.g. \f$ \pm 10^{100} \f$). An integer
+ * coordinate uses \f$ \max(\sigma_j, 0.5) \f$ and is rounded to the nearest integer. A value outside the
+ * range is reflected at its ends, as often as it overshoots, into \f$ [l_j, u_j) \f$ (floating point)
+ * or \f$ [l_j, u_j] \f$ (integer), so even a start outside the range yields points within it. A
+ * boolean coordinate is flipped with the probability scan_flip_probability.
  *
  * @par Simple scan
  * In simple-scan mode (the specification "s(N)" of the setting parameter_options) the per-parameter specification is ignored: the @e whole
@@ -793,10 +941,12 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * With an empty setting parameter_options, every active parameter of the individual is scanned within
  * its declared bounds (floating point \f$ [l_j, u_j) \f$, integer \f$ [l_j, u_j] \f$, boolean both
  * values); a parameter without bounds is scanned within its declared initialization range, and an
- * integer one that can take a single value only is left as it is. With the setting scan_randomly (the
- * default), DEFAULTPARSCANPOINTS (10000) points are drawn, each of them drawing every parameter at
- * random within its range. Without it, the full grid is scanned, whatever its size: Genome::GPP_DEF_NSTEPS
- * (100) points per floating-point parameter, every value of an integer one and both of a boolean one.
+ * integer one that can take a single value only is left as it is. In the modes that draw their points
+ * (random, around_start), DEFAULTPARSCANPOINTS (10000) points are drawn, each of them drawing every
+ * parameter anew. On a grid, the full grid is scanned, whatever its size: Genome::GPP_DEF_NSTEPS (100)
+ * points per floating-point parameter, every value of an integer one and both of a boolean one. Around
+ * the start, a parameter without bounds takes its standard deviation from its initialization range and
+ * is not reflected (it has no bounds to be reflected at).
  *
  * In every mode the work is spread across iterations of the configured population size, the best result
  * seen is retained, and the run halts automatically once all combinations / samples have been evaluated.
