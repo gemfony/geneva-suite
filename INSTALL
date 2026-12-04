@@ -337,15 +337,16 @@ hap, weft, dietrich, courtier, geneva), or "conventions", "install" or
 test TestsCarryOwner checks it --, "example" for the end-to-end runs of libs/*/examples/,
 and "benchmark" for the runs of the programs whose whole purpose is a
 convergence- or throughput-scale measurement and for the checks of their tools.
-The longest of them (GOptimizationBenchmark, GParallelisationOverhead with its
-reference run, the benchmarks of common and hap and, in a GPU-consumer build,
-GCUDAOptBenchmark) are XL, but it
+The longest of them (GParallelisationOverhead with its reference run and, in a
+GPU-consumer build, GCUDAOptBenchmark) are XL, but it
 is their size that keeps them out of a commit gate, not their name -- a
 benchmark turned down to ten seconds would be an L and would gate like any
 other L. The exception are the three convergence shards of GenevaStandardTests
 (ea-highdim10k, ea-highdim, gsa): they are XL because they are convergence-scale
 runs (Invariant 22 in DEVELOPMENT-INVARIANTS.md), not because of their time,
-and run before a release rather than in the commit gate.
+and run before a release rather than in the commit gate. A measuring program
+whose full run is started by hand (GOptimizationBenchmark, the benchmarks of
+common and hap) is registered with a short run that checks it starts and ends.
 
 Adding a test? Measure it and give it a size. Run it once on an otherwise idle
 machine with "ctest -j1 -R <name>" -- serial, because under -j a test's reported

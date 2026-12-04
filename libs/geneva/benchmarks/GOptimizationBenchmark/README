@@ -14,3 +14,7 @@ plateau, and the curve then measures the stall criterion as much as the problem.
 The dimension list itself is the benchmark's own default, in
 GOptimizationBenchmarkConfig.hpp, where the next rungs (1024 and up) sit commented
 out for a deliberate, longer study.
+
+The measurement is started by hand (./GOptimizationBenchmark in a directory holding
+the installed config/). The test suite runs it only briefly, with two dimensions,
+two runs each and five iterations per run, to check that it starts and ends.

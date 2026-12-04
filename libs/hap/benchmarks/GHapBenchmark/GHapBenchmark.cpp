@@ -30,8 +30,8 @@
 /**
  * @file
  * Throughput / latency benchmark for the Hap RNG library (xoshiro256++ engine,
- * factory + proxy model). It is a benchmark, not a unit test: its full run is
- * registered with CTest as a benchmark of size XL, and other runs are made by hand, e.g.
+ * factory + proxy model). It is a benchmark, not a unit test: its short run (--quick)
+ * is registered with CTest, and the measurement is made by hand, e.g.
  *
  *   ./GHapBenchmark                 # full run
  *   ./GHapBenchmark --quick         # short run

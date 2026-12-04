@@ -452,7 +452,7 @@ inline constexpr auto enum_names_v<expectation> =
 /******************************************************************************/
 /**
  * The number of threads getNHardwareThreads() reports when the system does not say how many
- * hardware threads the process may use; also the initial size of an algorithm's own thread pool.
+ * hardware threads the process may use.
  */
 constexpr unsigned int DEFAULTNHARDWARETHREADS = 2;
 /**

@@ -7,10 +7,12 @@
     "n_adaption_threads": {
         "comment": [
             "The number of threads used to simultaneously adapt and recombine individuals",
-            "0 means one per hardware thread assigned to the process"
+            "0 means one per hardware thread assigned to the process. A small problem",
+            "may run slightly faster with a small fixed number; lower it when clients",
+            "or MPI ranks share the host"
         ],
-        "default": 2,
-        "value": 2
+        "default": 0,
+        "value": 0
     },
     "max_iterations": {
         "comment": [
