@@ -44,6 +44,6 @@ void validate(OA::GOptimizationAlgorithmBase const &algorithm) {
 }
 
 int main() {
-    OA::GSimulatedAnnealing sa;
+    OA::GSimulatedAnnealing const sa;
     validate(sa);
 }

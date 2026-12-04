@@ -40,7 +40,7 @@ using namespace Gem::Common::Record;
 
 void declare(GRecorder &recorder) {
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    auto stream =
+    auto const stream =
         recorder.stream<int, double>("fitness", std::array<std::string, 2>{"iteration", "best"});
 #else
     auto stream = recorder.stream<int, std::vector<double>>(
