@@ -42,9 +42,10 @@ difference and the command that accepts it). Each part is one sorted list, one e
                        enumeration with its names (the files --update_configs writes, of which the
                        configuration reference is made)
   build-interface.txt  each function of the installed CMake modules with its arguments and keywords
-  members.txt          the public and protected members of the classes CLASSES names, with their
-                       signatures, their bases, and the names of the members they inherit (Doxygen's
-                       XML)
+  members.txt          the public and protected members of the classes ENTRIES names (or those of
+                       their members it names), with their signatures, their bases, and the names
+                       of the members they inherit; the functions, enumerations and constants of
+                       the namespaces it names (Doxygen's XML)
 
 What a list of names cannot show -- the behaviour behind an unchanged name -- is held by the tests
 of that behaviour, not here.
@@ -190,11 +191,39 @@ def config_keys(generator, work):
 
 # -- Part 4: the public members of the classes a user's program names -----------------------------
 
-# The classes of the list. The slice holds the optimizer a program runs; the other classes a user's
-# program names (the genome and its builder, the individual factory, the algorithms and their
-# settings, the adaption configuration, the enumerations) are still to be added here.
-CLASSES = ["Gem::Geneva::GOptimizer", "Gem::Geneva::Interface::GOptimizerIT"]
-
+# The classes and namespaces of the list, each with the members it lists: None lists every public and
+# protected member, a tuple only those of these names (a class that also carries what the algorithms
+# and courtier use, an algorithm of which a program names only its identity, a namespace of which only
+# these functions, enumerations and constants are a user's).
+GENEVA, GENOME, OA = "Gem::Geneva", "Gem::Geneva::Genome", "Gem::Geneva::OptimizationAlgorithms"
+ALGORITHM = ("class_name", "oa_mnemonic", "oa_algorithm_name", "settings_type")
+ALGORITHMS = ["GEvolutionaryAlgorithm", "GSimulatedAnnealing", "GSwarmAlgorithm", "GStandardPSO2011",
+              "GAntColonyOptimization", "GConjugateGradientDescent", "GNelderMead", "GParameterScan",
+              "GSepCmaEvolutionStrategy", "GGeneralizedSimulatedAnnealing"]
+ENTRIES = {
+    f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
+    f"{GENEVA}::GOptimizationProgram": None, f"{GENEVA}::GOptimizationDescription": None,
+    GENEVA: ("runOptimization", "individualManifest", "maxMode", "activityMode", "adaptionMode",
+             "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule"),
+    f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::ParamHandle": None, f"{GENOME}::Bounds": None,
+    f"{GENOME}::Unbounded": None, f"{GENOME}::GenomeData": None, f"{GENOME}::GGenomeT": None,
+    f"{GENOME}::GGenomeSettings": None, f"{GENOME}::GIndividualFactory": None,
+    f"{GENOME}::GGenome": ("setGenome", "parameterValues", "parameters", "fpParameterValues",
+                           "countParameters", "assignValueVector", "boundaries", "randomInit",
+                           "raw_fitness", "transformed_fitness", "getFitnessTuple", "settings",
+                           "setSettings", "setNumberOfResults", "numberOfResults",
+                           "registerConstraint", "evaluate"),
+    "Gem::Common": ("setting", "settingPair", "make_member", "enum_names_v", "automatic",
+                    "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASENAME_ENV"),
+    "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,
+    OA: ("makeAdaptionConfig", "defaultAdaptionConfig", "automatic", "stepControl"),
+    f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
+    f"{OA}::GParChildSettings": None, f"{OA}::AdaptionDefaults": None, f"{OA}::GAdaptionConfig": None,
+    f"{OA}::GroupConfigHandle": None, f"{OA}::GLabelConfigHandle": None,
+    f"{OA}::StandaloneAdapter": None,
+    **{f"{OA}::{a}": ALGORITHM for a in ALGORITHMS},
+    **{f"{OA}::{a}Settings": None for a in ALGORITHMS},
+}
 
 def text(element):
     """The text of a Doxygen XML element with its references, its blanks normalized."""
@@ -233,6 +262,9 @@ def signature(member):
         line += "(" + ", ".join(t for t in types if t) + ")" + " ".join([""] + args[end:].split())
     elif kind == "enum":
         line += " {" + ", ".join(v.findtext("name") for v in member.findall("enumvalue")) + "}"
+    elif kind == "variable" and "\n" not in "".join(member.find("initializer").itertext()
+                                                     if member.find("initializer") is not None else "\n"):
+        line += " " + text(member.find("initializer"))
     return line
 
 
@@ -248,23 +280,35 @@ def members(doxygen, doxyfile, inputs, work):
     run([doxygen, str(config)], pathlib.Path(doxyfile).parent)
     index = ElementTree.parse(out / "xml" / "index.xml").getroot()
     refids = {c.findtext("name"): c.get("refid") for c in index.iter("compound")
-              if c.get("kind") in ("class", "struct")}
+              if c.get("kind") in ("class", "struct", "namespace")}
     names = {refid: name for name, refid in refids.items()}
     found = []
-    for cls in CLASSES:
-        if cls not in refids:
-            sys.exit(f"api-surface: Doxygen documents no class {cls} (renamed or removed?)")
-        compound = ElementTree.parse(out / "xml" / f"{refids[cls]}.xml").getroot().find("compounddef")
+    for compound_name, wanted in ENTRIES.items():
+        if compound_name not in refids:
+            sys.exit(f"api-surface: Doxygen documents no {compound_name} (renamed or removed? Then "
+                     "ENTRIES in CMakeModules/ApiSurface.py follows, and the lists are accepted)")
+        compound = ElementTree.parse(out / "xml" / f"{refids[compound_name]}.xml").getroot().find(
+            "compounddef")
+        listed = set()
+
+        def add(name, entry):
+            if wanted is None or name in wanted:
+                found.append(f"{compound_name}: {entry}")
+                listed.add(name)
         for base in compound.findall("basecompoundref"):
-            found.append(f"{cls}: base {base.get('prot')} {text(base)}")
+            found.append(f"{compound_name}: base {base.get('prot')} {text(base)}")
         for member in compound.iter("memberdef"):
             if member.get("prot") in ("public", "protected") and member.get("kind") != "friend":
-                found.append(f"{cls}: {signature(member)}")
+                add(member.findtext("name"), signature(member))
         for member in compound.iter("member"):  # inherited: by name (its base's list has more)
             base = member.get("refid").rsplit("_1", 1)[0]
-            if member.get("prot") in ("public", "protected") and base != refids[cls]:
-                found.append(f"{cls}: {member.get('prot')} {member.findtext('name')} "
-                             f"(from {names.get(base, base)})")
+            if member.get("prot") in ("public", "protected") and base != refids[compound_name]:
+                add(member.findtext("name"),
+                    f"{member.get('prot')} {member.findtext('name')} (from {names.get(base, base)})")
+        if wanted is not None and set(wanted) - listed:
+            sys.exit(f"api-surface: {compound_name} has no public member "
+                     f"{', '.join(sorted(set(wanted) - listed))} (renamed or removed? Then ENTRIES in "
+                     "CMakeModules/ApiSurface.py follows, and the lists are accepted)")
     return found
 
 
@@ -302,7 +346,7 @@ def main():
     parser.add_argument("--cmake-modules", help="the installed CMake modules, separated by commas")
     parser.add_argument("--doxygen", help="the doxygen program (part 4)")
     parser.add_argument("--doxyfile", help="the Doxyfile of doc-geneva in the build tree")
-    parser.add_argument("--doxygen-input", help="the header directories, separated by commas")
+    parser.add_argument("--doxygen-input", nargs="+", help="the header directories")
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
 
@@ -316,7 +360,7 @@ def main():
         lists["build-interface.txt"] = build_interface(args.cmake_modules.split(","))
     if args.doxygen:
         lists["members.txt"] = members(args.doxygen, args.doxyfile,
-                                       args.doxygen_input.split(","), args.work)
+                                       args.doxygen_input, args.work)
     if not lists:
         sys.exit("api-surface: no part selected")
 
