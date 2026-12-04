@@ -41,6 +41,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -1314,4 +1317,36 @@ TEST_CASE("the cost of the hand-over order and of the scratch check", "[.handove
     std::chrono::duration<double> const took = std::chrono::steady_clock::now() - start;
     std::cout << "scratch check over 10000 individuals: " << took.count() << " s" << '\n';
     CHECK(with_scratch == pop.end());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a quality threshold or a termination file ends a run as soon as it is set",
+    "[oa][population]"
+) {
+    // Pins that each of the two settings acts by being set, with no switch beside it, and that a
+    // run without them goes to its maximum of iterations
+    auto const iterations = [](auto const &configure) {
+        auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(20);
+        ea->push_back(std::make_unique<HandOverSphere>());
+        configure(ea->settings());
+        ea->optimize();
+        return ea->getIteration();
+    };
+    CHECK(iterations([](auto &) {}) == 20);
+    // Every fitness of the sphere (at most 75) is better than this threshold
+    CHECK(iterations([](auto &s) { s.quality_threshold = 1000.; }) < 3);
+
+    // A file modified after the start of the run: its time of modification lies in the future
+    std::filesystem::path const file =
+        std::filesystem::temp_directory_path() /
+        std::format("geneva-termination-file-{}", std::random_device{}());
+    std::ofstream(file) << "stop\n";
+    std::filesystem::last_write_time(
+        file,
+        std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
+    );
+    CHECK(iterations([&file](auto &s) { s.termination_file = file.string(); }) < 3);
+    std::filesystem::remove(file);
 }

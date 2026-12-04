@@ -117,13 +117,13 @@ void changeOwn(OA::GSwarmAlgorithmSettings &s) {
     s.n_neighborhood_members = 3; // the second member of a pair
 }
 
-/** Settings that differ from the defaults in the base's part (a pair, a duration) and their own */
+/** Settings that differ from the defaults in the base's part (two optionals, a duration) and their own */
 template <typename settings_type>
 settings_type changed() {
     settings_type s;
     s.max_iterations = 7;
     s.termination_file = "stop.txt";
-    s.terminate_on_file_modification = true;
+    s.quality_threshold = 0.5;
     s.max_duration = GHmsDuration{std::chrono::seconds(3605)};
     s.cp_serialization_mode = Gem::Common::serializationMode::GEM_BINARY;
     changeOwn(s);
@@ -193,13 +193,6 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         refused([](auto &s) { s.late_return_cap_factor = -1.; }, "negative");
         refused([](auto &s) { s.cp_base_name = ""; }, "cp_base_name");
         refused([](auto &s) { s.cp_directory = ""; }, "cp_directory");
-        refused(
-            [](auto &s) {
-                s.termination_file.reset();
-                s.terminate_on_file_modification = true;
-            },
-            "termination_file is null"
-        );
         // A maximum of 0 means no limit, so it is not below the minimum
         auto s = nm.settings();
         s.max_iterations = 0;

@@ -150,7 +150,7 @@ private:
             termination_reason = TerminationReason::STALL_THRESHOLD;
         }
         else if(
-            goa->settings().has_quality_threshold &&
+            goa->settings().quality_threshold.has_value() &&
             goa->getIteration() < goa->settings().max_iterations
         ) {
             // Ended early with quality threshold active → target was reached

@@ -34,6 +34,9 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-AlgorithmSettingsCheckedThroughBase
 	SOURCE AlgorithmSettingsCheckedThroughBase.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "'check' is a protected member|check\\(\\) const.* is protected within this context")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ApplyConfigHookMisdeclared SOURCE ApplyConfigHookMisdeclared.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "static assertion failed[^\n]*hook applyConfig must be declared as[^\n]*static void applyConfig\\(<problem> &, const Config &\\)")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BestIndividualOfAnotherType SOURCE BestIndividualOfAnotherType.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "derived_from<Result, Genome::GGenome>|GGenome[^ ]* is not a base of [^ ]*Result")
@@ -55,6 +58,9 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsFloatingPoint SOURCE CountIsFl
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ResultCountIsFloatingPoint SOURCE ResultCountIsFloatingPoint.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "call to deleted member function 'setNumberOfResults'|use of deleted function[^\n]*setNumberOfResults\\(auto:[0-9]+\\) \\[with auto:[0-9]+ = double")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FinalizeHookMisdeclared SOURCE FinalizeHookMisdeclared.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "static assertion failed[^\n]*hook finalize must be declared as[^\n]*static void finalize\\(const Config &\\)")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FlipOnDoubleGroup SOURCE FlipOnDoubleGroup.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT ": flip\\(\\) is only available for integer / boolean groups")

@@ -241,5 +241,17 @@
         ],
         "default": "MINIMIZE",
         "value": "MINIMIZE"
+    },
+    "constraint_combiner_policy": {
+        "comment": [
+            "How the validity levels of several violated constraints are combined:",
+            "MULTIPLYINVALID: their product; ADDINVALID: their sum"
+        ],
+        "names": [
+            "MULTIPLYINVALID",
+            "ADDINVALID"
+        ],
+        "default": "MULTIPLYINVALID",
+        "value": "MULTIPLYINVALID"
     }
 }

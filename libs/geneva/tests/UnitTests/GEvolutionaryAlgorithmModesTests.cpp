@@ -70,10 +70,10 @@
 #include "common/testing/GStandardTests.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
+#include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
-#include "geneva/genome/GGenomeMultiConstraint.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
@@ -244,7 +244,7 @@ double runEAmode(
  * on the threads of its pool; the exception has to reach the caller of optimize() with its type.
  */
 class ThrowingConstraint
-  : public Gem::Common::GReflectiveInterfaceT<ThrowingConstraint, Genome::GGenomeConstraint> {
+  : public Gem::Common::GReflectiveInterfaceT<ThrowingConstraint, Genome::GConstraint> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     template <typename self_type>
@@ -629,7 +629,7 @@ TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[e
     p->settings().max_iterations = 2;
     p->settings().report_interval = 100000;
     HighDimSphere<2> src;
-    src.registerConstraint(std::make_shared<ThrowingConstraint>());
+    src.addConstraint(std::make_shared<ThrowingConstraint>());
     p->push_back(src.clone());
     p->setAdaptionConfig(src.buildAdaptionConfig());
 

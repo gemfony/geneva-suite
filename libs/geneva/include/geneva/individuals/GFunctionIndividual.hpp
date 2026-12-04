@@ -48,10 +48,10 @@
 #include "common/GNumberOrAuto.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GSettings.hpp"
+#include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
-#include "geneva/genome/GGenomeMultiConstraint.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactory.hpp"
 
@@ -809,7 +809,7 @@ inline constexpr char GFUNCTIONINDIVIDUALCONFIGFILE[] = "./config/GFunctionIndiv
 //! [constraints:declaration#1]
 class GDoubleSumConstraint // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::
-        GReflectiveInterfaceT<GDoubleSumConstraint, Genome::GGenomeConstraint> {
+        GReflectiveInterfaceT<GDoubleSumConstraint, Genome::GConstraint> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -875,7 +875,7 @@ private:
  * sign!) for double variables
  */
 class GDoubleSumGapConstraint // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GDoubleSumGapConstraint, Genome::GGenomeConstraint> {
+  : public Gem::Common::GReflectiveInterfaceT<GDoubleSumGapConstraint, Genome::GConstraint> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -936,7 +936,7 @@ private:
  * a given constraint. Here, valid solutions lie in a sphere around 0
  */
 class GSphereConstraint // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GSphereConstraint, Genome::GGenomeConstraint> {
+  : public Gem::Common::GReflectiveInterfaceT<GSphereConstraint, Genome::GConstraint> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
