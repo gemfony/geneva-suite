@@ -78,6 +78,9 @@ private:
     double d_;
 };
 
+// The default file to write or read; the creation forced by --update_configs writes it as well
+constexpr char DEFAULT_FILE_NAME[] = "./config/configFile.json";
+
 // Call back function for a std::vector, plus global std::vector<double>
 std::vector<double> someGlobalDoubleVec;
 void setGlobalDoubleVec(std::vector<double> par) {
@@ -121,7 +124,7 @@ int main(int argc, char **argv) {
     gpb.registerCLParameter<std::string>(
         "file_name,f",
         fileName,
-        "./config/configFile.json",
+        DEFAULT_FILE_NAME,
         "The name of the file information should be written to or read from"
     );
 
@@ -132,7 +135,7 @@ int main(int argc, char **argv) {
     if(emit_configs) {
         creationSwitcher = 0; // file-creation mode
         useOperator = false;  // the non-operator registration path
-        fileName = "./config/configFile.json";
+        fileName = DEFAULT_FILE_NAME;
     }
     // Parse the command line and leave if the help flag was given
     else if(Gem::Common::GCL_HELP_REQUESTED == gpb.parseCommandLine(argc, argv, true /*verbose*/)) {

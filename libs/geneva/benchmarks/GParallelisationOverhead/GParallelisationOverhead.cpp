@@ -91,7 +91,7 @@ int main(int argc, char **argv) {
              // ... and for parallel measurements
              auto delay_config_par =
                  Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
-                     "./config/GDelayIndividual.json"
+                     Individuals::GDELAYINDIVIDUALCONFIGFILE
                  );
 
              // Add default optimization algorithms to the parallel GOptimizer object

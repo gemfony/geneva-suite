@@ -50,7 +50,7 @@ using namespace Gem::Geneva;
 // runs: a choice of consumer made in code.
 int main(int argc, char **argv) {
     GOptimizationDescription geneva;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, "./config/GOptimizer.json");
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
 
     // Every evaluation starts the external evaluator program as a process of its own: on the local
     // thread pool at most four of them run at once. A choice made here loses against the command
@@ -63,7 +63,7 @@ int main(int argc, char **argv) {
         // Create a factory for GExternalEvaluatorIndividual objects and perform
         // any necessary initial work.
         auto const geei_ptr = std::make_shared<Individuals::GExternalEvaluatorIndividualFactory>(
-            "./config/GExternalEvaluatorIndividual.json"
+            Individuals::GEXTERNALEVALUATORINDIVIDUALCONFIGFILE
         );
 
         // Add a content creator so GOptimizer can generate its own individuals, if necessary^

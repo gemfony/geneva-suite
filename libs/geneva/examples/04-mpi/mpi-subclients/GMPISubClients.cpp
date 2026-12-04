@@ -119,7 +119,7 @@ int main(int argc, char **argv) {
     // help text is answered before the cascade would start MPI (the long form of a main(), as the
     // launcher is given the leads' item processor below)
     GOptimizationDescription geneva;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, "./config/GOptimizer.json");
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
     if(launcher.helpRequested()) {
         return launcher.run(geneva, {});
     }

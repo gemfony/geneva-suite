@@ -173,7 +173,7 @@ int measure(GOptimizer &go, const Settings &settings) {
         "./config/GSleepGroupIndividual-reference.json"
     );
     const auto config_par = Gem::Common::readSettings<GSleepGroupIndividual::Config>(
-        "./config/GSleepGroupIndividual.json"
+        SubClientOverhead::GSLEEPGROUPINDIVIDUALCONFIGFILE
     );
     go.registerDefaultAlgorithm("ea");
     if(Gem::Common::GParserBuilder::updateInPlace()) {
@@ -240,7 +240,7 @@ Gem::Courtier::GMPICascadeConfig cascadeConfig(unsigned int group, GMPICascadeLa
         );
     }
     const auto config = Gem::Common::readSettings<GSleepGroupIndividual::Config>(
-        "./config/GSleepGroupIndividual.json"
+        SubClientOverhead::GSLEEPGROUPINDIVIDUALCONFIGFILE
     );
     return Gem::Courtier::GMPICascadeConfig{
         .groupSize = static_cast<std::uint16_t>(group),
@@ -371,7 +371,7 @@ int main(int argc, char **argv) {
     // Built before a cascade, so that a request for the help text is answered before the cascade
     // would start MPI
     GOptimizationDescription geneva;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, "./config/GOptimizer.json");
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
     if(not role.updateConfigs and not launcher.helpRequested() and role.group > 1) {
         if(role.consumer == "mpi") {
             return runGroupProcess(

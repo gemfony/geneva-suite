@@ -353,7 +353,7 @@ TEMPLATE_LIST_TEST_CASE(
 }
 
 TEST_CASE("checkIndividual — GFunctionIndividual", "[geneva][standard][individual-kit]") {
-    Individuals::GFunctionIndividualFactory factory("./config/GFunctionIndividual.json");
+    Individuals::GFunctionIndividualFactory factory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
     Gem::Geneva::Testing::checkIndividual<Individuals::GFunctionIndividual>(
         {.make_individual = [&] { return factory.get_as<Individuals::GFunctionIndividual>(); }}
     );
@@ -373,10 +373,10 @@ TEST_CASE(
 ) {
     using meta_type = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
     auto sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        "./config/GFunctionIndividual.json"
+        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
     );
     Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
-        "./config/GMetaOptimizerIndividual.json"
+        Individuals::GMETAOPTIMIZERINDIVIDUALCONFIGFILE
     );
     factory.registerIndividualFactory(sub_factory);
     Gem::Geneva::Testing::checkIndividual<meta_type>(

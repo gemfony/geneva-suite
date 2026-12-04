@@ -53,6 +53,6 @@ extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
         Gem::Geneva::Genome::GIndividualFactory<Gem::Geneva::GStarterIndividual>,
-        "./config/GStarterIndividual.json",
+        Gem::Geneva::GSTARTERINDIVIDUALCONFIGFILE,
         "GStarterIndividual">();
 }

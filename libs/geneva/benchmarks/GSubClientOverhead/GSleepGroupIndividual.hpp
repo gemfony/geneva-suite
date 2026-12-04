@@ -178,4 +178,11 @@ private:
     bool split_ = true;           ///< Whether the group shares it
 };
 
+/**
+ * The configuration file of GSleepGroupIndividual, relative to the working directory, for the
+ * programs that do not name another one.
+ */
+inline constexpr std::string_view GSLEEPGROUPINDIVIDUALCONFIGFILE =
+    "./config/GSleepGroupIndividual.json";
+
 } /* namespace Gem::Geneva::SubClientOverhead */

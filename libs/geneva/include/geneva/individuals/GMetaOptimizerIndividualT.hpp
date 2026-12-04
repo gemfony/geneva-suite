@@ -41,6 +41,7 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -119,6 +120,12 @@ const metaOptimizationTarget GMETAOPT_DEF_MOTARGET =
 
 const std::string GMETAOPT_DEF_SUBEACONFIG =
     "./config/GSubEvolutionaryAlgorithm.json"; ///< The default configuration file for the (sub-)evolutionary algorithms
+/**
+ * The configuration file of GMetaOptimizerIndividualT, relative to the working directory, for the
+ * programs that do not name another one.
+ */
+inline constexpr std::string_view GMETAOPTIMIZERINDIVIDUALCONFIGFILE =
+    "./config/GMetaOptimizerIndividual.json";
 
 /******************************************************************************/
 /**
