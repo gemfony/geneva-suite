@@ -18,11 +18,11 @@ so the output is byte-stable and regenerating it produces no spurious diff.
   make config-reference
   ```
 
-- **Verify it is current** (CI / pre-commit — regenerates to a temporary directory and fails if it differs
-  from what is checked in, without writing into the source tree):
+- **Verify it is current**: the test `ConfigReferenceUnchanged` (label `conventions`) regenerates it into
+  the build tree and fails if it differs from what is checked in, without writing into the source tree:
 
   ```
-  make config-reference-check
+  ctest -R ConfigReferenceUnchanged
   ```
 
 ## What this is not
