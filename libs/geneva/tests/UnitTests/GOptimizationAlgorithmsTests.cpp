@@ -3269,14 +3269,14 @@ TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa][ps]") {
-    // The copy ctor copies the GValueContainerT base: a cloned GRID scan (scan_randomly = false)
+    // The copy ctor copies the GValueContainerT base: a cloned GRID scan (scan_mode grid)
     // keeps its pre-computed grid, so getCurrentItem -> at(step_) does not throw during the sweep.
     // We build a grid scan, CLONE it (via the copy ctor that clone() uses), and run the clone: it
     // must sweep the intact grid and find the origin (which is on a 3-step [-5, 5] grid).
     // clang-format off
     //! [ps-direct-construction]
     auto const pop = std::make_shared<OA::GParameterScan>();
-    pop->settings().scan_randomly = false; // GRID scan: pre-computed grid points must survive a clone
+    pop->settings().scan_mode = OA::ScanMode::GRID; // pre-computed grid points must survive a clone
     pop->settings().parameter_options = "d(0, -5., 5., 3), d(1, -5., 5., 3), d(2, -5., 5., 3), "
         "d(3, -5., 5., 3), d(4, -5., 5., 3)";
     pop->settings().max_iterations = 100000;
@@ -3307,7 +3307,7 @@ TEST_CASE("Parameter scan random int stays within the inclusive bounds", "[flat]
     }
 
     auto const pop = std::make_shared<OA::GParameterScan>();
-    pop->settings().scan_randomly = true; // random scan -> getRandomItem (inclusive bounds)
+    pop->settings().scan_mode = OA::ScanMode::RANDOM; // getRandomItem (inclusive bounds)
     pop->settings().parameter_options =
         "i(0, 3, 5, 60)"; // 60 random draws in the inclusive range [3, 5]
     pop->settings().max_iterations = 100000;
@@ -3341,7 +3341,7 @@ TEST_CASE(
     }
 
     auto const pop = std::make_shared<OA::GParameterScan>();
-    pop->settings().scan_randomly = false; // grid scan
+    pop->settings().scan_mode = OA::ScanMode::GRID; // grid scan
     pop->settings().parameter_options =
         "d(0, -1., 1., 3), d(1, -1., 1., 3)"; // 3 steps each -> {-1, 0, 1}
     pop->settings().max_iterations = 100000;
@@ -3381,7 +3381,7 @@ TEST_CASE("Parameter scan over a boolean visits each of its two values once", "[
         }
 
         auto const pop = std::make_shared<OA::GParameterScan>();
-        pop->settings().scan_randomly = false; // grid scan
+        pop->settings().scan_mode = OA::ScanMode::GRID; // grid scan
         pop->settings().parameter_options = spec;
         pop->settings().max_iterations = 100000;
         pop->settings().max_stall_iterations = 0;
@@ -3410,7 +3410,7 @@ TEST_CASE(
     }
 
     auto const pop = std::make_shared<OA::GParameterScan>();
-    pop->settings().scan_randomly = false; // grid scan
+    pop->settings().scan_mode = OA::ScanMode::GRID; // grid scan
     pop->settings().parameter_options = "b(0), d(0, -1., 1., 3)";
     pop->settings().max_iterations = 100000;
     pop->settings().max_stall_iterations = 0;
@@ -3439,8 +3439,8 @@ TEST_CASE(
     "[flat][oa][ps]"
 ) {
     // The scan objects are built from both settings at the start of a run, not when the
-    // specification is set: a configuration file applies parameter_options before scan_randomly, so
-    // with objects built then, "scan_randomly": false would come too late and the scan would draw
+    // specification is set: a configuration file applies parameter_options before scan_mode, so
+    // with objects built then, "scan_mode": "grid" would come too late and the scan would draw
     // random values (as on the API when the scan mode is set after the specification).
     const auto run_and_count = [](const std::shared_ptr<OA::GParameterScan> &pop) {
         {
@@ -3466,7 +3466,7 @@ TEST_CASE(
             std::ofstream out(cfg);
             out << R"json({
                 "parameter_options": { "value": "b(0)" },
-                "scan_randomly": { "value": false }
+                "scan_mode": { "value": "grid" }
             })json"
                 << '\n';
         }
@@ -3475,16 +3475,72 @@ TEST_CASE(
         pop->addConfigurationOptions(gpb);
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
         std::filesystem::remove(cfg);
-        CHECK_FALSE(pop->settings().scan_randomly);
+        CHECK(pop->settings().scan_mode == OA::ScanMode::GRID);
         run_and_count(pop);
     }
 
     SECTION("on the API, the mode set after the specification") {
         auto const pop = std::make_shared<OA::GParameterScan>();
         pop->settings().parameter_options = "b(0)";
-        pop->settings().scan_randomly = false;
+        pop->settings().scan_mode = OA::ScanMode::GRID;
         run_and_count(pop);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Parameter scan reads each scan mode from a configuration file and refuses others",
+    "[flat][oa][ps]"
+) {
+    // A configuration file names the mode; a name that is none of the modes is refused when the file
+    // is read, a standard deviation that is not positive and finite or a flip probability outside
+    // [0, 1] when the settings are checked.
+    const auto dir = Gem::Common::Testing::processScratchPath("geneva_parameter_scan_mode_tests");
+    std::filesystem::create_directories(dir);
+    const auto cfg = dir / "GParameterScan.json";
+    const auto parse = [&cfg](std::string const &name) {
+        {
+            std::ofstream out(cfg);
+            out << R"({ "scan_mode": { "value": ")" << name << R"(" } })" << '\n';
+        }
+        auto const pop = std::make_shared<OA::GParameterScan>();
+        Gem::Common::GParserBuilder gpb;
+        pop->addConfigurationOptions(gpb);
+        gpb.parseConfigFile(cfg);
+        std::filesystem::remove(cfg);
+        return pop->settings().scan_mode;
+    };
+    CHECK(parse("random") == OA::ScanMode::RANDOM);
+    CHECK(parse("grid") == OA::ScanMode::GRID);
+    CHECK(parse("around_start") == OA::ScanMode::AROUND_START);
+    for(char const *name : {"spiral", "GRID", "1", ""}) {
+        CAPTURE(name);
+        CHECK_THROWS(parse(name));
+    }
+    std::filesystem::remove(cfg);
+
+    for(double const sigma : {0., -0.1, std::numeric_limits<double>::infinity()}) {
+        CAPTURE(sigma);
+        OA::GParameterScanSettings settings;
+        settings.scan_sigma = sigma;
+        CHECK_THROWS_WITH(settings.check(), Catch::Matchers::ContainsSubstring("scan_sigma"));
+    }
+    for(double const probability : {-0.1, 1.5}) {
+        CAPTURE(probability);
+        OA::GParameterScanSettings settings;
+        settings.scan_flip_probability = probability;
+        CHECK_THROWS_WITH(
+            settings.check(),
+            Catch::Matchers::ContainsSubstring("scan_flip_probability")
+        );
+    }
+    OA::GParameterScanSettings settings;
+    settings.scan_mode = static_cast<OA::ScanMode>(7);
+    CHECK_THROWS_WITH(settings.check(), Catch::Matchers::ContainsSubstring("scan_mode"));
+    settings = OA::GParameterScanSettings{};
+    settings.scan_flip_probability = 0.;
+    CHECK_NOTHROW(settings.check());
 }
 
 /******************************************************************************/
@@ -3587,11 +3643,11 @@ TEST_CASE("Parameter scan compare detects scan-state differences", "[flat][oa][p
     // Two grid scans that differ ONLY in their parameter specs (same everything else) must compare
     // unequal -- which is only detectable if compare_ actually compares the scan-parameter vectors.
     auto const a = std::make_shared<OA::GParameterScan>();
-    a->settings().scan_randomly = false;
+    a->settings().scan_mode = OA::ScanMode::GRID;
     a->settings().parameter_options = "d(0, -5., 5., 3)";
 
     auto const b = std::make_shared<OA::GParameterScan>();
-    b->settings().scan_randomly = false;
+    b->settings().scan_mode = OA::ScanMode::GRID;
     b->settings().parameter_options =
         "d(0, -3., 3., 3)"; // same arity / steps, different bounds -> different grid
 
@@ -3612,7 +3668,7 @@ TEST_CASE("Parameter scan survives a serialization round-trip", "[flat][oa][ps]"
     // the Gemfony common interface). This pins that serialize_members() (de)serializes them: a grid scan
     // written to a string and read back must compare EQUAL -- including its pre-computed grid points.
     auto const a = std::make_shared<OA::GParameterScan>();
-    a->settings().scan_randomly = false;
+    a->settings().scan_mode = OA::ScanMode::GRID;
     a->settings().parameter_options =
         "d(0, -5., 5., 3), i(1, 0, 4, 5), b(2)"; // mixed double / int32 / bool grids
 
@@ -3647,7 +3703,7 @@ TEST_CASE(
     "bounds",
     "[flat][oa][ps]"
 ) {
-    // Without parameter_options and with scan_randomly false every parameter is scanned on its full
+    // Without parameter_options and with scan_mode grid every parameter is scanned on its full
     // grid within its declared bounds: 100 doubles from the lower bound to just below the upper one,
     // every one of the 121 values of the int32 and both of the boolean, each of the 24200 points
     // once. Guards against a default that scans fixed ranges, only some of the parameters, or a grid
@@ -3659,7 +3715,7 @@ TEST_CASE(
     }
 
     auto const pop = std::make_shared<OA::GParameterScan>();
-    pop->settings().scan_randomly = false;
+    pop->settings().scan_mode = OA::ScanMode::GRID;
     pop->settings().population_size = 1000;
     pop->settings().max_iterations = 100000;
     pop->settings().report_interval = 0;
@@ -3698,11 +3754,11 @@ TEST_CASE(
     "Parameter scan without a specification draws 10000 random points within the bounds",
     "[flat][oa][ps]"
 ) {
-    // Without parameter_options and with scan_randomly true (the default) the scan draws 10000
+    // Without parameter_options and with scan_mode random (the default) the scan draws 10000
     // points, each drawing every parameter anew within its bounds (the unbounded one within its
     // initialization range), spread over all of it. Guards against parameters left unscanned,
     // scanned outside their ranges, or drawn fewer times than there are points.
-    CHECK(OA::GParameterScanSettings{}.scan_randomly);
+    CHECK(OA::GParameterScanSettings{}.scan_mode == OA::ScanMode::RANDOM);
     {
         std::scoped_lock const lock(g_scan_probe_mutex);
         g_scan_wide_samples.clear();
@@ -4039,7 +4095,7 @@ std::shared_ptr<OA::GParameterScan>
 runGridScan(std::string const &spec, std::size_t pop_size, GridGenome genome = GridGenome::MIXED) {
     clearGridSamples();
     auto const pop = std::make_shared<OA::GParameterScan>();
-    pop->settings().scan_randomly = false;
+    pop->settings().scan_mode = OA::ScanMode::GRID;
     pop->settings().parameter_options = spec;
     pop->settings().population_size = pop_size;
     pop->settings().max_iterations = 100000;
@@ -4128,7 +4184,7 @@ TEST_CASE(
     "Parameter scan without a specification covers the grid of a small genome in its bounds",
     "[flat][oa][ps]"
 ) {
-    // Without parameter_options and with scan_randomly false: 100 floats from -1 to just below 1, the
+    // Without parameter_options and with scan_mode grid: 100 floats from -1 to just below 1, the
     // three values of the int32's initialization range (it has no bounds), both booleans -- 600
     // points, each once -- and the inactive double keeps its value.
     auto const expected = gridPoints(
@@ -4160,7 +4216,7 @@ TEST_CASE("Parameter scan grid resumed from a checkpoint visits the rest once", 
 
     clearGridSamples();
     auto const first = std::make_shared<OA::GParameterScan>();
-    first->settings().scan_randomly = false;
+    first->settings().scan_mode = OA::ScanMode::GRID;
     first->settings().parameter_options = spec;
     first->settings().population_size = 7;
     first->settings().max_iterations = 5; // 35 of the 150 points
@@ -4200,11 +4256,12 @@ TEST_CASE(
     "[flat][oa][ps]"
 ) {
     // A range that leaves the bounds of a bounded parameter, or a parameter the individual does not
-    // have, is refused before anything is evaluated, on a grid and when drawn randomly. Guards against
+    // have, is refused before anything is evaluated, in every scan mode. Guards against
     // such points being evaluated elsewhere than asked: a double clamped to its bound (several grid
     // points evaluated at one value) or an integer folded back into its range.
-    for(bool const random : {false, true}) {
-        CAPTURE(random);
+    for(OA::ScanMode const mode :
+        {OA::ScanMode::GRID, OA::ScanMode::RANDOM, OA::ScanMode::AROUND_START}) {
+        CAPTURE(mode);
         for(char const *spec :
             {"d(0, -10., 10., 5)",
              "d(1, -4., 4.5, 3)",
@@ -4214,7 +4271,7 @@ TEST_CASE(
             CAPTURE(spec);
             clearGridSamples();
             auto const pop = std::make_shared<OA::GParameterScan>();
-            pop->settings().scan_randomly = random;
+            pop->settings().scan_mode = mode;
             pop->settings().parameter_options = spec;
             pop->settings().report_interval = 0;
             pop->push_back(ScanGridProbe().clone());
@@ -4228,7 +4285,7 @@ TEST_CASE(
             CAPTURE(spec);
             clearGridSamples();
             auto const pop = std::make_shared<OA::GParameterScan>();
-            pop->settings().scan_randomly = random;
+            pop->settings().scan_mode = mode;
             pop->settings().parameter_options = spec;
             pop->settings().report_interval = 0;
             pop->push_back(ScanGridProbe().clone());
@@ -4250,6 +4307,357 @@ TEST_CASE(
             {fpAxis(0, -4., 4., 2, 4.), fpAxis(4, -1., 1., 2, 1.F), intAxis(6, -20, 20, 2)}
         )
     );
+}
+
+/******************************************************************************/
+// The scan around the start (scan_mode around_start). Each point scatters every scanned parameter
+// around the start individual: a numeric one normally distributed (an integer one rounded), reflected
+// at the ends of its range, a boolean one flipped. The draws are random, so every check is a property
+// of a large sample with a generous tolerance.
+
+namespace {
+
+/** @brief The mean and the standard deviation of one coordinate of the recorded points */
+struct CoordStats {
+    double mean = 0.; ///< The mean
+    double sd = 0.;   ///< The standard deviation
+};
+
+/**
+ * @brief The mean and standard deviation of one coordinate
+ * @param points The recorded points
+ * @param coord The coordinate
+ * @return Its statistics
+ */
+CoordStats coordStats(std::vector<std::vector<double>> const &points, std::size_t coord) {
+    double sum = 0.;
+    double sum_sq = 0.;
+    for(auto const &point : points) {
+        sum += point.at(coord);
+        sum_sq += point.at(coord) * point.at(coord);
+    }
+    auto const n = static_cast<double>(points.size());
+    double const mean = sum / n;
+    return {.mean = mean, .sd = std::sqrt(std::max(0., (sum_sq / n) - (mean * mean)))};
+}
+
+/**
+ * @brief The share of the recorded points whose coordinate has the given value
+ * @param points The recorded points
+ * @param coord The coordinate
+ * @param value The value
+ * @return The share, in [0, 1]
+ */
+double shareOf(std::vector<std::vector<double>> const &points, std::size_t coord, double value) {
+    auto const hits =
+        std::ranges::count_if(points, [&](auto const &point) { return point.at(coord) == value; });
+    return static_cast<double>(hits) / static_cast<double>(points.size());
+}
+
+/**
+ * @brief A scan around the start of the given individual, run to its end
+ * @param start The start individual
+ * @param configure Sets the settings that differ from the defaults
+ * @return The algorithm after the run
+ */
+std::shared_ptr<OA::GParameterScan> runAroundStart(
+    ScanGridProbe const &start,
+    std::function<void(OA::GParameterScanSettings &)> const &configure = {}
+) {
+    clearGridSamples();
+    auto const pop = std::make_shared<OA::GParameterScan>();
+    pop->settings().scan_mode = OA::ScanMode::AROUND_START;
+    pop->settings().population_size = 500;
+    pop->settings().max_iterations = 100000;
+    pop->settings().report_interval = 0;
+    if(configure) {
+        configure(pop->settings());
+    }
+    pop->push_back(start.clone());
+    pop->optimize();
+    return pop;
+}
+
+} // namespace
+
+TEST_CASE(
+    "Parameter scan around the start scatters every parameter around the start individual",
+    "[flat][oa][ps]"
+) {
+    // The defaults: 10000 points; a numeric parameter with the standard deviation 0.05 of its range
+    // (doubles 0.4, floats 0.1, integers 2), a boolean flipped with the probability 0.1. Every start
+    // lies more than four standard deviations inside its bounds, so the reflection hardly matters.
+    // Guards against draws around another centre, with another width, or out of the bounds.
+    auto const pop = runAroundStart(ScanGridProbe());
+    CHECK(pop->getNEvaluations() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    auto const points = recordedPoints();
+    REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    checkMixedBounds(points);
+
+    auto const start = mixedStart();
+    auto const check_spread = [&](std::size_t coord, double sigma) {
+        CAPTURE(coord);
+        auto const [mean, sd] = coordStats(points, coord);
+        CHECK(std::abs(mean - start.at(coord)) < 0.1 * sigma);
+        CHECK(sd > 0.9 * sigma);
+        CHECK(sd < 1.1 * sigma);
+    };
+    for(std::size_t coord = 0; coord < 4; ++coord) {
+        check_spread(coord, 0.4);
+    }
+    for(std::size_t coord = 4; coord < 6; ++coord) {
+        check_spread(coord, 0.1);
+    }
+    for(std::size_t coord = 6; coord < 9; ++coord) {
+        check_spread(coord, 2.);
+        // Integers: whole numbers, the start and both its neighbours among them
+        CHECK(std::ranges::all_of(points, [coord](auto const &p) {
+            return p.at(coord) == std::round(p.at(coord));
+        }));
+        CHECK(shareOf(points, coord, start.at(coord)) > 0.1);
+        CHECK(shareOf(points, coord, start.at(coord) - 1.) > 0.1);
+        CHECK(shareOf(points, coord, start.at(coord) + 1.) > 0.1);
+    }
+    for(std::size_t coord = 9; coord < 11; ++coord) {
+        CAPTURE(coord);
+        double const flipped = shareOf(points, coord, 1. - start.at(coord));
+        CHECK(flipped > 0.07);
+        CHECK(flipped < 0.13);
+    }
+}
+
+TEST_CASE(
+    "Parameter scan around the start takes an absolute standard deviation and integers at least "
+    "0.5",
+    "[flat][oa][ps]"
+) {
+    // With scan_sigma_absolute the standard deviation is scan_sigma in each parameter's own units,
+    // whatever its range; an integer one is never below 0.5, so it reaches the neighbours of its
+    // start (each with the probability P(0.5 < z * 0.5 < 1.5) = 0.157) and keeps it in 68 % of the
+    // points. The flip probability is a setting of its own.
+    auto const pop = runAroundStart(ScanGridProbe(), [](auto &s) {
+        s.scan_sigma = 0.02;
+        s.scan_sigma_absolute = true;
+        s.scan_flip_probability = 0.5;
+    });
+    auto const points = recordedPoints();
+    REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    auto const start = mixedStart();
+    for(std::size_t coord = 0; coord < 6; ++coord) {
+        CAPTURE(coord);
+        auto const [mean, sd] = coordStats(points, coord);
+        CHECK(std::abs(mean - start.at(coord)) < 0.002);
+        CHECK(sd > 0.018);
+        CHECK(sd < 0.022);
+    }
+    for(std::size_t coord = 6; coord < 9; ++coord) {
+        CAPTURE(coord);
+        double const kept = shareOf(points, coord, start.at(coord));
+        CHECK(kept > 0.63);
+        CHECK(kept < 0.73);
+        for(double const neighbour : {start.at(coord) - 1., start.at(coord) + 1.}) {
+            double const share = shareOf(points, coord, neighbour);
+            CHECK(share > 0.12);
+            CHECK(share < 0.19);
+        }
+    }
+    for(std::size_t coord = 9; coord < 11; ++coord) {
+        CAPTURE(coord);
+        double const flipped = shareOf(points, coord, 1. - start.at(coord));
+        CHECK(flipped > 0.45);
+        CHECK(flipped < 0.55);
+    }
+}
+
+TEST_CASE(
+    "Parameter scan around a start on the end of its range reflects the draws into the range",
+    "[flat][oa][ps]"
+) {
+    // An own specification whose range begins at the start (double 0.25 in [0.25, 4], int32 3 in
+    // [3, 20]): its counts give the 10000 points, and every draw below the range is reflected into
+    // it. A reflection gives the density of a halved normal distribution, without a pile-up at the
+    // end that clamping would put there (half of all draws).
+    auto const pop = runAroundStart(ScanGridProbe(), [](auto &s) {
+        s.parameter_options = "d(0, 0.25, 4., 10000), i(0, 3, 20, 1)";
+        s.scan_sigma = 0.3; // doubles 1.125, integers 5.1
+    });
+    auto const points = recordedPoints();
+    REQUIRE(points.size() == 10000);
+    CHECK(std::ranges::all_of(points, [](auto const &p) {
+        return p.at(0) >= 0.25 && p.at(0) < 4. && p.at(6) >= 3. && p.at(6) <= 20.;
+    }));
+    // The double: about P(|z| < 0.1) = 8 % within a tenth of a standard deviation of the end
+    auto const near_end =
+        std::ranges::count_if(points, [](auto const &p) { return p.at(0) < 0.25 + 0.1125; });
+    CHECK(near_end > 500);
+    CHECK(near_end < 1100);
+    CHECK(shareOf(points, 0, 0.25) < 0.01);
+    // The integer: 3 takes the draws rounded to 3 and to 2 (reflected), P(-0.29 < z < 0.1) = 16 %
+    CHECK(shareOf(points, 6, 3.) < 0.25);
+    // The parameters without a specification keep their start values
+    auto const start = mixedStart();
+    for(std::size_t const coord : {1UZ, 2UZ, 3UZ, 4UZ, 5UZ, 7UZ, 8UZ, 9UZ, 10UZ}) {
+        CAPTURE(coord);
+        CHECK(shareOf(points, coord, start.at(coord)) == 1.);
+    }
+}
+
+TEST_CASE(
+    "Parameter scan around the start draws a parameter without bounds without reflecting it",
+    "[flat][oa][ps]"
+) {
+    // Without a specification, an integer without bounds (initialization range [2, 4]) takes its
+    // standard deviation from its initialization range (0.05 * 2, so the minimum 0.5) and is not
+    // reflected into it: started at 100, its points stay around 100. The inactive double keeps
+    // its value.
+    auto start = ScanGridProbe(GridGenome::SMALL);
+    start.assignValueVector<std::int32_t>({100});
+    auto const pop = runAroundStart(start);
+    auto const points = recordedPoints();
+    REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    auto const [mean, sd] = coordStats(points, 2);
+    CHECK(std::abs(mean - 100.) < 0.05);
+    CHECK(sd > 0.45);
+    CHECK(sd < 0.65);
+    CHECK(shareOf(points, 0, 2.5) == 1.);
+}
+
+TEST_CASE(
+    "Parameter scan around the start in a chain starts from the best it is given and hands its "
+    "best on",
+    "[flat][oa][ps]"
+) {
+    // A chain hands the next algorithm the best individuals of the one before, as GOptimizer does.
+    // The scan around the start scatters around the best of them, even when they are given in
+    // another order, and the algorithm after it starts from the scan's best. Guards against a
+    // centre taken from another individual than the best and against a best lost on the way.
+    auto const point_of = [](Genome::GGenome const &ind) {
+        std::vector<double> point;
+        for(double const x : ind.parameterValues<double>()) {
+            point.push_back(x);
+        }
+        for(float const x : ind.parameterValues<float>()) {
+            point.push_back(x);
+        }
+        for(std::int32_t const x : ind.parameterValues<std::int32_t>()) {
+            point.push_back(x);
+        }
+        for(bool const x : ind.parameterValues<bool>()) {
+            point.push_back(x ? 1. : 0.);
+        }
+        return point;
+    };
+    ScanGridProbe const proto;
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 10;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 3;
+    ea->settings().report_interval = 0;
+    ea->push_back(proto.clone());
+    ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto));
+    ea->optimize();
+    auto const ea_bests = ea->getBestGlobalIndividuals<Genome::GGenome>();
+    REQUIRE(ea_bests.size() > 1);
+    auto const centre = point_of(*ea_bests.front());
+    double const ea_best = ea_bests.front()->raw_fitness();
+
+    clearGridSamples();
+    auto const ps = std::make_shared<OA::GParameterScan>();
+    ps->settings().scan_mode = OA::ScanMode::AROUND_START;
+    ps->settings().scan_sigma = 1e-9;
+    ps->settings().scan_sigma_absolute = true;
+    ps->settings().scan_flip_probability = 0.;
+    ps->settings().population_size = 500;
+    ps->settings().max_iterations = 100000;
+    ps->settings().report_interval = 0;
+    for(auto const &ind : ea_bests | std::views::reverse) {
+        ps->push_back(ind->clone());
+    }
+    ps->optimize();
+    auto const points = recordedPoints();
+    REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    std::size_t off_centre = 0;
+    for(auto const &point : points) {
+        for(std::size_t coord = 0; coord < point.size(); ++coord) {
+            // integers keep a standard deviation of 0.5
+            double const tolerance = (coord >= 6 && coord < 9) ? 4. : 1e-6;
+            off_centre += std::abs(point.at(coord) - centre.at(coord)) > tolerance ? 1 : 0;
+        }
+    }
+    CHECK(off_centre == 0);
+
+    auto const ps_bests = ps->getBestGlobalIndividuals<Genome::GGenome>();
+    double const ps_best = ps_bests.front()->raw_fitness();
+    CHECK(ps_best <= ea_best);
+    auto const next = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    next->settings().population_size = 10;
+    next->settings().n_parents = 2;
+    next->settings().max_iterations = 1;
+    next->settings().report_interval = 0;
+    for(auto const &ind : ps_bests) {
+        next->push_back(ind->clone());
+    }
+    next->setAdaptionConfig(OA::defaultAdaptionConfig(proto));
+    next->optimize();
+    CHECK(next->getBestGlobalIndividual<Genome::GGenome>()->raw_fitness() <= ps_best);
+}
+
+TEST_CASE(
+    "Parameter scan around the start resumed from a checkpoint goes on around the same start",
+    "[flat][oa][ps]"
+) {
+    // A scan around the start ended by its iteration limit, resumed from its final checkpoint: the
+    // checkpoint carries the start values, standard deviations and the count of the points, so the
+    // resumed run draws the rest of the 10000 points around the same start. Guards against a
+    // resumed scan drawing around another centre, with another width, or drawing all points again.
+    namespace Fs = std::filesystem;
+    Fs::path const cp_dir =
+        Gem::Common::Testing::processScratchPath("geneva-ps-around-resume-test");
+    Fs::remove_all(cp_dir);
+
+    clearGridSamples();
+    auto const first = std::make_shared<OA::GParameterScan>();
+    first->settings().scan_mode = OA::ScanMode::AROUND_START;
+    first->settings().scan_sigma = 0.01;
+    first->settings().population_size = 1000;
+    first->settings().max_iterations = 3; // 3000 of the 10000 points
+    first->settings().report_interval = 0;
+    first->settings().cp_interval = 1000; // the first iteration and the final one
+    first->settings().cp_directory = cp_dir.string();
+    first->settings().cp_base_name = "around.cp";
+    first->push_back(ScanGridProbe().clone());
+    first->optimize();
+    CHECK(recordedPoints().size() == 3000);
+
+    Fs::path final_checkpoint;
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    REQUIRE(not final_checkpoint.empty());
+
+    clearGridSamples();
+    auto const resumed = std::make_shared<OA::GParameterScan>();
+    resumed->loadCheckpoint(final_checkpoint);
+    Fs::remove_all(cp_dir);
+    CHECK(resumed->settings().scan_mode == OA::ScanMode::AROUND_START);
+    CHECK(resumed->settings().scan_sigma == 0.01);
+    resumed->settings().max_iterations = 100000;
+    resumed->settings().cp_interval = 0;
+    resumed->optimize(resumed->getIteration() + 1);
+
+    auto const points = recordedPoints();
+    CHECK(points.size() == 7000);
+    checkMixedBounds(points);
+    auto const start = mixedStart();
+    for(std::size_t coord = 0; coord < 4; ++coord) {
+        CAPTURE(coord);
+        auto const [mean, sd] = coordStats(points, coord);
+        CHECK(std::abs(mean - start.at(coord)) < 0.01);
+        CHECK(sd > 0.07);
+        CHECK(sd < 0.09);
+    }
 }
 
 /******************************************************************************/
@@ -6055,7 +6463,7 @@ TEST_CASE("a parameter scan over a grid keeps a limit on evaluations", "[oa]") {
     const auto scan = [](std::uint64_t max_evaluations) {
         auto ps = std::make_shared<OA::GParameterScan>();
         ps->settings().parameter_options = "d(0, -5., 5., 15), d(1, -5., 5., 15)";
-        ps->settings().scan_randomly = false;
+        ps->settings().scan_mode = OA::ScanMode::GRID;
         ps->push_back(SphereOA().clone());
         runLimited(ps, 1000, max_evaluations);
         return ps;

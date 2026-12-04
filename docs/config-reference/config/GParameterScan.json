@@ -204,21 +204,57 @@
             "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100",
             "steps). The single entry \"s(1000)\" scans all parameters randomly, with",
             "up to 1000 individuals. Empty: every active parameter within its bounds",
-            "(without bounds: its initialization range), with 10000 random points if",
-            "scan_randomly is true, otherwise on the full grid: 100 points per",
-            "floating-point parameter, every value of an integer one and both of a",
-            "boolean one, whatever its size"
+            "(without bounds: its initialization range), 10000 points if scan_mode",
+            "draws them, otherwise the full grid: 100 points per floating-point",
+            "parameter, every value of an integer one and both of a boolean one,",
+            "whatever its size"
         ],
         "default": "",
         "value": ""
     },
-    "scan_randomly": {
+    "scan_mode": {
         "comment": [
-            "Indicates whether scans of individual variables should be done randomly",
-            "(true) or on a grid (false)"
+            "How the points are chosen. Options",
+            "random: each point draws every scanned parameter uniformly in its range",
+            "grid: the points of the full grid, each once",
+            "around_start: each point scatters every scanned parameter around the",
+            "start individual: a numeric one normally distributed (scan_sigma),",
+            "reflected at the ends of its range, a boolean one flipped with",
+            "scan_flip_probability"
         ],
-        "default": true,
-        "value": true
+        "names": [
+            "random",
+            "grid",
+            "around_start"
+        ],
+        "default": "random",
+        "value": "random"
+    },
+    "scan_sigma": {
+        "comment": [
+            "around_start: the standard deviation of each numeric parameter, a",
+            "fraction of its range (or, with scan_sigma_absolute, in its own",
+            "units); integers at least 0.5"
+        ],
+        "default": 5E-2,
+        "value": 5E-2
+    },
+    "scan_sigma_absolute": {
+        "comment": [
+            "around_start: whether scan_sigma is in the parameters' own units (true)",
+            "or a fraction of each parameter's range (false). Use true when the bounds",
+            "are only nominal (e.g. +/-1e100)"
+        ],
+        "default": false,
+        "value": false
+    },
+    "scan_flip_probability": {
+        "comment": [
+            "around_start: the probability with which each boolean parameter is",
+            "flipped"
+        ],
+        "default": 1E-1,
+        "value": 1E-1
     },
     "max_failed_retries": {
         "comment": [

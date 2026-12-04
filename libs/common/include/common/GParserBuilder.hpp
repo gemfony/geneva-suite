@@ -277,7 +277,7 @@ boost::json::value cfgScalarToJson(T const &v) {
  * @brief Refuses the entry of a known configuration key that does not have the form the key needs.
  * The rule for every parameter kind: an ABSENT key keeps its registered default, a PRESENT key of
  * the wrong form is an error -- never skipped in silence, which would leave the default in force
- * while the file says otherwise (e.g. a flat "scan_randomly": false).
+ * while the file says otherwise (e.g. a flat "enabled": false).
  * @param key The key as it stands in the file (a combined parameter's sub-key as "group/key")
  * @param expected The form the key needs, with an example
  * @param found The entry found under the key

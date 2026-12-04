@@ -1302,7 +1302,7 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// A known key whose entry is not an object with a "value" (a flat "scan_randomly": false) is
+// A known key whose entry is not an object with a "value" (a flat "enabled": false) is
 // refused, naming the key and the form it needs, for every parameter kind; skipped without a word,
 // the registered default would apply while the file says otherwise. An absent key still keeps its
 // default.
@@ -1500,16 +1500,15 @@ TEST_CASE(
     auto const cfg = scratchPath("flat_entry.json");
     {
         std::ofstream out(cfg);
-        out << R"({ "scan_randomly": false })" << '\n';
+        out << R"({ "enabled": false })" << '\n';
     }
 
     GParserBuilder gpb;
-    bool scan_randomly = true;
-    gpb.registerFileParameter<bool>("scan_randomly", scan_randomly, true);
+    bool enabled = true;
+    gpb.registerFileParameter<bool>("enabled", enabled, true);
     CHECK_THROWS_WITH(
         gpb.parseConfigFile(cfg),
-        ContainsSubstring(cfg.string()) &&
-            ContainsSubstring(R"("scan_randomly" has the wrong form)")
+        ContainsSubstring(cfg.string()) && ContainsSubstring(R"("enabled" has the wrong form)")
     );
     CHECK_THROWS_AS(gpb.updateConfigFile(cfg), gem_exception);
     std::filesystem::remove(cfg);

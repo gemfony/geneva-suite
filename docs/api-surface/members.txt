@@ -746,7 +746,10 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public static auto 
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public terminate_on_file_modification (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable bool scan_randomly = true
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable ScanMode scan_mode = ScanMode::RANDOM
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable bool scan_sigma_absolute = false
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable double scan_flip_probability = DEFAULTPARSCANFLIPPROB
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable double scan_sigma = DEFAULTPARSCANSIGMA
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::size_t max_failed_retries = 0
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::size_t population_size = DEFAULTPOPULATIONSIZE
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::string parameter_options

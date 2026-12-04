@@ -260,10 +260,22 @@ constexpr double DEFAULTLATERETURNCAPFACTOR = 2.0;
 constexpr std::uint32_t DEFAULTMAXPARSCANSTALLIT = 0;
 
 /**
- * The number of random points a parameter scan without a specification of its own evaluates (its
- * setting scan_randomly set); each point draws every parameter within its bounds.
+ * The number of points a parameter scan without a specification of its own evaluates when it draws
+ * them (its setting scan_mode random or around_start); each point draws every parameter anew.
  */
 constexpr std::size_t DEFAULTPARSCANPOINTS = 10000;
+
+/**
+ * The default standard deviation of a parameter scan around its start (scan_mode around_start), as a
+ * fraction of each parameter's range
+ */
+constexpr double DEFAULTPARSCANSIGMA = 0.05;
+
+/**
+ * The default probability with which a parameter scan around its start (scan_mode around_start)
+ * flips a boolean parameter
+ */
+constexpr double DEFAULTPARSCANFLIPPROB = 0.1;
 
 /******************************************************************************/
 /**

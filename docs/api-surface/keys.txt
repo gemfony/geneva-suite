@@ -185,7 +185,10 @@ GParameterScan.json: parameter_options string
 GParameterScan.json: quality_termination.has_quality_threshold bool
 GParameterScan.json: quality_termination.quality_threshold number
 GParameterScan.json: report_interval integer
-GParameterScan.json: scan_randomly bool
+GParameterScan.json: scan_flip_probability number
+GParameterScan.json: scan_mode enum random|grid|around_start
+GParameterScan.json: scan_sigma number
+GParameterScan.json: scan_sigma_absolute bool
 GParameterScan.json: size integer
 GParameterScan.json: stall_counter_threshold integer
 GParameterScan.json: touched_termination.terminate_on_file_modification bool

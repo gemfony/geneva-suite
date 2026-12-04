@@ -50,6 +50,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <ostream>
@@ -656,8 +657,9 @@ void GParameterScan::evaluatePopulation_() {
 
 /******************************************************************************/
 /**
- * @brief Refuses settings that do not fit: the base's, and a parameter specification that cannot be
- * parsed (an empty one scans every parameter within its bounds).
+ * @brief Refuses settings that do not fit: the base's, a parameter specification that cannot be
+ * parsed (an empty one scans every parameter within its bounds), a scan mode that is none of the
+ * modes, a standard deviation that is not positive and finite and a flip probability outside [0, 1].
  */
 void GParameterScanSettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -665,6 +667,25 @@ void GParameterScanSettings::check() const {
         // Throws if the specification cannot be parsed
         static_cast<void>(Genome::GParameterPropertyParser(parameter_options));
     }
+    Gem::Common::checkThat(
+        std::ranges::contains(Gem::Common::numeric_enum_values_v<ScanMode>, scan_mode),
+        "The parameter scan's scan_mode is ",
+        Gem::Common::enumName(scan_mode),
+        "; it is one of ",
+        Gem::Common::enumNameList<ScanMode>()
+    );
+    Gem::Common::checkThat(
+        scan_sigma > 0. && std::isfinite(scan_sigma),
+        "The parameter scan's scan_sigma is ",
+        scan_sigma,
+        "; it is positive and finite"
+    );
+    Gem::Common::checkThat(
+        scan_flip_probability >= 0. && scan_flip_probability <= 1.,
+        "The parameter scan's scan_flip_probability is ",
+        scan_flip_probability,
+        "; it lies in [0, 1]"
+    );
 }
 
 /******************************************************************************/
@@ -714,19 +735,66 @@ std::vector<Genome::parPropSpec<T>> specsFromBounds(Genome::ChannelLayout<T> con
 }
 
 /**
- * @brief Appends a scan parameter per specification
+ * @brief The start individual's values of one type
+ * @param ind The start individual
+ * @return Its values of type T (none if it has no parameter of this type)
+ */
+template <typename T>
+std::vector<T> startValues(Genome::GGenome const &ind) {
+    return ind.countParameters<T>() > 0 ? ind.parameterValues<T>() : std::vector<T>{};
+}
+
+/**
+ * @brief Appends a scan parameter per specification, in the scan mode of the settings. Around the
+ * start, each one scatters around the start individual's value: a numeric one with the standard
+ * deviation of the settings (a fraction of the range of its specification, or in its own units; an
+ * integer one at least 0.5), reflected into that range, a boolean one flipped with the flip
+ * probability of the settings.
  * @param cnt The scan parameters of one type
  * @param specs The specifications
- * @param random Whether the parameters are drawn randomly (or scanned on a grid)
+ * @param settings The settings of the scan
+ * @param start The start individual's values of type T
+ * @param reflected Around the start: per position in the channel, whether a parameter is reflected
+ *        into the range of its specification (empty: every one); one that is not is drawn unbounded
  */
 template <typename scan_par_type, typename T>
 void appendScanParameters(
     std::vector<std::shared_ptr<scan_par_type>> &cnt,
     std::vector<Genome::parPropSpec<T>> const &specs,
-    bool random
+    GParameterScanSettings const &settings,
+    std::vector<T> const &start,
+    std::vector<std::uint8_t> const &reflected
 ) {
     for(auto const &spec : specs) {
-        cnt.push_back(std::make_shared<scan_par_type>(spec, random));
+        if(ScanMode::AROUND_START != settings.scan_mode) {
+            cnt.push_back(std::make_shared<scan_par_type>(spec, settings.scan_mode));
+            continue;
+        }
+        auto const centre = static_cast<T>(start.at(spec.index));
+        if constexpr(std::is_same_v<T, bool>) {
+            cnt.push_back(
+                std::make_shared<scan_par_type>(
+                    spec,
+                    ScanMode::AROUND_START,
+                    centre,
+                    settings.scan_flip_probability
+                )
+            );
+        }
+        else {
+            double const range =
+                static_cast<double>(spec.upperBoundary) - static_cast<double>(spec.lowerBoundary);
+            double const sigma = settings.scan_sigma * (settings.scan_sigma_absolute ? 1. : range);
+            double const spread = std::is_integral_v<T> ? std::max(sigma, 0.5) : sigma;
+            auto drawn = spec;
+            if(not reflected.empty() && 0 == reflected.at(spec.index)) {
+                drawn.lowerBoundary = std::numeric_limits<T>::lowest();
+                drawn.upperBoundary = std::numeric_limits<T>::max();
+            }
+            cnt.push_back(
+                std::make_shared<scan_par_type>(drawn, ScanMode::AROUND_START, centre, spread)
+            );
+        }
     }
 }
 
@@ -785,29 +853,31 @@ void checkSpecsFit(
 
 /**
  * @brief Appends a scan parameter per specification, refusing one the individual cannot take
- * (checkSpecsFit())
+ * (checkSpecsFit()); around the start, every one is reflected into the range of its specification
  * @param cnt The scan parameters of one type
  * @param specs The specifications
  * @param ch The layout of the individual's parameters of that type
- * @param random Whether the parameters are drawn randomly (or scanned on a grid)
+ * @param settings The settings of the scan
+ * @param start The start individual's values of type T
  */
 template <typename scan_par_type, typename T>
 void appendCheckedScanParameters(
     std::vector<std::shared_ptr<scan_par_type>> &cnt,
     std::vector<Genome::parPropSpec<T>> const &specs,
     Genome::ChannelLayout<T> const &ch,
-    bool random
+    GParameterScanSettings const &settings,
+    std::vector<T> const &start
 ) {
     checkSpecsFit(specs, ch);
-    appendScanParameters(cnt, specs, random);
+    appendScanParameters(cnt, specs, settings, start, {});
 }
 } // namespace
 
 /******************************************************************************/
 /**
- * @brief Builds the parameters to be scanned from the setting parameter_options, scanned randomly
- * or on a grid as the setting scan_randomly says: the run state of a new run. Any existing parameter
- * definitions are cleared.
+ * @brief Builds the parameters to be scanned from the setting parameter_options, in the mode the
+ * setting scan_mode names, around the start individual (the first one) in mode around_start: the run
+ * state of a new run. Any existing parameter definitions are cleared.
  */
 void GParameterScan::buildScanParameters_() {
     d_cnt_.clear();
@@ -826,33 +896,58 @@ void GParameterScan::buildScanParameters_() {
     Genome::GParameterPropertyParser const ppp(settings_.parameter_options);
     simple_scan_items_ = ppp.getNSimpleScanItems();
     if(0 == simple_scan_items_) {
-        bool const random = settings_.scan_randomly;
-        const Genome::GGenomeLayout &layout = *this->at(0)->getLayout();
-        appendCheckedScanParameters(d_cnt_, specsOf<double>(ppp), layout.d, random);
-        appendCheckedScanParameters(f_cnt_, specsOf<float>(ppp), layout.f, random);
-        appendCheckedScanParameters(int32_cnt_, specsOf<std::int32_t>(ppp), layout.i, random);
-        appendCheckedScanParameters(b_cnt_, specsOf<bool>(ppp), layout.b, random);
+        auto const &start = *this->at(0);
+        const Genome::GGenomeLayout &layout = *start.getLayout();
+        appendCheckedScanParameters(
+            d_cnt_,
+            specsOf<double>(ppp),
+            layout.d,
+            settings_,
+            startValues<double>(start)
+        );
+        appendCheckedScanParameters(
+            f_cnt_,
+            specsOf<float>(ppp),
+            layout.f,
+            settings_,
+            startValues<float>(start)
+        );
+        appendCheckedScanParameters(
+            int32_cnt_,
+            specsOf<std::int32_t>(ppp),
+            layout.i,
+            settings_,
+            startValues<std::int32_t>(start)
+        );
+        appendCheckedScanParameters(
+            b_cnt_,
+            specsOf<bool>(ppp),
+            layout.b,
+            settings_,
+            startValues<bool>(start)
+        );
     }
 }
 
 /******************************************************************************/
 /**
  * @brief Builds the parameters to be scanned without a specification of its own: every active
- * parameter of the first individual within its bounds, with DEFAULTPARSCANPOINTS random points if the
- * setting scan_randomly is set, otherwise on its full grid.
+ * parameter of the first individual within its bounds, with DEFAULTPARSCANPOINTS points in the modes
+ * that draw them, otherwise on its full grid. Around the start, a parameter without bounds is drawn
+ * unbounded, with the standard deviation taken from its initialization range.
  */
 void GParameterScan::buildScanParametersFromBounds_() {
-    const Genome::GGenomeLayout &layout = *this->at(0)->getLayout();
+    auto const &start = *this->at(0);
+    const Genome::GGenomeLayout &layout = *start.getLayout();
     auto d_specs = specsFromBounds(layout.d);
     auto f_specs = specsFromBounds(layout.f);
     auto i_specs = specsFromBounds(layout.i);
     auto b_specs = specsFromBounds(layout.b);
 
-    // A random scan draws as many points as the product of the step counts: the first parameter
-    // takes DEFAULTPARSCANPOINTS draws, every other one draws once per visit, so each of the
+    // A scan that draws its points draws as many as the product of the step counts: the first
+    // parameter takes DEFAULTPARSCANPOINTS draws, every other one draws once per visit, so each of the
     // DEFAULTPARSCANPOINTS points draws every parameter anew
-    bool const random = settings_.scan_randomly;
-    if(random) {
+    if(ScanMode::GRID != settings_.scan_mode) {
         std::size_t first_n_steps = DEFAULTPARSCANPOINTS;
         const auto set_draws = [&first_n_steps](auto &specs) {
             for(auto &spec : specs) {
@@ -864,10 +959,16 @@ void GParameterScan::buildScanParametersFromBounds_() {
         set_draws(i_specs);
         set_draws(b_specs);
     }
-    appendScanParameters(d_cnt_, d_specs, random);
-    appendScanParameters(f_cnt_, f_specs, random);
-    appendScanParameters(int32_cnt_, i_specs, random);
-    appendScanParameters(b_cnt_, b_specs, random);
+    appendScanParameters(d_cnt_, d_specs, settings_, startValues<double>(start), layout.d.fold);
+    appendScanParameters(f_cnt_, f_specs, settings_, startValues<float>(start), layout.f.fold);
+    appendScanParameters(
+        int32_cnt_,
+        i_specs,
+        settings_,
+        startValues<std::int32_t>(start),
+        layout.i.fold
+    );
+    appendScanParameters(b_cnt_, b_specs, settings_, startValues<bool>(start), layout.b.fold);
 }
 
 /******************************************************************************/

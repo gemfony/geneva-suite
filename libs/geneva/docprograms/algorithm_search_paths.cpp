@@ -390,7 +390,7 @@ std::vector<Showcase> showcases() {
          .iterations = ITERATIONS,
          .make = [](Ind const &proto, Cfg const &c) {
              auto const oa = std::make_shared<OA::GParameterScan>();
-             oa->settings().scan_randomly = false; // a regular grid: the scan as a map
+             oa->settings().scan_mode = OA::ScanMode::GRID; // a regular grid: the scan as a map
              oa->settings().parameter_options = "d(0, " + std::to_string(c.min_var) + ", " +
                                                 std::to_string(c.max_var) + ", 21), d(1, " +
                                                 std::to_string(c.min_var) + ", " +
