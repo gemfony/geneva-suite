@@ -51,6 +51,7 @@
 
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -139,15 +140,7 @@ std::string readFile(const std::filesystem::path &p) {
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
-/** @brief The lines of a file */
-std::vector<std::string> linesOf(const std::filesystem::path &file) {
-    std::ifstream in(file);
-    std::vector<std::string> lines;
-    for(std::string line; std::getline(in, line);) {
-        lines.push_back(line);
-    }
-    return lines;
-}
+using Gem::Common::Testing::linesOf;
 
 /**
  * @brief Runs a small EA on Sphere3 under one monitor, reporting every iteration, and ends the
