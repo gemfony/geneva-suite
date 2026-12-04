@@ -1162,8 +1162,9 @@ IF (GEM_BUILD_TESTS)
 		STRING(REPLACE ";" "," _api_modules "${GEM_INSTALLED_CMAKE_MODULES}")
 		SET(_api_programs --optimizer $<TARGET_FILE:geneva-optimize>
 			--config-generator $<TARGET_FILE:GSimpleOptimizer> --cmake-modules ${_api_modules})
+		# The guide's code blocks are compared with the programs of libs/geneva/docprograms/guide/
 		ADD_TEST(NAME ApiSurfaceUnchanged COMMAND ${_api_surface} ${_api_programs}
-			--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
+			--guide ${PROJECT_SOURCE_DIR}/docs/writing-optimization-problems.md --mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
 		SET_TESTS_PROPERTIES(ApiSurfaceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
 		GEM_TEST_SIZE(ApiSurfaceUnchanged S)
 		# The public members of the classes a program names are read from Doxygen's XML of the headers

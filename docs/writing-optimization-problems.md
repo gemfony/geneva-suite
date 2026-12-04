@@ -15,6 +15,7 @@ Canonical examples: `quickstart/` (minimal), `examples/01-getting-started/parame
 
 ## 1. Subclass `GGenomeT` and override `evaluate()`
 
+<!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-problem] -->
 ```cpp
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -31,7 +32,7 @@ protected:
     std::vector<double> evaluate() override {
         auto const x = this->parameterValues<double>();            // read the (range-folded) values
         double sum = 0.;
-        for(double v : x) { sum += v * v; }
+        for(double const v : x) { sum += v * v; }
         return {sum};                                              // one entry per criterion; minimized by default
     }
 
@@ -57,6 +58,7 @@ fixed number of values), `parameterValues<T>()`, `fpParameterValues()`, or — f
 The builder defines parameters and their **structure only** (count, init value, bounds/range,
 optional label). It does **not** attach adaptors.
 
+<!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-builder] -->
 ```cpp
 Genome::GGenomeBuilder b;
 b.addDouble(Genome::Bounds{-1., 1.}).init(0.);               // one double in [-1, 1), starting at 0
@@ -112,10 +114,11 @@ deal with the internal coordinate directly; the model only changes how you think
 Adaptors are configured **per optimization algorithm**, on a `GAdaptionConfig` built from the
 genome's structure. Use the fluent API to attach a kernel to a group (by index or label):
 
+<!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-adaption] -->
 ```cpp
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
-MyProblem proto;                                                   // a prototype to read the structure
+MyProblem const proto;                                             // a prototype: the structure of section 2
 auto cfg = OA::makeAdaptionConfig(proto);
 cfg->groupDouble(0).gauss(0.5, OA::automatic, 1e-3, 2., 1.);       // sigma, sigma_sigma, min, max, ad_prob
 cfg->groupInt32(0).intGauss(0.5, OA::automatic, 1e-3, 2., 1.);    // integer Gaussian
@@ -149,6 +152,7 @@ one, the most specific way wins:
   (section 6; `GGenomeFactory::getAdaptionConfig()`): GOptimizer hands it to an adapting algorithm that
   has none of the above, so a loaded problem brings its configuration without a line in `main()`.
 - **Self-driven adaption (no OA)** — to adapt a genome outside an algorithm:
+  <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-standalone] -->
   ```cpp
   OA::StandaloneAdapter adapter(genome, cfg);
   adapter.adapt(genome);                              // mutates in place
@@ -157,11 +161,14 @@ one, the most specific way wins:
 The program's `main()` hands Geneva to courtier's launcher, which owns the command line, the
 consumer and the role of the process; the optimization runs on the submitter only, in a function
 the program gives it:
+<!-- compiled: libs/geneva/docprograms/guide/MyOptimizer.cpp [guide-main] -->
 ```cpp
 int main(int argc, char **argv) {
     return Gem::Geneva::runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
+        auto const factory =                                       // the problem of section 6
+            std::make_shared<Genome::GIndividualFactory<MyProblem>>("./config/MyProblem.json");
         go.registerContentCreator(factory);
-        auto best = go.optimize().getBestGlobalIndividual<MyProblem>();
+        auto const best = go.optimize().getBestGlobalIndividual<MyProblem>();
         return 0;
     }});
 }
@@ -193,6 +200,7 @@ neighbours in `GOptimizationEnums.hpp`, `DEFAULTFLIPADPROB` = 0.05) and automati
 It logs at the start of its run that it does so. The same function with numbers of one's own
 (`OA::AdaptionDefaults`) is a quick way to a configuration to register:
 
+<!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-defaults] -->
 ```cpp
 go.registerAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
 ```
@@ -247,6 +255,7 @@ a program does not write it.
 
 The module adds one small **glue** TU carrying the fixed entry point the loader resolves via `dlsym`:
 
+<!-- compiled: libs/geneva/docprograms/guide/MyProblemModule.cpp [guide-module-glue] -->
 ```cpp
 #include <boost/config.hpp>                     // BOOST_SYMBOL_EXPORT
 #include "common/GModuleManifest.hpp"           // GemModuleManifest
@@ -273,6 +282,7 @@ individual's defaults if absent.
 `GENEVA_DECLARE_INDIVIDUAL` packages the individual — it compiles the sources you list into the right
 target types and **never modifies or generates any C++**:
 
+<!-- compiled: libs/geneva/docprograms/guide/CMakeLists.txt [guide-declare-individual] -->
 ```cmake
 GENEVA_DECLARE_INDIVIDUAL(MyProblem
     MODE    both                       # load | compile | both
@@ -304,6 +314,7 @@ A server of the networked consumers greets each client with the commit of Geneva
 of the user's program; a client whose program has another identity ends instead of computing with
 other code. A program gets its identity from one line of CMake per executable:
 
+<!-- compiled: libs/geneva/docprograms/guide/CMakeLists.txt [guide-stamp] -->
 ```cmake
 GEM_STAMP_PROGRAM(MyOptimizer)                        # the commit of this project's sources
 GEM_STAMP_PROGRAM(MyOptimizer IDENTITY "release-7")   # or a text of one's own
@@ -322,6 +333,7 @@ each other as equal and then cannot read each other's items. Such a program puts
 its identity, with a text of its own (`IDENTITY` replaces the commit, so the text names everything
 that is to be checked):
 
+<!-- compiled: libs/geneva/docprograms/guide/CMakeLists.txt [guide-stamp-identity] -->
 ```cmake
 GEM_STAMP_PROGRAM(MyOptimizer IDENTITY "release-7-float")
 ```

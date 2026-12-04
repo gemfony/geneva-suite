@@ -42,6 +42,8 @@ difference and the command that accepts it). Each part is one sorted list, one e
                        enumeration with its names (the files --update_configs writes, of which the
                        configuration reference is made)
   build-interface.txt  each function of the installed CMake modules with its arguments and keywords
+  (the guide)          each C++ and CMake block of the guide that --guide names is the marked region
+                       of a program of the tree, which is built and run (compared, nothing written)
   members.txt          the public and protected members of the classes ENTRIES names (or those of
                        their members it names), with their signatures, their bases, and the names
                        of the members they inherit; the functions, enumerations and constants of
@@ -59,6 +61,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import textwrap
 import xml.etree.ElementTree as ElementTree
 
 TIMEOUT = 120  # seconds for one run of a program; a run here takes about one
@@ -312,6 +315,52 @@ def members(doxygen, doxyfile, inputs, work):
     return found
 
 
+# -- Part 5: the code blocks of the guide, compiled -----------------------------------------------
+
+MARKER = re.compile(r"^\s*<!-- compiled: (\S+) \[([\w-]+)\] -->$")
+FENCE = re.compile(r"^(\s*)```(cpp|cmake)$")
+REGION = re.compile(r"^\s*(?://|#)! \[([\w-]+)\]$")
+
+
+def region(path, anchor):
+    """The lines between the two markers @p anchor of a file, dedented; markers of other regions
+    inside it are left out. None if the file does not have the region."""
+    lines = path.read_text().splitlines() if path.is_file() else []
+    marks = [i for i, line in enumerate(lines)
+             if (match := REGION.match(line)) and match.group(1) == anchor]
+    if len(marks) != 2:
+        return None
+    inner = [line for line in lines[marks[0] + 1:marks[1]] if not REGION.match(line)]
+    return textwrap.dedent("\n".join(inner)).splitlines()
+
+
+def guide_blocks(guide, source):
+    """Part 5: every C++ and CMake block of the guide is the region of a program of the tree that is
+    built and run, named by the comment line before the block. Returns the differences."""
+    lines = guide.read_text().splitlines()
+    differences = []
+    for i, line in enumerate(lines):
+        fence = FENCE.match(line)
+        if not fence:
+            continue
+        end = next(j for j in range(i + 1, len(lines)) if lines[j].strip() == "```")
+        block = textwrap.dedent("\n".join(lines[i + 1:end])).splitlines()
+        where = f"{guide.name}:{i + 1}"
+        marker = MARKER.match(lines[i - 1]) if i > 0 else None
+        if not marker:
+            differences.append(f"{where}: a {fence.group(2)} block without the line "
+                               "'<!-- compiled: <file> [<anchor>] -->' before it (compiled nowhere)")
+            continue
+        compiled = region(source / marker.group(1), marker.group(2))
+        if compiled is None:
+            differences.append(f"{where}: {marker.group(1)} has no region [{marker.group(2)}]")
+        elif compiled != block:
+            differences += difflib.unified_diff(block, compiled, where,
+                                                f"{marker.group(1)} [{marker.group(2)}]",
+                                                lineterm="", n=1)
+    return differences
+
+
 # -- Part 6: the build interface ------------------------------------------------------------------
 
 def build_interface(modules):
@@ -344,6 +393,8 @@ def main():
     parser.add_argument("--config-generator",
                         help="a program whose --update_configs writes the standard configuration")
     parser.add_argument("--cmake-modules", help="the installed CMake modules, separated by commas")
+    parser.add_argument("--guide", type=pathlib.Path,
+                        help="a guide whose code blocks are regions of programs (part 5, check only)")
     parser.add_argument("--doxygen", help="the doxygen program (part 4)")
     parser.add_argument("--doxyfile", help="the Doxyfile of doc-geneva in the build tree")
     parser.add_argument("--doxygen-input", nargs="+", help="the header directories")
@@ -361,7 +412,7 @@ def main():
     if args.doxygen:
         lists["members.txt"] = members(args.doxygen, args.doxyfile,
                                        args.doxygen_input, args.work)
-    if not lists:
+    if not lists and not args.guide:
         sys.exit("api-surface: no part selected")
 
     differences = []
@@ -378,12 +429,21 @@ def main():
         elif generated != tracked:
             differences += difflib.unified_diff(tracked, generated, f"tracked {name}",
                                                 f"from this build {name}", lineterm="", n=0)
+    guide = guide_blocks(args.guide, args.dest.parent.parent) if args.guide and args.mode == "check" else []
+    if guide:
+        print("\n".join(guide))
     if differences:
         print("\n".join(differences))
         sys.exit("api-surface: the public surface differs from docs/api-surface/ (above: - tracked,"
                  " + this build).\nIf the change is intended, accept it with\n  " + args.accept +
                  "\nand commit the changed lists with it.")
+    if guide:
+        sys.exit(f"api-surface: the code blocks of {args.guide.name} differ from the programs that "
+                 "compile them (above: - the guide, + the program).\nEdit the guide and the program "
+                 "together, so that they agree.")
     if args.mode == "check":
+        if args.guide:
+            lists[args.guide.name] = []
         print(f"api-surface: unchanged ({', '.join(lists)}"
               + (f"; consumers built: {', '.join(built)})" if built else ")"))
 
