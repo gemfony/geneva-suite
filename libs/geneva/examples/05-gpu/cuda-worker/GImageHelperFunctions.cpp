@@ -37,64 +37,41 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <print>
 #include <ranges>
 
 namespace Gem::Common {
+
+namespace {
+
+/** @brief The size of a PNG image after the transformations to 8-bit RGB */
+struct PngLayout {
+    int width = 0;            ///< The width in pixels
+    int height = 0;           ///< The height in pixels
+    std::size_t rowbytes = 0; ///< The bytes of one row as libpng delivers it
+};
+
 /******************************************************************************/
 /**
-      * Loads a PNG file from disk and outputs an RGB array (unsigned char, 8 bits/channel),
-      * storing it in a std::vector<unsigned char>. Also outputs the image dimensions.
-      *
-      * @param filename  The name of the PNG file to be loaded (as a std::string)
-      * @param outData   A reference to a std::vector<unsigned char> to hold the raw RGB data
-      * @param outWidth  A reference to an integer for the width of the image
-      * @param outHeight A reference to an integer for the height of the image
-      * @return A boolean indicating whether the loading was successful
-      */
-// NOLINTNEXTLINE(readability-function-size) -- one coherent libpng read kernel; each step depends on png_ptr/info_ptr state opened above it, with a matching cleanup at every early-return, so splitting would scatter tightly coupled cleanup logic
-bool loadPngToRGB(
-    const std::string &filename,
-    std::vector<unsigned char> &outData,
-    int &outWidth,
-    int &outHeight
-) {
-    // Open the file using C stdio; it is closed on every way out. It is owned before the setjmp
-    // below, so that no object with a destructor is created between the setjmp and a longjmp of
-    // libpng.
-    std::unique_ptr<std::FILE, int (*)(std::FILE *)> const fp(
-        std::fopen(filename.c_str(), "rb"),
-        &std::fclose
-    );
-    if(!fp) {
-        std::cerr << "Error opening the PNG file: " << filename << '\n';
-        return false;
-    }
-
-    // Create the main libpng structures
-    png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
-    if(!png_ptr) {
-        return false;
-    }
-
-    png_infop info_ptr = png_create_info_struct(png_ptr);
-    if(!info_ptr) {
-        png_destroy_read_struct(&png_ptr, nullptr, nullptr);
-        return false;
-    }
-
-    // Error handling via setjmp/longjmp in libpng
+ * Reads the header of the PNG file @p fp into @p png_ptr / @p info_ptr and asks libpng for 8-bit RGB
+ * without alpha. libpng reports an error by a longjmp to the setjmp here, so this function creates
+ * and changes no object of its own after the setjmp.
+ *
+ * @param png_ptr The read structure
+ * @param info_ptr The info structure
+ * @param fp The open PNG file
+ * @param layout The size of the image as it will be read
+ * @return Whether the header could be read
+ */
+bool readPngLayout(png_structp png_ptr, png_infop info_ptr, std::FILE *fp, PngLayout &layout) {
+    // NOLINTNEXTLINE(modernize-avoid-setjmp-longjmp): libpng reports its errors by longjmp
     if(setjmp(png_jmpbuf(png_ptr))) {
-        png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
         return false;
     }
 
-    // Initialize libpng I/O
-    png_init_io(png_ptr, fp.get());
+    png_init_io(png_ptr, fp);
     png_read_info(png_ptr, info_ptr);
 
-    // Get image width/height and color/bit info
-    const int width = png_get_image_width(png_ptr, info_ptr);
-    const int height = png_get_image_height(png_ptr, info_ptr);
     const png_byte color_type = png_get_color_type(png_ptr, info_ptr);
     const png_byte bit_depth = png_get_bit_depth(png_ptr, info_ptr);
 
@@ -122,64 +99,110 @@ bool loadPngToRGB(
     // Update the info struct after transformations
     png_read_update_info(png_ptr, info_ptr);
 
-    // Number of bytes per row in the read data. Kept as the size_t libpng returns: narrowing it to
-    // int would truncate for a very wide image, and the row-buffer size below would then be
-    // computed as an int product that can overflow before it reaches malloc().
-    const std::size_t rowbytes = png_get_rowbytes(png_ptr, info_ptr);
+    // The bytes per row are kept as the size_t libpng returns: narrowed to int they would be
+    // truncated for a very wide image
+    layout = PngLayout{
+        .width = static_cast<int>(png_get_image_width(png_ptr, info_ptr)),
+        .height = static_cast<int>(png_get_image_height(png_ptr, info_ptr)),
+        .rowbytes = png_get_rowbytes(png_ptr, info_ptr)
+    };
+    return true;
+}
 
-    // Allocate temporary memory for reading row data
-    png_byte *image_data = static_cast<png_byte *>(malloc(rowbytes * height));
-    if(!image_data) {
-        png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
+/******************************************************************************/
+/**
+ * Reads the image rows of @p png_ptr into the rows @p row_pointers point to. libpng reports an
+ * error by a longjmp to the setjmp here; the buffers belong to the caller, so the jump skips no
+ * destructor.
+ *
+ * @param png_ptr The read structure, its header read by readPngLayout()
+ * @param row_pointers One pointer per row, each to rowbytes bytes
+ * @return Whether the rows could be read
+ */
+bool readPngRows(png_structp png_ptr, png_bytep *row_pointers) {
+    // NOLINTNEXTLINE(modernize-avoid-setjmp-longjmp): libpng reports its errors by longjmp
+    if(setjmp(png_jmpbuf(png_ptr))) {
         return false;
     }
-
-    // Allocate array of row-pointers
-    auto *const row_pointers = static_cast<png_bytep *>(malloc(sizeof(png_bytep) * height));
-    if(!row_pointers) {
-        free(image_data);
-        png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
-        return false;
-    }
-
-    // Set each row pointer to the appropriate offset in image_data
-    for(int y = 0; y < height; y++) {
-        row_pointers[y] = image_data + y * rowbytes;
-    }
-
-    // Read the image data
     png_read_image(png_ptr, row_pointers);
-    png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
-    free(row_pointers);
+    return true;
+}
 
-    // We want pure 3-channel RGB data (24 bits total).
-    // If rowbytes included an alpha channel, it was removed above.
-    unsigned char *finalData =
-        static_cast<unsigned char *>(malloc(width * height * 3 * sizeof(unsigned char)));
-    if(!finalData) {
-        free(image_data);
+} // namespace
+
+/******************************************************************************/
+/**
+ * Loads a PNG file from disk and outputs an RGB array (unsigned char, 8 bits/channel),
+ * storing it in a std::vector<unsigned char>. Also outputs the image dimensions.
+ *
+ * @param filename  The name of the PNG file to be loaded (as a std::string)
+ * @param out_data   A reference to a std::vector<unsigned char> to hold the raw RGB data
+ * @param out_width  A reference to an integer for the width of the image
+ * @param out_height A reference to an integer for the height of the image
+ * @return A boolean indicating whether the loading was successful
+ */
+bool loadPngToRGB(
+    const std::string &filename,
+    std::vector<unsigned char> &out_data,
+    int &out_width,
+    int &out_height
+) {
+    // Open the file using C stdio; it is closed on every way out
+    std::unique_ptr<std::FILE, int (*)(std::FILE *)> const fp(
+        std::fopen(filename.c_str(), "rb"),
+        &std::fclose
+    );
+    if(!fp) {
+        std::cerr << "Error opening the PNG file: " << filename << '\n';
         return false;
     }
 
-    // Copy (width * 3) bytes per row
-    for(int y = 0; y < height; y++) {
+    // Create the main libpng structures
+    png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
+    if(!png_ptr) {
+        return false;
+    }
+    png_infop info_ptr = png_create_info_struct(png_ptr);
+    if(!info_ptr) {
+        png_destroy_read_struct(&png_ptr, nullptr, nullptr);
+        return false;
+    }
+
+    PngLayout layout;
+    if(!readPngLayout(png_ptr, info_ptr, fp.get(), layout)) {
+        png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
+        return false;
+    }
+
+    // The rows as libpng delivers them, and one pointer per row into them
+    const auto height = static_cast<std::size_t>(layout.height);
+    std::vector<png_byte> image_data(layout.rowbytes * height);
+    std::vector<png_bytep> row_pointers(height);
+    for(std::size_t y = 0; y < height; y++) {
+        row_pointers[y] = image_data.data() + y * layout.rowbytes;
+    }
+
+    const bool rows_read = readPngRows(png_ptr, row_pointers.data());
+    png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
+    if(!rows_read) {
+        return false;
+    }
+
+    // We want pure 3-channel RGB data (24 bits total); the alpha channel was removed above.
+    // Copy (width * 3) bytes per row.
+    const std::size_t out_row = static_cast<std::size_t>(layout.width) * 3;
+    out_data.resize(out_row * height);
+    for(std::size_t y = 0; y < height; y++) {
         std::memcpy(
-            finalData + (y * width * 3),
-            image_data + (y * rowbytes),
-            static_cast<size_t>(width) * 3
+            out_data.data() + y * out_row,
+            image_data.data() + y * layout.rowbytes,
+            out_row
         );
     }
-    free(image_data);
-
-    // Transfer finalData to outData (the std::vector)
-    outData.resize(static_cast<size_t>(width) * height * 3);
-    std::memcpy(outData.data(), finalData, static_cast<size_t>(width) * height * 3);
-
-    free(finalData);
 
     // Set the width/height references
-    outWidth = width;
-    outHeight = height;
+    out_width = layout.width;
+    out_height = layout.height;
 
     return true;
 }
@@ -193,31 +216,31 @@ bool loadPngToRGB(
      * the RGB channels in row-major order (row by row).
      *
      * @param filename  The path to the output PNG file.
-     * @param rgbData   A vector of unsigned char containing the RGB data.
+     * @param rgb_data   A vector of unsigned char containing the RGB data.
      * @param width     The width of the image in pixels.
      * @param height    The height of the image in pixels.
      * @return True if the PNG file was created successfully, otherwise false.
      */
 bool writeRGBtoPNG(
     const std::string &filename,
-    const std::vector<unsigned char> &rgbData,
+    const std::vector<unsigned char> &rgb_data,
     int width,
     int height
 ) {
-    // Basic sanity check: ensure rgbData has enough bytes
-    if(rgbData.size() < static_cast<size_t>(width) * height * 3) {
-        fprintf(stderr, "Error: rgbData is too small for the given width/height.\n");
+    // Basic sanity check: ensure rgb_data has enough bytes
+    if(rgb_data.size() < static_cast<size_t>(width) * height * 3) {
+        std::println(stderr, "Error: rgbData is too small for the given width/height.");
         return false;
     }
 
     // Open the file in binary write mode; it is closed on every way out (owned before the setjmp
-    // below, see loadPngToRGB())
+    // below, so that no object with a destructor is created between the setjmp and a longjmp of libpng)
     std::unique_ptr<std::FILE, int (*)(std::FILE *)> const fp(
         std::fopen(filename.c_str(), "wb"),
         &std::fclose
     );
     if(!fp) {
-        fprintf(stderr, "Error creating PNG file: %s\n", filename.c_str());
+        std::println(stderr, "Error creating PNG file: {}", filename);
         return false;
     }
 
@@ -235,6 +258,7 @@ bool writeRGBtoPNG(
     }
 
     // Error handling for libpng
+    // NOLINTNEXTLINE(modernize-avoid-setjmp-longjmp): libpng reports its errors by longjmp
     if(setjmp(png_jmpbuf(png_ptr))) {
         png_destroy_write_struct(&png_ptr, &info_ptr);
         return false;
@@ -261,8 +285,7 @@ bool writeRGBtoPNG(
 
     // Write each row
     for(int y = 0; y < height; ++y) {
-        png_bytep row_ptr = const_cast<png_bytep>(&rgbData[static_cast<size_t>(y) * width * 3]);
-        png_write_row(png_ptr, row_ptr);
+        png_write_row(png_ptr, &rgb_data[static_cast<size_t>(y) * width * 3]);
     }
 
     // Finalize writing
@@ -275,31 +298,31 @@ bool writeRGBtoPNG(
 }
 
 /**
- * Loads the image @p fileName (PNG, the only format supported) into an RGB array and extracts its
+ * Loads the image @p file_name (PNG, the only format supported) into an RGB array and extracts its
  * dimensions. Every call reads the file it names.
  *
- * @param fileName The name of the image on disc from where the image shall be loaded
- * @param imageData_vec The vector into which the RGB data shall be stored
+ * @param file_name The name of the image on disc from where the image shall be loaded
+ * @param image_data_vec The vector into which the RGB data shall be stored
  * @param width The width of the disc image
  * @param height The height of the disc image
  * @return A boolean indicating whether loading of the image was successful
  */
 bool loadImageToRGB(
-    const std::string &fileName,
-    std::vector<unsigned char> &imageData_vec,
+    const std::string &file_name,
+    std::vector<unsigned char> &image_data_vec,
     int &width,
     int &height
 ) {
-    auto const suffix = std::filesystem::path(fileName).extension();
+    auto const suffix = std::filesystem::path(file_name).extension();
     if(suffix != ".PNG" && suffix != ".png") {
-        std::cout << "Common::loadImageToRGB: " << fileName << " is not a PNG file" << '\n';
+        std::cout << "Common::loadImageToRGB: " << file_name << " is not a PNG file" << '\n';
         return false;
     }
-    if(not Common::loadPngToRGB(fileName, imageData_vec, width, height)) {
-        std::cout << "Loading PNG image " << fileName << " from disc into RGB failed" << '\n';
+    if(not Common::loadPngToRGB(file_name, image_data_vec, width, height)) {
+        std::cout << "Loading PNG image " << file_name << " from disc into RGB failed" << '\n';
         return false;
     }
-    std::cout << "Successfully loaded PNG image " << fileName << " from disc into RGB" << '\n';
+    std::cout << "Successfully loaded PNG image " << file_name << " from disc into RGB" << '\n';
     return true;
 }
 
@@ -307,25 +330,25 @@ bool loadImageToRGB(
      * Transfers an image to a local data structure in float format. This
      * function also extracts the image dimensions (see loadImageToRGB()).
      *
-     * @param fileName The name of the image on disc from where the image shall be loaded
-     * @param imageData_f_vec The vector into which the RGB data shall be stored in float format
+     * @param file_name The name of the image on disc from where the image shall be loaded
+     * @param image_data_f_vec The vector into which the RGB data shall be stored in float format
      * @param width The width of the disc image
      * @param height The height of the disc image
      * @return A boolean indicating whether loading of the image was successful
      */
 bool loadImageToFloat(
-    const std::string &fileName,
-    std::vector<float> &imageData_f_vec,
+    const std::string &file_name,
+    std::vector<float> &image_data_f_vec,
     int &width,
     int &height
 ) {
     // Load the image in RGB format
-    std::vector<unsigned char> imageData_vec;
-    if(not loadImageToRGB(fileName, imageData_vec, width, height)) {
+    std::vector<unsigned char> image_data_vec;
+    if(not loadImageToRGB(file_name, image_data_vec, width, height)) {
         return false;
     }
 
-    const std::size_t channel_size = imageData_vec.size();
+    const std::size_t channel_size = image_data_vec.size();
     if(channel_size != static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3U) {
         throw gem_exception(
             g_error_streamer() << "Invalid dimensions " << width << " / " << height << '\n'
@@ -333,9 +356,10 @@ bool loadImageToFloat(
     }
 
     // Transfer the channels to floats in the range 0..1
-    imageData_f_vec = imageData_vec |
-                      std::views::transform([](auto c) { return static_cast<float>(c) / 255.0f; }) |
-                      std::ranges::to<std::vector<float>>();
+    image_data_f_vec =
+        image_data_vec |
+        std::views::transform([](auto c) { return static_cast<float>(c) / 255.0f; }) |
+        std::ranges::to<std::vector<float>>();
 
     return true;
 }
@@ -344,22 +368,22 @@ bool loadImageToFloat(
      * Writes an image in RGB format to disc. Note that this function will
      * become more useful when further graphics formats are supported.
      *
-     * @param fileName The name of the file to which data should be written
-     * @param imageData_vec The RGB-data to be copied to disc
+     * @param file_name The name of the file to which data should be written
+     * @param image_data_vec The RGB-data to be copied to disc
      * @param width The width of the target image
      * @param height The height of the target image
      * @return A boolean indicating whether saving was successful
      */
 bool saveRGBImageToFile(
-    const std::string &fileName,
-    const std::vector<unsigned char> &imageData_vec,
+    const std::string &file_name,
+    const std::vector<unsigned char> &image_data_vec,
     const int width,
     const int height
 ) {
     // The extension of the file name decides the format (only PNG is supported)
-    auto const suffix = std::filesystem::path(fileName).extension();
+    auto const suffix = std::filesystem::path(file_name).extension();
     if(suffix == ".PNG" || suffix == ".png") {
-        return writeRGBtoPNG(fileName, imageData_vec, width, height);
+        return writeRGBtoPNG(file_name, image_data_vec, width, height);
     }
 
     return false;
@@ -369,37 +393,37 @@ bool saveRGBImageToFile(
      * Writes an image in float format to disc. Note that this function will
      * become more useful when further graphics formats are supported.
      *
-     * @param fileName The name of the file to which data should be written
-     * @param imageData_f_vec The float-data to be copied to disc
+     * @param file_name The name of the file to which data should be written
+     * @param image_data_f_vec The float-data to be copied to disc
      * @param width The width of the target image
      * @param height The height of the target image
      * @return A boolean indicating whether saving was successful
      */
 bool saveFloatImageToFile(
-    const std::string &fileName,
-    const std::vector<float> &imageData_f_vec,
+    const std::string &file_name,
+    const std::vector<float> &image_data_f_vec,
     const int width,
     const int height
 ) {
     // Check the dimensions
-    if(imageData_f_vec.size() !=
+    if(image_data_f_vec.size() !=
        static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3U) {
         throw gem_exception(
             g_error_streamer() << "Invalid dimensions: " << "width = " << width << " / "
                                << "height = " << height
                                << " / width * height * 3 = " << width * height * 3
-                               << " / imageData_f_vec.size() = " << imageData_f_vec.size() << '\n'
+                               << " / imageData_f_vec.size() = " << image_data_f_vec.size() << '\n'
         );
     }
 
     // Convert the float-vector to RGB (clamp each value to [0, 1] to avoid out-of-range issues)
-    const auto imageData_vec = imageData_f_vec | std::views::transform([](float channel_value) {
-                                   return static_cast<unsigned char>(
-                                       std::round(std::clamp(channel_value, 0.0f, 1.0f) * 255.0f)
-                                   );
-                               }) |
-                               std::ranges::to<std::vector<unsigned char>>();
+    const auto image_data_vec = image_data_f_vec | std::views::transform([](float channel_value) {
+                                    return static_cast<unsigned char>(
+                                        std::round(std::clamp(channel_value, 0.0f, 1.0f) * 255.0f)
+                                    );
+                                }) |
+                                std::ranges::to<std::vector<unsigned char>>();
 
-    return saveRGBImageToFile(fileName, imageData_vec, width, height);
+    return saveRGBImageToFile(file_name, image_data_vec, width, height);
 }
 } /* namespace Gem::Common */

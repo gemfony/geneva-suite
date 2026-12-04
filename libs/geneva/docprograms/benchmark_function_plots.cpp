@@ -103,7 +103,7 @@ struct Landscape {
     std::size_t nodes;         ///< evaluations per axis
     std::size_t surface_nodes; ///< the surface's grid; coarser, so its mesh stays readable
     bool log_map = false;      ///< the map shows log10(1 + f): for f >= 0 spanning decades
-    std::optional<std::array<double, 2>> minimum = {}; ///< a point marked on the surface
+    std::optional<std::array<double, 2>> minimum; ///< a point marked on the surface
 };
 
 /** Evaluations along a cut: fine enough for the shells of the noisy parabola near the edge. */
@@ -149,7 +149,8 @@ double drawCut(const Cut &c) {
     }
 
     for(std::size_t i = 0; i < CUT_NODES; ++i) {
-        const double x = -c.half_width + 2. * c.half_width * double(i) / double(CUT_NODES - 1);
+        const double x = -c.half_width + 2. * c.half_width * static_cast<double>(i) /
+                                             static_cast<double>(CUT_NODES - 1);
         log.append(curve_id, x, f(c.id, x, 0.));
         for(std::size_t e = 0; e < c.envelopes.size() and i % ENVELOPE_STRIDE == 0; ++e) {
             log.append(envelope_ids[e], x, c.envelopes[e].bound(x));
@@ -160,7 +161,7 @@ double drawCut(const Cut &c) {
     GPlotSpec minimum(plotKind::graph_2d);
     minimum.plot_mode = graphPlotMode::SCATTER;
     minimum.drawing_args = "P*,same"; // a star, drawn onto the curve
-    minimum.name = "global minimum, f(0, 0) = " + std::to_string(int(f_0));
+    minimum.name = "global minimum, f(0, 0) = " + std::to_string(static_cast<int>(f_0));
     minimum.columns = {"x", "y"};
     log.append(log.overlaySeries(curve_id, minimum), 0., f_0);
 
@@ -198,9 +199,11 @@ double drawLandscape(const Landscape &l) {
     double lowest = std::numeric_limits<double>::infinity();
     const auto sample = [&](GDataLog::SeriesId id, std::size_t n, bool lg) {
         for(std::size_t i = 0; i < n; ++i) {
-            const double x0 = l.box[0] + (l.box[1] - l.box[0]) * double(i) / double(n - 1);
+            const double x0 = l.box[0] + (l.box[1] - l.box[0]) * static_cast<double>(i) /
+                                             static_cast<double>(n - 1);
             for(std::size_t j = 0; j < n; ++j) {
-                const double x1 = l.box[2] + (l.box[3] - l.box[2]) * double(j) / double(n - 1);
+                const double x1 = l.box[2] + (l.box[3] - l.box[2]) * static_cast<double>(j) /
+                                                 static_cast<double>(n - 1);
                 const double v = f(l.id, x0, x1);
                 log.append(id, x0, x1, lg ? std::log10(1. + v) : v);
                 lowest = std::min(lowest, v);
@@ -229,85 +232,135 @@ double drawLandscape(const Landscape &l) {
 
 /******************************************************************************/
 
+// NOLINTNEXTLINE(readability-function-size) -- documentation program's main: a linear script of the figures it draws
 int main() {
     using namespace Benchmarks;
 
     // The noisy parabola (cos(r^2) + 2) r^2 lies between r^2 and 3 r^2; Salomon's
     // 1 + 0.1 r - cos(2 pi r) between 0.1 r and 2 + 0.1 r. On the cut, r = |x_1|.
     const std::vector<Cut> cuts{
-        {FUNC_PARABOLA, "benchmark-parabola", "Parabola", 8., {}},
-        {FUNC_NOISYPARABOLA,
-         "benchmark-noisy-parabola",
-         "Berlich noisy parabola",
-         8.,
-         {{"upper envelope 3x_{1}^{2}",
-           [](double x) { return 3. * x * x; },
-           gLineStyle::shortdashed},
-          {"lower envelope x_{1}^{2}", [](double x) { return x * x; }, gLineStyle::dotted}}},
-        {FUNC_SALOMON,
-         "benchmark-salomon",
-         "Salomon function",
-         8.,
-         {{"upper envelope 2 + 0.1|x_{1}|",
-           [](double x) { return 2. + 0.1 * std::abs(x); },
-           gLineStyle::shortdashed},
-          {"lower envelope 0.1|x_{1}|",
-           [](double x) { return 0.1 * std::abs(x); },
-           gLineStyle::dotted}}},
+        {.id = FUNC_PARABOLA,
+         .file = "benchmark-parabola",
+         .name = "Parabola",
+         .half_width = 8.,
+         .envelopes = {}},
+        {.id = FUNC_NOISYPARABOLA,
+         .file = "benchmark-noisy-parabola",
+         .name = "Berlich noisy parabola",
+         .half_width = 8.,
+         .envelopes =
+             {{.name = "upper envelope 3x_{1}^{2}",
+               .bound = [](double x) { return 3. * x * x; },
+               .style = gLineStyle::shortdashed},
+              {.name = "lower envelope x_{1}^{2}",
+               .bound = [](double x) { return x * x; },
+               .style = gLineStyle::dotted}}},
+        {.id = FUNC_SALOMON,
+         .file = "benchmark-salomon",
+         .name = "Salomon function",
+         .half_width = 8.,
+         .envelopes = {
+             {.name = "upper envelope 2 + 0.1|x_{1}|",
+              .bound = [](double x) { return 2. + 0.1 * std::abs(x); },
+              .style = gLineStyle::shortdashed},
+             {.name = "lower envelope 0.1|x_{1}|",
+              .bound = [](double x) { return 0.1 * std::abs(x); },
+              .style = gLineStyle::dotted}
+         }},
     };
     // The rectangle drawn: [-h, h] in both parameters, or a box of its own.
     const auto sq = [](double h) { return std::array<double, 4>{-h, h, -h, h}; };
     const std::vector<Landscape> landscapes{
-        {FUNC_PARABOLA, "benchmark-parabola-2d", "Parabola", sq(10.), 101, 41},
-        {FUNC_ROSENBROCK,
-         "benchmark-rosenbrock",
-         "Rosenbrock function",
-         {-2., 2., -1., 3.},
-         161,
-         61,
-         true},
-        {FUNC_ACKLEY, "benchmark-ackley", "Ackley function (pairwise)", sq(10.), 161, 81},
-        {FUNC_RASTRIGIN, "benchmark-rastrigin", "Rastrigin function", sq(5.12), 161, 81},
-        {FUNC_SCHWEFEL, "benchmark-schwefel", "Schwefel function", sq(500.), 161, 81},
-        {FUNC_NEGPARABOLA, "benchmark-negative-parabola", "Negative parabola", sq(10.), 101, 41},
-        {FUNC_ACKLEY_CANONICAL, "benchmark-ackley-canonical", "Ackley function", sq(10.), 201, 81},
-        {FUNC_GRIEWANK, "benchmark-griewank", "Griewank function", sq(40.), 201, 81},
-        {FUNC_LEVY, "benchmark-levy", "Levy function", sq(10.), 201, 101},
+        {.id = FUNC_PARABOLA,
+         .file = "benchmark-parabola-2d",
+         .name = "Parabola",
+         .box = sq(10.),
+         .nodes = 101,
+         .surface_nodes = 41},
+        {.id = FUNC_ROSENBROCK,
+         .file = "benchmark-rosenbrock",
+         .name = "Rosenbrock function",
+         .box = {-2., 2., -1., 3.},
+         .nodes = 161,
+         .surface_nodes = 61,
+         .log_map = true},
+        {.id = FUNC_ACKLEY,
+         .file = "benchmark-ackley",
+         .name = "Ackley function (pairwise)",
+         .box = sq(10.),
+         .nodes = 161,
+         .surface_nodes = 81},
+        {.id = FUNC_RASTRIGIN,
+         .file = "benchmark-rastrigin",
+         .name = "Rastrigin function",
+         .box = sq(5.12),
+         .nodes = 161,
+         .surface_nodes = 81},
+        {.id = FUNC_SCHWEFEL,
+         .file = "benchmark-schwefel",
+         .name = "Schwefel function",
+         .box = sq(500.),
+         .nodes = 161,
+         .surface_nodes = 81},
+        {.id = FUNC_NEGPARABOLA,
+         .file = "benchmark-negative-parabola",
+         .name = "Negative parabola",
+         .box = sq(10.),
+         .nodes = 101,
+         .surface_nodes = 41},
+        {.id = FUNC_ACKLEY_CANONICAL,
+         .file = "benchmark-ackley-canonical",
+         .name = "Ackley function",
+         .box = sq(10.),
+         .nodes = 201,
+         .surface_nodes = 81},
+        {.id = FUNC_GRIEWANK,
+         .file = "benchmark-griewank",
+         .name = "Griewank function",
+         .box = sq(40.),
+         .nodes = 201,
+         .surface_nodes = 81},
+        {.id = FUNC_LEVY,
+         .file = "benchmark-levy",
+         .name = "Levy function",
+         .box = sq(10.),
+         .nodes = 201,
+         .surface_nodes = 101},
         // The minimum of x^4 - 16 x^2 + 5 x, the root of 4 x^3 - 32 x + 5 near -2.9, in each axis.
-        {FUNC_STYBLINSKI_TANG,
-         "benchmark-styblinski-tang",
-         "Styblinski-Tang function",
-         sq(5.),
-         161,
-         61,
-         false,
-         std::array<double, 2>{-2.903534, -2.903534}},
+        {.id = FUNC_STYBLINSKI_TANG,
+         .file = "benchmark-styblinski-tang",
+         .name = "Styblinski-Tang function",
+         .box = sq(5.),
+         .nodes = 161,
+         .surface_nodes = 61,
+         .log_map = false,
+         .minimum = std::array<double, 2>{-2.903534, -2.903534}},
         // With n = 2 the weights are 1 and 10^6, so over [-5, 5] in both parameters the function
         // is a valley along x_1 a few pixels wide. Over a hundredth of that range in x_2 its level
         // lines are visible as ellipses, ten times as long as wide on the drawn axes; the map
         // shows log10(1 + f), as the values still span three decades.
-        {FUNC_ELLIPSOID,
-         "benchmark-ellipsoid",
-         "Ellipsoid function",
-         {-5., 5., -0.05, 0.05},
-         201,
-         81,
-         true},
+        {.id = FUNC_ELLIPSOID,
+         .file = "benchmark-ellipsoid",
+         .name = "Ellipsoid function",
+         .box = {-5., 5., -0.05, 0.05},
+         .nodes = 201,
+         .surface_nodes = 81,
+         .log_map = true},
         // Its narrowest ridge, near x_2 = pi, is about 0.2 wide: a dozen evaluations across it.
-        {FUNC_MICHALEWICZ,
-         "benchmark-michalewicz",
-         "Michalewicz function",
-         {0., GBM_PI, 0., GBM_PI},
-         201,
-         81},
+        {.id = FUNC_MICHALEWICZ,
+         .file = "benchmark-michalewicz",
+         .name = "Michalewicz function",
+         .box = {0., GBM_PI, 0., GBM_PI},
+         .nodes = 201,
+         .surface_nodes = 81},
         // The quartic term makes the values span five decades over the domain.
-        {FUNC_ZAKHAROV,
-         "benchmark-zakharov",
-         "Zakharov function",
-         {-5., 10., -5., 10.},
-         201,
-         81,
-         true},
+        {.id = FUNC_ZAKHAROV,
+         .file = "benchmark-zakharov",
+         .name = "Zakharov function",
+         .box = {-5., 10., -5., 10.},
+         .nodes = 201,
+         .surface_nodes = 81,
+         .log_map = true},
     };
 
     // Each minimum a cut marks is the global one the appendix states, f = 0 at the origin; a point

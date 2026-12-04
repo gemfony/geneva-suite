@@ -65,13 +65,8 @@ bool loadImageToRGB(const std::string &, std::vector<unsigned char> &, int &, in
 bool loadImageToFloat(const std::string &, std::vector<float> &, int &, int &);
 
 /** @brief Writes an image in RGB format to disc */
-bool saveRGBImageToFile(
-    const std::string &,
-    const std::vector<unsigned char> &,
-    const int,
-    const int
-);
+bool saveRGBImageToFile(const std::string &, const std::vector<unsigned char> &, int, int);
 
 /** @brief Writes an image in float format to disc */
-bool saveFloatImageToFile(const std::string &, const std::vector<float> &, const int, const int);
+bool saveFloatImageToFile(const std::string &, const std::vector<float> &, int, int);
 } /* namespace Gem::Common */

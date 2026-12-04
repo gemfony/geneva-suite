@@ -59,7 +59,7 @@ namespace {
  */
 Individuals::solverFunction parseBenchmarkFunction(const std::string &name) {
     std::string up = name;
-    std::transform(up.begin(), up.end(), up.begin(), [](unsigned char c) {
+    std::ranges::transform(up, up.begin(), [](unsigned char c) {
         return static_cast<char>(std::toupper(c));
     });
     if(const auto function = Gem::Common::enumFromName<Individuals::solverFunction>(up)) {
@@ -108,44 +108,44 @@ GAlgorithmBenchmarkRunner::GAlgorithmBenchmarkRunner(BenchmarkConfig cfg)
  * with GConsumerRegistryT::setConsumer() by the caller before this is invoked.
  */
 std::vector<GAlgorithmBenchmarkResult> GAlgorithmBenchmarkRunner::run() {
-    GEM_LOGGER << "GAlgorithmBenchmarkRunner: starting benchmark." << std::endl
-               << "  function=" << cfg_.functionName << "  dims=" << cfg_.nDimensions
-               << "  nRuns=" << cfg_.nRuns << std::endl
+    GEM_LOGGER << "GAlgorithmBenchmarkRunner: starting benchmark." << '\n'
+               << "  function=" << cfg_.function_name << "  dims=" << cfg_.n_dimensions
+               << "  nRuns=" << cfg_.n_runs << '\n'
                << GEM_LOGGING;
 
     // Individual configuration (shared across all runs). GFunctionIndividual is a flat individual driven
     // by the generic GIndividualFactory; this benchmark needs a specific genome DIMENSION, so it builds
     // individuals directly through the static hooks rather than through the factory (whose par_dim is fixed
     // by the config file).
-    Individuals::GFunctionIndividual::Config indCfg =
-        readIndividualConfig(cfg_.individualConfigFile);
-    indCfg.par_dim = cfg_.nDimensions;
+    Individuals::GFunctionIndividual::Config ind_cfg =
+        readIndividualConfig(cfg_.individual_config_file);
+    ind_cfg.par_dim = cfg_.n_dimensions;
 
-    std::vector<GAlgorithmBenchmarkResult> allResults;
-    allResults.reserve(cfg_.algorithms.size());
+    std::vector<GAlgorithmBenchmarkResult> all_results;
+    all_results.reserve(cfg_.algorithms.size());
 
     for(const auto &entry : cfg_.algorithms) {
-        std::vector<GBenchmarkRunResult> rawRuns;
-        rawRuns.reserve(cfg_.nRuns);
+        std::vector<GBenchmarkRunResult> raw_runs;
+        raw_runs.reserve(cfg_.n_runs);
 
-        GEM_LOGGER << "--- Algorithm: " << entry.tag << " (" << entry.mnemonic << ") ---"
-                   << std::endl
+        GEM_LOGGER << "--- Algorithm: " << entry.tag << " (" << entry.mnemonic << ") ---" << '\n'
                    << GEM_LOGGING;
 
-        for(std::uint32_t r = 0; r < static_cast<std::uint32_t>(cfg_.nRuns); ++r) {
-            auto result = runOne(entry, r, indCfg);
-            std::cout << "  run " << r << "  fitness=" << result.finalFitness
-                      << "  iter=" << result.iterationsConsumed << "  t=" << result.wallTimeSeconds
-                      << "s"
-                      << "  reason=" << Gem::Common::enumName(result.terminationReason)
-                      << std::endl;
-            rawRuns.push_back(std::move(result));
+        for(std::uint32_t r = 0; r < static_cast<std::uint32_t>(cfg_.n_runs); ++r) {
+            auto result = runOne(entry, r, ind_cfg);
+            std::cout << "  run " << r << "  fitness=" << result.final_fitness
+                      << "  iter=" << result.iterations_consumed
+                      << "  t=" << result.wall_time_seconds << "s"
+                      << "  reason=" << Gem::Common::enumName(result.termination_reason) << '\n';
+            raw_runs.push_back(std::move(result));
         }
 
-        allResults.push_back(aggregate(entry.tag, cfg_.functionName, cfg_.nDimensions, rawRuns));
+        all_results.push_back(
+            aggregate(entry.tag, cfg_.function_name, cfg_.n_dimensions, raw_runs)
+        );
     }
 
-    return allResults;
+    return all_results;
 }
 
 /******************************************************************************/
@@ -154,7 +154,7 @@ std::vector<GAlgorithmBenchmarkResult> GAlgorithmBenchmarkRunner::run() {
  */
 void GAlgorithmBenchmarkRunner::emitConfigs() {
     // The shared individual configuration (create-if-absent / rewritten in update-in-place mode).
-    (void)readIndividualConfig(cfg_.individualConfigFile);
+    (void)readIndividualConfig(cfg_.individual_config_file);
 
     // Each configured algorithm's configuration, materialized by constructing its factory -- the same
     // call runOne() makes, minus the optimization run.
@@ -169,9 +169,9 @@ void GAlgorithmBenchmarkRunner::emitConfigs() {
  */
 GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     const AlgorithmEntry &entry,
-    std::uint32_t runIdx,
-    const Individuals::GFunctionIndividual::Config &indCfg
-) {
+    std::uint32_t run_idx,
+    const Individuals::GFunctionIndividual::Config &ind_cfg
+) const {
     // Create algorithm from factory + config file
     auto alg = makeAlgorithm(entry);
 
@@ -179,21 +179,22 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     // caller registered before run()).
 
     // Attach termination monitor
-    auto monitor = std::make_shared<GBenchmarkTerminationMonitor>();
+    auto const monitor = std::make_shared<GBenchmarkTerminationMonitor>();
     alg->registerMonitor(monitor);
 
     // Build a fresh individual fully configured the way the factory's get_as<>() would be (base options
     // from the config file), with the benchmark's genome dimension, then set its demo function.
     // benchmarkFunction overrides whatever GFunctionIndividual.json specifies;
     // an unrecognised name is a fatal config error, not a silent fallback.
-    auto ind = Individuals::GFunctionIndividual::buildConfigured(indCfg, cfg_.individualConfigFile);
-    ind->setDemoFunction(parseBenchmarkFunction(cfg_.functionName));
+    auto const ind =
+        Individuals::GFunctionIndividual::buildConfigured(ind_cfg, cfg_.individual_config_file);
+    ind->setDemoFunction(parseBenchmarkFunction(cfg_.function_name));
     alg->push_back(ind->clone());
 
     // The genome carries only structure; its Gauss / bi-Gauss adaptor lives on an OA-owned config built
     // from the same parameters. Hand it to the algorithm (a no-op for non-adapting algorithms like swarm /
     // CGD; adopted by EA / SA, which otherwise hard-error at init() for want of an explicit config).
-    alg->setAdaptionConfig(Individuals::GFunctionIndividual::buildAdaptionConfig(*ind, indCfg));
+    alg->setAdaptionConfig(Individuals::GFunctionIndividual::buildAdaptionConfig(*ind, ind_cfg));
 
     // Time the optimization
     const auto t0 = std::chrono::steady_clock::now();
@@ -201,15 +202,15 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     const auto t1 = std::chrono::steady_clock::now();
 
     GBenchmarkRunResult result;
-    result.algorithmTag = entry.tag;
-    result.functionName = cfg_.functionName;
-    result.nDimensions = cfg_.nDimensions;
-    result.runIndex = runIdx;
-    result.finalFitness = monitor->finalFitness;
-    result.iterationsConsumed = monitor->finalIteration;
-    result.wallTimeSeconds = std::chrono::duration<double>(t1 - t0).count();
-    result.terminationReason = monitor->terminationReason;
-    result.targetReached = monitor->targetReached;
+    result.algorithm_tag = entry.tag;
+    result.function_name = cfg_.function_name;
+    result.n_dimensions = cfg_.n_dimensions;
+    result.run_index = run_idx;
+    result.final_fitness = monitor->final_fitness;
+    result.iterations_consumed = monitor->final_iteration;
+    result.wall_time_seconds = std::chrono::duration<double>(t1 - t0).count();
+    result.termination_reason = monitor->termination_reason;
+    result.target_reached = monitor->target_reached;
     return result;
 }
 
@@ -224,22 +225,23 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
 std::unique_ptr<OA::GOptimizationAlgorithmBase>
 GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
     if(entry.mnemonic == "ea") {
-        return OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>(entry.configFile)
+        return OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>(entry.config_file)
             .get<OA::GOptimizationAlgorithmBase>();
     }
     if(entry.mnemonic == "sa") {
-        return OA::GOptimizationAlgorithmFactoryT<OA::GSimulatedAnnealing>(entry.configFile)
+        return OA::GOptimizationAlgorithmFactoryT<OA::GSimulatedAnnealing>(entry.config_file)
             .get<OA::GOptimizationAlgorithmBase>();
     }
     if(entry.mnemonic == "swarm") {
-        return OA::GOptimizationAlgorithmFactoryT<OA::GSwarmAlgorithm>(entry.configFile)
+        return OA::GOptimizationAlgorithmFactoryT<OA::GSwarmAlgorithm>(entry.config_file)
             .get<OA::GOptimizationAlgorithmBase>();
     }
     if(entry.mnemonic == "gd" || entry.mnemonic == "cgd") {
         // The tag "gd" selects the steepest-descent mode of the conjugate gradient descent: produce
         // a CGD and, for "gd", force steepest descent.
-        auto p = OA::GOptimizationAlgorithmFactoryT<OA::GConjugateGradientDescent>(entry.configFile)
-                     .get<OA::GOptimizationAlgorithmBase>();
+        auto p =
+            OA::GOptimizationAlgorithmFactoryT<OA::GConjugateGradientDescent>(entry.config_file)
+                .get<OA::GOptimizationAlgorithmBase>();
         if(entry.mnemonic == "gd") {
             if(auto *cgd = dynamic_cast<OA::GConjugateGradientDescent *>(p.get())) {
                 cgd->settings().gradient_method = OA::gradientMethod::STEEPEST_DESCENT;
@@ -258,45 +260,46 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
  */
 GAlgorithmBenchmarkResult GAlgorithmBenchmarkRunner::aggregate(
     const std::string &tag,
-    const std::string &funcName,
-    std::uint32_t nDims,
+    const std::string &func_name,
+    std::uint32_t n_dims,
     const std::vector<GBenchmarkRunResult> &runs
 ) {
     GAlgorithmBenchmarkResult agg;
-    agg.algorithmTag = tag;
-    agg.functionName = funcName;
-    agg.nDimensions = nDims;
-    agg.nRuns = runs.size();
-    agg.rawRuns = runs;
+    agg.algorithm_tag = tag;
+    agg.function_name = func_name;
+    agg.n_dimensions = n_dims;
+    agg.n_runs = runs.size();
+    agg.raw_runs = runs;
 
-    if(runs.empty())
+    if(runs.empty()) {
         return agg;
+    }
 
     const auto fitness =
-        runs | std::views::transform([](const GBenchmarkRunResult &r) { return r.finalFitness; }) |
+        runs | std::views::transform([](const GBenchmarkRunResult &r) { return r.final_fitness; }) |
         std::ranges::to<std::vector<double>>();
     const auto iterations = runs | std::views::transform([](const GBenchmarkRunResult &r) {
-                                return static_cast<double>(r.iterationsConsumed);
+                                return static_cast<double>(r.iterations_consumed);
                             }) |
                             std::ranges::to<std::vector<double>>();
-    const auto wallTime =
+    const auto wall_time =
         runs |
-        std::views::transform([](const GBenchmarkRunResult &r) { return r.wallTimeSeconds; }) |
+        std::views::transform([](const GBenchmarkRunResult &r) { return r.wall_time_seconds; }) |
         std::ranges::to<std::vector<double>>();
-    const auto successCount =
-        std::ranges::count_if(runs, [](const GBenchmarkRunResult &r) { return r.targetReached; });
+    const auto success_count =
+        std::ranges::count_if(runs, [](const GBenchmarkRunResult &r) { return r.target_reached; });
 
     auto [mf, sf] = Gem::Common::GStandardDeviation(fitness);
     auto [mi, si] = Gem::Common::GStandardDeviation(iterations);
-    auto [mw, sw] = Gem::Common::GStandardDeviation(wallTime);
+    auto [mw, sw] = Gem::Common::GStandardDeviation(wall_time);
 
-    agg.meanFinalFitness = mf;
-    agg.sigmaFinalFitness = sf;
-    agg.meanIterations = mi;
-    agg.sigmaIterations = si;
-    agg.meanWallTime = mw;
-    agg.sigmaWallTime = sw;
-    agg.successRate = static_cast<double>(successCount) / static_cast<double>(runs.size());
+    agg.mean_final_fitness = mf;
+    agg.sigma_final_fitness = sf;
+    agg.mean_iterations = mi;
+    agg.sigma_iterations = si;
+    agg.mean_wall_time = mw;
+    agg.sigma_wall_time = sw;
+    agg.success_rate = static_cast<double>(success_count) / static_cast<double>(runs.size());
 
     return agg;
 }

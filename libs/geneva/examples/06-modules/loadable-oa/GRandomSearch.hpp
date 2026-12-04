@@ -83,6 +83,7 @@ struct GRandomSearchSettings : GOptimizationAlgorithmSettings {
     }
 
     /** @brief Refuses settings that do not fit: the base's, and an empty population */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const {
         GOptimizationAlgorithmSettings::check();
         Gem::Common::checkThat(population_size > 0, "The population size is 0");

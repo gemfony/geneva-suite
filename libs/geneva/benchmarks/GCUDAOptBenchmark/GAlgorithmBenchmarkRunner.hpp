@@ -65,9 +65,9 @@ namespace Gem::Geneva::Benchmarks {
  * @brief Configuration for one algorithm entry in the benchmark.
  */
 struct AlgorithmEntry {
-    std::string tag;        ///< Free label, e.g. "ea_pop100"
-    std::string mnemonic;   ///< Algorithm type: "ea", "sa", "swarm", "gd", or "cgd"
-    std::string configFile; ///< Path to algorithm-specific JSON config
+    std::string tag;         ///< Free label, e.g. "ea_pop100"
+    std::string mnemonic;    ///< Algorithm type: "ea", "sa", "swarm", "gd", or "cgd"
+    std::string config_file; ///< Path to algorithm-specific JSON config
 };
 
 /******************************************************************************/
@@ -75,13 +75,13 @@ struct AlgorithmEntry {
  * @brief Top-level configuration for GAlgorithmBenchmarkRunner.
  */
 struct BenchmarkConfig {
-    std::string functionName{"PARABOLA"}; ///< GFunctionIndividual demo function name
-    std::uint32_t nDimensions{10};        ///< Parameter dimension
-    std::size_t nRuns{30};                ///< Runs per algorithm entry
-    std::string individualConfigFile{Individuals::GFUNCTIONINDIVIDUALCONFIGFILE};
-    std::size_t batchSize{0};               ///< 0 = flush by timeout
-    std::uint32_t flushTimeoutMs{50};       ///< Flush timeout in ms (batchSize==0)
-    std::string outputDir{"."};             ///< Directory for output CSV files
+    std::string function_name{"PARABOLA"}; ///< GFunctionIndividual demo function name
+    std::uint32_t n_dimensions{10};        ///< Parameter dimension
+    std::size_t n_runs{30};                ///< Runs per algorithm entry
+    std::string individual_config_file{Individuals::GFUNCTIONINDIVIDUALCONFIGFILE};
+    std::size_t batch_size{0};              ///< 0 = flush by timeout
+    std::uint32_t flush_timeout_ms{50};     ///< Flush timeout in ms (batch_size==0)
+    std::string output_dir{"."};            ///< Directory for output CSV files
     std::vector<AlgorithmEntry> algorithms; ///< Algorithm entries to benchmark
 };
 
@@ -104,60 +104,61 @@ class GBenchmarkTerminationMonitor final : public OA::GBasePluggableOM {
 
 public:
     GBenchmarkTerminationMonitor() = default;
-    GBenchmarkTerminationMonitor(const GBenchmarkTerminationMonitor &) = default;
-    ~GBenchmarkTerminationMonitor() override = default;
 
     // Results populated at INFOEND
-    double finalFitness{0.0};
-    std::uint32_t finalIteration{0};
-    TerminationReason terminationReason{TerminationReason::Unknown};
-    bool targetReached{false};
+    double final_fitness{0.0};
+    std::uint32_t final_iteration{0};
+    TerminationReason termination_reason{TerminationReason::UNKNOWN};
+    bool target_reached{false};
 
 protected:
     void load_(const OA::GBasePluggableOM *cp) override {
         const auto *p = dynamic_cast<const GBenchmarkTerminationMonitor *>(cp);
-        if(!p)
+        if(!p) {
             throw std::bad_cast{};
+        }
         OA::GBasePluggableOM::load_(cp);
-        finalFitness = p->finalFitness;
-        finalIteration = p->finalIteration;
-        terminationReason = p->terminationReason;
-        targetReached = p->targetReached;
+        final_fitness = p->final_fitness;
+        final_iteration = p->final_iteration;
+        termination_reason = p->termination_reason;
+        target_reached = p->target_reached;
     }
 
 private:
-    OA::GBasePluggableOM *clone_() const override {
+    [[nodiscard]] OA::GBasePluggableOM *clone_() const override {
         return new GBenchmarkTerminationMonitor(*this);
     }
 
     void
     informationFunction_(infoMode mode, OA::GOptimizationAlgorithmBase const *const goa) override {
-        if(mode != infoMode::INFOEND)
+        if(mode != infoMode::INFOEND) {
             return;
+        }
 
-        finalIteration = goa->getIteration();
-        finalFitness = std::get<0>(goa->getBestKnownPrimaryFitness());
+        final_iteration = goa->getIteration();
+        final_fitness = std::get<0>(goa->getBestKnownPrimaryFitness());
 
         // stallHalt() and stallHaltSet() are private; replicate with public API:
         // settings().max_stall_iterations != 0 guards whether the criterion is active, and the run
         // halts as soon as the counter reaches the maximum. (No unit test: this monitor belongs to the
         // GPU benchmark program, which has no unit-test target and runs only with a GPU.)
-        const bool stallExceeded = (goa->settings().max_stall_iterations != 0u) &&
-                                   (goa->getStallCounter() >= goa->settings().max_stall_iterations);
+        const bool stall_exceeded =
+            (goa->settings().max_stall_iterations != 0u) &&
+            (goa->getStallCounter() >= goa->settings().max_stall_iterations);
 
-        if(stallExceeded) {
-            terminationReason = TerminationReason::StallThreshold;
+        if(stall_exceeded) {
+            termination_reason = TerminationReason::STALL_THRESHOLD;
         }
         else if(
             goa->settings().has_quality_threshold &&
             goa->getIteration() < goa->settings().max_iterations
         ) {
             // Ended early with quality threshold active → target was reached
-            terminationReason = TerminationReason::QualityThreshold;
-            targetReached = true;
+            termination_reason = TerminationReason::QUALITY_THRESHOLD;
+            target_reached = true;
         }
         else {
-            terminationReason = TerminationReason::MaxIterations;
+            termination_reason = TerminationReason::MAX_ITERATIONS;
         }
     }
 };
@@ -205,19 +206,19 @@ public:
     void emitConfigs();
 
 private:
-    GBenchmarkRunResult runOne(
+    [[nodiscard]] GBenchmarkRunResult runOne(
         const AlgorithmEntry &entry,
-        std::uint32_t runIdx,
-        const Individuals::GFunctionIndividual::Config &indCfg
-    );
+        std::uint32_t run_idx,
+        const Individuals::GFunctionIndividual::Config &ind_cfg
+    ) const;
 
     static std::unique_ptr<OA::GOptimizationAlgorithmBase>
     makeAlgorithm(const AlgorithmEntry &entry);
 
     static GAlgorithmBenchmarkResult aggregate(
         const std::string &tag,
-        const std::string &funcName,
-        std::uint32_t nDims,
+        const std::string &func_name,
+        std::uint32_t n_dims,
         const std::vector<GBenchmarkRunResult> &runs
     );
 

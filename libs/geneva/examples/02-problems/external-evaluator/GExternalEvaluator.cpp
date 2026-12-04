@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
     // line, option by option: --n_worker_threads sets the threads, --consumer another consumer.
     launcher.setConsumer(Gem::Courtier::GStdThreadConsumerConfig{.nThreads = 4});
 
-    auto produce = [&geneva] {
+    auto const produce = [&geneva] {
         GOptimizer go(geneva);
 
         // Create a factory for GExternalEvaluatorIndividual objects and perform
@@ -79,12 +79,12 @@ int main(int argc, char **argv) {
             go.optimize().getBestGlobalIndividual<Individuals::GExternalEvaluatorIndividual>();
 
         // Extract the best individuals found
-        auto const bestInds =
+        auto const best_inds =
             go.getBestGlobalIndividuals<Individuals::GExternalEvaluatorIndividual>();
 
         // archive() is a static function of GExternalEvaluatorIndividual; it reads the program and
         // the run id from the archived individuals themselves
-        Individuals::GExternalEvaluatorIndividual::archive(bestInds);
+        Individuals::GExternalEvaluatorIndividual::archive(best_inds);
 
         // The factory will, upon its deletion at the end of this function, call the external evaluator with
         // the --finalize switch (via GExternalEvaluatorIndividual::finalize, the factory's teardown hook)

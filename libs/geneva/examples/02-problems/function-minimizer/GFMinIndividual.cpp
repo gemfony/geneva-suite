@@ -44,40 +44,14 @@
 
 namespace Gem::Geneva {
 
-/******************************************************************************/
-/**
- * The default constructor. Data members may be initialized in the class body.
- */
-GFMinIndividual::GFMinIndividual() { /* nothing */
-}
-
-/******************************************************************************/
-/**
- * A standard copy constructor
- *
- * @param cp A copy of another GFMinIndividual
- */
-GFMinIndividual::GFMinIndividual(const GFMinIndividual &cp)
-  : Genome::GGenomeT<GFMinIndividual>(cp)
-  , targetFunction_(cp.targetFunction_)
-  , seed_sigma_(cp.seed_sigma_) { /* nothing */
-}
-
-/******************************************************************************/
-/**
- * The standard destructor
- */
-GFMinIndividual::~GFMinIndividual() { /* nothing */
-}
-
 /*******************************************************************************************/
 /**
  * Allows to set the demo function
  *
- * @param tF The id of the demo function
+ * @param target_function The id of the demo function
  */
-void GFMinIndividual::setTargetFunction(targetFunction tF) {
-    targetFunction_ = tF;
+void GFMinIndividual::setTargetFunction(TargetFunction target_function) {
+    target_function_ = target_function;
 }
 
 /*******************************************************************************************/
@@ -86,8 +60,8 @@ void GFMinIndividual::setTargetFunction(targetFunction tF) {
  *
  * @return The id of the currently selected demo function
  */
-targetFunction GFMinIndividual::getTargetFunction() const {
-    return targetFunction_;
+TargetFunction GFMinIndividual::getTargetFunction() const {
+    return target_function_;
 }
 
 /*******************************************************************************************/
@@ -114,20 +88,20 @@ double GFMinIndividual::getAverageSigma() const {
  */
 std::vector<double> GFMinIndividual::evaluate() {
     // Retrieve the parameters
-    auto const parVec = this->parameterValues<double>();
+    auto const par_vec = this->parameterValues<double>();
 
     // Perform the actual calculation
-    switch(targetFunction_) {
+    switch(target_function_) {
     //-----------------------------------------------------------
     // A simple, multi-dimensional parabola
-    case targetFunction::GFM_PARABOLA:
-        return {parabola(parVec)};
+    case TargetFunction::GFM_PARABOLA:
+        return {parabola(par_vec)};
 
     //-----------------------------------------------------------
     // A "noisy" parabola, i.e. a parabola with a very large
     // number of overlaid local optima
-    case targetFunction::GFM_NOISYPARABOLA:
-        return {noisyParabola(parVec)};
+    case TargetFunction::GFM_NOISYPARABOLA:
+        return {noisyParabola(par_vec)};
         //-----------------------------------------------------------
     };
 
@@ -139,9 +113,9 @@ std::vector<double> GFMinIndividual::evaluate() {
 /**
  * A simple n-dimensional parabola
  */
-double GFMinIndividual::parabola(const std::vector<double> &parVec) {
+double GFMinIndividual::parabola(const std::vector<double> &par_vec) {
     return std::ranges::fold_left(
-        parVec | std::views::transform([](double x) { return Gem::Common::gsquared(x); }),
+        par_vec | std::views::transform([](double x) { return Gem::Common::gsquared(x); }),
         0.,
         std::plus{}
     );
@@ -151,9 +125,9 @@ double GFMinIndividual::parabola(const std::vector<double> &parVec) {
 /**
  * A "noisy" parabola
  */
-double GFMinIndividual::noisyParabola(const std::vector<double> &parVec) {
+double GFMinIndividual::noisyParabola(const std::vector<double> &par_vec) {
     const double xsquared = std::ranges::fold_left(
-        parVec | std::views::transform([](double x) { return Gem::Common::gsquared(x); }),
+        par_vec | std::views::transform([](double x) { return Gem::Common::gsquared(x); }),
         0.,
         std::plus{}
     );
@@ -174,7 +148,7 @@ Genome::GenomeData GFMinIndividual::buildGenome(const Config &c) {
     Genome::GGenomeBuilder b;
     b.addDoubles(
         c.par_dim,
-        Genome::Bounds{c.min_var, c.max_var}
+        Genome::Bounds{.lower = c.min_var, .upper = c.max_var}
     ); // structure only; the adaptor lives on the OA config
     return b.build();
 }
@@ -206,4 +180,4 @@ void GFMinIndividual::applyConfig(GFMinIndividual &ind, const Config &c) {
 
 /******************************************************************************/
 
-}
+} // namespace Gem::Geneva

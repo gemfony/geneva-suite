@@ -67,15 +67,15 @@ int main(int argc, char **argv) {
             GOptimizationBenchmarkConfig const gbc("./config/GOptimizationBenchmark.json");
 
             // Loop over all dimensions and the number of tests in each dimension
-            std::size_t const nTests = gbc.getNTests();
-            std::vector<xyWE> resultVec; // Will hold the results for each dimension
-            std::vector<xyWE> timingVec; // Will hold the results for each dimension
-            std::vector<std::uint32_t> dimVec =
+            std::size_t const n_tests = gbc.getNTests();
+            std::vector<xyWE> result_vec; // Will hold the results for each dimension
+            std::vector<xyWE> timing_vec; // Will hold the results for each dimension
+            std::vector<std::uint32_t> dim_vec =
                 gbc.getParDim(); // Will hold the dimensions for each test row
             std::vector<std::uint32_t>::iterator it;
-            std::string functionName;
-            std::string functionCode;
-            std::tuple<double, double> varBoundaries;
+            std::string function_name;
+            std::string function_code;
+            std::tuple<double, double> var_boundaries;
 
             // Read the GFunctionIndividual configuration once. GFunctionIndividual is a flat individual driven by
             // the generic GIndividualFactory; this benchmark needs a different genome DIMENSION per row, so it
@@ -83,30 +83,31 @@ int main(int argc, char **argv) {
             // rather than through the factory (whose par_dim comes fixed from the config file).
             // The file also holds the base GGenome options, which buildConfigured() reads; they are
             // bound here as well, so that they are not unknown keys of this read.
-            Individuals::GFunctionIndividual::Config gfiCfg;
+            Individuals::GFunctionIndividual::Config gfi_cfg;
             {
                 Gem::Common::GParserBuilder gpb;
-                Gem::Common::registerFileSettings(gpb, gfiCfg);
+                Gem::Common::registerFileSettings(gpb, gfi_cfg);
                 Individuals::GFunctionIndividual base_options;
                 base_options.addConfigurationOptions(gpb);
                 gpb.parseConfigFile(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
             }
 
-            for(it = dimVec.begin(); it != dimVec.end(); ++it) {
+            for(it = dim_vec.begin(); it != dim_vec.end(); ++it) {
                 // Individual test results go here
-                std::vector<double> bestResult;
+                std::vector<double> best_result;
                 // The time consumed until the optimization was terminated
-                std::vector<double> timeConsumed;
+                std::vector<double> time_consumed;
                 // Holds timing measurements
-                std::chrono::system_clock::time_point startTime, endTime;
+                std::chrono::system_clock::time_point start_time;
+                std::chrono::system_clock::time_point end_time;
 
-                std::cout << "Starting new measurement with dimension " << *it << std::endl;
+                std::cout << "Starting new measurement with dimension " << *it << '\n';
 
                 // Set the appropriate dimension of the function individuals
-                gfiCfg.par_dim = *it;
+                gfi_cfg.par_dim = *it;
 
                 // Run the desired number of tests
-                for(std::size_t test = 0; test < nTests; test++) {
+                for(std::size_t test = 0; test < n_tests; test++) {
                     // Create a GOptimizer-object for the loop
                     GOptimizer go_loop(geneva);
 
@@ -114,7 +115,7 @@ int main(int argc, char **argv) {
                     // would be (base options + demo function from the config file), but with the swept par_dim.
                     std::shared_ptr<Individuals::GFunctionIndividual> const g =
                         Individuals::GFunctionIndividual::buildConfigured(
-                            gfiCfg,
+                            gfi_cfg,
                             Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
                         );
 
@@ -139,54 +140,65 @@ int main(int argc, char **argv) {
                     // same parameters (rebuilt here from g, whose dimension varies per measurement). Register it
                     // for the adapting algorithms (EA / SA).
                     go_loop.registerAdaptionConfig(
-                        Individuals::GFunctionIndividual::buildAdaptionConfig(*g, gfiCfg)
+                        Individuals::GFunctionIndividual::buildAdaptionConfig(*g, gfi_cfg)
                     );
 
                     // Start recording of time
-                    startTime = std::chrono::system_clock::now();
+                    start_time = std::chrono::system_clock::now();
 
                     // Perform the actual optimization and extract the best individual
                     auto const p = go_loop.optimize()
                                        .getBestGlobalIndividual<Individuals::GFunctionIndividual>();
 
-                    endTime = std::chrono::system_clock::now();
+                    end_time = std::chrono::system_clock::now();
 
                     // Extract the function name in the first test row
-                    if(it == dimVec.begin() && test == 0) {
-                        functionName = Individuals::GFunctionIndividual::getStringRepresentation(
+                    if(it == dim_vec.begin() && test == 0) {
+                        function_name = Individuals::GFunctionIndividual::getStringRepresentation(
                             p->getDemoFunction()
                         );
-                        functionCode = Individuals::GFunctionIndividual::get2DROOTFunction(
+                        function_code = Individuals::GFunctionIndividual::get2DROOTFunction(
                             p->getDemoFunction()
                         );
-                        varBoundaries = std::tuple<double, double>{gfiCfg.min_var, gfiCfg.max_var};
+                        var_boundaries =
+                            std::tuple<double, double>{gfi_cfg.min_var, gfi_cfg.max_var};
                     }
 
                     // Add the fitness to the result vector
-                    bestResult.push_back(p->raw_fitness(0));
+                    best_result.push_back(p->raw_fitness(0));
 
                     // Add timing information to the result vector
-                    timeConsumed.push_back(
-                        std::chrono::duration<double>(endTime - startTime).count()
+                    time_consumed.push_back(
+                        std::chrono::duration<double>(end_time - start_time).count()
                     );
                 }
 
                 // Post process the vector, extracting mean and sigma
-                std::tuple<double, double> resultY = GStandardDeviation<double>(bestResult);
-                std::tuple<double, double> timing2 = GStandardDeviation<double>(timeConsumed);
+                std::tuple<double, double> result_y = GStandardDeviation<double>(best_result);
+                std::tuple<double, double> timing2 = GStandardDeviation<double>(time_consumed);
 
-                std::cout << std::endl
-                          << "best result = " << std::get<0>(resultY) << " +/- "
-                          << std::get<1>(resultY) << std::endl
+                std::cout << '\n'
+                          << "best result = " << std::get<0>(result_y) << " +/- "
+                          << std::get<1>(result_y) << '\n'
                           << "timing      = " << std::get<0>(timing2) << " +/- "
-                          << std::get<1>(timing2) << " s" << std::endl
-                          << std::endl;
+                          << std::get<1>(timing2) << " s" << '\n'
+                          << '\n';
 
-                xyWE const resultE(double(*it), 0., std::get<0>(resultY), std::get<1>(resultY));
-                xyWE const timingE(double(*it), 0., std::get<0>(timing2), std::get<1>(timing2));
+                xyWE const result_e(
+                    static_cast<double>(*it),
+                    0.,
+                    std::get<0>(result_y),
+                    std::get<1>(result_y)
+                );
+                xyWE const timing_e(
+                    static_cast<double>(*it),
+                    0.,
+                    std::get<0>(timing2),
+                    std::get<1>(timing2)
+                );
 
-                resultVec.push_back(resultE);
-                timingVec.push_back(timingE);
+                result_vec.push_back(result_e);
+                timing_vec.push_back(timing_e);
             }
 
             //-------------------------------------------------------------------------
@@ -205,12 +217,13 @@ int main(int argc, char **argv) {
             gopt_ptr->setYAxisLabel("Best Result");
 
             // Add the data to the plots
-            (*timing_ptr) & timingVec;
-            (*gopt_ptr) & resultVec;
+            (*timing_ptr) & timing_vec;
+            (*gopt_ptr) & result_vec;
 
             // Create the canvas
-            std::string const canvasLabel = "Optimization benchmarks for function " + functionName;
-            GPlotDesigner gpd(canvasLabel, 1, 2);
+            std::string const canvas_label =
+                "Optimization benchmarks for function " + function_name;
+            GPlotDesigner gpd(canvas_label, 1, 2);
             gpd.setCanvasDimensions(800, 1200);
 
             // Register the two plots

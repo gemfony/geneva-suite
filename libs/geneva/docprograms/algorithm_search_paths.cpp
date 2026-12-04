@@ -131,8 +131,6 @@ public:
     static constexpr std::string_view class_name = "GSearchTraceMonitor";
 
     GSearchTraceMonitor() = default;
-    GSearchTraceMonitor(const GSearchTraceMonitor &) = default;
-    ~GSearchTraceMonitor() override = default;
 
     /**
      * @brief Wires the monitor to the series it fills.
@@ -240,143 +238,153 @@ makeIndividual(const Individuals::GFunctionIndividual::Config &c) {
  * @brief The ten showcases: each algorithm on a function that shows its particular strength.
  * @return The showcases, in the order of the manual's list of algorithms
  */
+// NOLINTNEXTLINE(readability-function-size) -- one table: a row per algorithm of the manual's list
 std::vector<Showcase> showcases() {
     using F = Individuals::solverFunction;
     using Ind = Individuals::GFunctionIndividual;
     using Cfg = Individuals::GFunctionIndividual::Config;
-    constexpr double pi = std::numbers::pi;
+    constexpr double PI = std::numbers::pi;
 
     return {
-        {"ea",
-         "Rastrigin",
-         F::RASTRIGIN,
-         -5.12,
-         5.12,
-         std::nullopt,
-         ITERATIONS,
-         [](Ind const &proto, Cfg const &c) {
-             auto oa = std::make_shared<OA::GEvolutionaryAlgorithm>();
-             oa->settings().population_size = 30;
-             oa->settings().n_parents = 6;
-             oa->push_back(proto.clone());
-             oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-         }},
-        {"sepcma",
-         "Ellipsoid",
-         F::ELLIPSOID,
-         -5.,
-         5.,
-         std::nullopt,
-         ITERATIONS,
-         [](Ind const &proto, Cfg const &) {
-             auto oa = std::make_shared<OA::GSepCmaEvolutionStrategy>();
-             oa->push_back(proto.clone());
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-         }},
-        {"sa",
-         "Styblinski-Tang",
-         F::STYBLINSKI_TANG,
-         -5.,
-         5.,
-         std::array<double, 2>{2.75, 2.75},
-         100,
-         [](Ind const &proto, Cfg const &c) {
-             auto oa = std::make_shared<OA::GSimulatedAnnealing>();
-             oa->settings().population_size = 30;
-             oa->settings().n_parents = 6;
-             oa->push_back(proto.clone());
-             oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-         }},
-        {"gsa",
-         "Schwefel",
-         F::SCHWEFEL,
-         -500.,
-         500.,
-         std::nullopt,
-         ITERATIONS,
-         [](Ind const &proto, Cfg const &) {
-             auto oa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
-             oa->settings().n_chains = 8;
-             oa->push_back(proto.clone());
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-         }},
-        {"swarm",
-         "Ackley",
-         F::ACKLEY_CANONICAL,
-         -32.768,
-         32.768,
-         std::nullopt,
-         ITERATIONS,
-         [](Ind const &proto, Cfg const &) {
-             auto oa = std::make_shared<OA::GSwarmAlgorithm>();
-             oa->settings().n_neighborhoods = 4;
-             oa->settings().n_neighborhood_members = 6; // 4 neighborhoods x 6 members
-             oa->push_back(proto.clone());
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-         }},
-        {"spso2011",
-         "Levy",
-         F::LEVY,
-         -10.,
-         10.,
-         std::nullopt,
-         ITERATIONS,
-         [](Ind const &proto, Cfg const &) {
-             auto oa = std::make_shared<OA::GStandardPSO2011>();
-             oa->settings().swarm_size = 24;
-             oa->push_back(proto.clone());
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-         }},
-        {"acor",
-         "Michalewicz",
-         F::MICHALEWICZ,
-         0.,
-         pi,
-         std::nullopt,
-         ITERATIONS,
-         [](Ind const &proto, Cfg const &) {
-             auto oa = std::make_shared<OA::GAntColonyOptimization>();
-             oa->settings().archive_size = 20;
-             oa->settings().n_ants = 10;
-             oa->push_back(proto.clone());
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-         }},
-        {"cgd",
-         "Rosenbrock",
-         F::ROSENBROCK,
-         -2.,
-         2.,
-         std::array<double, 2>{-1.2, 1.},
-         400,
-         [](Ind const &proto, Cfg const &) {
-             auto oa = std::make_shared<OA::GConjugateGradientDescent>();
-             oa->settings().n_starting_points = 1;
-             oa->push_back(proto.clone());
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-         }},
-        {"nm",
-         "Zakharov",
-         F::ZAKHAROV,
-         -5.,
-         10.,
-         std::array<double, 2>{8., 8.},
-         ITERATIONS,
-         [](Ind const &proto, Cfg const &) {
-             auto oa = std::make_shared<OA::GNelderMead>();
-             oa->push_back(proto.clone());
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
-         }},
-        {"ps",
-         "Berlich noisy parabola",
-         F::NOISYPARABOLA,
-         -4.,
-         4.,
-         std::nullopt,
-         ITERATIONS,
-         [](Ind const &proto, Cfg const &c) {
-             auto oa = std::make_shared<OA::GParameterScan>();
+        {.mnemonic = "ea",
+         .function_name = "Rastrigin",
+         .function = F::RASTRIGIN,
+         .lower = -5.12,
+         .upper = 5.12,
+         .start = std::nullopt,
+         .iterations = ITERATIONS,
+         .make =
+             [](Ind const &proto, Cfg const &c) {
+                 auto const oa = std::make_shared<OA::GEvolutionaryAlgorithm>();
+                 oa->settings().population_size = 30;
+                 oa->settings().n_parents = 6;
+                 oa->push_back(proto.clone());
+                 oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));
+                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             }},
+        {.mnemonic = "sepcma",
+         .function_name = "Ellipsoid",
+         .function = F::ELLIPSOID,
+         .lower = -5.,
+         .upper = 5.,
+         .start = std::nullopt,
+         .iterations = ITERATIONS,
+         .make =
+             [](Ind const &proto, Cfg const &) {
+                 auto const oa = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+                 oa->push_back(proto.clone());
+                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             }},
+        {.mnemonic = "sa",
+         .function_name = "Styblinski-Tang",
+         .function = F::STYBLINSKI_TANG,
+         .lower = -5.,
+         .upper = 5.,
+         .start = std::array<double, 2>{2.75, 2.75},
+         .iterations = 100,
+         .make =
+             [](Ind const &proto, Cfg const &c) {
+                 auto const oa = std::make_shared<OA::GSimulatedAnnealing>();
+                 oa->settings().population_size = 30;
+                 oa->settings().n_parents = 6;
+                 oa->push_back(proto.clone());
+                 oa->setAdaptionConfig(Ind::buildAdaptionConfig(proto, c));
+                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             }},
+        {.mnemonic = "gsa",
+         .function_name = "Schwefel",
+         .function = F::SCHWEFEL,
+         .lower = -500.,
+         .upper = 500.,
+         .start = std::nullopt,
+         .iterations = ITERATIONS,
+         .make =
+             [](Ind const &proto, Cfg const &) {
+                 auto const oa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+                 oa->settings().n_chains = 8;
+                 oa->push_back(proto.clone());
+                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             }},
+        {.mnemonic = "swarm",
+         .function_name = "Ackley",
+         .function = F::ACKLEY_CANONICAL,
+         .lower = -32.768,
+         .upper = 32.768,
+         .start = std::nullopt,
+         .iterations = ITERATIONS,
+         .make =
+             [](Ind const &proto, Cfg const &) {
+                 auto const oa = std::make_shared<OA::GSwarmAlgorithm>();
+                 oa->settings().n_neighborhoods = 4;
+                 oa->settings().n_neighborhood_members = 6; // 4 neighborhoods x 6 members
+                 oa->push_back(proto.clone());
+                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             }},
+        {.mnemonic = "spso2011",
+         .function_name = "Levy",
+         .function = F::LEVY,
+         .lower = -10.,
+         .upper = 10.,
+         .start = std::nullopt,
+         .iterations = ITERATIONS,
+         .make =
+             [](Ind const &proto, Cfg const &) {
+                 auto const oa = std::make_shared<OA::GStandardPSO2011>();
+                 oa->settings().swarm_size = 24;
+                 oa->push_back(proto.clone());
+                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             }},
+        {.mnemonic = "acor",
+         .function_name = "Michalewicz",
+         .function = F::MICHALEWICZ,
+         .lower = 0.,
+         .upper = PI,
+         .start = std::nullopt,
+         .iterations = ITERATIONS,
+         .make =
+             [](Ind const &proto, Cfg const &) {
+                 auto const oa = std::make_shared<OA::GAntColonyOptimization>();
+                 oa->settings().archive_size = 20;
+                 oa->settings().n_ants = 10;
+                 oa->push_back(proto.clone());
+                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             }},
+        {.mnemonic = "cgd",
+         .function_name = "Rosenbrock",
+         .function = F::ROSENBROCK,
+         .lower = -2.,
+         .upper = 2.,
+         .start = std::array<double, 2>{-1.2, 1.},
+         .iterations = 400,
+         .make =
+             [](Ind const &proto, Cfg const &) {
+                 auto const oa = std::make_shared<OA::GConjugateGradientDescent>();
+                 oa->settings().n_starting_points = 1;
+                 oa->push_back(proto.clone());
+                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             }},
+        {.mnemonic = "nm",
+         .function_name = "Zakharov",
+         .function = F::ZAKHAROV,
+         .lower = -5.,
+         .upper = 10.,
+         .start = std::array<double, 2>{8., 8.},
+         .iterations = ITERATIONS,
+         .make =
+             [](Ind const &proto, Cfg const &) {
+                 auto const oa = std::make_shared<OA::GNelderMead>();
+                 oa->push_back(proto.clone());
+                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             }},
+        {.mnemonic = "ps",
+         .function_name = "Berlich noisy parabola",
+         .function = F::NOISYPARABOLA,
+         .lower = -4.,
+         .upper = 4.,
+         .start = std::nullopt,
+         .iterations = ITERATIONS,
+         .make = [](Ind const &proto, Cfg const &c) {
+             auto const oa = std::make_shared<OA::GParameterScan>();
              oa->settings().scan_randomly = false; // a regular grid: the scan as a map
              oa->settings().parameter_options = "d(0, " + std::to_string(c.min_var) + ", " +
                                                 std::to_string(c.max_var) + ", 21), d(1, " +
@@ -393,6 +401,7 @@ std::vector<Showcase> showcases() {
  * @param s The showcase
  * @return true if the search recorded individuals and beat the average of the landscape
  */
+// NOLINTNEXTLINE(readability-function-size) -- one showcase as a linear script: the run, the search path it recorded and the figure
 bool runShowcase(Showcase const &s) {
     Individuals::GFunctionIndividual::Config problem;
     problem.par_dim = 2;
@@ -410,8 +419,10 @@ bool runShowcase(Showcase const &s) {
     for(std::size_t i = 0; i < MAP_NODES; ++i) {
         for(std::size_t j = 0; j < MAP_NODES; ++j) {
             const std::array<double, 2> p{
-                s.lower + (s.upper - s.lower) * double(i) / double(MAP_NODES - 1),
-                s.lower + (s.upper - s.lower) * double(j) / double(MAP_NODES - 1)
+                s.lower + (s.upper - s.lower) * static_cast<double>(i) /
+                              static_cast<double>(MAP_NODES - 1),
+                s.lower + (s.upper - s.lower) * static_cast<double>(j) /
+                              static_cast<double>(MAP_NODES - 1)
             };
             const double f = Benchmarks::eval(function, p.data(), 2);
             grid.push_back({p[0], p[1], f});
@@ -459,13 +470,13 @@ bool runShowcase(Showcase const &s) {
     const auto path_id = log.overlaySeries(landscape_id, path);
     //! [dietrich-projection#2]
 
-    auto monitor = std::make_shared<GSearchTraceMonitor>(log, points_id, path_id, map_z);
+    auto const monitor = std::make_shared<GSearchTraceMonitor>(log, points_id, path_id, map_z);
 
     auto proto = makeIndividual(problem);
     if(s.start.has_value()) {
         proto->assignValueVector<double>({(*s.start)[0], (*s.start)[1]});
     }
-    auto oa = s.make(*proto, problem);
+    auto const oa = s.make(*proto, problem);
     oa->settings().max_iterations = s.iterations;
     oa->settings().max_stall_iterations =
         s.iterations;                   // the figure wants the whole run, stalls included
@@ -475,7 +486,7 @@ bool runShowcase(Showcase const &s) {
 
     log.writeToFile("search-" + std::string(s.mnemonic) + ".C", plotBackend::ROOT);
 
-    const double f_mean = f_sum / double(grid.size());
+    const double f_mean = f_sum / static_cast<double>(grid.size());
     std::cout << "algorithm_search_paths: " << s.mnemonic << " on " << s.function_name
               << ": recorded " << monitor->nRecorded() << " individuals, best fitness "
               << monitor->bestFitness() << " (landscape mean " << f_mean << ", minimum " << f_min

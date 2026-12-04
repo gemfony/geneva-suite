@@ -75,10 +75,8 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GGPUParaboloid";
 
-public:
     /** @brief The factory installs the genome via setGenome(), so the default constructor leaves it empty. */
     GGPUParaboloid() = default;
-    GGPUParaboloid(const GGPUParaboloid &) = default;
 
     /** @brief The values read from this problem's configuration file (with in-source defaults). */
     struct Config {
@@ -107,7 +105,7 @@ public:
         Gem::Geneva::Genome::GGenomeBuilder b;
         b.addDoubles(
             c.par_dim,
-            Genome::Bounds{c.min, c.max}
+            Genome::Bounds{.lower = c.min, .upper = c.max}
         ); // structure only; the adaptor lives on the OA config
         return b.build();
     }

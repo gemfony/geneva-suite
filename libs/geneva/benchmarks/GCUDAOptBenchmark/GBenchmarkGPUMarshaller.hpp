@@ -75,7 +75,7 @@ public:
             const auto *first =
                 dynamic_cast<const Individuals::GFunctionIndividual *>(items.front().get());
             if(first != nullptr) {
-                funcId_ = static_cast<int>(first->getDemoFunction());
+                func_id_ = static_cast<int>(first->getDemoFunction());
             }
         }
         Gem::Geneva::GBaseGPUMarshallerT<double>::flatten(items, params_out);
@@ -83,15 +83,15 @@ public:
 
     /**
      * @brief The opaque problem constant is a single int: the benchmark function id. It is read from
-     * the batch in flatten(), which the consumer always calls first, so funcId_ is current here.
+     * the batch in flatten(), which the consumer always calls first, so func_id_ is current here.
      */
     [[nodiscard]] std::vector<std::byte> problemConstants() const override {
-        const auto bytes = std::as_bytes(std::span(&funcId_, 1));
+        const auto bytes = std::as_bytes(std::span(&func_id_, 1));
         return {bytes.begin(), bytes.end()};
     }
 
 private:
-    mutable int funcId_ = 0; ///< Benchmark function id, refreshed from the batch in flatten()
+    mutable int func_id_ = 0; ///< Benchmark function id, refreshed from the batch in flatten()
 };
 
 /******************************************************************************/

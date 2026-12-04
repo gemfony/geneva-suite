@@ -66,20 +66,20 @@ int main(int argc, char **argv) {
     // clang-format off
     //! [goptimizer-user-options#2]
     Individuals::trainingDataType tdt = Individuals::trainingDataType::TDTNONE;
-    std::string trainingDataFile = "./DataSets/hyper_sphere.dat";
+    std::string training_data_file = "./DataSets/hyper_sphere.dat";
     // two input nodes, one output node, two hidden layers with 4 nodes each
     std::string architecture = "2-4-4-1";
-    std::size_t nDataSets = 2000;
-    std::string resultProgram = "trainedNetwork.hpp";
-    std::string visualizationFile = "visualization.C";
+    std::size_t n_data_sets = 2000;
+    std::string result_program = "trainedNetwork.hpp";
+    std::string visualization_file = "visualization.C";
 
-    auto user_options = [&](GParserBuilder &gpb) {
+    auto const user_options = [&](GParserBuilder &gpb) {
         gpb.registerCLParameter<Individuals::trainingDataType>(
             "training_data_type", tdt, Individuals::trainingDataType::TDTNONE,
             "Specify training data to be produced"
         );
         gpb.registerCLParameter<std::string>(
-            "training_data_file", trainingDataFile, trainingDataFile,
+            "training_data_file", training_data_file, training_data_file,
             "The name of the file to which training data should be written"
         );
         gpb.registerCLParameter<std::string>(
@@ -87,14 +87,14 @@ int main(int argc, char **argv) {
             "The architecture of the network"
         );
         gpb.registerCLParameter<std::size_t>(
-            "n_data_sets", nDataSets, nDataSets, "The number of data sets to be produced"
+            "n_data_sets", n_data_sets, n_data_sets, "The number of data sets to be produced"
         );
         gpb.registerCLParameter<std::string>(
-            "result_program", resultProgram, resultProgram,
+            "result_program", result_program, result_program,
             "The name of the result program"
         );
         gpb.registerCLParameter<std::string>(
-            "visualization_file", visualizationFile, visualizationFile,
+            "visualization_file", visualization_file, visualization_file,
             "The name of the visualization file"
         );
     };
@@ -105,13 +105,13 @@ int main(int argc, char **argv) {
     // Every process, once the command line is read: the data sets, if we have been asked to
     // produce them (then the program ends), and the global options the individuals read --
     // a client evaluates individuals too
-    auto prepare = [&](Gem::Courtier::processRole) -> std::optional<int> {
+    auto const prepare = [&](Gem::Courtier::processRole) -> std::optional<int> {
         if(tdt != Individuals::trainingDataType::TDTNONE) {
             Individuals::GNeuralNetworkIndividual::createNetworkData(
                 tdt,
-                trainingDataFile,
+                training_data_file,
                 architecture,
-                nDataSets
+                n_data_sets
             );
             return 0;
         }
@@ -130,17 +130,17 @@ int main(int argc, char **argv) {
                 architecture,
                 20
             );
-            trainingDataFile = tmp_data.string();
+            training_data_file = tmp_data.string();
         }
 
-        // Store the trainingDataFile in the global options, so the individuals can access it
-        neuralNetworkOptions()->set("training_data_file", trainingDataFile);
+        // Store the training_data_file in the global options, so the individuals can access it
+        neuralNetworkOptions()->set("training_data_file", training_data_file);
         return std::nullopt;
     };
 
     //---------------------------------------------------------------------------
     // The submitter only: the optimization
-    auto produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
+    auto const produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
         // Create a factory for GNeuralNetworkIndividual objects and perform
         // any necessary initial work.
         auto const gnn_ptr = std::make_shared<Individuals::GNeuralNetworkIndividualFactory>(
@@ -158,8 +158,8 @@ int main(int argc, char **argv) {
         //-----------------------------------------------------------------------
         // Write the trained network as a C++ header, and the figure of its output over the
         // input space as a ROOT macro (for a network with two input nodes)
-        p->writeTrainedNetwork(resultProgram);
-        p->writeVisualizationFile(visualizationFile);
+        p->writeTrainedNetwork(result_program);
+        p->writeVisualizationFile(visualization_file);
         return 0;
     };
 

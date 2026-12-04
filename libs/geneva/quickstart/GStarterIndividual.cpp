@@ -47,34 +47,26 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 /**
- * The default constructor. Note that some data members
- * may be initialized in the class body.
- */
-GStarterIndividual::GStarterIndividual() { /* nothing */
-}
-
-/******************************************************************************/
-/**
  * The standard constructor. The number of parameters is determined using the number of
  * entries in start_values. Note that all vector arguments need to have the
  * same dimension.
  */
 GStarterIndividual::GStarterIndividual(
     const std::size_t &prod_id,
-    const std::vector<double> &startValues,
-    const std::vector<double> &lowerBoundaries,
-    const std::vector<double> &upperBoundaries
+    const std::vector<double> &start_values,
+    const std::vector<double> &lower_boundaries,
+    const std::vector<double> &upper_boundaries
 )
-  : targetFunction_(targetFunction::PARABOLA) {
+  : target_function_(TargetFunction::PARABOLA) {
     try {
         // The following is a static function used both here
         // and in the factory, so setup code cannot diverge
         GStarterIndividual::addContent(
             *this,
             prod_id,
-            startValues,
-            lowerBoundaries,
-            upperBoundaries
+            start_values,
+            lower_boundaries,
+            upper_boundaries
         );
     }
     catch(const Gem::Common::gem_exception &e) {
@@ -85,32 +77,14 @@ GStarterIndividual::GStarterIndividual(
     }
 }
 
-/******************************************************************************/
-/**
- * A standard copy constructor
- *
- * @param cp A copy of another GStarterIndividual
- */
-GStarterIndividual::GStarterIndividual(const GStarterIndividual &cp)
-  : Genome::GGenomeT<GStarterIndividual>(cp)
-  , targetFunction_(cp.targetFunction_) { /* nothing */
-}
-
-/******************************************************************************/
-/**
- * The standard destructor
- */
-GStarterIndividual::~GStarterIndividual() { /* nothing */
-}
-
 /*******************************************************************************************/
 /**
  * Allows to set the demo function
  *
- * @param tF The id of the demo function
+ * @param target_function The id of the demo function
  */
-void GStarterIndividual::setTargetFunction(targetFunction tF) {
-    targetFunction_ = tF;
+void GStarterIndividual::setTargetFunction(TargetFunction target_function) {
+    target_function_ = target_function;
 }
 
 /*******************************************************************************************/
@@ -119,8 +93,8 @@ void GStarterIndividual::setTargetFunction(targetFunction tF) {
  *
  * @return The id of the currently selected demo function
  */
-targetFunction GStarterIndividual::getTargetFunction() const {
-    return targetFunction_;
+TargetFunction GStarterIndividual::getTargetFunction() const {
+    return target_function_;
 }
 
 /******************************************************************************/
@@ -152,16 +126,16 @@ std::string GStarterIndividual::print() {
     std::ostringstream result;
 
     // Retrieve the parameters
-    auto const parVec = this->parameterValues<double>();
+    auto const par_vec = this->parameterValues<double>();
 
     result << "GStarterIndividual with target function "
-           << (targetFunction_ == targetFunction::PARABOLA ? " PARABOLA"
+           << (target_function_ == TargetFunction::PARABOLA ? " PARABOLA"
                                                            : " NOISY PARABOLA")
            << '\n'
            << "and raw fitness " << this->raw_fitness(0)
            << " has the following parameter values:" << '\n';
 
-    for(auto const& [i, x] : std::views::enumerate(parVec)) {
+    for(auto const& [i, x] : std::views::enumerate(par_vec)) {
         result << i << ": " << x << '\n';
     }
 
@@ -179,20 +153,20 @@ std::string GStarterIndividual::print() {
 //! [quickstart-evaluate]
 std::vector<double> GStarterIndividual::evaluate() {
     // Retrieve the parameters
-    auto const parVec = this->parameterValues<double>();
+    auto const par_vec = this->parameterValues<double>();
 
     // Perform the actual calculation
-    switch(targetFunction_) {
+    switch(target_function_) {
     //-----------------------------------------------------------
     // A simple, multi-dimensional parabola
-    case targetFunction::PARABOLA:
-        return {parabola(parVec)};
+    case TargetFunction::PARABOLA:
+        return {parabola(par_vec)};
 
     //-----------------------------------------------------------
     // A "noisy" parabola, i.e. a parabola with a very large
     // number of overlaid local optima
-    case targetFunction::NOISYPARABOLA:
-        return {noisyParabola(parVec)};
+    case TargetFunction::NOISYPARABOLA:
+        return {noisyParabola(par_vec)};
         //-----------------------------------------------------------
     };
 
@@ -205,9 +179,9 @@ std::vector<double> GStarterIndividual::evaluate() {
 /**
  * A simple n-dimensional parabola
  */
-double GStarterIndividual::parabola(const std::vector<double> &parVec) const {
+double GStarterIndividual::parabola(const std::vector<double> &par_vec) const {
     return std::ranges::fold_left(
-        parVec | std::views::transform([](double x) { return x * x; }),
+        par_vec | std::views::transform([](double x) { return x * x; }),
         0.,
         std::plus{}
     );
@@ -217,9 +191,9 @@ double GStarterIndividual::parabola(const std::vector<double> &parVec) const {
 /**
  * A "noisy" parabola
  */
-double GStarterIndividual::noisyParabola(const std::vector<double> &parVec) const {
+double GStarterIndividual::noisyParabola(const std::vector<double> &par_vec) const {
     const double xsquared = std::ranges::fold_left(
-        parVec | std::views::transform([](double x) { return x * x; }),
+        par_vec | std::views::transform([](double x) { return x * x; }),
         0.,
         std::plus{}
     );
@@ -236,8 +210,9 @@ double GStarterIndividual::noisyParabola(const std::vector<double> &parVec) cons
  */
 bool GStarterIndividual::modifyForTest() {
     Genome::GGenome::modifyForTest();
-    targetFunction_ = (targetFunction_ == targetFunction::PARABOLA) ? targetFunction::NOISYPARABOLA
-                                                                    : targetFunction::PARABOLA;
+    target_function_ = (target_function_ == TargetFunction::PARABOLA)
+                         ? TargetFunction::NOISYPARABOLA
+                         : TargetFunction::PARABOLA;
     return true;
 }
 
@@ -271,7 +246,7 @@ Genome::GenomeData GStarterIndividual::buildGenome(const Config &c) {
     //! [quickstart-buildgenome#2]
     Genome::GGenomeBuilder b;
     for(std::size_t i = 0; i < c.start_values.size(); i++) {
-        b.addDouble(Genome::Bounds{c.lower_boundaries.at(i), c.upper_boundaries.at(i)})
+        b.addDouble(Genome::Bounds{.lower = c.lower_boundaries.at(i), .upper = c.upper_boundaries.at(i)})
             .init(c.start_values.at(i));
     }
     return b.build();
@@ -291,4 +266,4 @@ void GStarterIndividual::applyConfig(GStarterIndividual &ind, const Config &c) {
 
 /******************************************************************************/
 
-}
+} // namespace Gem::Geneva

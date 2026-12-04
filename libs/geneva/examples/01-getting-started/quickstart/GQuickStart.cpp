@@ -58,10 +58,10 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 
-namespace geneva = Gem::Geneva;         // GOptimizer and the optimization monitors
+namespace Geneva = Gem::Geneva;         // GOptimizer and the optimization monitors
 namespace Genome = Gem::Geneva::Genome; // the genome and its builder
 
-namespace first {
+namespace First {
 
 //! [quickstart-tour-class#1]
 /** A candidate: x and y in [-5, 5), judged by f(x, y) = (x - 1)^2 + (y + 2)^2 */
@@ -73,10 +73,9 @@ public:
     /** @brief Declares the parameters: two doubles in [-5, 5), both starting at 4 */
     GFirstProblem() {
         Genome::GGenomeBuilder builder;
-        builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
+        builder.addDoubles(2, Genome::Bounds{.lower = -5., .upper = 5.}).init(4.);
         this->setGenome(builder.build());
     }
-    GFirstProblem(const GFirstProblem &) = default;
 
 protected:
     /** @brief The evaluation: one number per criterion, here a single one */
@@ -89,7 +88,7 @@ protected:
 };
 //! [quickstart-tour-class#1]
 
-} /* namespace first */
+} /* namespace First */
 
 //! [quickstart-tour-class#2]
 // No registration line: GGenomeT registers the class for checkpoints and the network, under its
@@ -101,19 +100,19 @@ protected:
 // clang-format off
 //! [quickstart-tour-main]
 /** The search, on the process that submits the work; returns the exit code */
-int solve(geneva::GOptimizer &go) {
+int solve(Geneva::GOptimizer &go) {
     // One prototype candidate.
-    go.push_back(std::make_shared<first::GFirstProblem>());
+    go.push_back(std::make_shared<First::GFirstProblem>());
 
     // Record every evaluated candidate over x and y, above a heat map of f.
-    auto plotter = std::make_shared<geneva::GProgressPlotter>();
+    auto const plotter = std::make_shared<Geneva::GProgressPlotter>();
     plotter->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
     plotter->setVariableNames({"x", "y"});
     plotter->setLandscapeResolution(40);
     go.registerMonitor(plotter);
 
     // Run, then read the best candidate found.
-    auto best = go.optimize().getBestGlobalIndividual<first::GFirstProblem>();
+    auto best = go.optimize().getBestGlobalIndividual<First::GFirstProblem>();
     auto const [x, y] = best->parameters<double, 2>();
     std::cout << "best solution: x = " << x << ", y = " << y
               << ", f = " << best->raw_fitness(0) << '\n';
@@ -131,8 +130,8 @@ int main(int argc, char **argv) {
     // Reads the command line and ./config/GOptimizer.json (written with defaults if absent).
     // Only the process that submits the work runs solve(); a worker of a networked run
     // evaluates what it is sent.
-    return geneva::runOptimization(argc, argv, {
-        .produce = [](geneva::GOptimizer &go, const auto &) { return solve(go); }
+    return Geneva::runOptimization(argc, argv, {
+        .produce = [](Geneva::GOptimizer &go, const auto &) { return solve(go); }
     });
 }
 //! [quickstart-tour-main]

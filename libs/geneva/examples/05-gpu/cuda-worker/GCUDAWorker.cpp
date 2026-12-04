@@ -104,7 +104,7 @@
 #include "GMonaLisaProblem.hpp"
 
 using namespace Gem::Geneva;
-namespace gpu = Gem::Courtier::GPU;
+namespace GPU = Gem::Courtier::GPU;
 namespace Genome = Gem::Geneva::Genome;
 
 namespace {
@@ -130,7 +130,7 @@ namespace {
  *
  * @param factory The loaded content-creator factory producing random individuals
  * @param n The number of random individuals to check (> 0)
- * @param consumerConfig The GPU-consumer config file (backend + kernel selection)
+ * @param consumer_config The GPU-consumer config file (backend + kernel selection)
  * @return The process exit code: 0 if parity passes, 1 if it fails
  */
 // Summary statistics over the per-item relative errors: logs min/median/mean/max and the within-tolerance
@@ -138,25 +138,25 @@ namespace {
 double
 reportParitySummary(const std::vector<double> &rel, int n, double rel_tol, double pass_fraction) {
     std::vector<double> sorted = rel;
-    std::sort(sorted.begin(), sorted.end());
-    const double relMin = sorted.front();
-    const double relMax = sorted.back();
-    const double relMedian = sorted[sorted.size() / 2];
-    const double relMean = std::accumulate(rel.begin(), rel.end(), 0.0) / static_cast<double>(n);
-    const std::size_t within = static_cast<std::size_t>(
+    std::ranges::sort(sorted);
+    const double rel_min = sorted.front();
+    const double rel_max = sorted.back();
+    const double rel_median = sorted[sorted.size() / 2];
+    const double rel_mean = std::accumulate(rel.begin(), rel.end(), 0.0) / static_cast<double>(n);
+    const auto within = static_cast<std::size_t>(
         std::count_if(rel.begin(), rel.end(), [&](double r) { return r <= rel_tol; })
     );
-    const double withinFraction = static_cast<double>(within) / static_cast<double>(n);
+    const double within_fraction = static_cast<double>(within) / static_cast<double>(n);
 
     GEM_LOGGER
         << std::format(
                "Parity relative error over {} items:  min={:.3e}  median={:.3e}  mean={:.3e}  "
                "max={:.3e}",
                n,
-               relMin,
-               relMedian,
-               relMean,
-               relMax
+               rel_min,
+               rel_median,
+               rel_mean,
+               rel_max
            )
         << '\n'
         << std::format(
@@ -164,19 +164,19 @@ reportParitySummary(const std::vector<double> &rel, int n, double rel_tol, doubl
                rel_tol,
                within,
                n,
-               100.0 * withinFraction,
+               100.0 * within_fraction,
                100.0 * pass_fraction
            )
         << '\n'
         << GEM_LOGGING;
 
-    return withinFraction;
+    return within_fraction;
 }
 
 int runParityCheck(
     const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &factory,
     int n,
-    const std::string &consumerConfig
+    const std::string &consumer_config
 ) {
     using Genome::GGenome;
 
@@ -186,12 +186,12 @@ int runParityCheck(
     // of a score of 150000. With multi_resolution it changes it by up to 3 (1 + w1 + w2) (the
     // weights of the levels, about 4 and 16), with ssim by up to 726 (121 windows, three channels,
     // each in [0, 2]), so there an item can exceed kRelTol, which kPassFraction allows for.
-    constexpr double kRelTol = 1.0e-4;
+    constexpr double REL_TOL = 1.0e-4;
     // At least this fraction of items must land within kRelTol for an overall PASS (the search is
     // stochastic, so a fraction, not every item, counts).
-    constexpr double kPassFraction = 0.90;
+    constexpr double PASS_FRACTION = 0.90;
     // Floor for the relative-error denominator, so a near-zero CPU fitness cannot blow the ratio up.
-    constexpr double kEps = 1.0e-12;
+    constexpr double EPS = 1.0e-12;
 
     GEM_LOGGER << "cuda-worker (Mona-Lisa): PARITY CHECK -- CPU evaluate() vs GPU kernel over " << n
                << " random individuals" << '\n'
@@ -199,47 +199,47 @@ int runParityCheck(
 
     // Draw n random individuals for the CPU reference and, for each, an independent clone for the GPU so the
     // two paths score IDENTICAL genomes (each process() stores its result on its own item).
-    std::vector<std::shared_ptr<GGenome>> cpuInds;
-    std::vector<std::unique_ptr<GGenome>> gpuBatch;
-    cpuInds.reserve(static_cast<std::size_t>(n));
-    gpuBatch.reserve(static_cast<std::size_t>(n));
+    std::vector<std::shared_ptr<GGenome>> cpu_inds;
+    std::vector<std::unique_ptr<GGenome>> gpu_batch;
+    cpu_inds.reserve(static_cast<std::size_t>(n));
+    gpu_batch.reserve(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
-        auto ind = factory->get();        // a fresh random genome
-        gpuBatch.push_back(ind->clone()); // identical-genome copy for the device path
-        cpuInds.push_back(std::move(ind));
+        auto ind = factory->get();         // a fresh random genome
+        gpu_batch.push_back(ind->clone()); // identical-genome copy for the device path
+        cpu_inds.push_back(std::move(ind));
     }
 
     // CPU reference: run each individual's own evaluation through the public process() path (the same
     // channel a CPU consumer uses) and read the stored raw fitness.
     std::vector<double> fitness_cpu(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
-        cpuInds[i]->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
-        cpuInds[i]->process();
-        fitness_cpu[i] = cpuInds[i]->raw_fitness(0);
+        cpu_inds[i]->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
+        cpu_inds[i]->process();
+        fitness_cpu[i] = cpu_inds[i]->raw_fitness(0);
     }
 
     // GPU: build the device marshaller + consumer directly (the same GGPUConsumerT the "gpu" mnemonic
     // builds) and evaluate the whole batch in a single bulk launch. full_success_or_fatal: every item must be evaluated.
-    auto marshaller = std::make_shared<MonaLisa::GMonaLisaGPUMarshaller>();
-    auto consumer =
-        std::make_shared<gpu::GGPUConsumerT<GGenome, gimage_fp_t>>(consumerConfig, marshaller);
+    auto const marshaller = std::make_shared<MonaLisa::GMonaLisaGPUMarshaller>();
+    auto const consumer =
+        std::make_shared<GPU::GGPUConsumerT<GGenome, gimage_fp_t>>(consumer_config, marshaller);
     consumer->processBatch(
-        std::span<std::unique_ptr<GGenome>>(gpuBatch.data(), gpuBatch.size()),
+        std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),
         Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
     );
 
     std::vector<double> fitness_gpu(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
-        fitness_gpu[i] = gpuBatch[i]->raw_fitness(0);
+        fitness_gpu[i] = gpu_batch[i]->raw_fitness(0);
     }
 
     // Per-item relative error, plus per-item report for the first few.
     std::vector<double> rel(static_cast<std::size_t>(n));
-    const int nShow = std::min(n, 8);
+    const int n_show = std::min(n, 8);
     for(int i = 0; i < n; ++i) {
-        const double denom = std::max(std::abs(fitness_cpu[i]), kEps);
+        const double denom = std::max(std::abs(fitness_cpu[i]), EPS);
         rel[i] = std::abs(fitness_gpu[i] - fitness_cpu[i]) / denom;
-        if(i < nShow) {
+        if(i < n_show) {
             GEM_LOGGER << std::format(
                               "  item {:3d}:  cpu={:.9g}  gpu={:.9g}  rel-err={:.3e}",
                               i,
@@ -253,9 +253,9 @@ int runParityCheck(
     }
 
     // Summary statistics over the relative errors (logs the report, returns the within-tolerance fraction).
-    const double withinFraction = reportParitySummary(rel, n, kRelTol, kPassFraction);
+    const double within_fraction = reportParitySummary(rel, n, REL_TOL, PASS_FRACTION);
 
-    const bool pass = withinFraction >= kPassFraction;
+    const bool pass = within_fraction >= PASS_FRACTION;
     GEM_LOGGER << (pass ? "PARITY PASS" : "PARITY FAIL") << '\n' << GEM_LOGGING;
 
     return pass ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -268,18 +268,18 @@ int main(int argc, char **argv) {
     // ---- example-specific settings, read from a Geneva config file ----------------------------
     // Ordinary config-file parameters parsed through the standard GParserBuilder (which also writes the file
     // with documented defaults on first run). Edit config/GImageGeneral.json and re-run -- no rebuild.
-    std::string targetFile;
-    std::string consumerConfig;
-    bool logImages = false;
-    bool emitBestOnly = false;
-    int parityCheckN = 0;
-    std::string startPopulation;
-    auto fitnessMeasure = MonaLisa::FitnessMeasure::pixel;
+    std::string target_file;
+    std::string consumer_config;
+    bool log_images = false;
+    bool emit_best_only = false;
+    int parity_check_n = 0;
+    std::string start_population;
+    auto fitness_measure = MonaLisa::FitnessMeasure::PIXEL;
 
     Gem::Common::GParserBuilder gpb;
     gpb.registerFileParameter<std::string>(
         "target_image",
-        targetFile,
+        target_file,
         std::string("./pictures/ml-small.png"),
         Gem::Common::VAR_IS_ESSENTIAL,
         "The target image (PNG) the triangle superimposition should resemble;"
@@ -287,8 +287,8 @@ int main(int argc, char **argv) {
     );
     gpb.registerFileParameter<MonaLisa::FitnessMeasure>(
         "fitness_measure",
-        fitnessMeasure,
-        MonaLisa::FitnessMeasure::pixel,
+        fitness_measure,
+        MonaLisa::FitnessMeasure::PIXEL,
         Gem::Common::VAR_IS_ESSENTIAL,
         "What the fitness measures, for the CPU and the GPU alike (the kernel is compiled for "
         "it):\n"
@@ -301,28 +301,28 @@ int main(int argc, char **argv) {
     );
     gpb.registerFileParameter<std::string>(
         "gpu_config",
-        consumerConfig,
+        consumer_config,
         std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
         Gem::Common::VAR_IS_ESSENTIAL,
         "The courtier GPU consumer configuration file (backend + kernel selection)"
     );
     gpb.registerFileParameter<bool>(
         "log_images",
-        logImages,
+        log_images,
         true,
         Gem::Common::VAR_IS_SECONDARY,
         "Whether to write the best candidate image to ./results/ after each iteration"
     );
     gpb.registerFileParameter<bool>(
         "emit_best_only",
-        emitBestOnly,
+        emit_best_only,
         true,
         Gem::Common::VAR_IS_SECONDARY,
         "When logging images, only emit one for iterations that improved the best result"
     );
     gpb.registerFileParameter<int>(
         "parity_check_n",
-        parityCheckN,
+        parity_check_n,
         0,
         Gem::Common::VAR_IS_SECONDARY,
         "If > 0: run a GPU/CPU parity check over this many random individuals (CPU evaluate() vs "
@@ -331,7 +331,7 @@ int main(int argc, char **argv) {
     );
     gpb.registerFileParameter<std::string>(
         "start_population",
-        startPopulation,
+        start_population,
         std::string(),
         Gem::Common::VAR_IS_SECONDARY,
         "A file of start individuals, one per line with its parameter values (empty: none).\n"
@@ -359,10 +359,10 @@ int main(int argc, char **argv) {
              // of over the wire. A configuration refresh needs no target (and has none when the
              // configs are materialized).
              if(not Gem::Common::GParserBuilder::updateInPlace()) {
-                 Gem::Geneva::MonaLisa::loadTarget(targetFile, fitnessMeasure);
+                 Gem::Geneva::MonaLisa::loadTarget(target_file, fitness_measure);
                  const auto &tgt = Gem::Geneva::MonaLisa::target();
-                 GEM_LOGGER << "cuda-worker (Mona-Lisa): target " << targetFile << " (" << tgt.width
-                            << "x" << tgt.height << "), fitness measure "
+                 GEM_LOGGER << "cuda-worker (Mona-Lisa): target " << target_file << " ("
+                            << tgt.width << "x" << tgt.height << "), fitness measure "
                             << Gem::Common::enumName(tgt.measure) << '\n'
                             << GEM_LOGGING;
              }
@@ -378,14 +378,14 @@ int main(int argc, char **argv) {
              // refreshed by the parse above; go.optimize() then refreshes GOptimizer's own configs
              // and the loaded individual's config, and ends the process.
              if(Gem::Common::GParserBuilder::updateInPlace()) {
-                 auto marshaller = std::make_shared<MonaLisa::GMonaLisaGPUMarshaller>();
-                 gpu::GGPUConsumerT<Genome::GGenome, gimage_fp_t>(consumerConfig, marshaller);
+                 auto const marshaller = std::make_shared<MonaLisa::GMonaLisaGPUMarshaller>();
+                 GPU::GGPUConsumerT<Genome::GGenome, gimage_fp_t>(consumer_config, marshaller);
                  go.optimize();
              }
 
              // Pull the loaded problem's factory through the base interface (this program never names the concrete
              // individual type). A hard error if no problem was loaded.
-             auto factory = go.getContentCreator();
+             auto const factory = go.getContentCreator();
              if(not factory) {
                  std::cerr
                      << "No optimization problem is available. Load the Mona-Lisa problem with"
@@ -397,29 +397,29 @@ int main(int argc, char **argv) {
              // Config key "parity_check_n" (0 == off). When positive, do NOT optimize: draw that many random
              // individuals and compare each individual's CPU evaluate() against the device kernel on identical
              // genomes, print the relative errors + a PASS/FAIL verdict, and return the verdict as the exit code.
-             if(parityCheckN > 0) {
-                 return runParityCheck(factory, parityCheckN, consumerConfig);
+             if(parity_check_n > 0) {
+                 return runParityCheck(factory, parity_check_n, consumer_config);
              }
 
              // ---- the start individuals of start_population, if its file exists ----------------
-             if(not startPopulation.empty() && std::filesystem::exists(startPopulation)) {
-                 std::string const text = Gem::Common::loadTextDataFromFile(startPopulation);
+             if(not start_population.empty() && std::filesystem::exists(start_population)) {
+                 std::string const text = Gem::Common::loadTextDataFromFile(start_population);
                  auto const individuals = MonaLisa::readStartPopulation(text);
                  for(auto const &values : individuals) {
-                     std::shared_ptr<Genome::GGenome> seed = (*factory)();
+                     std::shared_ptr<Genome::GGenome> const seed = (*factory)();
                      seed->assignValueVector<gimage_fp_t>(values, activityMode::ALLPARAMETERS);
                      go.push_back(seed);
                  }
                  GEM_LOGGER << "cuda-worker: " << individuals.size()
-                            << " start individuals read from " << startPopulation << ", id "
+                            << " start individuals read from " << start_population << ", id "
                             << MonaLisa::textId(text) << '\n'
                             << GEM_LOGGING;
              }
 
              // ---- register the image-emitting pluggable optimization monitor --------------------------
-             if(logImages) {
+             if(log_images) {
                  go.registerMonitor(
-                     std::make_shared<GImagePOM>("./results/", emitBestOnly, startPopulation)
+                     std::make_shared<GImagePOM>("./results/", emit_best_only, start_population)
                  );
              }
 

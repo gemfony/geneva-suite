@@ -48,15 +48,13 @@ namespace Gem::Geneva {
  * each of which has a constrained value range [-10:10].
  */
 //! [problem-constructor]
-GParaboloidIndividual2D::GParaboloidIndividual2D()
-  : M_PAR_MIN(-10.)
-  , M_PAR_MAX(10.) {
+GParaboloidIndividual2D::GParaboloidIndividual2D() {
     // Build a flat genome of two constrained doubles in [M_PAR_MIN, M_PAR_MAX[, each
     // its own Gauss group adapted with the default GDoubleGaussAdaptor configuration.
     // The genome holds structure only; the adaptor lives on the OA config.
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < 2; npar++) {
-        b.addDouble(Genome::Bounds{M_PAR_MIN, M_PAR_MAX});
+        b.addDouble(Genome::Bounds{.lower = M_PAR_MIN, .upper = M_PAR_MAX});
     }
     this->setGenome(b.build());
 
@@ -101,7 +99,7 @@ Genome::GenomeData GParaboloidIndividual2D::buildGenome(const Config &c) {
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < 2; npar++) {
         b.addDouble(
-            Genome::Bounds{c.par_min, c.par_max}
+            Genome::Bounds{.lower = c.par_min, .upper = c.par_max}
         ); // structure only; the adaptor lives on the OA config
     }
     return b.build();
@@ -126,26 +124,6 @@ GParaboloidIndividual2D::buildAdaptionConfig(
 
 /********************************************************************************************/
 /**
- * A standard copy constructor. All real work is done by the parent class.
- *
- * @param cp A copy of another GParaboloidIndividual2D
- */
-GParaboloidIndividual2D::GParaboloidIndividual2D(const GParaboloidIndividual2D &cp)
-  : Genome::GGenomeT<GParaboloidIndividual2D>(cp)
-  , M_PAR_MIN(-10.)
-  , M_PAR_MAX(10) { /* nothing */
-}
-
-/********************************************************************************************/
-/**
- * The standard destructor. The flat genome set in the constructor is managed automatically
- * by the base class; no manual cleanup is required.
- */
-GParaboloidIndividual2D::~GParaboloidIndividual2D() { /* nothing */
-}
-
-/********************************************************************************************/
-/**
  * The evaluation hook: the sum of squares of the genome's external parameters (single criterion).
  *
  * @return The raw fitness as a one-element vector
@@ -153,11 +131,11 @@ GParaboloidIndividual2D::~GParaboloidIndividual2D() { /* nothing */
 // clang-format off
 //! [problem-evaluate]
 std::vector<double> GParaboloidIndividual2D::evaluate() {
-    auto const parVec = this->parameterValues<double>(); // Retrieve the (external) parameters
+    auto const par_vec = this->parameterValues<double>(); // Retrieve the (external) parameters
 
     // Do the actual calculation (a single criterion -> a one-element result vector)
     return {std::ranges::fold_left(
-        parVec | std::views::transform([](double d) { return d * d; }),
+        par_vec | std::views::transform([](double d) { return d * d; }),
         0.,
         std::plus{}
     )};
@@ -167,4 +145,4 @@ std::vector<double> GParaboloidIndividual2D::evaluate() {
 
 /********************************************************************************************/
 
-}
+} // namespace Gem::Geneva

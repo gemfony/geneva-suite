@@ -58,8 +58,7 @@
 #include <memory>
 #include <string>
 
-namespace Gem {
-namespace Geneva {
+namespace Gem::Geneva {
 
 namespace OptimizationAlgorithms {
 class GAdaptionConfig;
@@ -69,32 +68,32 @@ class GAdaptionConfig;
 /**
  * This enum denotes the possible demo function types
  */
-enum class targetFunction : Gem::Common::ENUMBASETYPE {
+enum class TargetFunction : Gem::Common::ENUMBASETYPE {
     PARABOLA = 0,
     NOISYPARABOLA = 1
 };
 
-// Numeric streaming opt-in for targetFunction; must precede its first streaming
+// Numeric streaming opt-in for TargetFunction; must precede its first streaming
 // use (see numeric_enum_values_v in GCommonEnums.hpp).
-} /* namespace Geneva */
-} /* namespace Gem */
+} // namespace Gem::Geneva
+
 namespace Gem::Common {
 template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::targetFunction> = numeric_enum_range<
-    Gem::Geneva::targetFunction::PARABOLA,
-    Gem::Geneva::targetFunction::NOISYPARABOLA>();
+inline constexpr auto numeric_enum_values_v<Gem::Geneva::TargetFunction> = numeric_enum_range<
+    Gem::Geneva::TargetFunction::PARABOLA,
+    Gem::Geneva::TargetFunction::NOISYPARABOLA>();
 /** @brief The names of the target functions, as the configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
 template <>
-inline constexpr auto enum_names_v<Gem::Geneva::targetFunction> =
-    std::to_array<std::pair<Gem::Geneva::targetFunction, std::string_view>>(
-        {{Gem::Geneva::targetFunction::PARABOLA, "PARABOLA"},
-         {Gem::Geneva::targetFunction::NOISYPARABOLA, "NOISYPARABOLA"}}
+inline constexpr auto enum_names_v<Gem::Geneva::TargetFunction> =
+    std::to_array<std::pair<Gem::Geneva::TargetFunction, std::string_view>>(
+        {{Gem::Geneva::TargetFunction::PARABOLA, "PARABOLA"},
+         {Gem::Geneva::TargetFunction::NOISYPARABOLA, "NOISYPARABOLA"}}
     );
 } /* namespace Gem::Common */
-namespace Gem {
-namespace Geneva {
 
-// targetFunction streams through the shared machinery in GCommonEnums.hpp (the
+namespace Gem::Geneva {
+
+// TargetFunction streams through the shared machinery in GCommonEnums.hpp (the
 // specializations above); the operators are already re-exported into
 // Gem::Geneva by GOptimizationEnums.hpp.
 
@@ -104,7 +103,7 @@ const double GSI_DEF_ADPROB = 1.0;
 const double GSI_DEF_SIGMA = 0.025;
 const double GSI_DEF_MINSIGMA = 0.001;
 const double GSI_DEF_MAXSIGMA = 1;
-const targetFunction GO_DEF_TARGETFUNCTION = targetFunction::PARABOLA;
+const TargetFunction GO_DEF_TARGETFUNCTION = TargetFunction::PARABOLA;
 
 /******************************************************************************/
 /**
@@ -133,7 +132,7 @@ class GStarterIndividual : public Genome::GGenomeT<GStarterIndividual> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("targetFunction_", self.targetFunction_)
+            Gem::Common::make_member("target_function_", self.target_function_)
         );
     }
     //! [weft-local-members#2]
@@ -150,7 +149,7 @@ public:
     //! [quickstart-individual-decl#2]
 
     /** @brief The default constructor */
-    GStarterIndividual();
+    GStarterIndividual() = default;
     /** @brief A constructor that receives the genome's start values and bounds */
     GStarterIndividual(
         const std::size_t &,
@@ -158,15 +157,11 @@ public:
         const std::vector<double> &,
         const std::vector<double> &
     );
-    /** @brief A standard copy constructor */
-    GStarterIndividual(const GStarterIndividual &);
-    /** @brief The standard destructor */
-    virtual ~GStarterIndividual();
 
     /** @brief Allows to set the demo function */
-    void setTargetFunction(targetFunction);
+    void setTargetFunction(TargetFunction);
     /** @brief Allows to retrieve the current demo function */
-    targetFunction getTargetFunction() const;
+    TargetFunction getTargetFunction() const;
 
     /**
      * @brief Changes this individual for the standard tests: the genome's change and the target function.
@@ -197,7 +192,7 @@ public:
         std::vector<double> start_values{1., 1., 1.};
         std::vector<double> lower_boundaries{0., 0., 0.};
         std::vector<double> upper_boundaries{2., 2., 2.};
-        targetFunction target_function = GO_DEF_TARGETFUNCTION;
+        TargetFunction target_function = GO_DEF_TARGETFUNCTION;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -313,28 +308,28 @@ public:
     static void addContent(
         GStarterIndividual &p,
         const std::size_t &prod_id,
-        const std::vector<double> &startValues,
-        const std::vector<double> &lowerBoundaries,
-        const std::vector<double> &upperBoundaries
+        const std::vector<double> &start_values,
+        const std::vector<double> &lower_boundaries,
+        const std::vector<double> &upper_boundaries
     ) {
-        Gem::Common::checkThat(not startValues.empty(), "No parameters given");
+        Gem::Common::checkThat(not start_values.empty(), "No parameters given");
         Gem::Common::checkThat(
-            startValues.size() == lowerBoundaries.size() &&
-                startValues.size() == upperBoundaries.size(),
+            start_values.size() == lower_boundaries.size() &&
+                start_values.size() == upper_boundaries.size(),
             "Invalid sizes ",
-            startValues.size(),
+            start_values.size(),
             " / ",
-            lowerBoundaries.size(),
+            lower_boundaries.size(),
             " / ",
-            upperBoundaries.size()
+            upper_boundaries.size()
         );
 
         // Check that start values and boundaries have valid values
-        for(std::size_t i = 0; i < startValues.size(); i++) {
+        for(std::size_t i = 0; i < start_values.size(); i++) {
             Gem::Common::checkValueRange( // We expect the start value to be in the range [lower, upper[
-				 startValues.at(i)
-				 , lowerBoundaries.at(i)
-				 , upperBoundaries.at(i)
+				 start_values.at(i)
+				 , lower_boundaries.at(i)
+				 , upper_boundaries.at(i)
 				 , false // closed lower boundary
 				 , true  // open upper boundary
 			 );
@@ -343,9 +338,11 @@ public:
         // Build the flat genome's STRUCTURE: one constrained double per parameter. The Gauss adaptor lives
         // solely on the OA-owned config (buildAdaptionConfig()); none of its parameters reside here.
         Genome::GGenomeBuilder b;
-        for(std::size_t i = 0; i < startValues.size(); i++) {
-            b.addDouble(Genome::Bounds{lowerBoundaries.at(i), upperBoundaries.at(i)})
-                .init(startValues.at(i));
+        for(std::size_t i = 0; i < start_values.size(); i++) {
+            b.addDouble(
+                 Genome::Bounds{.lower = lower_boundaries.at(i), .upper = upper_boundaries.at(i)}
+            )
+                .init(start_values.at(i));
         }
         p.setGenome(b.build());
 
@@ -369,14 +366,14 @@ protected:
 private:
     /***************************************************************************/
 
-    targetFunction targetFunction_ =
+    TargetFunction target_function_ =
         GO_DEF_TARGETFUNCTION; ///< Specifies which demo function should be used
 
     /***************************************************************************/
     /** @brief A simple n-dimensional parabola */
-    double parabola(const std::vector<double> &parVec) const;
+    double parabola(const std::vector<double> &par_vec) const;
     /** @brief A "noisy" parabola */
-    double noisyParabola(const std::vector<double> &parVec) const;
+    double noisyParabola(const std::vector<double> &par_vec) const;
 
     /***************************************************************************/
 };
@@ -408,5 +405,4 @@ inline constexpr char GSTARTERINDIVIDUALCONFIGFILE[] = "./config/GStarterIndivid
 
 /******************************************************************************/
 
-} /* namespace Geneva */
-} /* namespace Gem */
+} // namespace Gem::Geneva

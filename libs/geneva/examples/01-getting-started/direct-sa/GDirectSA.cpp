@@ -100,33 +100,33 @@ const duplicationScheme DEFAULTRSCHEME = duplicationScheme::VALUEDUPLICATIONSCHE
 bool parseCommandLine(
     int argc,
     char **argv,
-    std::uint16_t &parallelizationMode,
-    bool &serverMode,
+    std::uint16_t &parallelization_mode,
+    bool &server_mode,
     std::string &ip,
     unsigned short &port,
-    Gem::Common::serializationMode &serMode,
-    std::uint16_t &nProducerThreads,
-    std::uint16_t &nEvaluationThreads,
-    std::size_t &populationSize,
-    std::size_t &nParents,
-    std::uint32_t &maxIterations,
-    long &maxMinutes,
-    std::uint32_t &reportIteration,
-    duplicationScheme &rScheme
+    Gem::Common::serializationMode &ser_mode,
+    std::uint16_t &n_producer_threads,
+    std::uint16_t &n_evaluation_threads,
+    std::size_t &population_size,
+    std::size_t &n_parents,
+    std::uint32_t &max_iterations,
+    long &max_minutes,
+    std::uint32_t &report_iteration,
+    duplicationScheme &r_scheme
 ) {
     // Create the parser builder
     Gem::Common::GParserBuilder gpb;
 
     gpb.registerCLParameter<std::uint16_t>(
         "parallelization_mode,p",
-        parallelizationMode,
+        parallelization_mode,
         DEFAULTPARALLELIZATIONMODEAP,
         "Whether to run the optimization in serial (0), multi-threaded (1) or networked (2) mode"
     );
 
     gpb.registerCLParameter<bool>(
         "server_mode,s",
-        serverMode,
+        server_mode,
         false // Use client mode, if no server option is specified
         ,
         "Whether to run networked execution in server or client mode. The option only has an "
@@ -143,74 +143,70 @@ bool parseCommandLine(
 
     gpb.registerCLParameter<Gem::Common::serializationMode>(
         "serialization_mode",
-        serMode,
+        ser_mode,
         DEFAULTSERMODE,
         "Specifies the serialization"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "n_producer_threads",
-        nProducerThreads,
+        n_producer_threads,
         DEFAULTNPRODUCERTHREADS,
         "The amount of random number producer threads"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "n_evaluation_threads",
-        nEvaluationThreads,
+        n_evaluation_threads,
         DEFAULTNEVALUATIONTHREADS,
         "The amount of threads processing individuals simultaneously in multi-threaded mode"
     );
 
     gpb.registerCLParameter<std::size_t>(
         "population_size",
-        populationSize,
+        population_size,
         DEFAULTPOPULATIONSIZE06,
         "The desired size of the population"
     );
 
     gpb.registerCLParameter<std::size_t>(
         "n_parents",
-        nParents,
+        n_parents,
         DEFAULTNPARENTS,
         "The number of parents in the population"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "max_iterations",
-        maxIterations,
+        max_iterations,
         DEFAULTMAXITERATIONS,
         "Maximum number of iterations in the optimization"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "report_interval",
-        reportIteration,
+        report_iteration,
         DEFAULTREPORTITERATION,
         "The number of iterations after which information should be emitted in the population"
     );
 
     gpb.registerCLParameter<long>(
         "max_minutes",
-        maxMinutes,
+        max_minutes,
         DEFAULTMAXMINUTES,
         "The maximum number of minutes the optimization of the population should run"
     );
 
     gpb.registerCLParameter<duplicationScheme>(
         "r_scheme",
-        rScheme,
+        r_scheme,
         DEFAULTRSCHEME,
         "The recombination scheme of the evolutionary algorithm"
     );
 
-    // Parse the command line and leave if the help flag was given. The parser
+    // Parse the command line; false (do not continue) if the help flag was given. The parser
     // will emit an appropriate help message by itself
-    if(Gem::Common::GCL_HELP_REQUESTED == gpb.parseCommandLine(argc, argv, true /*verbose*/)) {
-        return false; // Do not continue
-    }
-
-    return true;
+    return Gem::Common::GCL_HELP_REQUESTED != gpb.parseCommandLine(argc, argv, true /*verbose*/);
 }
 
 /******************************************************************************/
@@ -220,19 +216,19 @@ bool parseCommandLine(
 // NOLINTNEXTLINE(readability-function-size) -- single example main: CLI parsing, GOptimizer setup and the optimization run all belong to one driver
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
-    std::uint16_t parallelizationMode{};
-    bool serverMode = false;
+    std::uint16_t parallelization_mode{};
+    bool server_mode = false;
     std::string ip;
     unsigned short port = 0;
-    std::uint16_t nProducerThreads = 0;
-    std::uint16_t nEvaluationThreads = 0;
-    std::size_t populationSize = 0;
-    std::size_t nParents = 0;
-    std::uint32_t maxIterations = 0;
-    long maxMinutes = 0;
-    std::uint32_t reportIteration = 0;
-    duplicationScheme rScheme;
-    Gem::Common::serializationMode serMode;
+    std::uint16_t n_producer_threads = 0;
+    std::uint16_t n_evaluation_threads = 0;
+    std::size_t population_size = 0;
+    std::size_t n_parents = 0;
+    std::uint32_t max_iterations = 0;
+    long max_minutes = 0;
+    std::uint32_t report_iteration = 0;
+    duplicationScheme r_scheme = DEFAULTRSCHEME;
+    Gem::Common::serializationMode ser_mode = DEFAULTSERMODE;
 
     /****************************************************************************/
     // Initialization of Geneva
@@ -256,39 +252,39 @@ int main(int argc, char **argv) {
     if(!parseCommandLine(
            argc,
            argv,
-           parallelizationMode,
-           serverMode,
+           parallelization_mode,
+           server_mode,
            ip,
            port,
-           serMode,
-           nProducerThreads,
-           nEvaluationThreads,
-           populationSize,
-           nParents,
-           maxIterations,
-           maxMinutes,
-           reportIteration,
-           rScheme
+           ser_mode,
+           n_producer_threads,
+           n_evaluation_threads,
+           population_size,
+           n_parents,
+           max_iterations,
+           max_minutes,
+           report_iteration,
+           r_scheme
        )) {
-        exit(1);
+        return 1;
     }
 
     /****************************************************************************/
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(nProducerThreads);
+    randomFactory()->setNProducerThreads(n_producer_threads);
 
     /****************************************************************************/
     // If this is a client in networked mode, we can just start the listener and
     // return when it has finished
-    if(PM_NETWORKED == parallelizationMode && !serverMode) {
+    if(PM_NETWORKED == parallelization_mode && !server_mode) {
         // Build the networked client through courtier's function, from Geneva's consumer module.
         // The configuration struct names the consumer and drives both this client and the server
         // below.
-        auto client = buildConsumerClient<Genome::GGenome>(
+        auto const client = buildConsumerClient<Genome::GGenome>(
             GWebsocketConsumerConfig{
                 .ip = ip,
                 .port = port,
-                .serializationMode = serMode,
+                .serializationMode = ser_mode,
             },
             consumerModules()
         );
@@ -307,9 +303,10 @@ int main(int argc, char **argv) {
     Individuals::GFunctionIndividualFactory gfi(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
 
     // Create the first set of parent individuals. Initialization of parameters is done randomly.
-    std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> parentIndividuals;
-    for(std::size_t p = 0; p < nParents; p++) {
-        parentIndividuals.push_back(gfi.get_as<Individuals::GFunctionIndividual>());
+    std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> parent_individuals;
+    parent_individuals.reserve(n_parents);
+    for(std::size_t p = 0; p < n_parents; p++) {
+        parent_individuals.push_back(gfi.get_as<Individuals::GFunctionIndividual>());
     }
 
     /****************************************************************************/
@@ -319,27 +316,27 @@ int main(int argc, char **argv) {
     auto const pop_ptr = std::make_shared<OA::GSimulatedAnnealing>();
 
     // General settings
-    pop_ptr->settings().population_size = populationSize;
-    pop_ptr->settings().n_parents = nParents;
-    pop_ptr->settings().max_iterations = maxIterations;
-    pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(maxMinutes)};
-    pop_ptr->settings().report_interval = reportIteration;
-    pop_ptr->settings().recombination_method = rScheme;
+    pop_ptr->settings().population_size = population_size;
+    pop_ptr->settings().n_parents = n_parents;
+    pop_ptr->settings().max_iterations = max_iterations;
+    pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(max_minutes)};
+    pop_ptr->settings().report_interval = report_iteration;
+    pop_ptr->settings().recombination_method = r_scheme;
 
     // Add individuals to the population.
-    for(auto ind : parentIndividuals) {
+    for(const auto &ind : parent_individuals) {
         pop_ptr->push_back(ind->clone());
     }
 
     // The genome carries only structure; the configured Gauss / bi-Gauss adaptor lives
     // on an OA-owned config the factory authors. Hand it to the simulated-annealing
     // population directly.
-    pop_ptr->setAdaptionConfig(gfi.getAdaptionConfig(*parentIndividuals[0]));
+    pop_ptr->setAdaptionConfig(gfi.getAdaptionConfig(*parent_individuals[0]));
     //! [sa-direct-setup#1]
 
     // Build and register the ONE process-wide consumer, depending on the parallelisation mode.
     // The algorithm submits through it automatically.
-    switch(parallelizationMode) {
+    switch(parallelization_mode) {
     //----------------------------------------------------------------------------
     case PM_SERIAL: // Serial (single-threaded) execution
         buildConsumer<Genome::GGenome>(GStdThreadConsumerConfig{.nThreads = 1}, consumerModules());
@@ -348,7 +345,7 @@ int main(int argc, char **argv) {
         //----------------------------------------------------------------------------
     case PM_MULTITHREADED: // Multi-threaded local execution
         buildConsumer<Genome::GGenome>(
-            GStdThreadConsumerConfig{.nThreads = static_cast<unsigned int>(nEvaluationThreads)},
+            GStdThreadConsumerConfig{.nThreads = static_cast<unsigned int>(n_evaluation_threads)},
             consumerModules()
         );
         break;
@@ -358,7 +355,7 @@ int main(int argc, char **argv) {
         // Build a courtier websocket server via the shared factory; the clients started above
         // (built by buildConsumerClient from the same configuration struct) connect to it.
         buildConsumer<Genome::GGenome>(
-            GWebsocketConsumerConfig{.port = port, .serializationMode = serMode},
+            GWebsocketConsumerConfig{.port = port, .serializationMode = ser_mode},
             consumerModules()
         );
         break;
@@ -376,7 +373,7 @@ int main(int argc, char **argv) {
     pop_ptr->optimize();
 
     // Retrieve the best individual found
-    auto p = pop_ptr->getBestGlobalIndividual<Individuals::GFunctionIndividual>();
+    auto const p = pop_ptr->getBestGlobalIndividual<Individuals::GFunctionIndividual>();
     //! [sa-direct-setup#2]
 
     // Here you can do something with the best individual ("p") found.
@@ -386,5 +383,5 @@ int main(int argc, char **argv) {
 
     /****************************************************************************/
     // Terminate
-    return (0);
+    return 0;
 }

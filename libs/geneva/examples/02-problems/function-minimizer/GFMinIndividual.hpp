@@ -54,8 +54,7 @@
 #include <filesystem>
 #include <memory>
 
-namespace Gem {
-namespace Geneva {
+namespace Gem::Geneva {
 
 namespace OptimizationAlgorithms {
 class GAdaptionConfig;
@@ -65,32 +64,32 @@ class GAdaptionConfig;
 /**
  * This enum denotes the possible demo function types
  */
-enum class targetFunction : Gem::Common::ENUMBASETYPE {
+enum class TargetFunction : Gem::Common::ENUMBASETYPE {
     GFM_PARABOLA = 0,
     GFM_NOISYPARABOLA = 1
 };
 
-// Numeric streaming opt-in for targetFunction; must precede its first streaming
+// Numeric streaming opt-in for TargetFunction; must precede its first streaming
 // use (see numeric_enum_values_v in GCommonEnums.hpp).
-} /* namespace Geneva */
-} /* namespace Gem */
+} // namespace Gem::Geneva
+
 namespace Gem::Common {
 template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::targetFunction> = numeric_enum_range<
-    Gem::Geneva::targetFunction::GFM_PARABOLA,
-    Gem::Geneva::targetFunction::GFM_NOISYPARABOLA>();
+inline constexpr auto numeric_enum_values_v<Gem::Geneva::TargetFunction> = numeric_enum_range<
+    Gem::Geneva::TargetFunction::GFM_PARABOLA,
+    Gem::Geneva::TargetFunction::GFM_NOISYPARABOLA>();
 /** @brief The names of the target functions, as the configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
 template <>
-inline constexpr auto enum_names_v<Gem::Geneva::targetFunction> =
-    std::to_array<std::pair<Gem::Geneva::targetFunction, std::string_view>>(
-        {{Gem::Geneva::targetFunction::GFM_PARABOLA, "GFM_PARABOLA"},
-         {Gem::Geneva::targetFunction::GFM_NOISYPARABOLA, "GFM_NOISYPARABOLA"}}
+inline constexpr auto enum_names_v<Gem::Geneva::TargetFunction> =
+    std::to_array<std::pair<Gem::Geneva::TargetFunction, std::string_view>>(
+        {{Gem::Geneva::TargetFunction::GFM_PARABOLA, "GFM_PARABOLA"},
+         {Gem::Geneva::TargetFunction::GFM_NOISYPARABOLA, "GFM_NOISYPARABOLA"}}
     );
 } /* namespace Gem::Common */
-namespace Gem {
-namespace Geneva {
 
-// targetFunction streams as its underlying numeric value through the shared
+namespace Gem::Geneva {
+
+// TargetFunction streams as its underlying numeric value through the shared
 // machinery in GCommonEnums.hpp (marker specialization at the end of this
 // header); the operators are already re-exported into Gem::Geneva by
 // GOptimizationEnums.hpp.
@@ -104,7 +103,7 @@ const double GFI_DEF_MAXSIGMA = 1;
 const std::size_t GFI_DEF_PARDIM = 2;
 const double GFI_DEF_MINVAR = -10.;
 const double GFI_DEF_MAXVAR = 10.;
-const targetFunction GO_DEF_TARGETFUNCTION = targetFunction::GFM_PARABOLA;
+const TargetFunction GO_DEF_TARGETFUNCTION = TargetFunction::GFM_PARABOLA;
 
 /******************************************************************************/
 /**
@@ -124,7 +123,7 @@ class GFMinIndividual : public Genome::GGenomeT<GFMinIndividual> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("targetFunction_", self.targetFunction_),
+            Gem::Common::make_member("target_function_", self.target_function_),
             Gem::Common::make_member("seed_sigma_", self.seed_sigma_)
         );
     }
@@ -136,16 +135,12 @@ public:
     static constexpr std::string_view class_name = "GFMinIndividual";
 
     /** @brief The default constructor */
-    GFMinIndividual();
-    /** @brief A standard copy constructor */
-    GFMinIndividual(const GFMinIndividual &);
-    /** @brief The standard destructor */
-    ~GFMinIndividual() override;
+    GFMinIndividual() = default;
 
     /** @brief Allows to set the demo function */
-    void setTargetFunction(targetFunction);
+    void setTargetFunction(TargetFunction);
     /** @brief Allows to retrieve the current demo function */
-    targetFunction getTargetFunction() const;
+    TargetFunction getTargetFunction() const;
 
     /** @brief Retrieves the average value of the sigma used in Gauss adaptors */
     double getAverageSigma() const;
@@ -167,7 +162,7 @@ public:
         std::size_t par_dim = GFI_DEF_PARDIM;
         double min_var = GFI_DEF_MINVAR;
         double max_var = GFI_DEF_MAXVAR;
-        targetFunction target_function = GO_DEF_TARGETFUNCTION;
+        TargetFunction target_function = GO_DEF_TARGETFUNCTION;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -234,7 +229,7 @@ protected:
 
 private:
     /***************************************************************************/
-    targetFunction targetFunction_ =
+    TargetFunction target_function_ =
         GO_DEF_TARGETFUNCTION; ///< Specifies which demo function should be used
 
     double seed_sigma_ =
@@ -242,9 +237,9 @@ private:
 
     /***************************************************************************/
     /** @brief A simple n-dimensional parabola */
-    static double parabola(const std::vector<double> &parVec);
+    static double parabola(const std::vector<double> &par_vec);
     /** @brief A "noisy" parabola */
-    static double noisyParabola(const std::vector<double> &parVec);
+    static double noisyParabola(const std::vector<double> &par_vec);
 
     /***************************************************************************/
 };
@@ -261,5 +256,4 @@ using GFMinIndividualFactory = Gem::Geneva::Genome::GIndividualFactory<GFMinIndi
 
 /******************************************************************************/
 
-} /* namespace Geneva */
-} /* namespace Gem */
+} // namespace Gem::Geneva

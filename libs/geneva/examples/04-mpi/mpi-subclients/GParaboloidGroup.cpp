@@ -127,7 +127,8 @@ double leadHalf(
         ),
         "mpiScatter"
     );
-    const auto rest = parameters.subspan(static_cast<std::size_t>(part * size));
+    const auto rest =
+        parameters.subspan(static_cast<std::size_t>(part) * static_cast<std::size_t>(size));
     double sum = sumOfSquares(own, delay_per_parameter) + sumOfSquares(rest, delay_per_parameter);
 
     std::vector<double> sums(static_cast<std::size_t>(size));

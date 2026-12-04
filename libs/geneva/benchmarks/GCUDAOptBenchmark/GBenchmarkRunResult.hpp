@@ -53,10 +53,10 @@ namespace Gem::Geneva::Benchmarks {
  * accessible after the run).
  */
 enum class TerminationReason : std::uint8_t {
-    MaxIterations,    ///< the max_iterations limit reached
-    StallThreshold,   ///< the max_stall_iterations limit reached without improvement
-    QualityThreshold, ///< the quality_threshold target fitness reached
-    Unknown
+    MAX_ITERATIONS,    ///< the max_iterations limit reached
+    STALL_THRESHOLD,   ///< the max_stall_iterations limit reached without improvement
+    QUALITY_THRESHOLD, ///< the quality_threshold target fitness reached
+    UNKNOWN
 };
 
 } /* namespace Gem::Geneva::Benchmarks */
@@ -66,10 +66,10 @@ namespace Gem::Common {
 template <>
 inline constexpr auto enum_names_v<Gem::Geneva::Benchmarks::TerminationReason> =
     std::to_array<std::pair<Gem::Geneva::Benchmarks::TerminationReason, std::string_view>>(
-        {{Gem::Geneva::Benchmarks::TerminationReason::MaxIterations, "max_iter"},
-         {Gem::Geneva::Benchmarks::TerminationReason::StallThreshold, "stall"},
-         {Gem::Geneva::Benchmarks::TerminationReason::QualityThreshold, "target_reached"},
-         {Gem::Geneva::Benchmarks::TerminationReason::Unknown, "unknown"}}
+        {{Gem::Geneva::Benchmarks::TerminationReason::MAX_ITERATIONS, "max_iter"},
+         {Gem::Geneva::Benchmarks::TerminationReason::STALL_THRESHOLD, "stall"},
+         {Gem::Geneva::Benchmarks::TerminationReason::QUALITY_THRESHOLD, "target_reached"},
+         {Gem::Geneva::Benchmarks::TerminationReason::UNKNOWN, "unknown"}}
     );
 } /* namespace Gem::Common */
 
@@ -80,20 +80,20 @@ namespace Gem::Geneva::Benchmarks {
  * @brief Result data for a single optimization run of one algorithm.
  *
  * Populated by GAlgorithmBenchmarkRunner after each call to alg->optimize().
- * All fields except algorithmTag and functionName are filled from the
+ * All fields except algorithm_tag and function_name are filled from the
  * optimisation algorithm's post-run state.
  */
 struct GBenchmarkRunResult {
-    std::string algorithmTag;     ///< Free label, e.g. "ea_pop100" or "sa_default"
-    std::string functionName;     ///< GFunctionIndividual function name, e.g. "PARABOLA"
-    std::uint32_t nDimensions{0}; ///< Parameter dimension used in this run
-    std::uint32_t runIndex{0};    ///< 0-based index within the N runs for this tag
+    std::string algorithm_tag;     ///< Free label, e.g. "ea_pop100" or "sa_default"
+    std::string function_name;     ///< GFunctionIndividual function name, e.g. "PARABOLA"
+    std::uint32_t n_dimensions{0}; ///< Parameter dimension used in this run
+    std::uint32_t run_index{0};    ///< 0-based index within the N runs for this tag
 
-    double finalFitness{0.0};            ///< Best raw fitness at termination
-    std::uint32_t iterationsConsumed{0}; ///< Number of iterations executed
-    double wallTimeSeconds{0.0};         ///< Wall-clock time from optimize() start to end
-    TerminationReason terminationReason{TerminationReason::Unknown};
-    bool targetReached{false}; ///< true iff terminationReason == QualityThreshold
+    double final_fitness{0.0};            ///< Best raw fitness at termination
+    std::uint32_t iterations_consumed{0}; ///< Number of iterations executed
+    double wall_time_seconds{0.0};        ///< Wall-clock time from optimize() start to end
+    TerminationReason termination_reason{TerminationReason::UNKNOWN};
+    bool target_reached{false}; ///< true iff termination_reason == QUALITY_THRESHOLD
 };
 
 /******************************************************************************/
@@ -107,23 +107,23 @@ struct GBenchmarkRunResult {
  * of the mean), so that the spread across runs is visible even for small N.
  */
 struct GAlgorithmBenchmarkResult {
-    std::string algorithmTag;
-    std::string functionName;
-    std::uint32_t nDimensions{0};
-    std::size_t nRuns{0};
+    std::string algorithm_tag;
+    std::string function_name;
+    std::uint32_t n_dimensions{0};
+    std::size_t n_runs{0};
 
-    double meanFinalFitness{0.0};
-    double sigmaFinalFitness{0.0};
-    double meanIterations{0.0};
-    double sigmaIterations{0.0};
-    double meanWallTime{0.0};
-    double sigmaWallTime{0.0};
+    double mean_final_fitness{0.0};
+    double sigma_final_fitness{0.0};
+    double mean_iterations{0.0};
+    double sigma_iterations{0.0};
+    double mean_wall_time{0.0};
+    double sigma_wall_time{0.0};
 
     /// Fraction of runs that reached the quality threshold (0.0 – 1.0).
-    double successRate{0.0};
+    double success_rate{0.0};
 
     /// Raw per-run data, retained so the result writer can produce raw CSVs.
-    std::vector<GBenchmarkRunResult> rawRuns;
+    std::vector<GBenchmarkRunResult> raw_runs;
 };
 
 /******************************************************************************/

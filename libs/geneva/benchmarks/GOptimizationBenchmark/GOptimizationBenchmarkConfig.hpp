@@ -62,18 +62,18 @@ public:
     /**
 	 * The primary constructor
 	 *
-	 * @param configFile The name of a configuration file
+	 * @param config_file The name of a configuration file
 	 */
-    explicit GOptimizationBenchmarkConfig(std::filesystem::path const &configFile)
-      : nTests_(DEFNOPTBENCHTESTS)
-      , parDim_(0)
-      , resultFile_("result.C") {
+    explicit GOptimizationBenchmarkConfig(std::filesystem::path const &config_file)
+      : n_tests_(DEFNOPTBENCHTESTS)
+      , par_dim_(0)
+      , result_file_("result.C") {
         using namespace Gem::Common;
 
         gpb_.registerFileParameter(
             "n_tests",
-            nTests_,
-            nTests_,
+            n_tests_,
+            n_tests_,
             VAR_IS_ESSENTIAL,
             "The number of tests to be performed for each dimension"
         );
@@ -99,7 +99,7 @@ public:
 
         gpb_.registerFileParameter(
             "dimension",
-            parDim_,
+            par_dim_,
             def_pardim,
             VAR_IS_ESSENTIAL,
             "Dimensions of the parameter space to be tested"
@@ -107,14 +107,14 @@ public:
 
         gpb_.registerFileParameter(
             "result_file",
-            resultFile_,
-            resultFile_,
+            result_file_,
+            result_file_,
             VAR_IS_ESSENTIAL,
             "The name of a file to which results of the benchmark should be written"
         );
 
         // Read in the configuration file
-        gpb_.parseConfigFile(configFile);
+        gpb_.parseConfigFile(config_file);
     }
 
     /*****************************************************************************/
@@ -123,8 +123,8 @@ public:
 	 *
 	 * @return The name of the result file
 	 */
-    const std::string &getResultFileName() const {
-        return resultFile_;
+    [[nodiscard]] const std::string &getResultFileName() const {
+        return result_file_;
     }
 
     /*****************************************************************************/
@@ -133,8 +133,8 @@ public:
 	 *
 	 * @return A vector holding the parameter space dimensions to be tested
 	 */
-    const std::vector<std::uint32_t> &getParDim() const {
-        return parDim_;
+    [[nodiscard]] const std::vector<std::uint32_t> &getParDim() const {
+        return par_dim_;
     }
 
     /*****************************************************************************/
@@ -143,21 +143,16 @@ public:
 	 *
 	 * @return The number of tests to be performed for each dimension
 	 */
-    std::size_t getNTests() const {
-        return nTests_;
+    [[nodiscard]] std::size_t getNTests() const {
+        return n_tests_;
     }
 
 private:
-    /*****************************************************************************/
-
-    GOptimizationBenchmarkConfig() =
-        delete; ///< Default constructor: Intentionally private and undefined
-
     Gem::Common::GParserBuilder gpb_; ///< Handles the actual parsing
 
-    std::size_t nTests_; ///< The number of tests to be performed for each dimension
-    std::vector<std::uint32_t> parDim_;
-    std::string resultFile_; ///< The name of a file to which results should be written
+    std::size_t n_tests_; ///< The number of tests to be performed for each dimension
+    std::vector<std::uint32_t> par_dim_;
+    std::string result_file_; ///< The name of a file to which results should be written
 };
 
 /*********************************************************************************/

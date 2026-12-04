@@ -226,7 +226,7 @@ std::optional<legendPosition> legendFromName(const std::string &name) {
     // A corner or the middle of the right side; the option offers "free" instead of AUTO and FREEST
     if(const auto position = Gem::Common::enumFromName<legendPosition>(name);
        position && *position != legendPosition::AUTO && *position != legendPosition::FREEST) {
-        return *position;
+        return position;
     }
     throw std::runtime_error("GSpeedupFigure: unknown legend position \"" + name + "\"");
 }
@@ -306,9 +306,7 @@ void declarePad(
         declare(series[i].first, curves[i], &series[i].second);
     }
     if(ideal_line) {
-        std::ostringstream name;
-        name << "ideal (" << ideal << ")";
-        declare(name.str(), curves.back(), nullptr);
+        declare(std::format("ideal ({})", ideal), curves.back(), nullptr);
     }
 }
 
@@ -319,8 +317,8 @@ struct Arguments {
     std::vector<double> zooms;                  ///< The further pads, by longest time shown
     std::string figure = "speedupComparison.C"; ///< The plot script to write
     std::string backend = "root";               ///< The dietrich backend, by name
-    std::string meansFile;                      ///< Where the means go; nowhere if empty
-    bool noTitle = false;                       ///< Leave the figure's title out
+    std::string means_file;                     ///< Where the means go; nowhere if empty
+    bool no_title = false;                      ///< Leave the figure's title out
     std::string legend = "free";                ///< Where the legends lie
     std::vector<std::string> tables;            ///< label=table, once per run
 };
@@ -362,8 +360,8 @@ std::optional<Arguments> parseArguments(int argc, char **argv) {
     );
     parser.registerCLParameter<std::string>(
         "means",
-        args.meansFile,
-        args.meansFile,
+        args.means_file,
+        args.means_file,
         "Also write the combined speed-up per label and evaluation time to this file"
     );
     parser.registerCLParameter<std::string>(
@@ -376,7 +374,7 @@ std::optional<Arguments> parseArguments(int argc, char **argv) {
     );
     parser.registerCLFlag(
         "no_title",
-        args.noTitle,
+        args.no_title,
         "Leave out the title of the figure (a figure in a book carries it in its caption)"
     );
     parser.registerCLRepeatableParameter<std::string>(
@@ -511,14 +509,14 @@ int main(int argc, char **argv) {
         );
     }
     log.setCanvasDimensions(1000, static_cast<std::uint32_t>(150 + (450 * pads.size())));
-    if(args->noTitle) {
+    if(args->no_title) {
         log.setShowCanvasLabel(false);
     }
     log.writeToFile(args->figure, backendFromName(args->backend));
     std::cout << "GSpeedupFigure: wrote " << args->figure << '\n';
 
-    if(not args->meansFile.empty()) {
-        writeMeans(args->meansFile, series);
+    if(not args->means_file.empty()) {
+        writeMeans(args->means_file, series);
     }
     return 0;
 }

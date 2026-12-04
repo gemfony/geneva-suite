@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
 
     // The producing function runs on the submitter only: a client or an MPI rank
     // other than 0 never runs it
-    auto produce = [&geneva] {
+    auto const produce = [&geneva] {
         GOptimizer go(geneva);
 
         // Make an individual known to the optimizer

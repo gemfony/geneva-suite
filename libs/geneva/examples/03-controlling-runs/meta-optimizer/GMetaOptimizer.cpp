@@ -163,14 +163,14 @@ int optimize(GOptimizer &go) {
     if(go.optimize().empty()) {
         return 0;
     }
-    auto const bestIndividual_ptr =
+    auto const best_individual_ptr =
         go.getBestGlobalIndividual<
             Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>();
     //! [meta.example-main#3]
     // clang-format on
 
     // Do something with the best result. Here we simply print the result to std-out.
-    std::cout << "Best Result was:" << '\n' << *bestIndividual_ptr << '\n';
+    std::cout << "Best Result was:" << '\n' << *best_individual_ptr << '\n';
 
     //---------------------------------------------------------------------------
     return 0;
